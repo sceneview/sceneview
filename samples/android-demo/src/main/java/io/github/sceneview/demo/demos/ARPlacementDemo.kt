@@ -11,12 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,14 +33,12 @@ import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.common.placement.PlacementChooserScreen
 import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
-import io.github.sceneview.demo.common.placement.PlaceModeMemory
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.armed
-import io.github.sceneview.demo.common.placement.placeModeArmedId
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
@@ -116,28 +113,16 @@ import java.util.concurrent.ConcurrentHashMap
  * session with a generation ticket — the #2476 invariant, with a single call site.
  */
 @Composable
-fun ARPlacementDemo(
-    onBack: () -> Unit,
-    placeMemory: PlaceModeMemory? = null,
-    hostWallMode: Boolean? = null,
-    onWallModeChange: ((Boolean) -> Unit)? = null,
-    modelHandoff: Boolean = false,
-) {
+fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
     val context = LocalContext.current
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
 
     // Phase holder. Saveable, so a rotation in the camera does not dump the user back onto
     // the chooser.
-    // Back from Free pose or One call, the Place mode reopens on its camera with the model and
-    // the surface it had, rather than on the chooser as if the card had just been opened (#4531).
-    val flow = rememberPlacementFlowState(placeMemory?.openingPhase() ?: PlacementFlowPhase.CHOOSING)
-    // The surface is the card's Floor | Wall mode when a host passes it ([hostWallMode]); a
-    // standalone call keeps its own, read from the launch tab (`?tab=wall`).
-    var ownWallMode by androidx.compose.runtime.saveable.rememberSaveable {
-        val launchedOnWall = hostWallMode == null && DemoSettings.consumeInitialTab() == 1
-        mutableStateOf(if (placeMemory?.visitedOtherMode == true) placeMemory.wallMode else launchedOnWall)
+    val flow = rememberPlacementFlowState(PlacementFlowPhase.CHOOSING)
+    var wallMode by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(DemoSettings.consumeInitialTab() == 1)
     }
-    val wallMode = hostWallMode ?: ownWallMode
 
     // The shared session owns the placement, its anchor and the camera/plane signals. The
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
@@ -187,18 +172,7 @@ fun ARPlacementDemo(
                 model.assetLocation.substringAfterLast('/').substringBeforeLast('.') == requestedModel
         }
     }
-    val picker = rememberPlacementPickerState(
-        placeModeArmedId(
-            handoffId = requestedRow?.id,
-            rememberedId = placeMemory?.modelId,
-            defaultId = BUNDLED_PLACEMENT_MODELS.first().id,
-        ),
-    )
-    SideEffect {
-        placeMemory?.modelId = picker.selectedId
-        placeMemory?.wallMode = wallMode
-        placeMemory?.surfacePhase = flow.phase
-    }
+    val picker = rememberPlacementPickerState(requestedRow?.id ?: BUNDLED_PLACEMENT_MODELS.first().id)
     LaunchedEffect(requestedRow) {
         if (requestedRow != null) flow.enterAr()
     }
@@ -350,16 +324,11 @@ fun ARPlacementDemo(
             wallMode = wallMode,
             onWallModeChange = { next ->
                 if (next != wallMode) {
-                    if (onWallModeChange != null) {
-                        // The host's mode switch logs the change itself.
-                        onWallModeChange(next)
-                    } else {
-                        io.github.sceneview.demo.telemetry.logSampleModeChange(
-                            sampleId,
-                            AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
-                        )
-                        ownWallMode = next
-                    }
+                    io.github.sceneview.demo.telemetry.logSampleModeChange(
+                        sampleId,
+                        AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
+                    )
+                    wallMode = next
                 }
             },
         )
