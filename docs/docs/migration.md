@@ -100,9 +100,7 @@ It places the model automatically at its authored size and accepts gestures anyw
 For a wall, set `surface = PlacementSurface.WALL`. Review any manual mount height, seam
 callbacks and `PlacementController`-based actions when migrating, since automatic placement
 owns one object and chooses the wall contact point. Use `sceneContent` for other anchors
-and `onPlaced` for one-shot placement notifications. The IDE replacement carries the old
-anchor block as a starting point. Move asset loading out of it and replace the anchor/model
-pair with `AutoPlacementModel` as shown above.
+and `onPlaced` for one-shot placement notifications.
 
 ## SceneView 4.69.x to 4.70.0 (Android) — camera permission recovery `SettingsWithRequest`
 
