@@ -759,15 +759,10 @@ fun SceneView(
     // lights on `entities.root` rather than `contentRoot`). When `autoCenterContent` is off the
     // content root is unused and nodes register directly, preserving pre-#1051 behaviour.
 
-    val contentRoot = remember(engine) { Node(engine) }
-    DisposableEffect(contentRoot) {
-        onDispose {
-            // Whatever is still parented here belongs to someone else (the 2.x `childNodes` list
-            // of Compat2xChildNodes, which never destroys them): detach it so destroying the root
-            // does not destroy a node the caller may show again. Content nodes destroy themselves.
-            contentRoot.clearChildNodes()
-            contentRoot.destroy()
-        }
+    val contentRoot = remember(engine) { Node(engine) }.releaseOnExit { root ->
+        // The 2.x childNodes list can leave caller-owned nodes parented here.
+        root.clearChildNodes()
+        root.destroy()
     }
     val autoCenterState = remember { SceneAutoCenterState() }
 
@@ -1709,13 +1704,7 @@ fun rememberEngine(
  */
 @Composable
 inline fun <reified T : Node> rememberNode(crossinline creator: () -> T) =
-    remember(creator).also { node ->
-        DisposableEffect(node) {
-            onDispose {
-                node.destroy()
-            }
-        }
-    }
+    remember(creator).releaseOnExit { it.destroy() }
 
 /**
  * Creates and remembers a base [Node] using the Filament [engine].
@@ -1742,13 +1731,7 @@ fun rememberNode(engine: Engine, creator: Node.() -> Unit = {}) =
  */
 @Composable
 fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }) =
-    remember(engine, creator).also { scene ->
-        DisposableEffect(scene) {
-            onDispose {
-                engine.safeDestroyScene(scene)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.safeDestroyScene(it) }
 
 /**
  * Creates and remembers a Filament [View].
@@ -1771,13 +1754,7 @@ fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }
  */
 @Composable
 fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
-    remember(engine, creator).also { view ->
-        DisposableEffect(view) {
-            onDispose {
-                engine.destroyViewAndSdkGrading(view)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
  * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARScene`).
@@ -1797,13 +1774,7 @@ fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
  */
 @Composable
 fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) }) =
-    remember(engine, creator).also { view ->
-        DisposableEffect(view) {
-            onDispose {
-                engine.destroyViewAndSdkGrading(view)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
  * Creates and remembers a Filament [Renderer].
@@ -1822,15 +1793,9 @@ fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) 
 fun rememberRenderer(
     engine: Engine,
     creator: () -> Renderer = { createRenderer(engine) }
-) = remember(engine, creator).also { renderer ->
-    DisposableEffect(renderer) {
-        onDispose {
-            // Not `safeDestroyRenderer()` inline: Filament's renderer teardown waits for every
-            // queued backend command, and an activity destroyed right after a scene appeared still
-            // has its shader programs linking — seconds on the main thread, an ANR (#3799).
-            engine.destroyRendererWhenBackendIdle(renderer)
-        }
-    }
+) = remember(engine, creator).releaseOnExit { renderer ->
+    // Renderer teardown waits for queued backend commands (#3799).
+    engine.destroyRendererWhenBackendIdle(renderer)
 }
 
 /**
@@ -1858,13 +1823,7 @@ fun rememberModelLoader(
     creator: () -> ModelLoader = {
         engine.createModelLoader(context)
     }
-) = remember(engine, context, creator).also { modelLoader ->
-    DisposableEffect(modelLoader) {
-        onDispose {
-            engine.safeDestroyModelLoader(modelLoader)
-        }
-    }
-}
+) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyModelLoader(it) }
 
 /**
  * Creates and remembers a [MaterialLoader] for building Filament material instances.
@@ -1886,13 +1845,7 @@ fun rememberMaterialLoader(
     creator: () -> MaterialLoader = {
         engine.createMaterialLoader(context)
     }
-) = remember(engine, context, creator).also { materialLoader ->
-    DisposableEffect(materialLoader) {
-        onDispose {
-            engine.safeDestroyMaterialLoader(materialLoader)
-        }
-    }
-}
+) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyMaterialLoader(it) }
 
 /**
  * Creates and remembers an [EnvironmentLoader] for decoding HDR and KTX1 environment assets.
@@ -1912,15 +1865,9 @@ fun rememberEnvironmentLoader(
     creator: () -> EnvironmentLoader = {
         engine.createEnvironmentLoader(context)
     }
-) = remember(engine, context, creator).also { environmentLoader ->
-    DisposableEffect(environmentLoader) {
-        onDispose {
-            // Not `destroy()` inline: the IBL prefilter's context destroys its own Renderer, whose
-            // teardown waits for every queued backend command — an ANR when the scene is left
-            // right after it appeared (#3885). The engine outlives the deferred release.
-            environmentLoader.destroyWhenBackendIdle()
-        }
-    }
+) = remember(engine, context, creator).releaseOnExit { loader ->
+    // The IBL prefilter owns a renderer whose teardown can block on queued work (#3885).
+    loader.destroyWhenBackendIdle()
 }
 
 /**
@@ -2092,12 +2039,8 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(environmentLoader, isOpaque)
     }
-) = remember(environmentLoader, isOpaque, key, environment).also {
-    DisposableEffect(it) {
-        onDispose {
-            environmentLoader.destroyEnvironment(it)
-        }
-    }
+) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
+    environmentLoader.destroyEnvironment(it)
 }
 
 /**
@@ -2122,12 +2065,8 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(engine, isOpaque)
     }
-) = remember(engine, isOpaque, key, environment).also {
-    DisposableEffect(it) {
-        onDispose {
-            engine.safeDestroyEnvironment(it)
-        }
-    }
+) = remember(engine, isOpaque, key, environment).releaseOnExit {
+    engine.safeDestroyEnvironment(it)
 }
 
 /**
@@ -2148,13 +2087,7 @@ fun rememberCollisionSystem(
     creator: () -> CollisionSystem = {
         createCollisionSystem(view)
     }
-) = remember(view, creator).also { collisionSystem ->
-    DisposableEffect(collisionSystem) {
-        onDispose {
-            collisionSystem.destroy()
-        }
-    }
-}
+) = remember(view, creator).releaseOnExit { it.destroy() }
 
 /**
  * Creates and remembers a [GestureDetector.OnGestureListener] from individual lambda callbacks.
