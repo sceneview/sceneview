@@ -1,0 +1,50 @@
+/* Page-specific composition; shared tokens, navigation and footer stay upstream. */
+.shopify .eyebrow { margin: 0 0 18px; color: var(--md-sys-color-primary); font-size: .875rem; font-weight: 500; letter-spacing: .06em; }
+.shopify .small-note { font-size: .875rem; line-height: 1.6; color: var(--md-sys-color-on-surface-variant); }
+.shopify-hero { position: relative; display: grid; align-items: center; gap: 48px; padding-block: 64px 72px; }
+.shopify-copy { min-width: 0; }
+.shopify .display { max-width: 14ch; letter-spacing: -.035em; }
+.shopify .display em { color: var(--md-sys-color-primary); }
+.shopify .hero .lead { margin-top: 24px; font: var(--md-sys-typescale-body-large); max-width: 35rem; }
+.shopify-copy > .small-note { max-width: 35rem; margin-top: 24px; }
+.product-demo { margin: 0; min-width: 0; overflow: hidden; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 28px; background: var(--md-sys-color-surface-container-low); }
+.demo-top, .demo-detail { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; }
+.demo-top { border-bottom: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-on-surface-variant); font-size: .875rem; }
+.demo-tag { border: 1px solid var(--md-sys-color-outline-variant); padding: 4px 12px; border-radius: 100px; color: var(--md-sys-color-primary); }
+.demo-stage { position: relative; isolation: isolate; background: radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--md-sys-color-primary) 15%, transparent), transparent 70%); }
+.demo-stage img { position: relative; width: 100%; height: auto; z-index: 1; }
+.demo-orbit { position: absolute; inset: 48% 14% 12%; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 50%; transform: rotate(-9deg); }
+.demo-stage-label { position: absolute; bottom: 14px; inset-inline: 12px; text-align: center; font-size: .875rem; color: var(--md-sys-color-on-surface-variant); }
+.demo-detail .eyebrow { display: block; margin-bottom: 8px; }
+.demo-detail > svg { width: 32px; height: 32px; color: var(--md-sys-color-primary); }
+.demo-journey { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 24px 20px; }
+.demo-journey span { padding: 6px 10px; font-size: .875rem; border-radius: 8px; background: var(--md-sys-color-surface-container-high); }
+.product-demo figcaption { padding: 16px 24px; border-top: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-on-surface-variant); font-size: .875rem; line-height: 1.6; }
+.product-demo figcaption a { text-decoration: underline; }
+.workflow { border-block: 1px solid var(--md-sys-color-outline-variant); }
+.workflow-grid { display: grid; gap: 32px; }
+.workflow-grid p { color: var(--md-sys-color-on-surface-variant); margin-bottom: 0; }
+.calculator-grid { display: grid; gap: 24px; align-items: start; }
+.input-grid { display: grid; gap: 24px; }
+.input-grid label { display: grid; gap: 10px; font-size: 1rem; }
+.input-grid input { width: 100%; min-width: 0; border: 1px solid var(--md-sys-color-outline); border-radius: 12px; padding: 16px; background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface); font: inherit; font-size: 1.125rem; }
+.input-grid input[aria-invalid="true"] { border-color: var(--md-sys-color-error); }
+.input-error { color: var(--md-sys-color-error); }
+.results { border: 1px solid var(--md-sys-color-outline-variant); border-radius: 24px; padding: 28px; background: var(--md-sys-color-surface-container); }
+.result-label { margin: 0 0 8px; }
+.result-main { display: block; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.2; color: var(--md-sys-color-primary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.result-list { margin: 24px 0; }
+.result-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; border-bottom: 1px solid var(--md-sys-color-outline-variant); padding-block: 14px; }
+.result-list dt { color: var(--md-sys-color-on-surface-variant); }
+.result-list dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.calculation-details { margin-top: 24px; color: var(--md-sys-color-on-surface-variant); }
+.calculation-details summary { cursor: pointer; min-height: 48px; padding-block: 12px; color: var(--md-sys-color-primary); }
+.calculation-details p { max-width: 70ch; }
+.shopify-finale { text-align: center; background: var(--md-sys-color-surface-container-low); }
+.shopify-finale .btn { margin-top: 28px; }
+@media (min-width: 600px) { .input-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) {
+  .shopify-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; padding-block: 88px; }
+  .workflow-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
+  .calculator-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; }
+}

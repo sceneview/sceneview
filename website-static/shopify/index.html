@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0B0E16">
+  <title>Photo to 3D &amp; AR for Shopify — SceneView</title>
+  <meta name="description" content="Explore a photo-to-3D workflow for your Shopify store and estimate the impact of an assumed AR conversion uplift.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../assets/tokens.css">
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="shopify.css">
+  <script src="../assets/site.js" defer></script>
+  <script src="shopify.js" defer></script>
+</head>
+<body class="shopify">
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 108 108">
+    <path style="fill: var(--md-sys-color-on-primary-container, #C9D9FF)" d="M54 23.6L78.942 38L54 52.4L29.058 38Z"/>
+    <path style="fill: var(--md-sys-color-primary-container, #005BC1)" d="M27.673 40.4L52.614 54.8L52.614 83.6L27.673 69.2Z"/>
+    <path style="fill: var(--md-sys-color-primary, #004494)" d="M55.386 54.8L80.327 40.4L80.327 69.2L55.386 83.6Z"/>
+  </symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.6 4.6 0 0 1 1.23 3.22c0 4.61-2.8 5.62-5.48 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.21.7.82.58A12 12 0 0 0 12 .3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 8h16M4 16h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></g></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 20s-7.5-4.4-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.6 12 20 12 20Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" d="M19.6 5.3A16.6 16.6 0 0 0 15.5 4l-.5 1a15.3 15.3 0 0 0-6 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C1.8 9.2 1.1 13 1.4 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 11.6 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.7 16.7 0 0 0 5-2.5c.4-4.3-.7-8-2.9-11.4ZM8.5 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="container nav__inner">
+    <a class="brand" href="../index.html" aria-label="SceneView home"><svg class="brand__mark"><use href="#i-logo"/></svg>SceneView</a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="https://sceneview.github.io/docs/">Docs</a>
+      <a href="https://sceneview.github.io/docs/samples/">Samples</a>
+      <a href="https://sceneview.github.io/docs/showcase/">Showcase</a>
+      <a href="https://sceneview.github.io/web-demo/">Web demo</a>
+    </nav>
+    <div class="nav__end">
+      <a class="nav__gh" href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg><use href="#i-gh"/></svg><span data-stars data-metric="stars">1.3K</span></a>
+      <button class="icon-btn theme-toggle" type="button" aria-label="Switch theme"><svg class="i-moon"><use href="#i-moon"/></svg><svg class="i-sun"><use href="#i-sun"/></svg></button>
+      <a class="btn btn--tonal" href="https://sceneview.github.io/docs/quickstart/" data-start>Get started</a>
+      <button class="icon-btn nav__menu" type="button" aria-controls="menu" aria-expanded="false" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="sheet" id="menu" aria-hidden="true">
+  <div class="sheet__scrim" data-close-sheet></div>
+  <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sheet__head">
+      <span class="sheet__title">Menu</span>
+      <button class="icon-btn" type="button" data-close-sheet aria-label="Close menu"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <ul class="sheet__links">
+      <li><a href="https://sceneview.github.io/docs/">Docs <span>quickstarts, API</span></a></li>
+      <li><a href="https://sceneview.github.io/docs/samples/">Samples <span>Android, Apple, web</span></a></li>
+      <li><a href="https://sceneview.github.io/docs/showcase/">Showcase</a></li>
+      <li><a href="https://sceneview.github.io/web-demo/">Web demo <span>in the browser</span></a></li>
+      <li><a href="https://github.com/sceneview/sceneview">GitHub <span data-stars data-stars-prefix="★ "></span></a></li>
+      <li><a href="https://discord.gg/UbNDDBTNqb">Discord <span>community</span></a></li>
+    </ul>
+    <div class="sheet__row">
+      <a class="btn btn--filled" href="https://sceneview.github.io/docs/quickstart/" data-start>Get started</a>
+      <button class="btn btn--outlined theme-toggle" type="button" aria-label="Switch theme"><svg class="i-moon"><use href="#i-moon"/></svg><svg class="i-sun"><use href="#i-sun"/></svg>Theme</button>
+    </div>
+  </div>
+</div>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container shopify-hero">
+      <div class="shopify-copy">
+        <p class="eyebrow">SceneView for Shopify · Local draft</p>
+        <h1 class="display" id="hero-title">One product photo → <em>3D and AR</em> in your Shopify store</h1>
+        <p class="lead">Give shoppers a closer look. Start with a product photo, prepare a 3D model, and let customers explore it from every angle or picture it in their space.</p>
+        <div class="hero__ctas">
+          <a class="btn btn--filled btn--lg" href="https://3d.sceneview.dev">Start with a photo</a>
+          <a class="btn btn--outlined btn--lg" href="#calculator">Explore the impact</a>
+        </div>
+        <p class="small-note">A photo-to-store workflow concept. Review model quality, dimensions and theme compatibility before publishing.</p>
+      </div>
+      <figure class="product-demo" aria-labelledby="demo-caption">
+        <div class="demo-top"><span>Product detail</span><span class="demo-tag">3D preview</span></div>
+        <div class="demo-stage">
+          <img src="../assets/home/hero-smeg-toaster-wide-960.webp" width="960" height="600" alt="Mint green toaster rendered in 3D, showing its chrome details and curved sides" fetchpriority="high">
+          <span class="demo-orbit" aria-hidden="true"></span>
+          <span class="demo-stage-label">From flat image to spatial detail</span>
+        </div>
+        <div class="demo-detail"><div><span class="eyebrow">The everyday collection</span><h2 class="h3">A new perspective.</h2></div><svg aria-hidden="true"><use href="#i-cube"/></svg></div>
+        <div class="demo-journey" aria-label="Illustrated workflow"><span>Product photo</span><span>3D model</span><span>AR in your space</span></div>
+        <figcaption id="demo-caption">Illustrative storefront using an existing site render. This static preview does not generate a model or open AR. <a href="../credits.html">Model credits</a>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section workflow" aria-labelledby="workflow-title">
+    <div class="container">
+      <div class="section__head"><p class="eyebrow">From photo to product page</p><h2 class="h2" id="workflow-title">Let the product do the showing.</h2></div>
+      <div class="workflow-grid">
+        <article><h3 class="h3">Start with a clear photo</h3><p>Choose a well-lit product image with a clean background. Use it as the starting point for your 3D asset.</p></article>
+        <article><h3 class="h3">Review the model</h3><p>Inspect shape, materials and scale. Check details that a single photo cannot show, and correct them before export.</p></article>
+        <article><h3 class="h3">Bring it to Shopify</h3><p>Add the prepared model to your product media. Preview the 3D and AR experience in a compatible theme and browser.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section calculator" id="calculator" aria-labelledby="calculator-title">
+    <div class="container">
+      <div class="section__head"><p class="eyebrow">Explore your assumptions</p><h2 class="h2" id="calculator-title">What could AR change for your store?</h2><p class="lead">A simple ROI calculator for monthly order value. Adjust the inputs to compare a baseline with an assumed AR uplift.</p></div>
+      <div class="calculator-grid">
+        <form id="roi-form" aria-label="ROI assumptions" aria-describedby="assumption-note" novalidate>
+          <div class="input-grid">
+            <label for="visitors">Monthly visitors<input id="visitors" name="visitors" type="number" inputmode="numeric" min="0" max="1000000000" step="1" value="10000" required></label>
+            <label for="conversion">Conversion rate (%)<input id="conversion" name="conversion" type="number" inputmode="decimal" min="0" max="100" step="any" value="2" required></label>
+            <label for="order-value">Average order value (USD)<input id="order-value" name="orderValue" type="number" inputmode="decimal" min="0" max="1000000000" step="any" value="80" required></label>
+            <label for="uplift">Assumed AR uplift (%)<input id="uplift" name="uplift" type="number" inputmode="decimal" min="-100" max="1000" step="any" value="10" aria-describedby="assumption-note" required></label>
+          </div>
+          <p class="small-note" id="assumption-note">Uplift is an assumption, not a measured result or guarantee. A 10% relative uplift takes a 2% conversion rate to 2.2%. This scenario applies that uplift to all visitors.</p>
+          <p class="input-error" id="input-error" role="status" hidden>Enter valid values in all four fields. Visitors must be a whole number from 0 to 1,000,000,000; conversion 0–100%; order value 0–1,000,000,000; uplift −100–1,000%.</p>
+          <noscript><p>Enable JavaScript to calculate your scenario. All calculations run in your browser.</p></noscript>
+        </form>
+        <div class="results" role="region" aria-label="Estimated monthly impact" aria-live="polite" aria-atomic="true">
+          <p class="eyebrow">Illustrative monthly impact</p>
+          <p class="result-label">Additional order value</p><output class="result-main" id="additional-value" for="visitors conversion order-value uplift">—</output>
+          <dl class="result-list">
+            <div><dt>Baseline order value</dt><dd><output id="baseline-value" for="visitors conversion order-value">—</output></dd></div>
+            <div><dt>With assumed uplift</dt><dd><output id="projected-value" for="visitors conversion order-value uplift">—</output></dd></div>
+            <div><dt>Estimated additional orders</dt><dd><output id="additional-orders" for="visitors conversion uplift">—</output></dd></div>
+            <div><dt>Scenario conversion rate</dt><dd><output id="projected-rate" for="conversion uplift">—</output></dd></div>
+          </dl>
+          <p class="small-note">Estimate only. Excludes implementation costs, fees, margins and returns; it does not calculate profit or a net ROI percentage. Scenario conversion is capped at 100%.</p>
+        </div>
+      </div>
+      <details class="calculation-details"><summary>How the estimate works</summary><p>Baseline orders = monthly visitors × conversion rate ÷ 100. Scenario rate = conversion rate × (1 + assumed uplift ÷ 100), capped at 100%. Additional orders = scenario orders − baseline orders. Each order value = orders × average order value. Results are rounded for display.</p></details>
+    </div>
+  </section>
+
+  <!-- TODO: If approved plan content is needed, place it in one standalone,
+       removable section here. Keep all plan amounts and terms inside that section. -->
+
+  <section class="section shopify-finale" aria-labelledby="next-title"><div class="container"><p class="eyebrow">Make room for a closer look</p><h2 class="h2" id="next-title">Your next product story starts with a photo.</h2><a class="btn btn--filled btn--lg" href="https://3d.sceneview.dev">Explore SceneView 3D</a></div></section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer__grid">
+      <div class="footer__brand">
+        <a class="brand" href="../index.html"><svg class="brand__mark"><use href="#i-logo"/></svg>SceneView</a>
+        <p>3D and AR for Android (Compose), web and Compose Multiplatform desktop. Open source under Apache 2.0.</p>
+      </div>
+      <div><h2 class="footer__h">Product</h2><ul>
+        <li><a href="https://sceneview.github.io/docs/">Docs</a></li><li><a href="https://sceneview.github.io/docs/samples/">Samples</a></li>
+        <li><a href="https://sceneview.github.io/docs/showcase/">Showcase</a></li><li><a href="https://sceneview.github.io/web-demo/">Web demo</a></li>
+        <li><a href="https://sceneview.github.io/use-cases.html">3D scan use cases</a></li>
+        <li><a href="https://sceneview.github.io/api/sceneview/latest/sceneview/">API reference</a></li></ul></div>
+      <div><h2 class="footer__h">Platforms</h2><ul>
+        <li><a href="https://sceneview.github.io/docs/quickstart/">Android</a></li><li><a href="https://sceneview.github.io/docs/quickstart-ios/">Apple (end of life)</a></li>
+        <li><a href="https://sceneview.github.io/docs/quickstart-web/">Web</a></li><li><a href="https://sceneview.github.io/docs/quickstart-flutter/">Flutter (end of life)</a></li>
+        <li><a href="https://sceneview.github.io/docs/quickstart-react-native/">React Native (end of life)</a></li><li><a href="https://sceneview.github.io/docs/compose-multiplatform/">Desktop</a></li></ul></div>
+      <div><h2 class="footer__h">Resources</h2><ul>
+        <li><a href="https://sceneview.github.io/docs/changelog/">Changelog</a></li><li><a href="https://sceneview.github.io/docs/migration/">Migration guide</a></li>
+        <li><a href="https://sceneview.github.io/llms.txt">llms.txt</a></li><li><a href="https://sceneview.github.io/credits.html">Credits</a></li></ul></div>
+      <div><h2 class="footer__h">Community</h2><ul>
+        <li><a href="https://github.com/sceneview/sceneview">GitHub</a></li><li><a href="https://discord.gg/UbNDDBTNqb">Discord</a></li>
+        <li><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a></li>
+        <li><a href="https://sceneview.github.io/docs/contributing/">Contributing</a></li><li><a href="https://opencollective.com/sceneview">Donate</a></li><li><a href="https://sceneview.github.io/sponsors.html">Sponsors</a></li></ul></div>
+    </div>
+    <p class="footer__credits">Demo model: SMEG toaster by The Fresh Lab, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="../credits.html">All model credits</a></p>
+    <div class="footer__legal"><span>© 2026 SceneView contributors</span><span class="footer__legal-links"><a href="../privacy.html">Privacy</a><a href="../credits.html">Credits</a></span></div>
+  </div>
+</footer>
+</body>
+</html>
