@@ -83,7 +83,7 @@ import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.utils.SurfaceMirrorer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -856,8 +856,10 @@ fun SceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
+    // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
-        AtomicBoolean(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     // Reference to the owner View (SurfaceView/TextureView) that the scene is attached to.
     // Used by viewNodeWindowManager.resume() to locate the parent window for off-screen attachment.
@@ -865,10 +867,10 @@ fun SceneView(
     DisposableEffect(lifecycle, viewNodeWindowManager) {
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                isResumed.set(true)
+                isResumed.value = true
                 // Coming back to the foreground is a push invalidation, and it has to be written
-                // here: `isResumed` is an `AtomicBoolean`, deliberately — it is polled from the
-                // loop's inner wait and must not recompose the whole call sixty times a second.
+                // here: `isResumed` is a plain StateFlow, deliberately not Compose state — the
+                // loop parks on it, and it must not recompose the whole call on every flip.
                 // So nothing about the resume reaches the gate on its own. The blanket
                 // `SideEffect` used to cover this by accident (the activity usually recomposes on
                 // resume) and the surface usually gets re-created on top, which is why it never
@@ -884,7 +886,7 @@ fun SceneView(
                 }
             }
             override fun onPause(owner: LifecycleOwner) {
-                isResumed.set(false)
+                isResumed.value = false
                 viewNodeWindowManager?.pause()
             }
         }
@@ -1181,15 +1183,16 @@ fun SceneView(
     LaunchedEffect(engine, renderer, view, scene) {
         while (true) {
             when {
-                // Not resumed — poll the lifecycle flag the DisposableEffect below flips, and
-                // stop asking the panel for a cadence first. A paused view that is still attached
-                // never reaches `onDetachedFromSurface`, so without this its last vote — the
-                // display maximum, if it paused while something was moving — stays standing for as
-                // long as the app is in the background. `setFrameRateVote` deduplicates, so the
-                // repeat at 10 Hz costs nothing after the first pass.
-                !isResumed.get() -> {
+                // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
+                // above flips the flag back. A paused view that is still attached never reaches
+                // `onDetachedFromSurface`, so without the withdrawal its last vote — the display
+                // maximum, if it paused while something was moving — would stay standing for as
+                // long as the app is in the background. Park, don't poll: this used to be a
+                // `delay(100)` loop, which woke the main thread 10x/s for the whole time the app
+                // sat in the background (#5330). The loop re-enters from the top on resume.
+                !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
-                    delay(100)
+                    awaitLifecycleResumed(isResumed)
                 }
 
                 // Rendering paused and the surface is not owed a frame — park, don't poll. A
@@ -1427,7 +1430,7 @@ fun SceneView(
                     // Record the owner view so the ViewNode off-screen WindowManager can attach to
                     // its parent window once the lifecycle is RESUMED.
                     ownerViewRef.set(sv)
-                    if (isResumed.get()) viewNodeWindowManager?.resume(sv)
+                    if (isResumed.value) viewNodeWindowManager?.resume(sv)
                 }
             },
             update = {}
@@ -1439,7 +1442,7 @@ fun SceneView(
                 TextureView(ctx).also { tv ->
                     sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
                     ownerViewRef.set(tv)
-                    if (isResumed.get()) viewNodeWindowManager?.resume(tv)
+                    if (isResumed.value) viewNodeWindowManager?.resume(tv)
                 }
             },
             update = {}

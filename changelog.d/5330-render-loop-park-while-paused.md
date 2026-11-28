@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`ARSceneView` and `SceneView` no longer wake the CPU while the app is in the background ([#5330](https://github.com/sceneview/sceneview/issues/5330)).** Below `RESUMED`, the render loop polled the lifecycle every 16 ms in AR (about 11 % CPU on a Pixel 3a, until Android killed the process for excessive CPU) and every 100 ms in 3D. It now suspends until `ON_RESUME` and schedules nothing in between; frames resume on the first vsync after the resume.
