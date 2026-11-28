@@ -61,7 +61,7 @@ internal fun billboardSize(
  *                               `null`, the height is derived from the bitmap's aspect ratio.
  * @param heightMeters           Height of the quad in world-space meters. When [widthMeters] is
  *                               `null`, the width is derived from the bitmap's aspect ratio. When
- *                               both dimensions are `null`, the longer edge is 1 unit.
+ *                               both dimensions are `null`, the width/height vector has unit length.
  * @param cameraPositionProvider Initial value of [BillboardNode.cameraPositionProvider]: the camera
  *                               world position to face, read every frame. `null` (default) leaves
  *                               the orientation alone.
@@ -109,6 +109,11 @@ open class BillboardNode(
 
     /**
      * Convenience setter — updates the displayed bitmap and (optionally) re-sizes the quad.
+     *
+     * A single dimension derives the other from [newBitmap]'s aspect ratio; both dimensions
+     * are used exactly. With neither, [ImageNode]'s existing bitmap sizing behavior applies:
+     * an explicitly sized node keeps its geometry, while an auto-sized node normalizes the
+     * new bitmap's width/height vector.
      */
     fun updateBitmap(
         newBitmap: Bitmap,
