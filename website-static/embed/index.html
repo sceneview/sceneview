@@ -28,6 +28,7 @@
   <!-- SceneView.js — Filament PBR renderer -->
   <script src="../js/filament/filament.js"></script>
   <script src="../js/sceneview.js?v=4.76.0"></script>
+  <script src="/assets/hero-fit.js"></script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -175,7 +176,33 @@
     <canvas id="viewer"></canvas>
 
     <a class="watermark" href="https://sceneview.github.io" target="_blank" rel="noopener" title="SceneView — 3D & AR SDK">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-right)"/>
+  </g>
+</svg>
       SceneView
     </a>
   </div>
@@ -213,10 +240,33 @@
       }
 
       SceneView.modelViewer('viewer', modelUrl, { autoRotate: autorotate })
-        .then(function () { loading.classList.add('hidden'); })
-        .catch(function () { loading.classList.add('hidden'); });
+        .then(async function (viewer) {
+          var observer;
+          window.addEventListener('pagehide', function () { observer?.disconnect(); viewer.dispose(); }, { once: true });
+          var url = new URL(modelUrl, location.origin);
+          if (url.origin === location.origin && url.pathname === '/web-demo/models/animated_dragon.glb') {
+            var response = await fetch('/assets/dragon-bounds.json');
+            if (!response.ok) throw new Error('The animation envelope could not load.');
+            var bounds = await response.json();
+            function frame() {
+              if (!canvas.clientWidth || !canvas.clientHeight) return;
+              var fit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
+              viewer.setCameraOrbit(fit);
+              viewer.setOrbitLimits({ minHeight: fit.height, maxHeight: fit.height, minRadius: fit.radius, maxRadius: fit.radius });
+            }
+            frame();
+            observer = new ResizeObserver(frame); observer.observe(canvas);
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) viewer.playAnimation(0, true);
+          }
+          await viewer.whenReady();
+          loading.classList.add('hidden');
+        })
+        .catch(function () {
+          loading.classList.add('hidden');
+          error.querySelector('div').textContent = 'The model could not load. Check WebGL2 support and the model URL.';
+          error.classList.add('visible');
+        });
 
-      setTimeout(function () { loading.classList.add('hidden'); }, 15000);
     })();
   </script>
 </body>

@@ -14,40 +14,60 @@ const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
-test('both pages use only the approved public repository count claim', () => {
-  for (const [page, html] of [['index.html', home], ['companies.html', companies]]) {
-    const text = staticHtml(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
-    const claims = text.match(/\b(?:over\s+|at\s+least\s+|more\s+than\s+)?\d[\d,]*\+?\s+(?:distinct\s+)?public\s+repositories(?:\s+declare\s+it\s+as\s+a\s+dependency)?/gi) || [];
-    assert.ok(claims.length, `${page} must include the adoption claim`);
-    for (const claim of claims) {
-      assert.equal(claim, 'over 500 public repositories declare it as a dependency', page);
-    }
+test('the five primary pages share one navigation and accurate platform labels', () => {
+  const expected = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'];
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
+    const html = read(file);
+    const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
+    assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
+    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+  }
+  assert.match(home, /Android <b>Stable/);
+  assert.match(home, /Web \+ Desktop <b>Alpha/);
+});
+
+test('the production evidence survives without JavaScript and remains dated', () => {
+  const production = staticHtml(read('production.html'));
+  for (const name of ['Volkswagen', 'myAudi', 'My Porsche', 'My CUPRA', 'Philips Hue', 'Medal', 'IKEA', 'Bitkey', 'Vocable']) {
+    assert.ok(production.includes(name), name);
+  }
+  assert.match(production, /not endorsements/);
+  assert.equal((production.match(/Public build dependency/g) || []).length, 2);
+  assert.equal((production.match(/Google Play build/g) || []).length, 7);
+  assert.match(production, /November 17, 2026/);
+});
+
+test('old viewer and showcase URLs redirect and preserve model queries and hashes', () => {
+  for (const file of ['view.html', 'web.html', 'geometry-demo.html', 'scene-lab.html', 'platforms-showcase.html', 'open/index.html', 'preview/index.html', 'rerun/index.html', 'showcase.html', 'use-cases.html', 'companies.html']) {
+    const html = read(file);
+    const destination = /(?:showcase.html|use-cases.html|companies.html)/.test(file) && file !== 'platforms-showcase.html' ? '/production.html' : '/playground.html';
+    assert.ok(html.includes('content="0;url=' + destination + '"'), file);
+    assert.ok(html.includes('href="https://sceneview.github.io' + destination + '"'), file);
+    const context = { location: { search: '?url=https%3A%2F%2Fexample.com%2Fm.glb', hash: '#model', replace(value) { this.value = value; } } };
+    runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
+    assert.equal(context.location.value, destination + context.location.search + context.location.hash, file);
   }
 });
 
-test('the adoption figure links directly to a dated, reproducible source', () => {
-  assert.match(home, /href="\/companies\.html#adoption"[^>]*>over 500 public repositories/);
-  const adoption = companies.match(/<section id="adoption"[\s\S]*?<\/section>/)[0];
-  const link = adoption.match(/href="(https:\/\/github\.com\/search\?[^"]+)"/);
-  assert.ok(link, 'the adoption section must link to GitHub code search');
-  const url = new URL(link[1].replaceAll('&amp;', '&'));
-  assert.equal(url.searchParams.get('type'), 'code');
-  assert.equal(url.searchParams.get('q'), '"io.github.sceneview:" -org:sceneview -user:ThomasGorisse');
-  assert.match(adoption, /<time datetime="\d{4}-\d{2}-\d{2}">[^<]+<\/time>/);
+test('sponsor destinations are Open Collective first and GitHub Sponsors second', () => {
+  const html = read('sponsors.html');
+  const destinations = [...html.matchAll(/href="(https:\/\/(?:opencollective.com|github.com\/sponsors)[^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(destinations, ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
 });
 
-test('the companies anchor reserves the fixed header plus the home page gap', () => {
-  assert.match(companies, /html\s*\{\s*scroll-padding-top:\s*calc\(var\(--nav-height\) \+ 16px\)/);
-});
-
-test('both pages include adopter names in their HTML without JavaScript', () => {
-  const proof = staticHtml(home).match(/<section[^>]+id="proof"[\s\S]*?<\/section>/)[0];
-  const adoption = staticHtml(companies).match(/<section id="adoption"[\s\S]*?<\/section>/)[0];
-  for (const name of ['Medal', 'IKEA', 'Bitkey', 'Vocable']) {
-    assert.ok(proof.includes(name), `home HTML must name ${name}`);
-    assert.ok(adoption.includes(name), `companies HTML must name ${name}`);
-  }
-  assert.doesNotMatch(home + companies, /<script[^>]+adoption-orgs\.js/);
+test('theme selection follows the query, saved choice and system in that order', () => {
+  const system = { matches: true, addEventListener(event, callback) { this.change = callback; } };
+  let saved = 'light';
+  const context = { document: { documentElement: { dataset: {} } }, location: { search: '?theme=dark' }, localStorage: { getItem: () => saved }, matchMedia: () => system, URLSearchParams };
+  runInNewContext(read('assets/theme.js'), context);
+  assert.equal(context.document.documentElement.dataset.theme, 'dark');
+  context.location.search = '?theme=light'; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'light');
+  context.location.search = ''; saved = 'dark'; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'dark');
+  saved = undefined; system.matches = false; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'light');
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {

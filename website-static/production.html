@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>In production — SceneView</title>
+<meta name="description" content="Explore apps and open source projects using SceneView, with dated dependency observations and links to the sources.">
+<link rel="canonical" href="https://sceneview.github.io/production.html">
+<meta property="og:title" content="In production — SceneView">
+<meta property="og:description" content="Explore apps and open source projects using SceneView, with dated dependency observations and links to the sources.">
+<meta property="og:image" content="https://sceneview.github.io/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.github.io/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.github.io/production.html">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<meta name="twitter:title" content="In production — SceneView">
+<meta name="twitter:description" content="Explore apps and open source projects using SceneView, with dated dependency observations and links to the sources.">
+<meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+<meta name="twitter:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/v2.js" defer></script></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-1-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-1-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-1-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-1-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-1-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-1-right)"/>
+  </g>
+</svg><span>SceneView<small>Spatial SDK</small></span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html">Docs</a>
+<a href="/production.html" aria-current="page">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<main id="main">
+<section class="page-intro">
+<p class="eyebrow">SCENEVIEW IN PRODUCTION</p>
+<h1>Part of the apps<br>you <em>already know.</em></h1>
+<p>Open source infrastructure, inside everyday products. These apps and projects use SceneView.</p></section>
+<section class="app-grid" id="adoption">
+<a class="app-card" href="https://play.google.com/store/apps/details?id=com.volkswagen.weconnect">
+<div class="app-logo"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Connected vehicles</p>
+<h2>Volkswagen</h2>
+<p class="note">Google Play build · November 17, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant">
+<div class="app-logo"><img src="/assets/brand/used-in/audi-logo.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Connected vehicles</p>
+<h2>myAudi</h2>
+<p class="note">Google Play build · November 17, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=de.porsche.one">
+<div class="app-logo"><img src="/assets/brand/used-in/porsche-logo.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Connected vehicles</p>
+<h2>My Porsche</h2>
+<p class="note">Google Play build · November 17, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=com.cupra.mycupra">
+<div class="app-logo"><img src="/assets/brand/used-in/cupra-logo.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Connected vehicles</p>
+<h2>My CUPRA</h2>
+<p class="note">Google Play build · November 17, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=com.philips.lighting.hue2">
+<div class="app-logo"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Connected lighting</p>
+<h2>Philips Hue</h2>
+<p class="note">Google Play build · November 17, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=com.ingka.ikea.app">
+<div class="app-logo"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Home & interiors</p>
+<h2>IKEA</h2>
+<p class="note">Google Play build · November 9, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://play.google.com/store/apps/details?id=tv.medal.recorder">
+<div class="app-logo"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Gaming & capture</p>
+<h2>Medal</h2>
+<p class="note">Google Play build · November 9, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://github.com/proto-at-block/bitkey">
+<div class="app-logo"><img src="/assets/brand/used-in/bitkey-logo-black.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Open source · Block</p>
+<h2>Bitkey</h2>
+<p class="note">Public build dependency · November 9, 2026</p><span class="text-link">View source</span></a>
+<a class="app-card" href="https://github.com/willowtreeapps/vocable-android">
+<div class="app-logo"><img src="/assets/brand/used-in/willowtree-logo-white.svg" alt="" loading="lazy"></div>
+<p class="eyebrow">Accessible communication</p>
+<h2>Vocable</h2>
+<p class="note">Public build dependency · November 9, 2026</p><span class="text-link">View source</span></a></section>
+<section class="section evidence">
+<p class="eyebrow">ABOUT THIS LIST</p>
+<h2>Dependencies.<br>With context.</h2>
+<p>Store entries link to apps whose Android builds were checked on the dates shown. Open source entries link to projects that declare SceneView in their build files. These are dependency observations, not endorsements or claims about a specific feature.</p>
+<p>GeneXus’s <a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality">Augmented Reality module</a> and the <a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera">TruVideo camera SDK</a> also declare SceneView dependencies on Maven Central (checked November 9, 2026).</p>
+<a class="text-link" href="https://github.com/sceneview/sceneview#used-in">See the project’s adoption record</a></section>
+<section class="section docs-links">
+<div>
+<p class="eyebrow">BUILD WITH CONFIDENCE</p>
+<h2>An open foundation.</h2>
+<p>SceneView is Apache 2.0 licensed. Android is Stable; web and desktop are Alpha.</p></div>
+<div class="link-list">
+<a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><b>License</b><span>Read the Apache 2.0 terms</span></a>
+<a href="/docs/platforms/"><b>Platform maturity</b><span>Support and limitations by target</span></a>
+<a href="https://github.com/sceneview/sceneview/releases"><b>Releases</b><span>Published versions and release notes</span></a>
+<a href="https://github.com/sceneview/sceneview/security/policy"><b>Security</b><span>How to report a vulnerability</span></a></div></section></main>
+<footer>
+<div class="footer-top">
+<a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-2-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-2-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-2-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-2-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-2-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-2-right)"/>
+  </g>
+</svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<a href="https://github.com/sceneview/sceneview">Source on GitHub</a></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a>
+<a href="https://github.com/sceneview/sceneview/discussions">Community</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>

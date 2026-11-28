@@ -21,6 +21,9 @@ EXTERNAL_URLS = {
     "llms.txt": ("llms.txt",),
     "llms-full.txt": ("docs/docs/llms-full.txt",),
 }
+# A new destination inherits its predecessor's history until its first commit.
+# This also lets a local-only redesign generate a sitemap without committing.
+PREDECESSORS = {"production.html": "website-static/companies.html"}
 JS_REDIRECT = re.compile(
     r"\b(?:(?:window|document|self|top)\s*\.\s*)?location"
     r"(?:\s*\.\s*href)?\s*=(?!=)|"
@@ -120,7 +123,10 @@ def generate(root):
         url = urljoin(ORIGIN + quote(route), page.canonical or "")
         if urlsplit(url).netloc != urlsplit(ORIGIN).netloc:
             continue  # An external canonical belongs in that site's sitemap.
-        lastmod = last_modified(root, path.relative_to(root).as_posix())
+        sources = [path.relative_to(root).as_posix()]
+        if route in PREDECESSORS:
+            sources.append(PREDECESSORS[route])
+        lastmod = last_modified(root, *sources)
         entries[url] = max(entries.get(url, ""), lastmod)
     if not entries:
         raise ValueError("No indexable HTML pages found in website-static.")
