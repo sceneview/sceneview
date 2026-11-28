@@ -204,7 +204,7 @@
       </div>
 
       <div class="hero__media">
-        <div class="hero-stage-shell">
+        <div class="hero-stage-shell" id="hero-stage-shell" data-mood="neutral" data-wireframe="false" data-autorotate="true">
           <div class="hero-mode" role="tablist" aria-label="Hero showcase mode" data-hero-mode>
             <button type="button" class="hero-mode__tab" role="tab" id="hm-dragon" aria-controls="hero-panel-dragon" aria-selected="true" data-key="dragon"><span class="hero-mode__dot" aria-hidden="true"></span>AR Dragon (Live)</button>
             <button type="button" class="hero-mode__tab" role="tab" id="hm-webgl" aria-controls="hero-panel-webgl" aria-selected="false" tabindex="-1" data-key="webgl"><svg aria-hidden="true"><use href="#i-cube"/></svg>Interactive 3D WebGL</button>
@@ -213,9 +213,12 @@
           <div id="hero-panel-dragon" role="tabpanel" aria-labelledby="hm-dragon">
             <div class="dragon-stage">
               <img class="dragon-stage__backdrop" src="assets/home/dragon-poster.jpg" alt="" aria-hidden="true">
+              <div class="hero-stage-atmo" aria-hidden="true"></div>
               <div class="dragon-stage__viewport">
                 <video id="dragon-hero-video" class="dragon-stage__video" src="assets/home/dragon-hero.mp4" data-sound-src="assets/home/dragon-showcase.mp4" poster="assets/home/dragon-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Living AR Dragon anchored at 1:1 scale on a real room floor using ARCore and Filament"></video>
-                <div class="dragon-stage__hud"><span class="dragon-stage__hud-dot" aria-hidden="true"></span><span>ARCore + Filament · 1:1</span></div>
+                <div class="hero-stage-grade" aria-hidden="true"></div>
+                <div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
+                <div class="dragon-stage__hud"><span class="dragon-stage__hud-dot" aria-hidden="true"></span><span data-hero-hud-label>ARCore + Filament · Studio Neutral</span></div>
               </div>
               <button id="dragon-sound-btn" class="dragon-sound-btn" type="button" aria-pressed="false" aria-label="Enable sound on AR Dragon video">🔊 Sound</button>
             </div>
@@ -230,17 +233,60 @@
                  data-anim="0" data-elev="0.22" data-angle="0.45" data-fill="0.82"
                  data-autoload="tap" data-mobile="tap">
               <div class="stage__box">
+                <div class="hero-stage-atmo" aria-hidden="true"></div>
                 <div class="stage__frame">
                   <img class="stage__poster" src="/web-demo/thumbs/animated_dragon.webp" width="960" height="600" loading="lazy"
                        alt="An animated 3D dragon rendered in real time by SceneView WebGL2 on Google Filament.">
                   <canvas class="stage__canvas" role="img" aria-label="Interactive animated 3D dragon model. Drag sideways to turn it."></canvas>
                 </div>
+                <div class="hero-stage-grade" aria-hidden="true"></div>
+                <div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
+                <div class="dragon-stage__hud"><span class="dragon-stage__hud-dot" aria-hidden="true"></span><span data-hero-hud-label>Filament WebGL2 · Studio Neutral</span></div>
               </div>
               <div class="stage__bar">
                 <p class="stage__credit credit"><a href="/web-demo/">Animated dragon</a> by LasquetiSpice, CC&nbsp;BY&nbsp;4.0</p>
                 <button class="stage__load btn btn--text" type="button"><svg><use href="#i-cube"/></svg>View in 3D</button>
                 <button class="stage__pause icon-btn" type="button" aria-pressed="false" aria-label="Pause the rotation"><svg class="i-pause"><use href="#i-pause"/></svg><svg class="i-play"><use href="#i-play"/></svg></button>
               </div>
+            </div>
+          </div>
+
+          <!-- Studio Relight Control Bar + Live Compose Code Dock -->
+          <div class="hero-relight" data-hero-relight>
+            <div class="hero-relight__top">
+              <span class="hero-relight__label">Studio Relight</span>
+              <div class="hero-relight__toggles" role="group" aria-label="Stage overlays and motion">
+                <button type="button" class="relight-toggle" aria-pressed="false" data-relight-wireframe>
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                  <span>Wireframe</span>
+                </button>
+                <button type="button" class="relight-toggle" aria-pressed="true" data-relight-rotate>
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5"/></svg>
+                  <span>Auto-Rotate</span>
+                </button>
+              </div>
+            </div>
+            <div class="hero-relight__moods" role="radiogroup" aria-label="Lighting mood" data-relight-moods>
+              <button type="button" class="relight-chip" role="radio" aria-checked="true" data-mood="neutral">
+                <span class="relight-swatch relight-swatch--neutral" aria-hidden="true"></span>Studio Neutral
+              </button>
+              <button type="button" class="relight-chip" role="radio" aria-checked="false" data-mood="golden">
+                <span class="relight-swatch relight-swatch--golden" aria-hidden="true"></span>Golden Hour
+              </button>
+              <button type="button" class="relight-chip" role="radio" aria-checked="false" data-mood="neon">
+                <span class="relight-swatch relight-swatch--neon" aria-hidden="true"></span>Cyber Neon
+              </button>
+              <button type="button" class="relight-chip" role="radio" aria-checked="false" data-mood="gallery">
+                <span class="relight-swatch relight-swatch--gallery" aria-hidden="true"></span>Gallery Spotlight
+              </button>
+            </div>
+            <div class="hero-relight__code">
+              <div class="hero-relight__code-head">
+                <span class="hero-relight__code-lang">Jetpack Compose · Live</span>
+                <button class="copy hero-relight__copy" type="button" aria-label="Copy Compose snippet" data-relight-copy
+                        data-copy-text='SceneView(&#10;    environment = rememberHDREnvironment(environmentLoader, "environments/studio_neutral.hdr"),&#10;    mainLightNode = rememberMainLightNode(engine) { intensity = 90_000f },&#10;    renderQuality = RenderQuality.Default,&#10;) {&#10;    ModelNode(modelInstance = dragon, autoAnimate = true)&#10;}'><svg class="i-copy"><use href="#i-copy"/></svg><svg class="i-check"><use href="#i-check"/></svg></button>
+              </div>
+              <pre class="hero-relight__pre"><code data-relight-code><span class="cl"><span class="f">SceneView</span>(</span><span class="cl" style="--in:4"><span class="in">    </span>environment = <span class="f">rememberHDREnvironment</span>(environmentLoader, <span class="s" data-relight-env>"environments/studio_neutral.hdr"</span>),</span><span class="cl" style="--in:4"><span class="in">    </span>mainLightNode = <span class="f">rememberMainLightNode</span>(engine) { <span data-relight-light>intensity = <span class="n">90_000f</span></span> },</span><span class="cl" style="--in:4"><span class="in">    </span>renderQuality = RenderQuality.<span class="k" data-relight-quality>Default</span>,</span><span class="cl">) {</span><span class="cl" style="--in:4"><span class="in">    </span><span class="f">ModelNode</span>(modelInstance = dragon, autoAnimate = <span class="k" data-relight-anim>true</span>)<span class="c" data-relight-wire hidden> // PrimitiveType.LINES</span></span><span class="cl">}</span></code></pre>
             </div>
           </div>
         </div>
@@ -318,7 +364,246 @@
     </div>
   </section>
 
-  <!-- 2a · BUILT WITH SCENEVIEW — flagship real-world apps and spatial AR demos -->
+  <!-- 2a · AR REALISM COMPARISON — interactive before/after split slider comparing
+       raw AR placement against SceneView 4.x AR Engine (shadows, occlusion, fading planes, PBR IBL). -->
+  <section class="section" id="ar-realism" aria-labelledby="ar-realism-title">
+    <div class="container">
+      <div class="section__head">
+        <div class="section__eyebrow"><span class="hero__eyebrow-dot" aria-hidden="true"></span><span>SceneView 4.x AR Engine</span></div>
+        <h2 class="h2 reveal" id="ar-realism-title">From floating mesh to physical presence</h2>
+        <p class="lead reveal">Drag the slider to compare raw AR placement against SceneView 4.x: grounded contact shadows, real-time depth occlusion, soft fading world-space planes, and Environmental HDR PBR relighting.</p>
+      </div>
+
+      <div class="ar-compare-shell reveal">
+        <div class="ar-compare" data-ar-compare style="--split: 52%">
+          <!-- AFTER layer (base): SceneView 4.x AR Engine -->
+          <div class="ar-compare__layer ar-compare__layer--after">
+            <svg class="ar-compare__room" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sv-wall-after" x1="0" y1="0" x2="0.2" y2="1">
+                  <stop offset="0%" stop-color="#1E2436"/>
+                  <stop offset="55%" stop-color="#181E2E"/>
+                  <stop offset="100%" stop-color="#141927"/>
+                </linearGradient>
+                <linearGradient id="sv-floor-after" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2A241E"/>
+                  <stop offset="35%" stop-color="#3A2F25"/>
+                  <stop offset="100%" stop-color="#1D1712"/>
+                </linearGradient>
+                <radialGradient id="sv-window-glow" cx="76%" cy="22%" r="55%">
+                  <stop offset="0%" stop-color="#FFE6C2" stop-opacity="0.22"/>
+                  <stop offset="55%" stop-color="#93C5FD" stop-opacity="0.06"/>
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="sv-plane-fade" cx="50%" cy="68%" r="36%">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                  <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                </radialGradient>
+                <mask id="sv-plane-mask">
+                  <rect width="1200" height="640" fill="url(#sv-plane-fade)"/>
+                </mask>
+                <pattern id="sv-soft-dots" width="26" height="18" patternUnits="userSpaceOnUse">
+                  <circle cx="13" cy="9" r="1.45" fill="#ADC6FF" fill-opacity="0.7"/>
+                </pattern>
+                <radialGradient id="sv-contact-shadow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#04050A" stop-opacity="0.92"/>
+                  <stop offset="46%" stop-color="#070910" stop-opacity="0.62"/>
+                  <stop offset="76%" stop-color="#070910" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#070910" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="sv-cast-shadow" cx="46%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#05070C" stop-opacity="0.56"/>
+                  <stop offset="65%" stop-color="#05070C" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#05070C" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <!-- Studio living room backdrop -->
+              <rect width="1200" height="390" fill="url(#sv-wall-after)"/>
+              <rect width="1200" height="390" fill="url(#sv-window-glow)"/>
+              <!-- Subtle architectural wall paneling -->
+              <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1">
+                <line x1="220" y1="0" x2="220" y2="372"/>
+                <line x1="980" y1="0" x2="980" y2="372"/>
+                <rect x="760" y="54" width="160" height="210" rx="4" fill="#FFFFFF" fill-opacity="0.025"/>
+              </g>
+              <!-- Baseboard -->
+              <rect y="368" width="1200" height="22" fill="#121622"/>
+              <line x1="0" y1="368" x2="1200" y2="368" stroke="#FFFFFF" stroke-opacity="0.08"/>
+              <!-- Perspective oak floor -->
+              <rect y="390" width="1200" height="250" fill="url(#sv-floor-after)"/>
+              <g stroke="#0C0A08" stroke-opacity="0.34" stroke-width="1.2">
+                <line x1="600" y1="210" x2="-220" y2="640"/>
+                <line x1="600" y1="210" x2="80" y2="640"/>
+                <line x1="600" y1="210" x2="340" y2="640"/>
+                <line x1="600" y1="210" x2="600" y2="640"/>
+                <line x1="600" y1="210" x2="860" y2="640"/>
+                <line x1="600" y1="210" x2="1120" y2="640"/>
+                <line x1="600" y1="210" x2="1420" y2="640"/>
+                <line x1="0" y1="432" x2="1200" y2="432"/>
+                <line x1="0" y1="486" x2="1200" y2="486"/>
+                <line x1="0" y1="556" x2="1200" y2="556"/>
+              </g>
+              <!-- Soft fading world-space plane dots (SceneView 4.x planeRenderer) -->
+              <g mask="url(#sv-plane-mask)">
+                <polygon points="180,590 360,415 840,415 1020,590" fill="url(#sv-soft-dots)"/>
+                <ellipse cx="600" cy="512" rx="195" ry="54" fill="none" stroke="#ADC6FF" stroke-opacity="0.32" stroke-width="1.5" stroke-dasharray="4 7"/>
+              </g>
+              <!-- Directional DPCF cast shadow + tight grounded contact shadow -->
+              <ellipse cx="566" cy="526" rx="210" ry="48" fill="url(#sv-cast-shadow)"/>
+              <ellipse cx="598" cy="520" rx="154" ry="34" fill="url(#sv-contact-shadow)"/>
+              <ellipse cx="598" cy="522" rx="112" ry="18" fill="#030408" fill-opacity="0.62"/>
+            </svg>
+
+            <!-- Grounded PBR-relit armchair -->
+            <div class="ar-compare__model ar-compare__model--after">
+              <img src="assets/home/vp-armchair.webp" alt="Tan leather armchair grounded with DPCF contact shadows, PBR IBL lighting, and real-time depth occlusion." width="1200" height="960" loading="lazy">
+              <div class="ar-compare__rim-light" aria-hidden="true"></div>
+            </div>
+
+            <!-- Real-time depth occlusion foreground coffee table (cleanly occludes front-right corner of the armchair) -->
+            <svg class="ar-compare__occluder ar-compare__occluder--front" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sv-table-top" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#374158"/>
+                  <stop offset="100%" stop-color="#1E2538"/>
+                </linearGradient>
+                <linearGradient id="sv-table-side" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#161C2C"/>
+                  <stop offset="100%" stop-color="#0B0E16"/>
+                </linearGradient>
+              </defs>
+              <!-- Foreground studio table edge (real-world depth occluder) -->
+              <ellipse cx="775" cy="588" rx="168" ry="30" fill="#04060B" fill-opacity="0.7"/>
+              <path d="M645,496 L940,496 L995,552 L608,552 Z" fill="url(#sv-table-top)" stroke="#ADC6FF" stroke-opacity="0.22" stroke-width="1.2"/>
+              <path d="M608,552 L995,552 L995,576 L608,576 Z" fill="url(#sv-table-side)"/>
+              <rect x="634" y="576" width="16" height="64" rx="2" fill="#101522"/>
+              <rect x="928" y="576" width="16" height="64" rx="2" fill="#101522"/>
+              <!-- Ceramic mug + depth edge indicator -->
+              <rect x="742" y="458" width="38" height="44" rx="8" fill="#E2E8F0"/>
+              <path d="M780,468 C794,468 794,492 780,492" fill="none" stroke="#CBD5E1" stroke-width="4"/>
+              <ellipse cx="761" cy="460" rx="19" ry="5" fill="#F8FAFC"/>
+              <!-- Subtle depth-buffer silhouette highlight -->
+              <path d="M645,496 L608,552 L608,576" fill="none" stroke="#73DC82" stroke-opacity="0.7" stroke-width="2" stroke-dasharray="4 4"/>
+            </svg>
+
+            <div class="ar-compare__tag ar-compare__tag--after"><span class="ar-compare__tag-dot" aria-hidden="true"></span>SceneView 4.x AR Engine</div>
+            <div class="ar-compare__callouts ar-compare__callouts--after" aria-hidden="true">
+              <span class="ar-callout ar-callout--ok" style="left: 58%; top: 23%">Environmental HDR IBL</span>
+              <span class="ar-callout ar-callout--ok" style="left: 55%; top: 82%">Grounded DPCF contact shadow</span>
+              <span class="ar-callout ar-callout--ok" style="left: 72%; top: 69%">Real-time depth occlusion</span>
+            </div>
+          </div>
+
+          <!-- BEFORE layer (clipped): Raw AR Placement -->
+          <div class="ar-compare__layer ar-compare__layer--before">
+            <svg class="ar-compare__room" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sv-wall-before" x1="0" y1="0" x2="0.2" y2="1">
+                  <stop offset="0%" stop-color="#1E2436"/>
+                  <stop offset="55%" stop-color="#181E2E"/>
+                  <stop offset="100%" stop-color="#141927"/>
+                </linearGradient>
+                <linearGradient id="sv-floor-before" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2A241E"/>
+                  <stop offset="35%" stop-color="#3A2F25"/>
+                  <stop offset="100%" stop-color="#1D1712"/>
+                </linearGradient>
+                <pattern id="sv-harsh-dots" width="32" height="22" patternUnits="userSpaceOnUse">
+                  <circle cx="16" cy="11" r="3.4" fill="#FFFFFF" fill-opacity="0.88"/>
+                  <path d="M0,0 L32,22 M32,0 L0,22" stroke="#38BDF8" stroke-opacity="0.48" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect width="1200" height="390" fill="url(#sv-wall-before)"/>
+              <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1">
+                <line x1="220" y1="0" x2="220" y2="372"/>
+                <line x1="980" y1="0" x2="980" y2="372"/>
+                <rect x="760" y="54" width="160" height="210" rx="4" fill="#FFFFFF" fill-opacity="0.025"/>
+              </g>
+              <rect y="368" width="1200" height="22" fill="#121622"/>
+              <rect y="390" width="1200" height="250" fill="url(#sv-floor-before)"/>
+              <g stroke="#0C0A08" stroke-opacity="0.34" stroke-width="1.2">
+                <line x1="600" y1="210" x2="-220" y2="640"/>
+                <line x1="600" y1="210" x2="80" y2="640"/>
+                <line x1="600" y1="210" x2="340" y2="640"/>
+                <line x1="600" y1="210" x2="600" y2="640"/>
+                <line x1="600" y1="210" x2="860" y2="640"/>
+                <line x1="600" y1="210" x2="1120" y2="640"/>
+                <line x1="600" y1="210" x2="1420" y2="640"/>
+                <line x1="0" y1="432" x2="1200" y2="432"/>
+                <line x1="0" y1="486" x2="1200" y2="486"/>
+                <line x1="0" y1="556" x2="1200" y2="556"/>
+              </g>
+              <!-- Harsh un-faded ARCore debug plane polygon + chunky white dots -->
+              <polygon points="90,620 270,404 930,404 1110,620" fill="url(#sv-harsh-dots)" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.85"/>
+              <!-- Foreground table rendered BEHIND the floating armchair (broken depth occlusion) -->
+              <path d="M645,496 L940,496 L995,552 L608,552 Z" fill="#2A3347" stroke="#FFFFFF" stroke-opacity="0.14"/>
+              <path d="M608,552 L995,552 L995,576 L608,576 Z" fill="#141926"/>
+              <rect x="634" y="576" width="16" height="64" rx="2" fill="#0E121D"/>
+              <rect x="928" y="576" width="16" height="64" rx="2" fill="#0E121D"/>
+              <rect x="742" y="458" width="38" height="44" rx="8" fill="#CBD5E1"/>
+            </svg>
+
+            <!-- Floating, flat-lit, unoccluded armchair (no contact shadow) -->
+            <div class="ar-compare__model ar-compare__model--before">
+              <img src="assets/home/vp-armchair.webp" alt="Raw AR placement showing a floating armchair with flat lighting and no contact shadow." width="1200" height="960" loading="lazy">
+            </div>
+
+            <div class="ar-compare__tag ar-compare__tag--before">Raw AR Placement</div>
+            <div class="ar-compare__callouts ar-compare__callouts--before" aria-hidden="true">
+              <span class="ar-callout ar-callout--warn" style="left: 16%; top: 24%">Flat ambient lighting</span>
+              <span class="ar-callout ar-callout--warn" style="left: 14%; top: 79%">Harsh plane dots · floating mesh</span>
+            </div>
+          </div>
+
+          <!-- Interactive Split Handle -->
+          <div class="ar-compare__divider" aria-hidden="true"></div>
+          <button type="button" class="ar-compare__handle" role="slider"
+                  aria-label="Compare Raw AR Placement with SceneView 4.x AR Engine"
+                  aria-valuemin="8" aria-valuemax="92" aria-valuenow="52"
+                  aria-valuetext="52% Raw AR Placement, 48% SceneView 4.x AR Engine"
+                  data-ar-handle>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 7-5 5 5 5M15 7l5 5-5 5"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="ar-compare-bar">
+          <div class="ar-compare-presets" role="group" aria-label="Comparison position presets">
+            <button type="button" class="ar-preset" data-ar-preset="16">SceneView 4.x</button>
+            <button type="button" class="ar-preset is-active" data-ar-preset="52">50 / 50 Split</button>
+            <button type="button" class="ar-preset" data-ar-preset="86">Raw AR</button>
+          </div>
+          <div class="cmd ar-compare-cmd">
+            <code><span class="f">ARSceneView</span>(depthMode = Config.DepthMode.<span class="k">AUTOMATIC</span>, sceneUnderstanding = <span class="f">SceneUnderstanding</span>(occlusion = <span class="k">true</span>))</code>
+            <button class="copy" type="button" aria-label="Copy ARSceneView snippet" data-copy-text="ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))"><svg class="i-copy"><use href="#i-copy"/></svg><svg class="i-check"><use href="#i-check"/></svg></button>
+          </div>
+        </div>
+
+        <ul class="ar-pillars">
+          <li>
+            <strong>Grounded Contact Shadows</strong>
+            <span>Soft DPCF key + opposite fill light pool directly beneath anchors so objects sit physically on real floors.</span>
+          </li>
+          <li>
+            <strong>Real-Time Depth Occlusion</strong>
+            <span>ARCore Depth API masks virtual geometry cleanly behind real furniture, tables, and people.</span>
+          </li>
+          <li>
+            <strong>Soft Fading Plane Grid</strong>
+            <span>Subtle world-space dots on floors, dashes on walls, and rings on ceilings that fade cleanly once placed.</span>
+          </li>
+          <li>
+            <strong>Environmental HDR IBL</strong>
+            <span>Filament matches real-world lighting probes and specular reflections automatically on every frame.</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2b · BUILT WITH SCENEVIEW — flagship real-world apps and spatial AR demos -->
   <section class="section" id="built-with" aria-labelledby="built-with-title">
     <div class="container">
       <div class="section__head">
@@ -582,24 +867,83 @@
            Play SDK Console usage figures are Google confidential (SDK Console Terms of Service, section 5.3). -->
       <p class="numbers reveal">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,300 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency.</p>
       <div class="used-in reveal">
-        <p class="numbers">Used in apps, SDKs and samples from:</p>
-        <ul class="used-in__logos">
-          <li><a href="https://play.google.com/store/apps/details?id=tv.medal.recorder" aria-label="Medal on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/medal-logo-black.svg" alt="Medal" width="117" height="28" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=com.ingka.ikea.app" aria-label="IKEA on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" width="104" height="20" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=com.volkswagen.weconnect" aria-label="Volkswagen on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen" width="36" height="36" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" aria-label="myAudi on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/audi-logo.svg" alt="Audi" width="87" height="30" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=de.porsche.one" aria-label="My Porsche on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/porsche-logo.svg" alt="Porsche" width="180" height="12" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" aria-label="My CUPRA on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/cupra-logo.svg" alt="CUPRA" width="166" height="28" loading="lazy"></a></li>
-          <li><a href="https://play.google.com/store/apps/details?id=com.philips.lighting.hue2" aria-label="Philips Hue on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" width="83" height="40" loading="lazy"></a></li>
-          <li><a href="https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview" aria-label="Safie's public talk on SceneView, on Speaker Deck" title="Safie presented SceneView in a public talk"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/safie-logo-white.svg" alt="Safie" width="101" height="34" loading="lazy"></a></li>
-          <li><a href="https://github.com/proto-at-block/bitkey" aria-label="Bitkey by Block, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/bitkey-logo-black.svg" alt="Bitkey" width="125" height="28" loading="lazy"></a></li>
-          <li><a href="https://github.com/willowtreeapps/vocable-android" aria-label="Vocable by WillowTree, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/willowtree-logo-white.svg" alt="WillowTree" width="153" height="34" loading="lazy"></a></li>
-          <li><a href="https://github.com/meshtastic/Meshtastic-Android" aria-label="Meshtastic, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/meshtastic-typelogo.svg" alt="Meshtastic" width="172" height="18" loading="lazy"></a></li>
-          <li><a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" aria-label="GeneXus Augmented Reality module on Maven Central"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/genexus-logo-white.svg" alt="GeneXus" width="124" height="22" loading="lazy"></a></li>
-          <li><a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" aria-label="TruVideo camera SDK on Maven Central"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/truvideo-logo-white.svg" alt="TruVideo" width="119" height="28" loading="lazy"></a></li>
-          <li><a href="https://github.com/nianticspatial/nsdk-samples-kotlin" aria-label="Niantic Spatial SDK samples on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/niantic-spatial-logo.svg" alt="Niantic Spatial" width="115" height="44" loading="lazy"></a></li>
-        </ul>
-        <p class="used-in__confirmed">Confirmed by the team (November 2026): <a href="https://www.wikiloc.com/">Wikiloc</a>, in <a href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Wikiloc - Trails of the World</a>; <a href="https://www.forty.co.il/">Forty</a>, pregnancy and cycle tracker, on <a href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Google Play</a> and the <a href="https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033">App Store</a>; and Lascade, in <a href="https://play.google.com/store/apps/details?id=com.lascade.measure">AR Measure Tape: SmartRuler</a>.</p>
+        <div class="trust-wall">
+          <p class="trust-wall__label">Verified in apps, SDKs, and samples</p>
+          <ul class="used-in__logos">
+            <li><a href="https://play.google.com/store/apps/details?id=tv.medal.recorder" aria-label="Medal on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/medal-logo-black.svg" alt="Medal" width="117" height="28" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=com.ingka.ikea.app" aria-label="IKEA on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" width="104" height="20" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=com.volkswagen.weconnect" aria-label="Volkswagen on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen" width="36" height="36" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" aria-label="myAudi on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/audi-logo.svg" alt="Audi" width="87" height="30" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=de.porsche.one" aria-label="My Porsche on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/porsche-logo.svg" alt="Porsche" width="180" height="12" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" aria-label="My CUPRA on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/cupra-logo.svg" alt="CUPRA" width="166" height="28" loading="lazy"></a></li>
+            <li><a href="https://play.google.com/store/apps/details?id=com.philips.lighting.hue2" aria-label="Philips Hue on Google Play"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" width="83" height="40" loading="lazy"></a></li>
+            <li><a href="https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview" aria-label="Safie's public talk on SceneView, on Speaker Deck" title="Safie presented SceneView in a public talk"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/safie-logo-white.svg" alt="Safie" width="101" height="34" loading="lazy"></a></li>
+            <li><a href="https://github.com/proto-at-block/bitkey" aria-label="Bitkey by Block, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/bitkey-logo-black.svg" alt="Bitkey" width="125" height="28" loading="lazy"></a></li>
+            <li><a href="https://github.com/willowtreeapps/vocable-android" aria-label="Vocable by WillowTree, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/willowtree-logo-white.svg" alt="WillowTree" width="153" height="34" loading="lazy"></a></li>
+            <li><a href="https://github.com/meshtastic/Meshtastic-Android" aria-label="Meshtastic, open source on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/meshtastic-typelogo.svg" alt="Meshtastic" width="172" height="18" loading="lazy"></a></li>
+            <li><a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" aria-label="GeneXus Augmented Reality module on Maven Central"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/genexus-logo-white.svg" alt="GeneXus" width="124" height="22" loading="lazy"></a></li>
+            <li><a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" aria-label="TruVideo camera SDK on Maven Central"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/truvideo-logo-white.svg" alt="TruVideo" width="119" height="28" loading="lazy"></a></li>
+            <li><a href="https://github.com/nianticspatial/nsdk-samples-kotlin" aria-label="Niantic Spatial SDK samples on GitHub"><img class="used-in__logo used-in__logo--mono" src="assets/brand/used-in/niantic-spatial-logo.svg" alt="Niantic Spatial" width="115" height="44" loading="lazy"></a></li>
+          </ul>
+        </div>
+
+        <div class="prod-strip">
+          <div class="prod-strip__head">
+            <span class="prod-strip__eyebrow">Used in Production · Confirmed by Teams (November 2026)</span>
+            <div class="prod-strip__targets" aria-label="SceneView target platforms">
+              <span class="plat-pill">Android</span>
+              <span class="plat-pill">iOS</span>
+              <span class="plat-pill">Web</span>
+              <span class="plat-pill">Desktop</span>
+            </div>
+          </div>
+          <div class="prod-cards">
+            <article class="prod-card">
+              <div class="prod-card__top">
+                <h3 class="prod-card__name"><a href="https://www.wikiloc.com/">Wikiloc</a></h3>
+                <div class="prod-card__badges">
+                  <span class="plat-pill plat-pill--active">Android</span>
+                </div>
+              </div>
+              <p class="prod-card__app">Wikiloc - Trails of the World</p>
+              <p class="prod-card__desc">Outdoor navigation and 3D trail visualization shipped to hikers and explorers worldwide.</p>
+              <div class="prod-card__links">
+                <a class="prod-card__link" href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Google Play</a>
+                <a class="prod-card__link prod-card__link--subtle" href="https://www.wikiloc.com/">Website</a>
+              </div>
+            </article>
+
+            <article class="prod-card">
+              <div class="prod-card__top">
+                <h3 class="prod-card__name"><a href="https://www.forty.co.il/">Forty</a></h3>
+                <div class="prod-card__badges">
+                  <span class="plat-pill plat-pill--active">Android</span>
+                  <span class="plat-pill plat-pill--active">iOS</span>
+                </div>
+              </div>
+              <p class="prod-card__app">Pregnancy &amp; Cycle Tracker</p>
+              <p class="prod-card__desc">Interactive 3D development views inside a consumer health app on both mobile stores.</p>
+              <div class="prod-card__links">
+                <a class="prod-card__link" href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Google Play</a>
+                <a class="prod-card__link" href="https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033">App Store</a>
+              </div>
+            </article>
+
+            <article class="prod-card">
+              <div class="prod-card__top">
+                <h3 class="prod-card__name">Lascade</h3>
+                <div class="prod-card__badges">
+                  <span class="plat-pill plat-pill--active">Android</span>
+                </div>
+              </div>
+              <p class="prod-card__app">AR Measure Tape: SmartRuler</p>
+              <p class="prod-card__desc">Real-world AR distance and surface measurement built on SceneView and ARCore.</p>
+              <div class="prod-card__links">
+                <a class="prod-card__link" href="https://play.google.com/store/apps/details?id=com.lascade.measure">Google Play</a>
+              </div>
+            </article>
+          </div>
+        </div>
       </div>
       <p class="footnote numbers__source reveal">Repository count from GitHub code search, owners sceneview and ThomasGorisse excluded, checked on November 20, 2026. Star count from the GitHub repository page. Apps checked in their Google Play builds, open-source apps and samples in their public build files and SDKs in their Maven Central POMs, on November 9, 2026 (Meshtastic on November 12, 2026; the Volkswagen Group and Philips Hue apps on November 17, 2026). Lenskart ships Sceneform Maintained, SceneView's predecessor; Safie presented SceneView in <a href="https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview">a public talk</a>. Logos are trademarks of their owners.</p>
       </div>
