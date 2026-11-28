@@ -34,9 +34,11 @@ class ARSurfacesSessionContractTest {
     }
 
     @Test
-    fun `the ripple wraps time before mobile fragment precision is lost`() {
+    fun `plane marks never read unbounded engine time`() {
+        // The world-space dot redesign (#5321) dropped the time-driven ripple. Any future
+        // animation must wrap time with getUserTimeMod: raw uptime loses subsecond precision
+        // in mobile fragment shaders after a few hours.
         val source = File("../../arsceneview/src/main/materials/plane_renderer.mat").readText()
-        assertTrue(source.contains("highp float ripplePhase = getUserTimeMod("))
         assertFalse("Unbounded engine uptime loses subsecond precision", source.contains("getUserTime()"))
     }
 }
