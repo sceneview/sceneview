@@ -1,596 +1,158 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
-  <script>
-    (function() {
-      try {
-        var t = localStorage.getItem('sceneview-theme');
-        if (t !== 'dark' && t !== 'light') {
-          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', t);
-      } catch(e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
-    })();
-  </script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
-       Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
-  <script src="/assets/analytics.js"></script>
-  <script src="/assets/support.js" defer></script>
-  <title>Documentation — SceneView 3D & AR SDK</title>
-  <meta name="description" content="SceneView documentation: quick start guides, API reference, tutorials, and recipes for Android, iOS, Web, Flutter, and React Native 3D and AR development.">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sceneview.github.io/docs.html">
-  <meta property="og:title" content="Documentation — SceneView 3D & AR SDK">
-  <meta property="og:description" content="Quick start guides, API reference, tutorials for building 3D and AR apps with SceneView.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/docs.html">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Documentation — SceneView">
-  <meta name="twitter:description" content="Quick start guides, API reference, tutorials for building 3D and AR apps with SceneView.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-  <meta name="theme-color" content="#005bc1">
-  <meta property="og:site_name" content="SceneView">
-  <meta property="og:locale" content="en_US">
-
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ===== DOCS PAGE ===== */
-    .docs-page {
-      padding-top: var(--nav-height);
-    }
-
-    /* Hero */
-    .docs-hero {
-      padding: 80px 0 64px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .docs-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(0,91,193,0.08) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    [data-theme="dark"] .docs-hero::before {
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(141,179,255,0.06) 0%, transparent 70%);
-    }
-
-    .docs-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .docs-hero__title {
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 16px;
-    }
-
-    .docs-hero__subtitle {
-      font-size: clamp(1.1rem, 2.5vw, 1.35rem);
-      color: var(--color-on-surface-variant);
-      max-width: 640px;
-      margin: 0 auto;
-      line-height: 1.7;
-    }
-
-    /* Section */
-    .docs-section {
-      padding: 80px 0;
-    }
-
-    .docs-section--alt {
-      background: var(--color-surface-dim);
-    }
-
-    .docs-section__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .docs-section__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .docs-section__title {
-      font-size: clamp(1.5rem, 3vw, 2rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      color: var(--color-on-surface);
-      margin-bottom: 8px;
-    }
-
-    .docs-section__subtitle {
-      font-size: 1.05rem;
-      color: var(--color-on-surface-variant);
-      max-width: 560px;
-      margin: 0 auto;
-      line-height: 1.6;
-    }
-
-    /* Card grid */
-    .docs-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 24px;
-    }
-
-    .docs-card {
-      display: flex;
-      flex-direction: column;
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 16px;
-      padding: 32px;
-      text-decoration: none;
-      color: inherit;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring),
-                  box-shadow var(--duration-medium) var(--ease-expressive);
-    }
-
-    .docs-card:hover {
-      box-shadow: 0 16px 40px rgba(30, 50, 86, 0.1);
-      transform: translateY(-4px);
-    }
-
-    [data-theme="dark"] .docs-card:hover {
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    }
-
-    .docs-card__icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: rgba(0, 91, 193, 0.08);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 16px;
-    }
-
-    [data-theme="dark"] .docs-card__icon {
-      background: rgba(121, 192, 255, 0.1);
-    }
-
-    .docs-card__icon .material-symbols-outlined {
-      font-size: 24px;
-      color: var(--color-primary);
-    }
-
-    .docs-card__title {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-      letter-spacing: -0.01em;
-      color: var(--color-on-surface);
-    }
-
-    .docs-card__text {
-      font-size: 0.875rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.6;
-      flex: 1;
-    }
-
-    /* CTA banner */
-    .docs-cta {
-      padding: 80px 0;
-      text-align: center;
-    }
-
-    .docs-cta__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .docs-cta__card {
-      background: var(--gradient-hero);
-      border-radius: 24px;
-      padding: 48px;
-      color: #ffffff;
-      max-width: 720px;
-      margin: 0 auto;
-    }
-
-    .docs-cta__title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-    }
-
-    .docs-cta__text {
-      font-size: 1rem;
-      opacity: 0.9;
-      margin-bottom: 24px;
-      line-height: 1.6;
-    }
-
-    .docs-cta__btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.15);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 12px 24px;
-      border-radius: 12px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      transition: background var(--duration-short);
-    }
-
-    .docs-cta__btn:hover {
-      background: rgba(255, 255, 255, 0.25);
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .docs-hero { padding: 48px 0 40px; }
-      .docs-section { padding: 48px 0; }
-      .docs-grid { grid-template-columns: 1fr; }
-      .docs-cta__card { padding: 32px 24px; }
-    }
-
-    @media (max-width: 480px) {
-      .docs-hero { padding: 32px 0; }
-      .docs-section { padding: 40px 0; }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-</head>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Documentation — SceneView</title>
+<meta name="description" content="Start building with SceneView. Android, web and desktop quickstarts, API references, recipes and AI context.">
+<link rel="canonical" href="https://sceneview.github.io/docs.html">
+<meta property="og:title" content="Documentation — SceneView">
+<meta property="og:description" content="Start building with SceneView. Android, web and desktop quickstarts, API references, recipes and AI context.">
+<meta property="og:image" content="https://sceneview.github.io/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.github.io/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.github.io/docs.html">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<meta name="twitter:title" content="Documentation — SceneView">
+<meta name="twitter:description" content="Start building with SceneView. Android, web and desktop quickstarts, API references, recipes and AI context.">
+<meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+<meta name="twitter:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/v2.js" defer></script></head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-1-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-1-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-1-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-1-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-1-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-1-right)"/>
+  </g>
+</svg><span>SceneView<small>Spatial SDK</small></span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html" aria-current="page">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<main id="main">
+<section class="page-intro">
+<p class="eyebrow">DOCUMENTATION / START HERE</p>
+<h1>From an empty canvas<br>to your <em>first scene.</em></h1>
+<p>Pick a platform. Follow a working example. Build from there.</p></section>
+<section class="platform-grid">
+<a href="/docs/quickstart/" class="platform primary-platform"><span class="eyebrow">ANDROID / STABLE</span>
+<h2>Jetpack<br>Compose.</h2>
+<p>3D scenes with Filament. Real-world AR with ARCore. Android API 24 and above.</p><span class="text-link">Start on Android</span></a>
+<a href="/docs/quickstart-web/" class="platform"><span class="eyebrow">WEB / ALPHA</span>
+<h2>The browser.<br>A new dimension.</h2>
+<p>GLB and glTF rendering with Filament.js, WebGL2 and WebAssembly.</p><span class="text-link">Start on the web</span></a>
+<a href="/docs/desktop-filament/" class="platform"><span class="eyebrow">DESKTOP / ALPHA</span>
+<h2>Compose.<br>Beyond mobile.</h2>
+<p>A Compose Multiplatform viewer for desktop. A focused viewer API, without AR.</p><span class="text-link">Start on desktop</span></a></section>
+<section class="section docs-links">
+<div>
+<p class="eyebrow">FIND YOUR NEXT STEP</p>
+<h2>Less guessing.<br>More building.</h2></div>
+<div class="link-list">
+<a href="/docs/nodes/"><b>Nodes reference</b><span>Signatures, behavior and common mistakes</span></a>
+<a href="/docs/recipes/"><b>Recipes</b><span>Practical answers to scene-sized problems</span></a>
+<a href="/docs/migration/"><b>Migration</b><span>Move from Sceneform or an earlier SceneView</span></a>
+<a href="/docs/troubleshooting/"><b>Troubleshooting</b><span>Symptoms, causes and fixes</span></a>
+<a href="/api/sceneview/latest/sceneview/"><b>Android API reference</b><span>Generated documentation for the current API</span></a>
+<a href="/docs/"><b>All documentation</b><span>Guides, samples, architecture and releases</span></a></div></section>
+<section class="section compose-section">
+<div>
+<p class="eyebrow">BUILT TO WORK WITH AI</p>
+<h2>Give your assistant<br>the right context.</h2>
+<p>The complete reference includes setup, current APIs and the mistakes to avoid. Add it to your assistant’s context before generating a scene.</p>
+<div class="actions">
+<a class="button" href="/llms.txt">Full AI reference</a>
+<a class="text-link" href="/docs/ai-context/">Setup guide</a></div></div>
+<div class="code-block">
+<div class="code-bar"><span>A starting prompt</span>
+<button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" aria-label="A starting prompt code sample"><code>Use SceneView to add a 3D model to my
+Jetpack Compose screen.
 
-  <!-- ===== NAVIGATION ===== -->
-  <nav class="nav" id="nav">
-    <div class="nav__container">
-      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
-          <defs>
-            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
-            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
-            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
-          </defs>
-          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
-          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
-          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
-          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>SceneView SDK</span>
-      </a>
-
-      <div class="nav__links" id="navLinks">
-        <a href="/#features" class="nav__link">Features</a>
-        <a href="/showcase.html" class="nav__link">Showcase</a>
-        <a href="/web-demo/" class="nav__link">Web demo</a>
-        <a href="/docs.html" class="nav__link nav__link--active">Docs</a>
-        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="nav__actions">
-        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-        </a>
-        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </nav>
-
-  <main class="docs-page">
-
-    <!-- ===== HERO ===== -->
-    <section class="docs-hero">
-      <div class="docs-hero__container">
-        <h1 class="docs-hero__title reveal">Documentation</h1>
-        <p class="docs-hero__subtitle reveal">Quick start guides, API reference, tutorials, and recipes for every platform. SwiftUI, Flutter and React Native are end of life at 4.68.0.</p>
-      </div>
-    </section>
-
-    <!-- ===== QUICK START GUIDES ===== -->
-    <section class="docs-section" id="quickstart">
-      <div class="docs-section__container">
-        <div class="docs-section__header">
-          <h2 class="docs-section__title reveal">Quick Start Guides</h2>
-          <p class="docs-section__subtitle reveal">Get up and running in minutes on your platform of choice.</p>
-        </div>
-
-        <div class="docs-grid">
-          <a href="https://github.com/sceneview/sceneview#android" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/android.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">Android (Jetpack Compose)</h3>
-            <p class="docs-card__text">Add one Gradle dependency and start building 3D scenes with Compose. Scene, ModelNode, LightNode, CameraNode &mdash; all declarative.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview#ar-android" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/android.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">AR (Android)</h3>
-            <p class="docs-card__text">ARScene composable with plane detection, hit testing, anchors, and augmented images. Powered by ARCore.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/apple.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">iOS / macOS / visionOS (SwiftUI) — end of life at 4.68.0</h3>
-            <p class="docs-card__text">Swift Package with RealityKit renderer. SceneView and ARSceneView for iOS 18+, macOS 15+, visionOS 2+.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/html5.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">Web (Filament.js)</h3>
-            <p class="docs-card__text">SceneView.modelViewer() renders glTF/GLB in the browser with PBR via Filament.js WASM. WebXR AR/VR support.</p>
-          </a>
-
-          <a href="https://pub.dev/packages/flutter_sceneview" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/flutter.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">Flutter — end of life at 4.68.0</h3>
-            <p class="docs-card__text">PlatformView bridge to native SceneView on Android (Filament) and iOS (RealityKit). Published on pub.dev as <code>flutter_sceneview</code>.</p>
-          </a>
-
-          <a href="https://www.npmjs.com/package/@sceneview-sdk/react-native" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <img src="assets/brand/react.svg" alt="" class="docs-card__icon-img">
-            </div>
-            <h3 class="docs-card__title">React Native — end of life at 4.68.0</h3>
-            <p class="docs-card__text">Fabric/Turbo bridge to native SceneView. Use JSX to define 3D scenes rendered natively on both platforms. Published on npm as <code>@sceneview-sdk/react-native</code>.</p>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===== API REFERENCE ===== -->
-    <section class="docs-section docs-section--alt" id="api">
-      <div class="docs-section__container">
-        <div class="docs-section__header">
-          <h2 class="docs-section__title reveal">API Reference</h2>
-          <p class="docs-section__subtitle reveal">Full API documentation and machine-readable reference for AI assistants.</p>
-        </div>
-
-        <div class="docs-grid">
-          <a href="https://github.com/sceneview/sceneview/blob/main/llms.txt" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">description</span>
-            </div>
-            <h3 class="docs-card__title">llms.txt (AI Reference)</h3>
-            <p class="docs-card__text">Complete machine-readable API reference: composable signatures, node types, resource loading, threading rules, and patterns.</p>
-          </a>
-
-          <a href="https://www.npmjs.com/package/sceneview-mcp" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">smart_toy</span>
-            </div>
-            <h3 class="docs-card__title">SceneView MCP</h3>
-            <p class="docs-card__text">Compile-checks the code your assistant writes, resolves the exact node API, and serves samples and per-platform setup. Works in Claude Code, Cline, Codex, Cursor, GitHub Copilot, JetBrains AI Assistant and any other MCP client.</p>
-          </a>
-
-          <a href="/docs/formats/" class="docs-card reveal">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">deployed_code</span>
-            </div>
-            <h3 class="docs-card__title">Model Formats</h3>
-            <p class="docs-card__text">glTF / GLB, USDZ, OBJ, STL, PLY and 3MF. What the conversion does to units, axes and colours, and which formats are still on the roadmap.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/blob/main/agents/REGISTRY.md" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">extension</span>
-            </div>
-            <h3 class="docs-card__title">Assistant plugins</h3>
-            <p class="docs-card__text">Skills for Compose and the web, a retained end-of-life SwiftUI reference plus the MCP server, packaged as a plugin for Claude Code and for Codex.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/tree/main/sceneview" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">code</span>
-            </div>
-            <h3 class="docs-card__title">Android KDoc</h3>
-            <p class="docs-card__text">Full KDoc documentation for Scene, ARScene, all node types, loaders, and utilities in the sceneview and arsceneview modules.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">menu_book</span>
-            </div>
-            <h3 class="docs-card__title">Swift DocC</h3>
-            <p class="docs-card__text">End-of-life 4.68.0 reference: SceneViewSwift documentation: node types, RealityKit integration, iOS/macOS/visionOS platform guides.</p>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===== CODE RECIPES ===== -->
-    <section class="docs-section" id="recipes">
-      <div class="docs-section__container">
-        <div class="docs-section__header">
-          <h2 class="docs-section__title reveal">Code Recipes</h2>
-          <p class="docs-section__subtitle reveal">Copy-paste patterns for common 3D and AR tasks.</p>
-        </div>
-
-        <div class="docs-grid">
-          <a href="https://github.com/sceneview/sceneview/tree/main/samples/recipes" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">3d_rotation</span>
-            </div>
-            <h3 class="docs-card__title">Model Viewer</h3>
-            <p class="docs-card__text">Load glTF/GLB, orbit camera, HDR environment, shadows, and auto-rotation in 10 lines of Compose.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/tree/main/samples/recipes" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">place_item</span>
-            </div>
-            <h3 class="docs-card__title">AR Placement</h3>
-            <p class="docs-card__text">Tap-to-place 3D objects on detected planes with anchors, scale gestures, and rotation controls.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/tree/main/samples/recipes" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">category</span>
-            </div>
-            <h3 class="docs-card__title">Procedural Geometry</h3>
-            <p class="docs-card__text">Generate cubes, spheres, cylinders, and custom shapes at runtime with Filament materials.</p>
-          </a>
-
-          <a href="https://github.com/sceneview/sceneview/tree/main/samples/recipes" class="docs-card reveal" target="_blank" rel="noopener">
-            <div class="docs-card__icon">
-              <span class="material-symbols-outlined">animation</span>
-            </div>
-            <h3 class="docs-card__title">Physics & Animation</h3>
-            <p class="docs-card__text">Spring animations, smooth transforms, physics simulation, and skeletal animation playback.</p>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===== VIDEO TUTORIALS ===== -->
-    <section class="docs-section docs-section--alt" id="tutorials">
-      <div class="docs-section__container">
-        <div class="docs-section__header">
-          <h2 class="docs-section__title reveal">Video Tutorials</h2>
-          <p class="docs-section__subtitle reveal">Step-by-step video guides for building with SceneView.</p>
-        </div>
-
-        <div class="docs-grid" style="max-width:480px;margin:0 auto">
-          <div class="docs-card reveal" style="opacity:0.7;text-align:center">
-            <div class="docs-card__icon" style="margin:0 auto 16px">
-              <span class="material-symbols-outlined">play_circle</span>
-            </div>
-            <h3 class="docs-card__title">Coming Soon</h3>
-            <p class="docs-card__text">Video tutorials covering 3D model loading, AR experiences, procedural geometry, and cross-platform development are in production. Subscribe to the GitHub repo to get notified.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===== CTA ===== -->
-    <section class="docs-cta">
-      <div class="docs-cta__container">
-        <div class="docs-cta__card reveal">
-          <h2 class="docs-cta__title">Ready to build?</h2>
-          <p class="docs-cta__text">Star the repo, join Discord, and start building 3D experiences today.</p>
-          <a href="https://github.com/sceneview/sceneview" class="docs-cta__btn" target="_blank" rel="noopener">
-            <span class="material-symbols-outlined" style="font-size:18px">code</span>
-            View on GitHub
-          </a>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ===== FOOTER ===== -->
-  <footer class="footer">
-    <div class="footer__container">
-      <div class="footer__grid">
-        <div class="footer__brand-col">
-          <div class="footer__brand-name">SceneView SDK</div>
-          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
-          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Documentation</h4>
-          <ul class="footer__col-list">
-            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
-            <li><a href="/showcase.html">Showcase</a></li>
-            <li><a href="/view.html">3D Viewer</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Community</h4>
-          <ul class="footer__col-list">
-            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
-            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Legal</h4>
-          <ul class="footer__col-list">
-            <li><a href="/privacy.html">Privacy</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
-            <li><a href="/credits.html">3D asset credits</a></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </footer>
-
-  <script src="script.js"></script>
-
-  <!-- Scroll reveal -->
-  <script>
-  // Scroll reveal
-  (function() {
-    var reveals = document.querySelectorAll('.reveal');
-    if (!reveals.length) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      reveals.forEach(function(el) { el.classList.add('revealed'); });
-      return;
-    }
-    function revealVisible() {
-      reveals.forEach(function(el) {
-        if (el.getBoundingClientRect().top < window.innerHeight + 100) el.classList.add('revealed');
-      });
-    }
-    revealVisible();
-    if ('IntersectionObserver' in window) {
-      var obs = new IntersectionObserver(function(entries) {
-        entries.forEach(function(e) {
-          if (e.isIntersecting) { e.target.classList.add('revealed'); obs.unobserve(e.target); }
-        });
-      }, { threshold: 0.01, rootMargin: '0px 0px 200px 0px' });
-      reveals.forEach(function(el) { if (!el.classList.contains('revealed')) obs.observe(el); });
-    }
-    var t; window.addEventListener('scroll', function() { clearTimeout(t); t = setTimeout(revealVisible, 50); }, { passive: true });
-    setTimeout(function() { reveals.forEach(function(el) { el.classList.add('revealed'); }); }, 3000);
-  })();
-  </script>
-</body>
-</html>
+Read https://sceneview.github.io/llms.txt
+first. Use the current declarative API
+and include model loading and imports.</code></pre></div></section>
+<section class="section archive-note">
+<p>Maintaining an existing Apple, Flutter or React Native app? These integrations reached end of life at 4.68.0. <a href="/docs/platforms/">Read platform status and retained documentation.</a></p></section></main>
+<footer>
+<div class="footer-top">
+<a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-2-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-2-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-2-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-2-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-2-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-2-right)"/>
+  </g>
+</svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<a href="https://github.com/sceneview/sceneview">Source on GitHub</a></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a>
+<a href="https://github.com/sceneview/sceneview/discussions">Community</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>
