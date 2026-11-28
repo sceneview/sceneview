@@ -456,8 +456,8 @@ fun AutoPlacementScene(
                     )
                 },
                 onGestureListener = rememberOnGestureListener(
-                    // Tap the object to select it (the selection ring appears), tap empty space
-                    // to deselect — Scene Viewer's selection model.
+                    // Tap the object to select it and show its dimensions; tap empty space
+                    // to deselect. The footprint ring appears only during adjustment.
                     onSingleTapConfirmed = { _, node ->
                         if (node == null) state.deselectPlacement() else state.selectPlacement()
                     },
