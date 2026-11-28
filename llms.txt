@@ -962,9 +962,8 @@ enabled that for all content (`sceneUnderstanding = SceneUnderstanding(occlusion
 `cameraStream.isDepthOcclusionEnabled = true`). This API is Android-specific: other maintained
 platforms do not use ARCore's plane renderer.
 
-`PlacementScene` and `AutoPlacementScene` request `AUTOMATIC` depth and retain their existing
-camera depth-occlusion pass when the configured session supports it. Unsupported devices
-keep the flat camera path.
+`PlacementScene` and `AutoPlacementScene` request `AUTOMATIC` depth for their plane marks.
+They keep model occlusion off; unsupported devices draw the same marks without depth occlusion.
 
 There is no second renderer and no version switch. Since 4.57.0 `planeRendererVersion` is **deprecated and ignored** (both values draw with `PlaneRenderer`): omit it. `PlaneRendererV2` and `PlaneVisualizerV2` are deprecated aliases of `PlaneRenderer` and `PlaneVisualizer`, and `PlaneRendererBase` is deprecated: write the new names. The textured grid is gone: `PlaneRenderer.planeTexture` is a deprecated 1 × 1 placeholder that nothing samples, `MATERIAL_TEXTURE` and `MATERIAL_COLOR` are no longer material parameters (tint with `MATERIAL_GRID_TINT`), and `maxHitTestPerSecond` is now `maxUpdatesPerSecond`.
 
