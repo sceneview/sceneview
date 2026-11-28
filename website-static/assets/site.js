@@ -280,6 +280,7 @@
         if (stage._sv !== sv) return;     // lost and parked while it loaded
         applyFit(stage, sv);
         if (stage.dataset.anim && stage._animate !== false) sv.playAnimation(parseInt(stage.dataset.anim, 10), true);
+        if (typeof stage._onViewerReady === 'function') stage._onViewerReady(sv);
         showModel(stage, sv);
       });
     }).catch(function (e) {
@@ -708,6 +709,260 @@
         }
       });
     }
+
+    /* Hero Studio Relight + Live Compose Code + Wireframe / Auto-Rotate */
+    var heroSection = $('.hero');
+    var heroShell = $('#hero-stage-shell');
+    var relightDeck = $('[data-hero-relight]');
+    if (heroShell && relightDeck) {
+      var MOODS = {
+        neutral: {
+          label: 'Studio Neutral',
+          env: '"environments/studio_neutral.hdr"',
+          lightHtml: 'intensity = <span class="n">90_000f</span>',
+          lightText: 'intensity = 90_000f',
+          quality: 'Default',
+          ktx: '/environments/neutral_ibl.ktx',
+          iblIntensity: 32000,
+          bloom: { strength: 0.08 },
+          vignette: false
+        },
+        golden: {
+          label: 'Golden Hour',
+          env: '"environments/golden_hour.hdr"',
+          lightHtml: 'intensity = <span class="n">115_000f</span>; color = <span class="f">Color</span>(<span class="n">1.0f</span>, <span class="n">0.78f</span>, <span class="n">0.48f</span>)',
+          lightText: 'intensity = 115_000f; color = Color(1.0f, 0.78f, 0.48f)',
+          quality: 'Cinematic',
+          sh: [
+            0.92, 0.64, 0.38,  0.28, 0.16, 0.08,  0.34, 0.22, 0.10,
+            0.42, 0.24, 0.09,  0.14, 0.08, 0.03,  0.10, 0.06, 0.02,
+            0.08, 0.05, 0.02,  0.16, 0.09, 0.04,  0.12, 0.07, 0.03
+          ],
+          iblIntensity: 48000,
+          bloom: { strength: 0.16 },
+          vignette: { midPoint: 0.56, feather: 0.52 }
+        },
+        neon: {
+          label: 'Cyber Neon',
+          env: '"environments/cyber_neon.hdr"',
+          lightHtml: 'intensity = <span class="n">125_000f</span>; color = <span class="f">Color</span>(<span class="n">0.18f</span>, <span class="n">0.88f</span>, <span class="n">1.0f</span>)',
+          lightText: 'intensity = 125_000f; color = Color(0.18f, 0.88f, 1.0f)',
+          quality: 'Cinematic',
+          sh: [
+            0.52, 0.56, 0.88, -0.10, 0.18, 0.28,  0.18, 0.34, 0.42,
+           -0.36, 0.42, 0.52,  0.24,-0.12, 0.34,  0.16, 0.06, 0.24,
+            0.12, 0.04, 0.18, -0.18, 0.12, 0.22,  0.28,-0.14, 0.32
+          ],
+          iblIntensity: 52000,
+          bloom: { strength: 0.24 },
+          vignette: { midPoint: 0.52, feather: 0.54 }
+        },
+        gallery: {
+          label: 'Gallery Spotlight',
+          env: '"environments/gallery_spotlight.hdr"',
+          lightHtml: 'intensity = <span class="n">140_000f</span>; color = <span class="f">Color</span>(<span class="n">1.0f</span>, <span class="n">0.95f</span>, <span class="n">0.86f</span>)',
+          lightText: 'intensity = 140_000f; color = Color(1.0f, 0.95f, 0.86f)',
+          quality: 'Cinematic',
+          sh: [
+            0.56, 0.53, 0.48,  0.54, 0.50, 0.42,  0.12, 0.11, 0.10,
+            0.06, 0.06, 0.05,  0.04, 0.04, 0.03,  0.14, 0.13, 0.11,
+            0.18, 0.17, 0.14,  0.05, 0.05, 0.04, -0.16,-0.15,-0.13
+          ],
+          iblIntensity: 38000,
+          bloom: { strength: 0.07 },
+          vignette: { midPoint: 0.40, feather: 0.64 }
+        }
+      };
+
+      var moodState = { mood: 'neutral', wireframe: false, rotate: true };
+      var moodBtns = $$('[data-relight-moods] [role="radio"]', relightDeck);
+      var wfBtn = $('[data-relight-wireframe]', relightDeck);
+      var rotBtn = $('[data-relight-rotate]', relightDeck);
+      var copyBtn = $('[data-relight-copy]', relightDeck);
+      var envEl = $('[data-relight-env]', relightDeck);
+      var lightEl = $('[data-relight-light]', relightDeck);
+      var qualEl = $('[data-relight-quality]', relightDeck);
+      var animEl = $('[data-relight-anim]', relightDeck);
+      var wireEl = $('[data-relight-wire]', relightDeck);
+      var hudLabels = $$('[data-hero-hud-label]', heroShell);
+
+      function flashEl(el) {
+        if (!el) return;
+        el.classList.remove('is-swapped');
+        void el.offsetWidth;
+        el.classList.add('is-swapped');
+      }
+
+      function applyViewerRelight(sv) {
+        if (!sv) return;
+        var cfg = MOODS[moodState.mood] || MOODS.neutral;
+        try {
+          if (cfg.ktx && typeof sv.loadEnvironment === 'function') {
+            sv.loadEnvironment(cfg.ktx, cfg.iblIntensity).catch(function () {});
+          } else if (cfg.sh && typeof sv.setEnvironmentSH === 'function') {
+            sv.setEnvironmentSH(cfg.sh, cfg.iblIntensity);
+          }
+          if (typeof sv.setBloom === 'function') sv.setBloom(cfg.bloom);
+          if (typeof sv.setVignette === 'function') sv.setVignette(cfg.vignette);
+          if (typeof sv.setAutoRotate === 'function') sv.setAutoRotate(moodState.rotate && !caps.reduced);
+          if (typeof sv.requestRender === 'function') sv.requestRender();
+        } catch (e) {}
+      }
+
+      if (heroStageEl) {
+        heroStageEl._onViewerReady = function (sv) {
+          applyViewerRelight(sv);
+        };
+      }
+
+      function syncRelightUI(changed) {
+        var cfg = MOODS[moodState.mood] || MOODS.neutral;
+        heroShell.dataset.mood = moodState.mood;
+        heroShell.dataset.wireframe = String(moodState.wireframe);
+        heroShell.dataset.autorotate = String(moodState.rotate);
+        if (heroSection) heroSection.dataset.mood = moodState.mood;
+
+        moodBtns.forEach(function (b) {
+          var sel = b.dataset.mood === moodState.mood;
+          b.setAttribute('aria-checked', String(sel));
+          b.tabIndex = sel ? 0 : -1;
+        });
+        if (wfBtn) wfBtn.setAttribute('aria-pressed', String(moodState.wireframe));
+        if (rotBtn) rotBtn.setAttribute('aria-pressed', String(moodState.rotate));
+
+        hudLabels.forEach(function (el, idx) {
+          el.textContent = (idx === 0 ? 'ARCore + Filament · ' : 'Filament WebGL2 · ') + cfg.label;
+        });
+
+        if (envEl) envEl.textContent = cfg.env;
+        if (lightEl) lightEl.innerHTML = cfg.lightHtml;
+        if (qualEl) qualEl.textContent = cfg.quality;
+        if (animEl) animEl.textContent = String(moodState.rotate);
+        if (wireEl) wireEl.hidden = !moodState.wireframe;
+
+        if (changed === 'mood') { flashEl(envEl); flashEl(lightEl); flashEl(qualEl); }
+        else if (changed === 'rotate') { flashEl(animEl); }
+        else if (changed === 'wireframe') { flashEl(wireEl); }
+
+        if (copyBtn) {
+          var wireComment = moodState.wireframe ? ' // PrimitiveType.LINES' : '';
+          copyBtn.dataset.copyText =
+            'SceneView(\n' +
+            '    environment = rememberHDREnvironment(environmentLoader, ' + cfg.env + '),\n' +
+            '    mainLightNode = rememberMainLightNode(engine) { ' + cfg.lightText + ' },\n' +
+            '    renderQuality = RenderQuality.' + cfg.quality + ',\n' +
+            ') {\n' +
+            '    ModelNode(modelInstance = dragon, autoAnimate = ' + moodState.rotate + ')' + wireComment + '\n' +
+            '}';
+        }
+
+        if (heroStageEl && heroStageEl._sv) {
+          applyViewerRelight(heroStageEl._sv);
+          if (changed === 'rotate') {
+            stopIdle(heroStageEl);
+            setPlaying(heroStageEl, moodState.rotate);
+          }
+        }
+      }
+
+      moodBtns.forEach(function (b, i) {
+        on(b, 'click', function () {
+          moodState.mood = b.dataset.mood;
+          syncRelightUI('mood');
+        });
+        on(b, 'keydown', function (e) {
+          var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!d) return;
+          e.preventDefault();
+          var next = moodBtns[(i + d + moodBtns.length) % moodBtns.length];
+          next.focus();
+          moodState.mood = next.dataset.mood;
+          syncRelightUI('mood');
+        });
+      });
+      if (wfBtn) {
+        on(wfBtn, 'click', function () {
+          moodState.wireframe = !moodState.wireframe;
+          syncRelightUI('wireframe');
+        });
+      }
+      if (rotBtn) {
+        on(rotBtn, 'click', function () {
+          moodState.rotate = !moodState.rotate;
+          syncRelightUI('rotate');
+        });
+      }
+      syncRelightUI();
+    }
+
+    /* Interactive Before / After AR Realism Comparison Slider */
+    $$('[data-ar-compare]').forEach(function (el) {
+      var shell = el.closest('.ar-compare-shell') || el.parentElement;
+      var handle = $('[data-ar-handle]', el);
+      var presets = $$('[data-ar-preset]', shell);
+      var pct = 52;
+
+      function setSplit(next, animate) {
+        pct = Math.round(clamp(next, 8, 92) * 10) / 10;
+        el.classList.toggle('is-animating', !!animate && !caps.reduced);
+        el.style.setProperty('--split', pct + '%');
+        if (handle) {
+          var r = Math.round(pct);
+          handle.setAttribute('aria-valuenow', String(r));
+          handle.setAttribute('aria-valuetext', r + '% Raw AR Placement, ' + (100 - r) + '% SceneView 4.x AR Engine');
+        }
+        presets.forEach(function (p) {
+          var target = parseFloat(p.dataset.arPreset);
+          p.classList.toggle('is-active', Math.abs(pct - target) <= 6);
+        });
+      }
+
+      function pctFromEvent(e) {
+        var rect = el.getBoundingClientRect();
+        if (!rect.width) return pct;
+        return ((e.clientX - rect.left) / rect.width) * 100;
+      }
+
+      on(el, 'pointerdown', function (e) {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        el.classList.add('is-dragging');
+        el.classList.remove('is-animating');
+        if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+        setSplit(pctFromEvent(e), false);
+      });
+      on(el, 'pointermove', function (e) {
+        if (!el.classList.contains('is-dragging')) return;
+        setSplit(pctFromEvent(e), false);
+      });
+      function endDrag(e) {
+        if (!el.classList.contains('is-dragging')) return;
+        el.classList.remove('is-dragging');
+        if (el.releasePointerCapture) { try { el.releasePointerCapture(e.pointerId); } catch (err) {} }
+      }
+      on(el, 'pointerup', endDrag);
+      on(el, 'pointercancel', endDrag);
+
+      if (handle) {
+        on(handle, 'keydown', function (e) {
+          var step = e.shiftKey ? 10 : 4;
+          var next = null;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = pct - step;
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = pct + step;
+          else if (e.key === 'Home') next = 8;
+          else if (e.key === 'End') next = 92;
+          if (next !== null) { e.preventDefault(); setSplit(next, true); }
+        });
+      }
+
+      presets.forEach(function (p) {
+        on(p, 'click', function () {
+          setSplit(parseFloat(p.dataset.arPreset), true);
+        });
+      });
+
+      setSplit(pct, false);
+    });
 
     /* Scroll: top app bar frosted elevation on scroll. */
     var nav = $('.nav');
