@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <radialGradient id="sh-bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </radialGradient>
+    <linearGradient id="sh-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="sh-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="sh-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#065F46"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+  </defs>
+  <!-- Editorial Gallery White -->
+  <rect width="108" height="108" fill="url(#sh-bg)"/>
+  <!-- Minimal Showroom Plinth / Pedestal Shadow -->
+  <polygon points="54,73 79,80 54,87 29,80" fill="#0F172A" opacity="0.10"/>
+  <path d="M31,79 L54,85.5 L77,79" fill="none" stroke="#0F172A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Floating Emerald Isometric Showroom Prism -->
+  <g transform="translate(54, 48.5) scale(0.80) translate(-54, -52.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sh-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sh-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sh-right)"/>
+  </g>
+</svg>
