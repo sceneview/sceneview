@@ -174,7 +174,7 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param fitMode              Points fitted by [autoFitContent]. Automatic (`null`) selects
  *                              [FitMode.Silhouette] and the playing clip's envelope (or all clips
  *                              sampled separately, up to eight, when none plays) when every
- *                              rendered model is skinned and animated and nothing else renders.
+ *                              rendered model is fully skinned and animated and nothing else renders.
  *                              Retained or concurrent clip channels are sampled as a composed pose;
  *                              a fully overriding clip replaces the earlier one. Other content or
  *                              incomplete channel coverage uses [FitMode.Corners] while retaining
@@ -389,8 +389,9 @@ fun SceneView(
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
     /**
      * `null` automatically uses silhouette fitting and sampled clip envelopes only when all
-     * rendered content is skinned and animated and at most one clip is playing per model;
-     * otherwise it uses corners. Pass [FitMode.Corners] to opt out of automatic selection.
+     * rendered content is fully skinned and animated and its channels can be sampled;
+     * retained clip channels are composed. Otherwise it uses corners. Pass [FitMode.Corners]
+     * to opt out of automatic selection.
      */
     fitMode: FitMode? = null,
     /** Overrides the computed world-space envelope without disabling automatic mode selection. */

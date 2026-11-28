@@ -5430,12 +5430,14 @@ Auto-fit uses the camera's current direction in Silhouette mode and re-arms when
 and `fitMode = null` (the default), auto-fit uses `FitMode.Silhouette` plus the envelope of
 the playing clip (all clips sampled separately when none is playing, at most the last 8,
 24 samples each) when every
-model in the content is **skinned and animated** (`skinCount > 0`, `animationCount > 0`) and
-nothing else renders. Any static model or geometry in the content keeps `FitMode.Corners`, so
-a box-shaped product is never cropped. Rigid renderable origins are sampled beside joints. When
+model in the content is **fully skinned and animated** (every mesh has a skin,
+`skinCount > 0`, `animationCount > 0`) and nothing else renders. Any static model, rigid part
+or geometry in the content keeps `FitMode.Corners`; purely static content retains its historical
+swept-box framing. The explicit envelope API samples rigid renderable origins beside joints. When
 several clips contribute channels, auto-fit samples their composed transforms; a later clip that
 writes every earlier channel replaces that retained clip. Paused entries do not replace the last
-pose actually written. Unsupported relevant channels (currently animated morph weights) select
+pose actually written. Unsupported relevant channels (including animated morph weights and rigid
+rotation or scale) select
 `FitMode.Corners` and retain the measured pose alongside the sampled envelope. Pass
 `fitMode = FitMode.Corners` to opt out; pass an explicit `animationEnvelope` to replace the
 computed one.

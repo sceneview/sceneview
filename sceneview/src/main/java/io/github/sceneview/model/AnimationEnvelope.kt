@@ -55,9 +55,8 @@ private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfE
  * per model, clip and sample count (the most recent eight requests). [samples] is clamped to 2–120;
  * samples are evenly spaced from zero through the clip's last key, endpoints included.
  * Preparation is bounded to 4 MiB of keyframe floats, 4096 source nodes and 256 clips; models
- * exceeding those limits fall back. The bundled Fox retains 43,532 bytes of primitive arrays;
- * on a macOS/JDK 21 JVM, median preparation was 0.45 ms and sampling 24 poses 0.35–0.57 ms (2026-11-13,
- * warm process, excluding the existing JSON parse and object headers; not an Android benchmark).
+ * exceeding those limits fall back. The bundled Fox retains 43,628 bytes of primitive arrays,
+ * excluding object headers and strings (JVM fixture, 2026-11-28; not an Android heap measurement).
  *
  * Each pose encloses its joints and renderable origins plus the rest mesh's overhang beyond their
  * rest extent on each of the six faces. This **flesh-margin heuristic** is not vertex skinning: it
@@ -69,7 +68,7 @@ private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfE
  * data-URI accessors), or a parse/sample failure returns only [restPoseBoundingBox]. Models made
  * outside `ModelLoader` also fall back; that case reads Filament's box and requires the main thread.
  * `SceneView(autoFitContent = true)` automatically selects this envelope and silhouette fitting
- * when every rendered model is skinned and animated and no other content renders. Clips whose
+ * when every rendered model is fully skinned and animated and no other content renders. Clips whose
  * channels retain a composed pose are sampled together; a later clip that replaces every earlier
  * channel discards that earlier pose. Pass `FitMode.Corners` to opt out of automatic selection.
  */
@@ -103,6 +102,10 @@ internal fun Model.composedAnimationEnvelope(
 /** Whether every renderable-affecting channel in [clips] is represented by the sampler. */
 internal fun Model.animationEnvelopeCovers(clips: Collection<Int>): Boolean =
     AnimationEnvelopes[this]?.data?.coversRenderables(clips) == true
+
+/** Rigid parts keep the whole asset on the conservative corner-fitting path. */
+internal val Model.isFullySkinnedForAnimationEnvelope: Boolean
+    get() = AnimationEnvelopes[this]?.data?.isFullySkinned == true
 
 /** Whether [covering] replaces every renderable-affecting channel written by [covered]. */
 internal fun Model.animationClipReplaces(covering: Int, covered: Int): Boolean =

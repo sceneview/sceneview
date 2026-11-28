@@ -619,7 +619,7 @@ class SceneAutoFitState {
      * @param padding      Extra framing margin — see [fitDistanceForBounds].
      * @param fitMode      `null` selects [FitMode.Silhouette] plus the playing clip's envelope (or
      *                     all clips sampled separately, up to eight, when none plays) when every
-     *                     rendered model is skinned and animated and nothing else renders.
+     *                     rendered model is fully skinned and animated and nothing else renders.
      *                     Composed clip channels are sampled together. Other content or incomplete
      *                     channel coverage uses [FitMode.Corners] and keeps measured bounds. Pass
      *                     [FitMode.Corners] to opt out. An explicit mode keeps the raw-box path.

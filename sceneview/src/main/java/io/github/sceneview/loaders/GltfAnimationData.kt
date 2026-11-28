@@ -18,6 +18,7 @@ internal class GltfAnimationData private constructor(
     private val joints: IntArray,
     private val coverageNodes: IntArray,
     private val clips: List<Clip>,
+    val isFullySkinned: Boolean,
 ) {
     private class Node(
         val parent: Int, val translation: FloatArray, val rotation: FloatArray,
@@ -220,6 +221,19 @@ internal class GltfAnimationData private constructor(
                     parents[child] = n
                 }
             }
+            // Validate before any ancestor walk, including rigid meshes outside the joint tree.
+            val visited = IntArray(parents.size)
+            for (start in parents.indices) {
+                val chain = mutableListOf<Int>()
+                var at = start
+                while (at >= 0 && visited[at] == 0) {
+                    visited[at] = 1
+                    chain += at
+                    at = parents[at]
+                }
+                require(at < 0 || visited[at] == 2) { "Cyclic glTF hierarchy" }
+                chain.forEach { visited[it] = 2 }
+            }
             val animatedTransforms = mutableSetOf<Int>()
             for (a in 0 until animations.length()) {
                 val channels = animations.getJSONObject(a).getJSONArray("channels")
@@ -334,6 +348,7 @@ internal class GltfAnimationData private constructor(
                 joints.map { remap.getValue(it) }.toIntArray(),
                 coverageNodes,
                 clips,
+                renderables.all { source.getJSONObject(it).has("skin") },
             )
         }
 

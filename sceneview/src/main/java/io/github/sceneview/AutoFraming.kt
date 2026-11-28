@@ -4,6 +4,7 @@ import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.model.animationEnvelopeCovers
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.composedAnimationEnvelope
+import io.github.sceneview.model.isFullySkinnedForAnimationEnvelope
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
@@ -126,6 +127,7 @@ internal fun resolveAutoFraming(
         val qualifyingModel = model?.takeIf {
             runCatching {
                 it.skinCount > 0 && it.animationCount > 0 &&
+                    it.model.isFullySkinnedForAnimationEnvelope &&
                     qualifiesForAnimationEnvelope(it.renderableNodes.map { renderable ->
                         renderable.isVisible
                     })
@@ -171,7 +173,10 @@ internal fun resolveAutoFraming(
         )
     }
     val hasIncompleteCoverage = selections.any { !it.coverageComplete }
-    val includeMeasuredPose = hasStaticContent || hasIncompleteCoverage
+    // Without an animated selection there is no envelope to supplement. In particular, keep
+    // static content on the historical swept-box fit rather than a directional corner fit.
+    val includeMeasuredPose = selections.isNotEmpty() &&
+        (hasStaticContent || hasIncompleteCoverage)
     val mode = resolveAutoFitMode(
         qualifying.size,
         hasStaticContent,

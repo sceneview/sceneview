@@ -25,6 +25,19 @@ import kotlin.system.measureNanoTime
 class GltfAnimationEnvelopeTest {
     private val rest = Box(0.5f, 0f, 0f, 0.75f, 0.25f, 0.25f)
 
+    @Test fun `rigid parts prevent automatic silhouette selection even in a skinned asset`() {
+        assertTrue(rig().animationData()!!.isFullySkinned)
+        assertFalse(rig(animatedAccessory = true).animationData()!!.isFullySkinned)
+    }
+
+    @Test(timeout = 5000) fun `cycles through rigid meshes fall back before ancestor sampling`() {
+        assertNull(rig(animatedAccessory = true, edit = {
+            val nodes = it.getJSONArray("nodes")
+            nodes.getJSONObject(4).put("children", JSONArray("[5]"))
+            nodes.put(JSONObject().put("children", JSONArray("[4]")))
+        }).animationData())
+    }
+
     @Test fun `linear translation samples and flesh margins match analytic values`() {
         val data = rig().animationData()!!
         assertArrayEquals(floatArrayOf(1f, 0f, 0f), data.jointPositions(0, 1f)[0], 1e-5f)
