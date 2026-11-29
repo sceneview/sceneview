@@ -999,10 +999,11 @@ demos:
     iosFiles:
       - samples/ios-demo/SceneViewDemo/Views/Demos/CameraPathDemo.swift
     contract: >-
-      The fox plays its Survey clip on a floor while the camera turns once
-      around it on a 16 s keyframed orbit framed from its bounds; a glass
-      timeline bar plays, pauses and scrubs the move with an m:ss clock. No
-      camera gestures: the path owns the camera.
+      The Khronos Glam Velvet Sofa stands on a floor under a key and rim
+      light with a contact shadow, while the camera plays a 20 s looping
+      cinematic move framed from its bounds (low three-quarter, push in, crane
+      up, high pass behind); a glass timeline bar plays, pauses and scrubs the
+      move with an m:ss clock. No camera gestures: the path owns the camera.
     parity: diverges
     evidence: >-
       Same 16 s orbit (18 deg elevation, 30 deg start, framed from the

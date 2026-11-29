@@ -20,6 +20,7 @@ object CameraPathFragment : DemoFragment {
         icon = Icons.Filled.Videocam,
         order = 3,
         addedIn = "4.64.0",
+        updatedIn = "4.77.0",
         tags = setOf("camera path", "camera", "keyframes", "path", "orbit", "cinematic", "timeline", "no-camera"),
         status = DemoStatus.InReview,
     )
