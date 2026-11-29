@@ -133,6 +133,7 @@ object ModelThumbnails {
         "hd_nasa_ingenuity" to R.drawable.model_thumb_hd_nasa_ingenuity,
         "nasa_ingenuity" to R.drawable.model_thumb_hd_nasa_ingenuity,
         "hd_dji_mavic_3_v2" to R.drawable.model_thumb_hd_dji_mavic_3_v2,
+        "dji_mavic_3" to R.drawable.model_thumb_hd_dji_mavic_3_v2,
     )
     fun resourceFor(assetName: String): Int? = resources[assetName]
 }

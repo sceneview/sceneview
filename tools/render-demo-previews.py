@@ -29,11 +29,12 @@ from mathutils import Euler, Vector
 DEMO_SHOTS: list[tuple[str, str, float, float]] = [
     ("model_viewer", "porsche_911.glb", 38.0, 14.0),
     ("lighting", "ferrari_f40.glb", -34.0, 13.0),
-    ("animation_physics", "mech_drone.glb", 34.0, 15.0),
+    ("animation_physics", "dji_mavic_3.glb", 34.0, 16.0),
     ("spatial_audio", "boombox.glb", 32.0, 15.0),
     ("camera_gestures", "xbox_wireless_controller.glb", 30.0, 22.0),
+    ("camera_path", "porsche_911.glb", -142.0, 11.0),
     ("ar_depth_of_field", "leica_m3.glb", 32.0, 17.0),
-    ("ar_cloud_anchor", "architect_lamp.glb", 36.0, 14.0),
+    ("ar_cloud_anchor", "rivet_arc_floor_lamp.glb", 34.0, 14.0),
     ("ar_depth_occlusion", "marble_bust.glb", 26.0, 12.0),
     ("ar_geospatial_anchors", "perseverance_rover.glb", 34.0, 16.0),
     ("ar_image_stabilization", "nasa_ingenuity.glb", 36.0, 18.0),
@@ -41,7 +42,7 @@ DEMO_SHOTS: list[tuple[str, str, float, float]] = [
     ("ar_people_occlusion", "nintendo_switch_oled.glb", 26.0, 15.0),
     ("ar_placement", "polyhaven_mid_century_lounge_chair.glb", 34.0, 15.0),
     ("contact_shadow_preview", "air_jordan_1.glb", 26.0, 14.0),
-    ("picking_collision", "triceratops_skeleton.glb", 36.0, 14.0),
+    ("picking_collision", "triceratops_skeleton.glb", 58.0, 12.0),
     ("point_and_ask", "fangyi_bronze.glb", 30.0, 14.0),
 ]
 
@@ -49,8 +50,8 @@ THUMB_ITEMS: list[tuple[str, str, float, float]] = [
     ("model_thumb_porsche_911.webp", "porsche_911.glb", 38.0, 14.0),
     ("model_thumb_ferrari_f40.webp", "ferrari_f40.glb", -34.0, 13.0),
     ("model_thumb_hd_bell_x1.webp", "bell_x1.glb", 36.0, 15.0),
-    ("model_thumb_hd_triceratops_skeleton.webp", "triceratops_skeleton.glb", 36.0, 14.0),
-    ("model_thumb_hd_mech_drone.webp", "mech_drone.glb", 34.0, 15.0),
+    ("model_thumb_hd_triceratops_skeleton.webp", "triceratops_skeleton.glb", 58.0, 12.0),
+    ("model_thumb_hd_dji_mavic_3_v2.webp", "dji_mavic_3.glb", 34.0, 16.0),
 ]
 
 SPECIAL_CAR_OVERRIDES: dict[str, dict] = {
@@ -130,41 +131,83 @@ def _collect_world_points(meshes: list[bpy.types.Object]) -> tuple[Vector, Vecto
     return mn, mx, pts
 
 
-def _add_disk_light(name: str, loc: Vector, target: Vector, energy: float, size: float, color: tuple[float, float, float]) -> None:
+def _ensure_collection(name: str) -> bpy.types.Collection:
+    """Return or link a named scene collection."""
+    col = bpy.data.collections.get(name)
+    if col is None:
+        col = bpy.data.collections.new(name)
+        bpy.context.scene.collection.children.link(col)
+    return col
+
+
+def _add_area_light(
+    name: str,
+    shape: str,
+    loc: Vector,
+    target: Vector,
+    energy: float,
+    size_x: float,
+    color: tuple[float, float, float],
+    receiver: bpy.types.Collection,
+    size_y: float | None = None,
+    use_shadow: bool = False,
+    spread_deg: float | None = None,
+) -> None:
+    """Create an oriented area light restricted to `receiver` via Light Linking."""
     ld = bpy.data.lights.new(name, "AREA")
+    ld.shape = shape
+    ld.size = size_x
+    if size_y is not None:
+        ld.size_y = size_y
+    if spread_deg is not None:
+        ld.spread = math.radians(spread_deg)
+    ld.use_shadow = use_shadow
     ld.energy = energy
-    ld.shape = "DISK"
-    ld.size = size
     ld.color = color
     lo = bpy.data.objects.new(name, ld)
     bpy.context.collection.objects.link(lo)
     lo.location = loc
     lo.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+    lo.light_linking.receiver_collection = receiver
 
 
-def _add_sun_light(name: str, from_dir: Vector, energy: float, angle_deg: float, color: tuple[float, float, float]) -> None:
-    ld = bpy.data.lights.new(name, "SUN")
-    ld.energy = energy
-    ld.angle = math.radians(angle_deg)
-    ld.color = color
-    lo = bpy.data.objects.new(name, ld)
-    bpy.context.collection.objects.link(lo)
-    lo.rotation_euler = (-from_dir.normalized()).to_track_quat("-Z", "Y").to_euler()
+def _polish_imported_materials() -> None:
+    """Replace EEVEE dithered screen-space refraction covers (e.g. Porsche headlamp lenses) with crisp optical glass."""
+    for mat in bpy.data.materials:
+        if not mat.use_nodes:
+            continue
+        lname = mat.name.lower()
+        if not ("refraction" in lname or "headlight_glass" in lname or "lens_clear" in lname):
+            continue
+        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            continue
+        tr = bsdf.inputs.get("Transmission Weight")
+        if tr is None or tr.default_value <= 0.3:
+            continue
+        tr.default_value = 0.0
+        for name, val in (("Alpha", 0.24), ("Roughness", 0.04), ("Coat Weight", 0.8)):
+            sock = bsdf.inputs.get(name)
+            if sock is not None and not sock.is_linked:
+                sock.default_value = val
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
 
 
-def _create_cyclorama(theme: str, span: float, target: Vector, min_z: float, az_deg: float) -> bpy.types.Object:
-    """Create a seamless azimuth-aligned curved cyclorama cove with zero horizon cutoff."""
+def _create_cyclorama(
+    theme: str, span: float, target: Vector, min_z: float, az_deg: float,
+) -> tuple[bpy.types.Object, bpy.types.Collection]:
+    """Build a seamless curved cyclorama with radial stage vignette and grounded AO shadow."""
     az = math.radians(az_deg)
-    # Direction from subject back away from camera; camera is at (+sin(az), -cos(az), ...)
     back = Vector((-math.sin(az), math.cos(az), 0.0)).normalized()
     right = Vector((math.cos(az), math.sin(az), 0.0)).normalized()
 
-    half_w = span * 24.0
-    front_v = -span * 10.0
-    curve_start = span * 2.2
-    fillet_r = span * 10.0
-    wall_top = span * 26.0
-    arc_steps = 36
+    half_w = span * 32.0
+    front_v = -span * 14.0
+    curve_start = span * 1.5
+    fillet_r = span * 8.0
+    wall_top = span * 32.0
+    arc_steps = 44
 
     profile: list[tuple[float, float]] = [(front_v, min_z), (curve_start, min_z)]
     for i in range(1, arc_steps + 1):
@@ -179,9 +222,7 @@ def _create_cyclorama(theme: str, span: float, target: Vector, min_z: float, az_
     for v_dist, z_val in profile:
         p0 = base_xy + back * v_dist - right * half_w
         p1 = base_xy + back * v_dist + right * half_w
-        v0 = bm.verts.new((p0.x, p0.y, z_val))
-        v1 = bm.verts.new((p1.x, p1.y, z_val))
-        rows.append((v0, v1))
+        rows.append((bm.verts.new((p0.x, p0.y, z_val)), bm.verts.new((p1.x, p1.y, z_val))))
     bm.verts.ensure_lookup_table()
     for i in range(len(rows) - 1):
         a0, a1 = rows[i]
@@ -192,24 +233,78 @@ def _create_cyclorama(theme: str, span: float, target: Vector, min_z: float, az_
     bm.free()
 
     cyc = bpy.data.objects.new("StudioCyclorama", mesh)
-    bpy.context.collection.objects.link(cyc)
+    cyc_col = _ensure_collection("StudioCycCol")
+    cyc_col.objects.link(cyc)
     cyc.visible_shadow = False
 
     mat = bpy.data.materials.new("StudioCycloramaMat")
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+
+    halo_center = Vector((target.x, target.y, min_z)) + back * (span * 0.25) + Vector((0.0, 0.0, span * 0.16))
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sub = nt.nodes.new("ShaderNodeVectorMath")
+    sub.operation = "SUBTRACT"
+    sub.inputs[1].default_value = (halo_center.x, halo_center.y, halo_center.z)
+    nt.links.new(geo.outputs["Position"], sub.inputs[0])
+
+    vlen = nt.nodes.new("ShaderNodeVectorMath")
+    vlen.operation = "LENGTH"
+    nt.links.new(sub.outputs["Vector"], vlen.inputs[0])
+
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.interpolation_type = "SMOOTHSTEP"
+    mr.clamp = True
+    mr.inputs["From Min"].default_value = span * 0.18
+    mr.inputs["From Max"].default_value = span * (1.70 if theme == "dark" else 2.80)
+    nt.links.new(vlen.outputs["Value"], mr.inputs["Value"])
+
+    # Local AO reinforces the physical tire/base contact patch against soft bounce fill.
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 16
+    ao.inputs["Distance"].default_value = span * 0.35
+    ao_pow = nt.nodes.new("ShaderNodeMath")
+    ao_pow.operation = "POWER"
+    ao_pow.inputs[1].default_value = 2.4 if theme == "dark" else 2.6
+    nt.links.new(ao.outputs["AO"], ao_pow.inputs[0])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
     if theme == "dark":
-        bsdf.inputs["Base Color"].default_value = (0.044, 0.050, 0.066, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.64
-        if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.14
+        mix_col.inputs["A"].default_value = (0.036, 0.048, 0.072, 1.0)
+        mix_col.inputs["B"].default_value = (0.002, 0.003, 0.005, 1.0)
     else:
-        bsdf.inputs["Base Color"].default_value = (0.90, 0.88, 0.84, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.72
-        if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.06
+        mix_col.inputs["A"].default_value = (0.996, 0.993, 0.986, 1.0)
+        mix_col.inputs["B"].default_value = (0.85, 0.83, 0.80, 1.0)
+    nt.links.new(mr.outputs["Result"], mix_col.inputs["Factor"])
+
+    ao_mix = nt.nodes.new("ShaderNodeMix")
+    ao_mix.data_type = "RGBA"
+    ao_mix.blend_type = "MULTIPLY"
+    ao_mix.inputs["Factor"].default_value = 0.92 if theme == "dark" else 0.74
+    nt.links.new(mix_col.outputs["Result"], ao_mix.inputs["A"])
+    nt.links.new(ao_pow.outputs["Value"], ao_mix.inputs["B"])
+    nt.links.new(ao_mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+    mix_r = nt.nodes.new("ShaderNodeMapRange")
+    mix_r.interpolation_type = "SMOOTHSTEP"
+    mix_r.clamp = True
+    mix_r.inputs["From Min"].default_value = span * 0.35
+    mix_r.inputs["From Max"].default_value = span * 2.0
+    mix_r.inputs["To Min"].default_value = 0.42 if theme == "dark" else 0.54
+    mix_r.inputs["To Max"].default_value = 0.94
+    nt.links.new(vlen.outputs["Value"], mix_r.inputs["Value"])
+    nt.links.new(mix_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.16 if theme == "dark" else 0.08
+
+    nt.links.new(bsdf.outputs["BSDF"], out_n.inputs["Surface"])
     cyc.data.materials.append(mat)
-    return cyc
+    return cyc, cyc_col
 
 
 def _setup_studio(
@@ -229,31 +324,79 @@ def _setup_studio(
     nt.nodes.clear()
     bg = nt.nodes.new("ShaderNodeBackground")
     if theme == "dark":
-        bg.inputs[0].default_value = (0.040, 0.046, 0.062, 1.0)
-        bg.inputs[1].default_value = 0.85
-        bpy.context.scene.view_settings.exposure = 0.28
+        bg.inputs[0].default_value = (0.003, 0.004, 0.007, 1.0)
+        bg.inputs[1].default_value = 0.25
+        bpy.context.scene.view_settings.exposure = 0.24
     else:
-        bg.inputs[0].default_value = (0.86, 0.84, 0.80, 1.0)
-        bg.inputs[1].default_value = 0.52
-        bpy.context.scene.view_settings.exposure = -0.34
+        bg.inputs[0].default_value = (0.96, 0.95, 0.93, 1.0)
+        bg.inputs[1].default_value = 0.80
+        bpy.context.scene.view_settings.exposure = -0.18
     out = nt.nodes.new("ShaderNodeOutputWorld")
     nt.links.new(bg.outputs[0], out.inputs[0])
 
-    cyc = None if transparent else _create_cyclorama(theme, span, target, min_z, az_deg)
+    # Isolate subject sculptural lighting from the seamless backdrop cove so rim/fill/top-strip
+    # carve crisp reflections on the model without blowing out the obsidian cove into flat grey.
+    hero_col = _ensure_collection("HeroCol")
+    for obj in list(bpy.context.scene.objects):
+        if obj.type == "MESH" and obj.name != "StudioCyclorama" and obj.name not in hero_col.objects:
+            hero_col.objects.link(obj)
 
-    def dir_vec(az_off_deg: float, el_val_deg: float) -> Vector:
+    cyc, cyc_col = (None, None) if transparent else _create_cyclorama(theme, span, target, min_z, az_deg)
+
+    key_col = _ensure_collection("KeyRecvCol")
+    for obj in list(hero_col.objects):
+        if obj.name not in key_col.objects:
+            key_col.objects.link(obj)
+    if cyc is not None and cyc.name not in key_col.objects:
+        key_col.objects.link(cyc)
+
+    def dir_pos(az_off_deg: float, el_val_deg: float, d: float) -> Vector:
         a = math.radians(az_deg + az_off_deg)
         e = math.radians(el_val_deg)
-        return Vector((math.cos(e) * math.sin(a), -math.cos(e) * math.cos(a), math.sin(e)))
+        return target + Vector((math.cos(e) * math.sin(a), -math.cos(e) * math.cos(a), math.sin(e))) * d
 
-    # Soft wide-angle sun sources have no local area-plane cutoff on the curved cyclorama,
-    # eliminating the diagonal shadow terminator completely while preserving rich contact shadows.
-    _add_sun_light("Key", dir_vec(key_az_offset, key_el_offset), 3.6 if theme == "dark" else 2.8, 38.0, (1.0, 0.96, 0.91))
-    _add_sun_light("Rim", dir_vec(-135.0, 26.0), 2.8 if theme == "dark" else 1.4, 48.0, (0.82, 0.90, 1.0))
-    _add_sun_light("Fill", dir_vec(-55.0, 24.0), 1.35 if theme == "dark" else 1.10, 65.0, (0.90, 0.94, 1.0))
-    # Overhead diffused softbox far above subject (never intersects back cove) for glossy car/metal highlights
-    pwr = (span ** 2) * (95.0 if theme == "dark" else 65.0)
-    _add_disk_light("TopSoftbox", target + Vector((0.0, 0.0, span * 4.2)), target, pwr, span * 4.5, (1.0, 0.99, 0.97))
+    dist = span * 3.8
+    pwr = span ** 2
+    _add_area_light(
+        "KeyArea", "DISK", dir_pos(key_az_offset, key_el_offset, dist), target,
+        pwr * (155.0 if theme == "dark" else 135.0), span * 1.8, (1.0, 0.96, 0.92),
+        receiver=key_col, use_shadow=True, spread_deg=145.0,
+    )
+    _add_area_light(
+        "RimArea", "RECTANGLE", dir_pos(-135.0, 20.0, dist * 0.90), target,
+        pwr * (250.0 if theme == "dark" else 90.0), span * 3.8, (0.76, 0.88, 1.0),
+        receiver=hero_col, size_y=span * 1.4,
+    )
+    _add_area_light(
+        "FillArea", "DISK", dir_pos(-52.0, 22.0, dist * 1.05), target,
+        pwr * (76.0 if theme == "dark" else 80.0), span * 4.0, (0.88, 0.93, 1.0),
+        receiver=hero_col,
+    )
+
+    az_r = math.radians(az_deg)
+    back_vec = Vector((-math.sin(az_r), math.cos(az_r), 0.0))
+    _add_area_light(
+        "TopStrip", "RECTANGLE", target + back_vec * (span * 0.35) + Vector((0.0, 0.0, span * 3.1)), target,
+        pwr * (160.0 if theme == "dark" else 95.0), span * 3.2, (0.98, 0.99, 1.0),
+        receiver=hero_col, size_y=span * 1.0,
+    )
+    _add_area_light(
+        "LowBounce", "DISK", dir_pos(-12.0, 6.0, dist * 1.15), target,
+        pwr * (32.0 if theme == "dark" else 36.0), span * 3.2, (0.86, 0.92, 1.0),
+        receiver=hero_col,
+    )
+
+    if cyc_col is not None:
+        bd = bpy.data.lights.new("BackdropGlow", "POINT")
+        bd.use_shadow = False
+        bd.shadow_soft_size = span * 1.5
+        bd.energy = pwr * (58.0 if theme == "dark" else 68.0)
+        bd.color = (0.70, 0.84, 1.0) if theme == "dark" else (1.0, 0.99, 0.97)
+        bo = bpy.data.objects.new("BackdropGlow", bd)
+        bpy.context.collection.objects.link(bo)
+        bo.location = Vector((target.x, target.y, min_z)) + back_vec * (span * 0.9) + Vector((0.0, 0.0, span * 1.05))
+        bo.light_linking.receiver_collection = cyc_col
+
     return cyc
 
 
@@ -497,6 +640,7 @@ def _finalize_and_render(
 def render_standard(glb_path: Path, demo_id: str, out_path: Path, theme: str, az_deg: float, el_deg: float, samples: int, quality: int, tmp_dir: Path) -> tuple[float, float, float, float]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    _polish_imported_materials()
     ov = SPECIAL_CAR_OVERRIDES.get(glb_path.name, {})
     return _finalize_and_render(
         demo_id, theme, az_deg, el_deg, out_path, samples, quality,
@@ -519,6 +663,7 @@ def render_materials_trio(bust_glb: Path, out_path: Path, theme: str, samples: i
 def render_thumb(glb_path: Path, out_path: Path, az_deg: float, el_deg: float, quality: int, tmp_dir: Path) -> tuple[float, float, float, float]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    _polish_imported_materials()
     ov = SPECIAL_CAR_OVERRIDES.get(glb_path.name, {})
     return _finalize_and_render(
         out_path.stem, "dark", az_deg, el_deg, out_path, 24, quality,

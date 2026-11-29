@@ -148,7 +148,7 @@ private data class AnimationModel(
 
 private val ANIMATION_MODELS = listOf(
     AnimationModel(
-        R.string.demo_animation_physics_subject_drone, "models/mech_drone.glb", 0.60f,
+        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3.glb", 0.35f,
         ProductMotion.Subject.DRONE,
         listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
     ),
