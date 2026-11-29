@@ -48,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -100,6 +101,9 @@ import io.github.sceneview.createEnvironment
 import io.github.sceneview.fitDistanceForBounds
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
+import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.demo.CameraRecenter
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
 import io.github.sceneview.demo.sources.GalleryModel
 import io.github.sceneview.demo.sources.ModelSource
@@ -190,6 +194,9 @@ fun GalleryModelViewerScreen(
         // Registered after the plain BackHandler so it wins while the live scene is up:
         // the back gesture then shrinks the hero toward its thumbnail under the finger.
         val heroBack = rememberHeroPredictiveBack(enabled = stage is Stage.Rendering, onBack = onDismiss)
+        // Owned here, next to the Close button that sits beside its control; the live scene below
+        // keys its orbit on it.
+        val recenter = rememberCameraRecenter()
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
@@ -255,6 +262,7 @@ fun GalleryModelViewerScreen(
                         environmentLoader = environmentLoader!!,
                         heroModifier = heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
                         heroBack = heroBack,
+                        recenter = recenter,
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
@@ -268,19 +276,34 @@ fun GalleryModelViewerScreen(
         // Top-end close button — the only exit affordance now that the
         // bottom-sheet drag handle is gone (#2227). System back gesture also
         // dismisses (see BackHandler / DialogProperties.dismissOnBackPress).
-        IconButton(
-            onClick = onDismiss,
+        //
+        // Recenter sits beside it while the model is live: the orbit keeps the user's framing
+        // after a drag (the hero orbit's `KeepUserFraming`), so a model dragged out of frame had no
+        // way back but closing the viewer (29/11 QA).
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(SceneViewTokens.Space.sm),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.feedback_cd_close),
-                modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            if (stage is Stage.Rendering) {
+                IconButton(onClick = recenter::recenter) {
+                    Icon(
+                        imageVector = Icons.Outlined.RestartAlt,
+                        contentDescription = stringResource(R.string.demo_recenter),
+                        modifier = Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.feedback_cd_close),
+                    modifier = Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         } } // close Box, Surface
     } // close Dialog
@@ -480,6 +503,7 @@ private fun RenderContent(
     environmentLoader: EnvironmentLoader,
     heroModifier: Modifier = Modifier,
     heroBack: HeroPredictiveBack? = null,
+    recenter: CameraRecenter? = null,
 ) {
     // Engine + loaders are now hoisted to the sheet root and pre-warmed on
     // Preview → Downloading transition (see KDoc on `engineNeeded` in
@@ -554,6 +578,8 @@ private fun RenderContent(
     // makes the orbit start the moment the GLB finishes loading. The default
     // `resumeAfterMillis = 3_000L` means the auto-orbit resumes 3 s after the user
     // releases a drag / pinch (#2225).
+    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    val renderInvalidator = rememberRenderInvalidator()
     val cameraManipulator = rememberHeroOrbitCameraManipulator(
         trigger = instance != null,
         radius = autoFitRadius,
@@ -572,6 +598,8 @@ private fun RenderContent(
         // The measured fit arrives with the model, in front of an empty stage: taken at once.
         // A rotation re-fits with the model in frame: that one is a camera move.
         contentShown = instance != null,
+        recenterGeneration = recenter?.generation ?: 0,
+        requestRender = renderInvalidator::requestRender,
     )
     // The opening move every viewer shares (#4651): the camera flies onto the orbit's framing as
     // the model appears, and the first touch takes it over without a cut.
@@ -642,6 +670,7 @@ private fun RenderContent(
                     environmentLoader = environmentLoader,
                     environment = environment,
                     cameraManipulator = openingCamera,
+                    renderInvalidator = renderInvalidator,
                 ) {
                     // The model renders at its TRUE glTF size and is recentred so its
                     // bounding-box centre lands on the world origin the hero orbit pivots

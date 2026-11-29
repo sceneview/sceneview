@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material3.FilterChip
@@ -38,6 +37,7 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
@@ -241,6 +241,18 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
 
     val readout = rememberRigReadout(rig)
 
+    // Node → subject, so a tap that lands on one of a model's renderable children still resolves
+    // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
+    // factory during composition and only ever read from a gesture callback.
+    val subjectNodes = remember { mutableMapOf<Node, RigSubject>() }
+
+    /**
+     * Where [subject] stands now: its node's spot on the floor, which Move mode may have dragged
+     * away from the authored one. `null` until the node exists.
+     */
+    fun standingSpot(subject: RigSubject): Position? =
+        subjectNodes.entries.firstOrNull { it.value == subject }?.key?.worldPosition
+
     /** Flies to [target]'s [view], keeping the chips and the HUD in step with the camera. */
     val flyTo: (RigSubject?, CameraView) -> Unit = { subject, cameraView ->
         focus = subject
@@ -248,17 +260,15 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         rig.flyTo(
             CameraRig.poseFor(
                 view = cameraView,
-                focusTarget = subject?.let { CameraRig.focusTarget(it) } ?: CameraRig.SCENE_TARGET,
+                focusTarget = subject?.let { s ->
+                    standingSpot(s)?.let { CameraRig.focusTarget(s, standsAt = it) } ?: CameraRig.focusTarget(s)
+                } ?: CameraRig.SCENE_TARGET,
                 fitDistance = subject?.let { subjectFits.getValue(it) } ?: sceneFit,
                 awayFrom = rig.pose.azimuthDegrees,
             )
         )
     }
 
-    // Node → subject, so a tap that lands on one of a model's renderable children still resolves
-    // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
-    // factory during composition and only ever read from a gesture callback.
-    val subjectNodes = remember { mutableMapOf<Node, RigSubject>() }
     // The editable node, as state, because the affordance overlay is a composable that has to
     // recompose when Move mode changes which node is live.
     var editableNode by remember { mutableStateOf<ModelNode?>(null) }
@@ -296,11 +306,6 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         themedStage = true,
         dock = listOf(
             DockItem(
-                icon = Icons.Filled.CenterFocusStrong,
-                label = stringResource(R.string.camera_gestures_action_recenter),
-                onClick = { flyTo(null, CameraView.Hero) },
-            ),
-            DockItem(
                 icon = Icons.Filled.Movie,
                 label = stringResource(R.string.camera_gestures_action_cinematic),
                 onClick = { cinematic = !cinematic },
@@ -312,6 +317,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 onClick = { moveMode = !moveMode },
                 selected = moveMode,
             ),
+            // Recenter keeps the focus: with a subject picked, "back to the start" is that
+            // subject's hero shot from wherever it stands now, not the whole stage — which threw
+            // away the very choice the user had made (29/11 QA). The stage is a double-tap away.
+            // Last, next to Settings, as on every screen.
+            recenterDockItem { flyTo(focus, CameraView.Hero) },
         ),
         controls = {
             LabeledSlider(
