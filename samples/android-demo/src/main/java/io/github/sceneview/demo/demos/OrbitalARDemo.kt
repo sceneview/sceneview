@@ -1,6 +1,11 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.sceneview.demo.ui.GlassPill
+import io.github.sceneview.demo.ui.GlassSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,7 +110,7 @@ import kotlinx.coroutines.delay
 
 /** Four original, offline PBR butterflies in a reachable garden in front of the launch pose. */
 private val FlyerCobalt = Color(0xFF245CFF)
-private val FlyerNight = Color(0xF010192C)
+private val FlyerCobaltLight = Color(0xFF8FB0FF)
 
 /**
  * Radius, in dp, of the tap-to-catch hit disc around a flyer's projected screen
@@ -470,48 +475,75 @@ fun OrbitalARDemo(onBack: () -> Unit) {
         onBack = onBack,
         arSessionFailed = arSessionFailed,
         topOverlay = {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FlyerBadge(stringResource(R.string.flyer_collection, caughtAt.size, FLYER_COUNT))
-                FlyerBadge(stringResource(R.string.flyer_score, score))
+            // One capsule, read at a glance: a silhouette per butterfly, lit once caught, and the score.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GlassPill(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        repeat(FLYER_COUNT) { index -> FlyerGlyph(caught = index in caughtAt) }
+                    }
+                    Box(Modifier.padding(horizontal = 12.dp).size(width = 1.dp, height = 18.dp).background(Color(0x40FFFFFF)))
+                    Text(
+                        stringResource(R.string.flyer_score, score),
+                        color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics {
+                            contentDescription = context.getString(R.string.flyer_collection, caughtAt.size, FLYER_COUNT)
+                        },
+                    )
+                }
             }
         },
         bottomOverlay = {
-            Surface(color = FlyerNight, shape = RoundedCornerShape(28.dp), modifier = Modifier.padding(16.dp)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(if (allCaught) R.string.flyer_complete else R.string.flyer_goal),
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White,
-                    )
-                    Text(
-                        when {
-                            allCaught -> stringResource(R.string.flyer_result, finishSeconds ?: seconds, bestScore)
-                            !isTracking -> stringResource(R.string.flyer_tracking)
-                            loadTimedOut -> stringResource(R.string.flyer_load_failed)
-                            loadedFlyers.size < FLYER_COUNT -> stringResource(R.string.flyer_loading)
-                            else -> stringResource(R.string.flyer_instruction)
-                        },
-                        color = Color(0xFFBFCAE1), style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        repeat(FLYER_COUNT) { index ->
-                            Box(Modifier.weight(1f).height(4.dp).background(
-                                if (index in caughtAt) FlyerCobalt else Color(0xFF35425C), CircleShape,
-                            ))
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (allCaught) {
+                    // The finish: the one moment that earns a card.
+                    GlassSurface(shape = RoundedCornerShape(SceneViewTokens.Radius.lg)) {
+                        Column(
+                            Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.flyer_complete), color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.flyer_result, finishSeconds ?: seconds, bestScore),
+                                color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            Surface(onClick = { restart() }, color = FlyerCobalt, contentColor = Color.White,
+                                shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
+                                Text(stringResource(R.string.flyer_again), Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
+                                    fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            onClick = {
-                                if (loadTimedOut) {
+                } else {
+                    val hint = when {
+                        !isTracking -> stringResource(R.string.flyer_tracking)
+                        loadTimedOut -> stringResource(R.string.flyer_load_failed)
+                        loadedFlyers.size < FLYER_COUNT -> stringResource(R.string.flyer_loading)
+                        else -> stringResource(R.string.flyer_instruction)
+                    }
+                    GlassPill {
+                        Text(hint, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+                    }
+                    val visible = projectedTargets.filter { it.value.onScreen && it.key !in caughtAt }
+                    GlassSurface(shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
+                        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (loadTimedOut) {
+                                FlyerAction(stringResource(R.string.flyer_retry), primary = true) {
                                     loadedFlyers = emptySet()
                                     modelGeneration++
                                     loadTimedOut = false
-                                } else if (allCaught) restart() else {
-                                    val visible = projectedTargets.filter { it.value.onScreen && it.key !in caughtAt }
+                                }
+                            } else {
+                                FlyerAction(stringResource(R.string.flyer_recall), enabled = isTracking) { recallRequested = true }
+                                FlyerAction(
+                                    stringResource(R.string.flyer_catch), primary = true,
+                                    enabled = isTracking && visible.isNotEmpty(),
+                                ) {
                                     val target = visible.minByOrNull {
                                         val dx = it.value.screenX - viewportSize.width / 2f
                                         val dy = it.value.screenY - viewportSize.height / 2f
@@ -519,26 +551,9 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                                     }
                                     if (target != null) catch(target.key, Offset(target.value.screenX, target.value.screenY))
                                 }
-                            },
-                            enabled = loadTimedOut || allCaught || (isTracking && projectedTargets.any { it.value.onScreen && it.key !in caughtAt }),
-                            color = FlyerCobalt, contentColor = Color.White, shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(when {
-                                loadTimedOut -> R.string.flyer_retry
-                                allCaught -> R.string.flyer_again
-                                else -> R.string.flyer_catch
-                            }),
-                                Modifier.padding(18.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                        }
-                        if (!allCaught) Surface(
-                            onClick = { recallRequested = true }, enabled = isTracking,
-                            shape = RoundedCornerShape(18.dp), color = Color(0xFF28354F), contentColor = Color.White,
-                        ) {
-                            Text(stringResource(R.string.flyer_recall), Modifier.padding(18.dp), fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
-                    Text(stringResource(R.string.flyer_credit), color = Color(0xFF93A4C6), style = MaterialTheme.typography.labelSmall)
                 }
             }
         },
@@ -617,11 +632,39 @@ fun OrbitalARDemo(onBack: () -> Unit) {
     }
 }
 
+/** A butterfly seen from above, cobalt once caught, a hollow outline while it is still free. */
 @Composable
-private fun FlyerBadge(text: String) {
-    Surface(color = FlyerNight, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
-        Text(text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+private fun FlyerGlyph(caught: Boolean) {
+    Canvas(Modifier.size(width = 22.dp, height = 18.dp)) {
+        val w = size.width
+        val h = size.height
+        val wings = listOf(
+            Offset(w * 0.27f, h * 0.34f) to Size(w * 0.46f, h * 0.52f),
+            Offset(w * 0.73f, h * 0.34f) to Size(w * 0.46f, h * 0.52f),
+            Offset(w * 0.32f, h * 0.74f) to Size(w * 0.32f, h * 0.38f),
+            Offset(w * 0.68f, h * 0.74f) to Size(w * 0.32f, h * 0.38f),
+        )
+        wings.forEach { (centre, wing) ->
+            val topLeft = Offset(centre.x - wing.width / 2f, centre.y - wing.height / 2f)
+            if (caught) drawOval(FlyerCobaltLight, topLeft, wing)
+            else drawOval(Color(0x99FFFFFF), topLeft, wing, style = Stroke(1.5.dp.toPx()))
+        }
+        drawLine(if (caught) Color.White else Color(0x99FFFFFF), Offset(w / 2f, h * 0.18f), Offset(w / 2f, h * 0.92f),
+            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+/** A dock action: cobalt for the one that plays, glass for the helper beside it. */
+@Composable
+private fun FlyerAction(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, enabled = enabled,
+        color = if (primary) FlyerCobalt.copy(alpha = if (enabled) 1f else 0.45f) else Color.Transparent,
+        contentColor = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+    ) {
+        Text(label, Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
     }
 }
 

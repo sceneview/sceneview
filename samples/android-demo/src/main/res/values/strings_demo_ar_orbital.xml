@@ -9,16 +9,14 @@
     <string name="demo_ar_orbital_subtitle">A pocket butterfly garden. Catch all four.</string>
     <string name="flyer_collection">%1$d / %2$d collected</string>
     <string name="flyer_score">%1$d pts</string>
-    <string name="flyer_goal">A little wild, within reach.</string>
     <string name="flyer_complete">Beautiful catch.</string>
-    <string name="flyer_instruction">Find all four cobalt butterflies. Tap a flyer, or catch the nearest one below. No walking needed.</string>
-    <string name="flyer_tracking">Move your phone gently to bring the garden to life.</string>
+    <string name="flyer_instruction">Tap a butterfly to catch it</string>
+    <string name="flyer_tracking">Move your phone slowly to wake the garden</string>
     <string name="flyer_result">Four butterflies in %1$.1f s. Best this visit: %2$d pts.</string>
-    <string name="flyer_catch">Catch a butterfly</string>
+    <string name="flyer_catch">Catch nearest</string>
     <string name="flyer_again">Fly again</string>
     <string name="flyer_recall">Bring here</string>
-    <string name="flyer_credit">Original SceneView butterfly · CC0 1.0</string>
-    <string name="flyer_loading">Growing your garden…</string>
+    <string name="flyer_loading">The butterflies are on their way…</string>
     <string name="flyer_load_failed">The butterflies could not load. Try growing the garden again.</string>
     <string name="flyer_retry">Try again</string>
 </resources>

@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.whatsnew
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.LinearEasing
@@ -58,7 +59,13 @@ import kotlin.math.sin
 internal fun rememberNewsDemos(): List<Pair<DemoEntry, String>> =
     rememberListedDemos().map { it to stringResource(it.titleRes) }
 
-/** One visual item shared by release history and the incremental update sheet. */
+/**
+ * One item of What's new, shared by the release history and the "since you last tested" sheet.
+ *
+ * An item that names a sample is a card: its picture, a one-word tag, the sample's name, what
+ * changed, and the whole card opens it. An item with no sample to open (a fix around the app) is
+ * a plain line under the cards: a card that leads nowhere would promise a tap it cannot keep.
+ */
 @Composable
 internal fun WhatsNewFeatureCard(
     headline: String,
@@ -70,68 +77,91 @@ internal fun WhatsNewFeatureCard(
     val ids = remember(headline, demoTitles) { newsDemoIds(headline, demoTitles.map { it.first.id to it.second }) }
     val demos = ids.mapNotNull { id -> demoTitles.firstOrNull { it.first.id == id }?.first }
     val primary = demos.firstOrNull()
+    val text = headline.replace("`", "").trim()
+    if (primary == null) {
+        WhatsNewLine(text = text, modifier = modifier)
+        return
+    }
+    val title = stringResource(primary.titleRes)
+    // "Camera paths: Play, pause…" under a card already titled Camera paths says it twice.
+    val body = text.removePrefix(title).trimStart(':', ' ', '—', '-').replaceFirstChar { it.uppercaseChar() }
+        .ifBlank { stringResource(primary.subtitleRes) }
     val shape = RoundedCornerShape(24.dp)
-    val content: @Composable () -> Unit = {
+    Surface(
+        onClick = { onDemoClick(primary.id) },
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
-                when (primary?.id) {
+            Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+                when (primary.id) {
                     "ar-orbital" -> ButterflyThumbnail()
                     "ask-ar" -> AskStudioThumbnail()
                     else -> {
-                        val preview = primary?.previewPainter(dark = true)
+                        val preview = primary.previewPainter()
                         if (preview != null) Image(
-                            painter = preview, contentDescription = stringResource(primary!!.titleRes),
+                            painter = preview, contentDescription = title,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                         ) else AppUpdateThumbnail()
                     }
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    listOf(Color.Transparent, Color(0xE610192C)), startY = 100f,
-                )))
-                Text(
-                    stringResource(when (category) {
-                        WhatsNewCategory.Added -> R.string.news_added
-                        WhatsNewCategory.Fixed -> R.string.news_fixed
-                        WhatsNewCategory.Performance -> R.string.news_faster
-                        WhatsNewCategory.Removed -> R.string.news_simpler
-                        WhatsNewCategory.Changed -> R.string.news_refined
-                    }),
-                    color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(14.dp).background(Color(0xFF245CFF), RoundedCornerShape(8.dp)).padding(8.dp),
-                )
-                Text(primary?.let { stringResource(it.titleRes) } ?: stringResource(R.string.news_app_update),
-                    Modifier.align(Alignment.BottomStart).padding(16.dp), color = Color.White,
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
-                if (primary != null) Box(Modifier.fillMaxSize().pointerInput(primary.id) {
-                    detectTapGestures { onDemoClick(primary.id) }
-                })
+                Box(Modifier.fillMaxSize().pointerInput(primary.id) { detectTapGestures { onDemoClick(primary.id) } })
             }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(headline.replace("`", ""), style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                if (primary != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.news_try_sample), color = Color(0xFF638AFF),
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("→", color = Color(0xFF638AFF), fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(categoryTag(category)),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    )
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text(body, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                demos.drop(1).forEach { demo ->
-                    Surface(onClick = { onDemoClick(demo.id) }, shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                        Text(stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
-                            Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
-                    }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary) {
+                    Text(stringResource(R.string.news_try_sample),
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+            demos.drop(1).forEach { demo ->
+                Surface(onClick = { onDemoClick(demo.id) }, shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                    Text(stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
+                        Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
-    if (primary != null) Surface(
-        onClick = { onDemoClick(primary.id) }, modifier = modifier.fillMaxWidth(), shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh, content = content,
-    ) else Surface(
-        modifier = modifier.fillMaxWidth(), shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh, content = content,
-    )
+}
+
+/** A change with no sample to open: one quiet line, never a card. */
+@Composable
+private fun WhatsNewLine(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.padding(top = 8.dp).size(6.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+private fun categoryTag(category: WhatsNewCategory): Int = when (category) {
+    WhatsNewCategory.Added -> R.string.news_added
+    WhatsNewCategory.Fixed -> R.string.news_fixed
+    WhatsNewCategory.Performance -> R.string.news_faster
+    WhatsNewCategory.Removed -> R.string.news_simpler
+    WhatsNewCategory.Changed -> R.string.news_refined
 }
 
 /** The shipped model itself, animated with Filament; no illustration of a promised feature. */

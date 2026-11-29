@@ -7,8 +7,8 @@
     <string name="ask_studio_answering">An answer is taking shape.</string>
     <string name="ask_studio_answer">Here’s what I found.</string>
     <string name="ask_studio_paused">Live questions paused</string>
-    <string name="ask_studio_quota_once">The service has reached its limit. You can ask again when this timer ends, or try an offline example now.</string>
-    <string name="ask_studio_countdown">Try again in %1$s</string>
+    <string name="ask_studio_quota_once">Live answers have reached today’s limit. Your questions get the offline answers until the timer ends.</string>
+    <string name="ask_studio_countdown">Live answers back in %1$s</string>
     <string name="ask_studio_understood">Got it</string>
     <string name="ask_studio_intro">Point at something in your room. Ask out loud or type a question below.</string>
     <string name="ask_studio_demo_intro">Try “How far is that wall?” This offline demo answers a few room questions and draws them in your space.</string>

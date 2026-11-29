@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="news_added">NEW EXPERIENCE</string>
-    <string name="news_fixed">FEELS BETTER</string>
-    <string name="news_faster">MORE FLUID</string>
-    <string name="news_simpler">SIMPLIFIED</string>
-    <string name="news_refined">REFINED</string>
-    <string name="news_try_sample">Try it now</string>
+    <string name="news_added">New</string>
+    <string name="news_fixed">Fixed</string>
+    <string name="news_faster">Faster</string>
+    <string name="news_simpler">Simpler</string>
+    <string name="news_refined">Improved</string>
+    <string name="news_try_sample">Open</string>
     <string name="news_app_update">Around the app</string>
     <string name="news_app_preview">SceneView animated app preview</string>
     <string name="news_empty_title">You’re all caught up.</string>
