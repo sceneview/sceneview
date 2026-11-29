@@ -40,13 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.ExperimentalSceneViewApi
@@ -56,24 +54,21 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.ProductMotion
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.sketchfab.SampleAssets
-import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
-import io.github.sceneview.demo.sketchfab.SketchfabSlug
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
-import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.math.Position
+import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
-import io.github.sceneview.model.Model
 import io.github.sceneview.model.model
 import io.github.sceneview.toAabb
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
@@ -89,7 +84,6 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
@@ -99,7 +93,7 @@ import androidx.compose.foundation.layout.width
 import io.github.sceneview.model.restPoseBoundingBox
 
 /**
- * Animation demo — skeletal / keyframe animation playback with a model carousel,
+ * Animation demo — procedural product motion with a model carousel,
  * cinematic camera shots, and play / pause / speed / loop controls.
  *
  * The id stays `animation-physics` so existing deep links, the home card preview and
@@ -117,11 +111,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 //
 // Demonstrates model animation playback controls: play/pause, speed, and loop mode.
 //
-// The `autoAnimate` parameter on `ModelNode` is only read once at node creation, and
-// the composable's reactive `animationName` path doesn't re-key on speed/loop
-// changes — so we drive the animation state imperatively through a `LaunchedEffect`
-// that watches (isPlaying, speed, loop) and calls `playAnimation` / `stopAnimation`
-// on a captured node reference. That gives the three chips a real effect.
+// ProductMotion samples the same deterministic timeline for playback, scrubbing and blending.
+// Model transforms and articulated fan parts are applied on the main thread.
 //
 // Cinematic camera (Phase 3 — real cinematic shots)
 // --------------------------------------------------
@@ -145,115 +136,39 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 // before the first frame.
 private enum class CameraMode { HERO, REVEAL, VERTIGO, TRACKING, FREE }
 
-/**
- * One slot in the carousel of animated models.
- *
- * Exactly one of [bundledAssetPath] / [streamedSlug] is non-null. Bundled
- * entries are read straight from `assets/`; streamed entries resolve through
- * [SketchfabAssetResolver] and fall back to the registry's bundled asset when
- * the API key is missing (App Store builds, cold cache, network down).
- *
- * `scaleToUnits` is the ground-up height of the model in metres — picked so all
- * five carousel models read at roughly the same screen size in the existing
- * cinematic framing (camera at y=0.5, radius 3.5 m). The cinematic shots and
- * IBL slider stay model-agnostic so swapping models doesn't break the framing.
- */
+/** Real products with deterministic motions; the same timeline drives play, scrub and blending. */
 private data class AnimationModel(
     @StringRes val nameRes: Int,
-    val bundledAssetPath: String? = null,
-    val streamedSlug: SketchfabSlug? = null,
+    val bundledAssetPath: String,
     val scaleToUnits: Float,
-    /**
-     * Default animation index to play when the carousel lands on this model.
-     * Negative means "auto-play index 0 if any animation exists" — used for
-     * streamed models we can't introspect statically (their animation count
-     * is only known after the GLB loads).
-     */
-    val defaultAnimationIndex: Int = -1,
-) {
-    init {
-        require((bundledAssetPath == null) != (streamedSlug == null)) {
-            "AnimationModel must define exactly one of bundledAssetPath or streamedSlug."
-        }
-    }
-}
+    val motion: ProductMotion.Subject,
+    val clipNames: List<Int>,
+)
 
-/**
- * Carousel of 6 animated models for [AnimationSection].
- *
- * Slot 0 is the bundled Khronos Fox (Survey, Walk, Run); slot 1 the bundled Quaternius
- * Ranger `quaternius_ranger.glb` (CC0, 5 clips: 0=Idle, 1=Walk, 2=Run, 3=Sprint, 4=Dance).
- * The next 4 slots stream the 4 entries from
- * the `animation` category of [SampleAssets] — each carries at least one
- * baked animation so the play/pause/speed/loop controls have something to
- * drive.
- *
- * Streamed slots fall back to their registered bundled GLB when offline so
- * the demo always renders five carousel options (the bundled fallback for
- * three of the four streamed slugs is `quaternius_ranger.glb` / `shiba.glb` /
- * `khronos_fox.glb` — those still ship in the APK).
- */
-private val ANIMATION_MODELS: List<AnimationModel> = run {
-    val walkingRobot = SampleAssets.byUid["574e006a4e50408d9565e82fafe8ef19"]
-    val dancingKnight = SampleAssets.byUid["ad9bc16464744935b1ac9b7768a17474"]
-    val idleCat = SampleAssets.byUid["7190ff66cb3d4e729a2ab95aeb9e797f"]
-    val sleepingFox = SampleAssets.byUid["cc4ab41731cc4c94a6adf2983821d1a8"]
-    listOf(
-        // The landing subject (#3820). The Khronos Fox is the reference skinned-animation asset:
-        // three named clips (Survey, Walk, Run) on one rig, bundled, so it plays offline and on a
-        // cold cache. Survey is an idle look-around — alive from the first frame without walking
-        // in place, which is what made the old soldier read as odd on a turntable.
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_fox_bundled,
-            bundledAssetPath = "models/khronos_fox.glb",
-            scaleToUnits = 1.0f,
-            defaultAnimationIndex = 0,
-        ),
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_ranger,
-            bundledAssetPath = "models/quaternius_ranger.glb",
-            scaleToUnits = 1.0f,
-            // 1 = "Walk" — the strongest first-impression clip on this rig, as it was on
-            // the three.js Soldier it replaced (#4586).
-            defaultAnimationIndex = 1,
-        ),
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_robot,
-            streamedSlug = walkingRobot,
-            scaleToUnits = 1.30f,
-        ),
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_knight,
-            streamedSlug = dancingKnight,
-            scaleToUnits = 1.45f,
-        ),
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_cat,
-            streamedSlug = idleCat,
-            scaleToUnits = 0.40f,
-        ),
-        AnimationModel(
-            nameRes = R.string.demo_animation_physics_subject_fox,
-            streamedSlug = sleepingFox,
-            scaleToUnits = 0.55f,
-        ),
-    )
-}
+private val ANIMATION_MODELS = listOf(
+    AnimationModel(
+        R.string.demo_animation_physics_subject_fan, "models/dyson_hot_cool_fan.glb", 0.60f,
+        ProductMotion.Subject.FAN,
+        listOf(R.string.demo_animation_physics_sweep, R.string.demo_animation_physics_gentle),
+    ),
+    AnimationModel(
+        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
+        ProductMotion.Subject.DRONE,
+        listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
+    ),
+)
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 private fun AnimationSection(onBack: () -> Unit) {
-    // Index into [ANIMATION_MODELS] — defaults to the historical soldier so the
-    // first frame looks identical to v4.3.1 when the carousel is unused.
+    // Open on the desktop fan; every subject is bundled for offline use.
     var selectedModelIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
     var loop by remember { mutableStateOf(true) }
     // Animation index inside the *current* model. Reset to the per-model default
     // when the carousel switches.
-    var selectedAnim by remember { mutableIntStateOf(ANIMATION_MODELS[0].defaultAnimationIndex.coerceAtLeast(0)) }
-    // Default cinematic shot is REVEAL — close-up to wide pull-back is the most
-    // dramatic intro and pairs naturally with a walking subject.
+    var selectedAnim by remember { mutableIntStateOf(0) }
     // Default shot is the slow turntable (#3820): one steady turn, no holds or speed changes, so
     // the eye stays on the animation instead of on the camera.
     var cameraMode by remember { mutableStateOf(CameraMode.HERO) }
@@ -266,54 +181,16 @@ private fun AnimationSection(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val context = LocalContext.current
-
-    // Resolve every streamed slug exactly once per composition. Bundled-only
-    // models pass through (`null`) and are loaded via the asset-path overload
-    // of `rememberModelInstance`. The streamed slot flips from `null` (download
-    // / fallback-copy still running on IO) to a real [File] once the resolver
-    // returns. ANIMATION_MODELS is a `val` constant so the call order is stable.
-    val streamedFiles: List<File?> = ANIMATION_MODELS.mapIndexed { index, model ->
-        val slug = model.streamedSlug
-        if (slug == null) {
-            null
-        } else {
-            produceState<File?>(initialValue = null, key1 = slug.uid, key2 = index) {
-                value = runCatching {
-                    SketchfabAssetResolver.getInstance(context).resolve(slug)
-                }.getOrNull()
-            }.value
-        }
-    }
-
     val activeModel = ANIMATION_MODELS[selectedModelIndex]
-    val activeFileLocation: String? = when {
-        activeModel.bundledAssetPath != null -> activeModel.bundledAssetPath
-        else -> streamedFiles.getOrNull(selectedModelIndex)?.let { "file://${it.absolutePath}" }
+    val activeFileLocation = activeModel.bundledAssetPath
+    // A separate composition owns each load, so switching never animates a destroyed instance.
+    val modelInstance = key(activeFileLocation) {
+        rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
     }
-    val modelInstance = if (activeFileLocation != null) {
-        // `activeFileLocation` is EITHER a bundled `assets/`-relative path OR a streamed
-        // `file://…` URI. The named `fileLocation =` argument binds to the URL-capable
-        // `rememberModelInstance` overload, which scheme-detects: asset paths go through the
-        // fast asset reader, `file://` URIs through `ModelLoader.loadModelInstance`. The
-        // two-arg positional call would bind to the asset-path overload instead and feed the
-        // `file://` string to `AssetManager.open`, which throws — the streamed model would
-        // silently stay `null` forever (#1422 / the #2302 overload trap).
-        //
-        // `key` gives each subject its own load. `rememberModelInstance` is built on
-        // `produceState`, which keeps its last value when its key changes: without `key`, a
-        // subject switch left the previous model on screen, alive, with no loading scrim, until
-        // the new one landed (#3883). Here the previous subject leaves the composition, its model
-        // is destroyed at once, and the instance reads `null` — so the scrim and the card's
-        // "Loading…" cover the switch exactly as they cover the first load.
-        key(activeFileLocation) {
-            rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
-        }
-    } else null
 
     // Studio stage (#3820): studio HDR light. #4624 put the subject on the floor the other
     // showcase demos stand on (2D in 3D, Geometry): the themed stage sky, its horizon fog and a
-    // ground plane under the feet, light and dark. The grey backdrop it replaces left the fox
+    // ground plane under the feet, light and dark. The grey backdrop it replaces left the product
     // floating in a void with nothing to walk on, and in light theme the chrome over it stayed
     // the dark media scrim.
     val hdrEnvironment = rememberHDREnvironment(
@@ -361,37 +238,25 @@ private fun AnimationSection(onBack: () -> Unit) {
     // (`LocalContextGetResourceValueCall`, #3660). Keying the `remember` on `resources`
     // is what actually re-derives the list when that happens.
     val resources = LocalResources.current
-    val animationNames = remember(node, resources) {
-        if (node == null) emptyList() else (0 until node.animationCount).map { index ->
-            node.animator.getAnimationName(index).orEmpty().ifBlank {
-                resources.getString(R.string.demo_animation_physics_clip_fallback, index + 1)
-            }
-        }
+    val animationNames = remember(node, resources, activeModel) {
+        if (node == null) emptyList() else activeModel.clipNames.map { resources.getString(it) }
     }
-    val duration = remember(node, selectedAnim) {
-        if (node != null && selectedAnim in animationNames.indices) {
-            node.animator.getAnimationDuration(selectedAnim)
-        } else 0f
-    }
+    val duration = if (node != null) ProductMotion.DURATION_SECONDS else 0f
     var clipTime by remember(node, selectedAnim) { mutableFloatStateOf(0f) }
     var blendIndex by remember(node, selectedAnim) {
         mutableIntStateOf(animationNames.indices.firstOrNull { it != selectedAnim } ?: selectedAnim)
     }
     var blendWeight by remember(node, selectedAnim) { mutableFloatStateOf(0f) }
     val previousFrame = remember(node, selectedAnim, isPlaying, DemoSettings.qaMode) { longArrayOf(0L) }
-    // Re-pin the animation track to the subject's default once its node lands. Not on the switch
-    // itself: until the new subject has loaded there is no node to clamp against, and clamping
-    // against the previous subject's clip count folded the new default back to 0 — the
-    // soldier opened on Idle instead of Walk. We can't always know a streamed model's clip count
-    // up-front, so out-of-range defaults are clamped below.
+    // Each new product starts on its first movement.
     LaunchedEffect(node) {
         node ?: return@LaunchedEffect
-        selectedAnim = activeModel.defaultAnimationIndex.coerceAtLeast(0)
+        selectedAnim = 0
     }
     LaunchedEffect(node, selectedAnim, DemoSettings.qaMode) {
         node ?: return@LaunchedEffect
         for (index in 0 until node.animationCount) node.stopAnimation(index)
-        if (node.animationCount > 0 && selectedAnim !in animationNames.indices) selectedAnim = 0
+        if (selectedAnim !in animationNames.indices) selectedAnim = 0
     }
     // No node yet means the subject is still loading, which is not the same thing as a subject
     // that has no clip: the card used to read "No animation clip available" for the whole load
@@ -406,7 +271,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     // (`centerOrigin = (0, -1, 0)`: feet on y = 0, centred on the vertical axis) and scaled so its
     // largest side is `scaleToUnits`, so its world size is the glTF box scaled by that same factor.
     // Every shot below is expressed in multiples of the fit radius and the subject's height, so a
-    // 0.5 m fox and a 1.45 m knight both land centred at the same screen size.
+    // 60 cm fan and a 35 cm drone both land centred at the same screen size.
     val subjectSize = remember(modelInstance, activeModel) {
         val units = activeModel.scaleToUnits
         val fallback = Position(units * 0.6f, units, units * 0.6f)
@@ -418,10 +283,11 @@ private fun AnimationSection(onBack: () -> Unit) {
         if (!(largest > 0f)) fallback
         else Position(extents.x * units / largest, extents.y * units / largest, extents.z * units / largest)
     }
+    val hoverHeight = if (activeModel.motion == ProductMotion.Subject.DRONE) 0.35f else 0f
     val baseRadius = io.github.sceneview.demo.rememberFitOrbitRadius(
-        subjectSize.x,
-        subjectSize.y,
-        subjectSize.z,
+        subjectSize.x + if (hoverHeight > 0f) 0.16f else 0f,
+        subjectSize.y + if (hoverHeight > 0f) 0.05f else 0f,
+        subjectSize.z + if (hoverHeight > 0f) 0.10f else 0f,
         elevationDegrees = ANIMATION_ORBIT_ELEVATION_DEGREES,
         fill = ANIMATION_FILL,
     )
@@ -430,7 +296,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     val baseYHeight = baseRadius * kotlin.math.tan(elevationRadians).toFloat()
     val subjectHeight = subjectSize.y
     // Aim at the middle of the grounded subject: head and feet equidistant from the frame edges.
-    val target = remember(subjectHeight) { Position(0f, subjectHeight * 0.5f, 0f) }
+    val target = remember(subjectHeight, hoverHeight) { Position(0f, subjectHeight * 0.5f + hoverHeight, 0f) }
 
     // Default lens FOV (vertical, degrees). Filament's default focal length of 28 mm
     // works out to ~46° vertical FOV on a phone aspect — we drive this directly so the
@@ -769,28 +635,11 @@ private fun AnimationSection(onBack: () -> Unit) {
 
     // ── Who keeps this screen awake (#3718) ──────────────────────────────────────────────
     //
-    // This screen animates from its own clock, and `onFrame` fires *after* a frame reached
-    // the surface — so the callback that advances the clip cannot also be the thing that
-    // asks for the next frame. Under render-on-demand that closes on itself: the scene
-    // settles, parks, `onFrame` stops, the clip stops, and the soldier stands still from the
-    // moment the screen opens. Nothing in the SDK can see it either — `applyAnimation` /
-    // `updateBoneMatrices` write bone matrices straight into Filament, and the
-    // `onWorldTransformChanged()` below only invalidates the node's world-space cache;
-    // `onTransformChanged()` is the one that pushes an invalidation, and an animator
-    // write-back never goes through it.
-    //
-    // Two different answers, because these are two different questions:
-    //
-    //  * **while it plays** the screen genuinely wants every vsync — that is what
-    //    [FrameRatePolicy.Continuous] is for, and it also lets the cadence vote tell the
-    //    panel. Pausing hands the screen back to on-demand.
-    //  * **while it is paused** a scrub, a clip chip or the blend slider moves the pose with
-    //    no clock running. The pose is applied *here*, outside the loop, and
-    //    [renderInvalidator] asks for the one frame that shows it. Applying it from
-    //    `onFrame` instead would draw the previous pose and park — one frame behind, for good.
+    // Continuous frames advance the clock while playing. A paused scrub applies the pose
+    // immediately and requests one frame, so it also works with rendering on demand.
     val playing = isPlaying && !DemoSettings.qaMode
     // A clip picked while the subject plays eases in from the pose on screen (#4624): a chip used
-    // to cut the fox from mid-stride to the first frame of the next clip in one frame.
+    // to cut the product from mid-stride to the first frame of the next clip in one frame.
     val clipFade = remember(node) { ClipFade() }
     val selectClip: (Int) -> Unit = { index ->
         if (index != selectedAnim) {
@@ -798,19 +647,41 @@ private fun AnimationSection(onBack: () -> Unit) {
             selectedAnim = index
         }
     }
+    // Rotate the articulated column and head around their authored Y-up pivots. The foot
+    // stays fixed on the desk; saving rest quaternions avoids accumulating a rotation per frame.
+    val fanParts = remember(node) {
+        node?.emptyNodes?.filter { it.name == "Dyson_Fan_Mid" || it.name == "Dyson_Fan_Top" }
+            ?.map { it to it.quaternion }.orEmpty()
+    }
+    // The four motor groups in this content-addressed Mavic asset. Their children include
+    // both propeller blades; turning the group preserves the blades' separate authored pivots.
+    val droneRotors = remember(node) {
+        listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
+            node?.renderableNodes?.firstOrNull { it.name == name }?.parent?.parent?.parent
+                ?.let { it to it.quaternion }
+        }
+    }
     val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->
-        val animator = animatedNode.animator
-        if (clipFade.active && clipFade.from in animationNames.indices && clipFade.from != selectedAnim) {
-            // Alpha 0 is the clip handed to `applyCrossFade`: the one being left.
-            animator.applyAnimation(selectedAnim, clipTime)
-            animator.applyCrossFade(clipFade.from, clipFade.fromTime, clipFade.alpha)
-        } else if (blendWeight > 0f && blendIndex in animationNames.indices && blendIndex != selectedAnim) {
-            val blendDuration = animator.getAnimationDuration(blendIndex)
-            animator.applyAnimation(blendIndex, clipTime / duration * blendDuration)
-            animator.applyCrossFade(selectedAnim, clipTime, blendWeight)
-        } else animator.applyAnimation(selectedAnim, clipTime)
-        animator.updateBoneMatrices()
-        animatedNode.onWorldTransformChanged()
+        fun pose(index: Int, time: Float) = ProductMotion.pose(activeModel.motion, index, time)
+        val current = pose(selectedAnim, clipTime)
+        val result = when {
+            clipFade.active && clipFade.from in animationNames.indices && clipFade.from != selectedAnim ->
+                pose(clipFade.from, clipFade.fromTime).blend(current, clipFade.alpha)
+            blendWeight > 0f && blendIndex in animationNames.indices && blendIndex != selectedAnim ->
+                current.blend(pose(blendIndex, clipTime), blendWeight)
+            else -> current
+        }
+        animatedNode.position = Position(result.x, result.y, result.z)
+        if (activeModel.motion == ProductMotion.Subject.FAN) {
+            val sweep = Quaternion.fromEuler(Rotation(y = result.yaw))
+            fanParts.forEach { (part, rest) -> part.quaternion = sweep * rest }
+        } else {
+            animatedNode.rotation = Rotation(result.pitch, result.yaw, result.roll)
+            droneRotors.forEachIndexed { index, (rotor, rest) ->
+                val direction = if (index % 2 == 0) 1f else -1f
+                rotor.quaternion = rest * Quaternion.fromEuler(Rotation(y = (clipTime * 9_000f * direction) % 360f))
+            }
+        }
     }
     LaunchedEffect(playing, clipTime, selectedAnim, blendIndex, blendWeight, node) {
         if (playing) return@LaunchedEffect
@@ -1023,10 +894,7 @@ private fun AnimationSection(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            // Model carousel — switches the active animated subject. Slot 0 is
-            // the bundled Khronos Fox, slot 1 the bundled Quaternius Ranger; the rest
-            // stream from the `animation` category of SampleAssets and fall back to the
-            // bundled ranger / shiba / fox GLBs when no Sketchfab key is configured.
+            // Each product is available offline, with two motions to compare and blend.
             Text(stringResource(R.string.demo_animation_physics_subject), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             Row(
@@ -1040,7 +908,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                     FilterChip(
                         selected = selectedModelIndex == index,
                         onClick = { selectedModelIndex = index },
-                        label = { Text(model.streamedSlug?.displayName ?: stringResource(model.nameRes)) },
+                        label = { Text(stringResource(model.nameRes)) },
                     )
                 }
             }
@@ -1110,7 +978,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                         if (playing && previous != 0L) {
                             val step = ((nanos - previous) / 1_000_000_000f).coerceAtMost(0.1f)
                             if (clipFade.active) {
-                                val fromDuration = animatedNode.animator.getAnimationDuration(clipFade.from)
+                                val fromDuration = ProductMotion.DURATION_SECONDS
                                 clipFade.advance(step, step * speed, fromDuration)
                             }
                             val next = clipTime + step * speed
@@ -1150,8 +1018,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                         // replaces assumed a bbox-centred pivot, which only the soldier had.
                         centerOrigin = Position(0f, -1f, 0f),
                         // autoAnimate = false so the ModelNode init doesn't fire-and-forget
-                        // all animations — the scene frame callback applies exactly the
-                        // selected clip time and optional blend on the main thread.
+                        // embedded animations — the scene frame callback applies the product motion.
                         autoAnimate = false,
                         apply = { modelNodeRef.value = this },
                     )
@@ -1171,7 +1038,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                 loading = modelInstance == null,
                 label = stringResource(
                     R.string.demo_animation_physics_loading,
-                    activeModel.streamedSlug?.displayName ?: stringResource(activeModel.nameRes),
+                    stringResource(activeModel.nameRes),
                 ),
             )
         }

@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import io.github.sceneview.demo.common.placement.HelmetPreviewSheet
-import io.github.sceneview.demo.demos.LanternPreviewSheet
+import io.github.sceneview.demo.common.placement.ArmchairPreviewSheet
+import io.github.sceneview.demo.demos.FloorLampPreviewSheet
 import io.github.sceneview.demo.demos.WallTvPreviewSheet
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.rememberEngine
@@ -51,8 +51,8 @@ class PlacementPreviewQaActivity : ComponentActivity() {
                     )
                 }
                 when (subject) {
-                    SUBJECT_HELMET -> HelmetPreviewSheet(engine, modelLoader, materialLoader, ::finish)
-                    SUBJECT_LANTERN -> LanternPreviewSheet(engine, modelLoader, materialLoader, ::finish)
+                    SUBJECT_HELMET -> ArmchairPreviewSheet(engine, modelLoader, materialLoader, ::finish)
+                    SUBJECT_LANTERN -> FloorLampPreviewSheet(engine, modelLoader, materialLoader, ::finish)
                     else -> WallTvPreviewSheet(engine, modelLoader, materialLoader, ::finish)
                 }
             }

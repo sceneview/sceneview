@@ -10,8 +10,8 @@ import kotlinx.serialization.json.floatOrNull
  * the one value every exporter reads. The iOS demo's `RerunExportAdapter.scene(for:)`.
  */
 object RerunExportAdapter {
-    /** The model the demo places on every anchor, as the bundled asset name (`models/shiba.glb`). */
-    const val ANCHOR_MODEL = "shiba"
+    /** The model the demo places on every anchor, as the bundled asset name (`models/polyhaven_metal_stool_02.glb`). */
+    const val ANCHOR_MODEL = "polyhaven_metal_stool_02"
 
     /** Lens intrinsics this small are the unit-focal form a saved scan writes; rescaled to pixels. */
     private const val UNIT_FOCAL_LIMIT = 2f

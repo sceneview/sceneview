@@ -209,12 +209,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /**
-     * Asset path of the bundled motorcycle helmet GLB (sayedgamal655, CC-BY 4.0) — the
-     * comparison model of the Depth / People occlusion demos. It replaced the Khronos
-     * *DamagedHelmet*, whose original is CC-BY-NC and so cannot sit on a promotional screen.
-     */
-    const val HELMET_ASSET = "models/moto_helmet_v2.glb"
+    /** Rivet Aiden armchair (Amazon, CC-BY 4.0), shown at its real longest side. */
+    const val ARMCHAIR_ASSET = "models/rivet_aiden_armchair.glb"
+    const val ARMCHAIR_SIZE_METRES = 0.93f
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF
