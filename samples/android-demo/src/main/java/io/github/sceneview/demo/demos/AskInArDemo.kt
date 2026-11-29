@@ -2218,7 +2218,7 @@ private class SpeechListener(
     private var nativeDevice = android.os.Build.VERSION.SDK_INT >= 31 &&
         SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     private var recognizer: SpeechRecognizer? = runCatching {
-        if (nativeDevice) {
+        if (nativeDevice && android.os.Build.VERSION.SDK_INT >= 31) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } else if (SpeechRecognizer.isRecognitionAvailable(context)) {
             SpeechRecognizer.createSpeechRecognizer(context)
