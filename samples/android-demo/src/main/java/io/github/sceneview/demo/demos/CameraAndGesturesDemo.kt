@@ -169,7 +169,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     val sky = themedStageSky()
     val skybox = rememberStageSkybox(engine, sky, renderInvalidator::requestRender)
     StageSkyFog(view, sky, renderInvalidator::requestRender)
-    // "Scene ready" waits for the studio HDR too: without it the helmet is lit by the neutral
+    // "Scene ready" waits for the studio HDR too: without it the chair is lit by the neutral
     // fallback, a frame a capture must not keep (#4174).
     val firstFrame = rememberFirstFrameState(engine)
     // And for the subjects: all three are loaded up front so a swap is instant, and the rig
@@ -272,7 +272,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // Move mode needs something to move: focusing the stage as a whole leaves it with no subject,
     // so the first subject takes focus rather than the toggle silently doing nothing.
     LaunchedEffect(moveMode) {
-        if (moveMode && focus == null) flyTo(RigSubject.Helmet, CameraView.Hero)
+        if (moveMode && focus == null) flyTo(RigSubject.SheenChair, CameraView.Hero)
     }
 
     val resetAll = {
@@ -601,7 +601,7 @@ private fun CameraViewChips(
  * Resolves a picked [node] to the subject it belongs to, walking up to the model root.
  *
  * A `ModelNode` exposes one child per glTF renderable, and picking returns the deepest touchable
- * hit — so a tap on the helmet's visor arrives as a child node the demo never registered. Walking
+ * hit — so a tap on a sub-mesh (the chair's cushion) as a child node the demo never registered. Walking
  * `parent` is what makes "tap the object" mean the object rather than one of its meshes.
  */
 private fun subjectOf(node: Node?, subjects: Map<Node, RigSubject>): RigSubject? =

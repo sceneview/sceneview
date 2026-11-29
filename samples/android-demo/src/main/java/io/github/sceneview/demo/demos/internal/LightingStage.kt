@@ -38,10 +38,14 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** The hero. Already bundled and already the model both demos' card art was generated from. */
-    const val HERO_MODEL: String = "models/moto_helmet_v2.glb"
+    /**
+     * The hero: the bundled Wishbone chair — oiled wood and paper cord, two materials that answer a
+     * light change differently. It replaced the motorcycle helmet the other demos also showed
+     * (2026 walkthrough). Its height is its longest axis, which [FLOOR_TOP] relies on.
+     */
+    const val HERO_MODEL: String = "models/wishbone_chair.glb"
 
-    /** Hero size, world units on its longest axis — so the helmet spans 0.5 m. */
+    /** Hero size, world units on its longest axis — so the chair stands 0.5 m tall. */
     const val HERO_UNITS: Float = 0.5f
 
     /**
