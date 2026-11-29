@@ -140,9 +140,10 @@ export default {
       try {
         const budget = await reserveCall(env.ASK_BUDGET);
         if (typeof budget === "string") {
-          yield frame({ error: budget === "exhausted"
-            ? "Live question limit reached. Please try again later."
-            : "Live question budget unavailable." });
+          // `code` is the stable field clients branch on; `error` stays human text.
+          yield frame(budget === "exhausted"
+            ? { error: "Live question limit reached. Please try again later.", code: "budget_exhausted" }
+            : { error: "Live question budget unavailable.", code: "budget_unavailable" });
           return;
         }
         if (abort.signal.aborted) return;

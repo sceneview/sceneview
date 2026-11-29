@@ -32,6 +32,21 @@ class AskSseParserTest {
         )
     }
 
+    @Test fun `budget events keep the proxy's stable code`() {
+        val exhausted = AskSseParser().feed(
+            "data: {\"error\":\"Live question limit reached. Please try again later.\",\"code\":\"budget_exhausted\"}\n\n",
+        ).single() as AnswerChunk.Failed
+        assertEquals(AnswerChunk.Failed.BUDGET_EXHAUSTED, exhausted.code)
+        assertTrue(exhausted.budget)
+        val unavailable = AskSseParser().feed(
+            "data: {\"error\":\"Live question budget unavailable.\",\"code\":\"budget_unavailable\"}\n\n",
+        ).single() as AnswerChunk.Failed
+        assertTrue(unavailable.budget)
+        val plain = AskSseParser().feed("data: {\"error\":\"Live answer unavailable\"}\n\n").single() as AnswerChunk.Failed
+        assertEquals(null, plain.code)
+        assertFalse(plain.budget)
+    }
+
     @Test(expected = IllegalStateException::class)
     fun `invalid payload is not silently treated as text`() {
         AskSseParser().feed("data: {\"t\":12}\n\n")
