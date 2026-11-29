@@ -4,18 +4,14 @@
 
 ## Summary
 
-sceneview-mcp does not collect, store, or process any personal data. The
-Service is free: there is no account, no subscription and no billing.
+The local MCP server runs without a SceneView account, subscription or billing. Reference tools use bundled documentation. AI generation sends the input to the selected service. Generations that use your own provider key are billed to your provider account.
 
 ## Details
 
 ### Data Collection
 
-- **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
-- **No cookies** — The Service does not use cookies of any kind.
-- **No behavioral tracking** — No fingerprinting or cross-session tracking.
-- **No request logging** — Tool arguments, results, and prompt content are never logged or transmitted.
-- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on each tool call. See the "Telemetry" section below for what's collected and how to opt out.
+- The MCP server does not use cookies or fingerprint your device.
+- Its anonymous, opt-out telemetry records the MCP handshake and tool names. Telemetry events exclude tool arguments, results and prompt content.
 
 ### Telemetry
 
@@ -36,7 +32,7 @@ To understand which MCP clients our users run on and which tools are actually us
 | `tier` | always `"free"` | Legacy wire field; there is no paid tier |
 | `tool` | `"get_node_reference"` | Tool name — only for `event: "tool"` |
 
-**What's NEVER collected:**
+**Fields excluded from telemetry events:**
 
 - IP address, hostname, OS user, machine identifier
 - Prompt text, tool arguments, tool results
@@ -68,40 +64,33 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 
 ### Data Processing
 
-- All MCP tool calls are processed in-memory and discarded immediately after the response is returned.
-- No data is persisted to disk, database, or cloud storage by the MCP server itself.
+The local MCP server processes tool calls in memory. It writes a generated model to disk when you request `save_to_path`. The free tier also keeps a random installation ID locally.
 
-### Free generation tier (`generate_3d_model` without a key)
+### Free generation tier (`generate_3d_model`)
 
-Only when `generate_3d_model` is called for an AI model with no `TRIPO_API_KEY` or `RUNWARE_API_KEY` set, in the local package, the request is sent to SceneView's free tier at `ar.sceneview.dev`, a Cloudflare Worker run by SceneView's maintainer. It receives:
+In the local package, `provider: "free"` selects the free tier even when a provider key is set. For a prompt or image URL with no provider specified, the tool prefers `TRIPO_API_KEY` over `RUNWARE_API_KEY`. It selects the free tier automatically only if both keys are absent and the tier is enabled. Set `SCENEVIEW_FREE_GENERATION=0` to disable the tier, including explicit requests.
 
-- the prompt text, or the image URL, of that call;
-- a random installation id, created on first use and kept in `~/.config/sceneview-mcp/install-id` (delete the file to get a new one). It is not derived from your machine or account; it only counts the daily allowance;
-- the package name and version.
+The package sends the prompt text or image URL, a random installation ID, and the package name and version to `https://ar.sceneview.dev`, a Cloudflare Worker run by SceneView's maintainer. The Worker also sees the caller's IP address. The package creates the ID on first use and keeps it in `$XDG_CONFIG_HOME/sceneview-mcp/install-id` (default `~/.config/sceneview-mcp/install-id`). Setting `SCENEVIEW_FREE_GENERATION_ENDPOINT` to a full generation endpoint URL sends the same request to that endpoint. The default Worker handles the two inputs as follows.
 
-The worker forwards the prompt or image to the generation providers it uses (Runware for TRELLIS.2 and its concept images) and keeps a count of generations per day. Set `SCENEVIEW_FREE_GENERATION=0` to turn the tier off; with a key set, it is never used.
+- **Text prompt.** The Worker sends the text to OpenAI to draw one concept image, then sends that image to Runware, where TRELLIS.2 builds the model.
+- **Image URL.** The Worker downloads the image and sends its bytes to Runware for TRELLIS.2.
+
+**Storage and retention.** For each generation, the Worker stores a job ID, a hash of the installation ID, a hash of the caller's IP network bucket salted with the day, the generation mode, day and month, status, prompt length, client version, provider task ID, result URL, cost figures and timestamps. The job row excludes the prompt text. Job rows currently have no automatic deletion. The Worker prunes daily allowance counters after about three days. OpenAI and Runware apply their own retention policies.
+
+**Application logs.** The Worker logs a prefix of the installation hash, the mode, prompt length and client version. It excludes the prompt text and raw IP address from these logs.
 
 ### Third-Party Services
 
 | Service | Purpose | Data Sent |
 |---|---|---|
-| **GitHub public API** | Fetch open issues for `sceneview://known-issues` | None (public API, no auth) |
+| GitHub public API | Fetch open issues for `sceneview://known-issues` | Public repository query without authentication |
+| Sketchfab | Model search with your key | Search terms, filters and Sketchfab key |
+| Tripo AI or Runware | Generation with your key | Prompt or image URL and the key for the selected provider |
+| SceneView free tier (Cloudflare Worker) | Submit and poll generation jobs | Prompt or image URL, random installation ID, package name and version. The Worker sees the caller's IP address. Poll requests include the job ID. |
+| OpenAI | Draw a concept image for a free-tier text request | Prompt text from the Worker |
+| Runware | Build a free-tier model with TRELLIS.2 | Concept image or downloaded source image from the Worker |
 
-- GitHub API results are cached in-memory for 10 minutes
-- The cache is discarded when the process ends
-
-### GDPR Compliance
-
-Compliant by design — no personal data is collected or processed. The free generation tier above receives a random installation id and the prompt of that call, and only when it is used.
-**Data Protection Officer**: not required under current processing scale.
-
-### CCPA Compliance
-
-This Service is compliant with the California Consumer Privacy Act (CCPA) by design: no personal information is collected, sold, or shared.
-
-### Children's Privacy
-
-This Service does not knowingly collect any data from anyone, including children under 13.
+The MCP server caches GitHub API results in memory for 10 minutes. The cache is discarded when the process ends.
 
 ### Changes to This Policy
 
