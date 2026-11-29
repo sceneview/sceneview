@@ -15,5 +15,5 @@ simple = { limit = 10, period = 60 }
 [[d1_databases]]
 binding = "ASK_BUDGET"
 database_name = "ask-ar-budget"
-# Replace with the ID from wrangler d1 create before applying migrations.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Production budget database (created 2026-11-29). Keep it: a new database resets the allowance.
+database_id = "e593eb4c-3484-4d38-a924-52da11b4c437"

@@ -25,9 +25,10 @@ npx wrangler login
 npx wrangler d1 create ask-ar-budget
 ```
 
-Put its returned database ID in the existing `ASK_BUDGET` binding in
-`wrangler.toml`, replacing the all-zero placeholder. Apply the migration to that
-database, then deploy the Worker and set its model key at the secret prompt:
+The production database already exists and its ID is committed in `wrangler.toml`.
+Only a new account needs `d1 create` and a new ID there. Apply the migration to
+that database, then deploy the Worker and set its model key at the secret prompt.
+A `wrangler rollback` to a version older than this budget removes the ceiling:
 
 ```sh
 npx wrangler d1 migrations apply ASK_BUDGET --remote
