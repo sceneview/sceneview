@@ -22,7 +22,9 @@ internal data class AskAnswer(
     val doodle: Doodle,
     val plan: DrawingPlan? = null,
     val reply: String = text.replace("*", ""),
-)
+) {
+    override fun toString(): String = "AskAnswer(textLength=${text.length}, replyLength=${reply.length})"
+}
 
 /** What the room tells the answer, read from ARCore when the question is asked. */
 internal data class AskContext(
