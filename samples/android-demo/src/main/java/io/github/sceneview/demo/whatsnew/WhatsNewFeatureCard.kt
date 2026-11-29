@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.whatsnew
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -46,7 +45,6 @@ import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
 import io.github.sceneview.demo.rememberListedDemos
-import io.github.sceneview.demo.demos.AskStudioThumbnail
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.FrameRatePolicy
@@ -98,11 +96,10 @@ internal fun WhatsNewFeatureCard(
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(260.dp).clip(shape)) {
-                val studio = NEWS_STUDIO_ART[primary.id]
+                val staged = NEWS_IN_PLACE[primary.id]
                 when {
                     primary.id == "ar-orbital" -> ButterflyThumbnail()
-                    primary.id == "ask-ar" -> AskStudioThumbnail()
-                    studio != null -> StudioThumbnail(studio, title)
+                    staged != null -> PlaceThumbnail(staged, title, measure = primary.id == "ask-ar")
                     else -> {
                         val preview = primary.previewPainter()
                         if (preview != null) Image(
@@ -144,33 +141,69 @@ internal fun WhatsNewFeatureCard(
     }
 }
 
+/** A product from the HD pack standing in a real place. */
+internal class InPlace(val place: Int, val product: Int)
+
 /**
  * Samples whose catalogue preview is a test model or an empty stage get a product from the HD
- * pack on a studio sweep instead: the card shows what the sample is for (a sofa placed in a room,
- * a car the camera flies around, a toaster on its shadow), not the glTF sample it shipped with.
+ * pack in a real place instead: the card shows what the sample is for (a car on a street, a sofa
+ * in a room, a toaster on a table, the gap a sofa would take), not the glTF sample it shipped
+ * with. The street is a crop of the CC0 Poly Haven docklands panorama the website already ships;
+ * the room and the table are crops of the app's own AR previews.
  */
-private val NEWS_STUDIO_ART: Map<String, Int> = mapOf(
-    "ar-placement" to R.drawable.model_thumb_hd_rivet_sloane_sofa,
-    "camera-path" to R.drawable.model_thumb_hd_peugeot_2008,
-    "contact-shadow-preview" to R.drawable.model_thumb_hd_smeg_toaster,
+internal val NEWS_IN_PLACE: Map<String, InPlace> = mapOf(
+    "ar-placement" to InPlace(R.drawable.news_place_room, R.drawable.model_thumb_hd_rivet_sloane_sofa),
+    "camera-path" to InPlace(R.drawable.news_place_street, R.drawable.model_thumb_hd_peugeot_2008),
+    "contact-shadow-preview" to InPlace(R.drawable.news_place_table, R.drawable.model_thumb_hd_smeg_toaster),
+    "ask-ar" to InPlace(R.drawable.news_place_room, R.drawable.model_thumb_hd_rivet_sloane_sofa),
 )
 
 @Composable
-private fun StudioThumbnail(art: Int, title: String) {
-    val dark = isSystemInDarkTheme()
-    val sweep = if (dark) listOf(Color(0xFF34302B), Color(0xFF181614)) else listOf(Color(0xFFF4F1EC), Color(0xFFDCD5CB))
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(sweep)), contentAlignment = Alignment.Center) {
-        // The floor the product stands on: a soft ellipse, so it is not floating in a gradient.
+private fun PlaceThumbnail(art: InPlace, title: String, measure: Boolean) {
+    Box(Modifier.fillMaxSize()) {
+        Image(painterResource(art.place), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        // A soft contact shadow, so the product stands on the floor rather than floating on the photo.
         Canvas(Modifier.fillMaxSize()) {
             drawOval(
-                Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
-                topLeft = Offset(size.width * 0.22f, size.height * 0.78f),
-                size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.1f),
+                Brush.radialGradient(
+                    listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                    center = Offset(size.width / 2f, size.height * 0.80f), radius = size.width * 0.32f,
+                ),
+                topLeft = Offset(size.width * 0.18f, size.height * 0.72f),
+                size = androidx.compose.ui.geometry.Size(size.width * 0.64f, size.height * 0.16f),
             )
         }
         Image(
-            painter = painterResource(art), contentDescription = title,
-            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
+            painter = painterResource(art.product), contentDescription = title, contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+                .padding(start = 36.dp, end = 36.dp, top = if (measure) 70.dp else 24.dp, bottom = 34.dp),
+        )
+        if (measure) MeasuredGap()
+    }
+}
+
+/** Ask in AR's card: the question, then the answer measured across the room. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MeasuredGap() {
+    Text(
+        stringResource(R.string.news_ask_question), color = Color.White, style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.align(Alignment.TopEnd).padding(14.dp)
+            .background(Color(0xFF2F5BEA), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+    Box(Modifier.fillMaxWidth().padding(top = 62.dp, start = 40.dp, end = 40.dp).height(28.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height / 2f
+            val w = 2.dp.toPx()
+            val tick = 8.dp.toPx()
+            drawLine(Color.White, Offset(0f, y), Offset(size.width, y), w)
+            drawLine(Color.White, Offset(0f, y - tick), Offset(0f, y + tick), w)
+            drawLine(Color.White, Offset(size.width, y - tick), Offset(size.width, y + tick), w)
+        }
+        Text(
+            stringResource(R.string.news_ask_answer), color = Color(0xFF15130F),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.Center).background(Color.White, CircleShape)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }

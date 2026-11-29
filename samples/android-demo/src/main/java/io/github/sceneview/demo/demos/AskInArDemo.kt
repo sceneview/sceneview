@@ -6,7 +6,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import io.github.sceneview.demo.ui.GlassPill
@@ -917,6 +916,7 @@ private fun AskInArScene(
                 replyDone = state.phase == AskPhase.Done,
                 level = state.level,
                 hasAnswer = state.handwriting != null || state.pinned.isNotEmpty() || state.transcript.isNotEmpty(),
+                answerInRoom = state.handwriting != null || state.plan != null,
                 filming = hideChrome,
                 onMic = ::onMic,
                 onClear = ::clear,
@@ -1403,6 +1403,7 @@ private fun AskControls(
     replyDone: Boolean,
     level: Float,
     hasAnswer: Boolean,
+    answerInRoom: Boolean,
     filming: Boolean,
     onMic: () -> Unit,
     onClear: () -> Unit,
@@ -1418,7 +1419,7 @@ private fun AskControls(
     onFieldFocused: () -> Unit = {},
 ) {
     if (filming) {
-        AskConversation(phase, transcript, question, reply, replyDone, null)
+        AskConversation(phase, transcript, question, reply, replyDone, null, answerInRoom)
         if (phase == AskPhase.Listening) MicShutter(phase, level, onMic)
         return
     }
@@ -1439,7 +1440,7 @@ private fun AskControls(
     ) {
         // The conversation, as a chat reads, never taller than the lower third: the room is the answer.
         Column(Modifier.heightIn(max = ConversationMaxHeight).verticalScroll(rememberScrollState())) {
-            AskConversation(phase, transcript, question, reply, replyDone, hint = null)
+            AskConversation(phase, transcript, question, reply, replyDone, hint = null, answerInRoom = answerInRoom)
         }
         if (blocked && showQuotaNotice) AskQuotaNotice(onDismissQuota)
         if (blocked) {
@@ -1577,53 +1578,6 @@ private fun AskQuotaNotice(onDismiss: () -> Unit) {
     }
 }
 
-/** The answer as the room shows it: a question in a bubble, the reply written in ink below it. */
-@Composable
-internal fun AskStudioThumbnail() {
-    // What the sample answers, shown the way it answers: the question, then a measure laid over
-    // the thing in the room. A product from the HD pack, never a waveform standing in for a voice.
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3A342D), Color(0xFF15130F)))),
-    ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(R.drawable.model_thumb_hd_rivet_sloane_sofa),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 92.dp, bottom = 64.dp),
-        )
-        Text(
-            text = "Will a 2 m sofa fit here?",
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = Space.md, end = Space.md)
-                .background(MIC_DISC, RoundedCornerShape(SceneViewTokens.Radius.lg))
-                .padding(horizontal = Space.md, vertical = Space.sm),
-        )
-        // A dimension line across the gap, ticks at both ends, its figure in the middle.
-        Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 40.dp, end = 40.dp).height(28.dp)) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val y = size.height / 2f
-                val stroke = 2.dp.toPx()
-                drawLine(Color.White, Offset(0f, y), Offset(size.width, y), stroke)
-                drawLine(Color.White, Offset(0f, y - 8.dp.toPx()), Offset(0f, y + 8.dp.toPx()), stroke)
-                drawLine(Color.White, Offset(size.width, y - 8.dp.toPx()), Offset(size.width, y + 8.dp.toPx()), stroke)
-            }
-            Text(
-                text = "2.4 m free",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF15130F),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(Color.White, RoundedCornerShape(SceneViewTokens.Radius.full))
-                    .padding(horizontal = Space.sm + Space.xs, vertical = Space.xs),
-            )
-        }
-    }
-}
-
 /**
  * The question typed instead of spoken: a glass field over the camera, sent with the keyboard's
  * Send key or the arrow beside it. Shown once voice has failed, so the answer is never blocked
@@ -1698,9 +1652,10 @@ private fun TypedQuestionField(onAsk: (String) -> Unit, autoFocus: Boolean = fal
 }
 
 /**
- * The conversation over the camera, as a chat reads: the question in a warm bubble on the
- * right (live while it is heard), the answer on the left, typed out in full sentences while the
- * pen draws its short version in the room. Idle, a hint of what to ask.
+ * The words over the camera. The room carries the answer: once asked, the question stays on one
+ * line and the pen writes the reply in space, so nothing on the glass repeats it. Only an answer
+ * the pen cannot draw (no anchor, no ink) is spelled out in a bubble. While the question is
+ * heard, it fills in live; idle, a hint of what to ask.
  */
 @Composable
 private fun AskConversation(
@@ -1710,6 +1665,7 @@ private fun AskConversation(
     reply: String,
     replyDone: Boolean,
     hint: String?,
+    answerInRoom: Boolean,
 ) {
     Column(
         modifier = Modifier
@@ -1728,15 +1684,23 @@ private fun AskConversation(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CaptionChip(text = stringResource(R.string.demo_ask_ar_listening), live = true, muted = true)
                 }
-            asked.isNotEmpty() -> ChatBubble(text = asked, mine = true, live = phase == AskPhase.Listening)
+            phase == AskPhase.Listening && asked.isNotEmpty() -> ChatBubble(text = asked, mine = true, live = true)
+            asked.isNotEmpty() ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    // TalkBack reads the answer with the question: the ink in the room is not text.
+                    CaptionChip(
+                        text = asked,
+                        live = phase == AskPhase.Thinking || (phase == AskPhase.Writing && !replyDone),
+                        muted = false,
+                        description = if (reply.isNotEmpty() && replyDone) "$asked $reply" else null,
+                    )
+                }
             hint != null && phase == AskPhase.Idle ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CaptionChip(text = hint, live = false, muted = true)
                 }
         }
-        if (phase == AskPhase.Thinking) {
-            ChatBubble(text = stringResource(R.string.demo_ask_ar_thinking), mine = false, typing = true)
-        } else if (reply.isNotEmpty() && (phase == AskPhase.Writing || phase == AskPhase.Done)) {
+        if (!answerInRoom && reply.isNotEmpty() && (phase == AskPhase.Writing || phase == AskPhase.Done)) {
             ChatBubble(text = reply, mine = false, typing = !replyDone)
         }
     }
@@ -1802,12 +1766,15 @@ private fun LiveDot() {
 
 /** The question as it is heard: a subtitle on glass, a live dot while the mic is open. */
 @Composable
-private fun CaptionChip(text: String, live: Boolean, muted: Boolean) {
+private fun CaptionChip(text: String, live: Boolean, muted: Boolean, description: String? = null) {
     GlassSurface(
         modifier = Modifier
             .padding(horizontal = Space.lg)
             .widthIn(max = CaptionMaxWidth)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = description != null) {
+                liveRegion = LiveRegionMode.Polite
+                description?.let { contentDescription = it }
+            },
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
         ground = ArOverlay.cameraDim,
     ) {
