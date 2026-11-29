@@ -40,6 +40,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -133,6 +144,7 @@ import io.github.sceneview.demo.demos.internal.AskFrameCapture
 import io.github.sceneview.demo.demos.internal.AskFloor
 import io.github.sceneview.demo.demos.internal.AskLiveContext
 import io.github.sceneview.demo.demos.internal.AskRoom
+import io.github.sceneview.demo.demos.internal.AskSpeechOutcome
 import io.github.sceneview.demo.demos.internal.AskYuvFrame
 import io.github.sceneview.demo.demos.internal.DrawingPlan
 import io.github.sceneview.demo.demos.internal.HangPicture
@@ -164,6 +176,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
 import io.github.sceneview.demo.theme.SceneViewTokens.Space
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.geometries.Tube
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -248,6 +261,9 @@ private class AskState {
 
     /** A string resource to say for a few seconds, or `null`. */
     var notice by mutableStateOf<Int?>(null)
+
+    /** The question can be typed: shown once voice has failed, so asking never hangs on the mic. */
+    var typing by mutableStateOf(false)
 
     /** QA stage only: the block is up, at its fixed spot in front of the camera. */
     var stagePlaced by mutableStateOf(false)
@@ -623,30 +639,46 @@ private fun AskInArScene(
             context = context,
             onPartial = { if (state.phase == AskPhase.Listening) state.transcript = it },
             onLevel = { if (state.phase == AskPhase.Listening) state.level = it },
-            onFinal = { text ->
+            onOutcome = { outcome ->
                 if (state.phase == AskPhase.Listening) {
-                    if (text.isBlank()) {
-                        state.phase = AskPhase.Idle
-                        state.notice = R.string.demo_ask_ar_not_heard
-                    } else {
-                        state.transcript = text
-                        launchFlow { answer(text) }
+                    state.level = 0f
+                    when (outcome) {
+                        is AskSpeechOutcome.Heard -> {
+                            state.transcript = outcome.question
+                            launchFlow { answer(outcome.question) }
+                        }
+                        // Both leave the keyboard a tap away: the question can still be asked.
+                        AskSpeechOutcome.NotHeard -> {
+                            state.phase = AskPhase.Idle
+                            state.typing = true
+                            state.notice = R.string.demo_ask_ar_not_heard
+                        }
+                        AskSpeechOutcome.VoiceUnavailable, AskSpeechOutcome.RetryOnline -> {
+                            state.phase = AskPhase.Idle
+                            state.typing = true
+                            state.notice = R.string.demo_ask_ar_voice_unavailable
+                        }
                     }
                 }
             },
-            onError = {
-                if (state.phase == AskPhase.Listening) {
-                    state.phase = AskPhase.Idle
-                    state.level = 0f
-                    state.notice = R.string.demo_ask_ar_not_heard
-                }
-            },
         )
+    }
+
+    fun ask(question: String) {
+        val text = question.trim()
+        if (text.isEmpty()) return
+        speech.cancel()
+        flow?.cancel()
+        state.clearAnswer()
+        state.notice = null
+        state.transcript = text
+        launchFlow { answer(text) }
     }
     DisposableEffect(speech) { onDispose { speech.destroy() } }
 
     fun listen() {
         if (!speech.available) {
+            state.typing = true
             state.notice = R.string.demo_ask_ar_no_speech
             return
         }
@@ -659,7 +691,12 @@ private fun AskInArScene(
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) listen() else state.notice = R.string.demo_ask_ar_mic_denied
+        if (granted) {
+            listen()
+        } else {
+            state.typing = true
+            state.notice = R.string.demo_ask_ar_mic_denied
+        }
     }
 
     fun onMic() {
@@ -790,6 +827,8 @@ private fun AskInArScene(
                 onMic = ::onMic,
                 onClear = ::clear,
                 onExample = ::askExample,
+                typing = state.typing,
+                onTyped = ::ask,
             )
         },
     ) {
@@ -1264,19 +1303,26 @@ private fun AskControls(
     onMic: () -> Unit,
     onClear: () -> Unit,
     onExample: () -> Unit,
+    typing: Boolean = false,
+    onTyped: (String) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val canType = typing && !filming && (phase == AskPhase.Idle || phase == AskPhase.Done)
         AskConversation(
             phase = phase,
             heard = transcript,
             question = question,
             reply = reply,
             replyDone = replyDone,
-            hint = if (showHint && !filming) stringResource(R.string.demo_ask_ar_idle_hint) else null,
+            hint = if (showHint && !filming && !canType) stringResource(R.string.demo_ask_ar_idle_hint) else null,
         )
+        if (canType) {
+            Spacer(Modifier.height(Space.sm))
+            TypedQuestionField(onAsk = onTyped)
+        }
         Spacer(Modifier.height(Space.md))
         if (filming) {
             // The mic's place is kept, so the caption does not move when it leaves.
@@ -1309,6 +1355,73 @@ private fun AskControls(
                 enabled = phase != AskPhase.Thinking && phase != AskPhase.Writing,
             )
         }
+    }
+}
+
+/**
+ * The question typed instead of spoken: a glass field over the camera, sent with the keyboard's
+ * Send key or the arrow beside it. Shown once voice has failed, so the answer is never blocked
+ * on a recognizer that cannot hear.
+ */
+@Composable
+private fun TypedQuestionField(onAsk: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val onGlass = LocalStageChrome.current.onGlass
+    fun send() {
+        if (text.isBlank()) return
+        keyboard?.hide()
+        onAsk(text)
+        text = ""
+    }
+    Row(
+        modifier = Modifier
+            .padding(horizontal = Space.lg)
+            .widthIn(max = CaptionMaxWidth)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        GlassSurface(modifier = Modifier.weight(1f), ground = ArOverlay.cameraDim) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                    .padding(horizontal = Space.md + Space.xs, vertical = Space.sm),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val hint = stringResource(R.string.demo_ask_ar_type_hint)
+                if (text.isEmpty()) {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = onGlass.copy(alpha = 0.7f),
+                    )
+                }
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = onGlass),
+                    cursorBrush = SolidColor(onGlass),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
+                    keyboardActions = KeyboardActions(onSend = { send() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = hint }
+                        .testTag(ASK_TYPED_FIELD_TAG),
+                )
+            }
+        }
+        GlassIconButton(
+            icon = Icons.AutoMirrored.Rounded.Send,
+            contentDescription = stringResource(R.string.demo_ask_ar_send),
+            onClick = ::send,
+            enabled = text.isNotBlank(),
+        )
     }
 }
 
@@ -1938,15 +2051,21 @@ internal object AskArAutomation {
 }
 
 /**
- * Android's on-device speech recognizer, with partial results for the live caption. Every call
- * on the main thread. [available] is false on a phone with no recognition service.
+ * Android's speech recognizer, with partial results for the live caption. Every call on the
+ * main thread. [available] is false on a phone with no recognition service.
+ *
+ * Each round prefers the on-device model. Left to choose, Google's recognizer on a Pixel runs a
+ * network pass beside the on-device one and closes the round on the network pass's empty result
+ * with `ERROR_NO_MATCH`, before the on-device words arrive: every spoken question read "Didn't
+ * catch that" (QA video, Pixel 9, 4.76.0; reproduced on a Pixel 4a, 3 rounds out of 3). A
+ * language with no on-device model is asked once more without the preference. [onOutcome] gets
+ * one [AskSpeechOutcome] per round.
  */
 private class SpeechListener(
     context: Context,
     private val onPartial: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
-    private val onFinal: (String) -> Unit,
-    private val onError: (Int) -> Unit,
+    private val onOutcome: (AskSpeechOutcome) -> Unit,
 ) : RecognitionListener {
     private val recognizer: SpeechRecognizer? =
         if (SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -1955,6 +2074,12 @@ private class SpeechListener(
             null
         }
 
+    /** The round in progress prefers the on-device model. */
+    private var offline = true
+
+    /** The last words shown live this round: the question if the round ends without a final. */
+    private var lastPartial = ""
+
     init {
         recognizer?.setRecognitionListener(this)
     }
@@ -1962,12 +2087,20 @@ private class SpeechListener(
     val available: Boolean get() = recognizer != null
 
     fun start() {
+        lastPartial = ""
+        listen(offline = true)
+    }
+
+    private fun listen(offline: Boolean) {
+        this.offline = offline
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline)
         }
-        recognizer?.startListening(intent)
+        val started = runCatching { recognizer?.startListening(intent) }.isSuccess
+        if (!started) onOutcome(AskSpeechOutcome.VoiceUnavailable)
     }
 
     fun stop() = recognizer?.stopListening()
@@ -1977,14 +2110,23 @@ private class SpeechListener(
     fun destroy() = recognizer?.destroy()
 
     override fun onPartialResults(partialResults: Bundle?) {
-        partialResults.firstResult()?.let(onPartial)
+        partialResults.firstResult()?.takeIf { it.isNotBlank() }?.let {
+            lastPartial = it
+            onPartial(it)
+        }
     }
 
     override fun onResults(results: Bundle?) {
-        onFinal(results.firstResult().orEmpty())
+        val outcome = AskSpeechOutcome.ofResults(results.firstResult(), lastPartial)
+        Log.i(LOG_TAG, "speech results (offline=$offline) -> $outcome")
+        onOutcome(outcome)
     }
 
-    override fun onError(error: Int) = onError.invoke(error)
+    override fun onError(error: Int) {
+        val outcome = AskSpeechOutcome.ofError(error, lastPartial, offline)
+        Log.i(LOG_TAG, "speech error $error (offline=$offline) -> $outcome")
+        if (outcome == AskSpeechOutcome.RetryOnline) listen(offline = false) else onOutcome(outcome)
+    }
 
     override fun onRmsChanged(rmsdB: Float) = onLevel(((rmsdB - RMS_FLOOR) / RMS_RANGE).coerceIn(0f, 1f))
 
@@ -2056,6 +2198,9 @@ private const val MAX_PINNED = 4
 private const val UNWRITE_MILLIS = 700f
 
 private const val LOG_TAG = "AskInAr"
+
+/** The typed question field, for UI tests. */
+internal const val ASK_TYPED_FIELD_TAG = "ask_ar_typed_question"
 
 /** Frames a room read waits for a wall plane or depth hit and a found floor, at most (about a second). */
 private const val ROOM_PATIENCE_FRAMES = 30
