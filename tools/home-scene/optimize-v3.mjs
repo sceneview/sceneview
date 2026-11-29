@@ -2,7 +2,7 @@
 // into website-static/assets/home/scene/.
 // Usage (with @gltf-transform/*, meshoptimizer, sharp in NODE_PATH):
 //   NODE_PATH=/tmp/v3-tools/node_modules node tools/home-scene/optimize-v3.mjs
-import { NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsClearcoat } from '@gltf-transform/extensions';
 import { dedup, prune, flatten, join, weld, simplify, reorder, meshopt, metalRough } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -114,13 +114,90 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
   await finishAndWrite(doc, 'armchair_v3_meshopt.glb');
 }
 
-// 4. Peugeot 2008: preserve 100% of original CAD body, roof, wheel-arch & rim geometry and
-//    author-baked smooth normals (NO destructive smoothNormals override, NO high-error wheel
-//    simplification, NO flatten across mirrored nodes so reused wheel meshes stay instanced!).
-//    Upgrade materials with real KHR_materials_clearcoat, satin anthracite trim, chrome, glass,
-//    and a crisp blank EU licence plate; strip unused UVs on solid-color materials and compress
-//    losslessly with meshopt high (~2.38 MB raw / ~1.64 MB gzip, loaded in Wave 3 after first paint).
+// 4. Peugeot 2008: preserve 100% of original CAD body, roof, chrome & light geometry and
+//    author-baked smooth normals, while batching all 308 instanced nodes into 12 per-material
+//    primitives (handling negative-determinant mirrored wheels by inverting winding & using
+//    inverse-transpose normal matrices) and applying targeted crease-preserving decimation to
+//    over-dense tires, alloy rims, tinted glass, and dark interior (~2.37 MB -> ~1.06 MB raw,
+//    308 -> 12 primitives, 340k -> 134k tris).
 {
+  function invertTranspose3x3(m) {
+    const a00 = m[0], a01 = m[4], a02 = m[8];
+    const a10 = m[1], a11 = m[5], a12 = m[9];
+    const a20 = m[2], a21 = m[6], a22 = m[10];
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+    const det = a00 * b01 + a01 * b11 + a02 * b21;
+    const inv = 1.0 / (Math.abs(det) > 1e-12 ? det : 1.0);
+    return {
+      det,
+      n: [
+        b01 * inv, (-a22 * a01 + a02 * a21) * inv, (a12 * a01 - a02 * a11) * inv,
+        b11 * inv, (a22 * a00 - a02 * a20) * inv, (-a12 * a00 + a02 * a10) * inv,
+        b21 * inv, (-a21 * a00 + a01 * a20) * inv, (a11 * a00 - a01 * a10) * inv,
+      ],
+    };
+  }
+
+  function buildCreaseNormals(posArr, idxArr, creaseDeg = 40) {
+    const cosThresh = Math.cos((creaseDeg * Math.PI) / 180);
+    const triCount = Math.floor(idxArr.length / 3);
+    const fNorm = new Float32Array(triCount * 3);
+    const fArea = new Float32Array(triCount);
+    const vertTris = new Map();
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idxArr[t * 3], i1 = idxArr[t * 3 + 1], i2 = idxArr[t * 3 + 2];
+      const ax = posArr[i0 * 3], ay = posArr[i0 * 3 + 1], az = posArr[i0 * 3 + 2];
+      const bx = posArr[i1 * 3] - ax, by = posArr[i1 * 3 + 1] - ay, bz = posArr[i1 * 3 + 2] - az;
+      const cx = posArr[i2 * 3] - ax, cy = posArr[i2 * 3 + 1] - ay, cz = posArr[i2 * 3 + 2] - az;
+      const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+      const len = Math.hypot(nx, ny, nz);
+      fArea[t] = len * 0.5;
+      if (len > 1e-12) { fNorm[t * 3] = nx / len; fNorm[t * 3 + 1] = ny / len; fNorm[t * 3 + 2] = nz / len; }
+      else { fNorm[t * 3] = 0; fNorm[t * 3 + 1] = 1; fNorm[t * 3 + 2] = 0; }
+      for (const vi of [i0, i1, i2]) {
+        let list = vertTris.get(vi);
+        if (!list) { list = []; vertTris.set(vi, list); }
+        list.push(t);
+      }
+    }
+    const outPos = [], outNorm = [], outIdx = new Uint32Array(idxArr.length), cache = new Map();
+    let nextVert = 0;
+    for (let t = 0; t < triCount; t++) {
+      const fnx = fNorm[t * 3], fny = fNorm[t * 3 + 1], fnz = fNorm[t * 3 + 2];
+      for (let c = 0; c < 3; c++) {
+        const vi = idxArr[t * 3 + c];
+        const adj = vertTris.get(vi);
+        let sx = 0, sy = 0, sz = 0;
+        for (let k = 0; k < adj.length; k++) {
+          const ot = adj[k];
+          const onx = fNorm[ot * 3], ony = fNorm[ot * 3 + 1], onz = fNorm[ot * 3 + 2];
+          if (fnx * onx + fny * ony + fnz * onz >= cosThresh) {
+            const w = fArea[ot] || 1e-6;
+            sx += onx * w; sy += ony * w; sz += onz * w;
+          }
+        }
+        const sl = Math.hypot(sx, sy, sz) || 1;
+        sx /= sl; sy /= sl; sz /= sl;
+        const key = `${vi}|${Math.round(sx * 100)}|${Math.round(sy * 100)}|${Math.round(sz * 100)}`;
+        let ni = cache.get(key);
+        if (ni === undefined) {
+          ni = nextVert++;
+          cache.set(key, ni);
+          outPos.push(posArr[vi * 3], posArr[vi * 3 + 1], posArr[vi * 3 + 2]);
+          outNorm.push(sx, sy, sz);
+        }
+        outIdx[t * 3 + c] = ni;
+      }
+    }
+    return {
+      pos: new Float32Array(outPos),
+      norm: new Float32Array(outNorm),
+      idx: nextVert <= 65535 ? new Uint16Array(outIdx) : outIdx,
+    };
+  }
+
   const doc = await io.read(path.join(SRC, 'peugeot_2008.glb'));
   const root = doc.getRoot();
   const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
@@ -144,7 +221,6 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
   for (const mat of root.listMaterials()) {
     const nm = mat.getName();
     if (nm === 'Bianca_White') {
-      // Deep Peugeot Vertigo/Cobalt metallic paint with real clear-coat
       mat.setBaseColorFactor([0.018, 0.092, 0.36, 1]);
       mat.setMetallicFactor(0.68);
       mat.setRoughnessFactor(0.24);
@@ -157,7 +233,6 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
       const cc = clearcoatExt.createClearcoat().setClearcoatFactor(0.85).setClearcoatRoughnessFactor(0.08);
       mat.setExtension('KHR_materials_clearcoat', cc);
     } else if (nm === '2020_Peugeot_e-2008_wheel_black') {
-      // Dark satin anthracite (shared by wheel accents & wheel-arch cladding: never chrome!)
       mat.setBaseColorFactor([0.14, 0.15, 0.17, 1]);
       mat.setMetallicFactor(0.38);
       mat.setRoughnessFactor(0.38);
@@ -184,8 +259,6 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
     }
   }
 
-  // Strip unused TEXCOORD_* from solid-color materials (zero textures) so normal-preserving weld()
-  // and meshopt pack tightly while keeping 100% of original authored CAD normals intact.
   for (const mesh of root.listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
       const mat = prim.getMaterial();
@@ -195,6 +268,103 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
         }
       }
     }
+  }
+
+  // Batch all 308 instanced nodes by material with winding-safe negative-det baking
+  const groups = new Map();
+  for (const node of root.listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const m = node.getWorldMatrix();
+    const { det, n: nm } = invertTranspose3x3(m);
+    const flipWinding = det < 0;
+    for (const prim of mesh.listPrimitives()) {
+      const mat = prim.getMaterial();
+      if (!groups.has(mat)) {
+        groups.set(mat, { pos: [], norm: [], uv: [], hasUv: !!prim.getAttribute('TEXCOORD_0'), idx: [], vertCount: 0 });
+      }
+      const g = groups.get(mat);
+      const posAcc = prim.getAttribute('POSITION');
+      const normAcc = prim.getAttribute('NORMAL');
+      const uvAcc = prim.getAttribute('TEXCOORD_0');
+      const idxAcc = prim.getIndices();
+      const vc = posAcc.getCount();
+      const base = g.vertCount;
+      const p = [0, 0, 0], nv = [0, 0, 0], uv = [0, 0];
+      for (let i = 0; i < vc; i++) {
+        posAcc.getElement(i, p);
+        g.pos.push(
+          m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+          m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+          m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+        );
+        if (normAcc) {
+          normAcc.getElement(i, nv);
+          const nx = nm[0] * nv[0] + nm[3] * nv[1] + nm[6] * nv[2];
+          const ny = nm[1] * nv[0] + nm[4] * nv[1] + nm[7] * nv[2];
+          const nz = nm[2] * nv[0] + nm[5] * nv[1] + nm[8] * nv[2];
+          const len = Math.hypot(nx, ny, nz) || 1;
+          g.norm.push(nx / len, ny / len, nz / len);
+        } else { g.norm.push(0, 1, 0); }
+        if (g.hasUv) {
+          if (uvAcc) { uvAcc.getElement(i, uv); g.uv.push(uv[0], uv[1]); }
+          else g.uv.push(0, 0);
+        }
+      }
+      if (idxAcc) {
+        for (let i = 0; i < idxAcc.getCount(); i += 3) {
+          const i0 = base + idxAcc.getScalar(i), i1 = base + idxAcc.getScalar(i + 1), i2 = base + idxAcc.getScalar(i + 2);
+          if (flipWinding) g.idx.push(i0, i2, i1); else g.idx.push(i0, i1, i2);
+        }
+      } else {
+        for (let i = 0; i < vc; i += 3) {
+          if (flipWinding) g.idx.push(base + i, base + i + 2, base + i + 1); else g.idx.push(base + i, base + i + 1, base + i + 2);
+        }
+      }
+      g.vertCount += vc;
+    }
+  }
+  const pjScene = root.listScenes()[0];
+  for (const n of root.listNodes()) n.dispose();
+  for (const m of root.listMeshes()) m.dispose();
+  const pjBuf = root.listBuffers()[0] || doc.createBuffer();
+  const SIMPLIFY_SPEC = {
+    '2020_Peugeot_e-2008_wheel_tire_01_dm': { ratio: 0.16, error: 0.012, crease: 45 },
+    '2020_Peugeot_e-2008_wheel_black':      { ratio: 0.24, error: 0.008, crease: 36 },
+    '2020_Peugeot_e-2008_glass_clear':      { ratio: 0.28, error: 0.005, crease: 35 },
+    '2020_Peugeot_e-2008_int':              { ratio: 0.22, error: 0.015, crease: 50 },
+  };
+  const pjRoot = doc.createNode('Peugeot_2008');
+  pjScene.addChild(pjRoot);
+  for (const [mat, g] of groups.entries()) {
+    const matName = mat?.getName() || 'unnamed';
+    const prim = doc.createPrimitive().setMaterial(mat);
+    const spec = SIMPLIFY_SPEC[matName];
+    if (spec && !g.hasUv) {
+      const tmp = new Document();
+      const tb = tmp.createBuffer();
+      const tp = tmp.createPrimitive();
+      tp.setAttribute('POSITION', tmp.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(tb));
+      tp.setIndices(tmp.createAccessor().setType('SCALAR').setArray(new Uint32Array(g.idx)).setBuffer(tb));
+      tmp.createScene().addChild(tmp.createNode().setMesh(tmp.createMesh(matName).addPrimitive(tp)));
+      await tmp.transform(
+        weld({ tolerance: 0.001 }),
+        simplify({ simplifier: MeshoptSimplifier, ratio: spec.ratio, error: spec.error, lockBorder: false }),
+        prune()
+      );
+      const outP = tmp.getRoot().listMeshes()[0].listPrimitives()[0];
+      const rebuilt = buildCreaseNormals(outP.getAttribute('POSITION').getArray(), outP.getIndices().getArray(), spec.crease);
+      prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(rebuilt.pos).setBuffer(pjBuf));
+      prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(rebuilt.norm).setBuffer(pjBuf));
+      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(rebuilt.idx).setBuffer(pjBuf));
+    } else {
+      prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(pjBuf));
+      prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.norm)).setBuffer(pjBuf));
+      if (g.hasUv) prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(g.uv)).setBuffer(pjBuf));
+      const idxArr = g.vertCount > 65535 ? new Uint32Array(g.idx) : new Uint16Array(g.idx);
+      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(idxArr).setBuffer(pjBuf));
+    }
+    pjRoot.addChild(doc.createNode(matName).setMesh(doc.createMesh(matName).addPrimitive(prim)));
   }
 
   await doc.transform(

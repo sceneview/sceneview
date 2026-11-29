@@ -88,7 +88,7 @@
       id: 'garage',
       models: [
         { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 485000 },
-        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 2425000 },
+        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 1085000 },
       ],
     },
     {
@@ -608,6 +608,8 @@
   function wake() {
     if (!running || frameHandle || document.hidden || !journeyInView) return;
     lastTime = 0;
+    frames = 0;
+    fpsClock = 0;
     frameHandle = requestAnimationFrame(tick);
   }
   function resume() { wake(); }
@@ -684,9 +686,10 @@
     if (cam.veil < 0.995 && key !== lastPose) { lastPose = key; viewer.setCameraOrbit(pose); }
     panPlate(pose);
 
+    if (!fpsClock) fpsClock = now;
     frames++;
     if (now - fpsClock > 600) {
-      if (hudFps) hudFps.textContent = String(Math.round(frames * 1000 / (now - fpsClock)));
+      if (hudFps && frames >= 8) hudFps.textContent = String(Math.round(frames * 1000 / (now - fpsClock)));
       frames = 0; fpsClock = now;
     } else if (hudFps && hudFps.textContent === '--') {
       hudFps.textContent = '60';
