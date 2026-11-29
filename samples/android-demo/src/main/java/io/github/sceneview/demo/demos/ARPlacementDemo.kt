@@ -101,7 +101,9 @@ import java.util.concurrent.ConcurrentHashMap
  * ## What this file still contributes over the AR View tab
  *
  *  - **A richer catalogue** — the four bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
- *    six streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152).
+ *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
+ *    own thumbnail is known — a row with no picture yet stays out of the grid rather than
+ *    showing a placeholder tile.
  *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
  *  - **The QA tracking-failure shim** ([ForceTrackingFailureMenu], #1881).
  *
@@ -109,7 +111,12 @@ import java.util.concurrent.ConcurrentHashMap
  * session with a generation ticket — the #2476 invariant, with a single call site.
  */
 @Composable
-fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
+fun ARPlacementDemo(
+    onBack: () -> Unit,
+    placeMemory: PlaceModeMemory? = null,
+    hostWallMode: Boolean? = null,
+    onWallModeChange: ((Boolean) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
 
@@ -118,10 +125,13 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     // Back from Free pose or One call, the Place mode reopens on its camera with the model and
     // the surface it had, rather than on the chooser as if the card had just been opened (#4531).
     val flow = rememberPlacementFlowState(placeMemory?.openingPhase() ?: PlacementFlowPhase.CHOOSING)
-    var wallMode by androidx.compose.runtime.saveable.rememberSaveable {
-        val launchedOnWall = DemoSettings.consumeInitialTab() == 1
+    // The surface is the card's Floor | Wall mode when a host passes it ([hostWallMode]); a
+    // standalone call keeps its own, read from the launch tab (`?tab=wall`).
+    var ownWallMode by androidx.compose.runtime.saveable.rememberSaveable {
+        val launchedOnWall = hostWallMode == null && DemoSettings.consumeInitialTab() == 1
         mutableStateOf(if (placeMemory?.visitedOtherMode == true) placeMemory.wallMode else launchedOnWall)
     }
+    val wallMode = hostWallMode ?: ownWallMode
 
     // The shared session owns the placement, its anchor and the camera/plane signals. The
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
@@ -179,6 +189,7 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     SideEffect {
         placeMemory?.modelId = picker.selectedId
         placeMemory?.wallMode = wallMode
+        placeMemory?.surfacePhase = flow.phase
     }
     LaunchedEffect(requestedRow) {
         if (requestedRow != null) flow.enterAr()
@@ -248,7 +259,13 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
         requestedExtraRow,
         streamedThumbnails,
     ) {
-        listOfNotNull(requestedExtraRow) + BUNDLED_PLACEMENT_MODELS + placementSlugs.map { slug ->
+        // A streamed row joins the grid once its own picture is known (or it is the armed
+        // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
+        // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
+        val shownSlugs = placementSlugs.filter { slug ->
+            streamedThumbnails[slug.uid] != null || slug.uid == armedSlug?.uid
+        }
+        listOfNotNull(requestedExtraRow) + BUNDLED_PLACEMENT_MODELS + shownSlugs.map { slug ->
             val isArmed = slug.uid == armedSlug?.uid
             PlacementModel(
                 id = streamedModelId(slug),
@@ -325,11 +342,16 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
             wallMode = wallMode,
             onWallModeChange = { next ->
                 if (next != wallMode) {
-                    io.github.sceneview.demo.telemetry.logSampleModeChange(
-                        sampleId,
-                        AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
-                    )
-                    wallMode = next
+                    if (onWallModeChange != null) {
+                        // The host's mode switch logs the change itself.
+                        onWallModeChange(next)
+                    } else {
+                        io.github.sceneview.demo.telemetry.logSampleModeChange(
+                            sampleId,
+                            AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
+                        )
+                        ownWallMode = next
+                    }
                 }
             },
         )
