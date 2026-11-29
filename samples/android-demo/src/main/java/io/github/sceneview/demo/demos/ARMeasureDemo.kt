@@ -149,6 +149,10 @@ import io.github.sceneview.demo.demos.internal.measureFloorLevel
 import io.github.sceneview.demo.demos.internal.MeasureHaptic
 import io.github.sceneview.demo.demos.internal.measureHaptic
 import io.github.sceneview.demo.demos.internal.MeasureHapticEvent
+import io.github.sceneview.demo.demos.internal.MeasureLabelRank
+import io.github.sceneview.demo.demos.internal.MeasureLabelSpot
+import io.github.sceneview.demo.demos.internal.measureFigureLabelSpots
+import io.github.sceneview.demo.demos.internal.measureLabelLayout
 import io.github.sceneview.demo.demos.internal.measureLabelQuaternion
 import io.github.sceneview.demo.demos.internal.measureLabelScale
 import io.github.sceneview.demo.demos.internal.measureLerp
@@ -188,7 +192,6 @@ import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.measureWallFootAt
 import io.github.sceneview.demo.demos.internal.measureWallHeightFromRay
 import io.github.sceneview.demo.demos.internal.measureWallIndices
-import io.github.sceneview.demo.demos.internal.measureWallLabels
 import io.github.sceneview.demo.demos.internal.measureWallRise
 import io.github.sceneview.demo.demos.internal.MeasureWallPoint
 import io.github.sceneview.demo.demos.internal.measureWallText
@@ -917,17 +920,16 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 MeasureAimNodes(view, first, null, cameraPosition, cameraNode)
                             }
                         } else {
+                            // Only the figures of the mode on screen are drawn: the others stay on the
+                            // board (undo, plan, share) but leave the camera view when their mode does,
+                            // instead of piling their labels onto the next mode's (walkthrough 03:24).
                             board.figures.forEachIndexed { index, figure ->
+                                if (!board.isOnScreen(index)) return@forEachIndexed
                                 key(index, figure.mode) {
                                     MeasureFigureNodes(
                                         figure = figure,
                                         outline = figureOutlines[index],
-                                        numbers = figureNumbers[index],
                                         liveHeight = shownHeight,
-                                        cameraPosition = cameraPosition,
-                                        eye = cameraNode,
-                                        len = ::len,
-                                        area = ::area,
                                     )
                                 }
                             }
@@ -936,15 +938,43 @@ fun MeasureScreen(onBack: () -> Unit) {
                             if (marking && pending != null && wallOutline != null && wallOutline.size >= 2) {
                                 MeasureOpeningNode(pending, wallOutline, closed = openingWall?.closed == true, accent = true)
                             }
+                            val liveFrom = activeOutline.lastOrNull()?.takeIf { phase == MeasurePhase.Next }
                             aim?.let { view ->
                                 MeasureAimNodes(
                                     view = view,
-                                    from = activeOutline.lastOrNull()?.takeIf { phase == MeasurePhase.Next },
-                                    liveLabel = liveSegment?.let(::len),
+                                    from = liveFrom,
+                                    liveLabel = null,
                                     cameraPosition = cameraPosition,
                                     eye = cameraNode,
                                 )
                             }
+                            // Every label of the board, laid out together so none covers another:
+                            // one per segment, the walls' height and area, the room's area and the
+                            // length being measured (see MeasureLabelLayout).
+                            val labelSpots = board.figures.flatMapIndexed { index, figure ->
+                                if (!board.isOnScreen(index)) return@flatMapIndexed emptyList()
+                                measureFigureLabelSpots(
+                                    index = index,
+                                    figure = figure,
+                                    outline = figureOutlines[index],
+                                    numbers = figureNumbers[index],
+                                    wallHeight = figure.height ?: shownHeight ?: WALL_MIN_HEIGHT,
+                                    len = ::len,
+                                    area = ::area,
+                                )
+                            } + listOfNotNull(
+                                aim?.takeIf { liveFrom != null && !it.closes }?.let { view ->
+                                    liveSegment?.let { length ->
+                                        MeasureLabelSpot(
+                                            key = "live",
+                                            text = len(length),
+                                            anchor = measureMidpoint(liveFrom!!, view.snap.position),
+                                            rank = MeasureLabelRank.Live,
+                                        )
+                                    }
+                                },
+                            )
+                            MeasureLabelLayer(spots = labelSpots, cameraPosition = cameraPosition, eye = cameraNode)
                         }
                         key(wallLayer) { Node(apply = { wallLayer.nodes.forEach { addChildNode(it) } }) }
                     }
@@ -1149,8 +1179,11 @@ private fun measureReadout(
     area: (Float) -> String,
     volume: (Float) -> String,
 ): MeasureReadout? {
-    val figure = board.active ?: board.figures.lastOrNull() ?: return null
-    val n = numbers.last()
+    // Only the mode on screen reads: a Room's "Wall 6 · 0 cm" left on the card after switching to
+    // Distance was the walkthrough's stale label (03:24).
+    val index = board.readoutIndex ?: return null
+    val figure = board.figures[index]
+    val n = numbers[index]
     val raising = figure.raising
     val sep = " · "
     // With more than one measure of a kind on screen, the card names which one it reads (#4732).
@@ -1564,17 +1597,15 @@ private const val RETICLE_ARM = 1.6f
 
 // ── 3D nodes ────────────────────────────────────────────────────────────────────────────────
 
-/** Points, growing segments with labels, rising walls and the floor of one figure. */
+/**
+ * Points, growing segments, rising walls and the floor of one figure. Its labels are not drawn
+ * here: [MeasureLabelLayer] lays out every label of the board at once, so they never pile up.
+ */
 @Composable
 private fun ARSceneScope.MeasureFigureNodes(
     figure: MeasureFigure<Anchor>,
     outline: List<Position>,
-    numbers: MeasureFigureNumbers,
     liveHeight: Float?,
-    cameraPosition: Position,
-    eye: SceneNode,
-    len: (Float) -> String,
-    area: (Float) -> String,
 ) {
     if (outline.isEmpty()) return
     val overlay = SceneViewTokens.ArOverlay
@@ -1594,14 +1625,7 @@ private fun ARSceneScope.MeasureFigureNodes(
         val a = outline[i]
         val b = outline[(i + 1) % outline.size]
         key("segment-$i") {
-            MeasureSegmentNode(
-                start = a,
-                end = b,
-                label = len(measureDistanceMeters(a, b)),
-                material = lineMaterial,
-                cameraPosition = cameraPosition,
-                eye = eye,
-            )
+            MeasureSegmentNode(start = a, end = b, label = null, material = lineMaterial)
         }
     }
 
@@ -1646,18 +1670,6 @@ private fun ARSceneScope.MeasureFigureNodes(
                 key("opening-$i") { MeasureOpeningNode(opening, outline, closed = false, accent = false) }
             }
         }
-        // Height on the first upright (in the accent), wall area on the first wall.
-        measureWallLabels(figure, outline, numbers, height, len, area).forEachIndexed { i, label ->
-            key("wall-label-$i") {
-                MeasureLabel(
-                    text = label.text,
-                    position = label.position,
-                    accent = i == 0,
-                    cameraPosition = cameraPosition,
-                    eye = eye,
-                )
-            }
-        }
     }
 
     if (figure.mode == MeasureMode.Room && figure.closed && outline.size >= MeasureBoard.MIN_OUTLINE_POINTS) {
@@ -1665,18 +1677,6 @@ private fun ARSceneScope.MeasureFigureNodes(
         // Its doors and windows, each on the wall it was marked on.
         figure.openings.forEachIndexed { i, opening ->
             key("opening-$i") { MeasureOpeningNode(opening, outline, closed = true, accent = false) }
-        }
-        val numbers = measureFigureNumbers(figure, outline)
-        numbers.outlineArea?.let {
-            val cx = outline.map { p -> p.x }.average().toFloat()
-            val cz = outline.map { p -> p.z }.average().toFloat()
-            MeasureLabel(
-                text = area(it),
-                position = Position(cx, outline.first().y + LABEL_LIFT, cz),
-                accent = true,
-                cameraPosition = cameraPosition,
-                eye = eye,
-            )
         }
     }
 }
@@ -1699,15 +1699,19 @@ private fun ARSceneScope.MeasureOpeningNode(
     TubeNode(points = corners + corners.first(), radius = LINE_RADIUS, materialInstance = material)
 }
 
-/** A segment that draws itself from its start, then its length label pops in. */
+/**
+ * A segment that draws itself from its start, then — when it carries its own [label], as the
+ * Object mode's do — its length label pops in. Distance, Wall and Room pass no label: theirs are
+ * laid out with the rest of the board by [MeasureLabelLayer].
+ */
 @Composable
 private fun ARSceneScope.MeasureSegmentNode(
     start: Position,
     end: Position,
-    label: String,
+    label: String?,
     material: MaterialInstance,
-    cameraPosition: Position,
-    eye: SceneNode,
+    cameraPosition: Position? = null,
+    eye: SceneNode? = null,
 ) {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -1718,7 +1722,7 @@ private fun ARSceneScope.MeasureSegmentNode(
         radius = LINE_RADIUS,
         materialInstance = material,
     )
-    if (grow.value > LABEL_APPEAR_AT) {
+    if (label != null && cameraPosition != null && eye != null && grow.value > LABEL_APPEAR_AT) {
         MeasureLabel(
             text = label,
             position = measureMidpoint(start, end),
@@ -1775,7 +1779,74 @@ private fun ARSceneScope.MeasureAimNodes(
 
 private const val GUIDE_OVERSHOOT = 1.6f
 
-/** A length label facing [eye] the right way up, sized by its distance so it reads the same near and far. */
+/**
+ * Every Distance, Wall and Room label of the board, laid out together by [measureLabelLayout] so
+ * that none covers another: the length being measured and a room's area in the accent, every
+ * other number on the dark scrim; a label moved off its anchor tied back to it by a thin leader;
+ * a label no slot can hold left out until the camera moves to where it fits.
+ */
+@Composable
+private fun ARSceneScope.MeasureLabelLayer(
+    spots: List<MeasureLabelSpot>,
+    cameraPosition: Position,
+    eye: SceneNode,
+) {
+    val transform = eye.worldTransform
+    val up = transform.up
+    val placed = measureLabelLayout(
+        spots = spots,
+        eye = cameraPosition,
+        right = transform.right,
+        up = up,
+        labelWidth = LABEL_WIDTH,
+        labelHeight = LABEL_HEIGHT,
+        lift = LABEL_LIFT,
+    )
+    val leaderMaterial = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.onScrim)
+    placed.forEach { label ->
+        key(label.spot.key) {
+            val live = label.spot.rank == MeasureLabelRank.Live
+            // A settled number pops in as its segment finishes drawing; the live one is just there.
+            val appear = remember { Animatable(if (live) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                appear.animateTo(
+                    1f,
+                    tween(
+                        durationMillis = (SceneViewTokens.Duration.mediumMillis * (1f - LABEL_APPEAR_AT)).toInt(),
+                        delayMillis = (SceneViewTokens.Duration.mediumMillis * LABEL_APPEAR_AT).toInt(),
+                        easing = SceneViewTokens.Ease.expressive,
+                    ),
+                )
+            }
+            if (label.leader) {
+                // From the anchor to the label's nearer edge, so the line never shows through it.
+                val half = LABEL_HEIGHT * measureLabelScale(measureDistanceMeters(cameraPosition, label.position)) / 2f
+                val toLabel = label.position - label.spot.anchor
+                val side = if (toLabel.x * up.x + toLabel.y * up.y + toLabel.z * up.z >= 0f) -1f else 1f
+                TubeNode(
+                    points = listOf(label.spot.anchor, label.position + up * (side * half)),
+                    radius = GUIDE_RADIUS,
+                    materialInstance = leaderMaterial,
+                )
+            }
+            MeasureLabel(
+                text = label.spot.text,
+                position = label.position,
+                cameraPosition = cameraPosition,
+                eye = eye,
+                accent = live || label.spot.rank == MeasureLabelRank.Area,
+                appear = appear.value,
+                lifted = true,
+            )
+        }
+    }
+}
+
+/**
+ * A length label facing [eye] the right way up, sized by its distance so it reads the same near
+ * and far. [lifted]: [position] is already the label's centre ([MeasureLabelLayer]); otherwise
+ * the label floats [LABEL_LIFT] above it.
+ */
 @Composable
 private fun ARSceneScope.MeasureLabel(
     text: String,
@@ -1784,10 +1855,11 @@ private fun ARSceneScope.MeasureLabel(
     eye: SceneNode,
     accent: Boolean = false,
     appear: Float = 1f,
+    lifted: Boolean = false,
 ) {
     val overlay = SceneViewTokens.ArOverlay
     val scale = measureLabelScale(measureDistanceMeters(cameraPosition, position)) * appear
-    val lifted = Position(position.x, position.y + LABEL_LIFT * scale, position.z)
+    val centre = if (lifted) position else Position(position.x, position.y + LABEL_LIFT * scale, position.z)
     // Recreated per accent, since a label never changes tone.
     key(accent) {
         TextNode(
@@ -1797,7 +1869,7 @@ private fun ARSceneScope.MeasureLabel(
             backgroundColor = (if (accent) overlay.accentProgress else overlay.scrimDark).toArgb(),
             widthMeters = LABEL_WIDTH,
             heightMeters = LABEL_HEIGHT,
-            position = lifted,
+            position = centre,
             scale = Scale(scale.coerceAtLeast(MIN_LABEL_SCALE)),
             // Faces the camera with the screen's up as its top, so a label on the floor reads the
             // right way up seen from above too (#4732): SceneView's billboard flips there.
