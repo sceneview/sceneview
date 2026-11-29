@@ -43,7 +43,8 @@ fun rememberCameraRecenter(): CameraRecenter = remember { CameraRecenter() }
 
 /**
  * The dock's Recenter item: the glyph and the word every screen uses for it, so the action reads
- * the same wherever it is. `RestartAlt` is an action — "back to the start" — where the reticle of
+ * the same wherever it is — and the place: the last of the screen's own items, next to Settings,
+ * as the Model Viewer has it. `RestartAlt` is an action — "back to the start" — where the reticle of
  * `CenterFocusStrong` read as a zoom or a focus control (#3402).
  */
 @Composable

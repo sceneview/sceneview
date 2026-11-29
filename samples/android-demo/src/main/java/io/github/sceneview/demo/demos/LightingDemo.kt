@@ -501,10 +501,6 @@ fun LightingDemo(onBack: () -> Unit) {
             fogColor = LightingStage.fogColors.first()
         },
         dock = listOf(
-            // Recenter took Sky's place: the dock holds four, the camera keeps the user's framing
-            // after a drag for good, and Sky — enabled on one rig of three — is the Image rig's
-            // own switch in Settings already.
-            recenterDockItem(recenter),
             DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 label = "Animate",
@@ -525,6 +521,10 @@ fun LightingDemo(onBack: () -> Unit) {
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
             ),
+            // Recenter took Sky's place: the dock holds four, the camera keeps the user's framing
+            // after a drag for good, and Sky — enabled on one rig of three — is the Image rig's
+            // own switch in Settings already. Last, next to Settings, as on every screen.
+            recenterDockItem(recenter),
         ),
         controls = {
             RigSelector(rig) { next ->

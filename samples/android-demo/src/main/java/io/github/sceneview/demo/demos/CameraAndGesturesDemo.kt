@@ -305,10 +305,6 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         // stage): light glass on the light sky, the media glass on the dark one.
         themedStage = true,
         dock = listOf(
-            // Recenter keeps the focus: with a subject picked, "back to the start" is that
-            // subject's hero shot from wherever it stands now, not the whole stage — which threw
-            // away the very choice the user had made (29/11 QA). The stage is a double-tap away.
-            recenterDockItem { flyTo(focus, CameraView.Hero) },
             DockItem(
                 icon = Icons.Filled.Movie,
                 label = stringResource(R.string.camera_gestures_action_cinematic),
@@ -321,6 +317,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 onClick = { moveMode = !moveMode },
                 selected = moveMode,
             ),
+            // Recenter keeps the focus: with a subject picked, "back to the start" is that
+            // subject's hero shot from wherever it stands now, not the whole stage — which threw
+            // away the very choice the user had made (29/11 QA). The stage is a double-tap away.
+            // Last, next to Settings, as on every screen.
+            recenterDockItem { flyTo(focus, CameraView.Hero) },
         ),
         controls = {
             LabeledSlider(
