@@ -73,6 +73,11 @@ nav:
     - Model Formats: formats.md
     - Recipes:
       - Overview: recipes.md
+      - AR distance and clearance: recipes/ar-measure-and-fit.md
+      - Native AR product placement: recipes/native-ar-product-placement.md
+      - GLB animation and lighting: recipes/glb-animation-studio-relight.md
+      - Migrate 2.x and 3.x to 4.x: recipes/migrate-2x-to-4x.md
+      - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - iOS visual polish: recipes/ios-visual-polish.md
       - Sketchfab streaming: recipes/sketchfab-streaming.md
