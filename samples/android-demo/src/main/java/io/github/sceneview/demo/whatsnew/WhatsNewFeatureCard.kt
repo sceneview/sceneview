@@ -88,14 +88,16 @@ internal fun WhatsNewFeatureCard(
     val body = text.removePrefix(title).trimStart(':', ' ', '—', '-').replaceFirstChar { it.uppercaseChar() }
         .ifBlank { stringResource(primary.subtitleRes) }
     val shape = RoundedCornerShape(24.dp)
+    // One full-bleed picture per change, its words laid on the picture as a store's editorial card
+    // reads: the card is the button, so no second "Open" inside it.
     Surface(
         onClick = { onDemoClick(primary.id) },
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = Color(0xFF181614),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+            Box(Modifier.fillMaxWidth().height(260.dp).clip(shape)) {
                 val studio = NEWS_STUDIO_ART[primary.id]
                 when {
                     primary.id == "ar-orbital" -> ButterflyThumbnail()
@@ -109,36 +111,31 @@ internal fun WhatsNewFeatureCard(
                         ) else AppUpdateThumbnail()
                     }
                 }
+                // The words sit on a shade of the picture itself, never on a second colour.
+                Box(
+                    Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))),
+                )
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    // "New" under a sheet called What's new says nothing; a fix or a speed-up does.
+                    categoryTag(category)?.let {
+                        Text(stringResource(it).uppercase(), color = Color(0xFFB4C8FF),
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        color = Color.White)
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = Color(0xD9FFFFFF), maxLines = 2)
+                }
                 // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
                 Box(Modifier.fillMaxSize().pointerInput(primary.id) { detectTapGestures { onDemoClick(primary.id) } })
             }
-            Row(
-                Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        stringResource(categoryTag(category)),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                    )
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(body, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary) {
-                    Text(stringResource(R.string.news_try_sample),
-                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                }
-            }
             demos.drop(1).forEach { demo ->
                 Surface(onClick = { onDemoClick(demo.id) }, shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                    color = Color(0x26FFFFFF), contentColor = Color.White,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
                     Text(stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
                         Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
                 }
@@ -166,7 +163,7 @@ private fun StudioThumbnail(art: Int, title: String) {
         // The floor the product stands on: a soft ellipse, so it is not floating in a gradient.
         Canvas(Modifier.fillMaxSize()) {
             drawOval(
-                Color.Black.copy(alpha = if (dark) 0.35f else 0.12f),
+                Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
                 topLeft = Offset(size.width * 0.22f, size.height * 0.78f),
                 size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.1f),
             )
@@ -190,8 +187,8 @@ private fun WhatsNewLine(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun categoryTag(category: WhatsNewCategory): Int = when (category) {
-    WhatsNewCategory.Added -> R.string.news_added
+private fun categoryTag(category: WhatsNewCategory): Int? = when (category) {
+    WhatsNewCategory.Added -> null
     WhatsNewCategory.Fixed -> R.string.news_fixed
     WhatsNewCategory.Performance -> R.string.news_faster
     WhatsNewCategory.Removed -> R.string.news_simpler

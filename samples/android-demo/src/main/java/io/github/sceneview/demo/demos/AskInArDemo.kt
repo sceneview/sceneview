@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,7 +90,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -807,15 +805,6 @@ private fun AskInArScene(
         }
     }
 
-    var exampleIndex by remember { mutableIntStateOf(0) }
-    fun askExample() {
-        quotaNotice = false
-        speech.cancel()
-        val question = ScriptedAnswerProvider.EXAMPLES[exampleIndex % ScriptedAnswerProvider.EXAMPLES.size]
-        exampleIndex++
-        launchFlow { simulate(question, allowLive = false) }
-    }
-
     /** A suggested room question: live when the service can take it, the offline script otherwise. */
     fun suggest(question: String) {
         quotaNotice = false
@@ -905,9 +894,11 @@ private fun AskInArScene(
         chromeHidden = hideChrome,
         recorder = recorder,
         bottomOverlay = {
+            // One voice at a time: once a question is on screen, its answer does the guiding.
+            val conversing = state.typing || state.question.isNotBlank() || state.transcript.isNotEmpty()
             if (!hideChrome) DemoStatusBanner(
                 text = when {
-                    !cameraReady -> null
+                    !cameraReady || conversing -> null
                     !isTracking -> stringResource(R.string.demo_ask_ar_tracking_hint)
                     notice != null -> stringResource(notice)
                     else -> null
@@ -929,7 +920,6 @@ private fun AskInArScene(
                 filming = hideChrome,
                 onMic = ::onMic,
                 onClear = ::clear,
-                onExample = ::askExample,
                 quotaSeconds = if (quotaBlocked) quota.remainingSeconds(nowMillis) else 0,
                 showQuotaNotice = quotaNotice,
                 onDismissQuota = { quotaNotice = false },
@@ -1204,7 +1194,8 @@ private fun AskInArScene(
                 }
                 // Held while tracking is lost: the same ink, in front of the phone.
                 val held = state.held
-                if (held != null && handwriting != null && plan == null) {
+                // Not while typing: the keyboard lifts the dock right through the middle of the screen.
+                if (held != null && handwriting != null && plan == null && !state.typing) {
                     Node(position = held.first, rotation = Rotation(y = held.second)) {
                         AnswerInk(handwriting, held.third, state.elapsed, ink, rim)
                     }
@@ -1415,7 +1406,6 @@ private fun AskControls(
     filming: Boolean,
     onMic: () -> Unit,
     onClear: () -> Unit,
-    onExample: () -> Unit,
     onTyped: (String) -> Unit = {},
     quotaSeconds: Long = 0,
     showQuotaNotice: Boolean = false,
@@ -1488,30 +1478,29 @@ private fun AskControls(
         } else {
             GlassSurface(shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm + Space.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.xl),
                 ) {
-                    DockButton(
-                        icon = Icons.Rounded.Keyboard,
-                        label = stringResource(R.string.demo_ask_ar_type_hint),
-                        onClick = { onTypingChange(true) },
-                        enabled = idle,
-                    )
+                    // While it listens, the shutter is the whole dock: nothing else to press.
+                    if (idle) {
+                        DockButton(
+                            icon = Icons.Rounded.Keyboard,
+                            label = stringResource(R.string.demo_ask_ar_type_hint),
+                            onClick = { onTypingChange(true) },
+                        )
+                    }
                     MicShutter(phase = phase, level = level, onClick = onMic, enabled = !blocked)
-                    if (hasAnswer && idle) {
-                        DockButton(
-                            icon = Icons.Rounded.Close,
-                            label = stringResource(R.string.demo_ask_ar_clear),
-                            onClick = onClear,
-                        )
-                    } else {
-                        DockButton(
-                            icon = Icons.Rounded.AutoAwesome,
-                            label = stringResource(R.string.demo_ask_ar_example),
-                            onClick = onExample,
-                            enabled = idle,
-                        )
+                    if (idle) {
+                        if (hasAnswer) {
+                            DockButton(
+                                icon = Icons.Rounded.Close,
+                                label = stringResource(R.string.demo_ask_ar_clear),
+                                onClick = onClear,
+                            )
+                        } else {
+                            Spacer(Modifier.size(SceneViewTokens.Layout.touchTarget))
+                        }
                     }
                 }
             }
@@ -1594,48 +1583,46 @@ private fun AskQuotaNotice(onDismiss: () -> Unit) {
 /** The answer as the room shows it: a question in a bubble, the reply written in ink below it. */
 @Composable
 internal fun AskStudioThumbnail() {
+    // What the sample answers, shown the way it answers: the question, then a measure laid over
+    // the thing in the room. A product from the HD pack, never a waveform standing in for a voice.
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A2622), Color(0xFF14120F)))),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3A342D), Color(0xFF15130F)))),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.model_thumb_hd_rivet_sloane_sofa),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 92.dp, bottom = 64.dp),
+        )
+        Text(
+            text = "Will a 2 m sofa fit here?",
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = Space.md, end = Space.md)
+                .background(MIC_DISC, RoundedCornerShape(SceneViewTokens.Radius.lg))
+                .padding(horizontal = Space.md, vertical = Space.sm),
+        )
+        // A dimension line across the gap, ticks at both ends, its figure in the middle.
+        Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 40.dp, end = 40.dp).height(28.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val y = size.height / 2f
+                val stroke = 2.dp.toPx()
+                drawLine(Color.White, Offset(0f, y), Offset(size.width, y), stroke)
+                drawLine(Color.White, Offset(0f, y - 8.dp.toPx()), Offset(0f, y + 8.dp.toPx()), stroke)
+                drawLine(Color.White, Offset(size.width, y - 8.dp.toPx()), Offset(size.width, y + 8.dp.toPx()), stroke)
+            }
             Text(
-                text = "Will a 2 m sofa fit here?",
+                text = "2.4 m free",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                modifier = Modifier
-                    .background(MIC_DISC.copy(alpha = MINE_ALPHA), RoundedCornerShape(SceneViewTokens.Radius.lg))
-                    .padding(horizontal = Space.md, vertical = Space.sm),
-            )
-            Text(
-                text = "Yes, 2.4 m free",
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = FontFamily.Cursive,
                 fontWeight = FontWeight.Bold,
-                color = INK_CORE,
+                color = Color(0xFF15130F),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color.White, RoundedCornerShape(SceneViewTokens.Radius.full))
+                    .padding(horizontal = Space.sm + Space.xs, vertical = Space.xs),
             )
-            AskWaveform(0.45f)
-        }
-    }
-}
-
-@Composable
-private fun AskWaveform(level: Float) {
-    val motion = LocalMotionEnabled.current
-    val phase by rememberInfiniteTransition(label = "voice-wave").animateFloat(
-        initialValue = 0f, targetValue = 6.283f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "voice-wave-phase")
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp)) {
-        val count = 36
-        val spacing = size.width / count
-        repeat(count) { index ->
-            val wave = if (motion) kotlin.math.abs(sin(index * 0.65f + phase)) else 0.5f
-            val height = 4.dp.toPx() + size.height * (0.2f + level * 0.7f) * wave
-            drawLine(Color(0xFF7A9BFF), Offset(spacing * (index + 0.5f), (size.height-height)/2),
-                Offset(spacing * (index + 0.5f), (size.height+height)/2), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }

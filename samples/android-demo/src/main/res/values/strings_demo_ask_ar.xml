@@ -11,7 +11,6 @@
     <string name="demo_ask_ar_ask">Ask a question</string>
     <string name="demo_ask_ar_stop">Stop listening</string>
     <string name="demo_ask_ar_clear">Clear the answer</string>
-    <string name="demo_ask_ar_example">Ask an example question</string>
     <string name="demo_ask_ar_no_speech">Speech recognition isn’t available on this phone. Type your question below, or try an example.</string>
     <string name="demo_ask_ar_not_heard">Didn’t catch that. Tap the mic and speak a little closer, or type your question below.</string>
     <string name="demo_ask_ar_voice_unavailable">Voice isn’t working on this phone right now. Type your question below instead.</string>

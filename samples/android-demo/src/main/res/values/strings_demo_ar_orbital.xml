@@ -15,7 +15,7 @@
     <string name="flyer_result">Four butterflies in %1$.1f s. Best this visit: %2$d pts.</string>
     <string name="flyer_catch">Catch nearest</string>
     <string name="flyer_again">Fly again</string>
-    <string name="flyer_recall">Bring here</string>
+    <string name="flyer_recall">Bring them here</string>
     <string name="flyer_loading">The butterflies are on their way…</string>
     <string name="flyer_load_failed">The butterflies could not load. Try growing the garden again.</string>
     <string name="flyer_retry">Try again</string>

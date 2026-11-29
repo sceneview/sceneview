@@ -474,6 +474,8 @@ fun OrbitalARDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_orbital_title),
         onBack = onBack,
         arSessionFailed = arSessionFailed,
+        // Reset, photo and video sit behind the top-right menu: the bottom belongs to the thumb.
+        actionsMenu = true,
         topOverlay = {
             // One capsule, read at a glance: a silhouette per butterfly, lit once caught, and the score.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -517,40 +519,39 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                         }
                     }
                 } else {
+                    // A hint only while there is something to learn: gone after the first catch.
                     val hint = when {
                         !isTracking -> stringResource(R.string.flyer_tracking)
                         loadTimedOut -> stringResource(R.string.flyer_load_failed)
                         loadedFlyers.size < FLYER_COUNT -> stringResource(R.string.flyer_loading)
-                        else -> stringResource(R.string.flyer_instruction)
+                        caughtAt.isEmpty() -> stringResource(R.string.flyer_instruction)
+                        else -> null
                     }
-                    GlassPill {
-                        Text(hint, color = Color.White, style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+                    hint?.let {
+                        GlassPill {
+                            Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+                        }
                     }
+                    // One thumb button that says what it will do: catch the nearest butterfly on screen,
+                    // or, when none is in view, call them back in front of the phone.
                     val visible = projectedTargets.filter { it.value.onScreen && it.key !in caughtAt }
-                    GlassSurface(shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
-                        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            if (loadTimedOut) {
-                                FlyerAction(stringResource(R.string.flyer_retry), primary = true) {
-                                    loadedFlyers = emptySet()
-                                    modelGeneration++
-                                    loadTimedOut = false
-                                }
-                            } else {
-                                FlyerAction(stringResource(R.string.flyer_recall), enabled = isTracking) { recallRequested = true }
-                                FlyerAction(
-                                    stringResource(R.string.flyer_catch), primary = true,
-                                    enabled = isTracking && visible.isNotEmpty(),
-                                ) {
-                                    val target = visible.minByOrNull {
-                                        val dx = it.value.screenX - viewportSize.width / 2f
-                                        val dy = it.value.screenY - viewportSize.height / 2f
-                                        dx * dx + dy * dy
-                                    }
-                                    if (target != null) catch(target.key, Offset(target.value.screenX, target.value.screenY))
-                                }
+                    when {
+                        loadTimedOut -> FlyerAction(stringResource(R.string.flyer_retry)) {
+                            loadedFlyers = emptySet()
+                            modelGeneration++
+                            loadTimedOut = false
+                        }
+                        visible.isEmpty() -> FlyerAction(stringResource(R.string.flyer_recall), enabled = isTracking) {
+                            recallRequested = true
+                        }
+                        else -> FlyerAction(stringResource(R.string.flyer_catch), enabled = isTracking) {
+                            val target = visible.minByOrNull {
+                                val dx = it.value.screenX - viewportSize.width / 2f
+                                val dy = it.value.screenY - viewportSize.height / 2f
+                                dx * dx + dy * dy
                             }
+                            if (target != null) catch(target.key, Offset(target.value.screenX, target.value.screenY))
                         }
                     }
                 }
@@ -602,13 +603,13 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                     userAnchor?.let { anchor ->
                         AnchorNode(anchor = anchor) {
                             repeat(FLYER_COUNT) { index ->
-                                key(modelGeneration, index) {
+                                if (index !in caughtAt) key(modelGeneration, index) {
                                     val instance = rememberModelInstance(modelLoader, "procedural/cobalt-butterfly.glb")
                                     SideEffect { if (instance != null && index !in loadedFlyers) loadedFlyers = loadedFlyers + index }
                                     val point = flyerPoint(index, caughtAt[index] ?: seconds)
                                     instance?.let {
                                         ModelNode(
-                                            modelInstance = it, scaleToUnits = if (index in caughtAt) 0.13f else 0.20f,
+                                            modelInstance = it, scaleToUnits = 0.20f,
                                             position = Position(point.x, point.y, point.z),
                                             rotation = Rotation(z = sin(seconds * 1.2f + index) * 8f), autoAnimate = true,
                                         )
@@ -655,15 +656,16 @@ private fun FlyerGlyph(caught: Boolean) {
 
 /** A dock action: cobalt for the one that plays, glass for the helper beside it. */
 @Composable
-private fun FlyerAction(label: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun FlyerAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Surface(
         onClick = onClick, enabled = enabled,
-        color = if (primary) FlyerCobalt.copy(alpha = if (enabled) 1f else 0.45f) else Color.Transparent,
+        color = FlyerCobalt.copy(alpha = if (enabled) 1f else 0.45f),
         contentColor = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
         shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+        shadowElevation = 6.dp,
     ) {
-        Text(label, Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        Text(label, Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
     }
 }
 
