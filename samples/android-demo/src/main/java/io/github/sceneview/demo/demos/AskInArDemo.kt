@@ -1709,6 +1709,16 @@ private fun AskConversation(
                     CaptionChip(text = hint, live = false, muted = true)
                 }
         }
+        // Thinking says so in words, under the question, until the pen starts.
+        if (phase == AskPhase.Thinking) {
+            Text(
+                text = stringResource(R.string.demo_ask_ar_thinking),
+                style = MaterialTheme.typography.labelLarge,
+                color = ArOverlay.onScrim,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (!answerInRoom && reply.isNotEmpty() && (phase == AskPhase.Writing || phase == AskPhase.Done)) {
             ChatBubble(text = reply, mine = false, typing = !replyDone)
         }

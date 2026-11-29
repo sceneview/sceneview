@@ -162,23 +162,15 @@ internal val NEWS_IN_PLACE: Map<String, InPlace> = mapOf(
 private fun PlaceThumbnail(art: InPlace, title: String, measure: Boolean) {
     Box(Modifier.fillMaxSize()) {
         Image(painterResource(art.place), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        // A soft contact shadow, so the product stands on the floor rather than floating on the photo.
-        Canvas(Modifier.fillMaxSize()) {
-            drawOval(
-                Brush.radialGradient(
-                    listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
-                    center = Offset(size.width / 2f, size.height * 0.80f), radius = size.width * 0.32f,
-                ),
-                topLeft = Offset(size.width * 0.18f, size.height * 0.72f),
-                size = androidx.compose.ui.geometry.Size(size.width * 0.64f, size.height * 0.16f),
+        // Ask in AR measures the empty floor: the gap is the subject, so no second sofa under it.
+        if (measure) {
+            MeasuredGap()
+        } else {
+            Image(
+                painter = painterResource(art.product), contentDescription = title, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(start = 36.dp, end = 36.dp, top = 24.dp, bottom = 34.dp),
             )
         }
-        Image(
-            painter = painterResource(art.product), contentDescription = title, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-                .padding(start = 36.dp, end = 36.dp, top = if (measure) 70.dp else 24.dp, bottom = 34.dp),
-        )
-        if (measure) MeasuredGap()
     }
 }
 

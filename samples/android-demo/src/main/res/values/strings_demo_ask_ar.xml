@@ -16,4 +16,5 @@
     <string name="demo_ask_ar_type_hint">Type your question</string>
     <string name="demo_ask_ar_send">Ask this question</string>
     <string name="demo_ask_ar_mic_denied">Allow the microphone to ask out loud, or type your question below.</string>
+    <string name="demo_ask_ar_thinking">Looking at the room…</string>
 </resources>
