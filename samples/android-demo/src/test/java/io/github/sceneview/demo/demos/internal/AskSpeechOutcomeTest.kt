@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos.internal
 
 import android.speech.SpeechRecognizer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -11,6 +12,21 @@ import org.junit.Test
  * "Didn't catch that".
  */
 class AskSpeechOutcomeTest {
+
+    @Test
+    fun `logged speech outcomes omit final and partial questions`() {
+        val sentinel = "Private sentinel question 7c41"
+        val outcomes = listOf(
+            AskSpeechOutcome.ofResults(sentinel, lastPartial = ""),
+            AskSpeechOutcome.ofResults(null, lastPartial = sentinel),
+            AskSpeechOutcome.ofError(SpeechRecognizer.ERROR_NO_MATCH, sentinel, offline = true),
+        )
+        for (outcome in outcomes) {
+            val logged = "$outcome"
+            assertFalse("Speech outcome exposed the question", logged.contains(sentinel))
+            assertEquals("Heard(questionLength=${sentinel.length})", logged)
+        }
+    }
 
     @Test
     fun `a final result is the question`() {

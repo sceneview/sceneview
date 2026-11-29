@@ -12,9 +12,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface AnswerChunk {
-    data class Text(val delta: String) : AnswerChunk
-    data class Done(val doodle: Doodle, val emphasis: String) : AnswerChunk
-    data class Failed(val reason: String) : AnswerChunk
+    data class Text(val delta: String) : AnswerChunk {
+        override fun toString(): String = "Text(deltaLength=${delta.length})"
+    }
+
+    data class Done(val doodle: Doodle, val emphasis: String) : AnswerChunk {
+        override fun toString(): String = "Done(doodle=$doodle, emphasisLength=${emphasis.length})"
+    }
+
+    data class Failed(val reason: String) : AnswerChunk {
+        override fun toString(): String = "Failed"
+    }
 }
 
 internal fun interface StreamingAnswerProvider {

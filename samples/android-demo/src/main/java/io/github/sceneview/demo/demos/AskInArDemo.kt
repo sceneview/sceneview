@@ -470,7 +470,7 @@ private fun AskInArScene(
             // Drawn in the room at the size of the room: anchored where the plan says, no fitting.
             Log.i(
                 LOG_TAG,
-                "plan: \"${reply.text}\" origin=${AskRoomReader.fmt(plan.origin)} yaw=${AskRoomReader.fmt(plan.yaw)} " +
+                "plan: textLength=${reply.text.length} origin=${AskRoomReader.fmt(plan.origin)} yaw=${AskRoomReader.fmt(plan.yaw)} " +
                     "sheets=${plan.sheets.map { it.facing }} ${AskRoomReader.fmt(plan.totalSeconds)} s",
             )
             state.plan = plan
@@ -549,8 +549,7 @@ private fun AskInArScene(
             state.elapsed = 0f
             state.phase = AskPhase.Writing
             var firstTextLogged = false
-            var finalInk = state.handwriting
-            val failure = playAskStream(
+            val failed = playAskStream(
                 provider = provider,
                 question = question,
                 context = answerContext,
@@ -559,16 +558,18 @@ private fun AskInArScene(
                     state.handwriting = ink
                     state.reply = ink.lines.joinToString(" ") { it.joinToString(" ") }
                     state.elapsed = elapsed
-                    finalInk = ink
                     if (!firstTextLogged && ink.lines.any { it.isNotEmpty() }) {
                         firstTextLogged = true
                         Log.i(LOG_TAG, "live: first text after ${SystemClock.elapsedRealtime() - liveStarted} ms")
                     }
                 },
+            ) != null
+            if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
+            // The failure reason can come from the server and may contain conversation text.
+            Log.i(
+                LOG_TAG,
+                "live: done textLength=${state.reply.length} failure=${if (failed) "stream_failed" else "null"}",
             )
-            if (failure != null) state.notice = R.string.demo_ask_ar_live_unavailable
-            val finalText = finalInk?.lines?.flatten()?.joinToString(" ").orEmpty().replace("\"", "\\\"")
-            Log.i(LOG_TAG, "live: done \"$finalText\" failure=${failure ?: "null"}")
             state.phase = AskPhase.Done
             return
         }
