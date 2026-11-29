@@ -143,12 +143,15 @@ enum class RigSubject(
     Armchair(
         label = "Armchair",
         assetPath = "models/rivet_aiden_armchair.glb",
-        groundX = 0.66f,
-        groundZ = 0.12f,
+        groundX = 0.68f,
+        groundZ = 0.34f,
         extent = 0.93f * SET_SCALE,
-        // At the sofa's corner and turned in towards it, the way an armchair stands in a seating
-        // group — and inside the Hero frame, which cuts anything further right.
-        yawDegrees = -34f,
+        // Forward of the sofa's right end and turned in towards its seat, the way an armchair
+        // stands in a seating group: 34 cm of floor (real scale) between the two at the closest,
+        // a gap a person walks through. At (0.66, 0.12) turned −34° it stood 5 cm from the sofa
+        // and read as touching it from the Hero angle (2026-11-29 review). Its right side stays
+        // inside the Hero frame, which cuts anything further right.
+        yawDegrees = -50f,
         // 0.77 m tall for 0.93 m wide.
         heightRatio = 0.83f,
     ),

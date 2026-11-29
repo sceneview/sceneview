@@ -313,6 +313,15 @@
       "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_green_chair_01.glb",
+      "scope": "android",
+      "sha256": "89a4672af06a385bb8c719a3ce0f148e963b911d7355593f2941b673c388c2c9",
+      "size": 1983952,
+      "source": "https://polyhaven.com/a/GreenChair_01",
+      "license": "CC0-1.0",
+      "author": "Kirill Sannikov"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/polyhaven_metal_stool_02.glb",
       "scope": "android",
       "sha256": "dc5c2d56789aab6ff03a04f50fc858ef61db9295c89a03c39fb8aef3cc648f80",

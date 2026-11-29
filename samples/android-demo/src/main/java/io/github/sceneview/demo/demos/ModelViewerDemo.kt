@@ -273,7 +273,7 @@ fun ModelViewerDemo(onBack: () -> Unit) {
  * pack files now also ship in the APK, so they open at once, offline, at their real size. Every
  * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
  */
-private val BUNDLED_VIEWER_MODELS = listOf(
+internal val BUNDLED_VIEWER_MODELS = listOf(
     // 2026-11-29 asset bar: furniture only, the job the viewer does for a furniture retailer, and
     // no third-party mark on the demo's own screens (#5247). The Flight Helmet stand-in (a
     // helmet, a Khronos sample), the Peugeot 2008 (badges), the SMEG toaster and the KitchenAid
@@ -281,8 +281,13 @@ private val BUNDLED_VIEWER_MODELS = listOf(
     // AT-1 (lettering), the Vespa (3.5 k triangles) and the Wishbone chair (a dining chair with no
     // dining room) left the list. Those files stay bundled for the AR picker and the HD pack,
     // and the HD catalogue shelves still open them on request.
-    bundledFurniture("models/polyhaven_mid_century_lounge_chair.glb", "Lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
+    //
+    // The first entry opens the viewer. It is the leather armchair, not the lounge chair: the
+    // lounge chair is the Camera paths subject, and the same chair heading three demos read as
+    // "always the same model" (2026-11-29 review). Lighting relights the velvet armchair.
     bundledFurniture("models/polyhaven_modern_arm_chair_01.glb", "Leather armchair", R.string.demo_model_desc_polyhaven_modern_arm_chair),
+    bundledFurniture("models/polyhaven_green_chair_01.glb", "Velvet armchair", R.string.demo_model_desc_polyhaven_green_chair),
+    bundledFurniture("models/polyhaven_mid_century_lounge_chair.glb", "Lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
     bundledProduct("rivet-sloane-sofa", "Mid-century sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
     bundledProduct("rivet-aiden-armchair", "Club armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
     bundledProduct("rivet-arc-floor-lamp", "Arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
@@ -936,7 +941,7 @@ private fun SingleModelSection(
         if (surpriseStage == SurpriseStage.Decoding) surpriseStage = null
     }
     val streamedModelInstance = streamedModel?.instance
-    // The selected bundled model (the lounge chair at launch). Loaded
+    // The selected bundled model (the leather armchair at launch). Loaded
     // eagerly so the first frame after launch shows the hero shot.
     // A Museum & Space entry has no bundled stand-in: nothing to load until its HD file is in.
     // Called unconditionally, for the reason above (#1464): a null path is a value, not a
@@ -1353,7 +1358,7 @@ private fun SingleModelSection(
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
-    // own default (the lounge chair) to the Showcase home. One level at a time: revert to
+    // own default (the leather armchair) to the Showcase home. One level at a time: revert to
     // the default model first, exit only from there. Scoped to the bundled-model swap only —
     // an opened external file still on stage (`openedFile`, the "Open with SceneView" handoff) is
     // a different, narrower flow this issue does not report on.

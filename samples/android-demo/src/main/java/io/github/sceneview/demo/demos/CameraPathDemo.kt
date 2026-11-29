@@ -124,7 +124,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
-    val instance = rememberModelInstance(modelLoader, SUBJECT_ASSET)
+    val instance = rememberModelInstance(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
     val renderInvalidator = rememberRenderInvalidator()
 
     val sky = themedStageSky()
@@ -442,7 +442,7 @@ internal val HERO_BEATS = listOf(
  * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
  * asset bar).
  */
-private const val SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
+internal const val CAMERA_PATH_SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47

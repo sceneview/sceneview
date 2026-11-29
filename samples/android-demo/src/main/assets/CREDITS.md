@@ -15,7 +15,7 @@ Re-run that script after adding, removing or re-compressing a bundled asset;
 `ci.yml` → `build` (step "Check asset credits") fails if this file and the
 assets disagree.
 
-Assets bundled: **77**.
+Assets bundled: **78**.
 
 > **Optimization note (#934, #2305).** The bundled GLBs and HDRs are compressed
 > for a lean APK while preserving on-device visual quality:
@@ -53,6 +53,7 @@ Assets bundled: **77**.
 - `models/phoenix_bird.glb` — **[Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042)** by NORBERTO-3D — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.6 MB)
 - `models/polyhaven_antique_ceramic_vase.glb` — **[Antique ceramic vase](https://polyhaven.com/a/antique_ceramic_vase_01)** by James Ray Cock — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.2 MB)
 - `models/polyhaven_fancy_picture_frame.glb` — **[Fancy picture frame](https://polyhaven.com/a/fancy_picture_frame_01)** by Rob Tuytel (scan and painting), Rico Cilliers (modelling) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (740 KB)
+- `models/polyhaven_green_chair_01.glb` — **[Green velvet armchair](https://polyhaven.com/a/GreenChair_01)** by Kirill Sannikov — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.0 MB)
 - `models/polyhaven_metal_stool_02.glb` — **[Industrial metal stool](https://polyhaven.com/a/metal_stool_02)** by Ulan Cabanilla — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.5 MB)
 - `models/polyhaven_mid_century_lounge_chair.glb` — **[Mid-century lounge chair](https://polyhaven.com/a/mid_century_lounge_chair)** by Kuutti Siitonen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (3.1 MB)
 - `models/polyhaven_modern_arm_chair_01.glb` — **[Modern leather armchair](https://polyhaven.com/a/modern_arm_chair_01)** by Vibrant Nordic — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (4.0 MB)

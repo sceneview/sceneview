@@ -44,6 +44,15 @@ class ContactShadowStagingTest {
     }
 
     @Test
+    fun `the stool and the clock are drawn at their real size`() {
+        // Poly Haven's measurements of the scans: a 47.3 × 44.8 × 45.8 cm stool, a 32 cm clock.
+        // 2026-11-29 review: the stool was drawn at 80 % and the clock at nearly twice its size.
+        assertEquals(0.473f, STOOL_SIZE_METERS, 0.005f)
+        assertEquals(0.458f, STOOL_HEIGHT_METERS, 0.005f)
+        assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
+    }
+
+    @Test
     fun `the clock stays round`() {
         assertEquals(1f, FRAME_WIDTH_METERS / FRAME_HEIGHT_METERS, 0.001f)
     }
@@ -51,8 +60,8 @@ class ContactShadowStagingTest {
     @Test
     fun `the grounded stool's pool stays clear of its shadowless twin`() {
         // The pool quad, centred under the grounded stool, never reaches the twin's footprint
-        // (0.37 m across at STOOL_HEIGHT_METERS) — the comparison needs the twin's floor bare.
-        val twinNearEdge = 2f * STOOL_HALF_SPACING - 0.185f
+        // (STOOL_FOOTPRINT_METERS across) — the comparison needs the twin's floor bare.
+        val twinNearEdge = 2f * STOOL_HALF_SPACING - STOOL_FOOTPRINT_METERS / 2f
         assertTrue(SHADOW_QUAD_METERS / 2f < twinNearEdge)
     }
 }

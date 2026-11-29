@@ -428,7 +428,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 groundedStool?.let {
                     ModelNode(
                         modelInstance = it,
-                        scaleToUnits = STOOL_HEIGHT_METERS,
+                        scaleToUnits = STOOL_SIZE_METERS,
                         // Origin on the base, so `y` is the gap between the stool and the floor.
                         centerOrigin = Position(y = -1f),
                         position = Position(x = -STOOL_HALF_SPACING, y = hopHeight, z = STOOLS_Z),
@@ -444,7 +444,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 floatingStool?.let {
                     ModelNode(
                         modelInstance = it,
-                        scaleToUnits = STOOL_HEIGHT_METERS,
+                        scaleToUnits = STOOL_SIZE_METERS,
                         centerOrigin = Position(y = -1f),
                         // floatHoverY is the hover height of the subject's CENTRE.
                         position = Position(
@@ -696,14 +696,25 @@ internal const val CONTACT_STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
 /**
- * Size each stool is drawn at, metres — its longest extent, so its `scaleToUnits`: a low stool,
- * 0.37 m tall. It is the 0.38 m the hop and hover of [DemoMath] were tuned for: the floating
- * stool's base clears the landed stool's seat exactly.
+ * The stool at its real size (Poly Haven's measurements of the scan): 47.3 cm on its longest
+ * side, which is its `scaleToUnits`, and 45.8 cm tall — a low workshop stool. It used to be
+ * drawn at 38 cm, 80 % of its size, next to a 60 cm clock: the room had no scale a viewer could
+ * trust (2026-11-29 review). The hop and hover of [DemoMath] are tuned for this height: the
+ * floating stool's base clears the landed stool's seat.
  */
-internal const val STOOL_HEIGHT_METERS = 0.38f
+internal const val STOOL_SIZE_METERS = 0.473f
 
-/** Half the centre-to-centre spacing of the comparison pair, metres. */
-internal const val STOOL_HALF_SPACING = 0.38f
+/** The stool's real height, metres: its seat top when it stands on the floor. */
+internal const val STOOL_HEIGHT_METERS = 0.458f
+
+/** The stool's real footprint across, metres (its widest side seen from above). */
+internal const val STOOL_FOOTPRINT_METERS = 0.473f
+
+/**
+ * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
+ * two real-size stools, so each reads as its own object.
+ */
+internal const val STOOL_HALF_SPACING = 0.41f
 
 /** Z position of the comparison pair — pulled toward the camera, in front of the room. */
 internal const val STOOLS_Z = 0.35f
@@ -721,16 +732,20 @@ internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
 internal const val WALL_Z = -2f
 
 /**
- * The clock: its outer diameter, both ways (the scan is a 32 cm round clock, drawn at the 60 cm
- * of a living-room statement clock), and the height of its centre above the floor, metres.
+ * The clock: its outer diameter, both ways — the scan's real 32 cm (it used to be blown up to
+ * 60 cm, twice its size, 2026-11-29 review) — and the height of its centre above the floor,
+ * metres.
  */
-internal const val FRAME_WIDTH_METERS = 0.6f
+internal const val FRAME_WIDTH_METERS = 0.32f
 internal const val FRAME_HEIGHT_METERS = FRAME_WIDTH_METERS
 internal const val FRAME_CENTER_Y_METERS = 1.3f
 
-/** The quad the clock's pool is drawn on, flat against the wall and centred on it, metres. */
-internal const val FRAME_SHADOW_WIDTH_METERS = 1.2f
-internal const val FRAME_SHADOW_HEIGHT_METERS = 1.25f
+/**
+ * The quad the clock's pool is drawn on, flat against the wall and centred on it, metres: twice
+ * the clock's diameter, the ratio the pool presets were tuned at.
+ */
+internal const val FRAME_SHADOW_WIDTH_METERS = 0.64f
+internal const val FRAME_SHADOW_HEIGHT_METERS = 0.67f
 
 /**
  * Width of the back wall and side of the square floor, metres. Wide enough that neither ends
@@ -750,13 +765,13 @@ private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
 
 /**
  * Side of the grounded stool's square shadow quad, metres. About twice the stool's footprint
- * (0.37 m across at [STOOL_HEIGHT_METERS]) — the Floor gradient fades out well before the quad
+ * ([STOOL_FOOTPRINT_METERS]) — the Floor gradient fades out well before the quad
  * edge, so the dark core hugs the base — while keeping the pool clear of the shadowless twin at
  * [STOOL_HALF_SPACING], including at the peak of the hop, where it has slid furthest out from
  * under its own stool. Only the grounded stool has a quad; the comparison depends on the twin's
  * floor staying bare.
  */
-internal const val SHADOW_QUAD_METERS = 0.75f
+internal const val SHADOW_QUAD_METERS = 0.9f
 
 /** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**

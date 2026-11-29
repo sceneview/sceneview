@@ -39,17 +39,19 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: a mid-century lounge chair (Poly Haven, CC0) — tufted brown leather in a moulded
-     * plywood shell on a polished aluminium base, three materials that answer a light change
-     * three different ways, the product a furniture retailer relights for every room. It replaced
-     * the Wishbone chair, a dining chair with no dining room around it (2026-11-29 asset bar),
-     * and before it the motorcycle helmet the other demos also showed. A black-leather armchair
-     * was tried first and dropped: its leather read as one black mass under the darker rigs.
+     * The hero: a green velvet armchair on a carved dark-wood frame (Poly Haven "Green Chair 01",
+     * CC0) — a soft, sheen-catching fabric next to a hard varnished wood, two materials that
+     * answer a light change two different ways, the piece a furniture retailer relights for every
+     * room. It replaced the mid-century lounge chair, which already carries Camera paths: the same
+     * chair heading three demos read as "always the same model" (2026-11-29 review). Before it:
+     * the Wishbone chair (a dining chair with no dining room), and the motorcycle helmet. A
+     * black-leather armchair was tried and dropped: its leather read as one black mass under the
+     * darker rigs.
      *
      * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
      * stands on the slab whichever of its sides is the longest.
      */
-    const val HERO_MODEL: String = "models/polyhaven_mid_century_lounge_chair.glb"
+    const val HERO_MODEL: String = "models/polyhaven_green_chair_01.glb"
 
     /**
      * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair

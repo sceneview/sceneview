@@ -31,4 +31,12 @@ class DemoModelVarietyTest {
         assertTrue(QUICK_PLACE_ASSET != LightingStage.HERO_MODEL)
         assertTrue("the camera stage's three subjects are three models", stage.toSet().size == stage.size)
     }
+
+    @Test
+    fun `camera paths, lighting and the model viewer each open on their own chair`() {
+        // 2026-11-29 review: the mid-century lounge chair headed all three, which read as "the
+        // same model every time". Each now opens on a different piece.
+        val heroes = listOf(CAMERA_PATH_SUBJECT_ASSET, LightingStage.HERO_MODEL, BUNDLED_VIEWER_MODELS.first().assetPath)
+        assertTrue(heroes.toString(), heroes.toSet().size == heroes.size)
+    }
 }

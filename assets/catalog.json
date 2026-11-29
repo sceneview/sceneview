@@ -4643,6 +4643,31 @@
         "android-demo"
       ],
       "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_green_chair_01",
+      "name": "Green velvet armchair",
+      "_comment": "Android demo, Lighting (the hero) and Model Viewer: Poly Haven \"Green Chair 01\" at 2k, packed from its glTF into one GLB (geometry and JPEG textures untouched, 1.9 MB). Green velvet over carved dark wood: two materials that answer a light change two different ways.",
+      "source": "polyhaven",
+      "sourceId": "GreenChair_01",
+      "sourceUrl": "https://polyhaven.com/a/GreenChair_01",
+      "author": "Kirill Sannikov",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_green_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "velvet",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
     }
   ],
   "environments": [

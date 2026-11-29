@@ -43,6 +43,7 @@ object ModelThumbnails {
         // not yet through tools/demo-previews.
         "polyhaven_mid_century_lounge_chair" to R.drawable.model_thumb_polyhaven_mid_century_lounge_chair,
         "polyhaven_modern_arm_chair_01" to R.drawable.model_thumb_polyhaven_modern_arm_chair_01,
+        "polyhaven_green_chair_01" to R.drawable.model_thumb_polyhaven_green_chair_01,
         "polyhaven_metal_stool_02" to R.drawable.model_thumb_polyhaven_metal_stool_02,
         "polyhaven_wall_clock" to R.drawable.model_thumb_polyhaven_wall_clock,
         // HD pack scans with no bundled stand-in: keyed by the entry's `thumbnailStem`, rendered

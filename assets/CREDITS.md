@@ -12,7 +12,7 @@ Source of truth: [`assets/catalog.json`](catalog.json). This file is generated
 by [`.claude/scripts/generate-credits.py`](../.claude/scripts/generate-credits.py).
 Re-run the script after any catalog edit to keep both files in sync.
 
-Total models: **148** (plus 6 pending metadata, 9 pending license review).
+Total models: **149** (plus 6 pending metadata, 9 pending license review).
 
 ---
 
@@ -144,6 +144,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[Chess set](https://polyhaven.com/a/chess_set)** by Riley Queen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Chinese Garden](https://polyhaven.com/a/chinese_garden)** by Sergej Majboroda — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Fancy picture frame](https://polyhaven.com/a/fancy_picture_frame_01)** by Rob Tuytel (scan and painting), Rico Cilliers (modelling) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Green velvet armchair](https://polyhaven.com/a/GreenChair_01)** by Kirill Sannikov — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Industrial metal stool](https://polyhaven.com/a/metal_stool_02)** by Ulan Cabanilla — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Mid-century lounge chair](https://polyhaven.com/a/mid_century_lounge_chair)** by Kuutti Siitonen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Modern leather armchair](https://polyhaven.com/a/modern_arm_chair_01)** by Vibrant Nordic — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)

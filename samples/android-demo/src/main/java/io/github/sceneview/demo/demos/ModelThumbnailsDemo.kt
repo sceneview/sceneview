@@ -81,6 +81,7 @@ private const val TAG = "ModelThumbnailsDemo"
 private val THUMBNAIL_MODELS = listOf(
     "models/polyhaven_mid_century_lounge_chair.glb" to "Lounge chair",
     "models/polyhaven_modern_arm_chair_01.glb" to "Leather armchair",
+    "models/polyhaven_green_chair_01.glb" to "Velvet armchair",
     "models/rivet_sloane_sofa.glb" to "Mid-century sofa",
     "models/rivet_aiden_armchair.glb" to "Club armchair",
     "models/rivet_arc_floor_lamp.glb" to "Arc floor lamp",
