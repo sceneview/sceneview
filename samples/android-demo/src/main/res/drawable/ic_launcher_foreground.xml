@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same separated faces as branding/logo.svg; DESIGN.md M3 colour roles. -->
+<!-- Direction A Tactile Instruments — SceneView Architectural Spatial S Fold (66% safe zone). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="@color/sceneview_identity_on_primary_container"
-        android:pathData="M54 23.6L78.942 38L54 52.4L29.058 38Z" />
-    <path android:fillColor="@color/sceneview_identity_primary_container"
-        android:pathData="M27.673 40.4L52.614 54.8L52.614 83.6L27.673 69.2Z" />
-    <path android:fillColor="@color/sceneview_identity_primary"
-        android:pathData="M55.386 54.8L80.327 40.4L80.327 69.2L55.386 83.6Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Center diagonal spatial fold -->
+    <path
+        android:fillColor="#60A5FA"
+        android:pathData="M334,432 L690,548 L690,624 L334,508 Z" />
+    <!-- Upper architectural plane -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M674,282 L386,282 C338,282 308,312 308,358 L308,424 C308,468 338,498 386,498 L512,498 L512,406 L414,406 C402,406 396,398 396,388 C396,378 402,370 414,370 L674,370 C698,370 716,352 716,326 C716,300 698,282 674,282 Z" />
+    <!-- Lower architectural plane -->
+    <path
+        android:fillColor="#E2EFFF"
+        android:pathData="M512,526 L638,526 C686,526 716,556 716,600 L716,666 C716,712 686,742 638,742 L350,742 C326,742 308,724 308,698 C308,672 326,654 350,654 L610,654 C622,654 628,646 628,636 C628,626 622,618 610,618 L512,618 Z" />
 </vector>
