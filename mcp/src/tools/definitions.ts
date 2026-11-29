@@ -734,31 +734,107 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "generate_3d_model",
     description:
-      'Generates a brand-new 3D model (GLB) from a text prompt OR a source image, with TRELLIS.2 on Runware or with Tripo AI — use this when `search_models` finds no suitable existing asset and the user needs a custom one ("a low-poly cactus in a striped pot"). Returns a direct GLB download URL (expires ~5 minutes — download it immediately and self-host it) plus license/attribution metadata, ready for `rememberModelInstance(modelLoader, ...)` and AR placement. Providers (BYOK — billed to the USER\'S own account, nothing is charged by SceneView): "trellis" = Microsoft TRELLIS.2 on Runware, needs `RUNWARE_API_KEY` (my.runware.ai/keys), roughly $0.01-0.03 per model as of November 2026, ~40-90 s, text→3D renders a FLUX concept image first; "tripo" = Tripo AI, needs `TRIPO_API_KEY` (platform.tripo3d.ai/api-keys), roughly $0.10-0.25 per fast and ~$0.41 per hd generation as of July 2026. Without `provider`, Tripo is used when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set. Quality tiers: "fast" (default — Tripo P1 low-poly, or TRELLIS.2 at 1024³) or "hd" (Tripo H3.1 quad topology, or TRELLIS.2 at 1536³ — slower, pricier). If no key is set, the tool returns setup instructions for both providers.',
+      'Generates a brand-new 3D model (GLB) at real-world scale — use this when `search_models` finds no suitable existing asset. Three modes, all free on SceneView\'s side (there is no paid tier and no SceneView-hosted generation API): (1) provider "parametric" — deterministic primitives (box, cylinder, cone, sphere, torus) from a structured `parts` list, built locally with NO API key and no network; pick it for furniture blockouts, props and placeholders whose dimensions are known ("a 1.2 × 0.75 × 0.6 m desk"). Passing `parts` without `provider` selects it. (2) "trellis" — Microsoft TRELLIS.2 on Runware, BYOK `RUNWARE_API_KEY` (my.runware.ai/keys), roughly $0.01-0.03 per model as of November 2026, ~40-90 s, text→3D renders a FLUX concept image first. (3) "tripo" — Tripo AI, BYOK `TRIPO_API_KEY` (platform.tripo3d.ai/api-keys), roughly $0.10-0.25 per fast and ~$0.41 per hd generation as of July 2026. Provider generations are billed to the USER\'S own account. Without `provider` or `parts`, Tripo is used when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set; with no key the tool returns setup instructions. Output is in metres (glTF\'s unit): the result reports the model\'s size, and `targetSize` (e.g. { heightMeters: 0.75 }) rescales it uniformly so that dimension matches. `save_to_path` writes the GLB to an absolute local `.glb` path (local package only; the parent directory must exist; an existing file is never replaced unless `overwrite: true`). Without `save_to_path`, provider mode returns a temporary GLB download URL (expires ~5 minutes) and parametric mode returns the GLB base64 in `structuredContent.glbBase64`. Load the result with `rememberModelInstance(modelLoader, ...)`.',
     inputSchema: {
       type: "object",
       properties: {
+        provider: {
+          type: "string",
+          enum: ["parametric", "trellis", "tripo"],
+          description:
+            '"parametric": deterministic primitives from `parts`, no key, no network. "trellis": Microsoft TRELLIS.2 on Runware (`RUNWARE_API_KEY`, a few US cents per model, image-faithful PBR mesh). "tripo": Tripo AI (`TRIPO_API_KEY`). Omit to use "parametric" when `parts` is given, otherwise whichever key is configured (Tripo first).',
+        },
         prompt: {
           type: "string",
           description:
-            'Text description of the model to generate (text→3D), e.g. "a low-poly cactus in a striped pot". Max 1024 characters. Provide exactly one of `prompt` or `imageUrl`.',
+            'Provider modes: text description of the model to generate (text→3D), e.g. "a low-poly cactus in a striped pot". Max 1024 characters. Provide exactly one of `prompt` or `imageUrl`.',
         },
         imageUrl: {
           type: "string",
           description:
-            "Public HTTPS URL of a source image to convert to 3D (image→3D). JPEG or PNG, max 20 MB. Provide exactly one of `prompt` or `imageUrl`.",
+            "Provider modes: public HTTPS URL of a source image to convert to 3D (image→3D). JPEG or PNG, max 20 MB. Provide exactly one of `prompt` or `imageUrl`.",
         },
         quality: {
           type: "string",
           enum: ["fast", "hd"],
           description:
-            '"fast" (default): Tripo P1 low-poly (~25-30 s) or TRELLIS.2 1024³ — cheap, AR-ready. "hd": Tripo H3.1 quad topology (up to ~100 s) or TRELLIS.2 1536³ — more detail, higher cost.',
+            'Provider modes. "fast" (default): Tripo P1 low-poly (~25-30 s) or TRELLIS.2 1024³ — cheap, AR-ready. "hd": Tripo H3.1 quad topology (up to ~100 s) or TRELLIS.2 1536³ — more detail, higher cost.',
         },
-        provider: {
-          type: "string",
-          enum: ["trellis", "tripo"],
+        parts: {
+          type: "array",
+          maxItems: 64,
           description:
-            '"trellis": Microsoft TRELLIS.2 on Runware (`RUNWARE_API_KEY`, a few US cents per model, image-faithful PBR mesh). "tripo": Tripo AI (`TRIPO_API_KEY`). Omit to pick whichever key is configured (Tripo first).',
+            "Parametric mode: the primitives the model is assembled from (union by composition, one node per part; no boolean subtraction). Sizes and positions are in `units`; y is up; `position` is the centre of the part.",
+          items: {
+            type: "object",
+            properties: {
+              shape: { type: "string", enum: ["box", "cylinder", "cone", "sphere", "torus"] },
+              name: { type: "string" },
+              size: {
+                type: "array",
+                items: { type: "number" },
+                minItems: 3,
+                maxItems: 3,
+                description: "box: [width (x), height (y), depth (z)].",
+              },
+              radius: {
+                type: "number",
+                description:
+                  "cylinder / cone / sphere: radius. torus: ring radius (centre of the tube).",
+              },
+              radiusTop: {
+                type: "number",
+                description: "cylinder: top radius (defaults to `radius`; 0 = cone).",
+              },
+              height: { type: "number", description: "cylinder / cone: height along y." },
+              tube: { type: "number", description: "torus: tube radius." },
+              position: {
+                type: "array",
+                items: { type: "number" },
+                minItems: 3,
+                maxItems: 3,
+                description: "[x, y, z] centre of the part.",
+              },
+              rotation: {
+                type: "array",
+                items: { type: "number" },
+                minItems: 3,
+                maxItems: 3,
+                description: "Euler degrees [x, y, z], applied X then Y then Z.",
+              },
+              color: { type: "string", description: '"#rrggbb" base colour.' },
+              metallic: { type: "number", minimum: 0, maximum: 1 },
+              roughness: { type: "number", minimum: 0, maximum: 1 },
+            },
+            required: ["shape"],
+          },
+        },
+        units: {
+          type: "string",
+          enum: ["m", "cm", "mm", "in", "ft"],
+          description:
+            'Parametric mode: unit of every size and position in `parts` (default "m"). The GLB is always written in metres.',
+        },
+        targetSize: {
+          type: "object",
+          description:
+            "Optional real-world size: set exactly one key and the model is scaled uniformly so that dimension matches, in metres. Example: { heightMeters: 0.75 }.",
+          properties: {
+            heightMeters: { type: "number" },
+            widthMeters: { type: "number" },
+            depthMeters: { type: "number" },
+            maxDimensionMeters: { type: "number" },
+          },
+        },
+        save_to_path: {
+          type: "string",
+          description:
+            "Optional absolute path of a `.glb` file to write the model to (local package only). The parent directory must already exist. Validated before any generation runs.",
+        },
+        overwrite: {
+          type: "boolean",
+          description:
+            "Allow `save_to_path` to replace an existing regular file. Default false: an existing file is never touched.",
         },
       },
       required: [],
@@ -766,7 +842,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     annotations: {
       readOnlyHint: false,
       openWorldHint: true,
-      destructiveHint: false,
+      // `save_to_path` + `overwrite: true` can replace a local file.
+      destructiveHint: true,
       title: "Generate a 3D model",
     },
   },

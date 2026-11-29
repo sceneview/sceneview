@@ -258,7 +258,11 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     // The dispatcher returns the narrower SceneView `ToolResult` shape, which
     // structurally matches the MCP SDK's `CallToolResult` but TS can't prove
     // it (the SDK's zod-derived type has additional optional members).
-    const result = await dispatchTool(toolName, args);
+    // `surface` lets a tool refuse what only makes sense on the user's own
+    // machine (`generate_3d_model`'s `save_to_path` writes to local disk).
+    const result = await dispatchTool(toolName, args, {
+      extras: { surface: remote ? "remote" : "stdio" },
+    });
     return negotiateResult(result as unknown as SdkCallToolResult);
   });
 

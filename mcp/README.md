@@ -210,8 +210,8 @@ Any client that accepts a Streamable HTTP MCP URL can use it. In claude.ai, that
 **Authless and read-only.** There is no sign-in, no API key and no account: every tool is a pure
 function of the SDK's own documentation, samples and API surface, so there is nothing to
 authenticate and nothing of yours stored. All tools are annotated `readOnlyHint` except
-`generate_3d_model`, which calls an external generation service and is therefore marked
-open-world rather than read-only.
+`generate_3d_model`, which can call an external generation service and write a GLB to a local
+path you name (`save_to_path`), and is therefore marked open-world and not read-only.
 
 **Prefer it local?** `npx -y sceneview-mcp` runs the exact same server over stdio. The local
 route is the one that reads your project from disk (`analyze_project`) and the one that accepts
@@ -318,7 +318,7 @@ Six tools carry most of what assistants actually do with SceneView. If you read 
 | Tool | What it does |
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
-| `generate_3d_model` | Generates a brand-new GLB from a text prompt or image via TRELLIS.2 on Runware or Tripo AI (BYOK — set `RUNWARE_API_KEY` or `TRIPO_API_KEY`) |
+| `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware or Tripo AI (BYOK — set `RUNWARE_API_KEY` or `TRIPO_API_KEY`). Optional `targetSize` and `save_to_path` |
 | `analyze_project` | Scans a local SceneView project on disk — detects platform, extracts version, flags outdated deps and known anti-patterns |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
@@ -368,7 +368,37 @@ Call it like `search_models({ query: "red sports car", category: "cars-vehicles"
 
 ## `generate_3d_model` — create brand-new 3D assets from the AI
 
-When no existing model fits, `generate_3d_model` closes the other half of the asset loop: it generates a fresh GLB from a **text prompt** (text→3D) or a **source image** (image→3D), then returns a direct GLB download URL plus license/attribution metadata — ready for `rememberModelInstance(modelLoader, ...)` and AR placement.
+When no existing model fits, `generate_3d_model` closes the other half of the asset loop: it generates a fresh GLB from a **structured list of primitives** (parametric), a **text prompt** (text→3D) or a **source image** (image→3D) — ready for `rememberModelInstance(modelLoader, ...)` and AR placement.
+
+Everything here is free on SceneView's side: there is no paid tier and no SceneView-hosted generation API. The parametric mode runs locally with no key; the AI modes use your own provider key and are billed by that provider.
+
+### Parametric mode — no key, no network
+
+`provider: "parametric"` (or just passing `parts`) builds a deterministic GLB from primitives — `box`, `cylinder` (with optional `radiusTop`), `cone`, `sphere`, `torus` — each with a size, a centre `position`, an Euler `rotation` in degrees and a `"#rrggbb"` colour. Parts are combined by composition (one node per part, no boolean subtraction), up to 64 per model. Sizes are given in `units` (`m` by default, or `cm`, `mm`, `in`, `ft`) and the GLB is always written in metres. The same description always gives the same bytes, which makes it a good fit for blockouts, placeholders and furniture whose dimensions are known:
+
+```js
+generate_3d_model({
+  units: "cm",
+  parts: [
+    { shape: "box", size: [120, 4, 60], position: [0, 73, 0], color: "#8b5a2b" },
+    { shape: "cylinder", radius: 2, height: 71, position: [-55, 35.5, -25] },
+    { shape: "cylinder", radius: 2, height: 71, position: [55, 35.5, -25] },
+    { shape: "cylinder", radius: 2, height: 71, position: [-55, 35.5, 25] },
+    { shape: "cylinder", radius: 2, height: 71, position: [55, 35.5, 25] },
+  ],
+  save_to_path: "/absolute/path/to/app/src/main/assets/models/desk.glb",
+})
+```
+
+Without `save_to_path`, the parametric GLB (up to 512 KB) comes back base64-encoded in `structuredContent.glbBase64`. Parametric mode also works on the hosted connector, which cannot write to your disk.
+
+### Real-world scale and `save_to_path` (every mode)
+
+- **Units.** glTF's unit is the metre, and SceneView renders 1 unit as 1 m. Every result reports the model's bounding-box size in metres (`dimensions`, `bounds`, `units: "meters"`).
+- **`targetSize`.** Set exactly one of `heightMeters`, `widthMeters`, `depthMeters` or `maxDimensionMeters` and the model is scaled uniformly so that dimension matches (AI meshes usually come out about one unit across). The scale is applied on a new root node, so compressed or quantized meshes are left intact; the result reports the scale factor and the original size.
+- **`save_to_path`.** An absolute path to a `.glb` file. The parent directory must already exist, `..` segments, symlinks and directories are refused, and an existing file is never replaced unless you pass `overwrite: true`. The path is checked *before* any generation runs, so a bad path never costs provider credits. In AI modes the tool downloads the provider's GLB immediately (so the expiring URL no longer matters), applies `targetSize` if given, and writes it. Only the local package (`npx -y sceneview-mcp`) accepts `save_to_path`.
+
+### AI modes — bring your own key
 
 Two providers, both bring-your-own-key:
 
@@ -403,9 +433,9 @@ Tripo's two quality tiers:
 }
 ```
 
-Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis" })`. Provide exactly one of `prompt` / `imageUrl`.
+Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis", targetSize: { heightMeters: 0.9 }, save_to_path: "/abs/path/chair.glb" })`. Provide exactly one of `prompt` / `imageUrl`.
 
-**⚠️ The GLB download URL is temporary (Tripo: ~5 minutes)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (2 min fast / 4 min hd cap) all return clear, actionable messages instead of hanging or crashing.
+**⚠️ Without `save_to_path`, the GLB download URL is temporary (Tripo: ~5 minutes)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (2 min fast / 4 min hd cap) all return clear, actionable messages instead of hanging or crashing.
 
 ## `analyze_project` — local project scan
 
@@ -476,7 +506,7 @@ The MCP server is tested with **2,015 unit tests** across 91 test files covering
       Tests  2015 passed (2015)
 ```
 
-All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` (Tripo AI, BYOK). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
+All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` in its AI modes (TRELLIS.2 / Tripo AI, BYOK; the parametric mode is offline). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
 
 ---
 
@@ -500,7 +530,7 @@ Install Node.js from [nodejs.org](https://nodejs.org/) (LTS recommended). npm an
 
 ### Firewall or proxy issues
 
-The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI or Runware (when `TRIPO_API_KEY` / `RUNWARE_API_KEY` is set and `generate_3d_model` is called), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
+The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI or Runware (when `TRIPO_API_KEY` / `RUNWARE_API_KEY` is set and `generate_3d_model` is called in an AI mode, plus the download of the generated GLB when `targetSize` or `save_to_path` is used), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
 
 ```json
 {
