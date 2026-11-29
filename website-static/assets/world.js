@@ -27,12 +27,13 @@
 
   /* ---------- real outdoor HDRI environments (strictly seen outside windows & courtyard) ---------- */
   const PLACES = {
-    loft:     { name: 'Daylight loft',          ibl: '/environments/places/loft_ibl.ktx',     plate: '/assets/home/scene/plate-garden.webp',   intensity: 28000 },
-    rooftop:  { name: 'Rooftop dusk',           ibl: '/environments/places/rooftop_ibl.ktx',  plate: '/assets/home/scene/plate-rooftop.webp',  intensity: 44000 },
-    seafront: { name: 'Golden hour coast',      ibl: '/environments/places/seafront_ibl.ktx', plate: '/assets/home/scene/plate-seafront.webp', intensity: 48000 },
-    garden:   { name: 'Midday courtyard',       ibl: '/environments/places/garden_ibl.ktx',   plate: '/assets/home/scene/plate-garden.webp',   intensity: 38000 },
-    studio:   { name: 'Architectural studio',   ibl: '/environments/places/studio_ibl.ktx',   plate: '/assets/home/scene/plate-studio.webp',   intensity: 32000 },
+    loft:     { name: 'Daylight loft',          ibl: '/environments/places/loft_ibl.ktx',     ibl64: '/environments/places/loft_ibl_64.ktx',     plate: '/assets/home/scene/plate-garden.webp',   intensity: 28000 },
+    rooftop:  { name: 'Rooftop dusk',           ibl: '/environments/places/rooftop_ibl.ktx',  ibl64: '/environments/places/rooftop_ibl_64.ktx',  plate: '/assets/home/scene/plate-rooftop.webp',  intensity: 44000 },
+    seafront: { name: 'Golden hour coast',      ibl: '/environments/places/seafront_ibl.ktx', ibl64: '/environments/places/seafront_ibl_64.ktx', plate: '/assets/home/scene/plate-seafront.webp', intensity: 48000 },
+    garden:   { name: 'Midday courtyard',       ibl: '/environments/places/garden_ibl.ktx',   ibl64: '/environments/places/garden_ibl_64.ktx',   plate: '/assets/home/scene/plate-garden.webp',   intensity: 38000 },
+    studio:   { name: 'Architectural studio',   ibl: '/environments/places/studio_ibl.ktx',   ibl64: '/environments/places/studio_ibl_64.ktx',   plate: '/assets/home/scene/plate-studio.webp',   intensity: 32000 },
   };
+  const placeIbl = place => ((narrow.matches || shortLandscape.matches) && place.ibl64 ? place.ibl64 : place.ibl);
 
   /* ---------- four product universes: palette + subtle Filament ColorGrading + 3D overlay accent ---------- */
   const UNIVERSES = {
@@ -60,26 +61,26 @@
     {
       id: 'salon',
       models: [
-        { id: 'house_interior', src: G + 'house_interior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 420000, role: 'primary' },
+        { id: 'house_interior', src: G + 'house_interior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 445000, role: 'primary' },
         { id: 'house_roof',     src: G + 'house_roof_v3.glb',     position: [0, 0, 0], rotation: [0, 0, 0], bytes: 7000 },
-        { id: 'sofa',           src: G + 'sofa_v3_meshopt.glb',   position: [-0.25, 0, -0.55], rotation: [0, 0, 0], bytes: 332000 },
-        { id: 'armchair',       src: G + 'armchair_v3_meshopt.glb', position: [-2.05, 0, 0.85], rotation: [0, 36, 0], bytes: 365000 },
-        { id: 'lamp',           src: G + 'lamp_v3_meshopt.glb',   position: [1.45, 0, -0.82], rotation: [0, -102, 0], bytes: 205000 },
+        { id: 'sofa',           src: G + 'sofa_v3_meshopt.glb',   position: [-0.25, 0, -0.55], rotation: [0, 0, 0], bytes: 310000 },
+        { id: 'armchair',       src: G + 'armchair_v3_meshopt.glb', position: [-2.05, 0, 0.85], rotation: [0, 36, 0], bytes: 420000 },
+        { id: 'lamp',           src: G + 'lamp_v3_meshopt.glb',   position: [1.45, 0, -0.82], rotation: [0, -102, 0], bytes: 155000 },
         { id: 'reticle',        src: G + 'overlay_reticle_v3.glb', position: [-2.05, 0.008, 0.85], rotation: [0, 0, 0], bytes: 4000 },
       ],
     },
     {
       id: 'kitchen',
       models: [
-        { id: 'mixer',    src: G + 'kitchenaid_v3_meshopt.glb', position: [4.95, 0.90, -0.32], rotation: [0, -56, 0], bytes: 390000 },
-        { id: 'toaster',  src: G + 'smeg_v3_meshopt.glb',       position: [5.78, 0.90, -0.26], rotation: [0, -18, 0], bytes: 456000 },
+        { id: 'mixer',    src: G + 'kitchenaid_v3_meshopt.glb', position: [4.95, 0.90, -0.32], rotation: [0, -56, 0], bytes: 210000 },
+        { id: 'toaster',  src: G + 'smeg_v3_meshopt.glb',       position: [5.78, 0.90, -0.26], rotation: [0, -18, 0], bytes: 205000 },
         { id: 'dims',     src: G + 'overlay_dims_v3.glb',       position: [0, 0, 0], rotation: [0, 0, 0], bytes: 5000 },
       ],
     },
     {
       id: 'entry',
       models: [
-        { id: 'jordan',   src: G + 'jordan_v3_meshopt.glb',     position: [9.95, 0.45, -1.08], rotation: [0, 28, 0], bytes: 1102000 },
+        { id: 'jordan',   src: G + 'jordan_v3_meshopt.glb',     position: [9.95, 0.45, -1.08], rotation: [0, 28, 0], bytes: 685000 },
         { id: 'suitcase', src: G + 'suitcase_v3.glb',           position: [11.08, 0, -0.82], rotation: [0, -22, 0], bytes: 24000 },
         { id: 'sizer',    src: G + 'overlay_sizer_v3.glb',      position: [11.08, 0, -0.82], rotation: [0, -22, 0], bytes: 4000 },
       ],
@@ -87,14 +88,14 @@
     {
       id: 'garage',
       models: [
-        { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 485000 },
-        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 1085000 },
+        { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 575000 },
+        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 1080000 },
       ],
     },
     {
       id: 'courtyard',
       models: [
-        { id: 'vespa',          src: G + 'vespa_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -46, 0], bytes: 1072000 },
+        { id: 'vespa',          src: G + 'vespa_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -46, 0], bytes: 305000 },
       ],
     },
   ];
@@ -250,10 +251,14 @@
     });
   }
 
-  // Autoplay Pixel 9 scan videos only when visible & matching theme
+  // Autoplay Pixel 9 scan videos only when actually visible (threshold 0.2, 0px margin)
+  // so MP4s never preload during Chapter 6 Cutaway; hydrate posters lazily on intersection.
   const videos = [...document.querySelectorAll('video[data-autoplay]')];
   function syncVideo(video, visible) {
     const shown = video.offsetParent !== null;
+    if (visible && shown && video.dataset.poster && !video.poster) {
+      video.poster = video.dataset.poster;
+    }
     if (visible && shown && !reduced.matches) {
       if (video.preload === 'none') video.preload = 'auto';
       const attempt = video.play();
@@ -446,7 +451,7 @@
     if (token === placeNow) return Promise.resolve();
     placeNow = token;
     const place = PLACES[resolved.key];
-    const envPromise = viewer.loadEnvironment(place.ibl, resolved.intensity);
+    const envPromise = viewer.loadEnvironment(placeIbl(place), resolved.intensity);
     envPromise.catch(() => {});
     plateFront = 1 - plateFront;
     plates[plateFront].style.backgroundImage = `url("${place.plate}")`;
@@ -942,7 +947,7 @@
     try {
       viewer = await SceneView.create(canvas, {
         transparent: true, fov: FOV, autoRotate: false,
-        iblUrl: PLACES.loft.ibl, iblIntensity: PLACES.loft.intensity,
+        iblUrl: placeIbl(PLACES.loft), iblIntensity: PLACES.loft.intensity,
         lightIntensity: 36000, renderMode: 'onDemand', initTimeoutMs: 20000,
       });
       updatePixelBudget();

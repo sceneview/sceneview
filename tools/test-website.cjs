@@ -278,3 +278,40 @@ for (const registered of [true, false]) {
     assert.deepEqual(f.calls, ['destroy', 'lose', 'restore']);
   });
 }
+
+test('home 3D house uses per-room lazy waves, KTX2 textures, batched Peugeot, and 64px mobile IBLs', () => {
+  const worldJs = read('assets/world.js');
+  assert.match(worldJs, /ensureWavesForScroll/, 'rooms must load on scroll approach');
+  assert.doesNotMatch(worldJs, /setTimeout\s*\(\s*streamRest/, 'must not eagerly stream all rooms after 350ms');
+  assert.match(worldJs, /saveData/, 'must respect Save-Data opt-in');
+  assert.match(worldJs, /updatePixelBudget/, 'must cap pixel budget on desktop and mobile');
+
+  for (const name of ['loft', 'rooftop', 'seafront', 'garden', 'studio']) {
+    const buf = readFileSync(resolve(root, `environments/places/${name}_ibl_64.ktx`));
+    assert.equal(buf.readUInt32LE(36), 64, `${name}_ibl_64.ktx width`);
+    assert.equal(buf.readUInt32LE(40), 64, `${name}_ibl_64.ktx height`);
+    assert.equal(buf.readUInt32LE(52), 6, `${name}_ibl_64.ktx cubemap faces`);
+  }
+
+  const pj = readFileSync(resolve(root, 'assets/home/scene/peugeot_v3_meshopt.glb'));
+  const pjJson = JSON.parse(pj.subarray(20, 20 + pj.readUInt32LE(12)).toString('utf8'));
+  let pjPrims = 0;
+  for (const n of pjJson.nodes || []) {
+    if (n.mesh !== undefined) pjPrims += (pjJson.meshes[n.mesh].primitives || []).length;
+  }
+  assert.ok(pjPrims <= 15, `expected batched Peugeot <= 15 primitives, got ${pjPrims}`);
+
+  // All textured home scene GLBs must use GPU-compressed KTX2 (KHR_texture_basisu)
+  for (const file of [
+    'armchair_v3_meshopt.glb', 'sofa_v3_meshopt.glb', 'lamp_v3_meshopt.glb',
+    'house_interior_v3.glb', 'house_exterior_v3.glb', 'jordan_v3_meshopt.glb',
+    'vespa_v3_meshopt.glb', 'peugeot_v3_meshopt.glb',
+  ]) {
+    const buf = readFileSync(resolve(root, 'assets/home/scene', file));
+    const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+    assert.ok((json.images || []).length > 0, `${file} has images`);
+    for (const img of json.images) {
+      assert.equal(img.mimeType, 'image/ktx2', `${file} texture must be KTX2`);
+    }
+  }
+});
