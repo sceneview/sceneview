@@ -2,26 +2,27 @@
  * `generate_3d_model` orchestration: picks the mode, runs it, then applies
  * the shared output stage (real-world scale, `save_to_path`).
  *
- * Modes, all free on SceneView's side:
- *   - "parametric": deterministic primitives from a structured description,
- *     built locally — no key, no network (`generate-model-parametric.ts`).
- *   - "trellis" / "tripo": BYOK providers, billed to the user's own account
- *     (`generate-model.ts`, `generate-model-runware.ts`).
- *   - "free": SceneView's key-free tier, small daily allowance and a hard
- *     monthly budget on the server (`generate-model-hosted.ts`). Local
- *     package only; used by default when no key is configured.
+ * Network-backed modes keep a local receipt so a repeated tool call can resume.
  */
 
 import { Buffer } from "node:buffer";
 import {
   formatGenerateResult,
+  type GenerateModelResult,
   type GenerateProvider,
-  type GenerateQuality,
-  generateModel,
+  missingKeyError,
+  resumePaidJob,
 } from "./generate-model.js";
+import {
+  freeEndpointError,
+  freeTierDisabledLocally,
+  resumeFreeJob,
+  validateFreeInput,
+} from "./generate-model-hosted.js";
 import {
   checkSavePath,
   downloadGlb,
+  type NormalizeResult,
   normalizeGlbScale,
   parseTargetSize,
   type ScaleReport,
@@ -32,6 +33,13 @@ import {
   type LengthUnit,
   type ParametricPart,
 } from "./generate-model-parametric.js";
+import { PACKAGE_VERSION } from "./generated/version.js";
+import {
+  type GenerationInput,
+  type GenerationJob,
+  loadGenerationJob,
+  openGenerationJob,
+} from "./generation-jobs.js";
 import type { DispatchContext, ToolResult } from "./tools/types.js";
 
 /** Largest parametric GLB returned inline (base64) when no `save_to_path` is given. */
@@ -42,8 +50,12 @@ function errorResult(text: string): ToolResult {
 }
 
 /** A shared, multi-user surface must never write to its own disk on a caller's behalf. */
-function canWriteToDisk(ctx: DispatchContext): boolean {
-  return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
+function isLocal(ctx: DispatchContext): boolean {
+  return (
+    (ctx.extras?.surface === undefined || ctx.extras.surface === "stdio") &&
+    ctx.userId === undefined &&
+    ctx.apiKeyId === undefined
+  );
 }
 
 function fmt(v: number): string {
@@ -73,6 +85,81 @@ function scaleLines(scale: ScaleReport, savedToFile: boolean): string[] {
   return lines;
 }
 
+/** Recover an existing operation before consulting the current default provider or keys. */
+function resolveJob(a: Record<string, unknown>): GenerationJob {
+  if (a.jobId !== undefined) {
+    if (
+      typeof a.jobId !== "string" ||
+      [a.prompt, a.imageUrl, a.provider, a.quality, a.requestId, a.parts].some(
+        (value) => value !== undefined
+      )
+    ) {
+      throw new Error("Resume with jobId and any output options only.");
+    }
+    return loadGenerationJob(a.jobId);
+  }
+  const { provider, requestId, prompt, imageUrl } = a;
+  if (
+    provider !== undefined &&
+    provider !== "free" &&
+    provider !== "tripo" &&
+    provider !== "trellis"
+  ) {
+    throw new Error("Choose provider free, tripo, trellis or parametric.");
+  }
+  if (
+    requestId !== undefined &&
+    (typeof requestId !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(requestId))
+  ) {
+    throw new Error(
+      "requestId must be 1 to 128 ASCII letters, digits, dots, underscores or hyphens."
+    );
+  }
+  if (
+    (prompt != null) === (imageUrl != null) ||
+    (prompt != null && (typeof prompt !== "string" || !prompt.trim())) ||
+    (imageUrl != null && (typeof imageUrl !== "string" || !imageUrl.trim()))
+  ) {
+    throw new Error("Provide exactly one non-empty prompt or imageUrl, or resume with jobId.");
+  }
+  const input: GenerationInput = {
+    provider,
+    prompt: typeof prompt === "string" ? prompt : undefined,
+    imageUrl: typeof imageUrl === "string" ? imageUrl : undefined,
+    quality: a.quality === "hd" ? "hd" : "fast",
+    requestId,
+  };
+  if (a.quality !== undefined && a.quality !== "hd" && a.quality !== "fast") {
+    throw new Error("Choose quality fast or hd.");
+  }
+  const select = (pinned?: GenerateProvider): GenerateProvider => {
+    const chosen =
+      pinned ??
+      provider ??
+      (process.env.TRIPO_API_KEY?.trim()
+        ? "tripo"
+        : process.env.RUNWARE_API_KEY?.trim()
+          ? "trellis"
+          : "free");
+    if (chosen === "free") {
+      if (freeTierDisabledLocally())
+        throw new Error(`Free generation is disabled locally. ${missingKeyError().message}`);
+      const error = freeEndpointError() ?? validateFreeInput(input, PACKAGE_VERSION);
+      if (error) throw new Error(error);
+    } else {
+      if (!(chosen === "tripo" ? process.env.TRIPO_API_KEY : process.env.RUNWARE_API_KEY)?.trim()) {
+        throw new Error(missingKeyError(chosen).message);
+      }
+      if (input.prompt && input.prompt.trim().length > 1024)
+        throw new Error("The prompt exceeds 1024 UTF-16 units.");
+      if (input.imageUrl && !/^https?:\/\//i.test(input.imageUrl.trim()))
+        throw new Error("Provide a public HTTP(S) image URL.");
+    }
+    return chosen;
+  };
+  return openGenerationJob(input, select, PACKAGE_VERSION);
+}
+
 /** Run `generate_3d_model` with raw MCP arguments. Never throws. */
 export async function runGenerate3dModel(
   args: Record<string, unknown> | undefined,
@@ -88,7 +175,7 @@ export async function runGenerate3dModel(
   const overwrite = a.overwrite === true;
   let savePath: string | null = null;
   if (a.save_to_path !== undefined && a.save_to_path !== null) {
-    if (!canWriteToDisk(ctx)) {
+    if (!isLocal(ctx)) {
       return errorResult(
         "`save_to_path` is only available in the local package (`npx -y sceneview-mcp`): the hosted endpoint is shared and has no access to your disk. Omit it, or run the server locally."
       );
@@ -101,6 +188,9 @@ export async function runGenerate3dModel(
   const provider = a.provider;
   const parametric = provider === "parametric" || (provider === undefined && a.parts !== undefined);
 
+  if (parametric && (a.jobId !== undefined || a.requestId !== undefined)) {
+    return errorResult("jobId and requestId apply only to AI generation.");
+  }
   if (parametric) {
     if (a.prompt !== undefined || a.imageUrl !== undefined) {
       return errorResult(
@@ -159,33 +249,84 @@ export async function runGenerate3dModel(
     };
   }
 
-  // ── BYOK provider modes ─────────────────────────────────────────────────
-  const genResult = await generateModel({
-    prompt: a.prompt as string | undefined,
-    imageUrl: a.imageUrl as string | undefined,
-    quality: a.quality as GenerateQuality | undefined,
-    provider: provider as GenerateProvider | undefined,
-    allowFreeTier: canWriteToDisk(ctx),
-  });
-  const baseText = formatGenerateResult(genResult);
-  if (!genResult.ok) return errorResult(baseText);
-
+  if (!isLocal(ctx)) {
+    return errorResult(
+      "AI generation and job recovery are only available in the local package (npx sceneview-mcp). This hosted tool builds parametric models from parts."
+    );
+  }
+  let job: GenerationJob | undefined;
+  let genResult: GenerateModelResult;
+  try {
+    job = resolveJob(a);
+    if (job.provider === "free" && freeTierDisabledLocally()) {
+      return errorResult(
+        "Free generation is disabled locally by SCENEVIEW_FREE_GENERATION. The saved job can be resumed when enabled."
+      );
+    }
+    genResult =
+      job.provider === "free"
+        ? await resumeFreeJob(job)
+        : await resumePaidJob({
+            ...job,
+            prompt: job.prompt?.trim(),
+            imageUrl: job.imageUrl?.trim(),
+          });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    return errorResult(
+      job
+        ? `Could not complete the operation. ${reason} Resume with jobId ${job.jobId}. A submitted stage may have been charged.`
+        : reason
+    );
+  }
+  const recovery = { jobId: job.jobId, mode: job.provider };
+  const resume = `Resume with generate_3d_model({ jobId: "${job.jobId}" }) on this installation. Repeat any desired output options.`;
+  if (!genResult.ok) {
+    const pending = genResult.code === "pending";
+    const delay = genResult.pollAfterMs
+      ? ` Wait ${Math.ceil(genResult.pollAfterMs / 1000)} seconds before resuming.`
+      : "";
+    return {
+      ...(pending ? {} : { isError: true }),
+      content: [{ type: "text", text: `${genResult.message}${delay}\n\n${resume}` }],
+      structuredContent: {
+        ...recovery,
+        status: genResult.code,
+        pollAfterMs: genResult.pollAfterMs,
+      },
+    };
+  }
+  const baseText = `${formatGenerateResult(genResult)}\n\n${resume}`;
   const structured: Record<string, unknown> = {
-    mode: genResult.model.provider,
+    ...recovery,
+    status: "succeeded",
+    taskId: genResult.model.taskId,
     modelUrl: genResult.model.modelUrl,
+    ...(genResult.model.viewInArUrl && { viewInArUrl: genResult.model.viewInArUrl }),
+    ...(genResult.model.expiresAt && { expiresAt: genResult.model.expiresAt }),
   };
   if (!targetSize && !savePath) {
     return { content: [{ type: "text", text: baseText }], structuredContent: structured };
   }
 
   // Scale or save asked: fetch the file now, while its URL is still valid.
-  const failAfterGeneration = (why: string) =>
-    errorResult(
-      `${baseText}\n\n### ⚠️ Post-processing failed\n\n${why}\nThe model was generated: download it from the URL above before it expires.`
-    );
-  const downloaded = await downloadGlb(genResult.model.modelUrl);
+  const failAfterGeneration = (why: string): ToolResult => ({
+    ...errorResult(
+      `${baseText}\n\nPost-processing failed. ${why} Download the generated GLB from the link above or resume the same job.`
+    ),
+    structuredContent: structured,
+  });
+  const downloaded = await downloadGlb(
+    genResult.model.modelUrl,
+    job.provider === "free" ? 256 * 1024 * 1024 : undefined
+  );
   if (!downloaded.ok) return failAfterGeneration(downloaded.message);
-  const normalized = normalizeGlbScale(downloaded.glb, targetSize);
+  let normalized: NormalizeResult;
+  try {
+    normalized = normalizeGlbScale(downloaded.glb, targetSize);
+  } catch (err) {
+    return failAfterGeneration(err instanceof Error ? err.message : String(err));
+  }
   if (!normalized.ok) return failAfterGeneration(normalized.message);
   Object.assign(structured, normalized.scale, { bytes: normalized.glb.length });
 

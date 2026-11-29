@@ -4,21 +4,15 @@
 # already on npm (`npx sceneview-mcp`) over MCPize's hosted MCP endpoint with
 # their built-in per-call billing, marketplace exposure, and 85% revenue share.
 #
-# IMPORTANT design notes:
-# - Every credential is OPTIONAL (every tool is free; the two keys below are
-#   bring-your-own third-party accounts). Setting them `required: true` would
-#   block 100% of users at install time.
-# - The startCommand uses `node dist/index.js` directly so MCPize runs the
-#   package we built in the same sandbox — avoids a second `npx` resolve and
-#   any version drift between source and the npm registry.
+# MCPize runs a hosted stdio bridge. Use the remote surface so callers can
+# build parametric models but cannot charge the host's generation accounts.
 
 version: 1
 name: sceneview-mcp
 description: >-
-  Cross-platform 3D & AR MCP for Android (Compose + Filament), iOS / macOS /
-  visionOS (SwiftUI + RealityKit), and Web (Filament.js + WebXR). 33 free
-  tools: samples, guides, validator, project analysis, migration, the 3D
-  viewer widget, and 3D preview / artifact / scene generation.
+  Cross-platform 3D & AR MCP for Android, Apple and Web. The local package
+  includes 33 free tools. This hosted connector serves SDK guidance, the
+  validator, the viewer widget and parametric 3D generation.
 
 runtime: typescript
 entry: dist/index.js
@@ -31,11 +25,9 @@ build:
 # becomes addressable over their HTTP/SSE gateway.
 startCommand:
   type: stdio
-  command: node dist/index.js
+  command: node dist/index.js --remote-stdio
 
-# Per-user credentials surfaced in the MCP config. All optional, and none of
-# them is a SceneView account: they are your own third-party API keys, billed
-# to you, consumed by exactly one tool each.
+# Optional per-user Sketchfab token for model search.
 credentials:
   - name: SKETCHFAB_API_KEY
     required: false
@@ -45,26 +37,5 @@ credentials:
     docs_url: https://sketchfab.com/settings/password
     mapping:
       env: SKETCHFAB_API_KEY
-  - name: TRIPO_API_KEY
-    required: false
-    description: >-
-      Optional. Bring-your-own Tripo AI API key to enable `generate_3d_model`
-      (text/image -> GLB generation, billed to your own Tripo account).
-      Without it, the tool still runs its key-free parametric mode;
-      everything else works.
-    docs_url: https://platform.tripo3d.ai/api-keys
-    mapping:
-      env: TRIPO_API_KEY
-  - name: RUNWARE_API_KEY
-    required: false
-    description: >-
-      Optional. Bring-your-own Runware API key to enable `generate_3d_model`
-      with Microsoft TRELLIS.2 (text/image -> GLB, a few US cents per model,
-      billed to your own Runware account). Without it (and without
-      TRIPO_API_KEY), the tool still runs its key-free parametric mode;
-      everything else works.
-    docs_url: https://my.runware.ai/keys
-    mapping:
-      env: RUNWARE_API_KEY
 
 credentials_mode: per_user

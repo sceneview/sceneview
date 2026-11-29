@@ -182,7 +182,7 @@ that fails at launch with `Cannot find package '@modelcontextprotocol/sdk'`:
 npm ci                                # dev dependencies — the build needs them
 npm run build                         # writes dist/
 npm ci --omit=dev --ignore-scripts    # drop the dev tree, keep dist/
-zip -r sceneview-mcp.mcpb manifest.json package.json dist node_modules
+zip -r sceneview-mcp.mcpb manifest.json package.json PRIVACY.md dist node_modules
 ```
 
 `--ignore-scripts` is not optional: this package's `prepare` script ends in `tsc`, and the same
@@ -207,16 +207,7 @@ https://mcp.sceneview.dev/mcp
 Any client that accepts a Streamable HTTP MCP URL can use it. In claude.ai, that is
 **Settings → Connectors → Add custom connector**.
 
-**Authless and read-only.** There is no sign-in, no API key and no account: every tool is a pure
-function of the SDK's own documentation, samples and API surface, so there is nothing to
-authenticate and nothing of yours stored. All tools are annotated `readOnlyHint` except
-`generate_3d_model`, which can call an external generation service and write a GLB to a local
-path you name (`save_to_path`), and is therefore marked open-world and not read-only.
-
-**Prefer it local?** `npx -y sceneview-mcp` runs the exact same server over stdio. The local
-route is the one that reads your project from disk (`analyze_project`) and the one that accepts
-your own `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY`; the hosted connector, being shared and anonymous,
-cannot.
+The connector requires no SceneView account. The HTTP host receives your tool arguments. For `generate_3d_model` it accepts structured primitives and returns a GLB inline. All AI generation and writes to `save_to_path` require the local stdio package. The local package sends the prompt or photo URL to the generation service you select. [Generation data and retention](./PRIVACY.md#generating-a-model).
 
 ### Remote server (Streamable HTTP)
 
@@ -236,7 +227,7 @@ npx sceneview-mcp --http
 | `GET /.well-known/openai-apps-challenge` | OpenAI domain verification — returns `OPENAI_APPS_CHALLENGE_TOKEN` as `text/plain`, `404` when unset |
 | anything else | `404` |
 
-Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. The usual `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `SCENEVIEW_TELEMETRY=0` knobs apply.
+Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Use `SCENEVIEW_TELEMETRY=0` to disable host telemetry. HTTP callers cannot use Tripo, Runware or the SceneView generation allowance, even if the host has keys. When exposing stdio over a hosted gateway, launch the process with `--remote-stdio` to disable all network-backed model generation and local model writes.
 
 **Everything is free, but not everything is remote.** Three generation tools (`render_3d_preview`, `create_3d_artifact`, `generate_scene`) need your own third-party credentials, which a shared anonymous endpoint cannot hold, so the remote surface omits them and refuses those names at call time with a clear `isError` message pointing at the local `npx sceneview-mcp` path. stdio lists and runs all 33.
 
@@ -256,8 +247,7 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Self-host when you want
-your own keys, your own rate limits, or `analyze_project` against a local checkout.
+what the [remote connector](#use-as-a-remote-connector) above points at. Run the local stdio package to generate with your own Tripo or Runware account.
 
 ---
 
@@ -318,7 +308,7 @@ Six tools carry most of what assistants actually do with SceneView. If you read 
 | Tool | What it does |
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
-| `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via SceneView's free tier (local package) or your own Runware or Tripo AI key. Optional `targetSize` and `save_to_path` |
+| `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via SceneView's free tier or your Runware or Tripo AI account (all AI modes are local stdio only). Optional `targetSize` and `save_to_path` |
 | `analyze_project` | Scans a local SceneView project on disk — detects platform, extracts version, flags outdated deps and known anti-patterns |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
@@ -370,13 +360,27 @@ Call it like `search_models({ query: "red sports car", category: "cars-vehicles"
 
 When no existing model fits, `generate_3d_model` closes the other half of the asset loop: it generates a fresh GLB from a **structured list of primitives** (parametric), a **text prompt** (text→3D) or a **source image** (image→3D) — ready for `rememberModelInstance(modelLoader, ...)` and AR placement.
 
-Parametric mode runs locally. For AI generation, choose SceneView's free tier or use your own provider key.
+Build from `parts` on either transport. For AI generation, run the local package (`npx -y sceneview-mcp`). Select `provider: "free"`, `"trellis"` (Runware), or `"tripo"`. With no provider specified, a new request uses Tripo if its key is configured, then Runware if its key is configured, then the free service if enabled.
 
-### Free tier — AI generation with no key
+### Start and resume an AI generation
 
-In the local package, set `provider: "free"` to use SceneView's TRELLIS.2 allowance even when a provider key is set. For a text or image request with no provider specified, the tool picks Tripo first, then Runware, and uses the free tier only if neither key is set. The tier allows a few generations per installation per day under a shared monthly budget. When the allowance or the budget is used up, the tool says so, links the [waitlist](https://sceneview.github.io/teams.html#contact) and gives instructions for using your own key.
+```js
+generate_3d_model({ provider: "free", prompt: "A wooden chair with a red cushion" })
+// After the returned pollAfterMs, use the jobId from the response:
+generate_3d_model({ jobId: "<returned jobId>", save_to_path: "/absolute/path/chair.glb" })
+```
 
-The local package (`npx -y sceneview-mcp`) sends the prompt or image URL, a random installation ID, and the package name and version to `https://ar.sceneview.dev/v4/mcp/generate`. Set `SCENEVIEW_FREE_GENERATION_ENDPOINT` to a full URL to send free-tier requests there instead. Set `SCENEVIEW_FREE_GENERATION=0` to disable the tier. For provider data flows and retention, see [PRIVACY.md](PRIVACY.md).
+A pending call returns the job ID and when to check again. If the response is lost, repeat the original call from the same installation. The client records the request before contacting the service and resumes the saved provider and job across process restarts. To save or scale on a later call, pass the output options again. To deliberately order another model from the same input, supply a new `requestId` (1–128 ASCII letters, digits, periods, underscores or hyphens) and reuse that value on every retry of that order. A new order can incur a new charge.
+
+The client retains inputs, job IDs and recovery records under `$XDG_CONFIG_HOME/sceneview-mcp` (default `~/.config/sceneview-mcp`) until you delete them. Keep these files for as long as you may need to resume. For provider-specific data flows, local fields, remote storage and expiry, see [Privacy](./PRIVACY.md#generating-a-model).
+
+### Free tier
+
+SceneView's maintainer funds a limited TRELLIS.2 service at `ar.sceneview.dev`. New admissions ship closed. Explicit `provider: "free"` selects it even if a provider key is configured. Set `SCENEVIEW_FREE_GENERATION=0` to disable it locally. If an earlier install configured a different `SCENEVIEW_FREE_GENERATION_ENDPOINT`, free requests stop until you remove that setting and choose the canonical service.
+
+The service receives your prompt or image URL, an installation UUID, job ID, and package name and version. OpenAI creates a concept image for text input. Runware processes that concept or the photo downloaded by the service. Prompts accept 1–1,000 UTF-16 units after trimming. Photo URLs accept up to 2,048 units, must be public HTTPS on port 443 without credentials, and must serve a JPEG or PNG of at most 10 MiB. The Worker fetches and validates the photo after admission, allowing a 15-second download and up to three public redirects. The entire submission must fit in 8,192 UTF-8 bytes. The free model uses resolution 512 for either quality setting.
+
+A successful call returns a GLB download link and an **Open model** link for desktop or phone. Both grant access to anyone holding the link, until the returned `expiresAt`, seven days after admission. Save the file before then. If a limit is reached or admissions are closed, the response gives the reason.
 
 ### Parametric mode — no key, no network
 
@@ -400,9 +404,9 @@ Without `save_to_path`, the parametric GLB (up to 512 KB) comes back base64-enco
 
 ### Real-world scale and `save_to_path` (every mode)
 
-- **Units.** glTF's unit is the metre, and SceneView renders 1 unit as 1 m. Every result reports the model's bounding-box size in metres (`dimensions`, `bounds`, `units: "meters"`).
+- **Units.** glTF's unit is the metre, and SceneView renders 1 unit as 1 m. Parametric results and AI models downloaded for saving or scaling report the bounding-box size in metres (`dimensions`, `bounds`, `units: "meters"`).
 - **`targetSize`.** Set exactly one of `heightMeters`, `widthMeters`, `depthMeters` or `maxDimensionMeters` and the model is scaled uniformly so that dimension matches (AI meshes usually come out about one unit across). The scale is applied on a new root node, so compressed or quantized meshes are left intact; the result reports the scale factor and the original size.
-- **`save_to_path`.** An absolute path to a `.glb` file. The parent directory must already exist, `..` segments, symlinks and directories are refused, and an existing file is never replaced unless you pass `overwrite: true`. The path is checked *before* any generation runs, so a bad path never costs provider credits. In AI modes the tool downloads the provider's GLB immediately (so the expiring URL no longer matters), applies `targetSize` if given, and writes it. Only the local package (`npx -y sceneview-mcp`) accepts `save_to_path`.
+- **`save_to_path`.** An absolute path to a `.glb` file. The parent directory must already exist, `..` segments, symlinks and directories are refused, and an existing file is never replaced unless you pass `overwrite: true`. The path is checked *before* any generation runs, so a bad path never costs provider credits. Once an AI job succeeds, the tool can download its GLB, apply `targetSize` if given, and write the file before the link expires. Only the local package (`npx -y sceneview-mcp`) accepts `save_to_path`.
 
 ### AI modes — bring your own key
 
@@ -413,7 +417,7 @@ Two providers, both bring-your-own-key:
 | `"trellis"` | `RUNWARE_API_KEY` ([my.runware.ai/keys](https://my.runware.ai/keys)) | Microsoft [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (MIT weights) on [Runware](https://runware.ai) — `fast` = 1024³, `hd` = 1536³ | ~$0.01–0.03, billed by compute time (November 2026) |
 | `"tripo"` | `TRIPO_API_KEY` ([platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys)) | [Tripo AI](https://www.tripo3d.ai) P1 / H3.1 | ~$0.10–0.41 (July 2026) |
 
-Without `provider`, the tool uses Tripo when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set. TRELLIS.2 is image→3D only, so a text prompt first renders a single-object concept image with FLUX.1 [schnell] on the same Runware key (the result links it, and reports the total cost).
+Without `provider`, the tool uses Tripo when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set. TRELLIS.2 is image→3D only, so a text prompt first renders a single-object concept image with FLUX.1 [schnell] on the same Runware key. The result can include the concept link and costs reported by Runware.
 
 Tripo's two quality tiers:
 
@@ -424,7 +428,7 @@ Tripo's two quality tiers:
 
 **Bring your own key (BYOK).** Exactly like `search_models`: SceneView never proxies the request or holds your key — generations are billed to **your** Runware or Tripo account. To set it up:
 
-1. Create an API key at [my.runware.ai/keys](https://my.runware.ai/keys) (TRELLIS.2) or [platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys) (Tripo, new accounts get free trial credits)
+1. Create an API key at [my.runware.ai/keys](https://my.runware.ai/keys) (TRELLIS.2) or [platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys) (Tripo)
 2. Set `RUNWARE_API_KEY` or `TRIPO_API_KEY` in your MCP client config:
 
 ```json
@@ -439,9 +443,9 @@ Tripo's two quality tiers:
 }
 ```
 
-Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis", targetSize: { heightMeters: 0.9 }, save_to_path: "/abs/path/chair.glb" })`. Provide exactly one of `prompt` / `imageUrl`.
+For a new AI job use `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis", targetSize: { heightMeters: 0.9 }, save_to_path: "/abs/path/chair.glb" })`. Supply exactly one of `prompt` and `imageUrl` to start an AI job.
 
-**⚠️ Without `save_to_path`, the GLB download URL is temporary (Tripo: ~5 minutes)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (2 min fast / 4 min hd cap) all return clear, actionable messages instead of hanging or crashing.
+Tripo and Runware supply temporary download URLs. Save the GLB promptly (Tripo links are typically valid for about five minutes). With a known task ID the tool can check the same provider task. If Tripo accepted a submission and its task ID was lost, the response identifies the possible charge and directs you to your Tripo account. For Runware, the concept and the model can be billed separately. A text-to-3D order requires its original Runware key to purchase the model after the concept. A replacement key for the same account can still read a previously submitted task. If a result is uncertain, use the supplied stage and task identifiers to check your account before placing another order. Provider availability and retention determine whether a file can still be recovered.
 
 ## `analyze_project` — local project scan
 
@@ -512,7 +516,7 @@ The MCP server is tested with **2,015 unit tests** across 91 test files covering
       Tests  2015 passed (2015)
 ```
 
-All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` in its AI modes (SceneView free tier, or Runware / Tripo AI with your own key). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
+The bundled API reference works offline, as does parametric GLB construction. AI generation, model downloads, Sketchfab searches and live GitHub issues need network access. Telemetry also makes network requests when enabled. [Telemetry settings](#telemetry).
 
 ---
 
@@ -536,7 +540,7 @@ Install Node.js from [nodejs.org](https://nodejs.org/) (LTS recommended). npm an
 
 ### Firewall or proxy issues
 
-The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI or Runware (when generating with your own key), `ar.sceneview.dev` (free-tier generation, or the configured `SCENEVIEW_FREE_GENERATION_ENDPOINT`), the generated GLB's host (when using `targetSize` or `save_to_path` in AI modes), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
+For AI generation, allow HTTPS to the selected service (`ar.sceneview.dev`, `api.tripo3d.ai` or `api.runware.ai`) and the GLB host when downloading. The free service makes its own upstream calls to photo hosts, OpenAI, Runware and file storage. Other features use GitHub, Sketchfab or the telemetry endpoint. [Data flows and recipients](./PRIVACY.md).
 
 ```json
 {
@@ -556,13 +560,13 @@ The only network calls are to the GitHub API (for known issues), Sketchfab (when
 
 ## Sponsor
 
-If sceneview-mcp saves you time, you can [sponsor SceneView on Open Collective](https://opencollective.com/sceneview), or through [GitHub Sponsors](https://github.com/sponsors/sceneview). Every tool is free with or without a contribution, and a sponsorship changes nothing in what the server returns. [How sponsorship works](https://sceneview.github.io/sponsors.html).
+If sceneview-mcp saves you time, you can [sponsor SceneView on Open Collective](https://opencollective.com/sceneview), or through [GitHub Sponsors](https://github.com/sponsors/sceneview). Sponsorship is optional. BYOK generation is billed by the selected provider. [How sponsorship works](https://sceneview.github.io/sponsors.html).
 
 ---
 
-## Anonymous telemetry
+## Telemetry
 
-Enabled by default (MCP client name/version and tool names — no personal data, no prompt content). Opt out with `SCENEVIEW_TELEMETRY=0`. See [PRIVACY.md](./PRIVACY.md#telemetry) for the full payload shape.
+By default, telemetry sends timestamps, handshake and tool names, the MCP client and package versions, a pseudonymous installation UUID when available, and an automation-likelihood score. Telemetry omits prompts and tool arguments. Set `SCENEVIEW_TELEMETRY=0` to disable it. [Fields, recipients and retention](./PRIVACY.md#telemetry).
 
 ---
 

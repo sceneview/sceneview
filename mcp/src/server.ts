@@ -6,8 +6,9 @@
  * used to be the same 200 lines of handler registration, so they now call
  * `createSceneViewServer()` and only differ by the `surface` option:
  *
- *   - `"stdio"`  — lists and runs every tool, in-process. Every tool is free
- *                  and nothing is forwarded anywhere.
+ *   - `"stdio"` — local package, including user-funded provider calls.
+ *   - `"remote-stdio"` — hosted stdio bridge. The generation handler enforces
+ *                      remote restrictions independently of its transport.
  *   - `"remote"` — the anonymous public surface. Lists everything except the
  *                  local-only tools of `surfaces.ts` (the ones needing your
  *                  own third-party credentials) and refuses those names at
@@ -47,7 +48,7 @@ import {
 } from "./widgets.js";
 
 /** Which transport the server is being built for. See the file header. */
-export type ServerSurface = "stdio" | "remote";
+export type ServerSurface = "stdio" | "remote" | "remote-stdio";
 
 export interface SceneViewServerOptions {
   /** Defaults to `"stdio"`, the historical (and only pre-4.2) behaviour. */
@@ -261,7 +262,7 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     // `surface` lets a tool refuse what only makes sense on the user's own
     // machine (`generate_3d_model`'s `save_to_path` writes to local disk).
     const result = await dispatchTool(toolName, args, {
-      extras: { surface: remote ? "remote" : "stdio" },
+      extras: { surface },
     });
     return negotiateResult(result as unknown as SdkCallToolResult);
   });

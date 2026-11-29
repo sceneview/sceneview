@@ -7370,18 +7370,17 @@ fun ARFaceTracking() {
 
 ### Generate a 3D model with AI (TRELLIS.2 or Tripo) and place it in AR
 
-When no existing asset fits, generate one. The `sceneview-mcp` server's `generate_3d_model` tool
-creates a GLB from a text prompt or a source image. `provider: "trellis"` = Microsoft TRELLIS.2
-on Runware (set `RUNWARE_API_KEY`, ~$0.01–0.03 per model); `provider: "tripo"` = Tripo AI (set
-`TRIPO_API_KEY`; `quality: "fast"` = P1 low-poly AR-ready ~25–30 s, `quality: "hd"` = H3.1 quad
-topology up to ~100 s). Without `provider`, whichever key is configured is used (Tripo first); with no key at all,
-the local package uses SceneView's free tier (TRELLIS.2, a few generations per installation per day). Explicit `provider: "free"` selects the tier even when a provider key is set. Full flow: generate → download → `rememberModelInstance` → place in AR.
+The local `sceneview-mcp` stdio package can generate a GLB from a prompt or image URL. A new AI request with no provider specified uses Tripo with `TRIPO_API_KEY`, then Runware with `RUNWARE_API_KEY`, then SceneView's limited free service if enabled. Explicit `provider: "free"` selects the free service even when a key is set. The hosted MCP connector supports parametric generation from `parts` only.
 
+The free service receives your input, installation UUID, job ID, package name and version. OpenAI draws a concept image for a prompt and Runware processes that image or the downloaded photo. Free generation uses TRELLIS.2 at resolution 512 and admissions may be closed. BYOK modes send the input and the selected provider's credentials directly to Tripo or Runware. The client stores requests and recovery records locally until you delete them. [Privacy and retention](https://github.com/sceneview/sceneview/blob/main/mcp/PRIVACY.md).
+
+```js
+generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })
+// If pending, wait for pollAfterMs and resume on the same installation.
+generate_3d_model({ jobId: "<returned jobId>", save_to_path: "/absolute/path/cactus.glb" })
 ```
-1. MCP: generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })
-   → returns a temporary GLB download URL + license/attribution metadata
-2. Download the GLB IMMEDIATELY and self-host it — e.g. save as app/src/main/assets/models/cactus.glb
-```
+
+If the first response is lost, repeat the original call. Use a new `requestId` only when ordering a separate generation. A successful free job includes `modelUrl`, `viewInArUrl` and `expiresAt`. Both links grant access for seven days from admission. Download the file into `app/src/main/assets/models/cactus.glb` to bundle it with the app.
 
 ```kotlin
 @Composable

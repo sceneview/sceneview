@@ -1,91 +1,25 @@
-/**
- * generate_3d_model — BYOK text/image→GLB generation tool (Tripo or TRELLIS.2).
- *
- * Two providers, both bring-your-own-key:
- *   - Tripo (`TRIPO_API_KEY`) — documented below.
- *   - TRELLIS.2 on Runware (`RUNWARE_API_KEY`) — roughly 10× cheaper per
- *     model; see `generate-model-runware.ts`.
- * `provider` picks one explicitly; otherwise Tripo is used when its key is
- * set (unchanged behaviour), then TRELLIS.2 when only the Runware key is.
- *
- * This module holds the two AI providers only. The tool entry point is
- * `generate-model-tool.ts`, which adds the key-free parametric mode
- * (`generate-model-parametric.ts`) and the shared real-world-scale /
- * `save_to_path` output stage (`generate-model-output.ts`).
- *
- * `search_models` finds assets that already exist; this tool closes the other
- * half of the agentic asset loop: when no existing model fits, the assistant
- * generates a brand-new GLB from a text prompt or a source image using the
- * Tripo AI API (api.tripo3d.ai), then loads it with
- * `rememberModelInstance(modelLoader, ...)` and places it in AR.
- *
- * The tool is BYOK — users bring their own `TRIPO_API_KEY` (create one at
- * platform.tripo3d.ai/api-keys). We never ship or proxy a key, so there is no
- * server-side key custody, no cost to us, and no rate-limit sharing across
- * users — exactly the `SKETCHFAB_API_KEY` pattern used by `search_models`.
- *
- * Quality tiers (July 2026 Tripo model catalog):
- *   - "fast" (default) → P1 low-poly (`P1-20260311`) — AR-ready meshes,
- *     ~25–30 s, roughly $0.10–0.25 of Tripo credits per generation.
- *   - "hd" → H3.1 (`v3.1-20260211`) with quad topology + detailed geometry
- *     and textures — up to ~100 s, roughly $0.41 of Tripo credits.
- *
- * API contract (grounded against docs.tripo3d.ai, July 2026):
- *   1. POST https://api.tripo3d.ai/v2/openapi/task
- *      Authorization: Bearer <key>
- *      { "type": "text_to_model", "prompt": "...", "model_version": "..." }
- *      or
- *      { "type": "image_to_model", "file": { "type": "jpg|png|...", "url": "..." }, ... }
- *      → { "code": 0, "data": { "task_id": "..." } }
- *   2. GET https://api.tripo3d.ai/v2/openapi/task/{task_id} — poll until the
- *      status is finalized. Status enum: queued | running (ongoing) and
- *      success | failed | banned | expired | cancelled | unknown (finalized).
- *      On success, `data.output` carries the model URLs (`pbr_model`,
- *      `model`, `base_model`) plus `rendered_image`. Download URLs expire
- *      after ~5 minutes — the caller must download the GLB immediately.
- *
- * All network errors, missing keys, task failures, and poll timeouts are
- * translated to a structured `GenerateModelError` so the MCP handler can
- * render a clear message without crashing the server.
- */
+/** Provider requests are made only after the local generation journal has claimed the paid step. */
 
-import {
-  FREE_TIER_LABEL,
-  freeTierDisabledLocally,
-  generateWithFreeTier,
-} from "./generate-model-hosted.js";
-import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
-import { PACKAGE_VERSION } from "./generated/version.js";
-
-// ─── Configuration ──────────────────────────────────────────────────────────
+import { FREE_TIER_LABEL } from "./generate-model-hosted.js";
+import { RUNWARE_KEYS_URL, resumeRunwareJob, TRELLIS_TIERS } from "./generate-model-runware.js";
+import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
 
 const TRIPO_TASK_ENDPOINT = "https://api.tripo3d.ai/v2/openapi/task";
 const API_KEYS_URL = "https://platform.tripo3d.ai/api-keys";
-const MAX_PROMPT_LENGTH = 1024; // Tripo's documented prompt limit.
 
-/** How often to re-poll the task while it is queued/running. */
-const DEFAULT_POLL_INTERVAL_MS = 2_000;
-
-/**
- * Bounded polling caps. "fast" (P1) typically finishes in ~25–30 s; "hd"
- * (H3.1) can take ~100 s, so it gets a 4-minute ceiling. Beyond the cap the
- * tool returns a `timeout` error instead of hanging the MCP call forever.
- */
 const QUALITY_TIERS = {
   fast: {
     modelVersion: "P1-20260311",
     label: "fast (Tripo P1 — low-poly, AR-ready)",
-    timeoutMs: 120_000,
   },
   hd: {
     modelVersion: "v3.1-20260211",
     label: "hd (Tripo H3.1 — quad topology, detailed geometry & textures)",
-    timeoutMs: 240_000,
   },
 } as const;
 
 const LICENSE_NOTE =
-  'Generated with your own Tripo API key — usage rights follow your Tripo plan\'s terms (https://www.tripo3d.ai/api). No third-party author attribution is required, but crediting "Made with Tripo AI" is appreciated.';
+  "Generated with your own Tripo API key. Usage and attribution follow your Tripo plan (https://www.tripo3d.ai/api).";
 
 const ATTRIBUTION = "Tripo AI (https://www.tripo3d.ai)";
 
@@ -96,39 +30,11 @@ export type GenerateQuality = keyof typeof QUALITY_TIERS;
 /** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware; `"free"` = SceneView's key-free tier. */
 export type GenerateProvider = "tripo" | "trellis" | "free";
 
-export interface GenerateModelOptions {
-  /** Text prompt for text→3D. Exactly one of `prompt` / `imageUrl` is required. */
-  prompt?: string;
-  /** Public HTTPS URL of a source image (JPEG/PNG, max 20 MB) for image→3D. */
-  imageUrl?: string;
-  /**
-   * Quality tier. `"fast"` (default) = Tripo P1 low-poly — cheap and
-   * AR-ready. `"hd"` = Tripo H3.1 quad topology with detailed geometry and
-   * textures — slower and pricier.
-   */
-  quality?: GenerateQuality;
-  /**
-   * Generation provider. Omitted → Tripo when `TRIPO_API_KEY` is set,
-   * otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set.
-   */
-  provider?: GenerateProvider;
-  /**
-   * Allow the key-free tier (`generate-model-hosted.ts`) when no key is set.
-   * Only the local package passes true: on the shared hosted endpoint every
-   * caller would share one installation id.
-   */
-  allowFreeTier?: boolean;
-  /** Test/tuning hook — poll cadence. Not exposed in the MCP schema. */
-  pollIntervalMs?: number;
-  /** Test/tuning hook — overall deadline. Not exposed in the MCP schema. */
-  timeoutMs?: number;
-}
-
 export interface GeneratedModel {
   taskId: string;
-  /** Direct GLB download URL. Expires ~5 minutes after generation. */
+  /** Direct, temporary GLB download URL. */
   modelUrl: string;
-  /** Rendered preview image URL, when Tripo provides one. */
+  /** Tripo preview or Runware concept URL, if available. */
   previewImageUrl: string;
   quality: GenerateQuality;
   modelVersion: string;
@@ -142,8 +48,9 @@ export interface GeneratedModel {
   provider: GenerateProvider;
   license: string;
   attribution: string;
-  /** Free tier only: generations left today for this installation, when reported. */
-  remainingToday?: number | null;
+  viewInArUrl?: string;
+  expiresAt?: string;
+  retrievalNote?: string;
 }
 
 export interface GenerateModelSuccess {
@@ -152,6 +59,7 @@ export interface GenerateModelSuccess {
 }
 
 export type GenerateErrorCode =
+  | "pending"
   | "missing_key"
   | "unauthorized"
   | "rate_limited"
@@ -165,6 +73,7 @@ export type GenerateErrorCode =
 export interface GenerateModelError {
   ok: false;
   code: GenerateErrorCode;
+  pollAfterMs?: number;
   message: string;
 }
 
@@ -174,8 +83,6 @@ export type GenerateModelResult = GenerateModelSuccess | GenerateModelError;
 
 interface TripoEnvelope<T> {
   code?: number;
-  message?: string;
-  suggestion?: string;
   data?: T;
 }
 
@@ -203,14 +110,14 @@ const FAILED_STATUSES = new Set(["failed", "banned", "expired", "cancelled", "un
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function missingKeyError(provider?: GenerateProvider): GenerateModelError {
+export function missingKeyError(provider?: GenerateProvider): GenerateModelError {
   const envName = provider === "tripo" ? "TRIPO_API_KEY" : "RUNWARE_API_KEY";
   const intro =
     provider === "tripo"
       ? [
           "generate_3d_model needs a Tripo API key (BYOK — generations are billed to YOUR Tripo account, nothing is charged by SceneView).",
           "",
-          `1. Create an API key at ${API_KEYS_URL} (new accounts get free trial credits)`,
+          `1. Create an API key at ${API_KEYS_URL}`,
         ]
       : provider === "trellis"
         ? [
@@ -260,14 +167,6 @@ function imageTypeFromUrl(url: string): string {
   return "jpg";
 }
 
-function isHttpUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value.trim());
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /**
  * Build the task-submission body for the requested mode + quality tier.
  * Exported for tests only.
@@ -291,7 +190,7 @@ export function buildTaskBody(options: {
   }
   if (options.prompt !== undefined) {
     body.type = "text_to_model";
-    body.prompt = options.prompt;
+    body.prompt = options.prompt.trim();
   } else {
     body.type = "image_to_model";
     body.file = {
@@ -302,303 +201,229 @@ export function buildTaskBody(options: {
   return body;
 }
 
-/** Map a non-OK Tripo HTTP response to a structured error. */
-function httpError(status: number, statusText: string): GenerateModelError {
-  if (status === 401 || status === 403) {
-    return {
-      ok: false,
-      code: "unauthorized",
-      message: [
-        `Tripo rejected the API key (HTTP ${status}).`,
-        `Double-check the key at ${API_KEYS_URL}, or create a new one — keys look like "tsk_...".`,
-      ].join(" "),
-    };
-  }
-  if (status === 429) {
-    return {
-      ok: false,
-      code: "rate_limited",
-      message:
-        "Tripo rate limit reached (HTTP 429). Wait a minute and retry, or check your plan's concurrency limits at https://platform.tripo3d.ai.",
-    };
-  }
+const TRIPO_RECOVERY =
+  "Check the task and credit history in your Tripo account at https://platform.tripo3d.ai.";
+
+function tripoUnconfirmed(detail: string, code: GenerateErrorCode): GenerateModelError {
   return {
     ok: false,
-    code: "bad_response",
-    message: `Tripo returned HTTP ${status} ${statusText || ""}`.trim(),
+    code,
+    message: `${detail} A model request may already have consumed credits. ${TRIPO_RECOVERY} If you find its task ID, read GET ${TRIPO_TASK_ENDPOINT}/<task_id> with the original account key to recover its output. Repeating this operation will not submit another request.`,
   };
 }
 
-// ─── Public API ─────────────────────────────────────────────────────────────
-
-/**
- * Generate a 3D model (GLB) from a text prompt or a source image via the
- * Tripo API: submit a task, then poll until it finalizes or the bounded
- * deadline expires.
- *
- * Reads `TRIPO_API_KEY` from the environment. All error paths return a
- * `GenerateModelError` rather than throwing, so the MCP dispatcher can render
- * a friendly message without wrapping the call in a try/catch.
- */
-export async function generateModel(options: GenerateModelOptions): Promise<GenerateModelResult> {
-  // ── Input validation (no network before this passes) ──────────────────────
-  const prompt = typeof options?.prompt === "string" ? options.prompt.trim() : undefined;
-  const imageUrl = typeof options?.imageUrl === "string" ? options.imageUrl.trim() : undefined;
-  const hasPrompt = prompt !== undefined && prompt.length > 0;
-  const hasImage = imageUrl !== undefined && imageUrl.length > 0;
-
-  if (!hasPrompt && !hasImage) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message:
-        "Provide exactly one of `prompt` (text→3D) or `imageUrl` (image→3D). Both are currently empty.",
-    };
+async function submitTripo(
+  job: GenerationJob,
+  headers: Record<string, string>
+): Promise<string | GenerateModelError> {
+  // Tripo assigns the ID. Once this marker exists there is no safe second POST,
+  // even after a crash between recording the marker and sending the request.
+  if (!claimStep(job, "tripo-dispatch", {})) {
+    return (
+      readStep<GenerateModelError>(job, "tripo-refusal") ??
+      tripoUnconfirmed(
+        "The submission is in flight or its task ID was never received.",
+        "unavailable"
+      )
+    );
   }
-  if (hasPrompt && hasImage) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message:
-        "Provide exactly one of `prompt` or `imageUrl`, not both. Use `prompt` for text→3D or `imageUrl` for image→3D.",
-    };
-  }
-  if (hasPrompt && prompt.length > MAX_PROMPT_LENGTH) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
-    };
-  }
-  if (hasImage && !isHttpUrl(imageUrl)) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message: "`imageUrl` must be a public http(s) URL to a JPEG or PNG image (max 20 MB).",
-    };
-  }
-
-  const quality: GenerateQuality = options.quality === "hd" ? "hd" : "fast"; // default + unknown values → fast
-  const tier = QUALITY_TIERS[quality];
-
-  const tripoKey = process.env.TRIPO_API_KEY?.trim() ?? "";
-  const runwareKey = process.env.RUNWARE_API_KEY?.trim() ?? "";
-  const requested: GenerateProvider | undefined =
-    options.provider === "tripo" || options.provider === "trellis" || options.provider === "free"
-      ? options.provider
-      : undefined;
-  const freeTierUsable = options.allowFreeTier === true && !freeTierDisabledLocally();
-  const provider: GenerateProvider | undefined =
-    requested ??
-    (tripoKey ? "tripo" : runwareKey ? "trellis" : freeTierUsable ? "free" : undefined);
-
-  if (provider === "free") {
-    const byokHelp = missingKeyError().message;
-    if (!freeTierUsable) {
-      return {
-        ok: false,
-        code: "unavailable",
-        message: [
-          options.allowFreeTier === true
-            ? "The free tier is turned off on this machine (SCENEVIEW_FREE_GENERATION=0)."
-            : "The free tier is only available in the local package (`npx -y sceneview-mcp`), not on the shared hosted endpoint.",
-          "",
-          byokHelp,
-        ].join("\n"),
-      };
-    }
-    return generateWithFreeTier({
-      prompt: hasPrompt ? prompt : undefined,
-      imageUrl: hasImage ? imageUrl : undefined,
-      quality,
-      version: PACKAGE_VERSION,
-      byokHelp,
-      pollIntervalMs: options.pollIntervalMs,
-      timeoutMs: options.timeoutMs,
+  let response: Response;
+  try {
+    response = await fetch(TRIPO_TASK_ENDPOINT, {
+      method: "POST",
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
+      body: JSON.stringify(buildTaskBody(job)),
     });
+  } catch {
+    return tripoUnconfirmed("The submission response was lost.", "network");
   }
 
-  if (provider === "trellis") {
-    if (!runwareKey) return missingKeyError("trellis");
-    return generateWithTrellis({
-      apiKey: runwareKey,
-      prompt: hasPrompt ? prompt : undefined,
-      imageUrl: hasImage ? imageUrl : undefined,
-      quality,
-      pollIntervalMs: options.pollIntervalMs,
-      timeoutMs: options.timeoutMs,
-    });
+  // A provider can return a receipt alongside an error. Keep any assigned
+  // task ID before classifying the HTTP status so recovery remains possible.
+  const payload: TripoEnvelope<TripoSubmitData> | null = await response.json().catch(() => null);
+  const taskId = payload?.data?.task_id;
+  if (!response.ok && !(typeof taskId === "string" && taskId)) {
+    const code =
+      response.status === 401 || response.status === 403
+        ? "unauthorized"
+        : response.status === 429
+          ? "rate_limited"
+          : "bad_response";
+    const result = tripoUnconfirmed(`Tripo answered HTTP ${response.status}.`, code);
+    saveStep(job, "tripo-refusal", result);
+    return result;
   }
 
-  const apiKey = tripoKey;
-  if (!apiKey) {
-    return missingKeyError(requested);
+  if (typeof taskId !== "string" || !taskId) {
+    const detail = payload?.code
+      ? `Tripo returned code ${payload.code}.`
+      : "Tripo returned no readable task_id.";
+    const result = tripoUnconfirmed(detail, "bad_response");
+    saveStep(job, "tripo-refusal", result);
+    return result;
   }
+  try {
+    saveStep(job, "tripo-task", { taskId });
+  } catch {
+    return {
+      ok: false,
+      code: "unavailable",
+      message: `Tripo accepted task ${taskId}, but its ID could not be saved locally. A model charge is possible. Keep this ID and read GET ${TRIPO_TASK_ENDPOINT}/${encodeURIComponent(taskId)} with your original account key. ${TRIPO_RECOVERY}`,
+    };
+  }
+  return taskId;
+}
 
+async function resumeTripoJob(job: GenerationJob, apiKey: string): Promise<GenerateModelResult> {
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
     Accept: "application/json",
   };
+  const existing = readStep<{ taskId: string }>(job, "tripo-task");
+  const taskId = existing?.taskId ?? (await submitTripo(job, headers));
+  if (typeof taskId !== "string") return taskId;
 
-  // ── 1. Submit the generation task ──────────────────────────────────────────
-  const body = buildTaskBody({
-    prompt: hasPrompt ? prompt : undefined,
-    imageUrl: hasImage ? imageUrl : undefined,
-    quality,
-  });
-
-  let submitResponse: Response;
+  const url = `${TRIPO_TASK_ENDPOINT}/${encodeURIComponent(taskId)}`;
+  const recovery = `Resume this job to read GET ${url} with the original account key. Tripo may charge this task. ${TRIPO_RECOVERY}`;
+  let task: TripoTaskData | undefined;
   try {
-    submitResponse = await fetch(TRIPO_TASK_ENDPOINT, {
-      method: "POST",
+    const response = await fetch(url, {
       headers,
-      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
     });
-  } catch (err) {
-    const cause = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      code: "network",
-      message: `Could not reach Tripo (${cause}). Check your internet connection and try again.`,
-    };
-  }
-
-  if (!submitResponse.ok) {
-    return httpError(submitResponse.status, submitResponse.statusText);
-  }
-
-  let submitPayload: TripoEnvelope<TripoSubmitData>;
-  try {
-    submitPayload = (await submitResponse.json()) as TripoEnvelope<TripoSubmitData>;
-  } catch (err) {
-    const cause = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      code: "bad_response",
-      message: `Tripo returned invalid JSON: ${cause}`,
-    };
-  }
-
-  if (typeof submitPayload.code === "number" && submitPayload.code !== 0) {
-    const detail = [submitPayload.message, submitPayload.suggestion].filter(Boolean).join(" — ");
-    return {
-      ok: false,
-      code: "bad_response",
-      message: `Tripo rejected the task (code ${submitPayload.code})${detail ? `: ${detail}` : "."}`,
-    };
-  }
-
-  const taskId = submitPayload.data?.task_id;
-  if (!taskId || typeof taskId !== "string") {
-    return {
-      ok: false,
-      code: "bad_response",
-      message: "Tripo accepted the request but returned no task_id.",
-    };
-  }
-
-  // ── 2. Poll until the task finalizes (bounded) ─────────────────────────────
-  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
-  const deadline = Date.now() + timeoutMs;
-  let lastStatus = "queued";
-  let lastProgress = 0;
-
-  for (;;) {
-    let pollResponse: Response;
-    try {
-      pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers });
-    } catch (err) {
-      const cause = err instanceof Error ? err.message : String(err);
+    if (!response.ok) {
       return {
         ok: false,
-        code: "network",
-        message: `Lost connection to Tripo while polling task ${taskId} (${cause}). The generation may still complete — retry later or check https://platform.tripo3d.ai.`,
+        code: response.status === 401 || response.status === 403 ? "unauthorized" : "pending",
+        pollAfterMs: 5000,
+        message: `Tripo task ${taskId} status read returned HTTP ${response.status}. ${recovery}`,
       };
     }
+    const poll: TripoEnvelope<TripoTaskData> = await response.json();
+    task = poll?.data;
+  } catch {
+    return {
+      ok: false,
+      code: "pending",
+      pollAfterMs: 5000,
+      message: `Tripo task ${taskId} status could not be read. ${recovery}`,
+    };
+  }
 
-    if (pollResponse.status === 401 || pollResponse.status === 403) {
-      return httpError(pollResponse.status, pollResponse.statusText);
-    }
+  if (task?.task_id && task.task_id !== taskId) {
+    return {
+      ok: false,
+      code: "bad_response",
+      message: `Tripo returned a different task. ${recovery}`,
+    };
+  }
+  const creditsConsumed = typeof task?.consumed_credit === "number" ? task.consumed_credit : null;
+  const charge =
+    creditsConsumed === null ? "" : ` Tripo reported ${creditsConsumed} credits consumed.`;
+  const status = task?.status;
+  if (status && FAILED_STATUSES.has(status)) {
+    return {
+      ok: false,
+      code: "task_failed",
+      message: `Tripo task ${taskId} ended with status "${status}".${charge} ${TRIPO_RECOVERY}`,
+    };
+  }
+  if (status !== "success") {
+    const progress = typeof task?.progress === "number" ? ` (${task.progress}%)` : "";
+    return {
+      ok: false,
+      code: "pending",
+      pollAfterMs: 5000,
+      message: `Tripo task ${taskId}: ${status ?? "status unavailable"}${progress}.${charge} ${recovery}`,
+    };
+  }
+  const output = task?.output;
+  const modelUrl = [output?.pbr_model, output?.model, output?.base_model].find(
+    (candidate): candidate is string =>
+      typeof candidate === "string" && /^https?:\/\//i.test(candidate)
+  );
+  if (!modelUrl) {
+    return {
+      ok: false,
+      code: "bad_response",
+      message: `Tripo task ${taskId} succeeded but returned no model URL.${charge} ${recovery}`,
+    };
+  }
+  return {
+    ok: true,
+    model: {
+      taskId,
+      modelUrl,
+      previewImageUrl: output?.rendered_image ?? "",
+      quality: job.quality,
+      modelVersion: QUALITY_TIERS[job.quality].modelVersion,
+      mode: job.prompt !== undefined ? "text" : "image",
+      input: job.prompt ?? job.imageUrl ?? "",
+      creditsConsumed,
+      costUsd: null,
+      provider: "tripo",
+      license: LICENSE_NOTE,
+      attribution: ATTRIBUTION,
+    },
+  };
+}
 
-    // Transient poll hiccups (429 burst, 5xx, malformed JSON) are tolerated:
-    // keep polling until the bounded deadline instead of failing the task.
-    if (pollResponse.ok) {
-      let pollPayload: TripoEnvelope<TripoTaskData> | undefined;
+/** Advance a journaled job. Re-read a finished task to refresh its temporary GLB URL. */
+export async function resumePaidJob(job: GenerationJob): Promise<GenerateModelResult> {
+  if (job.provider === "free") throw new Error("Expected a bring-your-own-key job.");
+  const previous = readStep<GeneratedModel>(job, "delivered");
+  const failure = readStep<GenerateModelError>(job, "terminal");
+  if (failure && !previous) return failure;
+  const key = (
+    job.provider === "tripo" ? process.env.TRIPO_API_KEY : process.env.RUNWARE_API_KEY
+  )?.trim();
+  const result = !key
+    ? missingKeyError(job.provider)
+    : job.provider === "tripo"
+      ? await resumeTripoJob(job, key)
+      : await resumeRunwareJob(job, key);
+  if (!result.ok) {
+    if (previous)
+      return {
+        ok: true,
+        model: {
+          ...previous,
+          retrievalNote: `Last saved download link. Its current availability could not be confirmed. ${result.message}`,
+        },
+      };
+    if (result.code === "task_failed") {
       try {
-        pollPayload = (await pollResponse.json()) as TripoEnvelope<TripoTaskData>;
+        saveStep(job, "terminal", result);
       } catch {
-        pollPayload = undefined;
-      }
-
-      const task = pollPayload?.data;
-      const status = task?.status;
-      if (typeof status === "string") {
-        lastStatus = status;
-        if (typeof task?.progress === "number") lastProgress = task.progress;
-
-        if (status === "success") {
-          const output = task?.output ?? {};
-          const modelUrl = output.pbr_model || output.model || output.base_model || "";
-          if (!modelUrl) {
-            return {
-              ok: false,
-              code: "bad_response",
-              message: `Tripo task ${taskId} succeeded but returned no model URL.`,
-            };
-          }
-          return {
-            ok: true,
-            model: {
-              taskId,
-              modelUrl,
-              previewImageUrl: output.rendered_image ?? "",
-              quality,
-              modelVersion: tier.modelVersion,
-              mode: hasPrompt ? "text" : "image",
-              input: hasPrompt ? prompt : (imageUrl as string),
-              creditsConsumed:
-                typeof task?.consumed_credit === "number" ? task.consumed_credit : null,
-              costUsd: null,
-              provider: "tripo",
-              license: LICENSE_NOTE,
-              attribution: ATTRIBUTION,
-            },
-          };
-        }
-
-        if (FAILED_STATUSES.has(status)) {
-          return {
-            ok: false,
-            code: "task_failed",
-            message: [
-              `Tripo task ${taskId} finalized with status "${status}".`,
-              status === "failed"
-                ? "Try rephrasing the prompt (or a clearer source image) and generate again."
-                : "Check the task on https://platform.tripo3d.ai for details.",
-            ].join(" "),
-          };
-        }
-        // queued / running → keep polling.
+        /* the provider ID still allows a status read */
       }
     }
-
-    if (Date.now() >= deadline) {
-      return {
-        ok: false,
-        code: "timeout",
-        message: [
-          `Tripo task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`,
-          `(last status: "${lastStatus}", progress ${lastProgress}%).`,
-          "The generation may still complete on Tripo's side — credits may be consumed.",
-          "Retry, or check the task on https://platform.tripo3d.ai.",
-        ].join(" "),
-      };
+    if (result.code === "missing_key") {
+      if (job.provider === "tripo" && readStep(job, "tripo-dispatch")) {
+        const id = readStep<{ taskId: string }>(job, "tripo-task")?.taskId;
+        result.message += `\nA model request may already have consumed credits. ${id ? `Tripo task ${id}. Read GET ${TRIPO_TASK_ENDPOINT}/${encodeURIComponent(id)} with a key for the same account.` : "The task ID was never received."} ${TRIPO_RECOVERY}`;
+      } else if (job.provider === "trellis") {
+        for (const phase of ["concept", "model"]) {
+          const task = readStep<{ taskUUID: string }>(job, `runware-${phase}-dispatch`);
+          if (!task) continue;
+          const cost = readStep<{ cost: number }>(job, `runware-${phase}-cost`)?.cost;
+          result.message += `\nRunware ${phase} UUID ${task.taskUUID}. ${cost === undefined ? "A charge is possible." : `Last reported charge: US$${cost}.`} Recover with getResponse from the original account.`;
+        }
+      }
     }
-
-    await sleep(pollIntervalMs);
+    return result;
   }
+  try {
+    saveStep(job, "delivered", result.model);
+  } catch {
+    result.model.retrievalNote =
+      "The model is ready, but the download link could not be saved locally. Keep the task ID and download the GLB now.";
+  }
+  return result;
 }
 
 /**
@@ -620,13 +445,17 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     : trellis
       ? TRELLIS_TIERS[m.quality].label
       : QUALITY_TIERS[m.quality].label;
-  const expiry = trellis
-    ? "the download link is temporary — download the file NOW and self-host it"
-    : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
+  const expiry = free
+    ? `accessible until ${m.expiresAt} (seven days from admission)`
+    : trellis
+      ? "the download link is temporary — download the file NOW and self-host it"
+      : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
   const lines: string[] = [
     `## Generated 3D model (${tierLabel})`,
     "",
     `- **GLB download:** ${m.modelUrl}`,
+    ...(m.viewInArUrl ? [`- **Open the model:** ${m.viewInArUrl}`] : []),
+    ...(m.retrievalNote ? [m.retrievalNote] : []),
     `- **⚠️ URL expiry:** ${expiry} (e.g. copy it into your app's \`assets/models/\`).`,
     ...(m.previewImageUrl
       ? [`- **${trellis ? "Concept image" : "Preview"}:** ${m.previewImageUrl}`]
@@ -635,10 +464,7 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     `- **Model version:** ${m.modelVersion}`,
     `- **Task ID:** \`${m.taskId}\``,
     ...(m.creditsConsumed !== null ? [`- **Tripo credits consumed:** ${m.creditsConsumed}`] : []),
-    ...(m.costUsd !== null ? [`- **Cost:** US$${m.costUsd} (billed to your Runware account)`] : []),
-    ...(free && typeof m.remainingToday === "number"
-      ? [`- **Free generations left today:** ${m.remainingToday}`]
-      : []),
+    ...(m.costUsd !== null ? [`- **Reported Runware cost:** US$${m.costUsd}`] : []),
     `- **License:** ${m.license}`,
     `- **Generator:** ${m.attribution}`,
     "",
@@ -649,7 +475,7 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     'val model = rememberModelInstance(modelLoader, "models/generated.glb")',
     "```",
     "",
-    'Place it in AR with `AnchorNode` + `ModelNode` — see the llms.txt recipe "Generate a 3D model with AI (Tripo) and place it in AR".',
+    'Place it in AR with `AnchorNode` + `ModelNode` — see the llms.txt recipe "Generate a 3D model with AI (TRELLIS.2 or Tripo) and place it in AR".',
   ];
   return lines.join("\n");
 }
