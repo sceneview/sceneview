@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
 import androidx.compose.material3.Button
@@ -142,6 +144,7 @@ private enum class BallKind(
 ) {
     Rubber(R.string.demo_rolling_balls_ball_rubber, 0.075f, 0.82f, 0.03f, 1f, TrayStage.RUBBER_COLORS.first()),
     Steel(R.string.demo_rolling_balls_ball_steel, 0.06f, 0.35f, 0.008f, 4f, TrayStage.STEEL_COLOR),
+    Brass(R.string.demo_rolling_balls_ball_brass, 0.062f, 0.52f, 0.009f, 3.2f, TrayStage.BRASS_COLOR),
     Glass(R.string.demo_rolling_balls_ball_glass, 0.065f, 0.5f, 0.012f, 1.6f, TrayStage.GLASS_COLOR),
 }
 
@@ -197,6 +200,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     var nextId by remember { mutableIntStateOf(balls.size) }
     var dropCount by remember { mutableIntStateOf(0) }
     var selectedKind by remember { mutableStateOf(BallKind.Rubber) }
+    var boardFinish by remember { mutableStateOf(TrayStage.BoardFinish.MapleWalnut) }
     var liveBodyCount by remember { mutableIntStateOf(0) }
     var collisions by remember { mutableIntStateOf(0) }
 
@@ -304,6 +308,10 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     val board = rememberBoardMaterials(materialLoader, sky.floor)
     LaunchedEffect(board, sky.floor) {
         board.floor.setSrgbColor(sky.floor)
+        renderInvalidator.requestRender()
+    }
+    LaunchedEffect(board, boardFinish) {
+        board.applyFinish(boardFinish)
         renderInvalidator.requestRender()
     }
 
@@ -523,6 +531,22 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                     Text(stringResource(R.string.demo_rolling_balls_drop))
                 }
                 GlassChip(
+                    label = stringResource(R.string.demo_rolling_balls_burst),
+                    selected = false,
+                    icon = Icons.Outlined.AutoAwesome,
+                    toggle = false,
+                    onClick = {
+                        // Fun mixed studio cascade: one of each finish plus a bouncing rubber ball.
+                        listOf(
+                            BallKind.Brass,
+                            BallKind.Glass,
+                            BallKind.Rubber,
+                            BallKind.Steel,
+                            BallKind.Rubber,
+                        ).forEach { kind -> drop(kind, 1, null) }
+                    },
+                )
+                GlassChip(
                     label = stringResource(R.string.demo_rolling_balls_tilt_drag),
                     selected = tiltEnabled,
                     icon = Icons.Rounded.ScreenRotationAlt,
@@ -530,6 +554,14 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                     onClick = {
                         tiltEnabled = !tiltEnabled
                         hintDismissed = false
+                    },
+                )
+                GlassActionPill(
+                    icon = Icons.Outlined.Palette,
+                    label = stringResource(R.string.demo_rolling_balls_board_chip),
+                    onClick = {
+                        boardFinish = boardFinish.next
+                        renderInvalidator.requestRender()
                     },
                 )
                 GlassActionPill(
@@ -580,6 +612,31 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            Text(
+                text = stringResource(R.string.demo_rolling_balls_board_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+            ) {
+                TrayStage.BoardFinish.entries.forEach { finish ->
+                    val labelRes = when (finish) {
+                        TrayStage.BoardFinish.MapleWalnut -> R.string.demo_rolling_balls_board_maple
+                        TrayStage.BoardFinish.SmokedOak -> R.string.demo_rolling_balls_board_smoked
+                        TrayStage.BoardFinish.HinokiEbony -> R.string.demo_rolling_balls_board_hinoki
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            boardFinish = finish
+                            renderInvalidator.requestRender()
+                        },
+                        enabled = boardFinish != finish,
+                    ) { Text(stringResource(labelRes)) }
+                }
+            }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             Text(
                 text = stringResource(R.string.demo_rolling_balls_tilt_label),
@@ -738,6 +795,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                                 materialInstance = when (ball.kind) {
                                     BallKind.Rubber -> board.rubber[ball.tint.mod(board.rubber.size)]
                                     BallKind.Steel -> board.steel
+                                    BallKind.Brass -> board.brass
                                     BallKind.Glass -> board.glass
                                 },
                                 position = ball.start,
@@ -808,11 +866,21 @@ private class BoardMaterials(
     val frameAlongY: MaterialInstance,
     val floor: MaterialInstance,
     val steel: MaterialInstance,
+    val brass: MaterialInstance,
     val glass: MaterialInstance,
     val rubber: List<MaterialInstance>,
 ) {
     val all: List<MaterialInstance>
-        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, floor, steel, glass) + rubber
+        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, floor, steel, brass, glass) + rubber
+
+    fun applyFinish(finish: TrayStage.BoardFinish) {
+        field.setSrgbColor("earlyColor", finish.fieldEarly)
+        field.setSrgbColor("lateColor", finish.fieldLate)
+        listOf(frameAlongX, frameAlongZ, frameAlongY).forEach { frame ->
+            frame.setSrgbColor("earlyColor", finish.frameEarly)
+            frame.setSrgbColor("lateColor", finish.frameLate)
+        }
+    }
 }
 
 @Composable
@@ -865,6 +933,7 @@ private fun rememberBoardMaterials(materialLoader: MaterialLoader, floorColor: C
             // Recoloured in place when the theme flips — see the LaunchedEffect on `sky.floor`.
             floor = studio(floorColor, metallic = 0f, roughness = PHYSICS_STAGE_FLOOR_ROUGHNESS),
             steel = studio(TrayStage.STEEL_COLOR, metallic = 1f, roughness = TrayStage.STEEL_ROUGHNESS),
+            brass = studio(TrayStage.BRASS_COLOR, metallic = 1f, roughness = TrayStage.BRASS_ROUGHNESS),
             glass = materialLoader.createInstance(glass).apply {
                 setSrgbColor(TrayStage.GLASS_COLOR)
                 setParameter("roughness", TrayStage.GLASS_ROUGHNESS)
@@ -1298,9 +1367,9 @@ private fun openingBalls(firstId: Int): List<TrayBall> {
         velocity = Position(1.9f, 0.4f, 0f),
     )
     val kinds = listOf(
-        BallKind.Rubber, BallKind.Rubber, BallKind.Rubber,
-        BallKind.Glass, BallKind.Glass,
-        BallKind.Rubber,
+        BallKind.Rubber, BallKind.Brass, BallKind.Rubber,
+        BallKind.Glass, BallKind.Brass,
+        BallKind.Glass,
     )
     return listOf(cue) + pyramid.mapIndexed { i, p -> TrayBall(firstId + 1 + i, kinds[i], p, tint = i) }
 }

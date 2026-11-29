@@ -14,4 +14,12 @@
     <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
     <string name="demo_cosmos_autoplay_pause">Pause autoplay</string>
     <string name="demo_cosmos_spacetime_legend">Spacetime: every mass bends the fabric</string>
+    <string name="demo_cosmos_speed_label">Time warp: %1$s</string>
+    <string name="demo_cosmos_recenter">Recenter</string>
+    <string name="demo_cosmos_recenter_label">Recenter camera on subject</string>
+    <string name="demo_cosmos_badge_galaxy">SPIRAL GALAXY · 48K STARS</string>
+    <string name="demo_cosmos_badge_star">G2V STAR · RINGED WORLD</string>
+    <string name="demo_cosmos_badge_spacetime">SPACETIME · GRAVITY WELL</string>
+    <string name="demo_cosmos_badge_burst">SUPERNOVA · SHOCKWAVE</string>
+    <string name="demo_cosmos_badge_flow">MAGNETIC FLOW · FIELD LINES</string>
 </resources>
