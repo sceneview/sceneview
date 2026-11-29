@@ -56,7 +56,7 @@ internal class AskSseParser {
         val json = Json.parseToJsonElement(payload) as? JsonObject ?: error("Invalid SSE object")
         fun string(key: String): String? = (json[key] as? JsonPrimitive)
             ?.takeIf { it.isString }?.content
-        string("error")?.let { return AnswerChunk.Failed(it) }
+        string("error")?.let { return AnswerChunk.Failed(it, string("code")) }
         if ((json["done"] as? JsonPrimitive)?.booleanOrNull == true) {
             val doodle = when (string("doodle")) {
                 "underline" -> Doodle.Underline

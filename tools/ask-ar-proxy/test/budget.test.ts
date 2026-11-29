@@ -117,13 +117,17 @@ it("charges before the model attempt, retains failed attempts, and emits an Andr
   const denied = await ask(binding(db));
   expect(denied.status).toBe(200);
   expect(denied.headers.get("Content-Type")).toContain("text/event-stream");
-  expect(await denied.text()).toBe('data: {"error":"Live question limit reached. Please try again later."}\n\n');
+  expect(await denied.text()).toBe(
+    'data: {"error":"Live question limit reached. Please try again later.","code":"budget_exhausted"}\n\n',
+  );
   expect(stream).toHaveBeenCalledTimes(1);
 });
 
 it("withholds model access on a missing binding or an ambiguous acknowledgement", async () => {
   for (const database of [undefined, { prepare: () => ({ first: async () => ({}) }) }]) {
-    expect(await (await ask(database as BudgetDatabase)).text()).toContain("Live question budget unavailable");
+    expect(await (await ask(database as BudgetDatabase)).text()).toBe(
+      'data: {"error":"Live question budget unavailable.","code":"budget_unavailable"}\n\n',
+    );
   }
   expect(stream).not.toHaveBeenCalled();
 });
