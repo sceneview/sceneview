@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SceneView for teams — SceneView</title>
+<meta name="description" content="Upgrades from SceneView 2.x, crash fixes, custom 3D and AR features and company sponsorship, done with the maintainers of the open source SDK. Scoped and quoted per request.">
+<link rel="canonical" href="https://sceneview.github.io/teams.html">
+<meta property="og:title" content="SceneView for teams — SceneView">
+<meta property="og:description" content="Upgrades from SceneView 2.x, crash fixes, custom 3D and AR features and company sponsorship, done with the maintainers of the open source SDK. Scoped and quoted per request.">
+<meta property="og:image" content="https://sceneview.github.io/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.github.io/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.github.io/teams.html">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<meta name="twitter:title" content="SceneView for teams — SceneView">
+<meta name="twitter:description" content="Upgrades from SceneView 2.x, crash fixes, custom 3D and AR features and company sponsorship, done with the maintainers of the open source SDK. Scoped and quoted per request.">
+<meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+<meta name="twitter:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/v2.js" defer></script></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-1-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-1-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-1-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-1-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-1-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-1-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-1-right)"/>
+  </g>
+</svg><span>SceneView<small>Spatial SDK</small></span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<main id="main">
+<section class="page-intro">
+<p class="eyebrow">SCENEVIEW FOR TEAMS</p>
+<h1>Your app runs SceneView.<br><em>Work with its maintainers.</em></h1>
+<p>When a migration, a blocking crash or a new 3D feature can't wait for the issue tracker, the people who maintain SceneView can do the work with your team. Same open source SDK, same Apache 2.0 license.</p>
+<div class="actions">
+<a class="button primary" href="#contact">Describe your project</a>
+<a class="button" href="/docs/upgrading-from-2-3/">Upgrading from 2.3</a></div>
+<p class="note">Every request gets a written scope and a quote. Nothing is sold by the hour from a price list.</p></section>
+<section class="section sponsor-work">
+<div>
+<p class="eyebrow">THREE WAYS TO WORK TOGETHER</p>
+<h2>From one fix<br>to a whole feature.</h2>
+<p>Most apps in production still ship SceneView 2.x. Moving them forward, or building what comes next, is work we know well.</p></div>
+<div class="work-list">
+<article>
+<h3>Upgrade and support.</h3>
+<p>Move from 2.x or 3.x to 4.x and Jetpack Compose. Recompile your <code>.filamat</code> materials for the new Filament. Track down a crash or an ANR that blocks your release. Review your integration before it ships.</p></article>
+<article>
+<h3>A feature built for your product.</h3>
+<p>A product viewer, true-scale placement in a room, AR measurement, a configurator, a glTF pipeline that stays light on low-end phones. Generic parts go back into SceneView, so you are not left maintaining a private fork.</p></article>
+<article>
+<h3>Company sponsorship.</h3>
+<p>Recurring support for the SDK your app depends on, with your logo on the README and on Open Collective. Sponsorship funds shared maintenance; it is not a support contract.</p></article></div></section>
+<section class="section docs-links">
+<div>
+<p class="eyebrow">HOW IT WORKS</p>
+<h2>Scoped, written,<br>invoiced openly.</h2>
+<p>Paid work is invoiced by Open Source Collective, SceneView's fiscal host, a US non-profit that signs agreements and publishes every transaction on a <a class="text-link" href="https://opencollective.com/sceneview">public ledger</a>.</p></div>
+<div class="link-list">
+<a href="#contact"><b>1. Tell us about the app</b><span>Company, app, SceneView version and what you need</span></a>
+<a href="#contact"><b>2. Get a written scope</b><span>What will be done, how it is checked, when, and the quote</span></a>
+<a href="#contact"><b>3. Review the work as pull requests</b><span>Delivered on your branch, tested on real devices</span></a>
+<a href="https://github.com/sceneview/sceneview/discussions"><b>Free, as always</b><span>The SDK, docs, issues and discussions stay open to everyone</span></a></div></section>
+<section class="section teams-contact" id="contact">
+<div>
+<p class="eyebrow">CONTACT</p>
+<h2>Describe<br>your project.</h2>
+<p>The form opens a pre-filled email to <a class="text-link" href="mailto:hello@sceneview.dev?subject=SceneView%20for%20teams">hello@sceneview.dev</a> in your mail app. Nothing is stored on this site. You can also write to that address directly.</p>
+<p class="note">Please don't send credentials, keys or confidential source code in a first message.</p></div>
+<form class="teams-form" id="teams-form" action="mailto:hello@sceneview.dev" method="post" enctype="text/plain">
+<label for="teams-company">Company</label>
+<input id="teams-company" name="company" autocomplete="organization" required>
+<label for="teams-app">App or product (store link or name)</label>
+<input id="teams-app" name="app" placeholder="https://play.google.com/store/apps/details?id=…">
+<label for="teams-version">SceneView version today</label>
+<select id="teams-version" name="version">
+<option>2.x</option>
+<option>3.x</option>
+<option>4.x</option>
+<option>Sceneform</option>
+<option>Not using it yet</option>
+<option>Not sure</option></select>
+<label for="teams-need">What you need</label>
+<select id="teams-need" name="need">
+<option>Upgrade or support</option>
+<option>A custom 3D or AR feature</option>
+<option>Company sponsorship</option>
+<option>Something else</option></select>
+<label for="teams-details">Details and timing</label>
+<textarea id="teams-details" name="details" rows="6" placeholder="What should work, on which devices, and by when?"></textarea>
+<button class="button primary" type="submit">Open the email</button>
+<p class="note" id="teams-status" role="status"></p></form></section></main>
+<style>
+.teams-contact{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:start}.teams-contact>*{min-width:0}
+.teams-form label{display:block;font-size:.875rem;margin:18px 0 8px}.teams-form label:first-child{margin-top:0}
+.teams-form textarea{width:100%;min-width:0;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;font:inherit;font-size:.875rem;resize:vertical}
+.teams-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:5px}.teams-form .button{margin-top:24px;width:100%}
+.docs-links p .text-link,.teams-contact p .text-link{font-size:inherit}
+@media(max-width:700px){.teams-contact{grid-template-columns:1fr;gap:30px}}
+</style>
+<script>
+(function () {
+  var form = document.getElementById('teams-form');
+  if (!form) return;
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var v = function (id) { return (document.getElementById(id).value || '').trim(); };
+    var company = v('teams-company'), need = v('teams-need');
+    var subject = 'SceneView for teams: ' + need + (company ? ' (' + company + ')' : '');
+    var body = [
+      'Company: ' + company,
+      'App or product: ' + v('teams-app'),
+      'SceneView version: ' + v('teams-version'),
+      'Need: ' + need,
+      '',
+      v('teams-details')
+    ].join('\n');
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'teams_request', { need: need, sceneview_version: v('teams-version') });
+    }
+    window.location.href = 'mailto:hello@sceneview.dev?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    document.getElementById('teams-status').textContent = 'Your mail app should open now. If it does not, write to hello@sceneview.dev.';
+  });
+})();
+</script>
+<footer>
+<div class="footer-top">
+<a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
+  <defs>
+    <radialGradient id="sv-icon-2-bg-glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sv-icon-2-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="sv-icon-2-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect aria-hidden="true" fill="#090B10"/>
+  <rect aria-hidden="true" fill="url(#sv-icon-2-bg-glow)"/>
+  <g transform="translate(0, 1.5)">
+    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-2-top)"/>
+    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-2-left)"/>
+    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-2-right)"/>
+  </g>
+</svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<a href="https://github.com/sceneview/sceneview">Source on GitHub</a></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a>
+<a href="https://github.com/sceneview/sceneview/discussions">Community</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>

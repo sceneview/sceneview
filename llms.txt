@@ -141,6 +141,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Comparison with alternatives](https://sceneview.github.io/docs/comparison/): Sceneform, Unity, Filament, model-viewer
 - [Samples](https://sceneview.github.io/docs/samples/): the demo apps and what each one shows
 - [Community](https://sceneview.github.io/docs/community/): where to ask
+- [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
 - [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
 
 ---
