@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import android.content.Intent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Share
 import androidx.activity.compose.BackHandler
@@ -133,9 +134,10 @@ fun SpatialAnswer(
     var inAR by rememberSaveable(spec) { mutableStateOf(false) }
     fun returnToCard() { inAR = false; onEvent(SpatialAnswerEvent.ReturnedToCard) }
     // The viewport stays outside a scrolling SurfaceView: Texture supports card clipping and scrolling.
+    val locale = LocalConfiguration.current.locales[0]
     Card(modifier) {
         Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-            Text(spec.label.replaceFirstChar { it.titlecase(Locale.getDefault()) },
+            Text(spec.label.replaceFirstChar { it.titlecase(locale) },
                 style = MaterialTheme.typography.titleLarge)
             Text(stringResource(when (spec.dimensionSource) {
                 DimensionSource.USER -> R.string.spatial_source_user
