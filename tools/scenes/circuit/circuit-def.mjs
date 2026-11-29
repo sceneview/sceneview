@@ -8,7 +8,7 @@ export const TRACK = { half: 7.5, zMin: -170, zMax: 170 };
 export const EMIT = {
   flood: { color: [1.0, 0.94, 0.84], strength: 22 },
   led: { color: [0.85, 0.91, 1.0], strength: 3.2 },
-  ledWarm: { color: [1.0, 0.68, 0.34], strength: 4.5 },
+  ledWarm: { color: [1.0, 0.68, 0.34], strength: 2.8 },
   startRed: { color: [1.0, 0.03, 0.015], strength: 22 },
   city: { color: [1.0, 0.7, 0.42], strength: 5 },
   cityCool: { color: [0.6, 0.8, 1.0], strength: 4.5 },
@@ -17,8 +17,8 @@ export const EMIT = {
   garage: { tex: 'garage.jpg', color: [0.22, 0.14, 0.08], strength: 0.48 },
   seats: { tex: 'stand.png', color: [0.06, 0.06, 0.08], strength: 0.22 },
   window: { tex: 'windows.jpg', color: [0.22, 0.16, 0.1], strength: 0.62 },
-  board: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 0.9 },
-  banner: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 1.1 }
+  board: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 1.35 },
+  banner: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 1.50 }
 };
 // The five columns of the start gantry are five materials, so the page can light them one
 // after the other (setMaterial('Light startRed0'…)): same look as the shared entry.
@@ -87,8 +87,8 @@ export function buildSet() {
   // ── Left: pit wall carrying LED boards, a catch fence, then the pit building ──
   const wx = -(H + 3.9);
   box('concrete', [wx, 0.55, 0], [0.4, 1.1, 340]);
-  // LED perimeter boards on the track face of the wall: understated paddock rhythm (every 18 m).
-  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.36, 0], { uv: [0, 0, 18, 1] });
+  // LED perimeter boards on the track face of the wall: phase-aligned so SCENEVIEW reads in full on both sides of the car.
+  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.36, 0], { uv: [0.58, 0, 18.58, 1] });
   panel('ledWarm', [wx + 0.21, 1.04, 0], [0, 0, -170], [0, 0.018, 0]);  // subtle warm amber rail reflection on wet asphalt
   for (let i = -34; i <= 34; i++) box('truss', [wx, 1.95, i * 5], [0.07, 1.7, 0.07]);   // fence posts
   box('truss', [wx, 2.8, 0], [0.06, 0.06, 340]);
