@@ -378,8 +378,22 @@ internal fun cinematicHeroPath(
         aspect = aspect,
         elevationDegrees = HERO_FIT_ELEVATION_DEGREES,
     ).takeIf { it.isFinite() && it > 0f } ?: 1f
-    val beats = HERO_BEATS
-    val keyframes = beats.mapIndexed { index, beat ->
+    // The spline runs through positions, so a wide arc between two beats would cut its chord and
+    // swoop in on the subject: each authored segment is split into steps of at most
+    // HERO_MAX_ARC_STEP_DEGREES, in equal time, so the camera stays on the orbit between beats.
+    val segmentSeconds = durationSeconds / (HERO_BEATS.size - 1)
+    val samples = buildList {
+        HERO_BEATS.zipWithNext().forEachIndexed { segment, (from, to) ->
+            val arc = kotlin.math.abs(to.azimuthDegrees - from.azimuthDegrees)
+            val steps = kotlin.math.ceil(arc / HERO_MAX_ARC_STEP_DEGREES).toInt().coerceAtLeast(1)
+            for (step in 0 until steps) {
+                val f = step.toFloat() / steps
+                add(lerpBeat(from, to, f) to segmentSeconds * (segment + f))
+            }
+        }
+        add(HERO_BEATS.last() to durationSeconds)
+    }
+    val keyframes = samples.map { (beat, seconds) ->
         CameraPoseKeyframe(
             CameraShot(
                 target = bounds.center,
@@ -387,7 +401,7 @@ internal fun cinematicHeroPath(
                 elevationDegrees = beat.elevationDegrees,
                 distance = fit * beat.distanceScale,
             ).toPose(),
-            durationSeconds * index / (beats.size - 1),
+            seconds,
         )
     }
     return CameraPosePath(
@@ -397,6 +411,14 @@ internal fun cinematicHeroPath(
         loop = true,
     )
 }
+
+private fun lerpBeat(a: HeroBeat, b: HeroBeat, f: Float) = HeroBeat(
+    azimuthDegrees = a.azimuthDegrees + (b.azimuthDegrees - a.azimuthDegrees) * f,
+    elevationDegrees = a.elevationDegrees + (b.elevationDegrees - a.elevationDegrees) * f,
+    distanceScale = a.distanceScale + (b.distanceScale - a.distanceScale) * f,
+)
+
+private const val HERO_MAX_ARC_STEP_DEGREES = 20f
 
 /** One beat of [cinematicHeroPath]: where the camera is, round the subject. */
 internal data class HeroBeat(val azimuthDegrees: Float, val elevationDegrees: Float, val distanceScale: Float)
