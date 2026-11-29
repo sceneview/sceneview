@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
  * Collects and animates concurrently, including pauses between network deltas. Invoke from
  * the demo's main-thread coroutine after placement; cancellation stops both jobs. Returns
  * a terminal failure for the screen to present, or null on success (including fallback).
+ * [onFailure] sees every failure, including one the offline fallback then answered.
  */
 internal suspend fun playAskStream(
     provider: StreamingAnswerProvider,
@@ -25,6 +26,7 @@ internal suspend fun playAskStream(
     val receiver = launch {
         val stream = liveContext?.let { provider.stream(question, it) } ?: provider.stream(question, context)
         stream.collect { chunk ->
+            // Seen even when the fallback then answers, which clears the terminal failure.
             if (chunk is AnswerChunk.Failed) onFailure(chunk)
             handwriting = ink.accept(chunk, elapsed)
             onFrame(handwriting, elapsed)

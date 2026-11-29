@@ -592,13 +592,17 @@ private fun AskInArScene(
             state.phase = AskPhase.Thinking
             var firstTextLogged = false
             var quotaFailure = false
+            var budgetSpent = false
             val failed = playAskStream(
                 provider = provider,
                 question = question,
                 context = answerContext,
                 liveContext = liveContext,
                 onFailure = { failure ->
-                    if (isAskQuotaFailure(failure.reason)) {
+                    if (failure.budget) {
+                        // The shared live budget, not this phone's quota: no cooldown, a notice.
+                        budgetSpent = true
+                    } else if (isAskQuotaFailure(failure.reason)) {
                         quotaFailure = true
                         quota = quota.reached(System.currentTimeMillis(), failure.retryAfterSeconds)
                         quotaStore.edit().putLong("until", quota.untilMillis).apply()
@@ -620,7 +624,9 @@ private fun AskInArScene(
                 state.phase = AskPhase.Idle
                 return
             }
-            if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
+            // The shared live budget is spent: say so once, above the offline answer that follows.
+            if (budgetSpent) state.notice = R.string.demo_ask_ar_live_budget
+            else if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
             // The failure reason can come from the server and may contain conversation text.
             Log.i(
                 LOG_TAG,
@@ -893,13 +899,16 @@ private fun AskInArScene(
         chromeHidden = hideChrome,
         recorder = recorder,
         bottomOverlay = {
-            // One voice at a time: once a question is on screen, its answer does the guiding.
+            // One voice at a time: once a question is on screen, its answer does the guiding. A
+            // notice about the live service (spent budget, unavailable) still shows above it.
             val conversing = state.typing || state.question.isNotBlank() || state.transcript.isNotEmpty()
+            val guidance = notice == R.string.demo_ask_ar_tracking_hint
             if (!hideChrome) DemoStatusBanner(
                 text = when {
-                    !cameraReady || conversing -> null
-                    !isTracking -> stringResource(R.string.demo_ask_ar_tracking_hint)
-                    notice != null -> stringResource(notice)
+                    !cameraReady -> null
+                    notice != null && !guidance -> stringResource(notice)
+                    conversing -> null
+                    !isTracking || guidance -> stringResource(R.string.demo_ask_ar_tracking_hint)
                     else -> null
                 },
                 tone = if (isTracking) DemoStatusTone.Guidance else DemoStatusTone.Progress,

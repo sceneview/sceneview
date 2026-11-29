@@ -8,7 +8,7 @@ import org.junit.Test
 class AskSseParserTest {
     @Test fun `quota SSE preserves the countdown and stops further text`() {
         val parser = AskSseParser()
-        assertEquals(listOf(AnswerChunk.Failed("quota_reached", 90)), parser.feed(
+        assertEquals(listOf(AnswerChunk.Failed("quota_reached", retryAfterSeconds = 90)), parser.feed(
             "data: {\"error\":\"quota_reached\",\"retryAfterSeconds\":90}\n\ndata: {\"t\":\"ignored\"}\n\n",
         ))
         assertTrue(parser.terminal)
@@ -38,6 +38,21 @@ class AskSseParserTest {
             listOf(AnswerChunk.Failed("Unavailable")),
             parser.feed("data: {\"error\":\"Unavailable\"}\n\ndata: {\"t\":\"ignored\"}\n\n"),
         )
+    }
+
+    @Test fun `budget events keep the proxy's stable code`() {
+        val exhausted = AskSseParser().feed(
+            "data: {\"error\":\"Live question limit reached. Please try again later.\",\"code\":\"budget_exhausted\"}\n\n",
+        ).single() as AnswerChunk.Failed
+        assertEquals(AnswerChunk.Failed.BUDGET_EXHAUSTED, exhausted.code)
+        assertTrue(exhausted.budget)
+        val unavailable = AskSseParser().feed(
+            "data: {\"error\":\"Live question budget unavailable.\",\"code\":\"budget_unavailable\"}\n\n",
+        ).single() as AnswerChunk.Failed
+        assertTrue(unavailable.budget)
+        val plain = AskSseParser().feed("data: {\"error\":\"Live answer unavailable\"}\n\n").single() as AnswerChunk.Failed
+        assertEquals(null, plain.code)
+        assertFalse(plain.budget)
     }
 
     @Test(expected = IllegalStateException::class)

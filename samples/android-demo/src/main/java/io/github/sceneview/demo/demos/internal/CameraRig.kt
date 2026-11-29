@@ -270,7 +270,15 @@ object CameraRig {
      * the spot it stands on. Framing an object from its feet puts it in the top half of the frame.
      */
     fun focusTarget(subject: RigSubject): Position =
-        Position(subject.groundX, subject.extent * subject.heightRatio * 0.46f, subject.groundZ)
+        focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ))
+
+    /**
+     * [focusTarget] for [subject] standing at [standsAt] — the spot on the floor its node is at
+     * now. Move mode drags a subject off its authored spot, and a camera that recentred on the
+     * authored one framed the empty floor it had left.
+     */
+    fun focusTarget(subject: RigSubject, standsAt: Position): Position =
+        Position(standsAt.x, standsAt.y + subject.extent * subject.heightRatio * 0.46f, standsAt.z)
 
     /** Eye position for [pose] — the single conversion from spherical to world space. */
     fun eye(pose: OrbitPose): Position {

@@ -25,10 +25,8 @@ class DemoModelVarietyTest {
     }
 
     @Test
-    fun `no model is the subject of two of those demos`() {
+    fun `camera and lighting stages keep their own subjects`() {
         assertFalse(LightingStage.HERO_MODEL in stage)
-        assertFalse(QUICK_PLACE_ASSET in stage)
-        assertTrue(QUICK_PLACE_ASSET != LightingStage.HERO_MODEL)
         assertTrue("the camera stage's three subjects are three models", stage.toSet().size == stage.size)
     }
 

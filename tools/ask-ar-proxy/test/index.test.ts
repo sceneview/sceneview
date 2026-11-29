@@ -12,6 +12,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 const env: Env = {
   ANTHROPIC_API_KEY: "<set with wrangler secret put>",
   ASK_CLIENT_TAG: "sceneview-ask-ar-v1",
+  ASK_BUDGET: { prepare: () => ({ first: async () => ({ last_day: new Date().toISOString().slice(0, 10) }) }) },
   ASK_RATE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
 };
 
@@ -62,6 +63,29 @@ describe("Ask SSE", () => {
       output_config: { effort: "low" }, thinking: { type: "disabled" },
     }), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(mock.constructor).toHaveBeenCalledWith(expect.objectContaining({ logLevel: "off", maxRetries: 0 }));
+  });
+
+  it.each(["second dispatch", "UTC rollover"])("blocks transport on %s", async (reason) => {
+    vi.useFakeTimers();
+    const transport = vi.fn(async () => new Response());
+    vi.stubGlobal("fetch", transport);
+    try {
+      vi.setSystemTime(new Date("2028-01-31T23:59:59Z"));
+      await (await worker.fetch(request(), env)).text();
+      const send = mock.constructor.mock.calls[0][0].fetch as typeof fetch;
+      if (reason === "second dispatch") {
+        await send("https://example.test/");
+        // The Workers runtime throws on `redirect: "error"`, which Node accepts.
+        expect(transport).toHaveBeenCalledWith("https://example.test/", { redirect: "manual" });
+      } else {
+        vi.setSystemTime(new Date("2028-02-01T00:00:00Z"));
+      }
+      expect(() => send("https://example.test/")).toThrow();
+      expect(transport).toHaveBeenCalledTimes(reason === "second dispatch" ? 1 : 0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("delivers the first delta before the model finishes", async () => {

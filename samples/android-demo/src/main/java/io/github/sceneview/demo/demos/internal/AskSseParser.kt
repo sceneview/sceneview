@@ -58,7 +58,7 @@ internal class AskSseParser {
         fun string(key: String): String? = (json[key] as? JsonPrimitive)
             ?.takeIf { it.isString }?.content
         string("error")?.let {
-            return AnswerChunk.Failed(it, (json["retryAfterSeconds"] as? JsonPrimitive)?.longOrNull)
+            return AnswerChunk.Failed(it, string("code"), (json["retryAfterSeconds"] as? JsonPrimitive)?.longOrNull)
         }
         if ((json["done"] as? JsonPrimitive)?.booleanOrNull == true) {
             val doodle = when (string("doodle")) {

@@ -20,8 +20,21 @@ internal sealed interface AnswerChunk {
         override fun toString(): String = "Done(doodle=$doodle, emphasisLength=${emphasis.length})"
     }
 
-    data class Failed(val reason: String, val retryAfterSeconds: Long? = null) : AnswerChunk {
-        override fun toString(): String = "Failed"
+    /**
+     * @param code The proxy's stable machine code, when it sends one: [BUDGET_EXHAUSTED] or
+     *             [BUDGET_UNAVAILABLE] once the shared daily or monthly ceiling is hit.
+     * @param retryAfterSeconds How long the proxy asks the phone to wait (a 429), when it says.
+     */
+    data class Failed(val reason: String, val code: String? = null, val retryAfterSeconds: Long? = null) : AnswerChunk {
+        /** The live service is out of questions for now; the offline answer still plays. */
+        val budget: Boolean get() = code == BUDGET_EXHAUSTED || code == BUDGET_UNAVAILABLE
+
+        override fun toString(): String = "Failed(code=$code)"
+
+        companion object {
+            const val BUDGET_EXHAUSTED = "budget_exhausted"
+            const val BUDGET_UNAVAILABLE = "budget_unavailable"
+        }
     }
 }
 

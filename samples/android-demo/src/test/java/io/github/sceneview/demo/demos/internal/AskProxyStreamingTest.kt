@@ -23,7 +23,7 @@ class AskProxyStreamingTest {
             server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "1800").build())
             val chunks = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client")
                 .stream("Hello", AskContext()).toList()
-            assertEquals(listOf(AnswerChunk.Failed("Ask proxy returned HTTP 429", 1800)), chunks)
+            assertEquals(listOf(AnswerChunk.Failed("Ask proxy returned HTTP 429", retryAfterSeconds = 1800)), chunks)
         }
     }
 

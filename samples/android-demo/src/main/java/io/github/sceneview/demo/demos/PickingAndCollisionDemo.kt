@@ -31,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
@@ -195,6 +197,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         )
     }
     val onWarmedUpFrame: (Long) -> Unit = warmupGate::onFrame
+    val recenter = rememberCameraRecenter()
 
     DemoScaffold(
         title = stringResource(R.string.demo_picking_collision_title),
@@ -203,6 +206,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         // "Scene ready" waits for the studio IBL the shapes reflect (#4448).
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        dock = listOf(recenterDockItem(recenter)),
         // One settings panel — the two sub-mode tabs are gone (#3329).
         controls = {
             Text(
@@ -252,9 +256,11 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 // The scene is authored around the origin, so it must not be re-centred under us:
                 // the framing below is arithmetic (see PickingLayout), not a number tuned by eye.
                 autoCenterContent = false,
+                // Recenter rebuilds it at its home; `SceneView` glides back there.
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = PickingLayout.CAMERA_EYE,
                     targetPosition = PickingLayout.CAMERA_TARGET,
+                    key = recenter.generation,
                 ),
                 onGestureListener = gestureListener
             ) {

@@ -359,4 +359,26 @@ class CameraRigTest {
         assertTrue(CameraRig.MIN_SENSITIVITY < CameraRig.DEFAULT_SENSITIVITY)
         assertTrue(CameraRig.DEFAULT_SENSITIVITY < CameraRig.MAX_SENSITIVITY)
     }
+
+    @Test
+    fun `a subject moved off its spot is framed where it stands now`() {
+        RigSubject.entries.forEach { subject ->
+            val authored = CameraRig.focusTarget(subject)
+            val moved = CameraRig.focusTarget(subject, standsAt = Position(1.2f, 0f, -0.7f))
+            assertEquals(1.2f, moved.x, 1e-6f)
+            assertEquals(-0.7f, moved.z, 1e-6f)
+            // Same aim height above the floor: only the spot changed.
+            assertEquals(authored.y, moved.y, 1e-6f)
+        }
+    }
+
+    @Test
+    fun `the authored spot gives the authored focus target`() {
+        RigSubject.entries.forEach { subject ->
+            assertEquals(
+                CameraRig.focusTarget(subject),
+                CameraRig.focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ)),
+            )
+        }
+    }
 }
