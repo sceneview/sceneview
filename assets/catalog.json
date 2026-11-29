@@ -4572,8 +4572,8 @@
     },
     {
       "id": "polyhaven_wall_clock",
-      "name": "Wall clock",
-      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "name": "Wall clock (dial lettering painted out)",
+      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82). The maker lettering on the dial is painted out (CC0 allows it): no mark on a demo screen (#5247).",
       "source": "polyhaven",
       "sourceId": "wall_clock",
       "sourceUrl": "https://polyhaven.com/a/wall_clock",

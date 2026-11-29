@@ -39,24 +39,25 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: a modern armchair (Poly Haven, CC0) — black leather cushions on an oiled wooden
-     * frame, two materials that answer a light change differently, the product a furniture
-     * retailer relights for every room. It replaced the Wishbone chair, a dining chair with no
-     * dining room around it (2026-11-29 asset bar), and before it the motorcycle helmet the
-     * other demos also showed.
+     * The hero: a mid-century lounge chair (Poly Haven, CC0) — tufted brown leather in a moulded
+     * plywood shell on a polished aluminium base, three materials that answer a light change
+     * three different ways, the product a furniture retailer relights for every room. It replaced
+     * the Wishbone chair, a dining chair with no dining room around it (2026-11-29 asset bar),
+     * and before it the motorcycle helmet the other demos also showed. A black-leather armchair
+     * was tried first and dropped: its leather read as one black mass under the darker rigs.
      *
      * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
      * stands on the slab whichever of its sides is the longest.
      */
-    const val HERO_MODEL: String = "models/polyhaven_modern_arm_chair_01.glb"
+    const val HERO_MODEL: String = "models/polyhaven_mid_century_lounge_chair.glb"
 
     /**
-     * The hero's yaw. The armchair's file faces away from the stage camera, so it turns round
-     * (180°) and then 30° more, to the three-quarter view a catalogue shot uses.
+     * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair
+     * turns round (180°) less 30°, to the three-quarter front view a catalogue shot uses.
      */
     const val HERO_YAW_DEGREES: Float = 150f
 
-    /** Hero size, world units on the armchair's longest axis. */
+    /** Hero size, world units on the chair's longest axis (its height). */
     const val HERO_UNITS: Float = 0.5f
 
     /** Where the hero's base stands: on the floor, 1 cm above [FLOOR_TOP]'s slab top. */

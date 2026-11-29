@@ -146,7 +146,8 @@ enum class RigSubject(
         groundX = 0.66f,
         groundZ = 0.12f,
         extent = 0.93f * SET_SCALE,
-        // Turned in towards the sofa, the way an armchair stands in a seating group.
+        // At the sofa's corner and turned in towards it, the way an armchair stands in a seating
+        // group — and inside the Hero frame, which cuts anything further right.
         yawDegrees = -34f,
         // 0.77 m tall for 0.93 m wide.
         heightRatio = 0.83f,

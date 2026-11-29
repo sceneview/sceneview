@@ -56,7 +56,7 @@ Assets bundled: **77**.
 - `models/polyhaven_metal_stool_02.glb` — **[Industrial metal stool](https://polyhaven.com/a/metal_stool_02)** by Ulan Cabanilla — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.5 MB)
 - `models/polyhaven_mid_century_lounge_chair.glb` — **[Mid-century lounge chair](https://polyhaven.com/a/mid_century_lounge_chair)** by Kuutti Siitonen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (3.1 MB)
 - `models/polyhaven_modern_arm_chair_01.glb` — **[Modern leather armchair](https://polyhaven.com/a/modern_arm_chair_01)** by Vibrant Nordic — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (4.0 MB)
-- `models/polyhaven_wall_clock.glb` — **[Wall clock](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.0 MB)
+- `models/polyhaven_wall_clock.glb` — **[Wall clock (dial lettering painted out)](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.7 MB)
 - `models/quaternius_ranger.glb` — **[Ranger](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html)** by Quaternius — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.7 MB)
 - `models/rivet_aiden_armchair.glb` — **[Rivet Aiden armchair](https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb)** by Amazon.com — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.6 MB)
 - `models/rivet_arc_floor_lamp.glb` — **[Rivet arc floor lamp](https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb)** by Amazon.com — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.2 MB)

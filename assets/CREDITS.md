@@ -153,7 +153,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[Studio Warm](https://polyhaven.com/a/studio_small_08)** by Sergej Majboroda — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[The Sky Is On Fire](https://polyhaven.com/a/the_sky_is_on_fire)** by Greg Zaal — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Vintage camera](https://polyhaven.com/a/Camera_01)** by Rajil Jose Macatangay — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-- **[Wall clock](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Wall clock (dial lettering painted out)](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Fab
 

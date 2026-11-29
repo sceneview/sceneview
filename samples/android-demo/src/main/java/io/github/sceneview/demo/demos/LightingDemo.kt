@@ -813,8 +813,8 @@ fun LightingDemo(onBack: () -> Unit) {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = LightingStage.HERO_UNITS,
-                        // Base on the floor, not centre on the origin: the armchair is wider than
-                        // it is tall, so a centred one would hover above the slab.
+                        // Base on the floor, not centre on the origin, so the chair stands on the
+                        // slab instead of hovering above it.
                         centerOrigin = Position(y = -1f),
                         position = Position(y = LightingStage.HERO_BASE_Y),
                         rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),

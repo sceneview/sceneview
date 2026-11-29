@@ -342,8 +342,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
       "scope": "android",
-      "sha256": "60f35d6c3a358156b72f229212bf2febf1f09a06624965134c72fd1d25943f48",
-      "size": 1971716,
+      "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
+      "size": 1709040,
       "source": "https://polyhaven.com/a/wall_clock",
       "license": "CC0-1.0",
       "author": "PierreB3D"
