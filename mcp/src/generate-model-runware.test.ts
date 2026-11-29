@@ -199,7 +199,7 @@ describe("Runware generation", () => {
     }
   );
 
-  it("keeps a GLB for the claimed UUID even if the submission also reports an HTTP error", async () => {
+  it("confirms a GLB received alongside an HTTP error with the same UUID", async () => {
     vi.mocked(fetch).mockImplementationOnce(async (_url, init) => {
       const { taskUUID } = taskOf(init);
       return Response.json(
@@ -207,8 +207,86 @@ describe("Runware generation", () => {
         { status: 500 }
       );
     });
+    vi.mocked(fetch).mockImplementationOnce(finished);
+    expect(await resumePaidJob(job())).toMatchObject({
+      code: "pending",
+      message: expect.stringContaining("may have been billed"),
+    });
     expect(await resumePaidJob(job())).toMatchObject({ ok: true, model: { modelUrl: model } });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(tasks().map((t) => t.taskType)).toEqual(["3dInference", "getResponse"]);
+  });
+
+  it.each([
+    [401, "invalidApiKey"],
+    [403, "unauthorized"],
+    [200, "insufficientCredits"],
+    [402, "insufficientBalance"],
+    [429, "rateLimit"],
+    [400, "invalidImage"],
+  ] as const)(
+    "releases a refused concept at %s/%s and binds the accepted concept to the corrected key",
+    async (http, code) => {
+      const first = job(true);
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json({ errors: [{ code }] }, { status: http }))
+        .mockImplementationOnce(respond(() => ({ imageURL: concept, cost: 0.0013 }), "corrected"))
+        .mockImplementationOnce(
+          respond(() => ({ outputs: { files: [{ url: model }] } }), "corrected")
+        );
+      expect(formatGenerateResult(await resumePaidJob(first))).toMatch(
+        /Nothing was charged for this step/
+      );
+      vi.stubEnv("RUNWARE_API_KEY", "corrected");
+      await resumePaidJob(job(true));
+      expect(await resumePaidJob(first)).toMatchObject({ model: { modelUrl: model } });
+      expect(tasks().map((t) => t.taskType)).toEqual([
+        "imageInference",
+        "imageInference",
+        "3dInference",
+      ]);
+      expect(tasks()[0].taskUUID).not.toBe(tasks()[1].taskUUID);
+    }
+  );
+
+  it("retries only a refused mesh and retains its already purchased concept", async () => {
+    vi.mocked(fetch)
+      .mockImplementationOnce(conceptReady)
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "insufficientCredits" } }, { status: 400 })
+      )
+      .mockImplementationOnce(finished);
+    const first = job(true);
+    await resumePaidJob(first);
+    const result = formatGenerateResult(await resumePaidJob(first));
+    expect(result).toContain("Nothing was charged for this step");
+    expect(result).toContain("US$0.0013");
+    expect(await resumePaidJob(first)).toMatchObject({ ok: true });
+    expect(tasks().map((t) => t.taskType)).toEqual([
+      "imageInference",
+      "3dInference",
+      "3dInference",
+    ]);
+  });
+
+  it.each([
+    [401, { errors: [{ code: "invalidApiKey", taskUUID: "someone-else" }] }],
+    [400, { errors: [{ code: "invalidImage" }], data: [{ status: "processing" }] }],
+    [429, { errors: [{ code: "rateLimit" }, { code: "inferenceFailed" }] }],
+    [200, { errors: [{ code: "credit_check_unavailable" }] }],
+    [401, { errors: [{ code: "invalidApiKey", message: "Task already accepted" }] }],
+    [503, { error: { code: "insufficientCredits" } }],
+  ])("keeps a contradictory or unrecognized HTTP %s submission latched", async (http, body) => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json(body, { status: http as number }))
+      .mockResolvedValueOnce(
+        Response.json({ errors: [{ code: "invalidApiKey" }] }, { status: 401 })
+      )
+      .mockImplementationOnce(finished);
+    const first = job();
+    for (let n = 0; n < 2; n++)
+      expect(formatGenerateResult(await resumePaidJob(first))).toMatch(/may have been billed/);
+    expect(await resumePaidJob(first)).toMatchObject({ ok: true });
+    expect(tasks().map((t) => t.taskType)).toEqual(["3dInference", "getResponse", "getResponse"]);
   });
 
   it("rejects GLBs from foreign or uncorrelated rows", async () => {

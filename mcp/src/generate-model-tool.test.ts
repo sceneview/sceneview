@@ -302,6 +302,82 @@ describe("recovering AI requests through the MCP tool", () => {
     expect(http).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["lost submission", "terminal failure", "delivered", "unrecoverable pending"])(
+    "explains how to order another model after %s",
+    async (scenario) => {
+      vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+      vi.stubEnv("RUNWARE_API_KEY", "test-runware");
+      const provider = scenario === "unrecoverable pending" ? "trellis" : "tripo";
+      const http = vi.fn<typeof fetch>();
+      if (scenario === "lost submission") http.mockRejectedValue(new Error("lost"));
+      else if (provider === "trellis")
+        http.mockResolvedValue(Response.json({ errors: [{ code: "taskNotFound" }] }));
+      else {
+        http
+          .mockResolvedValueOnce(Response.json({ code: 0, data: { task_id: "task" } }))
+          .mockImplementation(async () =>
+            Response.json({
+              code: 0,
+              data:
+                scenario === "delivered"
+                  ? { status: "success", output: { model: "https://cdn.example/model.glb" } }
+                  : { status: "failed" },
+            })
+          );
+      }
+      vi.stubGlobal("fetch", http);
+      const args = { provider, prompt: "a chair" };
+      await runGenerate3dModel(args);
+      const again = await runGenerate3dModel(args);
+      expect(again.content[0].text).toContain("original input");
+      expect(again.content[0].text).toContain("new requestId");
+      expect(again.content[0].text).toContain("another charge on your provider account");
+    }
+  );
+
+  it("explains free result expiry without spending another allowance", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const now = Date.now();
+      const expiresAt = new Date(now + 7 * 86_400_000).toISOString();
+      const modelUrl =
+        "https://ar.sceneview.dev/v4/mcp/generate/d80fd952-4618-4d7d-98ca-8fd7f568b91b.glb";
+      const http = vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(async (_, init) =>
+          Response.json(
+            {
+              ok: true,
+              jobId: new Headers(init?.headers).get("Idempotency-Key"),
+              expiresAt,
+              pollAfterMs: 1,
+            },
+            { status: 202 }
+          )
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            ok: true,
+            status: "succeeded",
+            expiresAt,
+            modelUrl,
+            viewInArUrl: `https://ar.sceneview.dev/open?url=${encodeURIComponent(modelUrl)}&utm_source=sceneview_mcp`,
+          })
+        );
+      vi.stubGlobal("fetch", http);
+      const input = { provider: "free", prompt: "a chair" };
+      await runGenerate3dModel(input);
+      vi.setSystemTime(now + 10);
+      expect((await runGenerate3dModel(input)).structuredContent?.status).toBe("succeeded");
+      vi.setSystemTime(Date.parse(expiresAt));
+      const result = await runGenerate3dModel(input);
+      expect(result.content[0].text).toMatch(/expired.*new requestId.*free allowance.*maintainer/s);
+      expect(http).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps explicit orders idempotent and refuses changed input for an existing requestId", async () => {
     vi.stubEnv("TRIPO_API_KEY", "test-tripo");
     const http = vi.fn<typeof fetch>(async (_url, init) =>

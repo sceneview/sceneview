@@ -372,6 +372,10 @@ generate_3d_model({ jobId: "<returned jobId>", save_to_path: "/absolute/path/cha
 
 A pending call returns the job ID and when to check again. If the response is lost, repeat the original call from the same installation. The client records the request before contacting the service and resumes the saved provider and job across process restarts. To save or scale on a later call, pass the output options again. To deliberately order another model from the same input, supply a new `requestId` (1–128 ASCII letters, digits, periods, underscores or hyphens) and reuse that value on every retry of that order. A new order can incur a new charge.
 
+If free admission is refused, repeat the same call after the service opens or the quota resets. The client reuses the admission key within its ten-minute window. Outside that window, callers share one replacement when the journal or the service confirms that the old job bought nothing. A missing job after the service's seven-day retention period can also be an expired result.
+
+For Tripo and Runware, a recognized refusal to a submission releases that step. Correct the key, balance or input, or wait for the rate limit to reset. A refused Runware model step can reuse its already purchased concept with the original key. A lost reply, server error or conflicting receipt keeps the original submission claim.
+
 The client retains inputs, job IDs and recovery records under `$XDG_CONFIG_HOME/sceneview-mcp` (default `~/.config/sceneview-mcp`) until you delete them. Keep these files for as long as you may need to resume. For provider-specific data flows, local fields, remote storage and expiry, see [Privacy](./PRIVACY.md#generating-a-model).
 
 ### Free tier

@@ -35,6 +35,7 @@ import {
 } from "./generate-model-parametric.js";
 import { PACKAGE_VERSION } from "./generated/version.js";
 import {
+  currentFreeJob,
   type GenerationInput,
   type GenerationJob,
   loadGenerationJob,
@@ -263,24 +264,32 @@ export async function runGenerate3dModel(
         "Free generation is disabled locally by SCENEVIEW_FREE_GENERATION. The saved job can be resumed when enabled."
       );
     }
-    genResult =
-      job.provider === "free"
-        ? await resumeFreeJob(job)
-        : await resumePaidJob({
-            ...job,
-            prompt: job.prompt?.trim(),
-            imageUrl: job.imageUrl?.trim(),
-          });
+    if (job.provider === "free") {
+      job = currentFreeJob(job);
+      let result = await resumeFreeJob(job);
+      while ("successor" in result) {
+        job = result.successor;
+        result = await resumeFreeJob(job);
+      }
+      genResult = result;
+    } else {
+      genResult = await resumePaidJob({
+        ...job,
+        prompt: job.prompt?.trim(),
+        imageUrl: job.imageUrl?.trim(),
+      });
+    }
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     return errorResult(
       job
-        ? `Could not complete the operation. ${reason} Resume with jobId ${job.jobId}. A submitted stage may have been charged.`
+        ? `Could not complete the operation. ${reason} Resume with jobId ${job.jobId}. A submitted stage may have been charged. To start a separate generation, pass the original input and provider with a new requestId. That can use another free allowance or incur another provider charge.`
         : reason
     );
   }
   const recovery = { jobId: job.jobId, mode: job.provider };
-  const resume = `Resume with generate_3d_model({ jobId: "${job.jobId}" }) on this installation. Repeat any desired output options.`;
+  const newRequest = `For a separate generation, repeat the original input with provider "${job.provider}" and a new requestId. ${job.provider === "free" ? "It can use another free allowance and incur a charge for SceneView’s maintainer." : "It can incur another charge on your provider account."}`;
+  const resume = `Resume with generate_3d_model({ jobId: "${job.jobId}" }) on this installation. Repeat any desired output options. ${newRequest}`;
   if (!genResult.ok) {
     const pending = genResult.code === "pending";
     const delay = genResult.pollAfterMs

@@ -107,7 +107,7 @@ describe("Tripo generation", () => {
     ["network loss", () => Promise.reject(new Error("connection closed")), "network"],
     ["interrupted JSON", () => Promise.resolve(new Response("{")), "bad_response"],
     ["missing ID", () => Promise.resolve(Response.json({ code: 0, data: {} })), "bad_response"],
-    ["declined envelope", () => Promise.resolve(Response.json({ code: 2010 })), "bad_response"],
+    ["declined envelope", () => Promise.resolve(Response.json({ code: 2999 })), "bad_response"],
     ["unauthorized", () => Promise.resolve(new Response(null, { status: 401 })), "unauthorized"],
     ["forbidden", () => Promise.resolve(new Response(null, { status: 403 })), "unauthorized"],
     ["rate limit", () => Promise.resolve(new Response(null, { status: 429 })), "rate_limited"],
@@ -129,6 +129,44 @@ describe("Tripo generation", () => {
       message: expect.stringContaining("/<task_id>"),
     });
     expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [401, { code: 1001, message: "Unauthorized" }],
+    [403, { message: "Forbidden" }],
+    [200, { code: 2010 }],
+    [402, { code: 2010, message: "insufficient credits" }],
+    [429, { message: "Too many requests" }],
+    [422, { code: 1003, message: "Invalid input" }],
+  ])("releases a readable refusal at HTTP %s and elects one retry", async (http, body) => {
+    const first = job();
+    const calls = vi
+      .mocked(fetch)
+      .mockResolvedValueOnce(Response.json(body, { status: http as number }))
+      .mockResolvedValueOnce(submit())
+      .mockResolvedValueOnce(success());
+    expect(formatGenerateResult(await resumePaidJob(first))).toContain("Nothing was charged");
+    vi.stubEnv("TRIPO_API_KEY", "corrected");
+    const results = await Promise.all([
+      resumePaidJob(job()),
+      resumePaidJob(loadGenerationJob(first.jobId)),
+    ]);
+    expect(results.some((r) => r.ok)).toBe(true);
+    expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+  });
+
+  it.each([
+    [401, { code: 0, message: "Unauthorized" }],
+    [400, { code: 1003, message: "Invalid input", data: { consumed_credit: 3 } }],
+    [429, []],
+    [503, { code: 2010 }],
+    [200, { code: 2010, message: "Task accepted" }],
+  ])("retains an ambiguous HTTP %s response", async (http, body) => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json(body, { status: http as number }));
+    const first = job();
+    for (let n = 0; n < 2; n++)
+      expect(formatGenerateResult(await resumePaidJob(first))).toMatch(/may already have consumed/);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it.each(["failed", "banned", "expired", "cancelled", "unknown"])(

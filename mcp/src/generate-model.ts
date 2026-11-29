@@ -2,7 +2,13 @@
 
 import { FREE_TIER_LABEL } from "./generate-model-hosted.js";
 import { RUNWARE_KEYS_URL, resumeRunwareJob, TRELLIS_TIERS } from "./generate-model-runware.js";
-import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
+import {
+  claimStep,
+  type GenerationJob,
+  readStep,
+  releaseRefusedStep,
+  saveStep,
+} from "./generation-jobs.js";
 
 const TRIPO_TASK_ENDPOINT = "https://api.tripo3d.ai/v2/openapi/task";
 const API_KEYS_URL = "https://platform.tripo3d.ai/api-keys";
@@ -83,6 +89,7 @@ export type GenerateModelResult = GenerateModelSuccess | GenerateModelError;
 
 interface TripoEnvelope<T> {
   code?: number;
+  message?: string;
   data?: T;
 }
 
@@ -212,11 +219,79 @@ function tripoUnconfirmed(detail: string, code: GenerateErrorCode): GenerateMode
   };
 }
 
+// 2010 is Tripo's insufficient-credit response. For other codes require
+// an explicit client-side refusal. An unknown 2xx code could be a task error.
+function tripoRefusal(
+  status: number,
+  body: TripoEnvelope<TripoSubmitData> | null
+): GenerateModelError | undefined {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some(
+      (k) => !["code", "message", "suggestion", "data", "request_id"].includes(k)
+    ) ||
+    (body.data != null &&
+      (typeof body.data !== "object" ||
+        Array.isArray(body.data) ||
+        Object.keys(body.data).length)) ||
+    (body.code !== undefined && (!Number.isSafeInteger(body.code) || body.code <= 0)) ||
+    (body.message !== undefined && typeof body.message !== "string")
+  )
+    return;
+  const explicitError = body.code !== undefined;
+  const message = body.message?.trim() ?? "";
+  let code: GenerateErrorCode;
+  let reason: string;
+  if (
+    body.code === 2010 &&
+    [200, 400, 402, 403].includes(status) &&
+    (!message ||
+      /^(?:insufficient (?:credit|balance)|not enough (?:credit|balance)|payment required)/i.test(
+        message
+      ))
+  ) {
+    code = "unavailable";
+    reason = "insufficient credits";
+  } else if (
+    [401, 403].includes(status) &&
+    ((explicitError && !message) ||
+      /^(unauthorized|forbidden|(?:bad|revoked|invalid|expired) (?:api )?key|authentication failed)(?:$|[.:])/i.test(
+        message
+      ))
+  ) {
+    code = "unauthorized";
+    reason = "key rejected";
+  } else if (
+    status === 429 &&
+    ((explicitError && !message) ||
+      /^(rate limit(?: exceeded)?|too many requests)(?:$|[.:])/i.test(message))
+  ) {
+    code = "rate_limited";
+    reason = "rate limit reached";
+  } else if (
+    [200, 400, 422].includes(status) &&
+    explicitError &&
+    /^(?:invalid (?:input|request|parameter|prompt|image)|validation (?:error|failed))(?:$|[.: ])/i.test(
+      message
+    )
+  ) {
+    code = "invalid_input";
+    reason = "input rejected";
+  } else return;
+  return {
+    ok: false,
+    code,
+    message: `Tripo refused the submission (${reason}, HTTP ${status}). Nothing was charged for this submission. Correct the cause and retry.`,
+  };
+}
+
 async function submitTripo(
   job: GenerationJob,
   headers: Record<string, string>
 ): Promise<string | GenerateModelError> {
-  // Tripo assigns the ID. Once this marker exists there is no safe second POST,
+  // Tripo assigns the ID. Without a definitive refusal there is no safe second POST,
   // even after a crash between recording the marker and sending the request.
   if (!claimStep(job, "tripo-dispatch", {})) {
     return (
@@ -243,6 +318,11 @@ async function submitTripo(
   // A provider can return a receipt alongside an error. Keep any assigned
   // task ID before classifying the HTTP status so recovery remains possible.
   const payload: TripoEnvelope<TripoSubmitData> | null = await response.json().catch(() => null);
+  const refused = tripoRefusal(response.status, payload);
+  if (refused) {
+    releaseRefusedStep(job, "tripo-dispatch");
+    return refused;
+  }
   const taskId = payload?.data?.task_id;
   if (!response.ok && !(typeof taskId === "string" && taskId)) {
     const code =
