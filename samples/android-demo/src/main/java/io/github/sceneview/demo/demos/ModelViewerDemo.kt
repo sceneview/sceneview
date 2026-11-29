@@ -146,6 +146,7 @@ import io.github.sceneview.demo.demos.internal.SurprisePrefetch
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
 import io.github.sceneview.demo.demos.internal.checkSurpriseSize
 import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
+import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.demos.internal.PARK_HEIGHT
 import io.github.sceneview.demo.demos.internal.PARK_LAWN_RADIUS
@@ -1379,6 +1380,39 @@ private fun SingleModelSection(
         // describes. The cover now says what is happening instead of guessing at a frame
         // that has not been rendered.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
+        topOverlay = if (openedFile == null && streamedFileUrl == null) {
+            {
+                val meters = remember(selectedModel.assetPath) {
+                    BUNDLED_PLACEMENT_MODELS.firstOrNull { it.assetLocation == selectedModel.assetPath }
+                        ?.realWorldSizeMeters
+                }
+                val sizeLabel = remember(meters) {
+                    when {
+                        meters == null -> null
+                        meters >= 1f -> "%.2f m".format(Locale.US, meters)
+                        else -> "${(meters * 100f).toInt()} cm"
+                    }
+                }
+                GlassPill(Modifier.padding(horizontal = SceneViewTokens.Space.md)) {
+                    Text(
+                        text = buildString {
+                            append("1:1 · ")
+                            append(selectedModel.displayName)
+                            if (sizeLabel != null) {
+                                append(" · ")
+                                append(sizeLabel)
+                            }
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlass,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            null
+        },
         controls = {
             // Camera-distance slider — makes zoom discoverable without a pinch
             // gesture (and Maestro-testable, see #1571). The displayed value is
@@ -1448,19 +1482,7 @@ private fun SingleModelSection(
         // in and out with the standard M3 enter/exit instead of appearing and vanishing
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
-        bottomOverlay = if (hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
-            // #3585 — "Surprise me" was reachable only from the third row of a sheet the
-            // user had to open first, and it is the one action of this viewer that makes
-            // people keep tapping. A glass pill floating over the scene re-rolls without
-            // opening anything. It is the only entry point since #3828: a second copy at the
-            // top of the Models sheet read as two different features.
-            // The dock is full (Models, Lighting, Animate, Recenter) and AR owns the
-            // accent, so a fifth labelled dock item is not available — DESIGN.md caps the
-            // dock at four plus the accent. The pill is theme-independent like every
-            // other piece of chrome over a live viewport. Hidden without a Sketchfab key
-            // (App Store / F-Droid builds): there is no catalogue to surprise anyone with.
-            // CC-BY wants the author named wherever the model is shown (#4034): a Surprise pick
-            // carries its credit while it is on screen, above the pill that rolled it.
+        bottomOverlay = if (openedFile == null || hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
             val credit = surprisePick?.first?.takeIf {
                 !surpriseInFlight && streamedModel?.location == surprisePick?.second &&
                     streamedFileUrl == surprisePick?.second
@@ -1480,13 +1502,7 @@ private fun SingleModelSection(
                     )
                 }
             }
-            // HD pack: while an HD entry shows its stand-in, the pill names the HD model and says
-            // how far along it is ("Flight Helmet · downloading 34 %"). Tapping it when nothing is
-            // running asks to download now, with the size stated first. It stays on "loading"
-            // until the HD model is in the scene, and leaves then.
             if (hdPillShown && hdAsset != null) {
-                // The pill narrates THIS model's file and job: each model downloads on its own tap,
-                // one file at a time, so while another one is on the wire this one is queued.
                 val status = hdAssetStatus
                 val hdFailed = hdLoadFailed || (hdFileLocation == null && status == HdPackStatus.Failed)
                 val hdPillBusy = !hdFailed && (
@@ -1501,36 +1517,72 @@ private fun SingleModelSection(
                         stringResource(R.string.hd_pill_downloading, ((ownFraction ?: 0f) * 100).toInt())
                     status == HdPackStatus.WaitingForWifi -> stringResource(R.string.hd_pill_waiting_wifi)
                     status == HdPackStatus.WaitingForNetwork -> stringResource(R.string.hd_pill_waiting_network)
-                    // The size of this model's own file, not of the whole pack.
                     else -> stringResource(R.string.hd_pill_download, hdPackSize(context, hdAsset.bytes))
                 }
                 GlassActionPill(
                     icon = Icons.Outlined.HighQuality,
-                    // Names what the tap gets — the stand-in on screen is another model.
                     subject = hdAsset.title,
                     label = hdLabel,
                     onClick = {
-                        // A file on disk that failed to load retries the load; anything else
-                        // asks to download now, size first.
                         if (hdLoadFailed) hdRejectedLocation = null else hdDialogOpen = true
                     },
                     loading = hdPillBusy,
                     progress = ownFraction?.takeIf { hdFileLocation == null },
-                    // What the pill says, then what a tap does when it opens the download dialog.
                     contentDescription = stringResource(R.string.glass_pill_subject_label, hdAsset.title, hdLabel)
                         .let { if (hdPillBusy || hdLoadFailed) it else stringResource(R.string.hd_pill_hint, it) },
                 )
             }
-            if (hasSketchfabKey) {
-                GlassActionPill(
-                    icon = Icons.Filled.Shuffle,
-                    label = surpriseStage?.let { surpriseStageText(it) }
-                        ?: stringResource(R.string.demo_model_viewer_surprise),
-                    onClick = { logControl("surprise"); rollSurprise() },
-                    loading = surpriseInFlight,
-                    progress = (surpriseStage as? SurpriseStage.Fetching)?.fraction,
-                    contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
-                )
+            if (openedFile == null || hasSketchfabKey) {
+                val chrome = io.github.sceneview.demo.theme.LocalStageChrome.current
+                val quickHeroes = remember { BUNDLED_VIEWER_MODELS.take(11) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(SceneViewTokens.Space.md))
+                    if (hasSketchfabKey) {
+                        GlassActionPill(
+                            icon = Icons.Filled.Shuffle,
+                            label = surpriseStage?.let { surpriseStageText(it) }
+                                ?: stringResource(R.string.demo_model_viewer_surprise),
+                            onClick = { logControl("surprise"); rollSurprise() },
+                            loading = surpriseInFlight,
+                            progress = (surpriseStage as? SurpriseStage.Fetching)?.fraction,
+                            contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
+                        )
+                    }
+                    if (openedFile == null) {
+                        quickHeroes.forEach { candidate ->
+                            val selected = streamedFileUrl == null && selectedModel == candidate
+                            Surface(
+                                onClick = {
+                                    cancelSurprise()
+                                    streamedFileUrl = null
+                                    onSelectModel(candidate)
+                                    logControl("quick_pick_${candidate.displayName}")
+                                },
+                                shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                color = if (selected) chrome.accent.copy(alpha = 0.85f) else chrome.glass,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) chrome.accent else chrome.edgeRing.copy(alpha = 0.7f),
+                                ),
+                            ) {
+                                Text(
+                                    text = candidate.displayName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) chrome.onAccent else chrome.onGlass,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(SceneViewTokens.Space.md))
+                }
             }
             AnimatedVisibility(
                 visible = animationBarOpen && animationNames.isNotEmpty(),
