@@ -286,11 +286,13 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
     bundledProduct("ferrari-f40", "Ferrari F40", R.string.demo_model_desc_hd_ferrari_f40),
     bundledProduct("marble-bust", "Roman marble bust", R.string.demo_model_desc_hd_marble_bust),
     bundledProduct("leica-m3", "Leica M3", R.string.demo_model_desc_hd_leica_m3),
-    bundledProduct("nasa-apollo-lm", "Apollo 11 Lunar Module", R.string.demo_model_desc_hd_nasa_apollo_lm),
-    bundledProduct("nasa-jwst", "James Webb Space Telescope", R.string.demo_model_desc_hd_nasa_jwst),
+    bundledProduct("polyhaven-mid-century-lounge-chair", "Mid-century lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
+    bundledProduct("bell-x1", "Bell X-1 (1947)", R.string.demo_model_desc_hd_bell_x1),
+    bundledProduct("perseverance-rover", "Perseverance Mars Rover", R.string.demo_model_desc_perseverance),
     bundledProduct("nasa-ingenuity", "Ingenuity Mars Helicopter", R.string.demo_model_desc_hd_nasa_ingenuity),
+    bundledProduct("triceratops-skeleton", "Triceratops skeleton", R.string.demo_model_desc_hd_triceratops_skeleton),
+    bundledProduct("mech-drone", "Mech drone (sci-fi)", R.string.demo_model_desc_hd_mech_drone),
     bundledProduct("boombox", "Retro Boombox", R.string.demo_model_desc_hd_boombox),
-    bundledProduct("desktop-3d-printer", "Desktop 3D printer", R.string.demo_model_desc_hd_desktop_3d_printer),
     bundledProduct("architect-lamp", "Architect desk lamp", R.string.demo_model_desc_hd_architect_lamp),
     bundledProduct("dji-mavic-3-v2", "DJI Mavic 3 Cine", R.string.demo_model_desc_hd_dji_mavic_3_v2),
     bundledProduct("apple-watch-series-7", "Apple Watch Series 7", R.string.demo_model_desc_hd_apple_watch_series_7),
@@ -384,26 +386,7 @@ private val MUSEUM_VIEWER_MODELS = listOf(
         hdAssetId = "woolly-mammoth",
         thumbnailStem = "hd_woolly_mammoth",
     ),
-    // 23 mechanism clips (arm, mast, wheels…): a rig, not a performance. It opens still, and
-    // three-quarter like the mammoth — head-on it is a wall of wheels.
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Perseverance Rover",
-        description = R.string.demo_model_desc_perseverance,
-        frontYaw = -30f,
-        hdAssetId = "perseverance",
-        thumbnailStem = "hd_perseverance",
-        autoplayAnimations = false,
-    ),
-    // Real-product catalogue (#4560): museum pieces and one sci-fi drone, at real size.
-        hdOnly(
-            "bell-x1", "Bell X-1 (1947)",
-            R.string.demo_model_desc_hd_bell_x1,
-        ),
-        hdOnly(
-            "triceratops-skeleton", "Triceratops skeleton",
-            R.string.demo_model_desc_hd_triceratops_skeleton,
-        ),
+    // Real-product catalogue (#4560): museum pieces at real size (bundled highlights above).
         hdOnly(
             "fangyi-bronze", "Fangyi bronze vessel",
             R.string.demo_model_desc_hd_fangyi_bronze,
@@ -412,10 +395,6 @@ private val MUSEUM_VIEWER_MODELS = listOf(
             "citroen-h-van", "Citroën H-style van",
             R.string.demo_model_desc_hd_citroen_h_van,
             facesMinusZ = true,
-        ),
-        hdOnly(
-            "mech-drone", "Mech drone (sci-fi)",
-            R.string.demo_model_desc_hd_mech_drone,
         ),
 )
 
@@ -539,10 +518,6 @@ private val CATALOGUE_SHELVES = listOf(
         hdOnly(
             "instax-mini-8", "Instax Mini 8 camera",
             R.string.demo_model_desc_hd_instax_mini_8,
-        ),
-        hdOnly(
-            "desktop-3d-printer", "Desktop 3D printer",
-            R.string.demo_model_desc_hd_desktop_3d_printer,
         ),
     )),
     CatalogueShelf(R.string.demo_model_picker_cat_fashion, listOf(
