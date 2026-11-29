@@ -33,52 +33,49 @@
   const PLACES = {
     loft: { name: 'Photo studio loft', ibl: '/environments/places/loft_ibl.ktx', plate: '/assets/home/scene/plate-loft.webp', intensity: 26000 },
     rooftop: { name: 'Rooftop car park, night', ibl: '/environments/places/rooftop_ibl.ktx', plate: '/assets/home/scene/plate-rooftop.webp', intensity: 42000 },
-    seafront: { name: 'Seafront at dusk', ibl: '/environments/places/seafront_ibl.ktx', plate: '/assets/home/scene/plate-seafront.webp', intensity: 30000 },
+    seafront: { name: 'Seafront at dusk', ibl: '/environments/places/seafront_ibl.ktx', plate: '/assets/home/scene/plate-seafront.webp', intensity: 46000 },
     garden: { name: 'Chinese garden, midday', ibl: '/environments/places/garden_ibl.ktx', plate: '/assets/home/scene/plate-garden.webp', intensity: 18000 },
     studio: { name: 'Product studio', ibl: '/environments/places/studio_ibl.ktx', plate: '/assets/home/scene/plate-studio.webp', intensity: 30000 },
   };
 
   /* ---------- the sets: real-scale models, pivot on the floor, facing +Z ---------- */
   const M = '/models/platforms/';
-  const ROUND = '/assets/home/scene/contact-shadow-round.glb';
-  const SQUARE = '/assets/home/scene/contact-shadow-square.glb';
-  const SOFT = '/assets/home/scene/contact-shadow-soft.glb';
+  const G = '/assets/home/scene/';
+  const ROUND = G + 'contact-shadow-round.glb';
+  const SQUARE = G + 'contact-shadow-square.glb';
   const shadow = (src, x, y, z, w, d, ry) => ({ src, position: [x, y + 0.002, z], scale: [w, 1, d], rotation: [0, ry || 0, 0], bytes: 6000 });
+  // Each set stands on a real floor (Poly Haven, CC0) baked with the contact shadows of
+  // its own models (tools/home-scene/ground.mjs), fading out into the place's plate.
+  const ground = (id, x, z, bytes) => ({ id: `${id}-floor`, src: `${G}ground-${id}.glb`, position: [x, 0, z], bytes });
   const SETS = [
     { id: 'living', place: 'loft', plateYaw: 0.62, models: [
+      ground('living', -0.2, 0.35, 441296),
       { id: 'sofa', src: M + 'rivet_sloane_sofa.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 2945016, role: 'primary' },
       { id: 'armchair', src: M + 'rivet_aiden_armchair_homepage_meshopt.glb', position: [-1.95, 0, 1.0], rotation: [0, 38, 0], bytes: 923752 },
-      { id: 'lamp', src: M + 'rivet_arc_floor_lamp.glb', position: [1.45, 0, -0.2], rotation: [0, -90, 0], bytes: 3150512 },
-      shadow(SOFT, -0.3, 0, 0.3, 5.2, 3.2),
-      shadow(SQUARE, 0, 0, 0, 2.45, 1.2),
-      shadow(ROUND, -1.95, 0, 1.0, 1.2, 1.05, 38),
-      shadow(ROUND, 2.0, 0, -0.2, 0.42, 0.42),
+      // The arc lamp stands behind the sofa and reaches over it: clear of the title on every screen.
+      { id: 'lamp', src: M + 'rivet_arc_floor_lamp.glb', position: [-0.6, 0, -0.8], rotation: [0, 90, 0], bytes: 3150512 },
     ] },
     { id: 'car', place: 'rooftop', plateYaw: 0.1, models: [
-      { id: 'peugeot', src: M + 'peugeot_2008.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 10128808, role: 'primary' },
-      shadow(SOFT, 18, 0, -4, 4.6, 7.4),
-      shadow(SQUARE, 18, 0, -4, 2.3, 4.7),
+      ground('car', 18, -4, 598144),
+      { id: 'peugeot', src: M + 'peugeot_2008_homepage_meshopt.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 3593928, role: 'primary' },
     ] },
     { id: 'studio', place: 'studio', plateYaw: 0.25, models: [
+      ground('studio', 33.9, 0.1, 64604),
       { id: 'jordan', src: M + 'air_jordan_1.glb', position: [34, 0, 0], rotation: [0, 28, 0], bytes: 3516852, role: 'primary' },
       { id: 'canon', src: M + 'canon_at1.glb', position: [33.66, 0, 0.3], rotation: [0, 24, 0], bytes: 3117736 },
-      shadow(ROUND, 33.92, 0, -0.07, 0.17, 0.4, 28),
-      shadow(ROUND, 34.08, 0, 0.07, 0.17, 0.4, 28),
-      shadow(SQUARE, 33.66, 0, 0.3, 0.2, 0.15, 24),
     ] },
     { id: 'kitchen', place: 'loft', plateYaw: 0.08, models: [
+      ground('kitchen', 48, 0.05, 314560),
       { id: 'table', src: M + 'rivet_anne_desk.glb', position: [48, 0, 0], rotation: [0, 0, 0], bytes: 2167048, role: 'primary' },
       { id: 'mixer', src: M + 'kitchenaid_stand_mixer.glb', position: [47.62, 0.762, 0.02], rotation: [0, -62, 0], bytes: 2802612 },
       { id: 'toaster', src: M + 'smeg_toaster_homepage_meshopt.glb', position: [48.28, 0.762, 0.06], rotation: [0, -18, 0], bytes: 518252 },
-      shadow(SOFT, 48, 0, 0, 2.3, 1.4),
-      shadow(SOFT, 48, 0, 0, 1.7, 0.85),
       shadow(ROUND, 47.62, 0.762, 0.02, 0.42, 0.5, -62),
       shadow(SQUARE, 48.28, 0.762, 0.06, 0.4, 0.24, -18),
     ] },
-    { id: 'street', place: 'seafront', plateYaw: 0.5, models: [
+    // The scooter's paint is dark and worn: its set lifts the dusk light (the car keeps 46 k).
+    { id: 'street', place: 'seafront', plateYaw: 0.5, intensity: 72000, models: [
+      ground('street', 64, -2, 614828),
       { id: 'vespa', src: M + 'vespa_et3.glb', position: [64, 0, -2], rotation: [0, -55, 0], bytes: 2611440, role: 'primary' },
-      shadow(SOFT, 64, 0, -2, 1.6, 2.9, -55),
-      shadow(ROUND, 64, 0, -2, 0.62, 1.85, -55),
     ] },
   ];
   const SET = Object.fromEntries(SETS.map(s => [s.id, s]));
@@ -152,17 +149,24 @@
   }
   const add = (p, d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
   function shot(name, mobile) {
+    const o = baseShot(name, mobile);
+    // A phone backs the camera off to fit the width (framed): it also looks down a little
+    // more, so the floor under the set reads as a floor and not as a disc seen edge-on.
+    if (mobile && !o.veil) o.lift = Math.max(o.lift || 0, 0.17);
+    return o;
+  }
+  function baseShot(name, mobile) {
     // desktop leaves room for the copy (sx); mobile keeps the model in the top half (sy)
     const side = (sx, sy) => mobile ? { sx: 0, sy } : { sx, sy: 0 };
     switch (name) {
       case 'hero': return mobile
-        ? { set: 'living', look: [-0.6, 0.62, 0.45], angle: 0.06, radius: 6.2, lift: 0.14, sx: 0, sy: -0.02, minAspect: 1.12 }
-        : { set: 'living', look: [-0.3, 0.62, 0.35], angle: -0.3, radius: 7.4, lift: 0.13, sx: -0.06, sy: 0.16 };
+        ? { set: 'living', look: [-0.6, 0.62, 0.45], angle: 0.06, radius: 6.2, lift: 0.14, sx: 0, sy: -0.13, minAspect: 1.12 }
+        : { set: 'living', look: [-0.3, 0.62, 0.35], angle: -0.3, radius: 7.4, lift: 0.13, sx: -0.06, sy: 0.1 };
       case 'compose': return { set: 'living', look: add(center('armchair'), [-0.05, 0.4, 0]), angle: -1.25, radius: 4.1, lift: 0.16, ...side(0.48, 0.4), minAspect: 1.15 };
-      case 'light': return { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 0.72, radius: 12.5, lift: 0.07, fov: 22, ...side(0.36, 0.4), minAspect: 1.1 };
+      case 'light': return { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.02, radius: 12.5, lift: 0.08, fov: 22, ...side(0.36, 0.4), minAspect: 1.1 };
       case 'paint': return mobile
-        ? { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 2.35, radius: 7, lift: 0.04, fov: 34, sx: 0, sy: 0.4, minAspect: 1.2 }
-        : { set: 'car', look: add(center('peugeot'), [0.2, 0.72, 0.7]), angle: 2.35, radius: 8.6, lift: 0.02, fov: 34, ...side(-0.3, 0.4), minAspect: 1.35 };
+        ? { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.78, radius: 7, lift: 0.1, fov: 34, sx: 0, sy: 0.4, minAspect: 1.2 }
+        : { set: 'car', look: add(center('peugeot'), [0.2, 0.72, 0]), angle: 1.78, radius: 10.5, lift: 0.1, fov: 34, ...side(-0.44, 0.4), minAspect: 1.35 };
       case 'web': return mobile
         ? { set: 'studio', look: [34.05, 0.09, 0.04], angle: -0.3, radius: 1.5, lift: 0.22, fov: 24, sx: 0, sy: 0.4, minAspect: 1 }
         : { set: 'studio', look: [33.86, 0.09, 0.12], angle: -0.3, radius: 1.75, lift: 0.22, fov: 24, ...side(-0.38, 0.4), minAspect: 1.0 };
@@ -180,7 +184,7 @@
         : { set: 'living', look: [0.25, 0.7, 0.3], angle: -0.55, radius: 9.2, lift: 0.12, sx: 0.3, sy: 0.12 };
       case 'finale': return mobile
         ? { set: 'living', look: [-0.4, 0.7, 0.4], angle: -0.3, radius: 8.8, lift: 0.1, sx: 0, sy: 0.18, minAspect: 0.9 }
-        : { set: 'living', look: [0.25, 0.7, 0.3], angle: -0.7, radius: 8.6, lift: 0.1, sx: 0, sy: 0.2 };
+        : { set: 'living', look: [0.25, 0.7, 0.3], angle: -0.7, radius: 8.6, lift: 0.1, sx: 0, sy: 0.34 };
       default: return { set: 'living', look: [0, 0.7, 0], angle: 0.3, radius: 9, lift: 0.1 };
     }
   }
@@ -224,10 +228,11 @@
   function placeOf(setId) { return setId === 'car' ? carPlace : SET[setId].place; }
   function showPlace(setId) {
     const key = placeOf(setId);
-    if (key === placeNow) return;
-    placeNow = key;
+    const intensity = (setId !== 'car' && SET[setId].intensity) || PLACES[key].intensity;
+    if (key + intensity === placeNow) return;
+    placeNow = key + intensity;
     const place = PLACES[key];
-    viewer.loadEnvironment(place.ibl, place.intensity).catch(() => {});
+    viewer.loadEnvironment(place.ibl, intensity).catch(() => {});
     // crossfade: the back plate takes the new image, then comes to the front
     plateFront = 1 - plateFront;
     plates[plateFront].style.backgroundImage = `url("${place.plate}")`;
@@ -382,7 +387,7 @@
         lightIntensity: 40000, renderMode: 'onDemand', initTimeoutMs: 20000,
       });
       viewer.setOrbitLimits({ minRadius: 0.05, maxRadius: 600, minHeight: null, maxHeight: null });
-      placeNow = 'loft';
+      placeNow = 'loft' + PLACES.loft.intensity;
       plates[0].style.backgroundImage = `url("${PLACES.loft.plate}")`;
       measure();
       cam = null;

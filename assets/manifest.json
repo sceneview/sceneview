@@ -1447,6 +1447,15 @@
       "author": "David_Holiday"
     },
     {
+      "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "8bb6daa2d8cbb98b3644820529f49aae6185414e9af4da65e98e896bb4916dbc",
+      "size": 3593928,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
       "path": "website-static/models/platforms/photorealistic_guitar.glb",
       "scope": "web",
       "sha256": "1c77f0b6dd81ba943cc00806a40620cf8ee2214a86e1e69a77b8e88635ec4336",
