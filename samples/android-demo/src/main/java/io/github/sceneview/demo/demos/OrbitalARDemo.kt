@@ -482,12 +482,11 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                         repeat(FLYER_COUNT) { index -> FlyerGlyph(caught = index in caughtAt) }
                     }
                     Box(Modifier.padding(horizontal = 12.dp).size(width = 1.dp, height = 18.dp).background(Color(0x40FFFFFF)))
+                    val collected = stringResource(R.string.flyer_collection, caughtAt.size, FLYER_COUNT)
                     Text(
                         stringResource(R.string.flyer_score, score),
                         color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics {
-                            contentDescription = context.getString(R.string.flyer_collection, caughtAt.size, FLYER_COUNT)
-                        },
+                        modifier = Modifier.semantics { contentDescription = collected },
                     )
                 }
             }
