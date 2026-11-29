@@ -20,6 +20,30 @@
   },
   "models": [
     {
+      "id": "cobalt_butterfly",
+      "shippedAs": ["cobalt-butterfly-license.txt"],
+      "name": "Cobalt butterfly",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py",
+      "author": "SceneView contributors",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "procedural/cobalt-butterfly.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "butterfly",
+        "animated",
+        "procedural",
+        "cobalt"
+      ],
+      "_comment": "Original geometry, texture and animation; rebuilt with Python standard library only. Dedicated to CC0-1.0."
+    },
+    {
       "id": "game_boy_classic",
       "name": "Game Boy Classic",
       "source": "sketchfab",

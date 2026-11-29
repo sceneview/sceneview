@@ -156,8 +156,8 @@
     <string name="show_more_state_collapsed">Collapsed</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
-    <string name="whats_new_sheet_subtitle">Recently shipped and fixed, straight from the release notes</string>
-    <string name="whats_new_in_review_header">New in this build — try them</string>
+    <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>
+    <string name="whats_new_in_review_header">Just arrived</string>
     <string name="whats_new_release_version">v%s</string>
     <string name="whats_new_category_added">Added</string>
     <string name="whats_new_category_fixed">Fixed</string>
