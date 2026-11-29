@@ -86,9 +86,17 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val HELMET_ASSET = "models/moto_helmet_v2.glb"
+/**
+ * The subject: the Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0), a real catalogue
+ * piece, the object a furniture retailer shows from two angles at once. It replaced the
+ * motorcycle helmet (2026-11-29 asset bar).
+ */
+private const val HELMET_ASSET = "models/rivet_aiden_armchair.glb"
 
-/** The helmet's largest side, in metres; it stands on the floor. */
+/**
+ * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a
+ * tabletop model of a room, so the 93 cm chair is drawn at the 0.5 m the stage was framed for.
+ */
 private const val HELMET_SIZE = 0.5f
 
 /** How far from the centre a tap can walk the helmet: both cameras keep the whole stage in frame. */

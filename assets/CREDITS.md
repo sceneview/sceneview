@@ -12,7 +12,7 @@ Source of truth: [`assets/catalog.json`](catalog.json). This file is generated
 by [`.claude/scripts/generate-credits.py`](../.claude/scripts/generate-credits.py).
 Re-run the script after any catalog edit to keep both files in sync.
 
-Total models: **144** (plus 6 pending metadata, 9 pending license review).
+Total models: **148** (plus 6 pending metadata, 9 pending license review).
 
 ---
 
@@ -144,12 +144,16 @@ Total models: **144** (plus 6 pending metadata, 9 pending license review).
 - **[Chess set](https://polyhaven.com/a/chess_set)** by Riley Queen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Chinese Garden](https://polyhaven.com/a/chinese_garden)** by Sergej Majboroda — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Fancy picture frame](https://polyhaven.com/a/fancy_picture_frame_01)** by Rob Tuytel (scan and painting), Rico Cilliers (modelling) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Industrial metal stool](https://polyhaven.com/a/metal_stool_02)** by Ulan Cabanilla — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Mid-century lounge chair](https://polyhaven.com/a/mid_century_lounge_chair)** by Kuutti Siitonen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Modern leather armchair](https://polyhaven.com/a/modern_arm_chair_01)** by Vibrant Nordic — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Night Sky (Dikhololo Night)](https://polyhaven.com/a/dikhololo_night)** by Greg Zaal — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Rooftop Night](https://polyhaven.com/a/rooftop_night)** by Greg Zaal — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Studio](https://polyhaven.com/a/christmas_photo_studio_07)** by Sergej Majboroda — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Studio Warm](https://polyhaven.com/a/studio_small_08)** by Sergej Majboroda — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[The Sky Is On Fire](https://polyhaven.com/a/the_sky_is_on_fire)** by Greg Zaal — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Vintage camera](https://polyhaven.com/a/Camera_01)** by Rajil Jose Macatangay — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **[Wall clock](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Fab
 

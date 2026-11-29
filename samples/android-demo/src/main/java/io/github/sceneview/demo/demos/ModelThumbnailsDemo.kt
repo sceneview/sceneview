@@ -73,20 +73,20 @@ import java.util.Locale
 private const val TAG = "ModelThumbnailsDemo"
 
 /**
- * The models the demo ships, as a library would list them: one thumbnail each, per angle. The
- * night circuit is left out: it is a whole set, with quantized positions (see [ModelSnapshot]).
+ * The models the demo ships, as a furniture retailer's library would list them: one thumbnail
+ * each, per angle. Real catalogue pieces only (2026-11-29 asset bar): the Khronos samples, the
+ * Quaternius Ranger, the Shiba and the motorcycle helmet left the grid, and no entry carries a
+ * third-party mark (#5247).
  */
 private val THUMBNAIL_MODELS = listOf(
-    "models/phoenix_bird.glb" to "Phoenix Bird",
-    "models/moto_helmet_v2.glb" to "Motorcycle Helmet",
-    "models/khronos_glam_velvet_sofa.glb" to "Velvet Sofa",
-    "models/khronos_sheen_chair.glb" to "Sheen Chair",
-    "models/khronos_iridescent_dish.glb" to "Olive Dish",
-    "models/khronos_lantern.glb" to "Lantern",
-    "models/khronos_toy_car.glb" to "Toy Car",
-    "models/quaternius_ranger.glb" to "Ranger",
-    "models/khronos_fox.glb" to "Fox",
-    "models/shiba.glb" to "Shiba",
+    "models/polyhaven_mid_century_lounge_chair.glb" to "Lounge chair",
+    "models/polyhaven_modern_arm_chair_01.glb" to "Leather armchair",
+    "models/rivet_sloane_sofa.glb" to "Mid-century sofa",
+    "models/rivet_aiden_armchair.glb" to "Club armchair",
+    "models/rivet_arc_floor_lamp.glb" to "Arc floor lamp",
+    "models/polyhaven_metal_stool_02.glb" to "Industrial stool",
+    "models/polyhaven_wall_clock.glb" to "Wall clock",
+    "models/wishbone_chair.glb" to "Dining chair",
 )
 
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */

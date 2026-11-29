@@ -39,18 +39,32 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: the bundled Wishbone chair — oiled wood and paper cord, two materials that answer a
-     * light change differently. It replaced the motorcycle helmet the other demos also showed
-     * (2026 walkthrough). Its height is its longest axis, which [FLOOR_TOP] relies on.
+     * The hero: a modern armchair (Poly Haven, CC0) — black leather cushions on an oiled wooden
+     * frame, two materials that answer a light change differently, the product a furniture
+     * retailer relights for every room. It replaced the Wishbone chair, a dining chair with no
+     * dining room around it (2026-11-29 asset bar), and before it the motorcycle helmet the
+     * other demos also showed.
+     *
+     * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
+     * stands on the slab whichever of its sides is the longest.
      */
-    const val HERO_MODEL: String = "models/wishbone_chair.glb"
-
-    /** Hero size, world units on its longest axis — so the chair stands 0.5 m tall. */
-    const val HERO_UNITS: Float = 0.5f
+    const val HERO_MODEL: String = "models/polyhaven_modern_arm_chair_01.glb"
 
     /**
-     * Top surface of the floor. The hero is centred on the origin and normalised to
-     * [HERO_UNITS], so its underside sits at `-HERO_UNITS / 2`; the floor is 1 cm below that,
+     * The hero's yaw. The armchair's file faces away from the stage camera, so it turns round
+     * (180°) and then 30° more, to the three-quarter view a catalogue shot uses.
+     */
+    const val HERO_YAW_DEGREES: Float = 150f
+
+    /** Hero size, world units on the armchair's longest axis. */
+    const val HERO_UNITS: Float = 0.5f
+
+    /** Where the hero's base stands: on the floor, 1 cm above [FLOOR_TOP]'s slab top. */
+    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
+
+    /**
+     * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
+     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 cm below that,
      * close enough to read as contact under ambient occlusion without the mesh intersecting it.
      */
     const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.01f

@@ -4544,6 +4544,105 @@
         "android-demo"
       ],
       "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_metal_stool_02",
+      "name": "Industrial metal stool",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Metal Stool 02\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 60, 2.5 MB).",
+      "source": "polyhaven",
+      "sourceId": "metal_stool_02",
+      "sourceUrl": "https://polyhaven.com/a/metal_stool_02",
+      "author": "Ulan Cabanilla",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_metal_stool_02.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "stool",
+        "furniture",
+        "metal",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_wall_clock",
+      "name": "Wall clock",
+      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "wall_clock",
+      "sourceUrl": "https://polyhaven.com/a/wall_clock",
+      "author": "PierreB3D",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_wall_clock.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "clock",
+        "decor",
+        "wall",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_mid_century_lounge_chair",
+      "name": "Mid-century lounge chair",
+      "_comment": "Android demo, Camera paths (the product film), Model Viewer default and Model thumbnails: Poly Haven \"Mid-Century Lounge Chair\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "mid_century_lounge_chair",
+      "sourceUrl": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "author": "Kuutti Siitonen",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_mid_century_lounge_chair.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "chair",
+        "furniture",
+        "leather",
+        "plywood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_modern_arm_chair_01",
+      "name": "Modern leather armchair",
+      "_comment": "Android demo, Lighting (the hero), Model Viewer and Model thumbnails: Poly Haven \"Modern Arm Chair 01\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "modern_arm_chair_01",
+      "sourceUrl": "https://polyhaven.com/a/modern_arm_chair_01",
+      "author": "Vibrant Nordic",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_modern_arm_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "leather",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
     }
   ],
   "environments": [

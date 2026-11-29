@@ -78,6 +78,7 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
@@ -812,6 +813,11 @@ fun LightingDemo(onBack: () -> Unit) {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = LightingStage.HERO_UNITS,
+                        // Base on the floor, not centre on the origin: the armchair is wider than
+                        // it is tall, so a centred one would hover above the slab.
+                        centerOrigin = Position(y = -1f),
+                        position = Position(y = LightingStage.HERO_BASE_Y),
+                        rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
                     )
                 }
                 SphereNode(

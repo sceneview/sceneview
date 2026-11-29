@@ -82,7 +82,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * **Camera path** — a keyframed camera move played round a hero subject, the way a product
  * film turns round what it sells.
  *
- * The subject is the Khronos Glam Velvet Sofa (Wayfair, CC BY 4.0): velvet sheen, brass legs,
+ * The subject is a mid-century lounge chair (Poly Haven, CC0): plywood shell, leather, a swivel base,
  * a silhouette that changes with every angle. It replaced the Khronos Toy Car on its red cloth
  * (2026 walkthrough: "2/10, the basic car"), and before it the Peugeot 2008 (trademark, #5247)
  * and the Khronos Fox.
@@ -96,9 +96,9 @@ import io.github.sceneview.model.restPoseBoundingBox
  * time are the same pose.
  *
  * Studio lighting: the studio HDR for ambient and reflections, a warm key from the front left, a
- * cool rim from behind, and a procedural contact shadow that seats the sofa on the floor.
+ * cool rim from behind, and a procedural contact shadow that seats the chair on the floor.
  *
- * The move waits for its subject. Until the sofa is loaded and drawn
+ * The move waits for its subject. Until the chair is loaded and drawn
  * ([io.github.sceneview.demo.FirstFrameState.sceneReady]) the demo's loading cover stays up, the
  * playhead holds at `0` and the timeline is disabled; the clock starts from `0` once the subject
  * is on screen, so the first lap is never an empty stage.
@@ -436,8 +436,13 @@ internal val HERO_BEATS = listOf(
     HeroBeat(azimuthDegrees = 325f, elevationDegrees = 8f, distanceScale = 1.05f),
 )
 
-/** The Khronos Glam Velvet Sofa (Wayfair, CC BY 4.0): no badge, no lettering, no trademark. */
-private const val SUBJECT_ASSET = "models/khronos_glam_velvet_sofa.glb"
+/**
+ * A mid-century lounge chair (Poly Haven, CC0): moulded plywood shell, leather cushions, swivel
+ * base — the design piece a furniture brand shoots a product film round. No badge, no lettering,
+ * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
+ * asset bar).
+ */
+private const val SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47

@@ -733,7 +733,7 @@ class DemoMathTest {
     @Test
     fun `floatHoverY never leaves the bob envelope`() {
         // Sample a whole period densely: the hover must stay within ±bob of the rest height,
-        // so the floating vase can never drift into the floor or the wall painting.
+        // so the floating stool can never drift into the floor or the wall clock.
         for (i in 0..200) {
             val t = floatPeriod * i / 200
             val y = DemoMath.floatHoverY(t)
@@ -751,15 +751,15 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY vase bounds clear the landed vase and stay below the wall painting`() {
+    fun `floatHoverY stool bounds clear the landed stool and stay below the wall clock`() {
         // Asserts on box FACES, never on centres: a centre comparison is satisfied by two boxes
         // that visibly interpenetrate, so it cannot testify to any clearance (#2961 — the
         // predecessor of this test compared centres while its comment claimed a face clearance).
-        // The vases stand 0.38 m tall (VASE_HEIGHT_METERS in the demo), so the half-height is
-        // 0.19 m; the demo seats the grounded vase's base at the hop height and the floating
-        // vase's centre at floatHoverY(). "Box" below is the vase's bounding box.
-        assertEquals(0.38f, io.github.sceneview.demo.demos.VASE_HEIGHT_METERS, eps)
-        val boxHalfEdge = io.github.sceneview.demo.demos.VASE_HEIGHT_METERS / 2f
+        // The stools are drawn 0.38 m on their longest side (STOOL_HEIGHT_METERS in the demo), so
+        // the half-height is 0.19 m at most; the demo seats the grounded stool's base at the hop
+        // height and the floating stool's centre at floatHoverY(). "Box" below is its bounding box.
+        assertEquals(0.38f, io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS, eps)
+        val boxHalfEdge = io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS / 2f
         val groundedLandedTop = boxHalfEdge + boxHalfEdge
         val groundedPeakTop = boxHalfEdge + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + boxHalfEdge
         val floatingLowestBottom = floatCenter - floatBob - boxHalfEdge
@@ -800,16 +800,16 @@ class DemoMathTest {
         )
         assertEquals("top-face margin, metres", 0.040f, topMargin, eps)
 
-        // 4. Headroom: the floating vase's top stays 0.055 m below the wall painting's bottom edge
-        // (frame centre y = 1.3 m, height 0.77 m → bottom 0.915 m) so they never visually overlap.
+        // 4. Headroom: the floating stool's top stays 0.14 m below the wall clock's bottom edge
+        // (clock centre y = 1.3 m, diameter 0.6 m → bottom 1.0 m) so they never visually overlap.
         val frameBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
             io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
         val frameMargin = frameBottom - floatingHighestTop
         assertTrue(
-            "floating vase top ($floatingHighestTop m) must stay below the painting's bottom " +
-                "($frameBottom m) — margin ${frameMargin} m, expected 0.055 m",
+            "floating stool top ($floatingHighestTop m) must stay below the clock's bottom " +
+                "($frameBottom m) — margin ${frameMargin} m, expected 0.140 m",
             frameMargin > eps,
         )
-        assertEquals("wall-painting headroom, metres", 0.055f, frameMargin, 0.002f)
+        assertEquals("wall-clock headroom, metres", 0.140f, frameMargin, 0.002f)
     }
 }

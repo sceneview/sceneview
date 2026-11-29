@@ -274,26 +274,35 @@ fun ModelViewerDemo(onBack: () -> Unit) {
  * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
  */
 private val BUNDLED_VIEWER_MODELS = listOf(
-    // HD pack (2026-09-29): the full-resolution Khronos Flight Helmet, downloaded after install.
-    // Its stand-in is the bundled motorcycle helmet — the nearest thing the APK ships, another
-    // helmet — shown instantly while the HD file downloads or loads.
-    BundledViewerModel(
-        "models/moto_helmet_v2.glb",
-        "Flight Helmet",
-        R.string.demo_model_desc_flight_helmet,
-        hdAssetId = "flight-helmet",
-        thumbnailStem = "khronos_flight_helmet",
-    ),
-    bundledProduct("peugeot-2008", "Peugeot 2008", R.string.demo_model_desc_hd_peugeot_2008),
-    bundledProduct("rivet-aiden-armchair", "Rivet Aiden armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
-    bundledProduct("smeg-toaster", "SMEG toaster", R.string.demo_model_desc_hd_smeg_toaster),
-    bundledProduct("air-jordan-1", "Nike Air Jordan 1", R.string.demo_model_desc_hd_air_jordan_1),
-    bundledProduct("kitchenaid-stand-mixer", "KitchenAid stand mixer", R.string.demo_model_desc_hd_kitchenaid_stand_mixer),
-    bundledProduct("canon-at1", "Canon AT-1 (1977)", R.string.demo_model_desc_hd_canon_at1),
-    bundledProduct("vespa-et3", "Vespa Primavera ET3", R.string.demo_model_desc_hd_vespa_et3),
-    bundledProduct("rivet-sloane-sofa", "Rivet Sloane sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
-    bundledProduct("wishbone-chair", "Wishbone dining chair", R.string.demo_model_desc_hd_wishbone_chair),
-    bundledProduct("rivet-arc-floor-lamp", "Rivet arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
+    // 2026-11-29 asset bar: furniture only, the job the viewer does for a furniture retailer, and
+    // no third-party mark on the demo's own screens (#5247). The Flight Helmet stand-in (a
+    // helmet, a Khronos sample), the Peugeot 2008 (badges), the SMEG toaster and the KitchenAid
+    // mixer (lettering, and flat colours with no texture), the Air Jordan 1 (swoosh), the Canon
+    // AT-1 (lettering), the Vespa (3.5 k triangles) and the Wishbone chair (a dining chair with no
+    // dining room) left the list. Those files stay bundled for the AR picker and the HD pack,
+    // and the HD catalogue shelves still open them on request.
+    bundledFurniture("models/polyhaven_mid_century_lounge_chair.glb", "Lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
+    bundledFurniture("models/polyhaven_modern_arm_chair_01.glb", "Leather armchair", R.string.demo_model_desc_polyhaven_modern_arm_chair),
+    bundledProduct("rivet-sloane-sofa", "Mid-century sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
+    bundledProduct("rivet-aiden-armchair", "Club armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
+    bundledProduct("rivet-arc-floor-lamp", "Arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
+    bundledFurniture("models/polyhaven_metal_stool_02.glb", "Industrial stool", R.string.demo_model_desc_polyhaven_metal_stool),
+    bundledFurniture("models/polyhaven_wall_clock.glb", "Wall clock", R.string.demo_model_desc_polyhaven_wall_clock),
+)
+
+/**
+ * A Poly Haven piece (CC0) bundled for the demos' own scenes: authored in metres and facing +Z,
+ * opened three-quarter like a catalogue product.
+ */
+private fun bundledFurniture(
+    assetPath: String,
+    title: String,
+    @StringRes description: Int,
+) = BundledViewerModel(
+    assetPath = assetPath,
+    displayName = title,
+    description = description,
+    frontYaw = CATALOGUE_FRONT_YAW,
 )
 
 /**
@@ -755,9 +764,8 @@ private fun ModeSelector(
 // ─── Single Model section ─────────────────────────────────────────────────────
 // The original `model-viewer` demo — the flagship full-screen 3D model viewer.
 //
-// **Default state.** Opens the first bundled entry, the Flight Helmet: its bundled
-// stand-in (`moto_helmet_v2.glb`, CC-BY 4.0) renders at once, with or without a
-// Sketchfab API key, and the HD file replaces it when it is on disk. The CAMERA
+// **Default state.** Opens the first bundled entry, the mid-century lounge chair (Poly
+// Haven, CC0): bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
 // orbits the model so lights, reflections and IBL hit the same surface every frame.
 //
 // **"Surprise me" button.** When the user taps the extended FAB at the
@@ -928,7 +936,7 @@ private fun SingleModelSection(
         if (surpriseStage == SurpriseStage.Decoding) surpriseStage = null
     }
     val streamedModelInstance = streamedModel?.instance
-    // The selected bundled model (the Flight Helmet's stand-in at launch). Loaded
+    // The selected bundled model (the lounge chair at launch). Loaded
     // eagerly so the first frame after launch shows the hero shot.
     // A Museum & Space entry has no bundled stand-in: nothing to load until its HD file is in.
     // Called unconditionally, for the reason above (#1464): a null path is a value, not a
@@ -1345,7 +1353,7 @@ private fun SingleModelSection(
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
-    // own default (the Flight Helmet) to the Showcase home. One level at a time: revert to
+    // own default (the lounge chair) to the Showcase home. One level at a time: revert to
     // the default model first, exit only from there. Scoped to the bundled-model swap only —
     // an opened external file still on stage (`openedFile`, the "Open with SceneView" handoff) is
     // a different, narrower flow this issue does not report on.
