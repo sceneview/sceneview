@@ -33,7 +33,7 @@
     const isHero = stage.dataset.viewer === 'hero';
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
-    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.72 : 0.92)) : orbit.radius;
+    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius;
     viewer.setCameraOrbit({ ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) });
     viewer.setOrbitLimits({ minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius });
   }

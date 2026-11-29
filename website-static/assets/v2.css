@@ -32,17 +32,27 @@
 .tok-keyword{color:var(--tok-keyword)}.tok-string{color:var(--tok-string)}.tok-number{color:var(--tok-number)}.tok-type{color:var(--tok-type)}.tok-function{color:var(--tok-function)}
 @media(max-width:700px){.scene-dock{width:max-content}.scene-dock .relight-pills button{padding:7px 10px}.stage-bottom{font-size:.5625rem}.stage-bottom a{max-width:72%}}
 
-.brand-mark{width:34px;height:34px;border-radius:8px;object-fit:cover;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 1px var(--line)}
+.brand-mark{width:36px;height:36px;border-radius:10px;object-fit:cover;box-shadow:0 8px 22px rgba(59,130,246,.22),0 0 0 1px var(--line)}
 .nav-right{display:flex;align-items:center;gap:12px}
-.eco-pills{display:inline-flex;align-items:center;padding:3px;border-radius:99px;border:1px solid var(--line);background:var(--surface);gap:2px}
-.eco-pills a{padding:6px 11px;border-radius:99px;font-size:.75rem;font-weight:550;color:var(--muted);white-space:nowrap}
+.eco-pills{display:inline-flex;align-items:center;padding:3px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 88%,transparent);gap:2px;backdrop-filter:blur(12px)}
+.eco-pills a{padding:6px 12px;border-radius:99px;font-size:.75rem;font-weight:600;color:var(--muted);white-space:nowrap;transition:color .18s ease,background .18s ease}
 .eco-pills a:hover{color:var(--fg)}
 .eco-pills a[aria-current]{background:var(--accent);color:#fff}
-.hero{grid-template-columns:40% 60%}
-.hero-stage{height:640px;background:radial-gradient(ellipse at 50% 46%,rgba(59,130,246,.22),rgba(59,130,246,.04) 48%,transparent 72%)}
-.model-pills{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;padding-bottom:2px;border-bottom:1px solid var(--line);max-width:100%}
-.model-pills button{font-size:.78rem;padding:6px 10px;border-radius:99px}
+.hero{max-width:1640px;grid-template-columns:minmax(340px,38%) minmax(0,62%);padding-top:26px;padding-bottom:20px}
+.hero-stage{height:clamp(620px,74vh,780px);background:radial-gradient(ellipse 68% 62% at 50% 48%,rgba(59,130,246,.28),rgba(37,99,235,.08) 46%,transparent 74%)}
+.spatial-stage[data-environment=studio]{background:radial-gradient(ellipse 68% 62% at 50% 48%,rgba(167,139,250,.24),rgba(139,92,246,.06) 46%,transparent 74%)}
+.spatial-stage[data-environment=circuit]{background:radial-gradient(ellipse 68% 62% at 50% 48%,rgba(56,189,248,.26),rgba(14,165,233,.06) 46%,transparent 74%)}
+.spatial-stage[data-environment=daylight]{background:radial-gradient(ellipse 68% 62% at 50% 48%,rgba(251,191,36,.22),rgba(245,158,11,.05) 46%,transparent 74%)}
+.hero .scene-dock{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;border-radius:99px;padding:6px 10px;gap:6px;background:color-mix(in srgb,var(--surface) 76%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 20px 44px -12px rgba(0,0,0,.42),0 0 0 1px var(--line)}
+.model-pills{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;margin:0;padding:0 6px 0 0;border-bottom:0;border-right:1px solid var(--line);max-width:100%}
+.model-pills button{font-size:.73rem;font-weight:550;padding:5px 9px;border-radius:99px;border:0}
 .model-pills button[aria-pressed=true]{background:var(--accent);color:#fff}
-@media(min-width:1550px){.hero-stage{height:690px}}
-@media(max-width:1120px){.eco-pills{display:none}}
-@media(max-width:700px){.brand-mark{width:28px;height:28px}.hero{grid-template-columns:1fr}.model-pills button{font-size:.75rem;padding:5px 8px}}
+.hero .scene-dock .relight-pills{padding-right:6px;border-right:1px solid var(--line)}
+.hero .scene-dock .relight-pills button,.hero .scene-dock .dock-actions button,.hero .scene-dock .dock-actions a{font-size:.73rem;padding:5px 9px}
+.code-block{box-shadow:0 24px 64px -20px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--accent) 18%,var(--line))}
+.material-rail strong{font-size:1.25rem;letter-spacing:-.02em}
+.route-grid>a{transition:background .2s ease}
+.route-grid>a:hover{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+@media(min-width:1550px){.hero-stage{height:760px}}
+@media(max-width:1180px){.eco-pills{display:none}.hero .scene-dock{border-radius:20px}.model-pills,.hero .scene-dock .relight-pills{border-right:0;padding-right:0}}
+@media(max-width:700px){.brand-mark{width:28px;height:28px}.hero{grid-template-columns:1fr}.hero-stage{height:auto}.hero .scene-dock{border-radius:18px;width:calc(100% - 20px)}.model-pills button{font-size:.72rem;padding:5px 8px}}
