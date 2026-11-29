@@ -6,7 +6,7 @@
      `DeepLinkRouter.DEMO_ID_ALIASES`. -->
 <resources>
     <string name="demo_animation_physics_subject_fan">Ingenuity helicopter</string>
-    <string name="demo_animation_physics_subject_drone">Mech drone</string>
+    <string name="demo_animation_physics_subject_drone">DJI Mavic 3</string>
     <string name="demo_animation_physics_sweep">Wide sweep</string>
     <string name="demo_animation_physics_gentle">Gentle sweep</string>
     <string name="demo_animation_physics_hover">Hover</string>
