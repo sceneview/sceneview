@@ -58,6 +58,17 @@ object LightingStage {
     /** Scaled height (m) of the F40 (4.53 x 1.17 x 2.11 m -> 0.375 m at [HERO_UNITS]). */
     private const val HERO_HEIGHT: Float = 0.375f
 
+    /**
+     * The hero's contact-shadow footprint for the Image rig, world units: the F40's body
+     * (2.11 x 4.53 m with its mirrors, 0.32 scale at [HERO_UNITS]) less the mirrors, and the soft
+     * edge. The Image rig casts no shadow of its own: without this pool the car floated on the
+     * slab (2026-11-29 blind review).
+     */
+    const val HERO_SHADOW_HALF_U: Float = 0.30f
+    const val HERO_SHADOW_HALF_V: Float = 0.70f
+    const val HERO_SHADOW_FADE: Float = 0.10f
+    const val HERO_SHADOW_CORNER: Float = 0.14f
+
     /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
     const val HERO_BASE_Y: Float = -(HERO_HEIGHT / 2f)
 
@@ -579,7 +590,10 @@ object LightingStage {
     const val SUN_INTENSITY: Float = 160_000f
 
     /** IBL intensity range for the Image rig, in lux. The library's balanced default is 10 klx. */
-    const val IBL_INTENSITY_DEFAULT: Float = 10_000f
+    // 30 000, the intensity Filament draws the skybox at: the hero is lit by exactly the sky the
+    // viewer sees behind it. At 10 000 the subject read as a dark mass against a bright sky
+    // (2026-11-29 blind review, both judges).
+    const val IBL_INTENSITY_DEFAULT: Float = 30_000f
     const val IBL_INTENSITY_MIN: Float = 500f
     const val IBL_INTENSITY_MAX: Float = 60_000f
 
