@@ -569,7 +569,8 @@ fun MeasureScreen(onBack: () -> Unit) {
         )
     } + listOfNotNull(
         aim?.takeIf { liveFrom != null && !it.closes }?.let { view ->
-            liveSegment?.let { length ->
+            // Nothing to read while the aim still sits on the last point.
+            liveSegment?.takeIf { it >= LIVE_LABEL_MIN_M }?.let { length ->
                 MeasureLabelSpot("live", len(length), measureMidpoint(liveFrom!!, view.snap.position), MeasureLabelRank.Live, length)
             }
         },
@@ -723,13 +724,20 @@ fun MeasureScreen(onBack: () -> Unit) {
         refusalChip != null -> measureRefusalMessage(refusalChip)
         objectMode -> null
         aim?.closes == true -> R.string.demo_ar_measure_snap_close
-        snapKind == MeasureSnapKind.Point -> R.string.demo_ar_measure_snap_point
-        snapKind == MeasureSnapKind.Corner -> R.string.demo_ar_measure_snap_corner
         snapKind == MeasureSnapKind.Square -> R.string.demo_ar_measure_snap_square
         aim?.wallFoot != null -> R.string.demo_ar_measure_snap_wall
-        snapKind == MeasureSnapKind.Edge -> R.string.demo_ar_measure_snap_edge
         snapKind == MeasureSnapKind.Vertical -> R.string.demo_ar_measure_snap_vertical
         snapKind == MeasureSnapKind.Level -> R.string.demo_ar_measure_snap_level
+        else -> null
+    }
+
+    // A snap onto a point, a corner or an edge is shown by the locked dot alone, as in the system
+    // Measure apps: a word under it covered the lengths drawn there. Screen readers still hear it.
+    val snapWord: Int? = when {
+        refusalChip != null || objectMode -> null
+        snapKind == MeasureSnapKind.Point -> R.string.demo_ar_measure_snap_point
+        snapKind == MeasureSnapKind.Corner -> R.string.demo_ar_measure_snap_corner
+        snapKind == MeasureSnapKind.Edge -> R.string.demo_ar_measure_snap_edge
         else -> null
     }
 
@@ -1158,7 +1166,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                         MeasureCrosshair(
                             state = crosshairState,
                             chip = crosshairChip,
-                            description = if (aim != null || phase == MeasurePhase.Raising) {
+                            description = snapWord ?: if (aim != null || phase == MeasurePhase.Raising) {
                                 R.string.demo_ar_measure_target_ready
                             } else {
                                 R.string.demo_ar_measure_target_searching
@@ -2146,6 +2154,9 @@ private fun measureShutter(action: MeasureAction, marking: Boolean): Pair<ImageV
 
 /** Settle time before the annotated capture reads the camera back, once the ring and veil left. */
 private const val CAPTURE_SETTLE_MS = 80L
+
+/** Below this the live length is not drawn: the aim still sits on the last point. */
+private const val LIVE_LABEL_MIN_M = 0.01f
 
 /** How long a refused tap's reason stays under the reticle. */
 private const val REFUSAL_SHOWN_MS = 2500L

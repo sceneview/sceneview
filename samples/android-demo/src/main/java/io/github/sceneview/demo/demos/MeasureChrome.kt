@@ -135,7 +135,7 @@ internal object MeasureInk {
     val accent = Color(0xFF6EA8FF)
     val onAccent = Color(0xFF061A3A)
     val glass = Color(0xCC121419)
-    val glassStrong = Color(0xEB121419)
+    val sheet = Color(0xFF15181E)
     val text = Color(0xFFFFFFFF)
     val textMuted = Color(0xB8FFFFFF)
     val halo = Color(0x52000000)
@@ -697,7 +697,8 @@ internal fun MeasureListSheet(
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
                     .clip(shape)
-                    .background(MeasureInk.glassStrong)
+                    // Opaque: the mode words and buttons under it showed through the glass.
+                    .background(MeasureInk.sheet)
                     .testTag(MEASURE_LIST_SHEET_TAG)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .navigationBarsPadding()
