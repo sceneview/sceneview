@@ -734,31 +734,42 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "generate_3d_model",
     description:
-      'Generates a brand-new 3D model (GLB) at real-world scale — use this when `search_models` finds no suitable existing asset. Five modes: (1) provider "parametric" — deterministic primitives (box, cylinder, cone, sphere, torus) from a structured `parts` list, built locally with NO API key and no network; pick it for furniture blockouts, props and placeholders whose dimensions are known ("a 1.2 × 0.75 × 0.6 m desk"). Passing `parts` without `provider` selects it. (2) "trellis" — Microsoft TRELLIS.2 on Runware, BYOK `RUNWARE_API_KEY` (my.runware.ai/keys), roughly $0.01-0.03 per model as of November 2026, ~40-90 s, text→3D renders a FLUX concept image first. (3) "tripo" — Tripo AI, BYOK `TRIPO_API_KEY` (platform.tripo3d.ai/api-keys), roughly $0.10-0.25 per fast and ~$0.41 per hd generation as of July 2026. (4) "meshy" — Meshy, BYOK `MESHY_API_KEY` (meshy.ai/developers/keys), 15 Meshy credits per fast (Meshy 6 Lite) and 30 per hd (Meshy 7.1 with Meshy 7 textures) generation as of November 2026, PBR textures; trellis, tripo and meshy are billed to the USER\'S own account. (5) "free" — no key: TRELLIS.2 run by SceneView\'s free tier, a few generations per installation per day under a fixed monthly budget, local package only. Explicit `provider: "free"` selects it even when a provider key is set. It sends the prompt or image URL, a random installation ID, and the package name and version to ar.sceneview.dev by default (SCENEVIEW_FREE_GENERATION=0 turns it off). Without `provider` or `parts`, Tripo is used when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set, otherwise Meshy when `MESHY_API_KEY` is set, otherwise the free tier; when the free tier is unavailable or its allowance is used up, the tool says why and returns setup instructions for a key. Output is in metres (glTF\'s unit): the result reports the model\'s size, and `targetSize` (e.g. { heightMeters: 0.75 }) rescales it uniformly so that dimension matches. `save_to_path` writes the GLB to an absolute local `.glb` path (local package only; the parent directory must exist; an existing file is never replaced unless `overwrite: true`). Without `save_to_path`, provider mode returns a temporary GLB download URL (Tripo: ~5 minutes; Meshy: kept 3 days) and parametric mode returns the GLB base64 in `structuredContent.glbBase64`. Load the result with `rememberModelInstance(modelLoader, ...)`.',
+      "Build a GLB from parametric parts offline, or generate one with AI in the local stdio package. Hosted connectors support parts only. For a new AI request the default is Tripo, then Runware, then Meshy, if their key is configured, then the limited free service (which may be closed). BYOK sends the input to the selected provider and bills your account. Free sends the input, installation UUID, job ID, package name and version to ar.sceneview.dev. For text the service calls OpenAI for a concept image, then Runware for the model. For a photo it fetches the URL and sends the bytes to Runware. The client keeps requests, task IDs and result links locally until you delete them. See mcp/PRIVACY.md for retention. If pending, wait pollAfterMs then call with jobId and any output options. If the reply was lost, repeat the original arguments. Use a different requestId only for an explicitly requested new generation. Download temporary GLB links promptly. Free results include an open-model link and expire seven days from admission. Use targetSize to scale a saved model in metres. Local save_to_path writes the GLB, parametric mode can also return inline base64.",
     inputSchema: {
       type: "object",
       properties: {
+        jobId: {
+          type: "string",
+          description:
+            "Resume an existing local job. Pass only jobId and optional targetSize, save_to_path or overwrite.",
+        },
+        requestId: {
+          type: "string",
+          pattern: "^[A-Za-z0-9._-]{1,128}$",
+          description:
+            "Optional stable identifier for a distinct generation. Keep it unchanged on retries. A new value can incur another charge.",
+        },
         provider: {
           type: "string",
           enum: ["parametric", "trellis", "tripo", "meshy", "free"],
           description:
-            '"parametric": deterministic primitives from `parts`, no key, no network. "trellis": Microsoft TRELLIS.2 on Runware (`RUNWARE_API_KEY`, a few US cents per model, image-faithful PBR mesh). "tripo": Tripo AI (`TRIPO_API_KEY`). "meshy": Meshy (`MESHY_API_KEY`, PBR-textured GLB). "free": no key, SceneView\'s free tier (small daily allowance, local package only), even when a provider key is set. Omit to use "parametric" when `parts` is given, otherwise whichever key is configured (Tripo, then Runware, then Meshy), otherwise "free".',
+            "Use parametric for parts, trellis for Runware (RUNWARE_API_KEY), tripo for Tripo (TRIPO_API_KEY), meshy for Meshy (MESHY_API_KEY, PBR-textured GLB), or free for key-free TRELLIS.2 at resolution 512. Local SCENEVIEW_FREE_GENERATION=0 disables free.",
         },
         prompt: {
           type: "string",
           description:
-            'Provider modes: text description of the model to generate (text→3D), e.g. "a low-poly cactus in a striped pot". Max 1024 characters (800 for Meshy). Provide exactly one of `prompt` or `imageUrl`.',
+            "AI generation accepts a prompt or an image URL. A trimmed prompt may contain up to 1,000 UTF-16 units for free generation, 800 for Meshy, or 1,024 for Tripo and Runware.",
         },
         imageUrl: {
           type: "string",
           description:
-            "Provider modes: public HTTPS URL of a source image to convert to 3D (image→3D). JPEG or PNG, max 20 MB. Provide exactly one of `prompt` or `imageUrl`.",
+            "Public source image URL. For free generation use HTTPS on port 443 without credentials, up to 2,048 UTF-16 units. The service accepts JPEG or PNG up to 10 MiB and validates redirects and image contents.",
         },
         quality: {
           type: "string",
           enum: ["fast", "hd"],
           description:
-            'For "tripo", "trellis" and "meshy". "fast" (default): Tripo P1 low-poly (~25-30 s), TRELLIS.2 1024³ or Meshy 6 Lite — cheap, AR-ready. "hd": Tripo H3.1 quad topology (up to ~100 s), TRELLIS.2 1536³ or Meshy 7.1 — more detail, higher cost.',
+            "BYOK model quality. Fast selects Tripo P1, TRELLIS.2 1024 or Meshy 6 Lite, hd selects Tripo H3.1, TRELLIS.2 1536 or Meshy 7.1. Free generation always uses 512.",
         },
         parts: {
           type: "array",

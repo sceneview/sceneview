@@ -25,9 +25,16 @@
  *
  * BYOK like the Tripo path: users bring their own `MESHY_API_KEY`
  * (meshy.ai/developers/keys). SceneView never ships, proxies or pays for a key.
+ *
+ * `generate_3d_model` runs Meshy through `resumeMeshyJob`: the request is
+ * journaled before it is submitted (`generation-jobs.ts`) and each call reads
+ * the task once, so an interrupted call resumes the same task instead of
+ * paying twice. `generateWithMeshy` polls in a single call until the tier's
+ * deadline.
  */
 
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
+import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
 
 export const MESHY_API_BASE = "https://api.meshy.ai";
 export const MESHY_KEYS_URL = "https://www.meshy.ai/developers/keys";
@@ -199,10 +206,16 @@ export function meshyHttpError(
   return fail("bad_response", `Meshy returned ${what}`);
 }
 
-async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Call<T>> {
+async function call<T>(
+  apiKey: string,
+  path: string,
+  body?: unknown,
+  extra: RequestInit = {}
+): Promise<Call<T>> {
   let response: Response;
   try {
     response = await fetch(`${MESHY_API_BASE}${path}`, {
+      ...extra,
       method: body === undefined ? "GET" : "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -392,6 +405,157 @@ export async function generateWithMeshy(options: {
       mode: text ? "text" : "image",
       input: text ? (options.prompt as string) : (options.imageUrl as string),
       creditsConsumed: typeof task.consumed_credits === "number" ? task.consumed_credits : null,
+      costUsd: null,
+      provider: "meshy",
+      license: MESHY_LICENSE,
+      attribution: MESHY_ATTRIBUTION,
+    },
+  };
+}
+
+// ─── Journaled generation (generate_3d_model) ───────────────────────────────
+
+const MESHY_RECOVERY =
+  "Check the task and credit history in your Meshy account at https://www.meshy.ai.";
+
+/** Each Meshy request made by a resumable job: bounded, never redirected. */
+function journaledInit(): RequestInit {
+  return { redirect: "error", signal: AbortSignal.timeout(8_000) };
+}
+
+function meshyUnconfirmed(detail: string, code: GenerateModelError["code"]): GenerateModelError {
+  return fail(
+    code,
+    `${detail} A model request may already have consumed Meshy credits. ${MESHY_RECOVERY} If you find its task ID, read GET ${MESHY_API_BASE}${MESHY_TASKS_PATH}/<task_id> with the original account key to recover its output. Repeating this operation will not submit another request.`
+  );
+}
+
+async function submitMeshy(job: GenerationJob, apiKey: string): Promise<string | GenerateModelError> {
+  // Meshy assigns the ID. Once this marker exists there is no safe second POST,
+  // even after a crash between recording the marker and sending the request.
+  if (!claimStep(job, "meshy-dispatch", {})) {
+    return (
+      readStep<GenerateModelError>(job, "meshy-refusal") ??
+      meshyUnconfirmed(
+        "The submission is in flight or its task ID was never received.",
+        "unavailable"
+      )
+    );
+  }
+  const text = job.prompt !== undefined;
+  const created = await call<MeshyTask>(
+    apiKey,
+    text ? MESHY_TEXT_TO_3D_PATH : MESHY_IMAGE_TO_3D_PATH,
+    text
+      ? buildMeshyTextBody(job.prompt as string, job.quality)
+      : buildMeshyImageBody(job.imageUrl as string, job.quality),
+    journaledInit()
+  );
+  if (!created.ok) {
+    if (created.error.code === "network") {
+      return meshyUnconfirmed("The submission response was lost.", "network");
+    }
+    const result = meshyUnconfirmed(created.error.message, created.error.code);
+    saveStep(job, "meshy-refusal", result);
+    return result;
+  }
+  const taskId = created.body?.id ?? created.body?.result;
+  if (typeof taskId !== "string" || !taskId) {
+    const result = meshyUnconfirmed("Meshy returned no readable task id.", "bad_response");
+    saveStep(job, "meshy-refusal", result);
+    return result;
+  }
+  try {
+    saveStep(job, "meshy-task", { taskId });
+  } catch {
+    return fail(
+      "unavailable",
+      `Meshy accepted task ${taskId}, but its ID could not be saved locally. A model charge is possible. Keep this ID and read GET ${MESHY_API_BASE}${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)} with your original account key. ${MESHY_RECOVERY}`
+    );
+  }
+  return taskId;
+}
+
+/**
+ * Advance a journaled Meshy job by one step: submit it once, then read its
+ * task once per call. A task still running returns `pending` with Meshy's
+ * `Retry-After` (or 5 s) as `pollAfterMs`.
+ */
+export async function resumeMeshyJob(
+  job: GenerationJob,
+  apiKey: string
+): Promise<GenerateModelResult> {
+  const existing = readStep<{ taskId: string }>(job, "meshy-task");
+  const taskId = existing?.taskId ?? (await submitMeshy(job, apiKey));
+  if (typeof taskId !== "string") return taskId;
+
+  const url = `${MESHY_API_BASE}${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`;
+  const recovery = `Resume this job to read GET ${url} with the original account key. Meshy may charge this task. ${MESHY_RECOVERY}`;
+  const poll = await call<MeshyTask>(
+    apiKey,
+    `${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`,
+    undefined,
+    journaledInit()
+  );
+  if (!poll.ok) {
+    if (poll.retryable) {
+      return {
+        ok: false,
+        code: "pending",
+        pollAfterMs: poll.retryAfterMs ?? DEFAULT_POLL_INTERVAL_MS,
+        message: `Meshy task ${taskId} status could not be read (${poll.error.message}). ${recovery}`,
+      };
+    }
+    return fail(poll.error.code, `${poll.error.message} ${recovery}`);
+  }
+  const task = poll.body ?? {};
+  if (task.id && task.id !== taskId) {
+    return fail("bad_response", `Meshy returned a different task. ${recovery}`);
+  }
+  const creditsConsumed = typeof task.consumed_credits === "number" ? task.consumed_credits : null;
+  const charge =
+    creditsConsumed === null ? "" : ` Meshy reported ${creditsConsumed} credits consumed.`;
+  if (task.status === "FAILED" || task.status === "CANCELED") {
+    const taskError = task.task_error ?? {};
+    const reason = taskError.message;
+    const kind = taskError.type ? ` (${taskError.type})` : "";
+    const next =
+      taskError.type && TRANSIENT_TASK_ERRORS.has(taskError.type)
+        ? "This is a temporary failure on Meshy's side."
+        : "Try rephrasing the prompt (or a clearer source image).";
+    return fail(
+      "task_failed",
+      `Meshy task ${taskId} finalized with status "${task.status}"${kind}${reason ? `: ${reason}` : "."}${charge} ${next} ${MESHY_RECOVERY}`
+    );
+  }
+  if (task.status !== "SUCCEEDED") {
+    const progress = typeof task.progress === "number" ? ` (${task.progress}%)` : "";
+    return {
+      ok: false,
+      code: "pending",
+      pollAfterMs: poll.retryAfterMs ?? DEFAULT_POLL_INTERVAL_MS,
+      message: `Meshy task ${taskId}: ${task.status ?? "status unavailable"}${progress}.${charge} ${recovery}`,
+    };
+  }
+  const modelUrl = task.output?.model_urls?.glb;
+  if (typeof modelUrl !== "string" || !/^https?:\/\//i.test(modelUrl)) {
+    return fail(
+      "bad_response",
+      `Meshy task ${taskId} succeeded but returned no GLB URL.${charge} ${recovery}`
+    );
+  }
+  const thumbnail = task.output?.thumbnail_url;
+  return {
+    ok: true,
+    model: {
+      taskId,
+      modelUrl,
+      previewImageUrl: typeof thumbnail === "string" ? thumbnail : "",
+      quality: job.quality,
+      modelVersion: MESHY_TIERS[job.quality].aiModel,
+      mode: job.prompt !== undefined ? "text" : "image",
+      input: job.prompt ?? job.imageUrl ?? "",
+      creditsConsumed,
       costUsd: null,
       provider: "meshy",
       license: MESHY_LICENSE,

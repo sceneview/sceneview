@@ -71,20 +71,16 @@ Thomas Gorisse reserves the right to:
 
 ## 11. Data and Privacy
 
-See [PRIVACY.md](./PRIVACY.md) for our privacy policy. In summary: we collect no personal data.
+Generation sends the input to the selected service, and the local package keeps a recovery record. The free service processes the installation identifier and network address. [Data flows, retention and telemetry settings](./PRIVACY.md).
 
 ## 12. Governing Law
 
 These Terms are governed by the laws of **France**. Any disputes shall be subject to the exclusive jurisdiction of the courts of **Nantes, France** (Tribunal judiciaire de Nantes).
 
-## 13. GDPR Compliance
-
-The Service does not process personal data.
-
-## 14. Severability
+## 13. Severability
 
 If any provision of these Terms is found unenforceable, the remaining provisions shall continue in full force and effect.
 
-## 15. Contact
+## 14. Contact
 
 Thomas Gorisse — [https://github.com/sceneview/sceneview](https://github.com/sceneview/sceneview)

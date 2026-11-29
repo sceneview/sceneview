@@ -110,6 +110,8 @@ describe("tools library — dispatchTool", () => {
 
   it("wires generate_3d_model and surfaces the BYOK missing-key guidance", async () => {
     // Ensure the BYOK env var is absent so no network is attempted.
+    const free = process.env.SCENEVIEW_FREE_GENERATION;
+    process.env.SCENEVIEW_FREE_GENERATION = "0";
     const originalKey = process.env.TRIPO_API_KEY;
     const originalRunware = process.env.RUNWARE_API_KEY;
     const originalMeshy = process.env.MESHY_API_KEY;
@@ -124,6 +126,8 @@ describe("tools library — dispatchTool", () => {
       expect(result.content[0]?.text).toContain("RUNWARE_API_KEY");
       expect(result.content[0]?.text).toContain("MESHY_API_KEY");
     } finally {
+      if (free === undefined) delete process.env.SCENEVIEW_FREE_GENERATION;
+      else process.env.SCENEVIEW_FREE_GENERATION = free;
       if (originalRunware !== undefined) process.env.RUNWARE_API_KEY = originalRunware;
       if (originalMeshy !== undefined) process.env.MESHY_API_KEY = originalMeshy;
       if (originalKey === undefined) {
@@ -132,5 +136,16 @@ describe("tools library — dispatchTool", () => {
         process.env.TRIPO_API_KEY = originalKey;
       }
     }
+  });
+});
+
+describe("dispatch wiring", () => {
+  it("routes parametric calls through dispatchTool with the disclaimer", async () => {
+    const r = await dispatchTool("generate_3d_model", {
+      parts: [{ shape: "box", size: [1, 2, 0.5] }],
+    });
+    expect(r.isError).toBeUndefined();
+    expect(r.content[0].text).toContain("Generated code suggestion");
+    expect(r.structuredContent).toHaveProperty("glbBase64");
   });
 });

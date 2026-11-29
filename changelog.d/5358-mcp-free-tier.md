@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- Clarified when the local MCP package uses the free generation tier, what the service sends to OpenAI and Runware, and which generation records it retains.
+- **Resume a generated 3D model after an interrupted MCP call.** The local `generate_3d_model` tool saves requests before submission and reuses the saved job on retry. The limited free service returns download and open-model links until seven days after admission. Tripo and Runware report recovery information for uncertain paid requests. The hosted MCP surface accepts only parametric generation.

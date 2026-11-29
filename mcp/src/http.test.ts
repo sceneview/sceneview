@@ -5,7 +5,7 @@
  */
 
 import type { Server as NodeHttpServer } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PACKAGE_VERSION } from "./generated/version.js";
 import { CORS_HEADERS, startHttpServer } from "./http.js";
 import { getLocalOnlyToolNames, isLocalOnlyTool } from "./surfaces.js";
@@ -167,6 +167,50 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(body.error).toBeUndefined();
     const content = body.result?.content as Array<{ type: string; text: string }>;
     expect(content[0]?.text).toContain("model-viewer");
+  });
+
+  it("isolates host generation keys for explicit, automatic and recovery calls over HTTP", async () => {
+    vi.stubEnv("TRIPO_API_KEY", "test-host-tripo");
+    vi.stubEnv("RUNWARE_API_KEY", "test-host-runware");
+    vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
+    const localFetch = globalThis.fetch;
+    const outbound = vi.fn();
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (String(input) === `${base}/mcp`) return localFetch(input, init);
+      outbound();
+      throw new Error("Unexpected external request");
+    });
+    try {
+      for (const args of [
+        { prompt: "a chair" },
+        { prompt: "a chair", provider: "tripo" },
+        { imageUrl: "https://example.org/a.png", provider: "trellis" },
+        { prompt: "a chair", provider: "free" },
+        { jobId: "mf-0000000000000-00000000-0000-4000-8000-000000000000" },
+      ]) {
+        const body = await rpc("tools/call", { name: "generate_3d_model", arguments: args });
+        expect(body.result?.isError).toBe(true);
+        expect(body.result?.content).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              text: expect.stringContaining("only available in the local package"),
+            }),
+          ])
+        );
+      }
+      const built = await rpc("tools/call", {
+        name: "generate_3d_model",
+        arguments: { parts: [{ shape: "box", size: [1, 1, 1] }] },
+      });
+      expect(built.result?.structuredContent).toMatchObject({
+        mode: "parametric",
+        glbBase64: expect.any(String),
+      });
+      expect(outbound).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("tools/call on a local-only tool is refused with a clear isError text", async () => {
