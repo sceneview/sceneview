@@ -1,5 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.length
+import dev.romainguy.kotlin.math.rotation
+import dev.romainguy.kotlin.math.scale
+import dev.romainguy.kotlin.math.translation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +72,36 @@ class ProductMotionTest {
             listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY).forEach {
                 assertPose(start, ProductMotion.pose(subject, 0, it))
             }
+        }
+    }
+
+    @Test
+    fun `a swept fan part keeps its authored height, scale and pivot`() {
+        // The Dyson's loop: 19.66 units up its column, scaled 8.04, nearly unrotated. Writing only
+        // its quaternion dropped it to the origin at unit scale, inside the foot (#5367 review).
+        val rest = translation(Float3(0f, 19.658f, 0f)) *
+            rotation(Quaternion.fromEuler(Float3(-90f, 0f, 0f))) * scale(Float3(8.044f))
+        val swept = ProductMotion.sweptAboutPivot(rest, 40f)
+        assertEquals(19.658f, swept.w.y, 1e-3f)
+        assertEquals(0f, swept.w.x, 1e-3f)
+        assertEquals(0f, swept.w.z, 1e-3f)
+        // Each basis column keeps its length, so the part keeps its 8.04 scale.
+        listOf(swept.x, swept.y, swept.z).forEach { assertEquals(8.044f, length(it.xyz), 1e-3f) }
+        // A point on the loop, 8 units out, turns about the column's vertical axis by the yaw.
+        val local = Float4(1f, 0f, 0f, 1f)
+        val before = (rest * local).xyz
+        val after = (swept * local).xyz
+        assertEquals(before.y, after.y, 1e-3f)
+        assertEquals(length(Float3(before.x, 0f, before.z)), length(Float3(after.x, 0f, after.z)), 1e-3f)
+        assertTrue("the loop actually turned", length(after - before) > 1f)
+    }
+
+    @Test
+    fun `no sweep leaves the rest transform as authored`() {
+        val rest = translation(Float3(0f, 12.919f, 0f)) * rotation(Quaternion.fromEuler(Float3(-90f, 0f, 0f)))
+        val swept = ProductMotion.sweptAboutPivot(rest, 0f)
+        listOf(rest.x to swept.x, rest.y to swept.y, rest.z to swept.z, rest.w to swept.w).forEach { (a, b) ->
+            assertEquals(0f, length(a - b), 1e-4f)
         }
     }
 }

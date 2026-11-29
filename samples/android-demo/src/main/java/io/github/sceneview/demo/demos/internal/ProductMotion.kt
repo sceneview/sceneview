@@ -1,5 +1,10 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Mat4
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.rotation
+import dev.romainguy.kotlin.math.translation
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -20,6 +25,20 @@ internal object ProductMotion {
             return Pose(mix(x, other.x), mix(y, other.y), mix(z, other.z),
                 mix(pitch, other.pitch), mix(yaw, other.yaw), mix(roll, other.roll))
         }
+    }
+
+    /**
+     * The local transform of an articulated part (the fan's column and loop) turned by
+     * [yawDegrees] about the vertical through its own pivot, from its authored [rest] transform.
+     *
+     * The whole matrix is rebuilt from [rest], not just the rotation: the part nodes are
+     * gltfio's own empty nodes, and writing only `quaternion` on them re-applied a zero
+     * position, so the column and loop dropped into the foot and only the base was seen.
+     */
+    fun sweptAboutPivot(rest: Mat4, yawDegrees: Float): Mat4 {
+        val pivot = rest.w.xyz
+        val sweep = rotation(Quaternion.fromEuler(Float3(0f, yawDegrees, 0f)))
+        return translation(pivot) * sweep * translation(-pivot) * rest
     }
 
     /** Two seamless clips per product: a broad / gentle sweep or hover / inspection flight. */

@@ -66,6 +66,7 @@ import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.math.Position
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.rotation as rotationMatrix
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
@@ -648,17 +649,18 @@ private fun AnimationSection(onBack: () -> Unit) {
         }
     }
     // Rotate the articulated column and head around their authored Y-up pivots. The foot
-    // stays fixed on the desk; saving rest quaternions avoids accumulating a rotation per frame.
+    // stays fixed on the desk; saving the rest transforms avoids accumulating a rotation per
+    // frame, and rebuilding the whole matrix keeps each part at its authored height.
     val fanParts = remember(node) {
         node?.emptyNodes?.filter { it.name == "Dyson_Fan_Mid" || it.name == "Dyson_Fan_Top" }
-            ?.map { it to it.quaternion }.orEmpty()
+            ?.map { it to Transform(it.transform) }.orEmpty()
     }
     // The four motor groups in this content-addressed Mavic asset. Their children include
     // both propeller blades; turning the group preserves the blades' separate authored pivots.
     val droneRotors = remember(node) {
         listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
             node?.renderableNodes?.firstOrNull { it.name == name }?.parent?.parent?.parent
-                ?.let { it to it.quaternion }
+                ?.let { it to Transform(it.transform) }
         }
     }
     val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->
@@ -673,13 +675,17 @@ private fun AnimationSection(onBack: () -> Unit) {
         }
         animatedNode.position = Position(result.x, result.y, result.z)
         if (activeModel.motion == ProductMotion.Subject.FAN) {
-            val sweep = Quaternion.fromEuler(Rotation(y = result.yaw))
-            fanParts.forEach { (part, rest) -> part.quaternion = sweep * rest }
+            fanParts.forEach { (part, rest) ->
+                part.transform = ProductMotion.sweptAboutPivot(rest, result.yaw)
+            }
         } else {
             animatedNode.rotation = Rotation(result.pitch, result.yaw, result.roll)
             droneRotors.forEachIndexed { index, (rotor, rest) ->
                 val direction = if (index % 2 == 0) 1f else -1f
-                rotor.quaternion = rest * Quaternion.fromEuler(Rotation(y = (clipTime * 9_000f * direction) % 360f))
+                // The whole matrix, from the rest transform: a quaternion-only write on a glTF
+                // node re-applies a zero position and unit scale (see ProductMotion.sweptAboutPivot).
+                rotor.transform = rest *
+                    rotationMatrix(Quaternion.fromEuler(Rotation(y = (clipTime * 9_000f * direction) % 360f)))
             }
         }
     }
