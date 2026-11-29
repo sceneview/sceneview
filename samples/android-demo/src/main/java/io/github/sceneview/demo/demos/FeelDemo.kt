@@ -11,7 +11,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,7 +24,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,13 +38,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -292,6 +307,10 @@ fun FeelDemo(onBack: () -> Unit) {
             override fun markDone() = Unit
         })
     }
+    // Session-scoped guidance: every fresh visit shows the gesture cue until the user presses
+    // or triggers a drop test, so returning users are never stranded on a silent stage.
+    var interactedThisVisit by remember { mutableStateOf(false) }
+    var stageRevealed by remember { mutableStateOf(false) }
     val idle = remember { MatterIdle() }
     val haptics = remember(touchView) { FeelHapticPlayer(touchView) }
     val touch = remember(simulation, view, haptics, stage, touchView) {
@@ -458,8 +477,11 @@ fun FeelDemo(onBack: () -> Unit) {
         touch.followIndentation()
         simulation.advance(now, startOpening = firstFrame.sceneReady.value && focused && motion)
             ?.let(haptics::play)
-        hint.update(stageReady = firstFrame.sceneReady.value && simulation.opening.finished,
-            pressed = simulation.active != null)
+        val isInteracting = simulation.active != null || simulation.isPulsing
+        if (isInteracting) interactedThisVisit = true
+        val readyForHint = firstFrame.sceneReady.value && simulation.opening.finished
+        if (readyForHint) stageRevealed = true
+        hint.update(stageReady = readyForHint, pressed = isInteracting)
         // Only the opening mark needs a mapped shadow. Re-rendering the dense, deformed
         // slab into a shadow atlas doubled its vertex work during every press and orbit.
         val warmingOpening = !firstFrame.sceneReady.value && motion
@@ -535,8 +557,9 @@ fun FeelDemo(onBack: () -> Unit) {
             timing[0] = now
             val indentation = simulation.pads[shown.ordinal]
             val peakMm = simulation.captionDepthMm(shown)
+            val pressedOrPulsing = simulation.active == shown || simulation.isPulsing
             readout = FeelReadout(shown, peakMm,
-                MatterSurfaces.showsDisplacement(shown, indentation, simulation.active == shown, peakMm))
+                MatterSurfaces.showsDisplacement(shown, indentation, pressedOrPulsing, peakMm))
         }
         firstFrame.onFrame(nanos)
         val orbitAt = idle.wakeAt
@@ -669,7 +692,8 @@ fun FeelDemo(onBack: () -> Unit) {
                         }
                     }
                     // Not the enclosing Column's scoped overload: this Box overlays the stage.
-                    androidx.compose.animation.AnimatedVisibility(hint.visible,
+                    val showCoaching = (hint.visible || (stageRevealed && !interactedThisVisit)) && !DemoSettings.qaMode
+                    androidx.compose.animation.AnimatedVisibility(showCoaching,
                         Modifier.align(Alignment.BottomCenter).padding(SceneViewTokens.Space.md),
                         enter = if (motion) fadeIn(SceneViewTokens.Motion.fade()) else EnterTransition.None,
                         exit = if (motion) fadeOut(SceneViewTokens.Motion.fade()) else ExitTransition.None) {
@@ -701,8 +725,23 @@ fun FeelDemo(onBack: () -> Unit) {
                         invalidator.requestRender()
                     }
                 }
-                FeelControls(switch.selected, if (readout.material == switch.selected) readout.depth else 0f,
-                    readout.material == switch.selected && readout.showDisplacement, motion, choose)
+                val triggerPulse: () -> Unit = {
+                    if (firstFrame.sceneReady.value) {
+                        interactedThisVisit = true
+                        touch.cancel()
+                        simulation.triggerPulse(switch.selected, SystemClock.uptimeMillis())
+                            ?.let(haptics::play)
+                        wakeRender()
+                    }
+                }
+                FeelControls(
+                    selected = switch.selected,
+                    depth = if (readout.material == switch.selected) readout.depth else 0f,
+                    showDisplacement = readout.material == switch.selected && readout.showDisplacement,
+                    motion = motion,
+                    choose = choose,
+                    onPulse = triggerPulse,
+                )
             }
         }
     }
@@ -712,24 +751,32 @@ fun FeelDemo(onBack: () -> Unit) {
 private const val SETTLE_MILLIS = 700L
 
 /**
- * One line, once per install: ~300 dp at 100 % font scale, inside the 379 dp a 411 dp phone
- * leaves between the stage margins. A capped width and start-aligned text keep the icon
- * beside the instruction when larger font scales wrap it. A plain Row, not a Surface:
- * a non-clickable M3 Surface still consumes pointer events, and a fling may start on the
- * floor under this pill.
+ * Over-Media smoked glass coaching pill: legible on every surface and theme without consuming
+ * pointer events so a fling can still start on the floor underneath.
  */
 @Composable
 private fun MatterHintPill() {
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.widthIn(max = 320.dp).background(colors.surfaceContainerHigh, CircleShape)
-        .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+    Row(
+        Modifier
+            .widthIn(max = 340.dp)
+            .background(Color(0xCC121419), CircleShape)
+            .border(1.dp, Color(0x5CFFFFFF), CircleShape)
+            .padding(horizontal = SceneViewTokens.Space.md, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.TouchApp, contentDescription = null, tint = colors.primary,
-            modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.demo_feel_instruction),
-            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
-            color = colors.onSurface, textAlign = TextAlign.Start)
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.TouchApp,
+            contentDescription = null,
+            tint = Color(0xFF6EA8FF),
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            stringResource(R.string.demo_feel_instruction),
+            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
+            color = Color.White,
+            textAlign = TextAlign.Start,
+        )
     }
 }
 
@@ -750,13 +797,38 @@ private fun materialName(kind: FeelMaterial): String = stringResource(when (kind
 })
 
 @Composable
-private fun FeelControls(selected: FeelMaterial, depth: Float, showDisplacement: Boolean,
-                         motion: Boolean, choose: (FeelMaterial) -> Unit) {
+private fun materialSpec(kind: FeelMaterial): String = stringResource(when (kind) {
+    FeelMaterial.MemoryFoam -> R.string.demo_feel_spec_foam
+    FeelMaterial.Gel -> R.string.demo_feel_spec_gel
+    FeelMaterial.Velvet -> R.string.demo_feel_spec_velvet
+    FeelMaterial.Leather -> R.string.demo_feel_spec_leather
+    FeelMaterial.Marble -> R.string.demo_feel_spec_marble
+    FeelMaterial.BrushedSteel -> R.string.demo_feel_spec_steel
+})
+
+/** Visual finish swatches matching each material's studio shader appearance. */
+private fun materialSwatchBrush(kind: FeelMaterial): Brush = when (kind) {
+    FeelMaterial.MemoryFoam -> Brush.linearGradient(listOf(Color(0xFFEBE4D4), Color(0xFFC4B9A2)))
+    FeelMaterial.Gel -> Brush.radialGradient(listOf(Color(0xFFE0FCFF), Color(0xFF64D8E3), Color(0xFF2896A6)))
+    FeelMaterial.Velvet -> Brush.linearGradient(listOf(Color(0xFF2E6B47), Color(0xFF0E2C1B)))
+    FeelMaterial.Leather -> Brush.linearGradient(listOf(Color(0xFF9C5430), Color(0xFF562814)))
+    FeelMaterial.Marble -> Brush.linearGradient(listOf(Color(0xFFF6F6F3), Color(0xFFD5D7D2), Color(0xFFEAECE8)))
+    FeelMaterial.BrushedSteel -> Brush.linearGradient(listOf(Color(0xFFE2E6EC), Color(0xFF8E97A4), Color(0xFFD2D8E0)))
+}
+
+@Composable
+private fun FeelControls(
+    selected: FeelMaterial,
+    depth: Float,
+    showDisplacement: Boolean,
+    motion: Boolean,
+    choose: (FeelMaterial) -> Unit,
+    onPulse: () -> Unit,
+) {
     val chips = rememberLazyListState()
     val marginPx = with(LocalDensity.current) { SceneViewTokens.Space.md.roundToPx() }
+    val colors = MaterialTheme.colorScheme
     LaunchedEffect(selected, motion) {
-        // Bring the chip into view, no further: a visible chip never slides under the finger,
-        // and the first chips stay reachable instead of scrolling off the left edge.
         val info = chips.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == selected.ordinal }
         if (item == null) {
@@ -767,32 +839,163 @@ private fun FeelControls(selected: FeelMaterial, depth: Float, showDisplacement:
             info.viewportStartOffset, info.viewportEndOffset, marginPx)
         if (delta != 0f) if (motion) chips.animateScrollBy(delta) else chips.scrollBy(delta)
     }
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(vertical = SceneViewTokens.Space.sm)) {
-            Column(Modifier.padding(horizontal = SceneViewTokens.Space.md),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
-                Text(materialName(selected), style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface)
-                val response = if (!showDisplacement) when (selected) {
-                    FeelMaterial.MemoryFoam -> R.string.demo_feel_foam_rest
-                    FeelMaterial.Gel -> R.string.demo_feel_gel_rest
-                    FeelMaterial.Velvet -> R.string.demo_feel_velvet_rest
-                    FeelMaterial.Leather -> R.string.demo_feel_leather_rest
-                    FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_rest
-                } else when (selected) {
-                    FeelMaterial.MemoryFoam -> R.string.demo_feel_foam_press
-                    FeelMaterial.Gel -> if (depth < -0.5f) R.string.demo_feel_gel_rebound else R.string.demo_feel_gel_response
-                    FeelMaterial.Velvet, FeelMaterial.Leather -> R.string.demo_feel_smooth_response
-                    FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_response
+    val depthMm = abs(depth).roundToInt()
+    val depthFraction = if (selected.rigid || selected.stopMm <= 0f) {
+        0f
+    } else {
+        (abs(depth) / selected.stopMm.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    }
+    Surface(
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = SceneViewTokens.Space.md, bottom = SceneViewTokens.Space.sm),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SceneViewTokens.Space.md),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                    ) {
+                        Text(
+                            materialName(selected),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onSurface,
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.surfaceContainerHighest,
+                            border = BorderStroke(1.dp, colors.outlineVariant),
+                        ) {
+                            Text(
+                                text = if (selected.rigid) {
+                                    stringResource(R.string.demo_feel_rigid_metric)
+                                } else {
+                                    stringResource(R.string.demo_feel_depth_metric, depthMm)
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = if (showDisplacement && !selected.rigid) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    val response = if (!showDisplacement) when (selected) {
+                        FeelMaterial.MemoryFoam -> R.string.demo_feel_foam_rest
+                        FeelMaterial.Gel -> R.string.demo_feel_gel_rest
+                        FeelMaterial.Velvet -> R.string.demo_feel_velvet_rest
+                        FeelMaterial.Leather -> R.string.demo_feel_leather_rest
+                        FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_rest
+                    } else when (selected) {
+                        FeelMaterial.MemoryFoam -> R.string.demo_feel_foam_press
+                        FeelMaterial.Gel -> if (depth < -0.5f) R.string.demo_feel_gel_rebound else R.string.demo_feel_gel_response
+                        FeelMaterial.Velvet, FeelMaterial.Leather -> R.string.demo_feel_smooth_response
+                        FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_response
+                    }
+                    Text(
+                        "${stringResource(response, depthMm)} · ${materialSpec(selected)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
-                Text(stringResource(response, abs(depth).roundToInt()), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(SceneViewTokens.Space.sm))
+                Surface(
+                    onClick = onPulse,
+                    shape = CircleShape,
+                    color = colors.primary,
+                    contentColor = colors.onPrimary,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            stringResource(R.string.demo_feel_pulse_button),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
             }
-            LazyRow(state = chips, contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+            // Live compression meter: visually encodes indentation depth in real time.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SceneViewTokens.Space.md)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHighest),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(depthFraction.coerceAtLeast(if (selected.rigid) 0f else 0.02f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(if (showDisplacement) colors.primary else colors.outlineVariant),
+                )
+            }
+            LazyRow(
+                state = chips,
+                contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            ) {
                 itemsIndexed(FeelMaterial.entries, key = { _, kind -> kind.name }) { _, kind ->
-                    FilterChip(selected = kind == selected, onClick = { choose(kind) },
-                        label = { Text(materialName(kind)) })
+                    val isSelected = kind == selected
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerHigh,
+                            )
+                            .border(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) colors.primary else colors.outlineVariant,
+                                shape = CircleShape,
+                            )
+                            .clickable(role = Role.Tab) { choose(kind) }
+                            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(materialSwatchBrush(kind))
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                        )
+                        Text(
+                            text = materialName(kind),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
