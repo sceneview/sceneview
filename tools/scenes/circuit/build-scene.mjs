@@ -31,19 +31,19 @@ if (isFerrariF40) {
   for (const m of mats) {
     const name = m.getName();
     if (name === 'material') {
-      // Deep Rosso Corsa clear-coated lacquer paint under night floods
-      m.setBaseColorFactor([0.32, 0.007, 0.006, 1.0])
-        .setMetallicFactor(0.12)
-        .setRoughnessFactor(0.16)
+      // Deep Ferrari Rosso Corsa clear-coated lacquer paint under night floods
+      m.setBaseColorFactor([0.44, 0.008, 0.006, 1.0])
+        .setMetallicFactor(0.08)
+        .setRoughnessFactor(0.11)
         .setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat()
           .setClearcoatFactor(1.0)
-          .setClearcoatRoughnessFactor(0.03));
+          .setClearcoatRoughnessFactor(0.02));
     } else if (name === 'super_headlight') {
       m.setName('Headlight')
-        .setBaseColorFactor([0.92, 0.96, 1.0, 1.0])
-        .setEmissiveFactor([0.82, 0.90, 1.0])
-        .setRoughnessFactor(0.1)
-        .setExtension('KHR_materials_emissive_strength', emissiveStrength.createEmissiveStrength().setEmissiveStrength(10));
+        .setBaseColorFactor([1.0, 0.95, 0.86, 1.0])
+        .setEmissiveFactor([1.0, 0.92, 0.78])
+        .setRoughnessFactor(0.08)
+        .setExtension('KHR_materials_emissive_strength', emissiveStrength.createEmissiveStrength().setEmissiveStrength(12));
     } else if (name === 'super_brakelight') {
       m.setName('Brakelight')
         .setBaseColorFactor([0.85, 0.02, 0.01, 1.0])
@@ -212,22 +212,21 @@ const fadeMaterial = (name, rgba) => {
   return m;
 };
 {
-  // The camera orbits the car at 6.5–7.3 m (up to ×1.9 for the page's framing): a streak
-  // a metre from the lens would fill the frame, so the orbit's annulus stays dry and the
-  // rain lives around the car (inner disk) and over the far grid (outer ring).
-  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.3, W = 0.007, R0 = 4.6, R1 = 14.2, geo = new Geo();
+  // Keep the car's immediate 3.6 m envelope clear so no rain streaks pierce the hood or glass,
+  // and draw ultra-fine mist streaks in the floodlit paddock and down the straight.
+  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.22, W = 0.0024, R_CAR = 3.6, R0 = 5.4, R1 = 13.5, geo = new Geo();
   const CX = 0, CZ = 0.25, r = rng(23);
   const streak = (x, y, z) => {
     geo.quad([x - W, y, z], [x + W, y, z], [x + W, y + L, z], [x - W, y + L, z]);   // faces ±Z
     geo.quad([x, y, z - W], [x, y, z + W], [x, y + L, z + W], [x, y + L, z - W]);   // faces ±X
   };
   let inner = 0, outer = 0;
-  while (inner < 420 || outer < 900) {
+  while (inner < 180 || outer < 620) {
     const x = (r() - 0.5) * 2 * X, z = Z0 + r() * (Z1 - Z0), y = r() * RAIN_H, d = Math.hypot(x - CX, z - CZ);
-    if (d < R0) { if (inner++ >= 420) continue; } else if (d > R1) { if (outer++ >= 900) continue; } else continue;
+    if (d >= R_CAR && d < R0) { if (inner++ >= 180) continue; } else if (d > R1) { if (outer++ >= 620) continue; } else continue;
     streak(x, y, z); streak(x, y + RAIN_H, z);                            // and its copy one period up
   }
-  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.78, 0.86, 1, 0.42]));
+  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.82, 0.88, 1, 0.16]));
   const times = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 0.6])).setBuffer(buf);
   const values = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 0, -RAIN_H, 0])).setBuffer(buf);
   const sampler = doc.createAnimationSampler().setInput(times).setOutput(values).setInterpolation('LINEAR');
@@ -253,12 +252,12 @@ const fadeMaterial = (name, rgba) => {
     const A = ring(0, r0), B = ring(1, r1);
     for (let k = 0; k < seg; k++) geo.quad(A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k]);
   };
-  const beamX = isFerrariF40 ? 0.72 : 0.72;
-  const beamY = isFerrariF40 ? 0.56 : 0.66;
-  const beamZ = isFerrariF40 ? 2.18 : 2.35;
-  cone([beamX, beamY, beamZ], [0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
-  cone([-beamX, beamY, beamZ], [-0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
-  addMesh('Beams', geo, fadeMaterial('Beam', [0.72, 0.85, 1, 0.045]));
+  const beamX = isFerrariF40 ? 0.68 : 0.72;
+  const beamY = isFerrariF40 ? 0.50 : 0.66;
+  const beamZ = isFerrariF40 ? 2.24 : 2.35;
+  cone([beamX, beamY, beamZ], [0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
+  cone([-beamX, beamY, beamZ], [-0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
+  addMesh('Beams', geo, fadeMaterial('Beam', [1.0, 0.93, 0.82, 0.012]));
 }
 
 // ── Contact shadow: the ground under the car, darkened by what hangs over it. Without SSR
