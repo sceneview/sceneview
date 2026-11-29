@@ -1491,16 +1491,13 @@ private fun AskControls(
                         )
                     }
                     MicShutter(phase = phase, level = level, onClick = onMic, enabled = !blocked)
-                    if (idle) {
-                        if (hasAnswer) {
-                            DockButton(
-                                icon = Icons.Rounded.Close,
-                                label = stringResource(R.string.demo_ask_ar_clear),
-                                onClick = onClear,
-                            )
-                        } else {
-                            Spacer(Modifier.size(SceneViewTokens.Layout.touchTarget))
-                        }
+                    // The dock is as wide as what it holds: no empty slot waiting for a Clear.
+                    if (idle && hasAnswer) {
+                        DockButton(
+                            icon = Icons.Rounded.Close,
+                            label = stringResource(R.string.demo_ask_ar_clear),
+                            onClick = onClear,
+                        )
                     }
                 }
             }
