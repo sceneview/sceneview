@@ -1138,10 +1138,11 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
  * won the silhouette and the indicator read as a dot, with no readable direction. Never
  * put a symmetric shape behind a directional one.
  *
- * Colours come from `DESIGN.md`'s AR coaching overlay tokens, not from the Material
- * scheme, and deliberately do **not** flip with the app theme: what this is read against
- * is an arbitrary camera frame, never `surface`. `accentGuidance` is the token for
- * "waiting on the user to move the phone", which is exactly what this arrow says.
+ * The look is frosted glass (2026 walkthrough): a translucent dark capsule under a light
+ * hairline with a white chevron, and the distance in a matching glass pill — sober chrome
+ * over the camera rather than the orange, black-outlined arrows it replaced. It does
+ * **not** flip with the app theme: what it is read against is an arbitrary camera frame,
+ * never `surface`.
  *
  * @param targets one entry per currently off-screen object — arbitrary order, drawn
  *   independently so overlapping targets never hide one another's arrow.
@@ -1318,54 +1319,56 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
     val dirX = cos(angleRad)
     val dirY = sin(angleRad)
 
-    // Glyph outline, drawn pointing along +X and spun to `angleRad` by `rotateRad`. The
-    // position (`arrowX`, `arrowY`) is the already-decluttered placement computed by
-    // [declutterOffscreenArrowPlacements] — the ray-cast to the clamp rectangle happens
-    // once there, not per draw call. Head is 22 dp long for 28 dp of base — a ~60° apex,
-    // pointed enough to read as a tip — and the shaft adds another 20 dp of unmistakable
-    // tail behind it.
-    val tipX = ARROW_TIP_DP.dp.toPx()
-    val headBackX = ARROW_HEAD_BACK_DP.dp.toPx()
-    val headHalfBase = ARROW_HEAD_HALF_BASE_DP.dp.toPx()
-    val tailX = ARROW_TAIL_DP.dp.toPx()
-    val shaftHalfWidth = ARROW_SHAFT_HALF_WIDTH_DP.dp.toPx()
-
-    val arrowPath = Path().apply {
-        moveTo(arrowX + tipX, arrowY)
-        lineTo(arrowX + headBackX, arrowY - headHalfBase)
-        lineTo(arrowX + headBackX, arrowY - shaftHalfWidth)
-        lineTo(arrowX + tailX, arrowY - shaftHalfWidth)
-        lineTo(arrowX + tailX, arrowY + shaftHalfWidth)
-        lineTo(arrowX + headBackX, arrowY + shaftHalfWidth)
-        lineTo(arrowX + headBackX, arrowY + headHalfBase)
+    // Frosted-glass glyph (2026 walkthrough: the orange arrows with a black outline looked
+    // dated). Drawn pointing along +X and spun to `angleRad` by `rotateRad`; the position is
+    // the already-decluttered placement from [declutterOffscreenArrowPlacements].
+    //
+    // The silhouette still carries the direction (#3304 — never a symmetric shape behind a
+    // directional one): a capsule with a rounded tail and a pointed nose, so the shape itself
+    // is an arrowhead, with a white chevron inside the nose. The glass is a translucent dark
+    // fill under a light hairline — readable on a bright frame and on a dark one alike.
+    val tailRadius = INDICATOR_TAIL_RADIUS_DP.dp.toPx()
+    val noseX = INDICATOR_NOSE_DP.dp.toPx()
+    val tailCenterX = INDICATOR_TAIL_CENTER_DP.dp.toPx()
+    val glass = Path().apply {
+        moveTo(arrowX + noseX, arrowY)
+        lineTo(arrowX + tailCenterX, arrowY - tailRadius)
+        arcTo(
+            rect = androidx.compose.ui.geometry.Rect(
+                center = Offset(arrowX + tailCenterX, arrowY),
+                radius = tailRadius,
+            ),
+            startAngleDegrees = -90f,
+            sweepAngleDegrees = -180f,
+            forceMoveTo = false,
+        )
         close()
+    }
+    val chevronBack = INDICATOR_CHEVRON_BACK_DP.dp.toPx()
+    val chevronTip = INDICATOR_CHEVRON_TIP_DP.dp.toPx()
+    val chevronHalf = INDICATOR_CHEVRON_HALF_DP.dp.toPx()
+    val chevron = Path().apply {
+        moveTo(arrowX + chevronBack, arrowY - chevronHalf)
+        lineTo(arrowX + chevronTip, arrowY)
+        lineTo(arrowX + chevronBack, arrowY + chevronHalf)
     }
 
     rotateRad(radians = angleRad, pivot = Offset(arrowX, arrowY)) {
-        // Three shape-following layers, widest first — a halo and a keyline that hug
-        // the arrow instead of a disc that hides it (#3304). The halo lifts the glyph
-        // off a busy frame, the keyline keeps its edge crisp on a light one, and the
-        // bright fill carries it on a dark one. Rounded joins so the barbs read as
-        // barbs rather than as aliased spikes at this size.
+        drawPath(path = glass, color = INDICATOR_GLASS_FILL)
         drawPath(
-            path = arrowPath,
-            color = SceneViewTokens.ArOverlay.scrimDark,
+            path = glass,
+            color = INDICATOR_GLASS_HAIRLINE,
+            style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round),
+        )
+        drawPath(
+            path = chevron,
+            color = SceneViewTokens.ArOverlay.onScrim,
             style = Stroke(
-                width = ARROW_HALO_WIDTH_DP.dp.toPx(),
+                width = INDICATOR_CHEVRON_WIDTH_DP.dp.toPx(),
                 join = StrokeJoin.Round,
                 cap = StrokeCap.Round,
             ),
         )
-        drawPath(
-            path = arrowPath,
-            color = SceneViewTokens.ArOverlay.scrimLight,
-            style = Stroke(
-                width = ARROW_KEYLINE_WIDTH_DP.dp.toPx(),
-                join = StrokeJoin.Round,
-                cap = StrokeCap.Round,
-            ),
-        )
-        drawPath(path = arrowPath, color = SceneViewTokens.ArOverlay.accentGuidance)
     }
 
     // Distance label (#3269), locale-aware with one decimal — e.g. "3.2 m" or, under a
@@ -1382,11 +1385,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
         labelPaint.measureText(distanceText) / 2f + SceneViewTokens.Space.sm.toPx()
     val pillHalfHeight =
         (metrics.descent - metrics.ascent) / 2f + SceneViewTokens.Space.xs.toPx()
+    // The same glass as the glyph, so indicator and distance read as one object.
     drawRoundRect(
-        color = SceneViewTokens.ArOverlay.scrimLight,
+        color = INDICATOR_GLASS_FILL,
         topLeft = Offset(labelX - pillHalfWidth, labelY - pillHalfHeight),
         size = Size(pillHalfWidth * 2f, pillHalfHeight * 2f),
         cornerRadius = CornerRadius(pillHalfHeight),
+    )
+    drawRoundRect(
+        color = INDICATOR_GLASS_HAIRLINE,
+        topLeft = Offset(labelX - pillHalfWidth, labelY - pillHalfHeight),
+        size = Size(pillHalfWidth * 2f, pillHalfHeight * 2f),
+        cornerRadius = CornerRadius(pillHalfHeight),
+        style = Stroke(width = 1.dp.toPx()),
     )
     // `drawText` takes a baseline, not a centre: shift by the mean of the font's
     // ascent/descent to sit the glyphs' optical middle on `labelY`.
@@ -1394,16 +1405,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
     drawContext.canvas.nativeCanvas.drawText(distanceText, labelX, baselineY, labelPaint)
 }
 
-// Off-screen arrow glyph, in dp along its pointing axis, origin at the anchor point on
-// the inset viewport rectangle. Kept together so the proportions that make the head
-// distinguishable from the tail are readable in one place (#3304).
-private const val ARROW_TIP_DP = 24f
-private const val ARROW_HEAD_BACK_DP = 2f
-private const val ARROW_HEAD_HALF_BASE_DP = 14f
-private const val ARROW_TAIL_DP = -20f
-private const val ARROW_SHAFT_HALF_WIDTH_DP = 6f
-private const val ARROW_HALO_WIDTH_DP = 10f
-private const val ARROW_KEYLINE_WIDTH_DP = 4f
+// Off-screen indicator glyph, in dp along its pointing axis, origin at the anchor point on
+// the inset viewport rectangle: a glass capsule, rounded tail, pointed nose, chevron inside.
+private const val INDICATOR_TAIL_RADIUS_DP = 15f
+private const val INDICATOR_TAIL_CENTER_DP = -8f
+private const val INDICATOR_NOSE_DP = 26f
+private const val INDICATOR_CHEVRON_BACK_DP = 2f
+private const val INDICATOR_CHEVRON_TIP_DP = 10f
+private const val INDICATOR_CHEVRON_HALF_DP = 7f
+private const val INDICATOR_CHEVRON_WIDTH_DP = 2.5f
+
+/** Frosted glass over a camera frame: black at 45 % under a white hairline at 45 %. */
+private val INDICATOR_GLASS_FILL = androidx.compose.ui.graphics.Color(0x73000000)
+private val INDICATOR_GLASS_HAIRLINE = androidx.compose.ui.graphics.Color(0x73FFFFFF)
 
 private const val TAG = "OrbitalARDemo"
 
