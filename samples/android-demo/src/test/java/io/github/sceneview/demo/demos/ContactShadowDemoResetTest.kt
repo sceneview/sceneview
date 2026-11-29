@@ -71,4 +71,22 @@ class ContactShadowDemoResetTest {
         assertEquals(fresh.wallContext, state.wallContext)
         assertEquals(0L, state.bounceElapsedNanos)
     }
+
+    @Test
+    fun recenter_sends_the_camera_home_and_keeps_every_setting() {
+        val state = afterUserSession()
+        val before = state.cameraHomeGeneration
+        val shadows = state.shadowsEnabled
+        val intensity = state.intensityFactor
+        val context = state.wallContext
+        val motion = state.motionEnabled
+
+        state.recenter()
+
+        assertEquals(before + 1, state.cameraHomeGeneration)
+        assertEquals(shadows, state.shadowsEnabled)
+        assertEquals(intensity, state.intensityFactor, 0f)
+        assertEquals(context, state.wallContext)
+        assertEquals(motion, state.motionEnabled)
+    }
 }

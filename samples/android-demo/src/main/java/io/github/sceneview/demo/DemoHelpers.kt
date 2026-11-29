@@ -1416,6 +1416,19 @@ fun rememberHeroOrbitCameraManipulator(
      */
     minPolarDegrees: Float = DEFAULT_MIN_ORBIT_POLAR_DEGREES,
     maxPolarDegrees: Float = DEFAULT_MAX_ORBIT_POLAR_DEGREES,
+    /**
+     * [CameraRecenter.generation] of the screen's Recenter control. A new value rebuilds the orbit
+     * on its authored path — the user's framing dropped, the turntable's angle kept — and the
+     * continuity layer eases the camera there from wherever the user left it. Without it,
+     * [HeroOrbitResume.KeepUserFraming] keeps a lost framing for good.
+     */
+    recenterGeneration: Int = 0,
+    /**
+     * Wakes an on-demand render loop. The continuity layer stays the same instance across a
+     * rebuild, so `SceneView` cannot tell the orbit changed, and a parked scene would only start
+     * the ease home on the next touch.
+     */
+    requestRender: () -> Unit = {},
 ): io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator {
     val continuity = rememberContinuousCameraManipulator(pivot = target)
     // The turntable outlives the manipulator: a new framing rebuilds the latter, and the yaw —
@@ -1430,6 +1443,7 @@ fun rememberHeroOrbitCameraManipulator(
     val effectiveRadius = DemoSettings.cameraDistance ?: radius
     val orbit = androidx.compose.runtime.remember(
         effectiveRadius, yHeight, target, resumeAfterMillis, resume, minPolarDegrees, maxPolarDegrees,
+        recenterGeneration,
     ) {
         HeroOrbitCameraManipulator(
             yawProvider = { if (DemoSettings.qaMode) staticYaw else spin.yawDegrees },
@@ -1449,6 +1463,10 @@ fun rememberHeroOrbitCameraManipulator(
             minPolarDegrees = minPolarDegrees,
             maxPolarDegrees = maxPolarDegrees,
         )
+    }
+    val wake = androidx.compose.runtime.rememberUpdatedState(requestRender)
+    androidx.compose.runtime.LaunchedEffect(recenterGeneration) {
+        if (recenterGeneration != 0) wake.value()
     }
     return continuity.driving(orbit, contentShown = contentShown)
 }
@@ -1803,10 +1821,25 @@ class EntranceCameraManipulator(
      * lets [currentEye] read the pose the user actually left the camera at rather than the frozen
      * post-drag pose [fallback] would otherwise keep returning (#3622).
      */
-    fun beginRecenterFlight() {
+    fun beginRecenterFlight(holdUntilFlight: Boolean = true) {
         flightStartEye = getTransform().position
         fallback = null
+        recenterHoldProgress = if (holdUntilFlight) progress().coerceIn(0f, 1f) else null
     }
+
+    /**
+     * The progress read at the Recenter tap, while the camera holds the captured pose; `null` once
+     * the flight has started (or when nothing is held).
+     *
+     * The tap lands a frame or more before the caller's effect resets `progress`: until then it
+     * still reads what the last flight reached — `1` once that one has landed — and the camera,
+     * its fallback just dropped, drew the resting pose for those frames and then jumped back to
+     * the captured one for the flight. While the model is still loading the caller has no flight
+     * to start at all, and Recenter showed the resting pose with no flight. Held, the camera
+     * stays where the user left it until the flight really begins: when `progress` drops below
+     * what the tap read (the reset), or leaves `0` (a reset that was already at `0`).
+     */
+    private var recenterHoldProgress: Float? = null
 
     /**
      * A new model on stage: forget the orbit, any captured flight start and any double-tap zoom,
@@ -1816,6 +1849,7 @@ class EntranceCameraManipulator(
     fun startOver() {
         fallback = null
         flightStartEye = null
+        recenterHoldProgress = null
         zoomAnimationDuration = 0f
     }
 
@@ -1824,6 +1858,12 @@ class EntranceCameraManipulator(
         val eye = eye()
         val target = target()
         val p = progress().coerceIn(0f, 1f)
+        flightStartEye?.let { start ->
+            val held = recenterHoldProgress
+            if (held != null) {
+                if (p < held || (held <= 0f && p > 0f)) recenterHoldProgress = null else return start
+            }
+        }
         if (p >= 1f) return eye
         val remaining = 1f - p
         flightStartEye?.let { start ->

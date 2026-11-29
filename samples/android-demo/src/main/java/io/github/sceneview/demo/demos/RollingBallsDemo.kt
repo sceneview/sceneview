@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +61,8 @@ import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DEMO_MIN_VISIBLE_FRACTION
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.MIN_RESERVED_SCENE_HEIGHT
 import io.github.sceneview.demo.R
@@ -241,7 +243,12 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     // Reset: the opening shot again on a level board, with fresh ids so every body is rebuilt from
     // its start pose. Snapped, not eased, so the cue's first roll never runs downhill. The scene
     // itself is untouched — nothing is torn down, so nothing can show black.
+    // Recenter: the opening shot again, balls and board as they are. The tray manipulator is
+    // built again around the current fit; `SceneView` glides to it from the user's orbit.
+    val recenter = rememberCameraRecenter()
     val reset: () -> Unit = {
+        // "The opening shot again" is the camera's too: Reset left the user's orbit in place.
+        recenter.recenter()
         tiltTarget = Tilt.LEVEL
         motion.rendered = Tilt.LEVEL
         tiltMoving = false
@@ -532,8 +539,9 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         hintDismissed = false
                     },
                 )
+                // `Refresh`, as Reset wears on 2D in 3D: `RestartAlt` is the dock's Recenter.
                 GlassActionPill(
-                    icon = Icons.Outlined.RestartAlt,
+                    icon = Icons.Filled.Refresh,
                     label = stringResource(R.string.demo_rolling_balls_reset),
                     onClick = reset,
                 )
@@ -559,6 +567,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 ) { actions() }
             }
         },
+        dock = listOf(recenterDockItem(recenter)),
         controls = {
             Text(counts, style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
@@ -646,7 +655,9 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             // One manipulator for the life of the screen: it carries the user's orbit, and a
             // framing that changes under it — the sheet, a window resize — re-fits the board
             // around that orbit instead of snapping back to the opening shot.
-            val manipulator = remember { TrayCameraManipulator(home = framing) }
+            // Recenter is the one rebuild: a new instance at the current fit, the user's orbit
+            // dropped, which `SceneView` glides to from the pose on screen.
+            val manipulator = remember(recenter.generation) { TrayCameraManipulator(home = framing) }
             // Written once the composition is applied, never while it runs: a composition that
             // is thrown away must not have moved the camera.
             SideEffect {

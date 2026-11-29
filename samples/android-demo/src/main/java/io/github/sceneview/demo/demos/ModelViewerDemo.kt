@@ -1483,8 +1483,11 @@ private fun SingleModelSection(
                 logControl("recenter")
                 // Capture the pose actually on screen — post-orbit, pre-reset — before anything
                 // moves, so the flight below starts from there instead of snapping to the
-                // cold-open's synthetic swung-off-axis pose (#3622).
-                cameraManipulatorRef.value?.beginRecenterFlight()
+                // cold-open's synthetic swung-off-axis pose (#3622). The camera then holds that
+                // pose until the flight actually starts — a frame or more later, or only once the
+                // model being loaded is measured — instead of showing the resting pose meanwhile.
+                // QA mode lands at once, as every flight there does.
+                cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
                 // Recenter drops the zoom override too (#3403) — the camera returning to its
                 // framed home pose while keeping a 4x zoom is not "recentred".
                 DemoSettings.cameraDistance = null

@@ -298,6 +298,8 @@
     <string name="demo_source_bundled">Built-in model</string>
     <!-- Settings-sheet actions + stalled-load card (DemoScaffold). -->
     <string name="demo_menu_qa_mode">QA mode</string>
+    <!-- The dock item that eases a 3D camera back to its home framing (CameraRecenter.kt). -->
+    <string name="demo_recenter">Recenter</string>
     <string name="demo_loading_scene_cd">Scene loading</string>
     <string name="demo_scene_ready_cd">Scene ready</string>
     <string name="demo_loading_stalled_title">Still loading…</string>
