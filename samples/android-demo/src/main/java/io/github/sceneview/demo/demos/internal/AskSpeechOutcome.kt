@@ -5,7 +5,9 @@ import android.speech.SpeechRecognizer
 /** What one listening round of Ask in AR comes to, once the recognizer is done with it. */
 internal sealed interface AskSpeechOutcome {
     /** A question to answer. */
-    data class Heard(val question: String) : AskSpeechOutcome
+    data class Heard(val question: String) : AskSpeechOutcome {
+        override fun toString(): String = "Heard(questionLength=${question.length})"
+    }
 
     /** The phone listened and heard no words: say so, and offer to type. */
     data object NotHeard : AskSpeechOutcome
