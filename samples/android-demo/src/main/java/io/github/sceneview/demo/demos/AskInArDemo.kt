@@ -288,6 +288,9 @@ private class AskState {
     /** Voice failed outright on this phone (no recognizer, or it errored): the mic leaves the dock. */
     var voiceOff by mutableStateOf(false)
 
+    /** The keyboard was just asked for: focus the field once, not on every answer after it. */
+    var focusField by mutableStateOf(false)
+
     /** QA stage only: the block is up, at its fixed spot in front of the camera. */
     var stagePlaced by mutableStateOf(false)
 
@@ -706,9 +709,9 @@ private fun AskInArScene(
                             launchFlow { answer(outcome.question) }
                         }
                         // Both leave the keyboard a tap away: the question can still be asked.
+                        // Silence is not a broken mic: the mic stays, the keyboard is one tap away in the dock.
                         AskSpeechOutcome.NotHeard -> {
                             state.phase = AskPhase.Idle
-                            state.typing = true
                             state.notice = R.string.demo_ask_ar_not_heard
                         }
                         AskSpeechOutcome.VoiceUnavailable, AskSpeechOutcome.RetryOnline -> {
@@ -760,7 +763,6 @@ private fun AskInArScene(
             if (state.phase == AskPhase.Listening) {
                 state.phase = AskPhase.Idle
                 speech.cancel()
-                state.typing = true
                 state.notice = R.string.demo_ask_ar_not_heard
             }
         }
@@ -935,7 +937,12 @@ private fun AskInArScene(
                 onTyped = ::ask,
                 voiceAvailable = speech.available && !state.voiceOff,
                 typing = state.typing,
-                onTypingChange = { state.typing = it },
+                onTypingChange = {
+                    state.typing = it
+                    state.focusField = it
+                },
+                focusField = state.focusField,
+                onFieldFocused = { state.focusField = false },
                 onSuggestion = ::suggest,
             )
         },
@@ -1419,6 +1426,8 @@ private fun AskControls(
     typing: Boolean = false,
     onTypingChange: (Boolean) -> Unit = {},
     onSuggestion: (String) -> Unit = {},
+    focusField: Boolean = false,
+    onFieldFocused: () -> Unit = {},
 ) {
     if (filming) {
         AskConversation(phase, transcript, question, reply, replyDone, null)
@@ -1469,7 +1478,7 @@ private fun AskControls(
                         onClick = { onTypingChange(false) },
                     )
                 }
-                Box(Modifier.weight(1f)) { TypedQuestionField(onAsk = onTyped, autoFocus = typing) }
+                Box(Modifier.weight(1f)) { TypedQuestionField(onAsk = onTyped, autoFocus = focusField, onFocused = onFieldFocused) }
                 if (hasAnswer) {
                     GlassIconButton(
                         icon = Icons.Rounded.Close,
@@ -1529,7 +1538,7 @@ private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, en
     }
 }
 
-/** Three room questions the offline script answers, one tap each: the way in without a voice. */
+/** Two room questions the offline script answers, one tap each: the way in without a voice. */
 @Composable
 private fun AskSuggestions(onSuggestion: (String) -> Unit) {
     Row(
@@ -1639,10 +1648,15 @@ private fun AskWaveform(level: Float) {
  * on a recognizer that cannot hear.
  */
 @Composable
-private fun TypedQuestionField(onAsk: (String) -> Unit, autoFocus: Boolean = false) {
+private fun TypedQuestionField(onAsk: (String) -> Unit, autoFocus: Boolean = false, onFocused: () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            runCatching { focus.requestFocus() }
+            onFocused()
+        }
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     val onGlass = LocalStageChrome.current.onGlass
     fun send() {
@@ -2561,7 +2575,6 @@ private val ConversationMaxHeight = Space.x4l * 2 // 192 dp
 private val ASK_SUGGESTIONS = listOf(
     "How far is that wall?",
     "Will a 2 m sofa fit here?",
-    "Where should I hang this picture?",
 )
 
 /** How long a question waits for ARCore to see the room before it gives up. */
