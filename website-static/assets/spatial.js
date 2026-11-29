@@ -9,6 +9,8 @@
   const clipChoice = document.getElementById('clip-choice');
   const modelChoice = document.getElementById('model-choice');
   const modelPills = [...document.querySelectorAll('[data-model]')];
+  const heroModelBtns = [...stage.querySelectorAll('[data-hero-src]')].filter(el => el.dataset && el.dataset.heroSrc);
+  const stageTitle = stage.querySelector('.stage-title');
   const presets = [...stage.querySelectorAll('[data-environment][data-ibl]')];
   const relightStatus = stage.querySelector('.relight-status');
   const credit = stage.querySelector('[data-model-credit]');
@@ -28,10 +30,12 @@
   }
   function fit(reset = false) {
     if (!viewer || !bounds || !canvas.clientHeight) return;
+    const isHero = stage.dataset.viewer === 'hero';
+    const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
-    viewer.setCameraOrbit({ ...orbit, ...(reset ? { angle: 0.55 } : {}) });
-    // Lock vertical drag and zoom to the safe envelope; sideways orbit stays free.
-    viewer.setOrbitLimits({ minHeight: orbit.height, maxHeight: orbit.height, minRadius: orbit.radius, maxRadius: orbit.radius });
+    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.72 : 0.92)) : orbit.radius;
+    viewer.setCameraOrbit({ ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) });
+    viewer.setOrbitLimits({ minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius });
   }
   function motionState() {
     if (!viewer) return;
@@ -71,12 +75,18 @@
       }
       clip = 0; motionState();
       const sample = modelChoice && [...modelChoice.options].find(option => option.dataset.src && new URL(option.dataset.src, location.origin).href === currentURL);
-      credit.hidden = !isDragon && !sample?.dataset.author;
+      const heroSample = heroModelBtns.find(btn => new URL(btn.dataset.heroSrc, location.origin).href === currentURL);
+      credit.hidden = !isDragon && !sample?.dataset.author && !heroSample?.dataset.author;
       if (sample?.dataset.author) {
         credit.textContent = `${sample.textContent} · ${sample.dataset.author} · ${sample.dataset.license.replaceAll('-', ' ')}`;
         credit.href = sample.dataset.source;
+      } else if (heroSample?.dataset.author) {
+        credit.textContent = `${heroSample.dataset.label || heroSample.textContent} · ${heroSample.dataset.author} · ${heroSample.dataset.license}`;
+        credit.href = heroSample.dataset.source;
       } else if (isDragon) { credit.textContent = dragonCredit.text; credit.href = dragonCredit.href; }
-      canvas.setAttribute('aria-label', `${sample?.textContent || (isDragon ? 'Animated dragon' : 'Your model')} rendered in 3D. Drag horizontally to orbit.`);
+      if (stageTitle) stageTitle.textContent = heroSample?.dataset.title || 'ANIMATED DRAGON';
+      heroModelBtns.forEach(btn => btn.setAttribute('aria-pressed', String(btn === heroSample || (isDragon && btn.dataset.heroSrc === dragonURL))));
+      canvas.setAttribute('aria-label', `${sample?.textContent || heroSample?.dataset.label || (isDragon ? 'Animated dragon' : 'Your model')} rendered in 3D. Drag horizontally to orbit.`);
       await viewer.whenReady();
       if (disposed || request !== generation) return;
       stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
@@ -139,6 +149,10 @@
         const option = [...modelChoice.options].find(option => option.value === button.dataset.model);
         if (option) load(option.dataset.src);
       });
+    });
+    heroModelBtns.forEach(button => {
+      button.disabled = false;
+      button.addEventListener('click', () => load(button.dataset.heroSrc));
     });
     document.getElementById('model-form')?.addEventListener('submit', event => {
       event.preventDefault(); const value = document.getElementById('model-url').value;

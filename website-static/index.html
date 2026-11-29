@@ -82,40 +82,19 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="masthead">
 <div class="nav-shell">
-<a class="brand" href="/" aria-label="SceneView home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
-  <defs>
-    <radialGradient id="sv-icon-1-bg-glow" cx="35%" cy="28%" r="72%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
-      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="sv-icon-1-top" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#BFDBFE"/>
-      <stop offset="100%" stop-color="#60A5FA"/>
-    </linearGradient>
-    <linearGradient id="sv-icon-1-left" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#2563EB"/>
-    </linearGradient>
-    <linearGradient id="sv-icon-1-right" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1D4ED8"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
-    </linearGradient>
-  </defs>
-  <rect aria-hidden="true" fill="#090B10"/>
-  <rect aria-hidden="true" fill="url(#sv-icon-1-bg-glow)"/>
-  <g transform="translate(0, 1.5)">
-    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-1-top)"/>
-    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-1-left)"/>
-    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-1-right)"/>
-  </g>
-</svg><span>SceneView<small>Spatial SDK</small></span></a>
+<a class="brand" href="/" aria-label="SceneView home"><img class="brand-mark" src="/favicon-192.png" alt="" width="34" height="34"><span>SceneView<small>Spatial SDK</small></span></a>
 <nav aria-label="Main navigation">
 <a href="/" aria-current="page">Home</a>
 <a href="/playground.html">Playground</a>
 <a href="/docs.html">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<div class="nav-right">
+<div class="eco-pills" aria-label="Ecosystem">
+<a href="https://thomasgorisse.github.io/" aria-current="page">SceneView</a>
+<a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a>
+<a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></div></header>
 <main id="main">
 <section class="hero">
 <div class="hero-copy">
@@ -128,7 +107,7 @@
 <div class="hero-meta"><span>Android <b>Stable</b></span><span>Web + Desktop <b>Alpha</b></span></div></div>
 <div class="spatial-stage hero-stage" data-viewer="hero" data-environment="neutral">
 <div class="scene-viewport">
-<div class="stage-grid" aria-hidden="true"></div><span class="stage-label">ANIMATED DRAGON <span class="muted">/ FILAMENT · WEBGL2</span></span>
+<div class="stage-grid" aria-hidden="true"></div><span class="stage-label"><span class="stage-title">ANIMATED DRAGON</span> <span class="muted">/ FILAMENT · WEBGL2</span></span>
 <canvas id="spatial-canvas" aria-label="Animated dragon rendered in 3D. Drag horizontally to orbit." tabindex="0"></canvas>
 <div class="stage-status" role="status">Loading the scene…</div>
 <div class="scene-error" hidden>
@@ -137,6 +116,12 @@
 <button type="button" data-action="retry">Try again</button></div>
 </div>
 <div class="scene-dock">
+<div class="model-pills" role="group" aria-label="Showcase models">
+<button type="button" data-hero-src="/web-demo/models/animated_dragon.glb" data-title="ANIMATED DRAGON" data-label="Dragon" data-author="LasquetiSpice" data-license="CC BY 4.0" data-source="https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29" aria-pressed="true" disabled>Dragon</button>
+<button type="button" data-hero-src="/web-demo/models/perseverance_rover.glb" data-title="MARS ROVER" data-label="NASA Perseverance Rover" data-author="NASA/JPL-Caltech" data-license="NASA Media Usage Guidelines" data-source="https://github.com/nasa/NASA-3D-Resources" aria-pressed="false" disabled>Rover</button>
+<button type="button" data-hero-src="/web-demo/models/dji_mavic_3_v2.glb" data-title="DJI MAVIC 3" data-label="DJI Mavic 3" data-author="aurumjuda747" data-license="CC BY 4.0" data-source="https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b" aria-pressed="false" disabled>Mavic 3</button>
+<button type="button" data-hero-src="/web-demo/models/vespa_et3.glb" data-title="VESPA ET3" data-label="Vespa ET3" data-author="Nadia Ribitis" data-license="CC BY 4.0" data-source="https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9" aria-pressed="false" disabled>Vespa</button>
+<button type="button" data-hero-src="/web-demo/models/canon_eos_rp_v2.glb" data-title="CANON EOS RP" data-label="Canon EOS RP" data-author="fahadratul" data-license="CC BY 4.0" data-source="https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1" aria-pressed="false" disabled>Canon EOS</button></div>
 <div class="relight-pills" role="group" aria-label="Studio relight">
 <button type="button" data-environment="neutral" data-ibl="/environments/neutral_ibl.ktx" aria-pressed="true" disabled>Neutral</button>
 <button type="button" data-environment="studio" data-ibl="/environments/studio_showroom_dark_ibl.ktx" aria-pressed="false" disabled>Studio</button>
@@ -194,33 +179,7 @@
 <p>Support maintenance, documentation and the work behind an open source SDK.</p><span class="text-link">Support SceneView</span></a></div></section></main>
 <footer>
 <div class="footer-top">
-<a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
-  <defs>
-    <radialGradient id="sv-icon-2-bg-glow" cx="35%" cy="28%" r="72%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
-      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="sv-icon-2-top" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#BFDBFE"/>
-      <stop offset="100%" stop-color="#60A5FA"/>
-    </linearGradient>
-    <linearGradient id="sv-icon-2-left" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#2563EB"/>
-    </linearGradient>
-    <linearGradient id="sv-icon-2-right" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1D4ED8"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
-    </linearGradient>
-  </defs>
-  <rect aria-hidden="true" fill="#090B10"/>
-  <rect aria-hidden="true" fill="url(#sv-icon-2-bg-glow)"/>
-  <g transform="translate(0, 1.5)">
-    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-icon-2-top)"/>
-    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-icon-2-left)"/>
-    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-icon-2-right)"/>
-  </g>
-</svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<a class="brand" href="/"><img class="brand-mark" src="/favicon-192.png" alt="" width="34" height="34"><span>SceneView<small>Make room for another dimension.</small></span></a>
 <a href="https://github.com/sceneview/sceneview">Source on GitHub</a></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
