@@ -667,7 +667,9 @@ When no existing asset fits, generate one. The `sceneview-mcp` server's `generat
 creates a GLB from a text prompt or a source image (BYOK). `provider: "trellis"` = Microsoft TRELLIS.2
 on Runware (set `RUNWARE_API_KEY`, ~$0.01–0.03 per model); `provider: "tripo"` = Tripo AI (set
 `TRIPO_API_KEY`; `quality: "fast"` = P1 low-poly AR-ready ~25–30 s, `quality: "hd"` = H3.1 quad
-topology up to ~100 s). Without `provider`, whichever key is configured is used (Tripo first). Full flow: generate → download → `rememberModelInstance` → place in AR.
+topology up to ~100 s); `provider: "meshy"` = Meshy (set `MESHY_API_KEY`; `fast` = Meshy 6 Lite,
+`hd` = Meshy 7.1, PBR textures, 15/30 Meshy credits per model). Without `provider`, whichever key is
+configured is used (Tripo, then Runware, then Meshy). Full flow: generate → download → `rememberModelInstance` → place in AR.
 
 ```
 1. MCP: generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })

@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **`sceneview-mcp`: `generate_3d_model` can generate with Meshy.** Set your own `MESHY_API_KEY` (or pass `provider: "meshy"`) to turn a text prompt or an image into a PBR-textured GLB: `quality: "fast"` uses Meshy 6 Lite (15 Meshy credits per model), `"hd"` uses Meshy 7.1 (30 credits). Tripo, then TRELLIS.2, stay ahead of it when their keys are set, so existing setups behave exactly as before.

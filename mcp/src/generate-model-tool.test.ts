@@ -26,19 +26,23 @@ function cubeGlb(): Uint8Array {
 let dir: string;
 let savedTripo: string | undefined;
 let savedRunware: string | undefined;
+let savedMeshy: string | undefined;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "sv-gen-"));
   savedTripo = process.env.TRIPO_API_KEY;
   savedRunware = process.env.RUNWARE_API_KEY;
+  savedMeshy = process.env.MESHY_API_KEY;
   delete process.env.TRIPO_API_KEY;
   delete process.env.RUNWARE_API_KEY;
+  delete process.env.MESHY_API_KEY;
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
   if (savedTripo !== undefined) process.env.TRIPO_API_KEY = savedTripo;
   if (savedRunware !== undefined) process.env.RUNWARE_API_KEY = savedRunware;
+  if (savedMeshy !== undefined) process.env.MESHY_API_KEY = savedMeshy;
   vi.unstubAllGlobals();
 });
 
