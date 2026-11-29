@@ -12,10 +12,10 @@
     <string name="demo_ar_measure_mode_wall">Wall</string>
     <string name="demo_ar_measure_mode_room">Room</string>
 
-    <string name="demo_ar_measure_hint_first">Aim at a surface, then Add point</string>
-    <string name="demo_ar_measure_hint_second">Aim at the next point, then Add point</string>
-    <string name="demo_ar_measure_hint_chain">Add point continues this line, Done ends it</string>
-    <string name="demo_ar_measure_hint_new">Measure kept. Add point starts a new one</string>
+    <string name="demo_ar_measure_hint_first">Aim at a surface, then tap +</string>
+    <string name="demo_ar_measure_hint_second">Aim at the other end, tap +</string>
+    <string name="demo_ar_measure_hint_chain">Tap + to go on, hold to finish</string>
+    <string name="demo_ar_measure_hint_new">Saved. Tap + for a new one</string>
     <string name="demo_ar_measure_hint_wall_done">Wall kept. Door or window takes an opening off it, New measure starts another wall</string>
     <string name="demo_ar_measure_hint_room_done">Room kept. Door or window takes an opening off its walls, New measure starts another room</string>
     <string name="demo_ar_measure_hint_wall_find">Point the phone at the floor, then at a wall, to find the walls</string>
@@ -79,6 +79,12 @@
     <string name="demo_ar_measure_action_undo">Undo</string>
     <string name="demo_ar_measure_action_clear">Clear</string>
     <string name="demo_ar_measure_action_share">Share</string>
+    <string name="demo_ar_measure_action_capture">Share the measured photo</string>
+    <string name="demo_ar_measure_action_capture_short">Photo</string>
+    <string name="demo_ar_measure_list_title">Measurements</string>
+    <string name="demo_ar_measure_list_close">Close the measurements</string>
+    <string name="demo_ar_measure_list_empty">Nothing measured yet. Aim at a surface and tap +.</string>
+    <string name="demo_ar_measure_list_clear">Clear all</string>
     <string name="demo_ar_measure_action_opening">Door or window</string>
     <string name="demo_ar_measure_action_corner">Set corner</string>
     <string name="demo_ar_measure_action_plan">Plan</string>
