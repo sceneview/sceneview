@@ -60,11 +60,23 @@ URLs or required compression extensions were found.
 - Credits generator `--check`, changed XML parsing and `git diff --check`: pass.
 - `ForbiddenDemoModelsTest.PENDING`: **10 → 1**. Only `SampleAssets.kt` remains;
   that shared Sketchfab fallback registry is outside this pass. No ban was relaxed.
-- Gradle unit suite/build and device visual QA remain unrun: available disk was
-  below the required 8 GiB threshold throughout verification. Once space permits,
-  run `/usr/bin/lockf -k /tmp/mac-build.lock ./gradlew :samples:android-demo:testDebugUnitTest :samples:android-demo:assembleDebug`
-  with an isolated, permitted Gradle user home, then review real-device captures.
-  In particular, check fan articulation, drone propellers/framing, image tracking
-  and portrait desk placement. The renderer has not been visually verified.
+- Gradle unit suite/build and device visual QA remain unrun. Disk initially had
+  2.9 GiB free, briefly recovered to 9.3 GiB, then fell below the required 8 GiB
+  while this command was still waiting for the global build lock. The owned
+  waiting process was stopped; Gradle never started. Command attempted:
+  `/usr/bin/lockf -k /tmp/mac-build.lock ./gradlew :samples:android-demo:testDebugUnitTest :samples:android-demo:assembleDebug --no-daemon --max-workers=2 -PdemoApplicationIdSuffix=.codexarreal`.
+  The permitted Gradle cache was prepared at `~/.gradle-codex/caches` using APFS
+  clones of the existing cache; the original cache and private Gradle properties
+  were not changed. The asset cache is `/tmp/sceneview-ar-assets-cache`.
+  Once disk and the lock permit, run the command with `GRADLE_USER_HOME` pointing
+  at that permitted home, then review real-device captures. In particular, check
+  fan articulation, drone propellers/framing, image tracking and portrait desk
+  placement. The renderer has not been visually verified.
+- Push attempted to `https://github.com/sceneview/sceneview.git`, branch
+  `demo/ar-real-models`. It failed because Git's GitHub credential helper could
+  not read the sandbox-denied GitHub CLI configuration; no username could be
+  obtained with terminal prompts disabled. No push credential is available in
+  the permitted GitHub CLI configuration either. Commits remain local; a Git
+  bundle is provided at `/tmp/sceneview-ar-real-models-20261129.bundle` for handoff.
 - No device action was taken: no install, uninstall, launch, start or stop on the
   Pixel 4a, Pixel 9 or emulator; the ADB server was not touched.
