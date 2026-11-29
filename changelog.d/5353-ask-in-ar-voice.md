@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Demo app: Ask in AR hears your question, and you can type it instead.** On Pixel phones every spoken question ended in "Didn't catch that": Google's recognizer closed each round on an empty network result before its on-device words arrived. Ask in AR now listens on the device first (and online when the phone has no model for its language), keeps the words already shown if a round ends without a final result, and, when voice fails, says why and opens a field to type the question.
