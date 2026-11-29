@@ -274,17 +274,23 @@ fun ModelViewerDemo(onBack: () -> Unit) {
  * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
  */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    // Unified iconic hero catalogue (2026-11-29): real iconic products, normalized to +Z front,
-    // y = 0 floor and real-world metres, shared across Android demo, web-demo and sceneview.dev.
+    // Unified iconic hero catalogue (2026-11-29): real iconic products, museum sculptures,
+    // space hardware, and precision optics — normalized to +Z front, y = 0 floor and real metres.
     // Opens on Nike Air Jordan 1; Ferrari F40 heads Lighting and Porsche 911 Turbo heads Camera paths.
     bundledProduct("air-jordan-1", "Nike Air Jordan 1", R.string.demo_model_desc_hd_air_jordan_1),
     bundledProduct("porsche-911", "Porsche 911 Turbo (1975)", R.string.demo_model_desc_hd_porsche_911),
     bundledProduct("ferrari-f40", "Ferrari F40", R.string.demo_model_desc_hd_ferrari_f40),
+    bundledProduct("marble-bust", "Roman marble bust", R.string.demo_model_desc_hd_marble_bust),
+    bundledProduct("leica-m3", "Leica M3", R.string.demo_model_desc_hd_leica_m3),
+    bundledProduct("nasa-apollo-lm", "Apollo 11 Lunar Module", R.string.demo_model_desc_hd_nasa_apollo_lm),
+    bundledProduct("nasa-jwst", "James Webb Space Telescope", R.string.demo_model_desc_hd_nasa_jwst),
+    bundledProduct("nasa-ingenuity", "Ingenuity Mars Helicopter", R.string.demo_model_desc_hd_nasa_ingenuity),
+    bundledProduct("boombox", "Retro Boombox", R.string.demo_model_desc_hd_boombox),
+    bundledProduct("desktop-3d-printer", "Desktop 3D printer", R.string.demo_model_desc_hd_desktop_3d_printer),
+    bundledProduct("architect-lamp", "Architect desk lamp", R.string.demo_model_desc_hd_architect_lamp),
     bundledProduct("dji-mavic-3-v2", "DJI Mavic 3 Cine", R.string.demo_model_desc_hd_dji_mavic_3_v2),
-    bundledProduct("canon-eos-rp-v2", "Canon EOS RP", R.string.demo_model_desc_hd_canon_eos_rp_v2),
     bundledProduct("apple-watch-series-7", "Apple Watch Series 7", R.string.demo_model_desc_hd_apple_watch_series_7),
     bundledProduct("chess-set", "Marble chess set", R.string.demo_model_desc_hd_chess_set),
-    bundledProduct("sony-mdr-7506", "Sony MDR-7506 headphones", R.string.demo_model_desc_hd_sony_mdr_7506),
     bundledProduct("nintendo-switch-oled", "Nintendo Switch OLED", R.string.demo_model_desc_hd_nintendo_switch_oled),
     bundledProduct("xbox-wireless-controller", "Xbox Wireless Controller", R.string.demo_model_desc_hd_xbox_wireless_controller),
     bundledProduct("airpods-pro", "AirPods Pro", R.string.demo_model_desc_hd_airpods_pro),

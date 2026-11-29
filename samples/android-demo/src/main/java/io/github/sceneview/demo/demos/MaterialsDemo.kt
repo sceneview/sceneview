@@ -258,7 +258,8 @@ internal enum class MaterialSubject(
     val assetPath: String?,
     val yawDegrees: Float,
 ) {
-    Headphones("Headphones", "models/sony_mdr_7506.glb", -24f),
+    MarbleBust("Marble Bust", "models/marble_bust.glb", -22f),
+    Leica("Leica M3", "models/leica_m3.glb", -24f),
     Sneaker("Air Jordan 1", "models/air_jordan_1.glb", -28f),
     Ferrari("Ferrari F40", "models/ferrari_f40.glb", -32f),
     Sphere("Sphere", null, 0f),
@@ -308,7 +309,7 @@ private fun StudioSection(
 
     var selectedIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_INDEX) }
     var environmentIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_ENVIRONMENT_INDEX) }
-    var subject by remember { mutableStateOf(MaterialSubject.Headphones) }
+    var subject by remember { mutableStateOf(MaterialSubject.MarbleBust) }
     var compare by remember { mutableStateOf(true) }
     var animating by remember { mutableStateOf(true) }
 
@@ -1663,8 +1664,8 @@ private fun OcclusionSection(
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Hoisted so the drone loads once — re-toggling the occluder never re-parses the GLB.
-    val armchairInstance = rememberModelInstance(modelLoader, "models/dji_mavic_3.glb")
+    // Hoisted so the sculpture loads once — re-toggling the occluder never re-parses the GLB.
+    val armchairInstance = rememberModelInstance(modelLoader, "models/marble_bust.glb")
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.

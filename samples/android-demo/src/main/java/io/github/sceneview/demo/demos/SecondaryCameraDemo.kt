@@ -90,7 +90,7 @@ import kotlin.math.sin
  * The subject: the DJI Mavic 3 Cine drone (aurumjuda747, CC-BY 4.0) — a compact, high-detail
  * hardware subject inspected simultaneously from main and Picture-in-Picture cameras.
  */
-private const val HELMET_ASSET = "models/dji_mavic_3.glb"
+private const val HELMET_ASSET = "models/leica_m3.glb"
 
 /**
  * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a

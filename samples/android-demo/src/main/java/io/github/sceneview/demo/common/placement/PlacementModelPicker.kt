@@ -307,6 +307,62 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         realWorldSizeMeters = 0.32f,
         sizeIsMeasured = true,
     ),
+    PlacementModel(
+        id = "marble-bust",
+        displayName = "Roman marble bust",
+        assetLocation = "models/marble_bust.glb",
+        realWorldSizeMeters = 0.480f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "leica-m3",
+        displayName = "Leica M3",
+        assetLocation = "models/leica_m3.glb",
+        realWorldSizeMeters = 0.240f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "boombox",
+        displayName = "Retro Boombox",
+        assetLocation = "models/boombox.glb",
+        realWorldSizeMeters = 0.560f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "architect-lamp",
+        displayName = "Architect desk lamp",
+        assetLocation = "models/architect_lamp.glb",
+        realWorldSizeMeters = 0.580f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "desktop-3d-printer",
+        displayName = "Desktop 3D printer",
+        assetLocation = "models/desktop_3d_printer.glb",
+        realWorldSizeMeters = 0.480f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "nasa-apollo-lm",
+        displayName = "Apollo 11 Lunar Module",
+        assetLocation = "models/nasa_apollo_lm.glb",
+        realWorldSizeMeters = 1.800f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "nasa-ingenuity",
+        displayName = "Ingenuity Mars Helicopter",
+        assetLocation = "models/nasa_ingenuity.glb",
+        realWorldSizeMeters = 1.200f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "nasa-jwst",
+        displayName = "James Webb Space Telescope",
+        assetLocation = "models/nasa_jwst.glb",
+        realWorldSizeMeters = 2.100f,
+        sizeIsMeasured = true,
+    ),
 )
 
 /**

@@ -715,22 +715,22 @@ internal const val STOOL_FOOTPRINT_METERS = 0.310f
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size stools, so each reads as its own object.
  */
-internal const val STOOL_HALF_SPACING = 0.41f
+internal const val STOOL_HALF_SPACING = 0.28f
 
-/** Z position of the comparison pair — pulled toward the camera, in front of the room. */
-internal const val STOOLS_Z = 0.35f
+/** Z position of the comparison pair — pulled toward the camera, in front of the wall. */
+internal const val STOOLS_Z = 0.28f
 
-/** Turns the stools' three-quarter side to the camera, so the legs and the ring read. */
-private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 30f)
+/** Turns the sneakers' three-quarter profile to the camera so silhouette and sole contact read. */
+private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 26f)
 
-/** Clear height between the top of a stool and the middle of its label, metres. */
-internal const val CONTACT_LABEL_GAP_METERS = 0.12f
+/** Clear height between the top of a sneaker and the middle of its label, metres. */
+internal const val CONTACT_LABEL_GAP_METERS = 0.07f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
-internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
+internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
 
 /** Z of the back wall, metres. The clock and its pool sit a centimetre or two in front of it. */
-internal const val WALL_Z = -2f
+internal const val WALL_Z = -1.10f
 
 /**
  * The clock: its outer diameter, both ways — the scan's real 32 cm (it used to be blown up to
@@ -772,7 +772,7 @@ private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
  * under its own stool. Only the grounded stool has a quad; the comparison depends on the twin's
  * floor staying bare.
  */
-internal const val SHADOW_QUAD_METERS = 0.9f
+internal const val SHADOW_QUAD_METERS = 0.46f
 
 /** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**
@@ -843,7 +843,7 @@ internal fun contactShadowLabelsVisible(eye: Position): Boolean =
         orbitYawDeviationDegrees(eye = eye, target = CONTACT_CAMERA_TARGET, referenceYawDegrees = 0f),
     ) > 0f
 
-internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
+internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 0.92f, z = 2.05f)
 
 /**
  * Camera orbit target — see the comment at its `rememberCameraManipulator` call site. Also the
@@ -851,7 +851,7 @@ internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
  * `0°` yaw in [CONTACT_CAMERA_EYE]/[CONTACT_CAMERA_TARGET]'s convention, which is why [contactShadowLabelsVisible]
  * passes `referenceYawDegrees = 0f`.
  */
-internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.75f, z = -0.5f)
+internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.68f, z = -0.35f)
 
 /** Where the home shot stands, what it looks at and through which lens. */
 internal class ContactShadowShot(val eye: Position, val target: Position, val focalLengthMm: Double)

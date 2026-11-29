@@ -53,7 +53,9 @@ object CatalogueProducts {
      * that places one opens it at once instead of downloading the same bytes again.
      */
     val BUNDLED: Set<String> = setOf(
-        "ferrari-f40", "porsche-911", AIR_JORDAN_1, "dji-mavic-3-v2", "canon-eos-rp-v2",
+        "ferrari-f40", "porsche-911", AIR_JORDAN_1, "marble-bust", "leica-m3", "boombox",
+        "architect-lamp", "desktop-3d-printer", "nasa-apollo-lm", "nasa-ingenuity", "nasa-jwst",
+        "dji-mavic-3-v2", "canon-eos-rp-v2",
         "apple-watch-series-7", "chess-set", "sony-mdr-7506", "nintendo-switch-oled",
         "xbox-wireless-controller", "gopro-hero-8", "airpods-pro", "perseverance-rover",
         "peugeot-2008", "rivet-aiden-armchair", "rivet-sloane-sofa",
