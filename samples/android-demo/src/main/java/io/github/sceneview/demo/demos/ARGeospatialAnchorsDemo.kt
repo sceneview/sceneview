@@ -548,8 +548,8 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/khronos_fox.glb"
-    val rooftopModel = "models/khronos_lantern.glb"
+    val terrainModel = "models/perseverance_rover.glb"
+    val rooftopModel = "models/dji_mavic_3_v2.glb"
 
     GeospatialScreen(
         onBack = onBack,

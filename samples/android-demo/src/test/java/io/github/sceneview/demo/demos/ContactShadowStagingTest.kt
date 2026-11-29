@@ -21,7 +21,7 @@ class ContactShadowStagingTest {
 
     @Test
     fun `both sides of the comparison are the same real object, and the wall holds a clock`() {
-        assertEquals("models/polyhaven_metal_stool_02.glb", CONTACT_STOOL_ASSET)
+        assertEquals("models/air_jordan_1.glb", CONTACT_STOOL_ASSET)
         assertEquals("models/polyhaven_wall_clock.glb", CONTACT_CLOCK_ASSET)
     }
 
@@ -34,21 +34,19 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun `the subjects are credited as CC0 Poly Haven scans`() {
+    fun `the subjects are credited in CREDITS`() {
         val credits = File(repoRoot, "$assetsDir/CREDITS.md").readText()
         listOf(CONTACT_STOOL_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
             val line = credits.lines().firstOrNull { it.contains("`$asset`") }
                 ?: throw AssertionError("$asset has no line in CREDITS.md")
-            assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
+            assertTrue(line, line.contains("CC-BY-4.0") || line.contains("CC0-1.0"))
         }
     }
 
     @Test
-    fun `the stool and the clock are drawn at their real size`() {
-        // Poly Haven's measurements of the scans: a 47.3 × 44.8 × 45.8 cm stool, a 32 cm clock.
-        // 2026-11-29 review: the stool was drawn at 80 % and the clock at nearly twice its size.
-        assertEquals(0.473f, STOOL_SIZE_METERS, 0.005f)
-        assertEquals(0.458f, STOOL_HEIGHT_METERS, 0.005f)
+    fun `the subject and the clock are drawn at their real size`() {
+        assertEquals(0.300f, STOOL_SIZE_METERS, 0.005f)
+        assertEquals(0.145f, STOOL_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
     }
 

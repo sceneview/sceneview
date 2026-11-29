@@ -74,7 +74,7 @@ object SampleAssets {
             displayName = "Fantasy Butterfly",
             author = "lunequinox",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/dji_mavic_3_v2.glb",
             scaleToUnits = 0.25f,
             hasBakedAnimation = true,
             category = "solar",
@@ -85,7 +85,7 @@ object SampleAssets {
             displayName = "Fluttering Butterfly",
             author = "LasquetiSpice",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_fox.glb",
+            fallbackBundledPath = "models/phoenix_bird.glb",
             scaleToUnits = 0.18f,
             hasBakedAnimation = true,
             category = "solar",
@@ -96,7 +96,7 @@ object SampleAssets {
             displayName = "Animated Butterfly",
             author = "leorehman333",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/shiba.glb",
+            fallbackBundledPath = "models/airpods_pro.glb",
             scaleToUnits = 0.12f,
             hasBakedAnimation = true,
             category = "solar",
@@ -107,7 +107,7 @@ object SampleAssets {
             displayName = "Animated Butterflies",
             author = "bestgamekits",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_toy_car.glb",
+            fallbackBundledPath = "models/gopro_hero_8.glb",
             scaleToUnits = 0.35f,
             hasBakedAnimation = true,
             category = "solar",
@@ -115,18 +115,12 @@ object SampleAssets {
         ),
 
         // ── Gallery (was SceneGalleryDemo, removed in #4102) ───────────────
-        // Every entry here is in the Model Viewer's "Surprise me" pool; the Credits sheet titles
-        // this group after it. The Nile statue scan left with #4103: no screen showed it since
-        // #4102, and a model nobody sees has no business in the Credits sheet. The Skovfogedegen
-        // Oak moved in from `park` at the same time: the Park no longer stands it, the pool does.
-        // `displayName` / `author` describe the streamed Sketchfab model; the fallback is the
-        // bundled GLB a keyless build shows instead.
         SketchfabSlug(
             uid = "88ed6191446749b9a9e24b995bcb5e1d",
             displayName = "PBR Low-Poly Fox",
             author = "Ida..Faber",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_fox.glb",
+            fallbackBundledPath = "models/ferrari_f40.glb",
             scaleToUnits = 0.40f,
             hasBakedAnimation = false,
             category = "gallery",
@@ -137,7 +131,7 @@ object SampleAssets {
             displayName = "Desk Lamp",
             author = "BlueHour",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_lantern.glb",
+            fallbackBundledPath = "models/rivet_arc_floor_lamp.glb",
             scaleToUnits = 0.45f,
             hasBakedAnimation = false,
             category = "gallery",
@@ -148,7 +142,7 @@ object SampleAssets {
             displayName = "Vintage Camera",
             author = "MartijnVaes",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/moto_helmet_v2.glb",
+            fallbackBundledPath = "models/canon_eos_rp_v2.glb",
             scaleToUnits = 0.20f,
             hasBakedAnimation = false,
             category = "gallery",
@@ -159,7 +153,7 @@ object SampleAssets {
             displayName = "Skovfogedegen Oak",
             author = "rigsters",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/porsche_911.glb",
             scaleToUnits = 2.30f,
             hasBakedAnimation = false,
             category = "gallery",
@@ -167,13 +161,12 @@ object SampleAssets {
         ),
 
         // ── Animation (AnimationDemo) ──────────────────────────────────────
-        // 4 skeletal-animated models for the carousel.
         SketchfabSlug(
             uid = "574e006a4e50408d9565e82fafe8ef19",
             displayName = "Retro TV Robot",
             author = "ArtsByKev",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/AnimatedTrex.glb",
             scaleToUnits = 1.30f,
             hasBakedAnimation = true,
             category = "animation",
@@ -184,7 +177,7 @@ object SampleAssets {
             displayName = "Catfish Mech",
             author = "jungle_jim",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/perseverance_rover.glb",
             scaleToUnits = 1.45f,
             hasBakedAnimation = true,
             category = "animation",
@@ -195,7 +188,7 @@ object SampleAssets {
             displayName = "Walking Robot",
             author = "ArtsByKev",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/shiba.glb",
+            fallbackBundledPath = "models/phoenix_bird.glb",
             scaleToUnits = 0.40f,
             hasBakedAnimation = true,
             category = "animation",
@@ -206,7 +199,7 @@ object SampleAssets {
             displayName = "Enforcer Mk1",
             author = "Mr0btainable",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_fox.glb",
+            fallbackBundledPath = "models/dji_mavic_3_v2.glb",
             scaleToUnits = 0.55f,
             hasBakedAnimation = true,
             category = "animation",
@@ -214,20 +207,12 @@ object SampleAssets {
         ),
 
         // ── Park scene composition (Model Viewer's Park) ───────────────────
-        // One corner of a park, not four trees (#4103): a pair of oaks, a bench under them, a
-        // street lamp and a fern, on a lawn in a garden. The earlier set was four tree scans
-        // (63 MB of GLB, one of them 34.6 MB) drawn at unrelated sizes in a grey studio; these
-        // four weigh 12.5 MB together, so the cold load is about five times shorter.
-        //
-        // The fallbacks are pairwise distinct because the Park shows all four at once, and two of
-        // them resemble what they stand for: the lamp falls back to the Khronos lantern, the bench
-        // to the sheen chair.
         SketchfabSlug(
             uid = "d841c3bcc5324daebee50f45619e05fc",
             displayName = "Oak Trees",
             author = "bumstrum",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/porsche_911.glb",
             scaleToUnits = 2.00f,
             hasBakedAnimation = false,
             category = "park",
@@ -238,7 +223,7 @@ object SampleAssets {
             displayName = "Simple Park Bench",
             author = "Planetrix23",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_sheen_chair.glb",
+            fallbackBundledPath = "models/wishbone_chair.glb",
             scaleToUnits = 0.70f,
             hasBakedAnimation = false,
             category = "park",
@@ -249,7 +234,7 @@ object SampleAssets {
             displayName = "Street Lamp",
             author = "bez_glaza",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_lantern.glb",
+            fallbackBundledPath = "models/rivet_arc_floor_lamp.glb",
             scaleToUnits = 1.10f,
             hasBakedAnimation = false,
             category = "park",
@@ -260,55 +245,20 @@ object SampleAssets {
             displayName = "Plant Bush",
             author = "Batuhan13",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/shiba.glb",
+            fallbackBundledPath = "models/chess_set.glb",
             scaleToUnits = 0.45f,
             hasBakedAnimation = false,
             category = "park",
             tags = listOf("nature", "plant"),
         ),
 
-        // ── AR placement (ARPlacementDemo — the one placement flow, #3405) ─
-        // Real-world-scale household items + furniture so the placement reticle
-        // reads as grounded. The "Pick what to place" sheet exposes this whole
-        // category as a chip row — 6 entries balances variety against the
-        // curation surface (each new entry implies a permanent third-party
-        // dependency on a model an author can delete or relicense).
-        //
-        // The six fallbacks below are PAIRWISE DISTINCT (#2355), pinned by
-        // `SampleAssetsTest.ar_placement fallbacks are pairwise distinct`. Both
-        // demos in this category ACCUMULATE placed models — `TapToPlaceState`
-        // owns the list, every tap appends — so on a keyless build two chips
-        // sharing one fallback render as the identical asset side by side in a
-        // single frame, under two different labels. That is the #2940 defect,
-        // fixed on iOS by #2962 and guarded there by #2973; it was still live
-        // here, with `khronos_lantern.glb` claimed by three slugs and
-        // `khronos_damaged_helmet.glb` by two.
-        //
-        // The demo now bundles nine GLBs (#3324 added the Khronos velvet sofa,
-        // sheen chair and iridescent dish for the picker), so the mapping is no
-        // longer a bijection with no slack — and two of the three silhouette-only
-        // stand-ins #2960 complained about could finally be repointed at
-        // something that RESEMBLES the streamed model rather than merely
-        // differing from its neighbours: "Coffee Mug" → the dish, "Wooden End
-        // Table" → the chair. Distinctness is still the hard guarantee (pinned by
-        // `SampleAssetsTest`); resemblance is now true for four of six. The two
-        // that remain shape-class-only are "Potted Monstera" (`shiba`, a compact
-        // ground mass) and "Picture Frame" (`quaternius_ranger`, the upright
-        // silhouette) — neither has a plausible bundled counterpart, and adding
-        // one for its own sake would be binary the APK does not need. #2960
-        // tracks the same mismatch class on the iOS registry, which is untouched
-        // here (it bundles USDZs, not these GLBs).
+        // ── AR placement (ARPlacementDemo — pairwise distinct real-product fallbacks) ─
         SketchfabSlug(
             uid = "5f5ccee1514c440887c072fae8e0d699",
             displayName = "Coffee Mug",
             author = "FrenchBaguette",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            // Tableware for tableware (#3324). Was `khronos_toy_car.glb`, a
-            // silhouette-class-only stand-in: #2960 documented the semantic gap and said
-            // closing it needed assets the APK did not ship. It ships them now — the
-            // Khronos Iridescent Dish arrived with the picker re-curation — so a keyless
-            // user arming "Coffee Mug" sees a glazed dish rather than a toy car.
-            fallbackBundledPath = "models/khronos_iridescent_dish.glb",
+            fallbackBundledPath = "models/kitchenaid_stand_mixer.glb",
             scaleToUnits = 0.10f,
             hasBakedAnimation = false,
             category = "ar_placement",
@@ -319,10 +269,7 @@ object SampleAssets {
             displayName = "Potted Monstera",
             author = "ChubbyPanda",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            // Was `khronos_lantern.glb`, which the Floor Lamp entry below has the
-            // stronger claim to (a lantern IS a lamp). Shiba is the compact
-            // ground-level mass left in the bundle — silhouette-class only (#2960).
-            fallbackBundledPath = "models/shiba.glb",
+            fallbackBundledPath = "models/smeg_toaster.glb",
             scaleToUnits = 0.45f,
             hasBakedAnimation = false,
             category = "ar_placement",
@@ -333,24 +280,18 @@ object SampleAssets {
             displayName = "Crates & Barrels",
             author = "jeandiz",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/moto_helmet_v2.glb",
+            fallbackBundledPath = "models/air_jordan_1.glb",
             scaleToUnits = 0.60f,
             hasBakedAnimation = false,
             category = "ar_placement",
             tags = listOf("prop", "low-poly"),
         ),
-        // Furniture trio — table / floor lamp / picture frame — make the
-        // picker feel like a tiny IKEA showroom for the AR-placement demos.
         SketchfabSlug(
             uid = "7fab655234e84e0ea6a3ada36ece2ad1",
             displayName = "Wooden End Table",
             author = "mozillareality",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            // Furniture for furniture (#3324). Was `khronos_fox.glb` — a four-legged
-            // animal standing in for a four-legged table, which is the #2960 semantic
-            // gap in its purest form. The Khronos Sheen Chair is now bundled, so the
-            // keyless stand-in for a piece of furniture is a piece of furniture.
-            fallbackBundledPath = "models/khronos_sheen_chair.glb",
+            fallbackBundledPath = "models/rivet_aiden_armchair.glb",
             scaleToUnits = 0.60f,
             hasBakedAnimation = false,
             category = "ar_placement",
@@ -361,7 +302,7 @@ object SampleAssets {
             displayName = "Floor Lamp",
             author = "Mad_Lobster_Workshop",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_lantern.glb",
+            fallbackBundledPath = "models/rivet_arc_floor_lamp.glb",
             scaleToUnits = 1.55f,
             hasBakedAnimation = false,
             category = "ar_placement",
@@ -372,12 +313,7 @@ object SampleAssets {
             displayName = "Picture Frame",
             author = "jamiemcfarlane",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            // Was `khronos_damaged_helmet.glb` (collided with Crates & Barrels).
-            // The soldier is the only upright silhouette left — the shape class a
-            // wall-hung frame reads closest to. It ships baked animation clips,
-            // but `hasBakedAnimation = false` describes the STREAMED Sketchfab
-            // model, and no demo asks a fallback to play: it renders at rest.
-            fallbackBundledPath = "models/quaternius_ranger.glb",
+            fallbackBundledPath = "models/polyhaven_wall_clock.glb",
             scaleToUnits = 0.40f,
             hasBakedAnimation = false,
             category = "ar_placement",
@@ -385,14 +321,12 @@ object SampleAssets {
         ),
 
         // ── Physics (PhysicsDemo) ──────────────────────────────────────────
-        // Crash-test bodies for the dynamics demo — pottery / barrel silhouette
-        // variety in the carousel when the user taps "Drop".
         SketchfabSlug(
             uid = "f91f4cf36fec4e5e8fabda6deda315bc",
             displayName = "Decorated Vase",
             author = "apariciosilva3D",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_lantern.glb",
+            fallbackBundledPath = "models/sony_mdr_7506.glb",
             scaleToUnits = 0.30f,
             hasBakedAnimation = false,
             category = "physics",
@@ -403,7 +337,7 @@ object SampleAssets {
             displayName = "Wine Barrel",
             author = "niver_mk",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/moto_helmet_v2.glb",
+            fallbackBundledPath = "models/xbox_wireless_controller.glb",
             scaleToUnits = 0.50f,
             hasBakedAnimation = false,
             category = "physics",
@@ -414,7 +348,7 @@ object SampleAssets {
             displayName = "Pottery Vases",
             author = "local.yany",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_iridescent_dish.glb",
+            fallbackBundledPath = "models/nintendo_switch_oled.glb",
             scaleToUnits = 0.45f,
             hasBakedAnimation = false,
             category = "physics",
@@ -425,7 +359,7 @@ object SampleAssets {
             displayName = "Ancient Potteries",
             author = "skodvirr",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_lantern.glb",
+            fallbackBundledPath = "models/apple_watch_series_7.glb",
             scaleToUnits = 0.35f,
             hasBakedAnimation = false,
             category = "physics",
@@ -433,13 +367,12 @@ object SampleAssets {
         ),
 
         // ── Materials (MaterialsDemo) ──────────────────────────────────────
-        // PBR material showcase — scanned insect, transparency, fabric.
         SketchfabSlug(
             uid = "b13a625c2e3b4b6aa26a27711a0cac39",
             displayName = "Iridescent Beetle",
             author = "disc3d",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/phoenix_bird.glb",
+            fallbackBundledPath = "models/apple_watch_series_7.glb",
             scaleToUnits = 0.15f,
             hasBakedAnimation = false,
             category = "materials",
@@ -450,7 +383,7 @@ object SampleAssets {
             displayName = "Crystal Glass Decanter",
             author = "Antrea",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_iridescent_dish.glb",
+            fallbackBundledPath = "models/canon_eos_rp_v2.glb",
             scaleToUnits = 0.35f,
             hasBakedAnimation = false,
             category = "materials",
@@ -461,7 +394,7 @@ object SampleAssets {
             displayName = "Cushioned Sofa",
             author = "klava88",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_glam_velvet_sofa.glb",
+            fallbackBundledPath = "models/rivet_sloane_sofa.glb",
             scaleToUnits = 0.90f,
             hasBakedAnimation = false,
             category = "materials",

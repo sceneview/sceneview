@@ -274,25 +274,26 @@ fun ModelViewerDemo(onBack: () -> Unit) {
  * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
  */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    // 2026-11-29 asset bar: furniture only, the job the viewer does for a furniture retailer, and
-    // no third-party mark on the demo's own screens (#5247). The Flight Helmet stand-in (a
-    // helmet, a Khronos sample), the Peugeot 2008 (badges), the SMEG toaster and the KitchenAid
-    // mixer (lettering, and flat colours with no texture), the Air Jordan 1 (swoosh), the Canon
-    // AT-1 (lettering), the Vespa (3.5 k triangles) and the Wishbone chair (a dining chair with no
-    // dining room) left the list. Those files stay bundled for the AR picker and the HD pack,
-    // and the HD catalogue shelves still open them on request.
-    //
-    // The first entry opens the viewer. It is the leather armchair, not the lounge chair: the
-    // lounge chair is the Camera paths subject, and the same chair heading three demos read as
-    // "always the same model" (2026-11-29 review). Lighting relights the velvet armchair.
-    bundledFurniture("models/polyhaven_modern_arm_chair_01.glb", "Leather armchair", R.string.demo_model_desc_polyhaven_modern_arm_chair),
-    bundledFurniture("models/polyhaven_green_chair_01.glb", "Velvet armchair", R.string.demo_model_desc_polyhaven_green_chair),
-    bundledFurniture("models/polyhaven_mid_century_lounge_chair.glb", "Lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
+    // Unified iconic hero catalogue (2026-11-29): real iconic products, normalized to +Z front,
+    // y = 0 floor and real-world metres, shared across Android demo, web-demo and sceneview.dev.
+    // Opens on Nike Air Jordan 1; Ferrari F40 heads Lighting and Porsche 911 Turbo heads Camera paths.
+    bundledProduct("air-jordan-1", "Nike Air Jordan 1", R.string.demo_model_desc_hd_air_jordan_1),
+    bundledProduct("porsche-911", "Porsche 911 Turbo (1975)", R.string.demo_model_desc_hd_porsche_911),
+    bundledProduct("ferrari-f40", "Ferrari F40", R.string.demo_model_desc_hd_ferrari_f40),
+    bundledProduct("dji-mavic-3-v2", "DJI Mavic 3 Cine", R.string.demo_model_desc_hd_dji_mavic_3_v2),
+    bundledProduct("canon-eos-rp-v2", "Canon EOS RP", R.string.demo_model_desc_hd_canon_eos_rp_v2),
+    bundledProduct("apple-watch-series-7", "Apple Watch Series 7", R.string.demo_model_desc_hd_apple_watch_series_7),
+    bundledProduct("chess-set", "Marble chess set", R.string.demo_model_desc_hd_chess_set),
+    bundledProduct("sony-mdr-7506", "Sony MDR-7506 headphones", R.string.demo_model_desc_hd_sony_mdr_7506),
+    bundledProduct("nintendo-switch-oled", "Nintendo Switch OLED", R.string.demo_model_desc_hd_nintendo_switch_oled),
+    bundledProduct("xbox-wireless-controller", "Xbox Wireless Controller", R.string.demo_model_desc_hd_xbox_wireless_controller),
+    bundledProduct("airpods-pro", "AirPods Pro", R.string.demo_model_desc_hd_airpods_pro),
+    bundledProduct("gopro-hero-8", "GoPro HERO8", R.string.demo_model_desc_hd_gopro_hero_8),
+    bundledProduct("kitchenaid-stand-mixer", "KitchenAid stand mixer", R.string.demo_model_desc_hd_kitchenaid_stand_mixer),
+    bundledProduct("smeg-toaster", "SMEG toaster", R.string.demo_model_desc_hd_smeg_toaster),
     bundledProduct("rivet-sloane-sofa", "Mid-century sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
     bundledProduct("rivet-aiden-armchair", "Club armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
     bundledProduct("rivet-arc-floor-lamp", "Arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
-    bundledFurniture("models/polyhaven_metal_stool_02.glb", "Industrial stool", R.string.demo_model_desc_polyhaven_metal_stool),
-    bundledFurniture("models/polyhaven_wall_clock.glb", "Wall clock", R.string.demo_model_desc_polyhaven_wall_clock),
 )
 
 /**
@@ -469,11 +470,6 @@ private val CATALOGUE_SHELVES = listOf(
             R.string.demo_model_desc_hd_tesla_model_3,
         ),
         hdOnly(
-            "mini-cooper-s", "MINI Cooper S",
-            R.string.demo_model_desc_hd_mini_cooper_s,
-            facesMinusZ = true,
-        ),
-        hdOnly(
             "fiat-500-classic", "Fiat 500 (classic)",
             R.string.demo_model_desc_hd_fiat_500_classic,
         ),
@@ -514,7 +510,6 @@ private val CATALOGUE_SHELVES = listOf(
         hdOnly(
             "iphone-13-pro-max", "iPhone 13 Pro Max",
             R.string.demo_model_desc_hd_iphone_13_pro_max,
-            facesMinusZ = true,
         ),
         hdOnly(
             "galaxy-s21-ultra", "Samsung Galaxy S21 Ultra",
@@ -529,26 +524,6 @@ private val CATALOGUE_SHELVES = listOf(
             "ipad-mini-6", "iPad mini 6",
             R.string.demo_model_desc_hd_ipad_mini_6,
             facesMinusZ = true,
-        ),
-        hdOnly(
-            "apple-watch-series-7", "Apple Watch Series 7",
-            R.string.demo_model_desc_hd_apple_watch_series_7,
-        ),
-        hdOnly(
-            "airpods-pro", "AirPods Pro",
-            R.string.demo_model_desc_hd_airpods_pro,
-        ),
-        hdOnly(
-            "nintendo-switch-oled", "Nintendo Switch OLED",
-            R.string.demo_model_desc_hd_nintendo_switch_oled,
-        ),
-        hdOnly(
-            "xbox-wireless-controller", "Xbox Wireless Controller",
-            R.string.demo_model_desc_hd_xbox_wireless_controller,
-        ),
-        hdOnly(
-            "sony-mdr-7506", "Sony MDR-7506 headphones",
-            R.string.demo_model_desc_hd_sony_mdr_7506,
         ),
         hdOnly(
             "skullcandy-crusher", "Skullcandy Crusher headphones",
@@ -567,20 +542,8 @@ private val CATALOGUE_SHELVES = listOf(
             R.string.demo_model_desc_hd_ue_boom_speaker,
         ),
         hdOnly(
-            "gopro-hero-8", "GoPro HERO8",
-            R.string.demo_model_desc_hd_gopro_hero_8,
-        ),
-        hdOnly(
-            "canon-eos-rp-v2", "Canon EOS RP camera",
-            R.string.demo_model_desc_hd_canon_eos_rp_v2,
-        ),
-        hdOnly(
             "instax-mini-8", "Instax Mini 8 camera",
             R.string.demo_model_desc_hd_instax_mini_8,
-        ),
-        hdOnly(
-            "dji-mavic-3-v2", "DJI Mavic 3 drone",
-            R.string.demo_model_desc_hd_dji_mavic_3_v2,
         ),
         hdOnly(
             "desktop-3d-printer", "Desktop 3D printer",
@@ -611,14 +574,6 @@ private val CATALOGUE_SHELVES = listOf(
         hdOnly(
             "jansport-backpack", "JanSport backpack",
             R.string.demo_model_desc_hd_jansport_backpack,
-        ),
-        hdOnly(
-            "rolex-watch-v2", "Rolex watch",
-            R.string.demo_model_desc_hd_rolex_watch_v2,
-        ),
-        hdOnly(
-            "moto-helmet-v2", "Motorcycle helmet",
-            R.string.demo_model_desc_hd_moto_helmet_v2,
         ),
         hdOnly(
             "tennis-racket", "Tennis racket",

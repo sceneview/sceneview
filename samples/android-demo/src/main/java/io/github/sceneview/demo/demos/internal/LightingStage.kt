@@ -39,25 +39,18 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: a green velvet armchair on a carved dark-wood frame (Poly Haven "Green Chair 01",
-     * CC0) — a soft, sheen-catching fabric next to a hard varnished wood, two materials that
-     * answer a light change two different ways, the piece a furniture retailer relights for every
-     * room. It replaced the mid-century lounge chair, which already carries Camera paths: the same
-     * chair heading three demos read as "always the same model" (2026-11-29 review). Before it:
-     * the Wishbone chair (a dining chair with no dining room), and the motorcycle helmet. A
-     * black-leather armchair was tried and dropped: its leather read as one black mass under the
-     * darker rigs.
-     *
-     * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
-     * stands on the slab whichever of its sides is the longest.
+     * The hero: the Ferrari F40 Rosso Corsa (Black Snow, CC-BY 4.0) — glossy automotive lacquer,
+     * dark glass canopy, brushed alloy rims and rubber tyres, a subject whose highlights, fresnel
+     * reflections and soft contact shadow respond immediately to every IBL, studio key and sun
+     * elevation change. Normalized to +Z front and base y = 0.
      */
-    const val HERO_MODEL: String = "models/polyhaven_green_chair_01.glb"
+    const val HERO_MODEL: String = "models/ferrari_f40.glb"
 
     /**
-     * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair
-     * turns round (180°) less 30°, to the three-quarter front view a catalogue shot uses.
+     * The hero's resting yaw. The normalized GLB faces +Z (toward the camera); a gentle −28° turn
+     * presents its classic three-quarter front nose and flank to the opening shot.
      */
-    const val HERO_YAW_DEGREES: Float = 150f
+    const val HERO_YAW_DEGREES: Float = -28f
 
     /** Hero size, world units on the chair's longest axis (its height). */
     const val HERO_UNITS: Float = 0.5f

@@ -766,8 +766,8 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
     else -> false
 }
 
-private const val FOX_ASSET = "models/khronos_fox.glb"
-private const val FOX_SIZE_METERS = 0.3f
+private const val FOX_ASSET = "models/nintendo_switch_oled.glb"
+private const val FOX_SIZE_METERS = 0.248f
 private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L

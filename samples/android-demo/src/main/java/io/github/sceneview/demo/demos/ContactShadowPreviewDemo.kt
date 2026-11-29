@@ -683,32 +683,27 @@ private const val MULTIPLIER_SIGN = '×'
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
 /**
- * The comparison subject: an industrial metal stool with a wooden seat (Poly Haven, CC0), base at
- * its origin — a real piece of furniture, the thing a furniture shop grounds on a floor. It
- * replaced the antique ceramic vase, a vase set down for no reason (2026-11-29 asset bar).
+ * The comparison subject: Nike Air Jordan 1 pair (makoto, CC-BY 4.0), normalized to +Z front,
+ * base at y = 0, real size 30 cm — an iconic product whose grounded vs hovering contact shadow
+ * reads at a glance.
  */
-internal const val CONTACT_STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
+internal const val CONTACT_STOOL_ASSET = "models/air_jordan_1.glb"
 
 /**
  * The wall subject: a modern station-style wall clock (Poly Haven, CC0), back at z = 0, facing +Z.
- * It replaced the gilt-framed oil painting: a contemporary living-room wall, not a museum one.
  */
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
 /**
- * The stool at its real size (Poly Haven's measurements of the scan): 47.3 cm on its longest
- * side, which is its `scaleToUnits`, and 45.8 cm tall — a low workshop stool. It used to be
- * drawn at 38 cm, 80 % of its size, next to a 60 cm clock: the room had no scale a viewer could
- * trust (2026-11-29 review). The hop and hover of [DemoMath] are tuned for this height: the
- * floating stool's base clears the landed stool's seat.
+ * Real size of the Air Jordan 1 pair: 30.0 cm on its longest axis (`scaleToUnits`), 14.5 cm tall.
  */
-internal const val STOOL_SIZE_METERS = 0.473f
+internal const val STOOL_SIZE_METERS = 0.300f
 
-/** The stool's real height, metres: its seat top when it stands on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.458f
+/** Real height of the sneaker pair, metres: collar top when standing on the floor. */
+internal const val STOOL_HEIGHT_METERS = 0.145f
 
-/** The stool's real footprint across, metres (its widest side seen from above). */
-internal const val STOOL_FOOTPRINT_METERS = 0.473f
+/** Real footprint across, metres (longest horizontal dimension). */
+internal const val STOOL_FOOTPRINT_METERS = 0.300f
 
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the

@@ -119,4 +119,7 @@
     <string name="demo_model_desc_hd_canon_at1">14 cm, real size · HD</string>
     <string name="demo_model_desc_hd_citroen_h_van">4.30 m, real size · HD</string>
     <string name="demo_model_desc_hd_mech_drone">60 cm, real size · HD</string>
+    <string name="demo_model_desc_hd_ferrari_f40">4.53 m, real size · HD</string>
+    <string name="demo_model_desc_hd_porsche_911">4.29 m, real size · HD</string>
+    <string name="demo_model_desc_hd_chess_set">55 cm, real size · HD</string>
 </resources>

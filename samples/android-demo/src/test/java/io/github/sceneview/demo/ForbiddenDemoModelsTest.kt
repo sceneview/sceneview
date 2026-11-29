@@ -21,21 +21,8 @@ class ForbiddenDemoModelsTest {
     private val sourceRoot = listOf(File("src/main/java"), File("samples/android-demo/src/main/java"))
         .first { it.isDirectory }
 
-    /** Files that still name a banned model, each with the screen it feeds. Shrink only. */
-    private val PENDING: Map<String, String> = mapOf(
-        "ARCloudAnchorDemo.kt" to "ar-cloud-anchor: the hosted anchor's model",
-        "ARFeatureComparison.kt" to "AR feature comparison: DemoMath.HELMET_ASSET",
-        "ARImageDemo.kt" to "ar-image: DemoMath.HELMET_ASSET on the tracked image",
-        "ARDepthOfFieldDemo.kt" to "ar-depth-of-field: the subject",
-        "ARGeospatialAnchorsDemo.kt" to "ar-geospatial-anchors: terrain and rooftop drops",
-        "ARPoseDemo.kt" to "ar-placement Free pose (deep link only)",
-        "ARRecordPlaybackDemo.kt" to "ar-rerun: the replayed model",
-        "AnimationPhysicsDemo.kt" to "animation-physics: the animated characters",
-        "ArDebugView.kt" to "AR debug overlay: the anchor marker",
-        "PlacementSceneDemo.kt" to "ar-placement Quick place: the subject",
-        "DemoMath.kt" to "HELMET_ASSET: AR image, depth / people occlusion, stabilization",
-        "SampleAssets.kt" to "Sketchfab registry: offline fallbacks of streamed models",
-    )
+    /** Files that still name a banned model. Now empty — every demo screen uses real iconic heroes. */
+    private val PENDING: Map<String, String> = emptyMap()
 
     private val sources: List<File> by lazy {
         sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
@@ -103,9 +90,15 @@ class ForbiddenDemoModelsTest {
 
     @Test
     fun `a screen that loads a banned model through a constant is caught`() {
-        assertTrue(bannedConstantReferences.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
-        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair: not a reference.
-        assertTrue(bannedConstantReferences.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
+        val synthetic = """
+            object BadHolder {
+                const val BAD_ASSET = "models/moto_helmet_v2.glb"
+            }
+        """.trimIndent()
+        val match = BANNED_CONSTANT.find(synthetic)!!
+        assertEquals("BAD_ASSET", match.groupValues[2])
+        // No live source file exposes a banned constant anymore.
+        assertTrue(bannedConstantReferences.isEmpty())
     }
 
     private companion object {

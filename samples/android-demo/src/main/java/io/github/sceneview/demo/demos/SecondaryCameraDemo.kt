@@ -87,11 +87,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The subject: the Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0), a real catalogue
- * piece, the object a furniture retailer shows from two angles at once. It replaced the
- * motorcycle helmet (2026-11-29 asset bar).
+ * The subject: the DJI Mavic 3 Cine drone (aurumjuda747, CC-BY 4.0) — a compact, high-detail
+ * hardware subject inspected simultaneously from main and Picture-in-Picture cameras.
  */
-private const val HELMET_ASSET = "models/rivet_aiden_armchair.glb"
+private const val HELMET_ASSET = "models/dji_mavic_3_v2.glb"
 
 /**
  * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a

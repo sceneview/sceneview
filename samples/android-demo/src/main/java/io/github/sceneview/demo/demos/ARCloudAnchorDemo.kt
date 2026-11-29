@@ -266,7 +266,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     LaunchedEffect(modelRetry) {
         val ticket = placementState.selectModel()
         modelFailed = false
-        val loaded = try { modelLoader.loadModelInstance("models/khronos_lantern.glb") }
+        val loaded = try { modelLoader.loadModelInstance("models/sony_mdr_7506.glb") }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (placementState.acceptsAsset(ticket)) {
@@ -641,7 +641,7 @@ internal fun LanternPreviewSheet(
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, "models/khronos_lantern.glb")
+    val preview = rememberModelInstance(modelLoader, "models/sony_mdr_7506.glb")
     PlacementPreviewSheet(
         title = stringResource(R.string.ar_place_preview_size),
         subjectExtent = remember(preview) { preview?.extentScaledTo(ANCHOR_MODEL_SIZE_METRES) },

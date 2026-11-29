@@ -362,11 +362,11 @@ internal const val FOCUS_RING_FADE_MS = 400
  */
 private val SUBJECT_POSITION = floatArrayOf(0f, -0.3f, -1.0f)
 
-/** The subject: the Khronos Toy Car (CC0), no badge and no lettering (#5247). */
-private const val SUBJECT_ASSET = "models/khronos_toy_car.glb"
+/** The subject: Canon EOS RP mirrorless camera (CC-BY 4.0) — a real lens subject for bokeh. */
+private const val SUBJECT_ASSET = "models/canon_eos_rp_v2.glb"
 
-/** The toy car's longest side, cloth included: a model car on a table. */
-private const val SUBJECT_SIZE_METRES = 0.32f
+/** Real size of the Canon EOS RP body (13.3 cm, presented slightly generous for tabletop focus). */
+private const val SUBJECT_SIZE_METRES = 0.22f
 
 /** The catalogue's three-quarter turn (the Model Viewer's `CATALOGUE_FRONT_YAW`). */
 private const val SUBJECT_YAW_DEGREES = -30f

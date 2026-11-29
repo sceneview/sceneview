@@ -181,17 +181,9 @@ private data class AnimationModel(
 /**
  * Carousel of 6 animated models for [AnimationSection].
  *
- * Slot 0 is the bundled Khronos Fox (Survey, Walk, Run); slot 1 the bundled Quaternius
- * Ranger `quaternius_ranger.glb` (CC0, 5 clips: 0=Idle, 1=Walk, 2=Run, 3=Sprint, 4=Dance).
- * The next 4 slots stream the 4 entries from
- * the `animation` category of [SampleAssets] — each carries at least one
- * baked animation so the play/pause/speed/loop controls have something to
- * drive.
- *
- * Streamed slots fall back to their registered bundled GLB when offline so
- * the demo always renders five carousel options (the bundled fallback for
- * three of the four streamed slugs is `quaternius_ranger.glb` / `shiba.glb` /
- * `khronos_fox.glb` — those still ship in the APK).
+ * Slot 0 is the bundled rigged T-Rex (`AnimatedTrex.glb`, CC-BY 4.0); slot 1 is the bundled
+ * NASA Mars Perseverance Rover (`perseverance_rover.glb`, 23 mechanism clips). The next 4 slots
+ * stream entries from the `animation` category of [SampleAssets] with bundled hero fallbacks.
  */
 private val ANIMATION_MODELS: List<AnimationModel> = run {
     val walkingRobot = SampleAssets.byUid["574e006a4e50408d9565e82fafe8ef19"]
@@ -199,23 +191,17 @@ private val ANIMATION_MODELS: List<AnimationModel> = run {
     val idleCat = SampleAssets.byUid["7190ff66cb3d4e729a2ab95aeb9e797f"]
     val sleepingFox = SampleAssets.byUid["cc4ab41731cc4c94a6adf2983821d1a8"]
     listOf(
-        // The landing subject (#3820). The Khronos Fox is the reference skinned-animation asset:
-        // three named clips (Survey, Walk, Run) on one rig, bundled, so it plays offline and on a
-        // cold cache. Survey is an idle look-around — alive from the first frame without walking
-        // in place, which is what made the old soldier read as odd on a turntable.
         AnimationModel(
             nameRes = R.string.demo_animation_physics_subject_fox_bundled,
-            bundledAssetPath = "models/khronos_fox.glb",
-            scaleToUnits = 1.0f,
+            bundledAssetPath = "models/AnimatedTrex.glb",
+            scaleToUnits = 1.2f,
             defaultAnimationIndex = 0,
         ),
         AnimationModel(
             nameRes = R.string.demo_animation_physics_subject_ranger,
-            bundledAssetPath = "models/quaternius_ranger.glb",
-            scaleToUnits = 1.0f,
-            // 1 = "Walk" — the strongest first-impression clip on this rig, as it was on
-            // the three.js Soldier it replaced (#4586).
-            defaultAnimationIndex = 1,
+            bundledAssetPath = "models/perseverance_rover.glb",
+            scaleToUnits = 1.2f,
+            defaultAnimationIndex = 0,
         ),
         AnimationModel(
             nameRes = R.string.demo_animation_physics_subject_robot,

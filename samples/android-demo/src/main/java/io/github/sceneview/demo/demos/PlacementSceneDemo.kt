@@ -174,8 +174,8 @@ internal fun autoPlacementRecoveryCardShown(
     phase: PlacementPhase,
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** Quick place's subject: the Contact shadows demo's photo-scanned vase, base at its origin. */
-internal const val QUICK_PLACE_ASSET = "models/polyhaven_antique_ceramic_vase.glb"
+/** Quick place's subject: the Poly Haven marble chess set (CC0), normalized +Z, base y = 0. */
+internal const val QUICK_PLACE_ASSET = "models/chess_set.glb"
 
-/** The vase's real height, its longest side: the scan is 44 cm tall. */
-private const val QUICK_PLACE_SIZE_METRES = 0.44f
+/** Real width of the marble chess board: 55.3 cm. */
+private const val QUICK_PLACE_SIZE_METRES = 0.553f

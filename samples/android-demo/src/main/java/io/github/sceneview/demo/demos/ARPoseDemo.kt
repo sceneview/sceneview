@@ -86,7 +86,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
     // It is PBR-textured (metal + emissive) so it reads as a finished asset under
     // ARCore's ENVIRONMENTAL_HDR estimation. `rememberModelInstance` loads on the main
     // thread and returns null while the GLB decodes — handled below.
-    val lanternInstance = rememberModelInstance(modelLoader, "models/khronos_lantern.glb")
+    val lanternInstance = rememberModelInstance(modelLoader, "models/xbox_wireless_controller.glb")
 
     // Sliders hold the user-tweakable *offset* from the pose captured in front of
     // the camera on first tracked frame. Keeping the offset small and centred means
