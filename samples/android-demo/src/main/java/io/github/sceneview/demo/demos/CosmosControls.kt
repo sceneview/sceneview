@@ -14,7 +14,9 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosScene
@@ -23,11 +25,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 
 /**
- * Cosmos's control over the dock (#4601): one scene switch, Galaxy | Star | Spacetime | Burst |
- * Flow, in the opaque `mode-pill-*` palette of `DESIGN.md`, theme-independent: it floats over a
- * scene that runs from a black sky to a lit white-blue flow field, and must read on all of it.
- * Its checked segment is what is on screen — the voyage moves it as it travels. It lives apart
- * from the dock: next to Settings, a near miss opened the settings sheet.
+ * Cosmos's control over the dock (#4601): one smoked-glass scene switch, Galaxy | Star | Gravity |
+ * Burst | Flow. Its checked segment is what is on screen — the voyage moves it as it travels. It
+ * lives apart from the dock: next to Settings, a near miss opened the settings sheet.
  */
 @Composable
 internal fun CosmosBottomControls(
@@ -55,23 +55,19 @@ internal fun CosmosBottomControls(
 
 @Composable
 private fun ModePillSurface(content: @Composable () -> Unit) {
-    val pill = SceneViewTokens.ModePill
     Surface(
         shape = CircleShape,
-        color = pill.container,
-        contentColor = pill.onContainer,
-        border = BorderStroke(pill.outlineWidth, pill.outline),
+        color = Color(0xCC121419),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color(0x5CFFFFFF)),
         content = content,
     )
 }
 
 @Composable
-private fun modePillColors(): ToggleButtonColors {
-    val pill = SceneViewTokens.ModePill
-    return ToggleButtonDefaults.colors(
-        containerColor = pill.container,
-        contentColor = pill.onContainer,
-        checkedContainerColor = pill.selectedContainer,
-        checkedContentColor = pill.onSelected,
-    )
-}
+private fun modePillColors(): ToggleButtonColors = ToggleButtonDefaults.colors(
+    containerColor = Color.Transparent,
+    contentColor = Color(0xC7FFFFFF),
+    checkedContainerColor = Color(0xFF6EA8FF),
+    checkedContentColor = Color(0xFF061A3A),
+)

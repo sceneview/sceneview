@@ -34,8 +34,12 @@ object TrayStage {
     const val LACQUER_ROUGHNESS: Float = 0.12f
 
     /** `stage-tray-steel` — the chrome ball: near-neutral, so it mirrors the studio. */
-    val STEEL_COLOR: Color = Color(0xFFD7DCE3)
-    const val STEEL_ROUGHNESS: Float = 0.06f
+    val STEEL_COLOR: Color = Color(0xFFDCE1E8)
+    const val STEEL_ROUGHNESS: Float = 0.05f
+
+    /** Brushed architectural brass: warm gold sheen that catches the studio softboxes. */
+    val BRASS_COLOR: Color = Color(0xFFE5B965)
+    const val BRASS_ROUGHNESS: Float = 0.16f
 
     /** Polished yellow gold (sRGB), as close to the metal's measured base colour as sRGB allows. */
     val GOLD_COLOR: Color = Color(0xFFF2C25A)
@@ -46,23 +50,37 @@ object TrayStage {
     /** `stage-tray-glass` — the glass marble: a pale aqua tint on the light passing through. */
     val GLASS_COLOR: Color = Color(0xFFBFE6EA)
     const val GLASS_ROUGHNESS: Float = 0.02f
-    const val GLASS_IOR: Float = 1.5f
+    const val GLASS_IOR: Float = 1.52f
 
     /**
-     * `stage-tray-rubber-*` — the rubber balls, one colour after the other, so a tray full of them
-     * is a handful of sweets rather than one flat mass. All five hold on the maple field and on the
-     * dark walnut.
+     * Modernised 2026 studio rubber palette (no generic purple): industrial vermilion, cobalt,
+     * warm amber, emerald and ceramic ivory. All five read sharply on every board wood finish.
      */
     val RUBBER_COLORS: List<Color> = listOf(
-        Color(0xFFF2654B), // coral
-        Color(0xFF2E86F0), // azure
-        Color(0xFFF5B029), // amber
-        Color(0xFF2FBF8F), // mint
-        Color(0xFF9B5DE5), // orchid
+        Color(0xFFEA580C), // vermilion
+        Color(0xFF2563EB), // cobalt
+        Color(0xFFF59E0B), // amber
+        Color(0xFF10B981), // emerald
+        Color(0xFFF3EFE6), // ceramic ivory
     )
-    const val RUBBER_ROUGHNESS: Float = 0.42f
-    const val RUBBER_COAT: Float = 0.6f
-    const val RUBBER_COAT_ROUGHNESS: Float = 0.18f
+    const val RUBBER_ROUGHNESS: Float = 0.36f
+    const val RUBBER_COAT: Float = 0.72f
+    const val RUBBER_COAT_ROUGHNESS: Float = 0.14f
+
+    /** Three studio board wood combinations driven through `tray_wood.filamat`. */
+    enum class BoardFinish(
+        val fieldEarly: Color,
+        val fieldLate: Color,
+        val frameEarly: Color,
+        val frameLate: Color,
+    ) {
+        MapleWalnut(MAPLE_EARLY, MAPLE_LATE, WALNUT_EARLY, WALNUT_LATE),
+        SmokedOak(Color(0xFF6B5A4E), Color(0xFF42362E), Color(0xFF262A32), Color(0xFF13161C)),
+        HinokiEbony(Color(0xFFF0DFC2), Color(0xFFD6B98D), Color(0xFF1F1D1B), Color(0xFF0E0D0C)),
+        ;
+
+        val next: BoardFinish get() = entries[(ordinal + 1) % entries.size]
+    }
 
     /** Thickness of the playing field; its top face is the simulation floor. */
     const val FIELD_THICKNESS: Float = 0.02f
