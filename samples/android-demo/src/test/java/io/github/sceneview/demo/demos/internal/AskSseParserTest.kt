@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AskSseParserTest {
+    @Test fun `quota SSE preserves the countdown and stops further text`() {
+        val parser = AskSseParser()
+        assertEquals(listOf(AnswerChunk.Failed("quota_reached", 90)), parser.feed(
+            "data: {\"error\":\"quota_reached\",\"retryAfterSeconds\":90}\n\ndata: {\"t\":\"ignored\"}\n\n",
+        ))
+        assertTrue(parser.terminal)
+    }
+
     @Test fun `every socket split yields the same events including split CRLF`() {
         val wire = ": keep-alive\r\n\r\nevent: answer\r\ndata: {\r\ndata: \"t\":\"Hello \\\"room\\\"!\"}\r\n\r\n" +
             "data: {\"done\":true,\"doodle\":\"arrow\",\"emphasis\":\"room\"}\n\n"

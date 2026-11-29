@@ -16,6 +16,7 @@ internal suspend fun playAskStream(
     onFrame: (Handwriting, Float) -> Unit,
     nextFrameNanos: suspend () -> Long = { withFrameNanos { it } },
     liveContext: AskLiveContext? = null,
+    onFailure: (AnswerChunk.Failed) -> Unit = {},
 ): String? = coroutineScope {
     val ink = AskStreamingInk()
     var elapsed = 0f
@@ -24,6 +25,7 @@ internal suspend fun playAskStream(
     val receiver = launch {
         val stream = liveContext?.let { provider.stream(question, it) } ?: provider.stream(question, context)
         stream.collect { chunk ->
+            if (chunk is AnswerChunk.Failed) onFailure(chunk)
             handwriting = ink.accept(chunk, elapsed)
             onFrame(handwriting, elapsed)
         }

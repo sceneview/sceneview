@@ -20,7 +20,7 @@ internal sealed interface AnswerChunk {
         override fun toString(): String = "Done(doodle=$doodle, emphasisLength=${emphasis.length})"
     }
 
-    data class Failed(val reason: String) : AnswerChunk {
+    data class Failed(val reason: String, val retryAfterSeconds: Long? = null) : AnswerChunk {
         override fun toString(): String = "Failed"
     }
 }
@@ -128,7 +128,8 @@ internal class FallbackStreamingAnswerProvider(
                         }
                         is AnswerChunk.Failed -> {
                             emit(chunk)
-                            useFallback = !hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis
+                            useFallback = !isAskQuotaFailure(chunk.reason) &&
+                                (!hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis)
                             break
                         }
                     }

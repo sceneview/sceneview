@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ask_studio_live">ASK IN AR · LIVE</string>
+    <string name="ask_studio_demo">ASK IN AR · OFFLINE DEMO</string>
+    <string name="ask_studio_clear">Clear</string>
+    <string name="ask_studio_ready">Your room, explained.</string>
+    <string name="ask_studio_answering">An answer is taking shape.</string>
+    <string name="ask_studio_answer">Here’s what I found.</string>
+    <string name="ask_studio_paused">Live questions paused</string>
+    <string name="ask_studio_quota_once">The service has reached its limit. You can ask again when this timer ends, or try an offline example now.</string>
+    <string name="ask_studio_countdown">Try again in %1$s</string>
+    <string name="ask_studio_understood">Got it</string>
+    <string name="ask_studio_intro">Point at something in your room. Ask out loud or type a question below.</string>
+    <string name="ask_studio_demo_intro">Try “How far is that wall?” This offline demo answers a few room questions and draws them in your space.</string>
+    <string name="ask_studio_speak_hint">Speak naturally. Your words will appear here.</string>
+    <string name="ask_studio_speak">Tap to speak</string>
+    <string name="ask_studio_finish">Finish question</string>
+    <string name="ask_studio_try">Try example</string>
+</resources>

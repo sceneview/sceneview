@@ -1,5 +1,16 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.text.font.FontFamily
+import io.github.sceneview.demo.demos.internal.AskQuota
+import io.github.sceneview.demo.demos.internal.askCountdown
+import io.github.sceneview.demo.demos.internal.isAskQuotaFailure
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -386,6 +397,23 @@ private fun AskInArScene(
     val context = LocalContext.current
     val activity = LocalActivity.current
     val state = remember { AskState() }
+    val quotaStore = remember(context) { context.getSharedPreferences("ask_ar_cooldown", Context.MODE_PRIVATE) }
+    var quota by remember { mutableStateOf(AskQuota(quotaStore.getLong("until", 0), quotaStore.getLong("announced", 0))) }
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var quotaNotice by remember { mutableStateOf(false) }
+    LaunchedEffect(quota.untilMillis) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            if (!quota.blocked(nowMillis)) { quotaNotice = false; break }
+            if (quota.shouldAnnounce(nowMillis)) {
+                quotaNotice = true
+                quota = quota.announced()
+                quotaStore.edit().putLong("announced", quota.announcedUntilMillis).apply()
+            }
+            delay(1_000L)
+        }
+    }
+    val quotaBlocked = liveEnabled && quota.blocked(nowMillis)
     val scope = rememberCoroutineScope()
     val displayView = LocalView.current
     val cameraManager = remember(context) { context.getSystemService(CameraManager::class.java) }
@@ -446,7 +474,8 @@ private fun AskInArScene(
     }
 
     /** Answers [question]: a beat of thought, then the anchor, then the pen. */
-    suspend fun answer(question: String) {
+    suspend fun answer(question: String, allowLive: Boolean = true) {
+        if (liveEnabled && allowLive && quota.blocked(System.currentTimeMillis())) return
         state.question = question
         state.reply = ""
         state.phase = AskPhase.Thinking
@@ -489,7 +518,7 @@ private fun AskInArScene(
             state.phase = AskPhase.Done
             return
         }
-        if (liveEnabled) {
+        if (liveEnabled && allowLive) {
             val liveStarted = SystemClock.elapsedRealtime()
             val snapshot = if (!stage) {
                 val request = CompletableDeferred<Triple<AskLiveContext, AskYuvFrame?, Int>>()
@@ -547,23 +576,37 @@ private fun AskInArScene(
                 snapshotFlow { state.anchor }.first { it != null }
             }
             state.elapsed = 0f
-            state.phase = AskPhase.Writing
+            state.phase = AskPhase.Thinking
             var firstTextLogged = false
+            var quotaFailure = false
             val failed = playAskStream(
                 provider = provider,
                 question = question,
                 context = answerContext,
                 liveContext = liveContext,
+                onFailure = { failure ->
+                    if (isAskQuotaFailure(failure.reason)) {
+                        quotaFailure = true
+                        quota = quota.reached(System.currentTimeMillis(), failure.retryAfterSeconds)
+                        quotaStore.edit().putLong("until", quota.untilMillis).apply()
+                    }
+                },
                 onFrame = { ink, elapsed ->
                     state.handwriting = ink
                     state.reply = ink.lines.joinToString(" ") { it.joinToString(" ") }
                     state.elapsed = elapsed
+                    if (ink.lines.any { it.isNotEmpty() }) state.phase = AskPhase.Writing
                     if (!firstTextLogged && ink.lines.any { it.isNotEmpty() }) {
                         firstTextLogged = true
                         Log.i(LOG_TAG, "live: first text after ${SystemClock.elapsedRealtime() - liveStarted} ms")
                     }
                 },
             ) != null
+            if (quotaFailure) {
+                state.clearAnswer()
+                state.phase = AskPhase.Idle
+                return
+            }
             if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
             // The failure reason can come from the server and may contain conversation text.
             Log.i(
@@ -607,7 +650,7 @@ private fun AskInArScene(
     }
 
     /** Plays a question as if it had been spoken: the caption fills in word by word. */
-    suspend fun simulate(question: String) = coroutineScope {
+    suspend fun simulate(question: String, allowLive: Boolean = true) = coroutineScope {
         state.clearAnswer()
         state.transcript = ""
         state.phase = AskPhase.Listening
@@ -627,7 +670,7 @@ private fun AskInArScene(
         }
         delay(LISTEN_TAIL_MILLIS)
         levels.cancel()
-        answer(question)
+        answer(question, allowLive)
     }
 
     fun launchFlow(block: suspend () -> Unit) {
@@ -666,7 +709,8 @@ private fun AskInArScene(
     }
 
     fun ask(question: String) {
-        val text = question.trim()
+        if (quota.blocked(System.currentTimeMillis()) && liveEnabled) return
+        val text = question.trim().take(200)
         if (text.isEmpty()) return
         speech.cancel()
         flow?.cancel()
@@ -676,8 +720,38 @@ private fun AskInArScene(
         launchFlow { answer(text) }
     }
     DisposableEffect(speech) { onDispose { speech.destroy() } }
+    val hostLifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(speech, hostLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val interrupted = state.phase in setOf(AskPhase.Listening, AskPhase.Thinking, AskPhase.Writing)
+                if (interrupted) state.phase = AskPhase.Idle
+                speech.cancel()
+                flow?.cancel()
+                captureRequest?.cancel()
+                captureRequest = null
+                if (interrupted) state.clearAnswer()
+            }
+        }
+        hostLifecycle.addObserver(observer)
+        onDispose { hostLifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(state.phase) {
+        if (state.phase == AskPhase.Listening) {
+            delay(12_000L)
+            speech.stop()
+            delay(3_000L)
+            if (state.phase == AskPhase.Listening) {
+                state.phase = AskPhase.Idle
+                speech.cancel()
+                state.typing = true
+                state.notice = R.string.demo_ask_ar_not_heard
+            }
+        }
+    }
 
     fun listen() {
+        if (quota.blocked(System.currentTimeMillis()) && liveEnabled) return
         if (!speech.available) {
             state.typing = true
             state.notice = R.string.demo_ask_ar_no_speech
@@ -701,6 +775,7 @@ private fun AskInArScene(
     }
 
     fun onMic() {
+        if (quota.blocked(System.currentTimeMillis()) && liveEnabled) return
         when (state.phase) {
             AskPhase.Listening -> speech.stop()
             AskPhase.Thinking, AskPhase.Writing -> Unit
@@ -717,7 +792,7 @@ private fun AskInArScene(
         speech.cancel()
         val question = ScriptedAnswerProvider.EXAMPLES[exampleIndex % ScriptedAnswerProvider.EXAMPLES.size]
         exampleIndex++
-        launchFlow { simulate(question) }
+        launchFlow { simulate(question, allowLive = false) }
     }
 
     fun clear() {
@@ -798,7 +873,7 @@ private fun AskInArScene(
         title = stringResource(R.string.demo_ask_ar_title),
         onBack = onBack,
         actionsMenu = true,
-        chromeToggleOnTap = true,
+        chromeToggleOnTap = false,
         chromeHidden = hideChrome,
         recorder = recorder,
         bottomOverlay = {
@@ -822,13 +897,15 @@ private fun AskInArScene(
                 },
                 replyDone = state.phase == AskPhase.Done,
                 level = state.level,
-                showHint = isTracking,
                 hasAnswer = state.handwriting != null || state.pinned.isNotEmpty() || state.transcript.isNotEmpty(),
                 filming = hideChrome,
                 onMic = ::onMic,
                 onClear = ::clear,
                 onExample = ::askExample,
-                typing = state.typing,
+                liveEnabled = liveEnabled,
+                quotaSeconds = if (quotaBlocked) quota.remainingSeconds(nowMillis) else 0,
+                showQuotaNotice = quotaNotice,
+                onDismissQuota = { quotaNotice = false },
                 onTyped = ::ask,
             )
         },
@@ -1298,63 +1375,128 @@ private fun AskControls(
     reply: String,
     replyDone: Boolean,
     level: Float,
-    showHint: Boolean,
     hasAnswer: Boolean,
     filming: Boolean,
     onMic: () -> Unit,
     onClear: () -> Unit,
     onExample: () -> Unit,
-    typing: Boolean = false,
     onTyped: (String) -> Unit = {},
+    liveEnabled: Boolean = false,
+    quotaSeconds: Long = 0,
+    showQuotaNotice: Boolean = false,
+    onDismissQuota: () -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    if (filming) {
+        AskConversation(phase, transcript, question, reply, replyDone, null)
+        if (phase == AskPhase.Listening) MicShutter(phase, level, onMic)
+        return
+    }
+    val busy = phase == AskPhase.Thinking || phase == AskPhase.Writing
+    val blocked = quotaSeconds > 0
+    Surface(
+        shape = RoundedCornerShape(28.dp), color = Color(0xF510192C), contentColor = Color.White,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).imePadding(),
+        border = BorderStroke(1.dp, Color(0xFF344363)),
     ) {
-        val canType = typing && !filming && (phase == AskPhase.Idle || phase == AskPhase.Done)
-        AskConversation(
-            phase = phase,
-            heard = transcript,
-            question = question,
-            reply = reply,
-            replyDone = replyDone,
-            hint = if (showHint && !filming && !canType) stringResource(R.string.demo_ask_ar_idle_hint) else null,
-        )
-        if (canType) {
-            Spacer(Modifier.height(Space.sm))
-            TypedQuestionField(onAsk = onTyped)
-        }
-        Spacer(Modifier.height(Space.md))
-        if (filming) {
-            // The mic's place is kept, so the caption does not move when it leaves.
-            Box(Modifier.size(ShutterSize), contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = phase == AskPhase.Listening,
-                    enter = fadeIn(SceneViewTokens.Motion.fade()),
-                    exit = fadeOut(SceneViewTokens.Motion.fade()),
-                ) {
-                    MicShutter(phase = phase, level = level, onClick = onMic)
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(8.dp).background(Color(0xFF648AFF), CircleShape))
+                Text(stringResource(if (liveEnabled) R.string.ask_studio_live else R.string.ask_studio_demo),
+                    Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Color(0xFFB7C8F5),
+                    fontWeight = FontWeight.Bold)
+                if (hasAnswer || busy) Surface(onClick = onClear, color = Color.Transparent, contentColor = Color.White) {
+                    Text(stringResource(R.string.ask_studio_clear), Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            return@Column
+            AnimatedContent(targetState = when {
+                blocked -> R.string.ask_studio_paused
+                phase == AskPhase.Listening -> R.string.demo_ask_ar_listening
+                phase == AskPhase.Thinking -> R.string.demo_ask_ar_thinking
+                phase == AskPhase.Writing -> R.string.ask_studio_answering
+                phase == AskPhase.Done -> R.string.ask_studio_answer
+                else -> R.string.ask_studio_ready
+            }, label = "ask-state") { status ->
+                Text(stringResource(status), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (blocked) {
+                if (showQuotaNotice) {
+                    Text(stringResource(R.string.ask_studio_quota_once), style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFCCD7F0))
+                    Surface(onClick = onDismissQuota, color = Color(0xFF283957), shape = RoundedCornerShape(12.dp)) {
+                        Text(stringResource(R.string.ask_studio_understood), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), color = Color.White)
+                    }
+                }
+                Text(stringResource(R.string.ask_studio_countdown, askCountdown(quotaSeconds)),
+                    fontFamily = FontFamily.Monospace, color = Color(0xFFB7C8F5), style = MaterialTheme.typography.titleMedium)
+            } else if (phase == AskPhase.Listening) {
+                AskWaveform(level)
+                Text(transcript.ifBlank { stringResource(R.string.ask_studio_speak_hint) },
+                    style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE7EEFF),
+                    modifier = Modifier.heightIn(max = 100.dp).verticalScroll(rememberScrollState()))
+            } else if (question.isNotBlank() || reply.isNotBlank()) {
+                Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (question.isNotBlank()) Text(question, color = Color(0xFF9BB7FF), style = MaterialTheme.typography.labelLarge)
+                    if (reply.isNotBlank()) Text(reply, style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                }
+            } else {
+                Text(stringResource(if (liveEnabled) R.string.ask_studio_intro else R.string.ask_studio_demo_intro),
+                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFCCD7F0))
+            }
+            if (!busy && !blocked && phase != AskPhase.Listening) TypedQuestionField(onAsk = onTyped)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    onClick = onMic, enabled = !busy && !blocked,
+                    shape = RoundedCornerShape(18.dp), color = if (blocked) Color(0xFF293752) else Color(0xFF245CFF),
+                    contentColor = Color.White, modifier = Modifier.weight(1f),
+                ) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Icon(if (phase == AskPhase.Listening) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                            contentDescription = null, modifier = Modifier.size(22.dp))
+                        Text(stringResource(when {
+                            blocked -> R.string.ask_studio_paused
+                            busy -> R.string.demo_ask_ar_thinking
+                            phase == AskPhase.Listening -> R.string.ask_studio_finish
+                            else -> R.string.ask_studio_speak
+                        }), fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(onClick = onExample, enabled = !busy && phase != AskPhase.Listening,
+                    shape = RoundedCornerShape(18.dp), color = Color(0xFF293752), contentColor = Color.White) {
+                    Text(stringResource(R.string.ask_studio_try), Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.xl),
-        ) {
-            GlassIconButton(
-                icon = Icons.Rounded.DeleteSweep,
-                contentDescription = stringResource(R.string.demo_ask_ar_clear),
-                onClick = onClear,
-                enabled = hasAnswer || phase == AskPhase.Thinking,
-            )
-            MicShutter(phase = phase, level = level, onClick = onMic)
-            GlassIconButton(
-                icon = Icons.Rounded.AutoAwesome,
-                contentDescription = stringResource(R.string.demo_ask_ar_example),
-                onClick = onExample,
-                enabled = phase != AskPhase.Thinking && phase != AskPhase.Writing,
-            )
+    }
+}
+
+/** A live thumbnail of the same voice component, without starting a camera or microphone. */
+@Composable
+internal fun AskStudioThumbnail() {
+    Column(Modifier.fillMaxSize().background(Color(0xFF10192C)).padding(horizontal = 34.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.ask_studio_ready), color = Color.White,
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        AskWaveform(0.55f)
+    }
+}
+
+@Composable
+private fun AskWaveform(level: Float) {
+    val motion = LocalMotionEnabled.current
+    val phase by rememberInfiniteTransition(label = "voice-wave").animateFloat(
+        initialValue = 0f, targetValue = 6.283f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "voice-wave-phase")
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+        val count = 36
+        val spacing = size.width / count
+        repeat(count) { index ->
+            val wave = if (motion) kotlin.math.abs(sin(index * 0.65f + phase)) else 0.5f
+            val height = 4.dp.toPx() + size.height * (0.2f + level * 0.7f) * wave
+            drawLine(Color(0xFF7A9BFF), Offset(spacing * (index + 0.5f), (size.height-height)/2),
+                Offset(spacing * (index + 0.5f), (size.height+height)/2), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
@@ -1377,8 +1519,6 @@ private fun TypedQuestionField(onAsk: (String) -> Unit) {
     }
     Row(
         modifier = Modifier
-            .padding(horizontal = Space.lg)
-            .widthIn(max = CaptionMaxWidth)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -1401,7 +1541,7 @@ private fun TypedQuestionField(onAsk: (String) -> Unit) {
                 }
                 BasicTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    onValueChange = { text = it.take(200) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = onGlass),
                     cursorBrush = SolidColor(onGlass),
@@ -2063,17 +2203,20 @@ internal object AskArAutomation {
  * one [AskSpeechOutcome] per round.
  */
 private class SpeechListener(
-    context: Context,
+    private val context: Context,
     private val onPartial: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
     private val onOutcome: (AskSpeechOutcome) -> Unit,
 ) : RecognitionListener {
-    private val recognizer: SpeechRecognizer? =
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
-        } else {
-            null
-        }
+    private var nativeDevice = android.os.Build.VERSION.SDK_INT >= 31 &&
+        SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    private var recognizer: SpeechRecognizer? = runCatching {
+        if (nativeDevice) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } else null
+    }.getOrNull()
 
     /** The round in progress prefers the on-device model. */
     private var offline = true
@@ -2093,6 +2236,12 @@ private class SpeechListener(
     }
 
     private fun listen(offline: Boolean) {
+        if (!offline && nativeDevice) {
+            recognizer?.destroy()
+            nativeDevice = false
+            recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+            recognizer?.setRecognitionListener(this)
+        }
         this.offline = offline
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -2100,7 +2249,7 @@ private class SpeechListener(
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline)
         }
-        val started = runCatching { recognizer?.startListening(intent) }.isSuccess
+        val started = recognizer != null && runCatching { recognizer?.startListening(intent) }.isSuccess
         if (!started) onOutcome(AskSpeechOutcome.VoiceUnavailable)
     }
 
@@ -2150,11 +2299,10 @@ private class SpeechListener(
     }
 }
 
-// The ink: DESIGN.md's tertiary pair. `tertiary` (dark) for the core, bright enough for a dim
-// room; `tertiary-container` for the rim, deep enough for a white wall.
-private val INK_CORE = Color(0xFFFFB595)
-private val INK_RIM = Color(0xFFA33F00)
-private val MIC_DISC = INK_RIM
+// Ivory ink with a cobalt rim stays legible over bright walls and dark camera frames.
+private val INK_CORE = Color(0xFFDCE7FF)
+private val INK_RIM = Color(0xFF173DB7)
+private val MIC_DISC = Color(0xFF245CFF)
 
 private const val RADIAL_SEGMENTS = 8
 
