@@ -140,7 +140,7 @@ private fun ButterflyThumbnail() {
     if (LocalInspectionMode.current) { AppUpdateThumbnail(); return }
     Box(Modifier.fillMaxSize().background(Color(0xFF10192C))) {
         SceneView(
-            modifier = Modifier.fillMaxSize(), surfaceType = SurfaceType.Texture, isOpaque = false,
+            modifier = Modifier.fillMaxSize(), surfaceType = SurfaceType.TextureSurface, isOpaque = false,
             frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 24),
             cameraManipulator = null, autoFitContent = true,
         ) {
