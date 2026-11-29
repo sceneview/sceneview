@@ -21,10 +21,13 @@ test('the five primary pages share one navigation and accurate platform labels',
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
+    // The home's universe switcher and the shared "Made with SceneView" footer list
+    // name the apps built on SceneView, Shopify 3D included.
     const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
-    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    const footerApps = /<!-- footer-apps -->[\s\S]*?<!-- \/footer-apps -->/;
+    assert.doesNotMatch(staticHtml(html.replace(universes, '').replace(footerApps, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
     assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.match(html, /<!-- footer-apps -->[\s\S]*href="\/shopify\/"[\s\S]*Shopify 3D[\s\S]*<!-- \/footer-apps -->/, file);
   }
   const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
   assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
