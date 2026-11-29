@@ -2,6 +2,7 @@ package io.github.sceneview.demo.whatsnew
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +102,10 @@ internal fun WhatsNewFeatureCard(
                 Text(primary?.let { stringResource(it.titleRes) } ?: stringResource(R.string.news_app_update),
                     Modifier.align(Alignment.BottomStart).padding(16.dp), color = Color.White,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
+                if (primary != null) Box(Modifier.fillMaxSize().pointerInput(primary.id) {
+                    detectTapGestures { onDemoClick(primary.id) }
+                })
             }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(headline.replace("`", ""), style = MaterialTheme.typography.bodyLarge,

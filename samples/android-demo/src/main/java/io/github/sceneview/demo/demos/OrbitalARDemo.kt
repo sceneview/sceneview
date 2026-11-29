@@ -960,7 +960,6 @@ private const val ARROW_SHAFT_HALF_WIDTH_DP = 6f
 private const val ARROW_HALO_WIDTH_DP = 10f
 private const val ARROW_KEYLINE_WIDTH_DP = 4f
 
-private const val TAG = "OrbitalARDemo"
 
 /** How often the camera-start watchdog checks for a first frame (#4069). */
 private const val CAMERA_WATCHDOG_TICK_MS = 250L

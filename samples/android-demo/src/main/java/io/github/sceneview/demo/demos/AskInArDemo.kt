@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -68,8 +67,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -252,6 +249,7 @@ internal enum class AskPhase { Idle, Listening, Thinking, Writing, Done }
 /** Everything the screen shows, and what the AR frame callback reads. */
 @Stable
 private class AskState {
+    var showingExample by mutableStateOf(false)
     var phase by mutableStateOf(AskPhase.Idle)
     var transcript by mutableStateOf("")
 
@@ -476,6 +474,7 @@ private fun AskInArScene(
     /** Answers [question]: a beat of thought, then the anchor, then the pen. */
     suspend fun answer(question: String, allowLive: Boolean = true) {
         if (liveEnabled && allowLive && quota.blocked(System.currentTimeMillis())) return
+        state.showingExample = !allowLive
         state.question = question
         state.reply = ""
         state.phase = AskPhase.Thinking
@@ -651,6 +650,7 @@ private fun AskInArScene(
 
     /** Plays a question as if it had been spoken: the caption fills in word by word. */
     suspend fun simulate(question: String, allowLive: Boolean = true) = coroutineScope {
+        state.showingExample = !allowLive
         state.clearAnswer()
         state.transcript = ""
         state.phase = AskPhase.Listening
@@ -752,6 +752,7 @@ private fun AskInArScene(
 
     fun listen() {
         if (quota.blocked(System.currentTimeMillis()) && liveEnabled) return
+        state.showingExample = false
         if (!speech.available) {
             state.typing = true
             state.notice = R.string.demo_ask_ar_no_speech
@@ -789,6 +790,7 @@ private fun AskInArScene(
 
     var exampleIndex by remember { mutableIntStateOf(0) }
     fun askExample() {
+        quotaNotice = false
         speech.cancel()
         val question = ScriptedAnswerProvider.EXAMPLES[exampleIndex % ScriptedAnswerProvider.EXAMPLES.size]
         exampleIndex++
@@ -796,6 +798,7 @@ private fun AskInArScene(
     }
 
     fun clear() {
+        state.showingExample = false
         flow?.cancel()
         speech.cancel()
         state.clearAnswer()
@@ -902,7 +905,7 @@ private fun AskInArScene(
                 onMic = ::onMic,
                 onClear = ::clear,
                 onExample = ::askExample,
-                liveEnabled = liveEnabled,
+                liveEnabled = liveEnabled && !state.showingExample,
                 quotaSeconds = if (quotaBlocked) quota.remainingSeconds(nowMillis) else 0,
                 showQuotaNotice = quotaNotice,
                 onDismissQuota = { quotaNotice = false },
@@ -1393,6 +1396,7 @@ private fun AskControls(
     }
     val busy = phase == AskPhase.Thinking || phase == AskPhase.Writing
     val blocked = quotaSeconds > 0
+    val paused = blocked && phase == AskPhase.Idle
     Surface(
         shape = RoundedCornerShape(28.dp), color = Color(0xF510192C), contentColor = Color.White,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).imePadding(),
@@ -1409,7 +1413,7 @@ private fun AskControls(
                 }
             }
             AnimatedContent(targetState = when {
-                blocked -> R.string.ask_studio_paused
+                paused -> R.string.ask_studio_paused
                 phase == AskPhase.Listening -> R.string.demo_ask_ar_listening
                 phase == AskPhase.Thinking -> R.string.demo_ask_ar_thinking
                 phase == AskPhase.Writing -> R.string.ask_studio_answering
@@ -1419,7 +1423,7 @@ private fun AskControls(
                 Text(stringResource(status), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
-            if (blocked) {
+            if (paused) {
                 if (showQuotaNotice) {
                     Text(stringResource(R.string.ask_studio_quota_once), style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFCCD7F0))
@@ -1443,6 +1447,8 @@ private fun AskControls(
                 Text(stringResource(if (liveEnabled) R.string.ask_studio_intro else R.string.ask_studio_demo_intro),
                     style = MaterialTheme.typography.bodyMedium, color = Color(0xFFCCD7F0))
             }
+            if (blocked && !paused) Text(stringResource(R.string.ask_studio_countdown, askCountdown(quotaSeconds)),
+                color = Color(0xFFB7C8F5), style = MaterialTheme.typography.labelMedium)
             if (!busy && !blocked && phase != AskPhase.Listening) TypedQuestionField(onAsk = onTyped)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
