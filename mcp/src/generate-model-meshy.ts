@@ -34,7 +34,13 @@
  */
 
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
-import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
+import {
+  claimStep,
+  type GenerationJob,
+  readStep,
+  releaseRefusedStep,
+  saveStep,
+} from "./generation-jobs.js";
 
 export const MESHY_API_BASE = "https://api.meshy.ai";
 export const MESHY_KEYS_URL = "https://www.meshy.ai/developers/keys";
@@ -430,8 +436,27 @@ function meshyUnconfirmed(detail: string, code: GenerateModelError["code"]): Gen
   );
 }
 
+/**
+ * A refusal Meshy states explicitly (a 4xx with a v2 error `code`) created no
+ * task and charged nothing. Anything else — a 5xx, an unreadable body, a lost
+ * reply — may hide an accepted task, so the submission stays claimed.
+ */
+function meshyRefusal(response: Response, body: unknown): GenerateModelError | undefined {
+  if (![400, 401, 402, 403, 422, 429].includes(response.status)) return;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return;
+  const error = body as MeshyErrorBody & { id?: unknown; result?: unknown };
+  if (error.id !== undefined || error.result !== undefined) return;
+  if (typeof error.code !== "string" || !error.code) return;
+  const message = typeof error.message === "string" ? error.message.slice(0, 300) : "";
+  const refused = meshyHttpError(response.status, error.code, message, retryAfterMs(response));
+  return {
+    ...refused,
+    message: `${refused.message} Nothing was charged for this submission. Correct the cause and retry.`,
+  };
+}
+
 async function submitMeshy(job: GenerationJob, apiKey: string): Promise<string | GenerateModelError> {
-  // Meshy assigns the ID. Once this marker exists there is no safe second POST,
+  // Meshy assigns the ID. Without a definitive refusal there is no safe second POST,
   // even after a crash between recording the marker and sending the request.
   if (!claimStep(job, "meshy-dispatch", {})) {
     return (
@@ -443,23 +468,49 @@ async function submitMeshy(job: GenerationJob, apiKey: string): Promise<string |
     );
   }
   const text = job.prompt !== undefined;
-  const created = await call<MeshyTask>(
-    apiKey,
-    text ? MESHY_TEXT_TO_3D_PATH : MESHY_IMAGE_TO_3D_PATH,
-    text
-      ? buildMeshyTextBody(job.prompt as string, job.quality)
-      : buildMeshyImageBody(job.imageUrl as string, job.quality),
-    journaledInit()
-  );
-  if (!created.ok) {
-    if (created.error.code === "network") {
-      return meshyUnconfirmed("The submission response was lost.", "network");
+  let response: Response;
+  try {
+    response = await fetch(
+      `${MESHY_API_BASE}${text ? MESHY_TEXT_TO_3D_PATH : MESHY_IMAGE_TO_3D_PATH}`,
+      {
+        ...journaledInit(),
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          text
+            ? buildMeshyTextBody(job.prompt as string, job.quality)
+            : buildMeshyImageBody(job.imageUrl as string, job.quality)
+        ),
+      }
+    );
+  } catch {
+    return meshyUnconfirmed("The submission response was lost.", "network");
+  }
+
+  // Keep any assigned task ID before classifying the HTTP status so recovery remains possible.
+  const payload: unknown = await response.json().catch(() => null);
+  const task = (payload && typeof payload === "object" ? payload : {}) as MeshyTask;
+  const taskId = typeof task.id === "string" && task.id ? task.id : task.result;
+  if (!response.ok && !(typeof taskId === "string" && taskId)) {
+    const refused = meshyRefusal(response, payload);
+    if (refused) {
+      releaseRefusedStep(job, "meshy-dispatch");
+      return refused;
     }
-    const result = meshyUnconfirmed(created.error.message, created.error.code);
+    const code =
+      response.status === 401 || response.status === 402 || response.status === 403
+        ? "unauthorized"
+        : response.status === 429
+          ? "rate_limited"
+          : "bad_response";
+    const result = meshyUnconfirmed(`Meshy answered HTTP ${response.status}.`, code);
     saveStep(job, "meshy-refusal", result);
     return result;
   }
-  const taskId = created.body?.id ?? created.body?.result;
   if (typeof taskId !== "string" || !taskId) {
     const result = meshyUnconfirmed("Meshy returned no readable task id.", "bad_response");
     saveStep(job, "meshy-refusal", result);

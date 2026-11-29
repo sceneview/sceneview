@@ -60,7 +60,7 @@ You agree that:
 The Service is free. Every tool is free, there is no subscription, no account
 and no SceneView API key. The optional `SKETCHFAB_API_KEY`, `TRIPO_API_KEY`, `RUNWARE_API_KEY` and `MESHY_API_KEY`
 are your own third-party accounts, billed to you by those third parties under
-their own terms.
+their own terms. SceneView’s maintainer pays for admitted free-tier generations. A separate generation can use another free allowance or incur another provider charge. A confirmed submission refusal incurs no charge for that step. An earlier accepted step may already have been billed.
 
 ## 10. Service Availability
 

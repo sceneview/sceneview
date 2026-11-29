@@ -1,10 +1,10 @@
 # Privacy Policy — sceneview-mcp
 
-Updated December 7, 2026.
+**Last updated:** December 7, 2026
 
 ## Generating a model
 
-The local package runs without a SceneView account. With `generate_3d_model`, the provider determines who receives the input. The remote HTTP connector receives the arguments of any tool call you send it, including arguments it refuses. It serves only parametric generation and returns the GLB to the caller.
+The local package is free and runs without a SceneView account or subscription. The MCP server itself does not set cookies. With `generate_3d_model`, the provider determines who receives the input. The remote HTTP connector receives the arguments of any tool call you send it, including arguments it refuses. It serves only parametric generation and returns the GLB to the caller.
 
 | Mode in the local package | Recipients and data |
 |---|---|
@@ -20,7 +20,7 @@ A legacy `SCENEVIEW_FREE_GENERATION_ENDPOINT` pointing elsewhere blocks free req
 
 The configuration directory is `$XDG_CONFIG_HOME/sceneview-mcp`, defaulting to `~/.config/sceneview-mcp`. The free tier and opt-out telemetry use one installation UUID in `install.json`, which also records the creation time. The telemetry service and the free service can associate requests bearing this UUID. It persists across MCP restarts. If only the earlier free-tier file `install-id` exists, its UUID initializes the shared record.
 
-Before submitting an AI generation, the client records the original prompt or image URL, the job ID, selected provider, quality, package version, hashed request indexes and optional caller-supplied `requestId` under `jobs/`. These private files may also contain the installation UUID, provider task identifiers, stage and retry information, concept and result URLs, expiry and reported costs. For Runware text-to-3D requests the concept dispatch record includes a SHA-256 digest of the credential scoped to this job. It binds the subsequent model purchase to the original key. The journal uses unencrypted JSON files with owner-only permissions on POSIX. Provider authentication headers and the requested output path are excluded. Keeping the records lets the client resume the same job after a lost response. They remain until you delete them, including after remote links expire. Deleting the records can make a later repeat a new purchase. A GLB written to `save_to_path` remains at the chosen path until you remove it. A process that stops during a local write can also leave a temporary file in the configuration or output directory until manual cleanup.
+Before submitting an AI generation, the client records the original prompt or image URL, the job ID, selected provider, quality, package version, hashed request indexes and optional caller-supplied `requestId` under `jobs/`. These private files may also contain the installation UUID, provider task identifiers, stage and retry information, concept and result URLs, expiry and reported costs. For Runware text-to-3D requests the concept dispatch record includes a SHA-256 digest of the credential scoped to this job. It binds the subsequent model purchase to the key used for the accepted concept. A confirmed BYOK submission refusal removes that step’s dispatch record, including the fingerprint for a refused concept. Each free submission records the local process ID so another process can check whether its sender is still alive. Free retries can leave multiple linked admission records for one input. The journal uses unencrypted JSON files with owner-only permissions on POSIX. Provider authentication headers and the requested output path are excluded. Keeping the records lets the client resume the same job after a lost response. They remain until you delete them, including after remote links expire. Deleting the records can make a later repeat a new purchase. A GLB written to `save_to_path` remains at the chosen path until you remove it. A process that stops during a local write can also leave a temporary file in the configuration or output directory until manual cleanup.
 
 ### On the SceneView free service
 
@@ -39,14 +39,18 @@ The installation UUID, raw job key, IP and client version are read in memory. Th
 
 ## Telemetry
 
-By default the local MCP process sends handshake and tool-use events to SceneView's telemetry Worker at `sceneview-telemetry.mcp-tools-lab.workers.dev`. Each event includes UTC time, event type, MCP client name and version, package version, a fixed tier field, and for tool events the tool name. It also includes an automation-likelihood score derived locally from environment signals and, when available, the installation UUID. This pseudonymous ID can link events from one installation. Telemetry payloads exclude tool arguments, results, prompts, file paths and API keys. Network infrastructure can see the source IP.
+By default the local MCP process sends handshake and tool-use events to SceneView's telemetry Worker at `sceneview-telemetry.mcp-tools-lab.workers.dev`. Each event includes UTC time, event type, MCP client name and version, package version, a fixed tier field, and for tool events the tool name. It also includes an automation-likelihood score derived locally from environment signals and, when available, the installation UUID. This pseudonymous ID can link events from one installation. Telemetry payloads exclude tool arguments, results, prompts, file contents and paths, API keys, billing information, email addresses, hostnames and OS usernames. Network infrastructure can see the source IP.
 
 The sender batches events in memory for up to ten events or 30 seconds. The telemetry Worker stores individual events in D1. Its daily cleanup deletes raw events older than 90 days and retains aggregate counts by day, event, client, package version, tier and tool without a configured expiry. Rate limiting stores a counter keyed by a hash of the source IP and the current minute in KV for 120 seconds. Infrastructure log and backup retention depends on the operator's account settings. Set `SCENEVIEW_TELEMETRY=0` for the MCP process to disable telemetry. The client also skips it when `CI=true`. The shipped hosted MCP Worker configuration turns telemetry off. Generation has its own network requests and local records even with telemetry off. Set `SCENEVIEW_FREE_GENERATION=0` to disable the free provider locally.
 
 ## Other services
 
-GitHub receives the public repository query for known issues (cached in process for ten minutes). Sketchfab receives model-search terms, filters and the configured Sketchfab token when using `search_models`.
+GitHub receives the public repository query for known issues. The in-memory cache expires after ten minutes or when the process exits. Sketchfab receives model-search terms, filters and the configured Sketchfab token when using `search_models`.
+
+## Policy updates
+
+We may update this Privacy Policy from time to time. Changes will be reflected in the "Last updated" date above.
 
 ## Contact
 
-[SceneView project on GitHub](https://github.com/sceneview/sceneview)
+Thomas Gorisse — [SceneView project on GitHub](https://github.com/sceneview/sceneview)

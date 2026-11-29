@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
-import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
+import {
+  claimStep,
+  type GenerationJob,
+  readStep,
+  releaseRefusedStep,
+  saveStep,
+} from "./generation-jobs.js";
 
 export const RUNWARE_ENDPOINT = "https://api.runware.ai/v1";
 export const RUNWARE_KEYS_URL = "https://my.runware.ai/keys";
@@ -34,6 +40,7 @@ interface RunwareRow {
 }
 
 interface RunwareError {
+  taskType?: string;
   code?: string;
   message?: string;
   taskUUID?: string;
@@ -42,6 +49,7 @@ interface RunwareError {
 interface RunwareEnvelope {
   data?: RunwareRow[];
   errors?: RunwareError[];
+  error?: RunwareError | string;
 }
 
 /** Build the TRELLIS.2 `3dInference` task. Exported for tests. */
@@ -95,6 +103,76 @@ function costOf(row?: RunwareRow): number | undefined {
     : undefined;
 }
 
+// Only classify a refusal from the submission itself. A getResponse error
+// describes the lookup, even if the HTTP status and provider code match.
+const refusalReasons: Record<string, GenerateModelError["code"]> = {
+  invalidapikey: "unauthorized",
+  unauthorized: "unauthorized",
+  insufficientcredits: "unavailable",
+  insufficientbalance: "unavailable",
+  paymentrequired: "unavailable",
+  ratelimit: "rate_limited",
+  ratelimitexceeded: "rate_limited",
+  toomanyrequests: "rate_limited",
+  quotaexceeded: "rate_limited",
+  invalidimage: "invalid_input",
+  invalidinput: "invalid_input",
+  invalidparameter: "invalid_input",
+};
+function runwareRefusal(
+  status: number,
+  body: RunwareEnvelope | null,
+  taskUUID: string,
+  taskType: unknown
+): string | undefined {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some((k) => !["data", "error", "errors"].includes(k)) ||
+    (body.data !== undefined && (!Array.isArray(body.data) || body.data.length)) ||
+    (body.errors !== undefined && !Array.isArray(body.errors))
+  )
+    return;
+  const errors: (RunwareError | string)[] = [...(body.errors ?? [])];
+  if (body.error !== undefined) errors.push(body.error);
+  let firstReason: string | undefined;
+  for (const diagnostic of errors) {
+    const error = typeof diagnostic === "string" ? { code: diagnostic } : diagnostic;
+    if (
+      !error ||
+      typeof error !== "object" ||
+      typeof error.code !== "string" ||
+      (error.message !== undefined &&
+        (typeof error.message !== "string" ||
+          /\b(?:accepted|charged|billed|processing|completed|succeeded)\b/i.test(error.message))) ||
+      Object.keys(error).some(
+        (k) =>
+          !["code", "message", "taskUUID", "taskType", "parameter", "documentation"].includes(k)
+      ) ||
+      (error.taskUUID !== undefined && error.taskUUID !== taskUUID) ||
+      (error.taskType !== undefined && error.taskType !== taskType)
+    )
+      return;
+    const reason = error.code.toLowerCase().replace(/[ _-]/g, "");
+    if (!Object.hasOwn(refusalReasons, reason)) return;
+    const code = refusalReasons[reason];
+    if (
+      !(
+        status === 200 ||
+        status === 400 ||
+        (code === "invalid_input" && status === 422) ||
+        (code === "unauthorized" && [401, 403].includes(status)) ||
+        (code === "unavailable" && [402, 403].includes(status)) ||
+        (code === "rate_limited" && status === 429)
+      )
+    )
+      return;
+    firstReason ??= reason;
+  }
+  return firstReason;
+}
+
 async function advanceStep(
   job: GenerationJob,
   apiKey: string,
@@ -127,7 +205,12 @@ async function advanceStep(
     intent = { taskUUID: randomUUID(), ...(phase === "concept" && { keyFingerprint }) };
     submit = claimStep(job, marker, intent);
     if (!submit) intent = readStep<Intent>(job, marker);
-    if (!intent) throw new Error("Could not read the Runware dispatch record.");
+    if (!intent)
+      return {
+        ok: false,
+        code: "pending",
+        message: "A concurrent submission was refused. Resume this job to retry the step.",
+      };
   }
   const { taskUUID } = intent;
   // A second caller can race the submission. A missing UUID at Runware is
@@ -166,15 +249,27 @@ async function advanceStep(
     return problem("The response was lost or unreadable.");
   }
 
+  const refused =
+    submit &&
+    observedCost === undefined &&
+    runwareRefusal(response.status, body, taskUUID, task.taskType);
+  if (refused) {
+    releaseRefusedStep(job, marker);
+    return {
+      ok: false,
+      code: refusalReasons[refused],
+      message: `Runware refused the ${phase} submission (${refused}, HTTP ${response.status}). Nothing was charged for this step. Correct the cause and retry.`,
+    };
+  }
   const row =
     Array.isArray(body?.data) && body.data.find((candidate) => candidate?.taskUUID === taskUUID);
+  if (!response.ok) {
+    return problem(
+      `HTTP ${response.status}.`,
+      response.status === 401 || response.status === 403 ? "unauthorized" : "pending"
+    );
+  }
   if (!row) {
-    if (!response.ok) {
-      return problem(
-        `HTTP ${response.status}.`,
-        response.status === 401 || response.status === 403 ? "unauthorized" : "pending"
-      );
-    }
     const error =
       Array.isArray(body?.errors) &&
       body.errors.find((candidate) => candidate?.taskUUID === taskUUID);
@@ -197,6 +292,14 @@ async function advanceStep(
         : "No matching result is available yet."
     );
   }
+  if (
+    body?.error ||
+    body?.errors?.length ||
+    (row.taskType &&
+      row.taskType !== task.taskType &&
+      row.taskType !== (phase === "concept" ? "imageInference" : "3dInference"))
+  )
+    return problem("The provider returned contradictory task information.");
   const cost = costOf(row);
   if (cost !== undefined && observedCost !== cost) {
     observedCost = cost;

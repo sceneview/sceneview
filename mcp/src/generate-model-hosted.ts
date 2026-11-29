@@ -1,7 +1,16 @@
 /** One short, resumable interaction with the SceneView key-free generation service. */
 import { Buffer } from "node:buffer";
 import type { GenerateModelError, GenerateModelResult } from "./generate-model.js";
-import { claimStep, type GenerationJob, readStep, saveStep } from "./generation-jobs.js";
+import {
+  claimFreePost,
+  claimStep,
+  freeStatusSlot,
+  freeWindowOpen,
+  type GenerationJob,
+  readStep,
+  replaceMissingFreeJob,
+  saveStep,
+} from "./generation-jobs.js";
 
 const ORIGIN = "https://ar.sceneview.dev";
 export const FREE_TIER_ENDPOINT = `${ORIGIN}/v4/mcp/generate`;
@@ -102,12 +111,6 @@ function retry(job: GenerationJob, message: string, previous?: Schedule) {
   return waitFor(job, message, delay, failures);
 }
 
-function inAdmissionWindow(jobId: string) {
-  const timestamp = Number(jobId.split("-")[1]);
-  const age = Date.now() - timestamp;
-  return age >= -60_000 && age <= 600_000;
-}
-
 const terminalReasons: Readonly<Record<string, string>> = {
   invalid_image:
     "The service could not use the photo. Check that its public link serves a JPEG or PNG of at most 10 MiB.",
@@ -122,6 +125,15 @@ const terminalReasons: Readonly<Record<string, string>> = {
     "The service could not confirm the provider's result at its final check. The provider may already have billed the computation.",
   archive_expired:
     "The service could not archive the provider's GLB before its recovery window closed.",
+};
+
+const refusalStatus: Readonly<Record<string, number>> = {
+  invalid_request: 400,
+  idempotency_conflict: 409,
+  expired_key: 410,
+  disabled: 503,
+  budget_exhausted: 503,
+  daily_limit: 429,
 };
 
 function refusal(body: FreeResponse, status: number): GenerateModelError {
@@ -189,11 +201,13 @@ async function request(job: GenerationJob, installId: string, method: "GET" | "P
   }
   const response = await fetch(url, options);
   const body = (await response.json()) as FreeResponse;
-  return { status: response.status, body };
+  return { status: response.status, body, date: response.headers.get("date") };
 }
 
 /** New calls attempt admission once. Every recovery begins by reading the same job. */
-export async function resumeFreeJob(job: GenerationJob): Promise<GenerateModelResult> {
+export async function resumeFreeJob(
+  job: GenerationJob
+): Promise<GenerateModelResult | (GenerateModelError & { successor: GenerationJob })> {
   const configurationError = freeEndpointError();
   if (configurationError) return { ok: false, code: "unavailable", message: configurationError };
   if (!job.installId)
@@ -203,17 +217,24 @@ export async function resumeFreeJob(job: GenerationJob): Promise<GenerateModelRe
       message: "The saved job is missing its installation ID.",
     };
   const terminal = readStep<GenerateModelResult>(job, "free-terminal");
-  if (terminal && (!terminal.ok || Date.parse(terminal.model.expiresAt ?? "") > Date.now()))
-    return terminal;
+  if (terminal) {
+    if (!terminal.ok || Date.parse(terminal.model.expiresAt ?? "") > Date.now()) return terminal;
+    return {
+      ok: false,
+      code: "unavailable",
+      message: `This free result expired at ${terminal.model.expiresAt}. Check your downloaded copy.`,
+    };
+  }
   const schedule = readStep<Schedule>(job, "free-poll");
   if (schedule && schedule.nextAt > Date.now())
     return pending(schedule.message, schedule.nextAt - Date.now());
 
   // A process can stop between this marker and fetch. GET + 404 inside the window
   // repairs that interruption. Even overlapping processes POST the same body and key.
-  let method: "POST" | "GET" =
-    inAdmissionWindow(job.jobId) && claimStep(job, "free-attempt", {}) ? "POST" : "GET";
+  let post = claimFreePost(job);
+  let method: "POST" | "GET" = post ? "POST" : "GET";
   for (;;) {
+    const statusSlot = method === "GET" && !freeWindowOpen(job) ? freeStatusSlot(job) : undefined;
     let reply: Awaited<ReturnType<typeof request>>;
     try {
       reply = await request(job, job.installId, method);
@@ -225,47 +246,65 @@ export async function resumeFreeJob(job: GenerationJob): Promise<GenerateModelRe
       );
     }
 
+    // A dated status read may reconcile this POST once the Worker has replied.
+    // A live process still inside fetch cannot be superseded by another caller.
+    if (post) claimStep(job, `${post}-answered`, {});
     const { body, status } = reply;
     if (!body || typeof body !== "object")
       return retry(job, "Unreadable free service response. Resume this job.", schedule);
     if (status === 503 && body.error === "unavailable")
       return retry(job, body.message || "The free service is temporarily unavailable.", schedule);
 
-    if (method === "GET" && status === 404 && body.error === "not_found") {
-      const refused = readStep<GenerateModelError>(job, "free-refusal");
-      if (refused) return refused;
-      if (!inAdmissionWindow(job.jobId)) {
+    if (
+      method === "GET" &&
+      status === 404 &&
+      body.ok === false &&
+      body.error === "not_found" &&
+      body.jobId === undefined &&
+      body.status === undefined &&
+      body.expiresAt === undefined &&
+      body.modelUrl === undefined &&
+      body.viewInArUrl === undefined
+    ) {
+      if (!freeWindowOpen(job)) {
+        const successor = statusSlot && replaceMissingFreeJob(job, statusSlot, reply.date);
+        if (successor)
+          return {
+            ok: false,
+            code: "unavailable",
+            message: "The service confirmed that the old job was never admitted.",
+            successor,
+          };
         return {
           ok: false,
           code: "unavailable",
-          message: `${body.message || "The service could not find this job."} Its admission window is closed. Check the saved installation and any downloaded copy. Creating another job requires a separate request.`,
+          message: `${body.message || "The service could not find this job."} Its admission window is closed. Check the saved installation and any downloaded copy.`,
         };
       }
+      post = claimFreePost(job, true);
+      if (!post) return pending("Another caller is recovering this job.", 1000);
       method = "POST";
       continue;
     }
 
     if (
-      status >= 400 &&
       body.ok === false &&
-      body.error &&
-      [
-        "invalid_request",
-        "idempotency_conflict",
-        "expired_key",
-        "disabled",
-        "budget_exhausted",
-        "daily_limit",
-      ].includes(body.error)
+      body.jobId === undefined &&
+      body.status === undefined &&
+      body.expiresAt === undefined &&
+      body.modelUrl === undefined &&
+      body.viewInArUrl === undefined &&
+      typeof body.error === "string" &&
+      refusalStatus[body.error] === status
     ) {
       const result = refusal(body, status);
       if (body.error === "idempotency_conflict") {
         // GET could return a real model for the other input. Never present it as this job's output.
         saveStep(job, "free-terminal", result);
-      } else if (method === "POST") {
-        // A status read can still find a previously admitted job after a storage outage.
-        // Keep the refusal so a later 404 cannot reopen this admission.
-        saveStep(job, "free-refusal", result);
+      } else if (post) {
+        saveStep(job, `${post}-refused`, { expired: body.error === "expired_key" });
+        result.message +=
+          " This admission was refused. Repeat the original input when ready to retry.";
       }
       return result;
     }
@@ -277,6 +316,9 @@ export async function resumeFreeJob(job: GenerationJob): Promise<GenerateModelRe
         schedule
       );
     if (method === "GET" && status === 200 && body.status === "awaiting_input") {
+      claimStep(job, "free-admitted", {});
+      post = claimFreePost(job, true);
+      if (!post) return pending("Another caller is recovering this job.", 1000);
       method = "POST";
       continue;
     }
@@ -284,6 +326,7 @@ export async function resumeFreeJob(job: GenerationJob): Promise<GenerateModelRe
       (method === "POST" && status === 202 && body.jobId === job.jobId) ||
       (method === "GET" && status === 200 && body.status === "running")
     ) {
+      claimStep(job, "free-admitted", {});
       const poll = body.pollAfterMs;
       return waitFor(
         job,

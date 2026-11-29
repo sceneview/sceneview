@@ -1,11 +1,25 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runGenerate3dModel } from "./generate-model-tool.js";
-import { getInstallId, loadGenerationJob } from "./generation-jobs.js";
+import {
+  claimStep,
+  getInstallId,
+  loadGenerationJob,
+  openGenerationJob,
+} from "./generation-jobs.js";
 import { __getInstallIdForTest, __resetClientContext } from "./telemetry.js";
 
 let configDir: string;
@@ -47,6 +61,130 @@ describe("durable generation identity", () => {
     expect(network).not.toHaveBeenCalled();
     expect(readFileSync(join(dir, "install.json"), "utf8")).toBe("{");
   });
+
+  it.each(["disabled", "never dispatched", "daily_limit"])(
+    "elects one successor across two processes after %s",
+    async (reason) => {
+      const args = { provider: "free", prompt: "a chair" } as const;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      let oldId: string;
+      try {
+        vi.setSystemTime(Date.now() - 8 * 86_400_000);
+        const old = openGenerationJob({ ...args, quality: "fast" }, () => "free", "1");
+        oldId = old.jobId;
+        if (reason !== "never dispatched") {
+          vi.stubGlobal(
+            "fetch",
+            vi
+              .fn()
+              .mockResolvedValue(
+                Response.json(
+                  { ok: false, error: reason },
+                  { status: reason === "disabled" ? 503 : 429 }
+                )
+              )
+          );
+          await runGenerate3dModel(args);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+      const child = `
+      import {runGenerate3dModel} from "./src/generate-model-tool.ts";
+      import {writeFileSync, existsSync} from "node:fs";
+      import {join} from "node:path";
+      import {setTimeout} from "node:timers/promises";
+      const file = name => join(process.env.XDG_CONFIG_HOME, name);
+      const [me, peer] = process.argv.slice(1);
+      writeFileSync(file(me), "");
+      while (!existsSync(file(peer))) await setTimeout(5);
+      globalThis.fetch = async (url, init) => {
+        if (init.method === "GET") {
+          return Response.json({ok:false, error:"not_found"}, {status:404});
+        }
+        const jobId = init.headers["Idempotency-Key"];
+        writeFileSync(file("admitted-" + jobId), "");
+        return Response.json({ok:true, jobId, expiresAt:new Date(Date.now()+604800000).toISOString()}, {status:202});
+      };
+      const r = await runGenerate3dModel({provider:"free", prompt:"a chair"});
+      process.stdout.write(JSON.stringify(r.structuredContent));
+    `;
+      const run = (me: string, peer: string) =>
+        promisify(execFile)(
+          process.execPath,
+          ["--import", "tsx", "--input-type=module", "-e", child, me, peer],
+          { cwd: fileURLToPath(new URL("../", import.meta.url)), timeout: 25_000 }
+        );
+      const results = await Promise.all([run("first", "second"), run("second", "first")]);
+      const [a, b] = results.map((r) => JSON.parse(r.stdout));
+      expect(a.status).toBe("pending");
+      expect(b.jobId).toBe(a.jobId);
+      expect(a.jobId).not.toBe(oldId);
+      expect(readdirSync(configDir).filter((name) => name.startsWith("admitted-"))).toEqual([
+        `admitted-${a.jobId}`,
+      ]);
+      expect((await runGenerate3dModel({ jobId: oldId })).structuredContent?.jobId).toBe(a.jobId);
+    },
+    30_000
+  );
+
+  it.each(["old refusal", "interrupted before POST"])(
+    "recovers %s from a dated 404 during server retention",
+    async (why) => {
+      const now = Date.now();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(now - 86_400_000);
+        const args = { provider: "free", prompt: "a chair" } as const;
+        const old = openGenerationJob({ ...args, quality: "fast" }, () => "free", "1");
+        if (why === "old refusal") {
+          claimStep(old, "free-attempt", {});
+          claimStep(old, "free-refusal", { ok: false, code: "unavailable", message: "disabled" });
+        } else {
+          // The child dies after taking the wire claim and before calling fetch.
+          const stop = `
+            import {claimFreePost, loadGenerationJob} from "./src/generation-jobs.ts";
+            const id = process.argv[1];
+            Date.now = () => Number(id.split("-")[1]);
+            process.exit(claimFreePost(loadGenerationJob(id)) ? 0 : 1);
+          `;
+          execFileSync(
+            process.execPath,
+            ["--import", "tsx", "--input-type=module", "-e", stop, old.jobId],
+            {
+              cwd: fileURLToPath(new URL("../", import.meta.url)),
+            }
+          );
+        }
+        vi.setSystemTime(now);
+        const http = vi
+          .fn<typeof fetch>()
+          .mockResolvedValueOnce(
+            Response.json(
+              { ok: false, error: "not_found" },
+              { status: 404, headers: { Date: new Date(now).toUTCString() } }
+            )
+          )
+          .mockImplementationOnce(async (_, init) =>
+            Response.json(
+              {
+                ok: true,
+                jobId: new Headers(init?.headers).get("Idempotency-Key"),
+                expiresAt: new Date(now + 604800000).toISOString(),
+              },
+              { status: 202 }
+            )
+          );
+        vi.stubGlobal("fetch", http);
+        const result = await runGenerate3dModel(args);
+        expect(result.structuredContent?.jobId).not.toBe(old.jobId);
+        expect(result.structuredContent?.status).toBe("pending");
+        expect(http.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "POST"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 
   it("recovers from another process exiting inside the first POST, before the MCP caller gets a jobId", async () => {
     const first = `

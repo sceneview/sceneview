@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREE_TIER_ENDPOINT, resumeFreeJob, validateFreeInput } from "./generate-model-hosted.js";
-import { openGenerationJob } from "./generation-jobs.js";
+import { currentFreeJob, openGenerationJob } from "./generation-jobs.js";
 
 const start = Date.parse("2026-11-29T12:00:00Z");
 const expiresAt = "2026-12-06T12:00:00Z";
@@ -88,12 +88,11 @@ describe("free admission and recovery", () => {
     expect(await resumeFreeJob(openJob())).toEqual(recovered);
     expect(http).toHaveBeenCalledTimes(3);
     vi.setSystemTime(Date.parse(expiresAt));
-    http.mockResolvedValueOnce(missing());
-    expect(await resumeFreeJob(openJob())).toMatchObject({
+    expect(await resumeFreeJob(currentFreeJob(openJob()))).toMatchObject({
       ok: false,
-      message: expect.stringContaining("window is closed"),
+      message: expect.stringContaining("expired"),
     });
-    expect(http.mock.calls.map(([, r]) => r?.method)).toEqual(["POST", "GET", "GET", "GET"]);
+    expect(http.mock.calls.map(([, r]) => r?.method)).toEqual(["POST", "GET", "GET"]);
   });
 
   it.each(["not_found", "awaiting_input"])(
@@ -237,9 +236,10 @@ describe("free admission and recovery", () => {
   it.each([
     [503, "disabled"],
     [503, "budget_exhausted"],
-    [410, "expired_key"],
+
+    [429, "daily_limit"],
     [400, "invalid_request"],
-  ] as const)("surfaces %s %s and stops trying to create", async (status, error) => {
+  ] as const)("retries after %s %s with the same key inside its window", async (status, error) => {
     const job = openJob();
     http.mockResolvedValueOnce(json(status, { ok: false, error, message: "Worker explanation." }));
     const result = await resumeFreeJob(job);
@@ -247,9 +247,53 @@ describe("free admission and recovery", () => {
       ok: false,
       message: expect.stringContaining("Worker explanation."),
     });
-    http.mockResolvedValueOnce(missing());
-    expect(await resumeFreeJob(openJob())).toEqual(result);
-    expect(http.mock.calls.map(([, r]) => r?.method)).toEqual(["POST", "GET"]);
+    http.mockResolvedValueOnce(accepted(job.jobId));
+    expect(await resumeFreeJob(currentFreeJob(openJob()))).toMatchObject({ code: "pending" });
+    expect(http.mock.calls.map(([, r]) => r?.method)).toEqual(["POST", "POST"]);
+    expect(http.mock.calls[1][1]?.headers).toEqual(http.mock.calls[0][1]?.headers);
+    vi.setSystemTime(start + 8 * 86400_000);
+    expect(currentFreeJob(openJob()).jobId).toBe(job.jobId);
+  });
+
+  it("honors server-reported key expiry ahead of the local clock", async () => {
+    const job = openJob();
+    http.mockResolvedValueOnce(json(410, { ok: false, error: "expired_key" }));
+    await resumeFreeJob(job);
+    const next = currentFreeJob(openJob());
+    expect(next.jobId).not.toBe(job.jobId);
+    http.mockResolvedValueOnce(accepted(next.jobId));
+    expect(await resumeFreeJob(next)).toMatchObject({ code: "pending" });
+    expect(
+      http.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"))
+    ).toEqual([job.jobId, next.jobId]);
+  });
+
+  it("keeps a live, unanswered POST when a concurrent replay was refused", async () => {
+    const job = openJob();
+    let release!: (reply: Response) => void;
+    http.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const first = resumeFreeJob(job);
+    http
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(json(503, { ok: false, error: "disabled" }));
+    await resumeFreeJob(job);
+    vi.setSystemTime(start + 602_000);
+    http.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: false, error: "not_found" }), {
+        status: 404,
+        headers: { Date: new Date().toUTCString() },
+      })
+    );
+    const recovering = await resumeFreeJob(currentFreeJob(job));
+    expect(recovering).not.toHaveProperty("successor");
+    release(accepted(job.jobId));
+    expect(await first).toMatchObject({ code: "pending" });
+    expect(currentFreeJob(job).jobId).toBe(job.jobId);
   });
 
   it("does not associate the other input's model with a conflicted job ID", async () => {
