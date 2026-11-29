@@ -337,7 +337,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     scaleToUnits = BOOMBOX_EMITTER_UNITS,
                     centerOrigin = Position(0f, 0f, 0f),
                     position = spherePosition,
-                    rotation = Rotation(y = -orbitAngle * (180f / PI.toFloat()) + 90f),
+                    rotation = Rotation(y = -orbitAngleRad * (180f / PI.toFloat()) + 90f),
                 )
             }
 

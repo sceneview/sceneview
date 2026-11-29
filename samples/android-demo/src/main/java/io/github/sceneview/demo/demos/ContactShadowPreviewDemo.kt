@@ -730,7 +730,7 @@ internal const val CONTACT_LABEL_GAP_METERS = 0.07f
 internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
 
 /** Z of the back wall, metres. The clock and its pool sit a centimetre or two in front of it. */
-internal const val WALL_Z = -1.10f
+internal const val WALL_Z = -1.55f
 
 /**
  * The clock: its outer diameter, both ways — the scan's real 32 cm (it used to be blown up to
@@ -843,7 +843,7 @@ internal fun contactShadowLabelsVisible(eye: Position): Boolean =
         orbitYawDeviationDegrees(eye = eye, target = CONTACT_CAMERA_TARGET, referenceYawDegrees = 0f),
     ) > 0f
 
-internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 0.92f, z = 2.05f)
+internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.06f, z = 2.55f)
 
 /**
  * Camera orbit target — see the comment at its `rememberCameraManipulator` call site. Also the
@@ -851,7 +851,7 @@ internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 0.92f, z = 2.05f)
  * `0°` yaw in [CONTACT_CAMERA_EYE]/[CONTACT_CAMERA_TARGET]'s convention, which is why [contactShadowLabelsVisible]
  * passes `referenceYawDegrees = 0f`.
  */
-internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.68f, z = -0.35f)
+internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.72f, z = -0.35f)
 
 /** Where the home shot stands, what it looks at and through which lens. */
 internal class ContactShadowShot(val eye: Position, val target: Position, val focalLengthMm: Double)
@@ -887,7 +887,7 @@ internal fun contactShadowHomeShot(strip: Boolean): ContactShadowShot =
 internal const val AUTHORED_FOCAL_LENGTH_MM = 28.0
 
 /** How much further from its target the strip shot stands than the authored one. */
-private const val STRIP_CAMERA_PULL_BACK = 1.8f
+private const val STRIP_CAMERA_PULL_BACK = 1.92f
 
 /** The strip shot's lens: the pool's front edge just inside the bottom of the band. */
-private const val STRIP_FOCAL_LENGTH_MM = 70.0
+private const val STRIP_FOCAL_LENGTH_MM = 72.0

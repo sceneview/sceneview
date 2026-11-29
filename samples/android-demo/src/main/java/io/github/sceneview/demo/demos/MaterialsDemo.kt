@@ -867,7 +867,7 @@ private fun StudioSection(
         onResetSettings = {
             selectedIndex = MaterialStudio.DEFAULT_INDEX
             environmentIndex = MaterialStudio.DEFAULT_ENVIRONMENT_INDEX
-            subject = MaterialSubject.Headphones
+            subject = MaterialSubject.MarbleBust
             compare = true
             animating = true
             resetTick++
