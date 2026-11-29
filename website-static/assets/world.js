@@ -57,7 +57,7 @@
     ] },
     { id: 'car', place: 'rooftop', plateYaw: 0.1, models: [
       ground('car', 18, -4, 598144),
-      { id: 'peugeot', src: M + 'peugeot_2008_homepage_meshopt.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 3593928, role: 'primary' },
+      { id: 'peugeot', src: M + 'peugeot_2008_homepage_meshopt.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 1513308, role: 'primary' },
     ] },
     { id: 'studio', place: 'studio', plateYaw: 0.25, models: [
       ground('studio', 33.9, 0.1, 64604),
@@ -129,6 +129,50 @@
   });
   new MutationObserver(() => videos.forEach(v => syncVideo(v, !!v._visible))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
+  /* ---------- hero universes: the scene stays, the colours and the copy change ---------- */
+  const hero = document.querySelector('.hero[data-universe]');
+  const tabs = hero ? [...hero.querySelectorAll('.universes [role=tab]')] : [];
+  function selectUniverse(tab, focus) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+    });
+    hero.dataset.universe = tab.dataset.universe;
+    if (focus) tab.focus();
+    if (typeof window.gtag === 'function') window.gtag('event', 'tab_click', { tab_name: 'universe-' + tab.dataset.universe });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => selectUniverse(tab));
+    tab.addEventListener('keydown', event => {
+      const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (n === undefined) return;
+      event.preventDefault();
+      selectUniverse(tabs[(n + tabs.length) % tabs.length], true);
+    });
+  });
+  document.querySelectorAll('[data-code-tabs]').forEach(group => {
+    const codeTabs = [...group.querySelectorAll('[role=tab]')];
+    const pick = (tab, focus) => {
+      codeTabs.forEach(t => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) tab.focus();
+    };
+    codeTabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => pick(tab));
+      tab.addEventListener('keydown', event => {
+        const n = { ArrowRight: i + 1, ArrowLeft: i - 1 }[event.key];
+        if (n !== undefined) { event.preventDefault(); pick(codeTabs[(n + codeTabs.length) % codeTabs.length], true); }
+      });
+    });
+  });
+
   /* ---------- camera keyframes ---------- */
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
@@ -160,31 +204,23 @@
     const side = (sx, sy) => mobile ? { sx: 0, sy } : { sx, sy: 0 };
     switch (name) {
       case 'hero': return mobile
-        ? { set: 'living', look: [-0.6, 0.62, 0.45], angle: 0.06, radius: 6.2, lift: 0.14, sx: 0, sy: -0.13, minAspect: 1.12 }
-        : { set: 'living', look: [-0.3, 0.62, 0.35], angle: -0.3, radius: 7.4, lift: 0.13, sx: -0.06, sy: 0.1 };
-      case 'compose': return { set: 'living', look: add(center('armchair'), [-0.05, 0.4, 0]), angle: -1.25, radius: 4.1, lift: 0.16, ...side(0.48, 0.4), minAspect: 1.15 };
-      case 'light': return { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.02, radius: 12.5, lift: 0.08, fov: 22, ...side(0.36, 0.4), minAspect: 1.1 };
+        ? { set: 'living', look: [-0.6, 0.85, 0.3], angle: -0.12, radius: 7.9, lift: 0.12, sx: 0, sy: 0.05, minAspect: 1.12 }
+        : { set: 'living', look: [-0.35, 0.85, 0.3], angle: -0.3, radius: 9.6, lift: 0.12, ...side(0.48, 0), minAspect: 1.4 };
+      case 'compose': return mobile
+        ? { set: 'living', look: add(center('armchair'), [0.35, 0.55, -0.35]), angle: -1.1, radius: 4.8, lift: 0.16, sx: 0, sy: 0.4, minAspect: 1.15 }
+        : { set: 'living', look: add(center('armchair'), [-0.05, 0.55, 0]), angle: -1.25, radius: 4.8, lift: 0.16, ...side(0.48, 0.4), minAspect: 1.15 };
+      case 'light': return { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.02, radius: 12.5, lift: 0.08, fov: 22, ...side(0.4, 0.4), minAspect: 1.1 };
       case 'paint': return mobile
         ? { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.78, radius: 7, lift: 0.1, fov: 34, sx: 0, sy: 0.4, minAspect: 1.2 }
         : { set: 'car', look: add(center('peugeot'), [0.2, 0.72, 0]), angle: 1.78, radius: 10.5, lift: 0.1, fov: 34, ...side(-0.44, 0.4), minAspect: 1.35 };
       case 'web': return mobile
-        ? { set: 'studio', look: [34.05, 0.09, 0.04], angle: -0.3, radius: 1.5, lift: 0.22, fov: 24, sx: 0, sy: 0.4, minAspect: 1 }
-        : { set: 'studio', look: [33.86, 0.09, 0.12], angle: -0.3, radius: 1.75, lift: 0.22, fov: 24, ...side(-0.38, 0.4), minAspect: 1.0 };
-      case 'macro': return { set: 'studio', look: add(center('canon'), [0, 0.05, 0]), angle: -0.55, radius: 0.62, lift: 0.12, fov: 20, ...side(-0.36, 0.4), minAspect: 0.9 };
-      case 'kitchen': return { set: 'kitchen', look: [48, 0.9, 0.05], angle: 0.28, radius: 4.5, lift: 0.12, ...side(0.4, 0.4), minAspect: 1.3 };
+        ? { set: 'studio', look: [33.92, 0.09, 0.1], angle: -0.3, radius: 1.75, lift: 0.22, fov: 24, sx: 0, sy: 0.4, minAspect: 1 }
+        : { set: 'studio', look: [33.86, 0.09, 0.12], angle: -0.3, radius: 1.9, lift: 0.22, fov: 24, ...side(-0.42, 0.4), minAspect: 1.0 };
+      case 'macro': return { set: 'studio', look: add(center('canon'), [mobile ? 0.15 : 0.08, 0.06, 0]), angle: -0.55, radius: mobile ? 1.45 : 1.3, lift: 0.12, fov: 20, ...side(-0.36, 0.4), minAspect: 0.9 };
+      case 'kitchen': return { set: 'kitchen', look: [48, 0.9, 0.05], angle: 0.28, radius: 4.5, lift: 0.12, ...side(0.42, 0.4), minAspect: 1.3 };
       case 'reality': return { set: 'kitchen', look: [48, 0.95, 0.05], angle: -0.25, radius: 6.5, lift: 0.3, veil: 0.9 };
-      case 'everywhere': return mobile
-        ? { set: 'street', look: add(center('vespa'), [0, 0.7, 0]), angle: 0.95, radius: 7.4, lift: 0.04, sx: 0, sy: 0.4, minAspect: 0.8 }
-        : { set: 'street', look: add(center('vespa'), [0, 0.66, 0]), angle: 0.95, radius: 6.4, lift: 0.04, sx: 0.36, sy: 0.32 };
-      case 'lineage': return { set: 'street', look: add(center('vespa'), [0, 0.66, 0]), angle: -0.4, radius: 5.2, lift: 0.08, fov: 26, ...side(0.4, 0.42), minAspect: 0.7 };
-      case 'ai': return { set: 'street', look: add(center('vespa'), [0, 0.7, 0]), angle: 1.8, radius: 9, lift: 0.5, veil: 0.92 };
-      case 'proof': return { set: 'living', look: [0.25, 0.72, 0.3], angle: -0.9, radius: 9, lift: 0.2, veil: 0.92 };
-      case 'outro': return mobile
-        ? { set: 'living', look: [-0.4, 0.7, 0.4], angle: -0.2, radius: 8.6, lift: 0.12, sx: 0, sy: -0.42, minAspect: 0.9 }
-        : { set: 'living', look: [0.25, 0.7, 0.3], angle: -0.55, radius: 9.2, lift: 0.12, sx: 0.3, sy: 0.12 };
-      case 'finale': return mobile
-        ? { set: 'living', look: [-0.4, 0.7, 0.4], angle: -0.3, radius: 8.8, lift: 0.1, sx: 0, sy: 0.18, minAspect: 0.9 }
-        : { set: 'living', look: [0.25, 0.7, 0.3], angle: -0.7, radius: 8.6, lift: 0.1, sx: 0, sy: 0.34 };
+      case 'everywhere': return { set: 'street', look: add(center('vespa'), [0, 0.66, 0]), angle: 0.95, radius: 6.4, lift: 0.06, ...side(-0.4, 0.4), minAspect: 0.8 };
+      case 'lineage': return { set: 'street', look: add(center('vespa'), [0, 0.66, 0]), angle: -0.4, radius: 6.2, lift: 0.08, fov: 26, ...side(0.36, 0.42), minAspect: 0.7 };
       default: return { set: 'living', look: [0, 0.7, 0], angle: 0.3, radius: 9, lift: 0.1 };
     }
   }
@@ -258,6 +294,24 @@
   }
 
   /* ---------- render loop: ease toward the scroll goal ---------- */
+  // The loop runs only while the journey is on screen and the tab is visible.
+  let running = false, journeyInView = true;
+  function resume() {
+    if (!running || frameHandle || document.hidden || !journeyInView) return;
+    lastTime = 0;
+    frameHandle = requestAnimationFrame(tick);
+  }
+  function pause() { if (frameHandle) cancelAnimationFrame(frameHandle); frameHandle = 0; }
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : resume()));
+  if ('IntersectionObserver' in window) {
+    const inView = new Set();
+    const journey = new IntersectionObserver(entries => {
+      entries.forEach(entry => (entry.isIntersecting ? inView.add(entry.target) : inView.delete(entry.target)));
+      journeyInView = inView.size > 0;
+      journeyInView ? resume() : pause();
+    });
+    chapters.forEach(chapter => journey.observe(chapter));
+  }
   function tick(now) {
     frameHandle = requestAnimationFrame(tick);
     const g = goal();
@@ -330,7 +384,7 @@
       }, {
         when: 'immediate',
         // The budget counts what is already in the world. Sets far from the camera are
-        // culled, so the street holds more than one screen would: the car alone is 268 k.
+        // culled, so the street holds more than one screen would: the car is 135 k.
         budget: narrow.matches ? { bytes: 26e6, triangles: 480000 } : { bytes: 40e6, triangles: 760000 },
         onProgress: event => {
           if (event.type === 'model') { scenes.set(id, scene); placeSet(id, shownKey.split(',').includes(id) || !cam); }
@@ -357,7 +411,8 @@
         presets.forEach(preset => preset.setAttribute('aria-pressed', String(preset === button)));
         if (cam && cam.set === 'car') showPlace('car');
         try {
-          await fetch(button.dataset.ibl, { cache: 'force-cache' });
+          const response = await fetch(button.dataset.ibl, { cache: 'force-cache' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
           if (request === wireRelight.generation) relightStatus.textContent = `${button.textContent}: the car is lit by this place now.`;
         } catch (reason) {
           if (request === wireRelight.generation) relightStatus.textContent = `Lighting could not load. ${reason.message}`;
@@ -372,7 +427,8 @@
   function fallback(reason) {
     root.classList.add('no-webgl');
     world.classList.remove('is-live');
-    if (frameHandle) cancelAnimationFrame(frameHandle);
+    running = false;
+    pause();
     presets.forEach(button => { button.disabled = true; });
     if (relightStatus) relightStatus.textContent = 'Live relighting needs WebGL2.';
     if (reason) console.warn('SceneView home scene unavailable:', reason);
@@ -394,19 +450,28 @@
       const first = goal();
       viewer.setCameraOrbit({ target: first.target, angle: first.angle, radius: first.radius, height: first.height, fov: first.fov });
       const home = await ensureSet(first.set);
-      if (!home || !home.models.length) throw new Error('The first set could not load.');
+      const primary = home && home.primary ? await home.primary.catch(() => null) : null;
+      if (!primary) throw new Error('The first set could not load.');
       await viewer.whenReady();
       world.classList.add('is-live');
       root.classList.add('world-ready');
       wireRelight();
-      frameHandle = requestAnimationFrame(tick);
+      running = true;
+      resume();
       // The rest of the street, in scroll order, once the first set is on screen.
       if (!narrow.matches) SETS.forEach(set => ensureSet(set.id));
       // Warm the HTTP cache with every place's light, so a change of place never waits.
       Object.values(PLACES).forEach(place => fetch(place.ibl, { cache: 'force-cache' }).catch(() => {}));
       window.__world = { viewer, get cam() { return cam; }, get anchors() { return anchors; }, shot, goal, loaded };
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(new Error('WebGL context lost')); });
-      window.addEventListener('pagehide', () => { cancelAnimationFrame(frameHandle); viewer.dispose(); }, { once: true });
+      // Into the back/forward cache, the viewer stays alive: going back shows the scene again.
+      window.addEventListener('pagehide', event => {
+        pause();
+        if (event.persisted) return;
+        running = false;
+        viewer.dispose();
+      });
+      window.addEventListener('pageshow', event => { if (event.persisted) resume(); });
     } catch (reason) { fallback(reason); }
   }
 

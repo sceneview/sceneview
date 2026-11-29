@@ -44,6 +44,8 @@
   "@type": "SoftwareApplication",
   "name": "SceneView",
   "description": "Declarative 3D and AR for Jetpack Compose (Filament + ARCore), Web, and Compose Multiplatform. Open source, Apache 2.0.",
+  "downloadUrl": "https://central.sonatype.com/artifact/io.github.sceneview/sceneview",
+  "isAccessibleForFree": true,
   "url": "https://sceneview.github.io/",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Android, Web, Desktop (Compose Multiplatform)",
@@ -65,6 +67,22 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "SceneView",
+  "description": "Source of SceneView, the declarative 3D and AR SDK for Jetpack Compose (Filament, ARCore), the web (Filament.js, WebGL2) and a Compose Multiplatform desktop viewer.",
+  "codeRepository": "https://github.com/sceneview/sceneview",
+  "programmingLanguage": ["Kotlin", "JavaScript", "TypeScript"],
+  "runtimePlatform": ["Android", "Web browser (WebGL2)", "JVM desktop"],
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "version": "4.76.0",
+  "url": "https://sceneview.github.io/",
+  "documentation": "https://sceneview.github.io/docs/",
+  "targetProduct": {"@type": "SoftwareApplication", "name": "SceneView", "url": "https://sceneview.github.io/"}
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "SceneView",
   "url": "https://sceneview.github.io/"
@@ -73,7 +91,8 @@
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/fonts/mona-sans/mona-sans-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/instrument-serif/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/home/scene/plate-loft.webp" as="image">
+<link rel="preload" href="/assets/home/scene/poster-living.webp" as="image" media="(min-width: 761px)" fetchpriority="high">
+<link rel="preload" href="/assets/home/scene/poster-living-portrait.webp" as="image" media="(max-width: 760px)" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 <link rel="stylesheet" href="/assets/home.css">
 <script src="/assets/v2.js" defer></script>
@@ -82,10 +101,11 @@
 <script src="/assets/world.js" defer></script></head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
-<div class="world" data-side="bottom" aria-hidden="true">
-<div class="plates"><div class="plate is-front"></div><div class="plate"></div><img class="world-poster" src="/assets/home/scene/poster-living.webp" alt="" width="1440" height="900" decoding="async"><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
-<canvas id="world-canvas" tabindex="-1"></canvas>
-<div class="veil"></div></div>
+<div class="world" data-side="left">
+<div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><source media="(max-width: 760px)" srcset="/assets/home/scene/poster-living-portrait.webp"><img src="/assets/home/scene/poster-living.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
+<canvas id="world-canvas" tabindex="-1" role="img" aria-label="Live 3D scene rendered by SceneView with Filament.js. As the page scrolls, the camera flies through five sets: a living room with a Rivet sofa, armchair and arc lamp; a Peugeot 2008 on a rooftop car park; Air Jordan 1 sneakers and a Canon AT-1 camera in a product studio; a KitchenAid mixer and a SMEG toaster on a desk; a Vespa ET3 on a seafront at dusk."></canvas>
+<div class="veil" aria-hidden="true"></div></div>
+<noscript><style>.world-poster{display:block!important}.hud,.relight{display:none!important}.universes{display:none!important}</style><p class="noscript-note">The live 3D scene needs JavaScript and WebGL2. A still of the first set is shown instead; every word of this page is here as text.</p></noscript>
 <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
@@ -98,43 +118,54 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 
-<section class="chapter hero" id="scene" data-cam="hero" data-side="bottom">
-<div class="hero-eyebrow"><p class="eyebrow">SceneView 4.76 <span>Open-source 3D &amp; AR SDK</span></p><p class="eyebrow hero-live">One live SceneView scene, five real places<span>Scroll to fly through it</span></p></div>
-<h1 class="hero-title"><span class="hero-back">Make room</span> <em class="hero-front">for another dimension.</em></h1>
-<div class="hero-foot">
+<section class="chapter hero" id="scene" data-cam="hero" data-side="left" data-universe="sceneview" aria-label="SceneView and the apps built on it">
+<div class="hero-card">
+<!-- universes -->
+<div class="universes" role="tablist" aria-label="SceneView and the apps built on it">
+<button type="button" role="tab" id="tab-sceneview" aria-controls="panel-sceneview" aria-selected="true" data-universe="sceneview"><span class="dot" aria-hidden="true"></span>SceneView</button>
+<button type="button" role="tab" id="tab-armv" aria-controls="panel-armv" aria-selected="false" tabindex="-1" data-universe="armv"><span class="dot" aria-hidden="true"></span><span class="long">3D </span>AR Viewer</button>
+<button type="button" role="tab" id="tab-wif" aria-controls="panel-wif" aria-selected="false" tabindex="-1" data-universe="wif"><span class="dot" aria-hidden="true"></span>Will It Fit</button>
+<button type="button" role="tab" id="tab-shop" aria-controls="panel-shop" aria-selected="false" tabindex="-1" data-universe="shop"><span class="dot" aria-hidden="true"></span>Shopify<span class="long"> 3D</span></button></div>
+<div class="hero-panel" role="tabpanel" id="panel-sceneview" aria-labelledby="tab-sceneview">
+<p class="eyebrow">SceneView 4.76 <span>Open-source 3D &amp; AR SDK</span></p>
+<h1 class="hero-title">Make room <em>for another dimension.</em></h1>
 <p class="lead">SceneView is the declarative 3D and AR SDK for Jetpack Compose. Filament renders it, ARCore puts it in the room, and the same scene runs on the web and the desktop.</p>
-<div class="hero-side">
-<div class="actions">
-<a class="button primary" href="/docs/quickstart/">Read the quickstart</a>
-<a class="button" href="/playground.html">Open the playground</a></div>
-<div class="hero-meta"><span>Android <b>Stable</b></span><span>Web + Desktop <b>Alpha</b></span><span>Apache 2.0</span></div></div></div>
-<p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-cam">θ <b data-hud="angle">0.00</b> r <b data-hud="radius">0.0</b></span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Set 01 · Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p>
+<div class="actions hero-actions">
+<a class="button primary" href="/docs/quickstart/" data-track="hero-quickstart">Read the quickstart</a>
+<a class="button" href="/playground.html" data-track="hero-playground">Open the playground</a></div>
+<p class="hero-meta"><span>Android <b>Stable</b></span><span>Web + Desktop <b>Alpha</b></span><span>Apache 2.0</span></p></div>
+<!-- the three apps below are built on SceneView: the scene stays, only the colours change -->
+<div class="hero-panel" role="tabpanel" id="panel-armv" aria-labelledby="tab-armv" hidden>
+<p class="eyebrow">Built with SceneView <span>Android</span></p>
+<h2 class="hero-title">Open any 3D file. <em>Put it in your room.</em></h2>
+<p class="lead">3D AR Model Viewer opens GLB, STL and OBJ files, places them on your floor at real size with ARCore, and creates 3D models from a photo, a drawing or a sentence.</p>
+<div class="actions hero-actions">
+<a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-armv-play">Get it on Google Play</a></div>
+<p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
+<div class="hero-panel" role="tabpanel" id="panel-wif" aria-labelledby="tab-wif" hidden>
+<p class="eyebrow">Built with SceneView <span>Android</span></p>
+<h2 class="hero-title">Will that sofa fit? <em>Check before moving day.</em></h2>
+<p class="lead">Will It Fit shows furniture at the size you enter in a live 3D room, with dimension lines on the floor, then sets it on your own floor at real size in AR.</p>
+<div class="actions hero-actions">
+<a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-wif-play">Get it on Google Play</a></div>
+<p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
+<div class="hero-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop" hidden>
+<p class="eyebrow">Built with SceneView <span>Shopify app</span></p>
+<h2 class="hero-title">Product photos <em>to 3D and AR.</em></h2>
+<p class="lead">Turn one product photo into a textured 3D model, set its real dimensions, approve it and publish it as native product media, with AR on iOS and Android.</p>
+<div class="actions hero-actions">
+<a class="button primary" href="/shopify/" data-track="hero-shopify">See the Shopify app</a></div>
+<p class="hero-meta"><span>Shopify</span><span>iOS Quick Look</span><span>Android WebXR</span></p></div>
+<!-- /universes -->
+<p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Set 01 · Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p></div>
 </section>
 
 <section class="chapter stop compose-chapter" data-cam="compose" data-side="left">
-<div class="chapter-grid compose-section">
 <div class="chapter-copy">
 <p class="eyebrow"><b>01</b> Compose <span>Online furniture</span></p>
 <h2>An armchair is <em>just</em> a&nbsp;composable.</h2>
 <p>Furniture stores use SceneView to put a chair in your living room before you buy it. In code, the chair is a <code>ModelNode</code> inside <code>SceneView { }</code>: loading, lifecycle and disposal follow your UI. The glTF is in metres, so the chair arrives at its real size.</p>
-<a class="text-link" href="/docs/quickstart/">Read the Android quickstart</a></div>
-<div class="code-block">
-<div class="code-bar"><span>ArmchairScreen.kt</span>
-<button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" aria-label="Jetpack Compose code sample"><code><span class="tok-type">SceneView</span>(
-    modifier = <span class="tok-type">Modifier</span>.<span class="tok-function">fillMaxSize</span>()
-) {
-    <span class="tok-function">rememberModelInstance</span>(
-        modelLoader,
-        <span class="tok-string">"models/rivet_aiden_armchair.glb"</span>
-    )?.<span class="tok-function">let</span> { armchair -&gt;
-        <span class="tok-type">ModelNode</span>(
-            modelInstance = armchair,
-            position = <span class="tok-type">Position</span>(x = <span class="tok-number">-1.95f</span>, z = <span class="tok-number">1.0f</span>),
-            rotation = <span class="tok-type">Rotation</span>(y = <span class="tok-number">38f</span>)
-        )
-    }
-}</code></pre></div></div>
+<a class="text-link" href="#code">See the code</a></div>
 </section>
 
 <section class="chapter stop light-chapter" data-cam="light" data-side="left">
@@ -154,7 +185,7 @@
 <div><dt>Format</dt><dd>glTF 2.0 · GLB</dd></div>
 <div><dt>Shading</dt><dd>PBR, metallic–roughness</dd></div>
 <div><dt>Light</dt><dd>Real HDRI → KTX IBL</dd></div>
-<div><dt>Model</dt><dd>340 k triangles · 3.6 MB meshopt</dd></div></dl>
+<div><dt>Model</dt><dd>135 k triangles · 1.5 MB meshopt</dd></div></dl>
 <p class="credit">Set 02 · Automotive · <a href="/credits.html">Peugeot 2008, David_Holiday, CC BY 4.0 · Rooftop Night, Greg Zaal, CC0</a></p></div></div>
 </section>
 
@@ -205,63 +236,117 @@
 <figcaption><b>Scan</b> A kitchen, cut open like a dollhouse and re-rendered by SceneView on the web.</figcaption></figure></div>
 </section>
 
-<section class="chapter stop platforms-chapter" data-cam="everywhere" data-side="bottom">
-<p class="eyebrow"><b>05</b> Platforms <span>Mobility</span></p>
-<h2>One scene. <em>Three</em>&nbsp;surfaces.</h2>
-<ol class="platform-rows">
-<li><a href="/docs/quickstart/"><span class="row-name">Android</span><span class="row-stack">Jetpack Compose · Filament · ARCore</span><span class="row-status is-stable">Stable</span></a></li>
-<li><a href="/docs/quickstart-web/"><span class="row-name">Web</span><span class="row-stack">Kotlin/JS · Filament.js · WebGL2</span><span class="row-status">Alpha</span></a></li>
-<li><a href="/docs/desktop-filament/"><span class="row-name">Desktop</span><span class="row-stack">Compose Multiplatform viewer</span><span class="row-status">Alpha</span></a></li></ol>
-<p class="note">Apple, Flutter and React Native integrations reached end of life at 4.68.0. <a href="/docs/platforms/">Read the platform status.</a></p>
+<section class="chapter stop beat" data-cam="everywhere" data-side="right">
+<p class="beat-line">Same scene, <em>any street.</em></p>
+<p class="beat-note">Cars, bikes and scooters a buyer can walk round, lit by the place they will live in.</p>
 </section>
 
 <section class="chapter stop lineage-chapter" data-cam="lineage" data-side="left">
 <div class="chapter-copy">
-<p class="eyebrow"><b>06</b> Lineage</p>
+<p class="eyebrow"><b>05</b> Lineage</p>
 <h2>Sceneform stopped. <em>The scene didn’t.</em></h2>
 <p>Google archived Sceneform in 2020. SceneView carried its ideas forward and rebuilt them for Compose, on current versions of Filament and ARCore. Still shipping a Sceneform app? The migration guide maps each concept to its SceneView equivalent.</p>
 <a class="text-link" href="/docs/migration/">Move from Sceneform</a>
 <p class="credit">Set 05 · Mobility · <a href="/credits.html">Vespa ET3, Nadia Ribitis, CC BY 4.0 · The Sky Is On Fire, Greg Zaal, CC0</a></p></div>
 </section>
 
-<section class="chapter ai-chapter" data-cam="ai" data-cam-at="early" data-side="none">
-<div class="chapter-grid">
-<div class="chapter-copy">
-<p class="eyebrow"><b>07</b> Assistants</p>
-<h2>Your assistant writes the <em>current</em>&nbsp;API.</h2>
-<p>SceneView publishes an <code>llms.txt</code> reference and an MCP server, so Claude, Cursor, Copilot and other assistants generate today’s declarative API instead of a five-year-old tutorial.</p>
-<div class="actions">
-<a class="button" href="/llms.txt">Full AI reference</a>
-<a class="text-link" href="/docs/ai-context/">Setup guide</a></div></div>
+<div class="classic">
+<section class="band code-band" id="code" aria-labelledby="code-title">
+<div class="band-grid">
+<div class="band-copy">
+<p class="eyebrow">Code</p>
+<h2 id="code-title">Copy it. <em>Run it.</em></h2>
+<p>The armchair from the living room, in Kotlin for Jetpack Compose and in JavaScript for the web SDK. Loading, lifecycle and disposal follow your UI; the glTF is in metres, so the chair arrives at its real size.</p>
+<a class="text-link" href="/docs/quickstart/" data-track="code-quickstart">Read the quickstart</a></div>
+<div class="code-tabs" data-code-tabs>
+<div class="code-tablist" role="tablist" aria-label="Code sample language">
+<button type="button" role="tab" id="code-tab-compose" aria-controls="code-compose" aria-selected="true" data-tab="code-compose">Android · Compose</button>
+<button type="button" role="tab" id="code-tab-web" aria-controls="code-web" aria-selected="false" tabindex="-1" data-tab="code-web">Web · JavaScript</button></div>
+<div class="code-block" role="tabpanel" id="code-compose" aria-labelledby="code-tab-compose">
+<div class="code-bar"><span>ArmchairScreen.kt</span>
+<button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" aria-label="Jetpack Compose code sample"><code><span class="tok-type">SceneView</span>(
+    modifier = <span class="tok-type">Modifier</span>.<span class="tok-function">fillMaxSize</span>()
+) {
+    <span class="tok-function">rememberModelInstance</span>(
+        modelLoader,
+        <span class="tok-string">"models/rivet_aiden_armchair.glb"</span>
+    )?.<span class="tok-function">let</span> { armchair -&gt;
+        <span class="tok-type">ModelNode</span>(
+            modelInstance = armchair,
+            position = <span class="tok-type">Position</span>(x = <span class="tok-number">-1.95f</span>, z = <span class="tok-number">1.0f</span>),
+            rotation = <span class="tok-type">Rotation</span>(y = <span class="tok-number">38f</span>)
+        )
+    }
+}</code></pre></div>
+<div class="code-block" role="tabpanel" id="code-web" aria-labelledby="code-tab-web" hidden>
+<div class="code-bar"><span>index.html</span>
+<button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" aria-label="Web code sample"><code>&lt;<span class="tok-keyword">canvas</span> id=<span class="tok-string">"viewer"</span>&gt;&lt;/<span class="tok-keyword">canvas</span>&gt;
+&lt;<span class="tok-keyword">script</span> src=<span class="tok-string">"https://sceneview.github.io/js/filament/filament.js"</span>&gt;&lt;/<span class="tok-keyword">script</span>&gt;
+&lt;<span class="tok-keyword">script</span> src=<span class="tok-string">"https://sceneview.github.io/js/sceneview.js"</span>&gt;&lt;/<span class="tok-keyword">script</span>&gt;
+&lt;<span class="tok-keyword">script</span>&gt;
+  <span class="tok-type">SceneView</span>.<span class="tok-function">create</span>(<span class="tok-string">'viewer'</span>, { autoRotate: <span class="tok-keyword">false</span> })
+    .<span class="tok-function">then</span>(viewer =&gt; viewer.<span class="tok-function">loadModel</span>(<span class="tok-string">'models/rivet_aiden_armchair.glb'</span>));
+&lt;/<span class="tok-keyword">script</span>&gt;</code></pre></div></div></div>
+</section>
+
+<section class="band platforms-band" aria-labelledby="platforms-title">
+<div class="band-grid">
+<div class="band-copy">
+<p class="eyebrow">Platforms</p>
+<h2 id="platforms-title">One scene. <em>Three</em>&nbsp;surfaces.</h2>
+<ol class="platform-rows">
+<li><a href="/docs/quickstart/"><span class="row-name">Android</span><span class="row-stack">Jetpack Compose · Filament · ARCore</span><span class="row-status is-stable">Stable</span></a></li>
+<li><a href="/docs/quickstart-web/"><span class="row-name">Web</span><span class="row-stack">Kotlin/JS · Filament.js · WebGL2</span><span class="row-status">Alpha</span></a></li>
+<li><a href="/docs/desktop-filament/"><span class="row-name">Desktop</span><span class="row-stack">Compose Multiplatform viewer</span><span class="row-status">Alpha</span></a></li>
+<li><a href="/docs/platforms/"><span class="row-name">iOS</span><span class="row-stack">SwiftUI · RealityKit · also Flutter and React Native</span><span class="row-status is-ended">End of life, 4.68</span></a></li></ol>
+<p class="note">Published 4.68.0 packages for Apple, Flutter and React Native stay installable; there are no new releases. <a href="/docs/platforms/">Read the platform status.</a></p></div>
+<div class="band-copy ai-copy">
+<p class="eyebrow">Assistants</p>
+<h3>Your assistant writes the <em>current</em>&nbsp;API.</h3>
+<p>Any MCP client (Claude, Cursor, VS Code) takes the config below. SceneView also publishes an <code>llms.txt</code> reference, so assistants generate today’s declarative API instead of a five-year-old tutorial.</p>
 <div class="terminal" role="group" aria-label="MCP client configuration">
-<div class="terminal-bar"><span>mcp.json</span><button type="button" data-copy-text="npx -y sceneview-mcp">Copy command</button></div>
-<pre tabindex="0"><code><span class="dim">// Any MCP client: Claude, Cursor, VS Code…</span>
-{
+<div class="terminal-bar"><span>mcp.json</span><button type="button" data-copy-text="{&quot;mcpServers&quot;: {&quot;sceneview&quot;: {&quot;command&quot;: &quot;npx&quot;, &quot;args&quot;: [&quot;-y&quot;, &quot;sceneview-mcp&quot;]}}}">Copy config</button></div>
+<pre tabindex="0"><code>{
   <span class="tok-string">"mcpServers"</span>: {
     <span class="tok-string">"sceneview"</span>: {
       <span class="tok-string">"command"</span>: <span class="tok-string">"npx"</span>,
       <span class="tok-string">"args"</span>: [<span class="tok-string">"-y"</span>, <span class="tok-string">"sceneview-mcp"</span>]
     }
   }
-}</code></pre></div></div>
+}</code></pre></div>
+<div class="actions">
+<a class="button" href="/llms.txt">Read llms.txt</a>
+<a class="text-link" href="/docs/ai-context/">Setup guide</a></div></div></div>
 </section>
 
-<section class="chapter proof-chapter" data-cam="proof" data-cam-at="early" data-side="none">
-<p class="eyebrow"><b>08</b> In production</p>
-<div class="marquee" aria-hidden="true"><div class="marquee-track"><span>Volkswagen</span><span>myAudi</span><span>My Porsche</span><span>My CUPRA</span><span>Philips Hue</span><span>IKEA</span><span>Medal</span><span>Bitkey</span><span>Vocable</span><span>Volkswagen</span><span>myAudi</span><span>My Porsche</span><span>My CUPRA</span><span>Philips Hue</span><span>IKEA</span><span>Medal</span><span>Bitkey</span><span>Vocable</span></div></div>
+<section class="band proof-band" aria-labelledby="proof-title">
+<p class="eyebrow" id="proof-title">In production</p>
+<ul class="proof-names">
+<li>Volkswagen</li><li>myAudi</li><li>My Porsche</li><li>My CUPRA</li><li>Philips Hue</li><li>IKEA</li><li>Medal</li><li>Bitkey</li><li>Vocable</li></ul>
 <div class="proof-foot">
-<p>Public builds of these apps include SceneView: Volkswagen, myAudi, My Porsche, My CUPRA, Philips Hue, IKEA, Medal, Bitkey and Vocable. Listed from public evidence, not endorsements.</p>
-<a class="text-link" href="/production.html">See the evidence</a></div>
+<p>Public builds of these apps include SceneView. Listed from public evidence, not endorsements.</p>
+<a class="text-link" href="/production.html" data-track="proof-evidence">See the evidence</a></div>
 </section>
 
-<section class="chapter outro" data-cam="outro" data-side="bottom">
-<p class="outro-kicker">Make room for <em>another dimension.</em></p>
-<div class="outro-actions">
-<a class="button primary" href="/docs.html">Read the docs</a>
-<a class="button" href="https://github.com/sceneview/sceneview">Source on GitHub</a>
-<a class="button" href="/sponsors.html">Keep it open</a></div>
-<p class="wordmark" data-cam="finale" aria-hidden="true">SceneView</p>
+<section class="band work-band" aria-labelledby="work-title">
+<h2 class="visually-hidden" id="work-title">Work with SceneView</h2>
+<div class="work-cards">
+<article class="work-card">
+<p class="eyebrow">SceneView for teams</p>
+<h3>Your app runs SceneView. <em>Work with its maintainers.</em></h3>
+<p>Upgrades from 2.x, a blocking crash, or a 3D feature built for your product, done with the people who maintain the SDK. Every request gets a written scope; paid work is invoiced by Open Source Collective.</p>
+<a class="button primary" href="/teams.html" data-track="work-teams">Describe your project</a></article>
+<article class="work-card">
+<p class="eyebrow">Sponsors</p>
+<h3>Keep it <em>open.</em></h3>
+<p>Sponsorship funds shared maintenance of the SDK your app depends on: releases, Filament and ARCore upgrades, issues and docs. Every transaction is public.</p>
+<div class="actions">
+<a class="button" href="https://opencollective.com/sceneview">Open Collective</a>
+<a class="text-link" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a></div></article></div>
 </section>
+</div>
 </main>
 <footer>
 <div class="footer-top">

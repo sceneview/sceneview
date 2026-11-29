@@ -1467,8 +1467,8 @@
     {
       "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
       "scope": "web",
-      "sha256": "8bb6daa2d8cbb98b3644820529f49aae6185414e9af4da65e98e896bb4916dbc",
-      "size": 3593928,
+      "sha256": "7ff71e139521f01f8b0bc3c6c8cae190b2bacc1cf665e2b58fac6c6954fafddd",
+      "size": 1513308,
       "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "license": "CC-BY-4.0",
       "author": "David_Holiday"
