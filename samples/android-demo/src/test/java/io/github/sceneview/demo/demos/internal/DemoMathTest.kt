@@ -752,13 +752,14 @@ class DemoMathTest {
 
     @Test
     fun `floatHoverY stool bounds clear the landed stool and stay below the wall clock`() {
-        // Asserts on box FACES, never on centres: a centre comparison is satisfied by two boxes
+        // Asserts on subject FACES, never on centres: a centre comparison is satisfied by two boxes
         // that visibly interpenetrate, so it cannot testify to any clearance (#2961 — the
         // predecessor of this test compared centres while its comment claimed a face clearance).
-        // The stools stand at their real height, 0.458 m (STOOL_HEIGHT_METERS in the demo), so
-        // the half-height is 0.229 m; the demo seats the grounded stool's base at the hop height
-        // and the floating stool's centre at floatHoverY(). "Box" below is its bounding box.
-        assertEquals(0.458f, io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS, eps)
+        // The comparison subjects stand at their real height, 0.150 m (Air Jordan 1 pair,
+        // STOOL_HEIGHT_METERS in the demo), so the half-height is 0.075 m; the demo seats the
+        // grounded subject's base at the hop height and the floating subject's centre at
+        // floatHoverY(). "Box" below is its bounding box.
+        assertEquals(0.150f, io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS, eps)
         val boxHalfEdge = io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS / 2f
         val groundedLandedTop = boxHalfEdge + boxHalfEdge
         val groundedPeakTop = boxHalfEdge + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + boxHalfEdge
@@ -766,50 +767,50 @@ class DemoMathTest {
         val floatingLowestTop = floatCenter - floatBob + boxHalfEdge
         val floatingHighestTop = floatCenter + floatBob + boxHalfEdge
 
-        // 1. Floor of the design: the floating box's bottom face never sinks below the grounded
-        // box's top face at its LANDING pose. Measured clearance is 0.003 m — the two faces are
-        // nearly flush (0.461 m over 0.458 m), so any downward drift breaks it.
+        // 1. Floor of the design: the floating box's bottom face stays well above the grounded
+        // box's top face at its LANDING pose (0.615 m over 0.150 m → 0.465 m clearance).
         val landedClearance = floatingLowestBottom - groundedLandedTop
         assertTrue(
             "floating bottom ($floatingLowestBottom m) must not sink below the landed box's top " +
                 "($groundedLandedTop m) — clearance ${landedClearance} m, must be >= 0.000 m",
             landedClearance >= -eps,
         )
+        assertEquals("landed face clearance, metres", 0.465f, landedClearance, eps)
 
-        // 2. And the honest converse: over the PEAK of the hop there is NO clearance at all. The
-        // grounded box's top face rises 0.337 m ABOVE the floating box's lowest bottom face; the
-        // silhouettes overlap in screen-Y and are told apart only by their X separation.
-        // Pinned so the KDoc's stated overlap can never quietly stop matching the constants.
-        assertEquals(
-            "grounded peak top ($groundedPeakTop m) vs floating lowest bottom " +
-                "($floatingLowestBottom m): overlap must be 0.337 m, not a clearance",
-            0.337f,
-            groundedPeakTop - floatingLowestBottom,
-            eps,
+        // 2. Full face-to-face clearance even over the PEAK of the hop: the floating box's lowest
+        // bottom face (0.615 m) stays 0.125 m above the grounded box's peak top face (0.490 m),
+        // so the silhouettes never overlap in screen-Y.
+        val peakClearance = floatingLowestBottom - groundedPeakTop
+        assertTrue(
+            "floating lowest bottom ($floatingLowestBottom m) must clear grounded peak top " +
+                "($groundedPeakTop m) — clearance ${peakClearance} m, expected 0.125 m",
+            peakClearance > eps,
         )
+        assertEquals("peak face clearance, metres", 0.125f, peakClearance, eps)
 
-        // 3. What actually carries the "aloft" reading at every phase is the TOP-face ordering:
-        // the floating box's top face at its lowest still clears the grounded box's top face at
-        // its highest by 0.121 m, so the hopping twin never overtakes it.
+        // 3. Top-face ordering: the floating box's top face at its lowest (0.765 m) clears the
+        // grounded box's top face at its highest (0.490 m) by 0.275 m, so the hopping twin never
+        // overtakes it.
         val topMargin = floatingLowestTop - groundedPeakTop
         assertTrue(
             "floating top at the bottom of the bob ($floatingLowestTop m) must stay above the " +
                 "grounded top at the peak of the hop ($groundedPeakTop m) — margin ${topMargin} m, " +
-                "expected 0.121 m",
+                "expected 0.275 m",
             topMargin > eps,
         )
-        assertEquals("top-face margin, metres", 0.121f, topMargin, eps)
+        assertEquals("top-face margin, metres", 0.275f, topMargin, eps)
 
-        // 4. Headroom: the floating stool's top stays 0.121 m below the wall clock's bottom edge
-        // (clock centre y = 1.3 m, diameter 0.32 m → bottom 1.14 m) so they never visually overlap.
+        // 4. Headroom: the floating subject's top (0.865 m) stays 0.275 m below the wall clock's
+        // bottom edge (clock centre y = 1.3 m, diameter 0.32 m → bottom 1.14 m) so they never
+        // visually overlap.
         val frameBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
             io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
         val frameMargin = frameBottom - floatingHighestTop
         assertTrue(
-            "floating stool top ($floatingHighestTop m) must stay below the clock's bottom " +
-                "($frameBottom m) — margin ${frameMargin} m, expected 0.121 m",
+            "floating top ($floatingHighestTop m) must stay below the clock's bottom " +
+                "($frameBottom m) — margin ${frameMargin} m, expected 0.275 m",
             frameMargin > eps,
         )
-        assertEquals("wall-clock headroom, metres", 0.121f, frameMargin, 0.002f)
+        assertEquals("wall-clock headroom, metres", 0.275f, frameMargin, 0.002f)
     }
 }
