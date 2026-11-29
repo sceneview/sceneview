@@ -24,11 +24,13 @@ import kotlin.math.sqrt
  * What Measure draws on the surfaces ARCore found, instead of the library's dot grid (QA video
  * 2026-11-29, "PlaneRenderer à refaire"): the way Google Measure and Apple Mesure show them.
  *
- * - Each detected plane is a faint white veil with a soft hairline along its border, so the
- *   floor and the table read as surfaces you can measure on, without a pattern over the room.
+ * - While nothing is aimed at yet, each detected plane is a faint white veil, so the floor and
+ *   the table read as surfaces you can measure on, without a pattern over the room.
  * - Where the centre of the screen meets a surface, a ring lies **on** that surface, tilted with
- *   it: on the floor it is an ellipse, on a wall it stands up. It tightens and turns Cobalt when
- *   the aim locks onto a point, a corner or an edge.
+ *   it: on the floor it is an ellipse, on a wall it stands up. A soft light fades out around it,
+ *   so the surface shows where you aim and nowhere else (the polygon outlines read as rendering
+ *   bugs on the device). The ring tightens and turns Cobalt when the aim locks onto a point, a
+ *   corner or an edge.
  *
  * Both are plain meshes built here and hung in the scene ([nodes]); [syncPlanes] and [syncRing]
  * run once a frame from `onSessionUpdated`, on the main thread. The plane veil re-uploads only
@@ -36,24 +38,23 @@ import kotlin.math.sqrt
  */
 internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: MaterialLoader) {
     private val veilMaterial = layerMaterial(Color.White.copy(alpha = VEIL_ALPHA))
-    private val edgeMaterial = layerMaterial(Color.White.copy(alpha = EDGE_ALPHA))
     private val ringMaterial = layerMaterial(Color.White.copy(alpha = RING_ALPHA))
     private val ringLockedMaterial = layerMaterial(MeasureInk.accent)
     private val discMaterial = layerMaterial(Color.White.copy(alpha = DISC_ALPHA))
     private val discLockedMaterial = layerMaterial(MeasureInk.accent.copy(alpha = DISC_LOCKED_ALPHA))
+    private val glowMaterials = GLOW_ALPHAS.map { layerMaterial(Color.White.copy(alpha = it)) }
 
     private val veil = DebugLayerNode(engine, veilMaterial, priority = VEIL_PRIORITY)
-    private val edges = DebugLayerNode(engine, edgeMaterial, priority = EDGE_PRIORITY)
     private val ring = DebugLayerNode(engine, ringMaterial, priority = RING_PRIORITY)
     private val ringLocked = DebugLayerNode(engine, ringLockedMaterial, priority = RING_PRIORITY)
     private val disc = DebugLayerNode(engine, discMaterial, priority = RING_PRIORITY - 1)
     private val discLocked = DebugLayerNode(engine, discLockedMaterial, priority = RING_PRIORITY - 1)
+    private val glow = glowMaterials.map { DebugLayerNode(engine, it, priority = GLOW_PRIORITY) }
     private val ringNodes = listOf(ring, ringLocked, disc, discLocked)
 
-    val nodes = listOf(veil, edges) + ringNodes
+    val nodes = listOf(veil) + glow + ringNodes
 
     private val veilMesh = DebugMesh()
-    private val edgeMesh = DebugMesh()
     private var lastSignature = 0L
     private var lastUploadNanos = 0L
 
@@ -63,30 +64,29 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
         ringLocked.upload(annulus(RING_INNER, 1f))
         disc.upload(annulus(0f, RING_INNER))
         discLocked.upload(annulus(0f, RING_INNER))
-        ringNodes.forEach { it.isVisible = false }
+        glow.forEachIndexed { i, node -> node.upload(annulus(GLOW_STEPS[i], GLOW_STEPS[i + 1])) }
+        (ringNodes + glow).forEach { it.isVisible = false }
     }
 
     /**
-     * Draws the plane under the aim — the one nearest [focus] (world) — as a veil and a hairline,
-     * the way the system apps light only the surface you are about to measure on. Without a
-     * [focus] every plane found is drawn, so the first one is easy to spot. Nothing while not
-     * [shown]. [timestampNanos] is the frame's: uploads are throttled on it.
+     * Draws every plane found as a faint veil while nothing is aimed at, so the first one is easy
+     * to spot; once the aim is on a surface ([focus], world), the ring's own glow shows it and the
+     * veils go. Nothing while not [shown]. [timestampNanos] is the frame's: uploads are throttled
+     * on it.
      */
     fun syncPlanes(planes: List<LivePlane>, focus: Position?, timestampNanos: Long, shown: Boolean) {
-        listOf(veil, edges).forEach { if (it.isVisible != shown) it.isVisible = shown }
-        if (!shown) return
+        val visible = shown && focus == null
+        if (veil.isVisible != visible) veil.isVisible = visible
+        if (!visible) return
         val drawn = planes.filter { it.kind != LivePlane.Kind.Ceiling }
-            .let { all -> if (focus == null) all else listOfNotNull(focusedPlane(all, focus)) }
         val signature = planesSignature(drawn)
         if (signature == lastSignature) return
         if (timestampNanos - lastUploadNanos < NANOS_PER_SECOND / PLANE_UPLOADS_PER_SECOND) return
         lastSignature = signature
         lastUploadNanos = timestampNanos
         veilMesh.clear()
-        edgeMesh.clear()
         for (plane in drawn) addPlane(plane.polygon, plane.vertexCount)
         veil.upload(veilMesh)
-        edges.upload(edgeMesh)
     }
 
     /**
@@ -96,12 +96,12 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
      */
     fun syncRing(position: Position?, normal: Float3?, cameraDistance: Float, locked: Boolean) {
         if (position == null) {
-            ringNodes.forEach { if (it.isVisible) it.isVisible = false }
+            (ringNodes + glow).forEach { if (it.isVisible) it.isVisible = false }
             return
         }
         val n = normal?.takeIf { length(it) > 1e-4f }?.let { normalize(it) } ?: Float3(0f, 1f, 0f)
-        val radius = (cameraDistance * RING_SCREEN_RATIO).coerceIn(RING_MIN_M, RING_MAX_M) *
-            (if (locked) RING_LOCKED_SCALE else 1f)
+        val base = (cameraDistance * RING_SCREEN_RATIO).coerceIn(RING_MIN_M, RING_MAX_M)
+        val radius = base * (if (locked) RING_LOCKED_SCALE else 1f)
         val quaternion = rotationFromUp(n)
         val lifted = Position(position.x + n.x * RING_LIFT_M, position.y + n.y * RING_LIFT_M, position.z + n.z * RING_LIFT_M)
         ring.isVisible = !locked
@@ -114,12 +114,19 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
             node.worldQuaternion = quaternion
             node.worldScale = Float3(radius, radius, radius)
         }
+        // The glow keeps its size when the ring tightens: the surface did not change.
+        for (node in glow) {
+            if (!node.isVisible) node.isVisible = true
+            node.worldPosition = lifted
+            node.worldQuaternion = quaternion
+            node.worldScale = Float3(base, base, base)
+        }
     }
 
     /** On the main thread, after [nodes] left the scene. */
     fun destroy() {
         nodes.forEach { it.destroy() }
-        listOf(veilMaterial, edgeMaterial, ringMaterial, ringLockedMaterial, discMaterial, discLockedMaterial)
+        (listOf(veilMaterial, ringMaterial, ringLockedMaterial, discMaterial, discLockedMaterial) + glowMaterials)
             .forEach { materialLoader.destroyMaterialInstance(it) }
     }
 
@@ -160,30 +167,6 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
         for (i in 0 until count) {
             veilMesh.triangle(centre, first + i, first + (i + 1) % count)
         }
-        // The border: a ribbon inside each edge, in the plane, EDGE_M wide.
-        for (i in 0 until count) {
-            val j = (i + 1) % count
-            val ax = polygon[i * 3]; val ay = polygon[i * 3 + 1]; val az = polygon[i * 3 + 2]
-            val bx = polygon[j * 3]; val by = polygon[j * 3 + 1]; val bz = polygon[j * 3 + 2]
-            val ex = bx - ax; val ey = by - ay; val ez = bz - az
-            // Across the edge, in the plane: normal x edge, pointed at the centre.
-            var wx = ny * ez - nz * ey
-            var wy = nz * ex - nx * ez
-            var wz = nx * ey - ny * ex
-            val wl = sqrt(wx * wx + wy * wy + wz * wz)
-            if (wl < 1e-6f) continue
-            wx /= wl; wy /= wl; wz /= wl
-            if ((cx - ax) * wx + (cy - ay) * wy + (cz - az) * wz < 0f) {
-                wx = -wx; wy = -wy; wz = -wz
-            }
-            val l = lift * 2f
-            val w = EDGE_M
-            val p0 = edgeMesh.vertex(ax + nx * l, ay + ny * l, az + nz * l)
-            val p1 = edgeMesh.vertex(bx + nx * l, by + ny * l, bz + nz * l)
-            val p2 = edgeMesh.vertex(bx + wx * w + nx * l, by + wy * w + ny * l, bz + wz * w + nz * l)
-            val p3 = edgeMesh.vertex(ax + wx * w + nx * l, ay + wy * w + ny * l, az + wz * w + nz * l)
-            edgeMesh.quad(p0, p1, p2, p3)
-        }
     }
 
     private fun layerMaterial(color: Color): MaterialInstance =
@@ -192,17 +175,20 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
     companion object {
         /** Under everything Measure draws: the surfaces are the ground, not the subject. */
         const val VEIL_PRIORITY = 1
-        const val EDGE_PRIORITY = 2
+        const val GLOW_PRIORITY = 2
         const val RING_PRIORITY = 5
 
-        const val VEIL_ALPHA = 0.10f
-        const val EDGE_ALPHA = 0.30f
+        const val VEIL_ALPHA = 0.08f
         const val RING_ALPHA = 0.92f
         const val DISC_ALPHA = 0.14f
         const val DISC_LOCKED_ALPHA = 0.32f
 
-        /** The border hairline across, metres: thin from across a room, never a bar up close. */
-        const val EDGE_M = 0.006f
+        /**
+         * The light around the ring, in ring radii: bands from the ring out, each fainter, so it
+         * fades into the surface instead of ending on an edge.
+         */
+        val GLOW_STEPS = floatArrayOf(1f, 1.7f, 2.4f, 3.1f, 3.8f)
+        val GLOW_ALPHAS = floatArrayOf(0.12f, 0.08f, 0.045f, 0.02f)
 
         /** Lift off the surface, metres, so the veil never fights the camera image's depth. */
         const val PLANE_LIFT_M = 0.001f
@@ -252,46 +238,6 @@ internal class MeasureSurfaceLayer(engine: Engine, private val materialLoader: M
             val axis = normalize(cross(up, n))
             return Quaternion.fromAxisAngle(axis, Math.toDegrees(acos(d).toDouble()).toFloat())
         }
-
-        /**
-         * The plane [focus] lies on: within [FOCUS_PLANE_M] of its plane and inside its outline's
-         * reach from the centre; the nearest such plane, or `null`.
-         */
-        fun focusedPlane(planes: List<LivePlane>, focus: Position): LivePlane? {
-            var best: LivePlane? = null
-            var bestDistance = Float.MAX_VALUE
-            for (plane in planes) {
-                val p = plane.polygon
-                val n = plane.vertexCount
-                if (n < 3) continue
-                var cx = 0f; var cy = 0f; var cz = 0f
-                for (i in 0 until n) { cx += p[i * 3]; cy += p[i * 3 + 1]; cz += p[i * 3 + 2] }
-                cx /= n; cy /= n; cz /= n
-                var nx = 0f; var ny = 0f; var nz = 0f
-                var reach = 0f
-                for (i in 0 until n) {
-                    val j = (i + 1) % n
-                    nx += (p[i * 3 + 1] - p[j * 3 + 1]) * (p[i * 3 + 2] + p[j * 3 + 2])
-                    ny += (p[i * 3 + 2] - p[j * 3 + 2]) * (p[i * 3] + p[j * 3])
-                    nz += (p[i * 3] - p[j * 3]) * (p[i * 3 + 1] + p[j * 3 + 1])
-                    val dx = p[i * 3] - cx; val dy = p[i * 3 + 1] - cy; val dz = p[i * 3 + 2] - cz
-                    reach = maxOf(reach, sqrt(dx * dx + dy * dy + dz * dz))
-                }
-                val nl = sqrt(nx * nx + ny * ny + nz * nz)
-                if (nl < 1e-6f) continue
-                val fx = focus.x - cx; val fy = focus.y - cy; val fz = focus.z - cz
-                val off = kotlin.math.abs((fx * nx + fy * ny + fz * nz) / nl)
-                val along = sqrt(fx * fx + fy * fy + fz * fz)
-                if (off < FOCUS_PLANE_M && along <= reach + FOCUS_PLANE_M && off < bestDistance) {
-                    best = plane
-                    bestDistance = off
-                }
-            }
-            return best
-        }
-
-        /** How far off a plane the aim may be and still be on it, metres. */
-        const val FOCUS_PLANE_M = 0.05f
 
         /** Cheap fingerprint of the planes' outlines, to the centimetre. */
         fun planesSignature(planes: List<LivePlane>): Long {

@@ -8,11 +8,11 @@ Apple Mesure, Google Measure and magicplan. The screen copies their grammar (QA 
 a ring lies on the surface under the aim and tightens in Cobalt when it locks onto a point, a corner
 or an edge; a big white **+** under the thumb drops a point, a long press (or **Done**) ends the
 line, **Undo** sits on its left; lines, points and lengths are drawn flat over the camera at one
-size whatever the distance, the length being measured big on its own line, every settled one in a
-white pill on the visible part of its segment. Only the surface under the aim is lit, as a faint
-veil with a hairline, instead of the dot grid. The ruler button lists every measurement with a
-cm/in switch, Share and Clear all; **Photo** shares the camera image with the measurements drawn on
-it.
+size whatever the distance, the length being measured big and Cobalt on its own line, every settled
+one in a white pill on the visible part of its segment. Instead of the dot grid, the surfaces found
+show as a faint veil until the aim lands on one; then a soft light around the ring marks it. The
+ruler button lists every measurement with a cm/in switch, Share and Clear all; **Photo** shares the
+camera image with the measurements drawn on it and the total in a card at its foot.
 
 - **Distance** — aim the centre reticle and press **Add point**. The reticle snaps to points you
   already placed, to the corners and edges of a detected plane, and to vertical and level guides
@@ -115,7 +115,7 @@ the whole point:
 1. Pick a reference object whose true dimension you can measure with a tape or caliper to
    ±1 mm. A door frame width, a table edge, a printed calibration bar. Record the true value.
 2. Move the phone around the object for ~10 s before the first point, so ARCore has parallax
-   to work with. Wait until the plane renderer shows a stable plane on the surface.
+   to work with. Wait until the ring lies flat and steady on the surface.
 3. Take **five** independent measurements of the same span: clear between each one, and
    re-approach from a slightly different angle. One reading tells you nothing about the
    spread, and the spread is the interesting number.

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -60,6 +62,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -642,6 +645,7 @@ fun MeasureScreen(onBack: () -> Unit) {
             MeasureMode.Object -> null
         }
     }
+    val latestRows by rememberUpdatedState(listRows)
     val captureTitle = stringResource(R.string.demo_ar_measure_action_capture)
     fun captureAndShare() {
         if (capturing) return
@@ -652,10 +656,12 @@ fun MeasureScreen(onBack: () -> Unit) {
             withFrameNanos { }
             withFrameNanos { }
             delay(CAPTURE_SETTLE_MS)
+            val caption = latestRows.lastOrNull()
             val scene = latestScene.let { MeasureOverlayScene(it.lines, null, null, it.labels.filter { s -> s.rank != MeasureLabelRank.Live }, it.spans) }
             val bitmap = runCatching {
                 captureMeasureImage(rootView.rootView, density) {
                     drawMeasureOverlay(scene, MeasureProjector(cameraNode, size.width, size.height), textMeasurer)
+                    caption?.let { drawMeasureCaption(it, textMeasurer) }
                 }
             }.getOrNull()
             capturing = false
@@ -1093,7 +1099,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 aimControl.update(next)
                                 if (aimChanged(next?.view, aim)) aim = next?.view
                                 // The ring lies on the surface under the aim, tilted with it.
-                                // Only the surface under the aim is lit; kept as it was while tracking is lost.
+                                // Planes show faintly until the aim finds one; kept as they were while tracking is lost.
                                 if (isTracking || capturing) {
                                     surfaceLayer.syncPlanes(livePlanes, next?.view?.snap?.position, frame.timestamp, shown = !capturing)
                                 }
@@ -1156,11 +1162,21 @@ fun MeasureScreen(onBack: () -> Unit) {
                         key(surfaceLayer) { Node(apply = { surfaceLayer.nodes.forEach { addChildNode(it) } }) }
                     }
 
+                    // A soft shade under the thumb's controls, so the mode words read on any floor.
+                    if (!capturing) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(MEASURE_SCRIM_HEIGHT)
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, MEASURE_SCRIM))),
+                        )
+                    }
                     if (cameraReady && !objectMode && arCoreAvailability == null && !arSessionFailed) {
                         MeasureOverlay(scene = overlayScene, camera = cameraNode, frame = frameTick, textMeasurer = textMeasurer)
                     }
 
-                    if (!capturing && cameraReady && arCoreAvailability == null && !arSessionFailed &&
+                    if (!capturing && !listOpen && cameraReady && arCoreAvailability == null && !arSessionFailed &&
                         (!objectMode || objectMeasure.stage == ObjectMeasureStage.Capture)
                     ) {
                         MeasureCrosshair(
@@ -2154,6 +2170,10 @@ private fun measureShutter(action: MeasureAction, marking: Boolean): Pair<ImageV
 
 /** Settle time before the annotated capture reads the camera back, once the ring and veil left. */
 private const val CAPTURE_SETTLE_MS = 80L
+
+/** The shade under the thumb's controls: how tall, and how dark at the bottom edge. */
+private val MEASURE_SCRIM_HEIGHT = 340.dp
+private val MEASURE_SCRIM = Color(0x80000000)
 
 /** Below this the live length is not drawn: the aim still sits on the last point. */
 private const val LIVE_LABEL_MIN_M = 0.01f

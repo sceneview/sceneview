@@ -14,7 +14,7 @@
 
     <string name="demo_ar_measure_hint_first">Aim at a surface, then tap +</string>
     <string name="demo_ar_measure_hint_second">Aim at the other end, tap +</string>
-    <string name="demo_ar_measure_hint_chain">Tap + to go on, hold to finish</string>
+    <string name="demo_ar_measure_hint_chain">Tap + for the next point, or Done</string>
     <string name="demo_ar_measure_hint_new">Saved. Tap + for a new one</string>
     <string name="demo_ar_measure_hint_wall_done">Wall kept. Door or window takes an opening off it, New measure starts another wall</string>
     <string name="demo_ar_measure_hint_room_done">Room kept. Door or window takes an opening off its walls, New measure starts another room</string>

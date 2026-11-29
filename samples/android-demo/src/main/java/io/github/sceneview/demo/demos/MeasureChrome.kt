@@ -57,7 +57,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -96,6 +96,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -133,6 +135,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 /** Cobalt over-media tokens for Measure (DA commune, SceneView dark). */
 internal object MeasureInk {
     val accent = Color(0xFF6EA8FF)
+    /** SceneView's family Cobalt: the length being measured, the one main action. */
+    val cobalt = Color(0xFF1346D1)
     val onAccent = Color(0xFF061A3A)
     val glass = Color(0xCC121419)
     val sheet = Color(0xFF15181E)
@@ -267,10 +271,11 @@ private fun DrawScope.drawMeasureOverlayClipped(
 ) {
     val line = 3.dp.toPx()
     val bead = 5.dp.toPx()
-    val haloColor = MeasureInk.halo
+    // A soft shade under every stroke so it reads on a white wall, not a black outline.
+    val haloColor = MeasureInk.shadow
 
     fun stroke(a: Offset, b: Offset, color: Color, width: Float, dashed: Boolean = false) {
-        drawLine(haloColor, a, b, strokeWidth = width + 2.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(haloColor, a, b, strokeWidth = width + 3.dp.toPx(), cap = StrokeCap.Round)
         drawLine(
             color, a, b, strokeWidth = width, cap = StrokeCap.Round,
             pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())) else null,
@@ -287,7 +292,8 @@ private fun DrawScope.drawMeasureOverlayClipped(
         }
     }
     scene.live?.let { (a, b) ->
-        projector.segment(a, b)?.let { (pa, pb) -> stroke(pa, pb, MeasureInk.text, line) }
+        // The length being measured is Cobalt; the ones already set are white.
+        projector.segment(a, b)?.let { (pa, pb) -> stroke(pa, pb, MeasureInk.accent, line + 1.dp.toPx()) }
     }
     for (l in scene.lines) {
         for (p in l.points) {
@@ -340,21 +346,59 @@ private fun DrawScope.drawMeasureOverlayClipped(
             drawLine(MeasureInk.text.copy(alpha = 0.8f), anchor, Offset(label.x, label.y), strokeWidth = 1.5.dp.toPx())
         }
         // One grammar for every length, as Apple Mesure has it: a white pill, dark figures, a soft
-        // shadow; the one being measured is simply bigger.
+        // shadow; the one being measured is bigger and Cobalt, like its line.
         drawRoundRect(
             MeasureInk.shadow, topLeft + Offset(0f, 1.5.dp.toPx()),
             Size(label.width, label.height), radius,
         )
-        drawRoundRect(color = MeasureInk.text, topLeft = topLeft, size = Size(label.width, label.height), cornerRadius = radius)
+        drawRoundRect(color = if (live) MeasureInk.cobalt else MeasureInk.text, topLeft = topLeft, size = Size(label.width, label.height), cornerRadius = radius)
         if (area) {
             drawRoundRect(MeasureInk.accent, topLeft, Size(label.width, label.height), radius, style = Stroke(2.dp.toPx()))
         }
         drawText(
             layout,
-            color = MeasureInk.shutterInk,
+            color = if (live) MeasureInk.text else MeasureInk.shutterInk,
             topLeft = Offset(topLeft.x + padH, topLeft.y + padV),
         )
     }
+}
+
+/**
+ * The card at the foot of a shared photo: what was measured and its number, the way the list
+ * shows it, so the picture says the total on its own (Gemini review, 2026-11-29).
+ */
+internal fun DrawScope.drawMeasureCaption(row: MeasureListRow, textMeasurer: TextMeasurer) {
+    val pad = 18.dp.toPx()
+    val gap = 16.dp.toPx()
+    val maxW = size.width - 2 * pad
+    val value = textMeasurer.measure(
+        row.value,
+        TextStyle(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+    )
+    val leftMax = (maxW - 2 * pad - gap - value.size.width).toInt().coerceAtLeast(1)
+    val small = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum")
+    val kind = textMeasurer.measure(
+        row.kind, small.copy(fontWeight = FontWeight.SemiBold),
+        overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = leftMax),
+    )
+    val details = row.details?.let {
+        textMeasurer.measure(it, small, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = leftMax))
+    }
+    val leftW = maxOf(kind.size.width, details?.size?.width ?: 0).toFloat()
+    val leftH = kind.size.height + (details?.size?.height ?: 0).toFloat()
+    val w = (2 * pad + leftW + gap + value.size.width).coerceAtMost(maxW)
+    val h = 2 * pad * 0.8f + maxOf(value.size.height.toFloat(), leftH)
+    val topLeft = Offset((size.width - w) / 2f, size.height - h - 40.dp.toPx())
+    val radius = CornerRadius(22.dp.toPx())
+    drawRoundRect(MeasureInk.shadow, topLeft + Offset(0f, 3.dp.toPx()), Size(w, h), radius)
+    drawRoundRect(MeasureInk.sheet.copy(alpha = 0.94f), topLeft, Size(w, h), radius)
+    val leftTop = topLeft.y + (h - leftH) / 2f
+    drawText(kind, color = MeasureInk.accent, topLeft = Offset(topLeft.x + pad, leftTop))
+    details?.let { drawText(it, color = MeasureInk.textMuted, topLeft = Offset(topLeft.x + pad, leftTop + kind.size.height)) }
+    drawText(
+        value, color = MeasureInk.text,
+        topLeft = Offset(topLeft.x + w - pad - value.size.width, topLeft.y + (h - value.size.height) / 2f),
+    )
 }
 
 /**
@@ -771,9 +815,14 @@ internal fun MeasureListSheet(
                         if (i < rows.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SheetButton(Icons.Rounded.IosShare, stringResource(R.string.demo_ar_measure_action_share), primary = true, enabled = rows.isNotEmpty(), onClick = onShare, modifier = Modifier.weight(1f))
-                    SheetButton(Icons.Rounded.DeleteSweep, stringResource(R.string.demo_ar_measure_list_clear), primary = false, enabled = rows.isNotEmpty(), onClick = onClear, modifier = Modifier.weight(1f))
+                // Share leads; Clear all, which loses everything, stays a quiet word beside it.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SheetButton(Icons.Rounded.DeleteSweep, stringResource(R.string.demo_ar_measure_list_clear), primary = false, enabled = rows.isNotEmpty(), onClick = onClear, modifier = Modifier)
+                    SheetButton(Icons.Rounded.Share, stringResource(R.string.demo_ar_measure_action_share), primary = true, enabled = rows.isNotEmpty(), onClick = onShare, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -810,14 +859,14 @@ private fun Modifier.fillMaxHeightCompat(): Modifier = this.then(Modifier.height
 @Composable
 private fun SheetButton(icon: ImageVector, label: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val bg = when {
-        !enabled -> Color(0x14FFFFFF)
-        primary -> MeasureInk.accent
-        else -> Color(0x1FFFFFFF)
+        !enabled && primary -> Color(0x14FFFFFF)
+        primary -> MeasureInk.cobalt
+        else -> Color.Transparent
     }
     val ink = when {
         !enabled -> MeasureInk.textMuted
-        primary -> MeasureInk.onAccent
-        else -> MeasureInk.text
+        primary -> MeasureInk.text
+        else -> MeasureInk.textMuted
     }
     Row(
         modifier = modifier
@@ -825,7 +874,8 @@ private fun SheetButton(icon: ImageVector, label: String, primary: Boolean, enab
             .clip(CircleShape)
             .background(bg)
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
