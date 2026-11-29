@@ -144,6 +144,17 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
 - [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
 
+## Website
+
+The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.github.io/` without JavaScript or WebGL gets the whole page.
+
+- [Home](https://sceneview.github.io/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
+- [Playground](https://sceneview.github.io/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
+- [Production](https://sceneview.github.io/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
+- [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
+- [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
+- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
+
 ---
 
 ## Setup

@@ -252,6 +252,36 @@ class CameraRigTest {
     }
 
     @Test
+    fun `the armchair keeps a walkway from the sofa`() {
+        // Real footprints, width × depth in metres, from the Rivet GLBs: drawn at SET_SCALE.
+        fun footprint(s: RigSubject, width: Float, depth: Float): List<Pair<Float, Float>> {
+            val t = Math.toRadians(s.yawDegrees.toDouble())
+            val c = kotlin.math.cos(t).toFloat()
+            val n = kotlin.math.sin(t).toFloat()
+            val hw = width * SET_SCALE / 2f
+            val hd = depth * SET_SCALE / 2f
+            return listOf(-hw to -hd, hw to -hd, hw to hd, -hw to hd).map { (x, z) ->
+                (s.groundX + x * c + z * n) to (s.groundZ - x * n + z * c)
+            }
+        }
+        fun pointToSegment(p: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>): Float {
+            val dx = b.first - a.first
+            val dz = b.second - a.second
+            val t = (((p.first - a.first) * dx + (p.second - a.second) * dz) / (dx * dx + dz * dz))
+                .coerceIn(0f, 1f)
+            return kotlin.math.hypot(p.first - a.first - t * dx, p.second - a.second - t * dz)
+        }
+        fun gap(p: List<Pair<Float, Float>>, q: List<Pair<Float, Float>>): Float =
+            listOf(p to q, q to p).minOf { (u, v) ->
+                u.minOf { pt -> v.indices.minOf { i -> pointToSegment(pt, v[i], v[(i + 1) % 4]) } }
+            }
+        val sofa = footprint(RigSubject.Sofa, width = 2.137f, depth = 0.98f)
+        val armchair = footprint(RigSubject.Armchair, width = 0.928f, depth = 0.798f)
+        // 2026-11-29 review: the armchair touched the sofa. At least 25 cm of real floor between them.
+        assertTrue(gap(sofa, armchair) / SET_SCALE >= 0.25f)
+    }
+
+    @Test
     fun `every subject has its own resting yaw`() {
         // All three facing the same way reads as stock on a shelf rather than a composition.
         val yaws = RigSubject.entries.map { it.yawDegrees }

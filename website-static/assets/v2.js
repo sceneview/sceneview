@@ -9,4 +9,8 @@
     try { await navigator.clipboard.writeText(button.closest('.code-block').querySelector('code').textContent); button.textContent = 'Copied'; }
     catch { button.textContent = 'Select code to copy'; }
   }));
+  document.querySelectorAll('[data-copy-text]').forEach(button => button.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(button.dataset.copyText); button.textContent = 'Copied'; }
+    catch { button.textContent = button.dataset.copyText; }
+  }));
 })();

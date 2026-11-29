@@ -313,6 +313,51 @@
       "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_green_chair_01.glb",
+      "scope": "android",
+      "sha256": "89a4672af06a385bb8c719a3ce0f148e963b911d7355593f2941b673c388c2c9",
+      "size": 1983952,
+      "source": "https://polyhaven.com/a/GreenChair_01",
+      "license": "CC0-1.0",
+      "author": "Kirill Sannikov"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_metal_stool_02.glb",
+      "scope": "android",
+      "sha256": "dc5c2d56789aab6ff03a04f50fc858ef61db9295c89a03c39fb8aef3cc648f80",
+      "size": 2545640,
+      "source": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "author": "Ulan Cabanilla"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_mid_century_lounge_chair.glb",
+      "scope": "android",
+      "sha256": "86ef21ef34c790c7be68bdaf20a982a274b8a38c7b04e689b71261c308670dbd",
+      "size": 3134480,
+      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "license": "CC0-1.0",
+      "author": "Kuutti Siitonen"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_modern_arm_chair_01.glb",
+      "scope": "android",
+      "sha256": "260424e541106a0e1edda6418d3abe8663f7eae4763250b84512516f8ff98f0b",
+      "size": 3966252,
+      "source": "https://polyhaven.com/a/modern_arm_chair_01",
+      "license": "CC0-1.0",
+      "author": "Vibrant Nordic"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
+      "scope": "android",
+      "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
+      "size": 1709040,
+      "source": "https://polyhaven.com/a/wall_clock",
+      "license": "CC0-1.0",
+      "author": "PierreB3D"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/quaternius_ranger.glb",
       "scope": "android",
       "sha256": "e936bd22068b5cc41727389b450c24de252fd8195aa92d7ada94f9ae19064c1c",
@@ -1460,6 +1505,15 @@
       "scope": "web",
       "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
       "size": 10128808,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "7ff71e139521f01f8b0bc3c6c8cae190b2bacc1cf665e2b58fac6c6954fafddd",
+      "size": 1513308,
       "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "license": "CC-BY-4.0",
       "author": "David_Holiday"

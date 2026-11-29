@@ -84,39 +84,29 @@ async function main() {
       await monitorRequests(page,key,errors,blockedAnalytics);
       await page.goto(origin+route+'?theme='+theme);
       await page.evaluate(()=>document.fonts.ready);
-      if (name==='home' || name==='playground') await page.waitForSelector('[data-loaded="true"]',{timeout:45000});
+      // Home is one fixed scroll-driven scene (assets/world.js); the playground keeps the stage.
+      if (name==='home') await page.waitForSelector('html.world-ready',{timeout:45000});
+      if (name==='playground') await page.waitForSelector('[data-loaded="true"]',{timeout:45000});
       report.layout = await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,theme:document.documentElement.dataset.theme}));
       assert.equal(report.layout.scrollWidth, width, 'Page has horizontal overflow');
       assert.equal(report.layout.theme, theme);
-      if (name==='home' || name==='playground') report.sceneLayout = await checkSceneLayout(page);
+      if (name==='playground') report.sceneLayout = await checkSceneLayout(page);
       await page.screenshot({path:path.join(output,key+'.png')});
       await page.screenshot({path:path.join(output,key+'-full.png'),fullPage:true});
-      if (name==='home') {
-        await page.locator('[data-action="motion"]').click();
-        if (width===1440 && theme==='dark') {
-          report.relight = [];
-          for (const preset of ['neutral','studio','circuit','daylight']) {
-            await page.locator(`button[data-environment="${preset}"]`).click();
-            await page.waitForFunction(preset=>document.querySelector('[data-viewer]').dataset.relightLoaded===preset,preset);
-            assert.equal(await page.locator(`button[data-environment="${preset}"]`).getAttribute('aria-pressed'),'true');
-            await page.waitForTimeout(150);
-            await page.screenshot({path:path.join(output,`${key}-relight-${preset}.png`)});
-            report.relight.push(preset);
-          }
-          await page.locator('button[data-environment="neutral"]').click();
-          await page.waitForFunction(()=>document.querySelector('[data-viewer]').dataset.relightLoaded==='neutral');
-        }
-        for (let phase=0;phase<8;phase++) {
-          await page.evaluate(phase=>{
-            const sv=window.__spatial.viewer, animator=sv._animator;
-            animator.applyAnimation(0,animator.getAnimationDuration(0)*phase/8);
-            animator.updateBoneMatrices(); sv.requestRender();
-          },phase);
-          await page.waitForTimeout(150);
-          await page.locator('canvas').screenshot({path:path.join(output,`${key}-frame-${phase}.png`)});
+      if (name==='home' && width===1440 && theme==='dark') {
+        report.relight = [];
+        await page.locator('.light-chapter').scrollIntoViewIfNeeded();
+        // The car moves between four real places (HDRI lights + plates), back to the rooftop.
+        for (const preset of ['seafront','garden','studio','rooftop']) {
+          const button = page.locator(`[data-relight] button[data-environment="${preset}"]`);
+          await button.click();
+          await page.waitForFunction(preset=>document.querySelector(`[data-relight] button[data-environment="${preset}"]`).getAttribute('aria-pressed')==='true',preset);
+          await page.waitForTimeout(400);
+          await page.screenshot({path:path.join(output,`${key}-relight-${preset}.png`)});
+          report.relight.push(preset);
         }
       }
-      if (name==='home' || name==='playground') {
+      if (name==='playground') {
         await page.setViewportSize({width:width===390?1440:390,height:height===844?900:844});
         await page.waitForTimeout(200);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width===390?1440:390);

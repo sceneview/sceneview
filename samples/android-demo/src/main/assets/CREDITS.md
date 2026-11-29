@@ -15,7 +15,7 @@ Re-run that script after adding, removing or re-compressing a bundled asset;
 `ci.yml` → `build` (step "Check asset credits") fails if this file and the
 assets disagree.
 
-Assets bundled: **75**.
+Assets bundled: **80**.
 
 > **Optimization note (#934, #2305).** The bundled GLBs and HDRs are compressed
 > for a lean APK while preserving on-device visual quality:
@@ -49,10 +49,15 @@ Assets bundled: **75**.
 - `models/night_circuit.glb` — **[Night circuit (Khronos Car Concept on a SceneView set)](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept)** by Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (4.2 MB)  
   The Car Concept on the night circuit built by `tools/scenes/circuit/build.sh`, the android-demo home hero (#3948)
 - `models/peugeot_2008.glb` — **[Peugeot 2008](https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429)** by David_Holiday — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (10.1 MB)  
-  Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched.
+  Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched. The homepage copy (peugeot_2008_homepage_meshopt.glb) also replaces the licence-plate image (a slogan plate carrying a watermark) with a blank plate, simplifies the interior and underbody meshes (268 k to 135 k triangles; body, glass, chrome and trim untouched, original normals kept) and is meshopt-compressed.
 - `models/phoenix_bird.glb` — **[Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042)** by NORBERTO-3D — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.6 MB)
 - `models/polyhaven_antique_ceramic_vase.glb` — **[Antique ceramic vase](https://polyhaven.com/a/antique_ceramic_vase_01)** by James Ray Cock — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.2 MB)
 - `models/polyhaven_fancy_picture_frame.glb` — **[Fancy picture frame](https://polyhaven.com/a/fancy_picture_frame_01)** by Rob Tuytel (scan and painting), Rico Cilliers (modelling) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (740 KB)
+- `models/polyhaven_green_chair_01.glb` — **[Green velvet armchair](https://polyhaven.com/a/GreenChair_01)** by Kirill Sannikov — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.0 MB)
+- `models/polyhaven_metal_stool_02.glb` — **[Industrial metal stool](https://polyhaven.com/a/metal_stool_02)** by Ulan Cabanilla — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.5 MB)
+- `models/polyhaven_mid_century_lounge_chair.glb` — **[Mid-century lounge chair](https://polyhaven.com/a/mid_century_lounge_chair)** by Kuutti Siitonen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (3.1 MB)
+- `models/polyhaven_modern_arm_chair_01.glb` — **[Modern leather armchair](https://polyhaven.com/a/modern_arm_chair_01)** by Vibrant Nordic — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (4.0 MB)
+- `models/polyhaven_wall_clock.glb` — **[Wall clock (dial lettering painted out)](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.7 MB)
 - `models/quaternius_ranger.glb` — **[Ranger](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html)** by Quaternius — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.7 MB)
 - `models/rivet_aiden_armchair.glb` — **[Rivet Aiden armchair](https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb)** by Amazon.com — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.6 MB)
 - `models/rivet_arc_floor_lamp.glb` — **[Rivet arc floor lamp](https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb)** by Amazon.com — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.2 MB)

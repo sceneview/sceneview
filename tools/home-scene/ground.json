@@ -1,0 +1,213 @@
+{
+ "sets": [
+  {
+   "id": "living",
+   "center": [
+    -0.2,
+    0.35
+   ],
+   "R": 5.0,
+   "N": 2048,
+   "fadeFrom": 0.42,
+   "quality": 78,
+   "floor": {
+    "file": "laminate_floor_02.jpg",
+    "tile": 1.7,
+    "roughness": 0.55,
+    "tint": [
+     0.92,
+     0.9,
+     0.88
+    ]
+   },
+   "models": [
+    {
+     "src": "rivet_sloane_sofa.glb",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": 0
+    },
+    {
+     "src": "rivet_aiden_armchair_homepage_meshopt.glb",
+     "position": [
+      -1.95,
+      0,
+      1.0
+     ],
+     "rotation": 38
+    },
+    {
+     "src": "rivet_arc_floor_lamp.glb",
+     "position": [
+      -0.6,
+      0,
+      -0.8
+     ],
+     "rotation": 90
+    }
+   ],
+   "ambientStrength": 0.6,
+   "contactStrength": 0.85,
+   "contactFalloff": 0.03,
+   "contactBlur": 0.008
+  },
+  {
+   "id": "car",
+   "center": [
+    18,
+    -4
+   ],
+   "R": 7.0,
+   "N": 1792,
+   "fadeFrom": 0.38,
+   "floor": {
+    "file": "concrete_floor_02.jpg",
+    "tile": 2.0,
+    "roughness": 0.85,
+    "tint": [
+     0.78,
+     0.78,
+     0.8
+    ]
+   },
+   "ambientFalloff": 0.5,
+   "ambientBlur": 0.25,
+   "ambientStrength": 0.72,
+   "models": [
+    {
+     "src": "peugeot_2008_homepage_meshopt.glb",
+     "position": [
+      18,
+      0,
+      -4
+     ],
+     "rotation": 0
+    }
+   ],
+   "quality": 70,
+   "contactStrength": 0.95,
+   "contactFalloff": 0.05,
+   "contactBlur": 0.015
+  },
+  {
+   "id": "studio",
+   "center": [
+    33.9,
+    0.1
+   ],
+   "R": 1.0,
+   "N": 1024,
+   "fadeFrom": 0.25,
+   "floor": {
+    "color": [
+     218,
+     215,
+     209
+    ],
+    "roughness": 0.9
+   },
+   "ambientFalloff": 0.06,
+   "ambientBlur": 0.03,
+   "contactFalloff": 0.008,
+   "contactBlur": 0.003,
+   "models": [
+    {
+     "src": "air_jordan_1.glb",
+     "position": [
+      34,
+      0,
+      0
+     ],
+     "rotation": 28
+    },
+    {
+     "src": "canon_at1.glb",
+     "position": [
+      33.66,
+      0,
+      0.3
+     ],
+     "rotation": 24
+    }
+   ],
+   "contactStrength": 0.85
+  },
+  {
+   "id": "kitchen",
+   "center": [
+    48,
+    0.05
+   ],
+   "R": 4.2,
+   "N": 1536,
+   "fadeFrom": 0.35,
+   "floor": {
+    "file": "herringbone_parquet.jpg",
+    "tile": 3.4,
+    "roughness": 0.5,
+    "tint": [
+     0.85,
+     0.83,
+     0.82
+    ]
+   },
+   "models": [
+    {
+     "src": "rivet_anne_desk.glb",
+     "position": [
+      48,
+      0,
+      0
+     ],
+     "rotation": 0
+    }
+   ],
+   "ambientFalloff": 0.9,
+   "ambientBlur": 0.2,
+   "ambientStrength": 0.75,
+   "contactStrength": 0.9,
+   "contactFalloff": 0.03,
+   "contactBlur": 0.008
+  },
+  {
+   "id": "street",
+   "center": [
+    64,
+    -2
+   ],
+   "R": 4.5,
+   "N": 1536,
+   "fadeFrom": 0.35,
+   "floor": {
+    "file": "asphalt_floor.jpg",
+    "tile": 2.35,
+    "roughness": 0.9,
+    "tint": [
+     0.85,
+     0.85,
+     0.87
+    ]
+   },
+   "models": [
+    {
+     "src": "vespa_et3.glb",
+     "position": [
+      64,
+      0,
+      -2
+     ],
+     "rotation": -55
+    }
+   ],
+   "ambientFalloff": 0.5,
+   "ambientBlur": 0.15,
+   "ambientStrength": 0.6,
+   "contactStrength": 0.85,
+   "contactFalloff": 0.03,
+   "contactBlur": 0.008
+  }
+ ]
+}
