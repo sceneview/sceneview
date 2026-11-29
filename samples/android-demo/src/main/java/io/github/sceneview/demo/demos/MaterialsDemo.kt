@@ -1664,7 +1664,7 @@ private fun OcclusionSection(
     val environmentLoader = rememberEnvironmentLoader(engine)
 
     // Hoisted so the drone loads once — re-toggling the occluder never re-parses the GLB.
-    val armchairInstance = rememberModelInstance(modelLoader, "models/dji_mavic_3_v2.glb")
+    val armchairInstance = rememberModelInstance(modelLoader, "models/dji_mavic_3.glb")
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.

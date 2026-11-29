@@ -130,4 +130,20 @@ class AskStreamingFallbackTest {
         assertTrue(drewBeforeDone)
         assertTrue(finalTime >= finalInk!!.totalSeconds)
     }
+
+    @Test fun `a spent budget is reported and the offline answer still plays`() = runTest {
+        val spent = AnswerChunk.Failed("Live question limit reached.", AnswerChunk.Failed.BUDGET_EXHAUSTED)
+        val primary = StreamingAnswerProvider { _, _ -> flow { emit(spent) } }
+        val provider = FallbackStreamingAnswerProvider(primary, fallback, nowMillis = { testScheduler.currentTime })
+        assertEquals(listOf(spent, AnswerChunk.Text("Script. "), AnswerChunk.Done(Doodle.None, "")),
+            provider.stream("Hello", context).toList())
+        val seen = mutableListOf<AnswerChunk.Failed>()
+        val failure = playAskStream(provider, "Hello", context, onFrame = { _, _ -> }, nextFrameNanos = {
+            delay(16)
+            testScheduler.currentTime * 1_000_000L
+        }, onFailure = { seen += it })
+        assertEquals(null, failure)
+        assertEquals(listOf(spent), seen)
+        assertTrue(seen.single().budget)
+    }
 }

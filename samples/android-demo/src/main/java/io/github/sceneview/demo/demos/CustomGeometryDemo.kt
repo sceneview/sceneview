@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -174,6 +176,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     }
 
     val firstFrame = rememberFirstFrameState(engine)
+    val recenter = rememberCameraRecenter()
 
     DemoScaffold(
         title = stringResource(R.string.demo_custom_geometry_title),
@@ -196,7 +199,8 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 label = WIREFRAME_LABEL,
                 onClick = { wireframe = !wireframe },
                 selected = wireframe,
-            )
+            ),
+            recenterDockItem(recenter),
         ),
         controls = {
             CustomGeometryControls(
@@ -229,6 +233,8 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                     DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
                 ),
                 targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
+                // Recenter rebuilds it at that home; `SceneView` glides back there.
+                key = recenter.generation,
             ),
         ) {
             // Warm key from the upper front-left. The v4.1.0 SceneView defaults already add

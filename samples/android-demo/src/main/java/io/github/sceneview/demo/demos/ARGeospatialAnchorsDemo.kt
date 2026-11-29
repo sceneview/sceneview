@@ -548,8 +548,8 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/perseverance_rover.glb"
-    val rooftopModel = "models/dji_mavic_3_v2.glb"
+    val terrainModel = "models/polyhaven_metal_stool_02.glb"
+    val rooftopModel = "models/rivet_arc_floor_lamp.glb"
 
     GeospatialScreen(
         onBack = onBack,
@@ -714,12 +714,12 @@ private fun GeospatialSection(
                     }
                     drop.terrainNode?.let { node ->
                         TerrainAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale)
+                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, 0.45f)
                         }
                     }
                     drop.rooftopNode?.let { node ->
                         RooftopAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale)
+                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, 1.8f)
                         }
                     }
                 }
@@ -867,9 +867,6 @@ private const val PIN_HEAD_RADIUS_M = 0.12f
 private const val PIN_TIP_RADIUS_M = 0.08f
 private const val PIN_TIP_HEIGHT_M = 0.35f
 
-/** Size of the anchored model's largest side, in metres before [markerScale]. */
-private const val MARKER_MODEL_SIZE_M = 0.8f
-
 /**
  * A map pin floating above the anchor point: a head and a downward tip. Always drawn, so
  * a drop is visible even while its model loads, and a failed drop keeps a marker.
@@ -897,21 +894,20 @@ private fun NodeScope.GeospatialPin(material: MaterialInstance) {
  * the pin above it. One instance per anchor — a shared instance is drawn only once.
  */
 @Composable
-private fun NodeScope.GeospatialMarker(model: ModelInstance?, pin: MaterialInstance, scale: Float) {
-    Node(scale = Scale(scale)) {
-        model?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = MARKER_MODEL_SIZE_M,
-                // Bottom of the model on the anchor, not its centre half underground.
-                centerOrigin = Position(0f, -1f, 0f),
-            )
-        }
-        GeospatialPin(pin)
+private fun NodeScope.GeospatialMarker(
+    model: ModelInstance?, pin: MaterialInstance, pinScale: Float, realSizeMetres: Float,
+) {
+    model?.let {
+        ModelNode(
+            modelInstance = it,
+            scaleToUnits = realSizeMetres,
+            centerOrigin = Position(0f, -1f, 0f),
+        )
     }
+    Node(scale = Scale(pinScale)) { GeospatialPin(pin) }
 }
 
-/** Rooftop anchors land across the street and often above it: draw them bigger. */
+/** Enlarge only rooftop locator pins; furniture keeps its real dimensions. */
 private fun GeospatialAnchorMode.markerScale(): Float = when (this) {
     GeospatialAnchorMode.Terrain -> 1f
     GeospatialAnchorMode.Rooftop -> 3f

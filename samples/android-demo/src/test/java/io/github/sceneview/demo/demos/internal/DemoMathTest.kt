@@ -538,7 +538,7 @@ class DemoMathTest {
         // streamed file:// URI. glTF is +Y up: a placement may turn a model, never tip it.
         val bundled = bundledModel("models").listFiles { file -> file.extension == "glb" }!!
             .map { "models/${it.name}" }
-        assertTrue("the helmet must be among $bundled", DemoMath.HELMET_ASSET in bundled)
+        assertTrue("the armchair must be among $bundled", DemoMath.ARMCHAIR_ASSET in bundled)
         for (path in bundled + "file:///data/user/0/app/cache/streamed.glb") {
             val rotation = Quaternion.fromEuler(DemoMath.placementRotationFor(path))
             assertEquals("$path tilt", 0f, PlacementRotation.tiltDegrees(rotation), 1e-4f)
@@ -546,14 +546,14 @@ class DemoMathTest {
     }
 
     @Test
-    fun `the helmet stands in AR the way the Model Viewer shows it`() {
+    fun `the armchair stands in AR the way the Model Viewer shows it`() {
         // Whatever up-axis conversion the file carries in its node rotations, gltfio applies it
-        // on load, which is why the Model Viewer — no correction at all — shows the helmet
+        // on load, which is why the Model Viewer — no correction at all — shows the armchair
         // upright. The AR placement must keep exactly those axes.
-        val root = glbRootRotation(bundledModel(DemoMath.HELMET_ASSET))
+        val root = glbRootRotation(bundledModel(DemoMath.ARMCHAIR_ASSET))
         val viewer = root
-        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.HELMET_ASSET)) * root
-        assertSameAxes("helmet AR vs viewer", viewer, ar)
+        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET)) * root
+        assertSameAxes("armchair AR vs viewer", viewer, ar)
 
         // The regression (#3735): the #1477 correction undid that conversion and tipped the
         // helmet's up axis a full 90° — on its back, visor to the ceiling, in AR only.

@@ -80,7 +80,7 @@ private val THUMBNAIL_MODELS = listOf(
     "models/ferrari_f40.glb" to "Ferrari F40",
     "models/porsche_911.glb" to "Porsche 911 Turbo",
     "models/air_jordan_1.glb" to "Nike Air Jordan 1",
-    "models/dji_mavic_3_v2.glb" to "DJI Mavic 3 Cine",
+    "models/dji_mavic_3.glb" to "DJI Mavic 3 Cine",
     "models/canon_eos_rp_v2.glb" to "Canon EOS RP",
     "models/apple_watch_series_7.glb" to "Apple Watch Series 7",
     "models/chess_set.glb" to "Marble chess set",

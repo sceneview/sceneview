@@ -266,7 +266,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     LaunchedEffect(modelRetry) {
         val ticket = placementState.selectModel()
         modelFailed = false
-        val loaded = try { modelLoader.loadModelInstance("models/sony_mdr_7506.glb") }
+        val loaded = try { modelLoader.loadModelInstance("models/rivet_arc_floor_lamp.glb") }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (placementState.acceptsAsset(ticket)) {
@@ -628,22 +628,22 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         }
     }
     if (show3D) {
-        LanternPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        FloorLampPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
     }
 }
 
-/** "View in 3D" for the cloud anchor demo: the lantern in the shared studio preview (#3884). */
+/** "View in 3D" for the cloud anchor demo: the floor lamp in the shared studio preview (#3884). */
 @Composable
-internal fun LanternPreviewSheet(
+internal fun FloorLampPreviewSheet(
     engine: Engine,
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, "models/sony_mdr_7506.glb")
+    val preview = rememberModelInstance(modelLoader, "models/rivet_arc_floor_lamp.glb")
     PlacementPreviewSheet(
-        title = stringResource(R.string.ar_place_preview_size),
+        title = stringResource(R.string.ar_place_real_size),
         subjectExtent = remember(preview) { preview?.extentScaledTo(ANCHOR_MODEL_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
@@ -660,8 +660,8 @@ private const val CODE_CLIP_LABEL = "SceneView cloud anchor code"
 /** How long the hosted-code card confirms a copy before going back to the expiry line. */
 private const val COPY_CONFIRMATION_MILLIS = 2_000L
 
-/** Size the lantern is scaled to at the anchor. */
-private const val ANCHOR_MODEL_SIZE_METRES = 0.3f
+/** Size the floor lamp is scaled to at the anchor. */
+private const val ANCHOR_MODEL_SIZE_METRES = 1.8f
 
 /**
  * Maps ARCore's `FeatureMapQuality` to the flow's own enum.

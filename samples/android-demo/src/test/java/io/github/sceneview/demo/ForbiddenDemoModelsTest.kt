@@ -35,8 +35,11 @@ class ForbiddenDemoModelsTest {
      * alone let ARImageDemo through (#5363 review).
      */
     private val bannedConstantReferences: List<Regex> by lazy {
-        sources.flatMap { file ->
-            val text = file.readText()
+        constantReferences(sources.map { it.readText() })
+    }
+
+    private fun constantReferences(texts: List<String>): List<Regex> =
+        texts.flatMap { text ->
             BANNED_CONSTANT.findAll(text).mapNotNull { match ->
                 if (match.groupValues[1].contains("private")) return@mapNotNull null
                 val name = match.groupValues[2]
@@ -50,7 +53,6 @@ class ForbiddenDemoModelsTest {
                 Regex(if (owner != null) "\\b$owner\\.$name\\b" else "\\b$name\\b")
             }.toList()
         }
-    }
 
     private fun namesBannedModel(text: String): Boolean =
         BANNED.containsMatchIn(text) || bannedConstantReferences.any { it.containsMatchIn(text) }
@@ -90,13 +92,19 @@ class ForbiddenDemoModelsTest {
 
     @Test
     fun `a screen that loads a banned model through a constant is caught`() {
-        val synthetic = """
-            object BadHolder {
-                const val BAD_ASSET = "models/moto_helmet_v2.glb"
-            }
-        """.trimIndent()
-        val match = BANNED_CONSTANT.find(synthetic)!!
-        assertEquals("BAD_ASSET", match.groupValues[2])
+        val references = constantReferences(
+            listOf(
+                "internal object DemoMath {\n    const val HELMET_ASSET = \"models/moto_helmet_v2.glb\"\n}",
+                "internal const val QUICK_PLACE_ASSET = \"models/khronos_lantern.glb\"",
+                "private const val FOX_ASSET = \"models/khronos_fox.glb\"",
+            ),
+        )
+        assertTrue(references.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
+        assertTrue(references.any { it.containsMatchIn("load(QUICK_PLACE_ASSET)") })
+        // A private constant only matters in its own file, which already spells the path; and
+        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair, not a reference.
+        assertTrue(references.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
+        assertTrue(references.none { it.containsMatchIn("load(FOX_ASSET)") })
         // No live source file exposes a banned constant anymore.
         assertTrue(bannedConstantReferences.isEmpty())
     }

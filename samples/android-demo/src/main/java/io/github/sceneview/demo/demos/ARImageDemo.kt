@@ -96,10 +96,9 @@ import kotlinx.coroutines.withContext
  * YUV→ARGB conversion and ARCore feature extraction off the main thread, then re-applies the
  * session config on the main thread itself — the demo only has to call it from a coroutine.
  *
- * When ARCore detects a registered image in the camera feed, an `AugmentedImageNode` is placed
- * at the image location with a real object standing on it at its real size: the bundled
- * motorcycle helmet, a tabletop object for a print on a table. It carries no third-party
- * trademark, unlike the SMEG toaster it replaced (#5247).
+ * When ARCore detects a registered image, an `AugmentedImageNode` places a real-size
+ * Rivet Aiden armchair on it. Put the reference print on the floor to preview the chair
+ * in the room; the print size never stretches or shrinks the product.
  */
 @Composable
 fun ARImageDemo(onBack: () -> Unit) {
@@ -152,9 +151,8 @@ fun ARImageDemo(onBack: () -> Unit) {
     // reference image to point the camera at; it collapses to a chip once detection succeeds.
     var showScanGuide by remember { mutableStateOf(false) }
 
-    // The motorcycle helmet, a real object at its real size (about 30 cm). It replaced the SMEG
-    // toaster, whose lettering put a third-party trademark on the demo's own screen (#5247).
-    val subject = rememberBundledSubject(modelLoader, "models/air_jordan_1.glb", HELMET_SIZE_METRES)
+    // Keep the same 93 cm product scale as Quick place and the occlusion comparisons.
+    val subject = rememberBundledSubject(modelLoader, DemoMath.ARMCHAIR_ASSET, DemoMath.ARMCHAIR_SIZE_METRES)
 
     // Decode the reference image once per composition — ARCore calls sessionConfiguration on
     // every session reconfig, so decoding inside that lambda re-opens the asset + allocates a
@@ -444,7 +442,7 @@ fun ARImageDemo(onBack: () -> Unit) {
             ) {
                 detectedImages.forEach { image ->
                     // No image scale: it stretches X and Z by the print's size but not Y, which
-                    // flattens a real object. The helmet keeps its own real size instead.
+                    // flattens a real object. The armchair keeps its own real size instead.
                     AugmentedImageNode(augmentedImage = image) {
                         subject.instance?.let { instance ->
                             ModelNode(
@@ -466,6 +464,3 @@ fun ARImageDemo(onBack: () -> Unit) {
         }
     }
 }
-
-/** The motorcycle helmet's real height: an open-face helmet is about 30 cm. */
-private const val HELMET_SIZE_METRES = 0.30f

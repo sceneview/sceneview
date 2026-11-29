@@ -1237,14 +1237,14 @@ internal fun ArDebugSceneView(
                 anchors.forEach { anchor ->
                     // One instance per anchor: a Filament model instance can only hang off one node.
                     key(anchor.id) {
-                        val dog = rememberModelInstance(modelLoader, "models/gopro_hero_8.glb")
+                        val stool = rememberModelInstance(modelLoader, "models/polyhaven_metal_stool_02.glb")
                         Node(
                             position = Position(anchor.pose.x, anchor.pose.y, anchor.pose.z),
                             apply = {
                                 quaternion = Quaternion(anchor.pose.qx, anchor.pose.qy, anchor.pose.qz, anchor.pose.qw)
                             },
                         ) {
-                            dog?.let { ModelNode(modelInstance = it, scaleToUnits = ANCHOR_MODEL_SIZE_M) }
+                            stool?.let { ModelNode(modelInstance = it, scaleToUnits = ANCHOR_MODEL_SIZE_M, centerOrigin = Position(y = -1f)) }
                         }
                     }
                 }
@@ -1342,7 +1342,7 @@ internal const val STATS_INTERVAL_NS = 250_000_000L
 /** The floor the stage stands on, to the centimetre. [whole] is the frame the scene is framed on. */
 internal fun stageFloorY(whole: ArDebugFrame): Float = (ArDebugGeometry.floorHeight(whole) * 100f).roundToInt() / 100f
 private const val BLOOM_STRENGTH = 0.28f
-private const val ANCHOR_MODEL_SIZE_M = 0.3f
+private const val ANCHOR_MODEL_SIZE_M = 0.45f
 
 /** Rendered frames of content before [ArDebugSceneView]'s onShown: the textures are up by then. */
 private const val SHOWN_AFTER_FRAMES = 3

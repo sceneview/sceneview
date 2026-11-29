@@ -830,7 +830,23 @@ internal fun PlacementActionCard(
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
-                    if (secondary != null && onSecondary != null) {
+                    if (secondary != null && onSecondary != null && !hasPrimary) {
+                        // The card's only way forward (Quick place has no 3D fallback): a bare
+                        // text label read as a caption on the scrim, not as the button it is.
+                        Button(
+                            onClick = onSecondary,
+                            shape = buttonShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
+                        ) {
+                            Text(secondary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else if (secondary != null && onSecondary != null) {
                         TextButton(
                             onClick = onSecondary,
                             shape = buttonShape,

@@ -209,11 +209,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /**
-     * Asset path of the default AR comparison subject (KitchenAid Stand Mixer, normalized +Z,
-     * base y = 0, real-world metres) used by the Depth / People occlusion and stabilization demos.
-     */
-    const val HELMET_ASSET = "models/kitchenaid_stand_mixer.glb"
+    /** Rivet Aiden armchair (Amazon, CC-BY 4.0), shown at its real longest side. */
+    const val ARMCHAIR_ASSET = "models/rivet_aiden_armchair.glb"
+    const val ARMCHAIR_SIZE_METRES = 0.93f
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF

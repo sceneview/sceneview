@@ -549,11 +549,13 @@ private fun AskInArScene(
             state.elapsed = 0f
             state.phase = AskPhase.Writing
             var firstTextLogged = false
+            var budgetSpent = false
             val failed = playAskStream(
                 provider = provider,
                 question = question,
                 context = answerContext,
                 liveContext = liveContext,
+                onFailure = { if (it.budget) budgetSpent = true },
                 onFrame = { ink, elapsed ->
                     state.handwriting = ink
                     state.reply = ink.lines.joinToString(" ") { it.joinToString(" ") }
@@ -564,7 +566,9 @@ private fun AskInArScene(
                     }
                 },
             ) != null
-            if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
+            // The shared live budget is spent: say so once, above the offline answer that follows.
+            if (budgetSpent) state.notice = R.string.demo_ask_ar_live_budget
+            else if (failed) state.notice = R.string.demo_ask_ar_live_unavailable
             // The failure reason can come from the server and may contain conversation text.
             Log.i(
                 LOG_TAG,

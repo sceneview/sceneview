@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contrast
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.theme.SceneViewTokens
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -312,12 +313,17 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         // what `resetAll` already covers, so wiring `onResetSettings` to the same lambda would
         // put the very same action twice in the merged sheet (#3328).
         onReset = resetAll,
-        dock = listOf(io.github.sceneview.demo.DockItem(
-            icon = Icons.Filled.Contrast,
-            label = stringResource(R.string.contact_shadow_dock_shadows),
-            selected = shadowsEnabled,
-            onClick = { shadowsEnabled = !shadowsEnabled },
-        )),
+        dock = listOf(
+            io.github.sceneview.demo.DockItem(
+                icon = Icons.Filled.Contrast,
+                label = stringResource(R.string.contact_shadow_dock_shadows),
+                selected = shadowsEnabled,
+                onClick = { shadowsEnabled = !shadowsEnabled },
+            ),
+            // The camera alone: Reset demo also restores the shadows and the preset, which is not
+            // what someone who only dragged the camera away is asking for.
+            recenterDockItem(demoState::recenter),
+        ),
         // Reserve the selector beneath the stage; labels stay attached to their objects.
         bottomOverlayReservesScene = true,
         bottomOverlay = {
@@ -800,7 +806,7 @@ internal class ContactShadowDemoState {
      */
     var bounceElapsedNanos by mutableLongStateOf(0L)
 
-    /** Bumped by [reset]; the orbit manipulator is rebuilt at its home pose on each change. */
+    /** Bumped by [reset] and [recenter]; the orbit manipulator is rebuilt at its home pose on each change. */
     var cameraHomeGeneration by mutableIntStateOf(0)
         private set
 
@@ -809,6 +815,11 @@ internal class ContactShadowDemoState {
         intensityFactor = 1f
         wallContext = ContactShadowContext.Wall
         bounceElapsedNanos = 0L
+        recenter()
+    }
+
+    /** The dock's Recenter: the camera home, every setting left as it is. */
+    fun recenter() {
         cameraHomeGeneration++
     }
 }

@@ -91,14 +91,18 @@ is HTTP 200 with `Content-Type: text/event-stream; charset=utf-8` and exactly on
 terminal event followed by a blank line:
 
 ```text
-data: {"error":"Live question limit reached. Please try again later."}
+data: {"error":"Live question limit reached. Please try again later.","code":"budget_exhausted"}
 
 ```
 
-A counter failure uses the same framing with `Live question budget unavailable.`
-Android's `ProxyStreamingAnswerProvider` reads SSE bodies on 2xx only, and
-`AskSseParser` turns the error string into `AnswerChunk.Failed`. The separate
-per-IP throttle returns HTTP 429, which Android handles as a generic HTTP failure.
+A counter failure uses the same framing with `Live question budget unavailable.` and
+`"code":"budget_unavailable"`. `code` is the stable field clients branch on; `error` is
+human text and may change. Android's `ProxyStreamingAnswerProvider` reads SSE bodies on
+2xx only, and `AskSseParser` turns the event into `AnswerChunk.Failed(reason, code)`. On
+either budget code, Ask in AR says that live answers are used up for today and plays the
+offline answer below the notice. Older app builds ignore `code` and fall back silently.
+The separate per-IP throttle returns HTTP 429, which Android handles as a generic HTTP
+failure.
 
 The prompt asks for ASCII, at most 14 words, 1–2 short sentences, a neutral
 tone and no formatting beyond optional `*emphasis*`. This is prompt guidance,
