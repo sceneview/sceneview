@@ -1,6 +1,6 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** April 8, 2026
+**Last updated:** November 29, 2026
 
 ## Summary
 
@@ -71,6 +71,16 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 - All MCP tool calls are processed in-memory and discarded immediately after the response is returned.
 - No data is persisted to disk, database, or cloud storage by the MCP server itself.
 
+### Free generation tier (`generate_3d_model` without a key)
+
+Only when `generate_3d_model` is called for an AI model with no `TRIPO_API_KEY` or `RUNWARE_API_KEY` set, in the local package, the request is sent to SceneView's free tier at `ar.sceneview.dev`, a Cloudflare Worker run by SceneView's maintainer. It receives:
+
+- the prompt text, or the image URL, of that call;
+- a random installation id, created on first use and kept in `~/.config/sceneview-mcp/install-id` (delete the file to get a new one). It is not derived from your machine or account; it only counts the daily allowance;
+- the package name and version.
+
+The worker forwards the prompt or image to the generation providers it uses (Runware for TRELLIS.2 and its concept images) and keeps a count of generations per day. Set `SCENEVIEW_FREE_GENERATION=0` to turn the tier off; with a key set, it is never used.
+
 ### Third-Party Services
 
 | Service | Purpose | Data Sent |
@@ -82,7 +92,7 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 
 ### GDPR Compliance
 
-Compliant by design — no personal data is collected or processed.
+Compliant by design — no personal data is collected or processed. The free generation tier above receives a random installation id and the prompt of that call, and only when it is used.
 **Data Protection Officer**: not required under current processing scale.
 
 ### CCPA Compliance

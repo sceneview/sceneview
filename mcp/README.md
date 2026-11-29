@@ -370,7 +370,13 @@ Call it like `search_models({ query: "red sports car", category: "cars-vehicles"
 
 When no existing model fits, `generate_3d_model` closes the other half of the asset loop: it generates a fresh GLB from a **structured list of primitives** (parametric), a **text prompt** (text→3D) or a **source image** (image→3D) — ready for `rememberModelInstance(modelLoader, ...)` and AR placement.
 
-Everything here is free on SceneView's side: there is no paid tier and no SceneView-hosted generation API. The parametric mode runs locally with no key; the AI modes use your own provider key and are billed by that provider.
+The parametric mode runs locally with no key; the AI modes use your own provider key and are billed by that provider.
+
+### Free tier — AI generation with no key
+
+With no `TRIPO_API_KEY` or `RUNWARE_API_KEY` set, a text or image request goes to SceneView's free tier (`provider: "free"`), which runs TRELLIS.2 on SceneView's own account. It is small on purpose: a few generations per installation per day, under a fixed monthly budget for everyone together. When the allowance or the budget is used up, the tool says so, links the [waitlist](https://sceneview.github.io/teams.html#contact) and gives the key setup below; nothing else changes.
+
+It is available in the local package only (`npx -y sceneview-mcp`). It sends the prompt or the image URL and a random installation id (created on first use in `~/.config/sceneview-mcp/install-id`) to `ar.sceneview.dev`; see [PRIVACY.md](PRIVACY.md). Set `SCENEVIEW_FREE_GENERATION=0` to turn it off on your machine.
 
 ### Parametric mode — no key, no network
 

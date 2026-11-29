@@ -49,7 +49,13 @@
  * render a clear message without crashing the server.
  */
 
+import {
+  FREE_TIER_LABEL,
+  freeTierDisabledLocally,
+  generateWithFreeTier,
+} from "./generate-model-hosted.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
+import { PACKAGE_VERSION } from "./generated/version.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -87,8 +93,8 @@ const ATTRIBUTION = "Tripo AI (https://www.tripo3d.ai)";
 
 export type GenerateQuality = keyof typeof QUALITY_TIERS;
 
-/** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware. */
-export type GenerateProvider = "tripo" | "trellis";
+/** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware; `"free"` = SceneView's key-free tier. */
+export type GenerateProvider = "tripo" | "trellis" | "free";
 
 export interface GenerateModelOptions {
   /** Text prompt for text→3D. Exactly one of `prompt` / `imageUrl` is required. */
@@ -106,6 +112,12 @@ export interface GenerateModelOptions {
    * otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set.
    */
   provider?: GenerateProvider;
+  /**
+   * Allow the key-free tier (`generate-model-hosted.ts`) when no key is set.
+   * Only the local package passes true: on the shared hosted endpoint every
+   * caller would share one installation id.
+   */
+  allowFreeTier?: boolean;
   /** Test/tuning hook — poll cadence. Not exposed in the MCP schema. */
   pollIntervalMs?: number;
   /** Test/tuning hook — overall deadline. Not exposed in the MCP schema. */
@@ -130,6 +142,8 @@ export interface GeneratedModel {
   provider: GenerateProvider;
   license: string;
   attribution: string;
+  /** Free tier only: generations left today for this installation, when reported. */
+  remainingToday?: number | null;
 }
 
 export interface GenerateModelSuccess {
@@ -145,7 +159,8 @@ export type GenerateErrorCode =
   | "bad_response"
   | "invalid_input"
   | "task_failed"
-  | "timeout";
+  | "timeout"
+  | "unavailable";
 
 export interface GenerateModelError {
   ok: false;
@@ -369,9 +384,39 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   const tripoKey = process.env.TRIPO_API_KEY?.trim() ?? "";
   const runwareKey = process.env.RUNWARE_API_KEY?.trim() ?? "";
   const requested: GenerateProvider | undefined =
-    options.provider === "tripo" || options.provider === "trellis" ? options.provider : undefined;
+    options.provider === "tripo" || options.provider === "trellis" || options.provider === "free"
+      ? options.provider
+      : undefined;
+  const freeTierUsable = options.allowFreeTier === true && !freeTierDisabledLocally();
   const provider: GenerateProvider | undefined =
-    requested ?? (tripoKey ? "tripo" : runwareKey ? "trellis" : undefined);
+    requested ??
+    (tripoKey ? "tripo" : runwareKey ? "trellis" : freeTierUsable ? "free" : undefined);
+
+  if (provider === "free") {
+    const byokHelp = missingKeyError().message;
+    if (!freeTierUsable) {
+      return {
+        ok: false,
+        code: "unavailable",
+        message: [
+          options.allowFreeTier === true
+            ? "The free tier is turned off on this machine (SCENEVIEW_FREE_GENERATION=0)."
+            : "The free tier is only available in the local package (`npx -y sceneview-mcp`), not on the shared hosted endpoint.",
+          "",
+          byokHelp,
+        ].join("\n"),
+      };
+    }
+    return generateWithFreeTier({
+      prompt: hasPrompt ? prompt : undefined,
+      imageUrl: hasImage ? imageUrl : undefined,
+      quality,
+      version: PACKAGE_VERSION,
+      byokHelp,
+      pollIntervalMs: options.pollIntervalMs,
+      timeoutMs: options.timeoutMs,
+    });
+  }
 
   if (provider === "trellis") {
     if (!runwareKey) return missingKeyError("trellis");
@@ -567,9 +612,14 @@ export function formatGenerateResult(result: GenerateModelResult): string {
   }
 
   const m = result.model;
-  const trellis = m.provider === "trellis";
+  const free = m.provider === "free";
+  const trellis = m.provider === "trellis" || free;
   const sourceLabel = m.mode === "text" ? "Prompt" : "Source image";
-  const tierLabel = trellis ? TRELLIS_TIERS[m.quality].label : QUALITY_TIERS[m.quality].label;
+  const tierLabel = free
+    ? FREE_TIER_LABEL
+    : trellis
+      ? TRELLIS_TIERS[m.quality].label
+      : QUALITY_TIERS[m.quality].label;
   const expiry = trellis
     ? "the download link is temporary — download the file NOW and self-host it"
     : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
@@ -586,6 +636,9 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     `- **Task ID:** \`${m.taskId}\``,
     ...(m.creditsConsumed !== null ? [`- **Tripo credits consumed:** ${m.creditsConsumed}`] : []),
     ...(m.costUsd !== null ? [`- **Cost:** US$${m.costUsd} (billed to your Runware account)`] : []),
+    ...(free && typeof m.remainingToday === "number"
+      ? [`- **Free generations left today:** ${m.remainingToday}`]
+      : []),
     `- **License:** ${m.license}`,
     `- **Generator:** ${m.attribution}`,
     "",

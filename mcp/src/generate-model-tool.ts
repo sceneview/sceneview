@@ -7,8 +7,9 @@
  *     built locally — no key, no network (`generate-model-parametric.ts`).
  *   - "trellis" / "tripo": BYOK providers, billed to the user's own account
  *     (`generate-model.ts`, `generate-model-runware.ts`).
- *
- * There is no SceneView-hosted generation API behind any of these.
+ *   - "free": SceneView's key-free tier, small daily allowance and a hard
+ *     monthly budget on the server (`generate-model-hosted.ts`). Local
+ *     package only; used by default when no key is configured.
  */
 
 import { Buffer } from "node:buffer";
@@ -164,6 +165,7 @@ export async function runGenerate3dModel(
     imageUrl: a.imageUrl as string | undefined,
     quality: a.quality as GenerateQuality | undefined,
     provider: provider as GenerateProvider | undefined,
+    allowFreeTier: canWriteToDisk(ctx),
   });
   const baseText = formatGenerateResult(genResult);
   if (!genResult.ok) return errorResult(baseText);
