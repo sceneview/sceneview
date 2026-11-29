@@ -259,13 +259,6 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         sizeIsMeasured = true,
     ),
     PlacementModel(
-        id = "perseverance-rover",
-        displayName = "NASA Perseverance Rover",
-        assetLocation = "models/perseverance_rover.glb",
-        realWorldSizeMeters = 3.108f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
         id = "rivet-sloane-sofa",
         displayName = "Rivet Sloane sofa",
         assetLocation = "models/rivet_sloane_sofa.glb",
