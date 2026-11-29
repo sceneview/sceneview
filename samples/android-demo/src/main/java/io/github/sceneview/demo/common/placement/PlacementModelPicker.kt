@@ -164,7 +164,7 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         id = "air-jordan-1",
         displayName = "Nike Air Jordan 1",
         assetLocation = "models/air_jordan_1.glb",
-        realWorldSizeMeters = 0.300f,
+        realWorldSizeMeters = 0.310f,
         sizeIsMeasured = true,
     ),
     PlacementModel(

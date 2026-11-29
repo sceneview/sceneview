@@ -344,8 +344,6 @@ private fun StudioSection(
         subjectInstances = runCatching {
             modelLoader.createInstancedModel(
                 buffer = bytes,
-                fileLocation = path,
-                unit = null,
                 count = library.size + 2,
             )
         }.getOrDefault(emptyList())

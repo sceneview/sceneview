@@ -45,8 +45,8 @@ class ContactShadowStagingTest {
 
     @Test
     fun `the subject and the clock are drawn at their real size`() {
-        assertEquals(0.300f, STOOL_SIZE_METERS, 0.005f)
-        assertEquals(0.145f, STOOL_HEIGHT_METERS, 0.005f)
+        assertEquals(0.310f, STOOL_SIZE_METERS, 0.005f)
+        assertEquals(0.150f, STOOL_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
     }
 

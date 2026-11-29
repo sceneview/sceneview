@@ -154,7 +154,7 @@ fun ARImageDemo(onBack: () -> Unit) {
 
     // The motorcycle helmet, a real object at its real size (about 30 cm). It replaced the SMEG
     // toaster, whose lettering put a third-party trademark on the demo's own screen (#5247).
-    val subject = rememberBundledSubject(modelLoader, "models/air_jordan_1.glb", 0.30f)
+    val subject = rememberBundledSubject(modelLoader, "models/air_jordan_1.glb", HELMET_SIZE_METRES)
 
     // Decode the reference image once per composition — ARCore calls sessionConfiguration on
     // every session reconfig, so decoding inside that lambda re-opens the asset + allocates a

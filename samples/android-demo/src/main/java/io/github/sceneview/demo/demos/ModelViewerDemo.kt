@@ -297,21 +297,6 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
 )
 
 /**
- * A Poly Haven piece (CC0) bundled for the demos' own scenes: authored in metres and facing +Z,
- * opened three-quarter like a catalogue product.
- */
-private fun bundledFurniture(
-    assetPath: String,
-    title: String,
-    @StringRes description: Int,
-) = BundledViewerModel(
-    assetPath = assetPath,
-    displayName = title,
-    description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
-)
-
-/**
  * A catalogue product that ships in the APK ([CatalogueProducts.BUNDLED]): its bundled file,
  * opened three-quarter like an [hdOnly] entry, with the HD pack's render of the same bytes as
  * its card. No `hdAssetId` — the APK's copy IS the HD file, there is nothing to download.

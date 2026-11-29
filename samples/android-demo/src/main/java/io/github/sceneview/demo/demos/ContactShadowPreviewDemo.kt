@@ -695,15 +695,15 @@ internal const val CONTACT_STOOL_ASSET = "models/air_jordan_1.glb"
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
 /**
- * Real size of the Air Jordan 1 pair: 30.0 cm on its longest axis (`scaleToUnits`), 14.5 cm tall.
+ * Real size of the Air Jordan 1 pair: 31.0 cm on its longest axis (`scaleToUnits`), 15.0 cm tall.
  */
-internal const val STOOL_SIZE_METERS = 0.300f
+internal const val STOOL_SIZE_METERS = 0.310f
 
 /** Real height of the sneaker pair, metres: collar top when standing on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.145f
+internal const val STOOL_HEIGHT_METERS = 0.150f
 
 /** Real footprint across, metres (longest horizontal dimension). */
-internal const val STOOL_FOOTPRINT_METERS = 0.300f
+internal const val STOOL_FOOTPRINT_METERS = 0.310f
 
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the

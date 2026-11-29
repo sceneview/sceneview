@@ -189,8 +189,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/air_jordan_1.glb",
       "scope": "android",
-      "sha256": "3537837022a6e852e21e1408e4d8684b056c486d909e23e18204026bda9ce53e",
-      "size": 3516852,
+      "sha256": "9dd035f8101ba9c52b3ef304b766888a4370206689046b7d3294df4a6e99d270",
+      "size": 1039048,
       "source": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
       "license": "CC-BY-4.0",
       "author": "makoto"
@@ -261,8 +261,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/gopro_hero_8.glb",
       "scope": "android",
-      "sha256": "5d428d3fe0f783a353d57d4bb2e7727233a43e96cdd1edc58e18b03f6682956e",
-      "size": 2587688,
+      "sha256": "f555f44d1bbb9c020527948faee964b1a3f9e04b93fcc8994f70ed5eb555fce2",
+      "size": 356772,
       "source": "https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b",
       "license": "CC-BY-4.0",
       "author": "Umezawa"
@@ -513,8 +513,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/sony_mdr_7506.glb",
       "scope": "android",
-      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
-      "size": 1153892,
+      "sha256": "0f4d9d3b2637f03001a784d3e4981b2bd827bbc85bd039c3a89206257e91a31e",
+      "size": 720532,
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
@@ -540,8 +540,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/xbox_wireless_controller.glb",
       "scope": "android",
-      "sha256": "bd3e8ca764bd420c53bb3a159c3fb920f03c3f8a9b328b3ecde5011e10d7ea7a",
-      "size": 1386164,
+      "sha256": "6aa5ac05de93b2dc77e44f78dcff21b905ce0ecc246ecea6d64e02ae6785052c",
+      "size": 171308,
       "source": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
       "license": "CC-BY-4.0",
       "author": "Chistodrako._."
@@ -891,8 +891,8 @@
     {
       "path": "samples/web-demo/site/models/air_jordan_1.glb",
       "scope": "web-demo",
-      "sha256": "3537837022a6e852e21e1408e4d8684b056c486d909e23e18204026bda9ce53e",
-      "size": 3516852,
+      "sha256": "9dd035f8101ba9c52b3ef304b766888a4370206689046b7d3294df4a6e99d270",
+      "size": 1039048,
       "source": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
       "license": "CC-BY-4.0",
       "author": "makoto"
@@ -1017,8 +1017,8 @@
     {
       "path": "samples/web-demo/site/models/sony_mdr_7506.glb",
       "scope": "web-demo",
-      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
-      "size": 1153892,
+      "sha256": "0f4d9d3b2637f03001a784d3e4981b2bd827bbc85bd039c3a89206257e91a31e",
+      "size": 720532,
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
@@ -1053,8 +1053,8 @@
     {
       "path": "samples/web-demo/site/models/xbox_wireless_controller.glb",
       "scope": "web-demo",
-      "sha256": "bd3e8ca764bd420c53bb3a159c3fb920f03c3f8a9b328b3ecde5011e10d7ea7a",
-      "size": 1386164,
+      "sha256": "6aa5ac05de93b2dc77e44f78dcff21b905ce0ecc246ecea6d64e02ae6785052c",
+      "size": 171308,
       "source": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
       "license": "CC-BY-4.0",
       "author": "Chistodrako._."
@@ -1305,8 +1305,8 @@
     {
       "path": "website-static/models/platforms/air_jordan_1.glb",
       "scope": "web",
-      "sha256": "3537837022a6e852e21e1408e4d8684b056c486d909e23e18204026bda9ce53e",
-      "size": 3516852,
+      "sha256": "9dd035f8101ba9c52b3ef304b766888a4370206689046b7d3294df4a6e99d270",
+      "size": 1039048,
       "source": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
       "license": "CC-BY-4.0",
       "author": "makoto"
@@ -1503,8 +1503,8 @@
     {
       "path": "website-static/models/platforms/gopro_hero_8.glb",
       "scope": "web",
-      "sha256": "5d428d3fe0f783a353d57d4bb2e7727233a43e96cdd1edc58e18b03f6682956e",
-      "size": 2587688,
+      "sha256": "f555f44d1bbb9c020527948faee964b1a3f9e04b93fcc8994f70ed5eb555fce2",
+      "size": 356772,
       "source": "https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b",
       "license": "CC-BY-4.0",
       "author": "Umezawa"
@@ -1872,8 +1872,8 @@
     {
       "path": "website-static/models/platforms/sony_mdr_7506.glb",
       "scope": "web",
-      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
-      "size": 1153892,
+      "sha256": "0f4d9d3b2637f03001a784d3e4981b2bd827bbc85bd039c3a89206257e91a31e",
+      "size": 720532,
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
@@ -1971,8 +1971,8 @@
     {
       "path": "website-static/models/platforms/xbox_wireless_controller.glb",
       "scope": "web",
-      "sha256": "bd3e8ca764bd420c53bb3a159c3fb920f03c3f8a9b328b3ecde5011e10d7ea7a",
-      "size": 1386164,
+      "sha256": "6aa5ac05de93b2dc77e44f78dcff21b905ce0ecc246ecea6d64e02ae6785052c",
+      "size": 171308,
       "source": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
       "license": "CC-BY-4.0",
       "author": "Chistodrako._."
