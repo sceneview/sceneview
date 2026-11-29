@@ -11,3 +11,9 @@ ASK_CLIENT_TAG = "sceneview-ask-ar-v1"
 name = "ASK_RATE_LIMITER"
 namespace_id = "735501"
 simple = { limit = 10, period = 60 }
+
+[[d1_databases]]
+binding = "ASK_BUDGET"
+database_name = "ask-ar-budget"
+# Replace with the ID from wrangler d1 create before applying migrations.
+database_id = "00000000-0000-0000-0000-000000000000"

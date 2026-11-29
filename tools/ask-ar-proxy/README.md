@@ -6,21 +6,49 @@ testing it: deploying it, and holding its model key, is the deployer's job.
 
 ## Deploy
 
-Use Node.js 22 or newer. In this directory, run:
+Use Node.js 22.13 or newer. The Worker uses the existing per-IP rate limiter and
+one D1 database. Workers Free includes D1. Exhausting its free allowance closes
+the live path until service resumes. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
+
+In this directory, install and verify the package locally:
 
 ```sh
-npm i
-npm test
+npm ci
+npm test -- --maxWorkers=2
 npm run typecheck
-npx wrangler login
-npx wrangler secret put ANTHROPIC_API_KEY
-npx wrangler deploy
 ```
 
-`ANTHROPIC_API_KEY`: `<set with wrangler secret put>`.
-Enter it only at Wrangler's secret prompt. Do not put it in this repository,
-example files, command arguments, logs, an Android property, or the APK.
-SDK logging is explicitly disabled; upstream error bodies are not forwarded.
+For the first deployment, create the budget database in the owner's account:
+
+```sh
+npx wrangler login
+npx wrangler d1 create ask-ar-budget
+```
+
+Put its returned database ID in the existing `ASK_BUDGET` binding in
+`wrangler.toml`, replacing the all-zero placeholder. Apply the migration to that
+database, then deploy the Worker and set its model key at the secret prompt:
+
+```sh
+npx wrangler d1 migrations apply ASK_BUDGET --remote
+npx wrangler deploy
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+Keep the same database for every production route, version and redeployment.
+The migration seeds the single counter once. To change limits at any time,
+update the existing row (the numbers below are the defaults):
+
+```sh
+npx wrangler d1 execute ASK_BUDGET --remote --command "UPDATE ask_budget SET day_limit = 50, month_limit = 500 WHERE id = 1"
+```
+
+Both limits are nonnegative integers. Zero pauses paid calls. A limit change
+preserves usage already charged to the period. When replacing an older,
+unmetered proxy, allow for earlier spending when setting the remaining allowance.
+Keep the database and counters intact during the accounting period, including
+during rollbacks. Replacing the database or restoring an earlier counter gives
+the proxy a new allowance. Keep the key only in the Worker's secrets.
 
 Wrangler prints an origin like `https://ask-ar-proxy.<your-subdomain>.workers.dev`.
 Give that **origin** to the demo build (no `/ask` suffix and no key): a debug
@@ -57,9 +85,21 @@ The official `@anthropic-ai/sdk` client calls `client.messages.stream()` with
 must have `stop_reason: "end_turn"`; refusal, truncation and empty answers emit
 `data: {"error":"..."}` instead of `done`. Transport and SDK errors are generic.
 Validation errors use the same error-event shape with an appropriate HTTP status.
-Cancellation aborts the SDK stream; retries are disabled to keep startup latency low.
+Cancellation aborts the SDK stream. When either global cap is reached, the response
+is HTTP 200 with `Content-Type: text/event-stream; charset=utf-8` and exactly one
+terminal event followed by a blank line:
 
-The prompt asks for ASCII, at most 14 words, 1–2 short sentences, a warm playful
+```text
+data: {"error":"Live question limit reached. Please try again later."}
+
+```
+
+A counter failure uses the same framing with `Live question budget unavailable.`
+Android's `ProxyStreamingAnswerProvider` reads SSE bodies on 2xx only, and
+`AskSseParser` turns the error string into `AnswerChunk.Failed`. The separate
+per-IP throttle returns HTTP 429, which Android handles as a generic HTTP failure.
+
+The prompt asks for ASCII, at most 14 words, 1–2 short sentences, a neutral
 tone and no formatting beyond optional `*emphasis*`. This is prompt guidance,
 not a post-generation rewrite: raw deltas arrive immediately. Facts are in a delimited `<room_facts>` JSON block, explicitly data rather than
 instructions. Numbers must come from those facts, with unit conversion/rounding
@@ -92,8 +132,11 @@ No trailing tag needs buffering. The protocol also accepts `none` on Android.
 
 Surface kinds are `wall`, `floor`, `table`, `ceiling`, `other`. Extents describe
 only the detected plane, not the full wall or room. Android scales the frame to
-at most 768 px on the long side and encodes JPEG at quality 70. The Worker checks
-media type and base64 length/syntax; it does not decode images to verify dimensions.
+at most 768 px on the long side and encodes JPEG at quality 70. The Worker
+independently checks the media type, base64 size and syntax, then reads the decoded JPEG markers through the
+end of the final scan. It accepts a single sequential or progressive DCT frame
+of 1–768 pixels per side and rejects extra frames, trailing data and height
+overrides. The provider still decodes the compressed pixels.
 
 Only when live mode is on, each question sends its text, available AR measurements,
 phone local time/offset and locale, and **one camera frame per question** if ARCore
@@ -112,8 +155,12 @@ are approximate, outdoors and current; they cannot establish indoor temperature
 or predict later rain. Code descriptions follow [Open-Meteo's WMO table](https://open-meteo.com/en/docs).
 
 The Worker never logs questions, frames, coordinates or upstream error bodies.
-Only normalized weather facts enter the Cache API; images and questions are not
-cached by this code. Provider data handling still applies to requests it receives.
+The weather cache holds normalized conditions under a key containing the rounded
+coordinates. The per-IP limiter receives the IP. D1 stores a singleton ID, the
+last reservation's UTC date, two aggregate counts and their limits. It receives
+no IP, question, image or location. Questions and images are sent to the
+model only after reservation and are never saved by the Worker. Cloudflare and
+the upstream providers apply their own data handling policies.
 
 ## Abuse limits and cost
 
@@ -130,14 +177,36 @@ cached by this code. Provider data handling still applies to requests it receive
   capped separately at 400 KB (409,600 ASCII characters).
 - CORS is off: no access-control headers, no OPTIONS handler, and requests carrying
   `Origin` are rejected. Non-browser clients can still imitate the public tag.
-- Each answer is one short model call (at most 200 output tokens), with an
-  optional camera frame capped at 768 px on its long side. Check the model's
-  current pricing before deploying.
+- The model receives up to 4,096 UTF-8 bytes of text in total (system prompt,
+  delimiters, question and serialized facts), one optional JPEG up to 307,200
+  decoded bytes and 768 × 768 pixels, and a ceiling of 200 output tokens.
+- **50 paid attempts per UTC day and 500 per UTC calendar month** are shared by
+  all callers and Cloudflare locations using this database. One conditional
+  SQLite update at the D1 primary rolls the periods and increments both counts
+  before the SDK runs. Concurrent requests compete for the same row. A missing
+  binding, missing or invalid row, or failed write prevents the model call.
+  Unused periods need no scheduled reset. [D1 concurrency](https://developers.cloudflare.com/d1/reference/faq/)
+- The reservation buys one outbound attempt on its UTC date. The transport
+  rejects reuse, midnight rollover and redirects. SDK retries are disabled.
+  Failures, timeouts and cancellations after reservation consume the slot.
 
-References: [official SDK](https://github.com/anthropics/anthropic-sdk-typescript),
-[Haiku model](https://platform.claude.com/docs/en/models/haiku-5-5/overview),
-[effort](https://platform.claude.com/docs/en/build-with-claude/effort),
-[Cloudflare rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+### Pricing the ceiling
+
+The repository gives no price for `claude-haiku-5-5`. Let `I` be an upper
+bound on billable input tokens for the bounded text **plus** one maximum-size
+image and provider message overhead. The model's published maximum input
+tokens per request is a conservative value if a tighter documented vision
+bound is unavailable. Image bytes and pixels are not token counts.
+
+At rates `P_in` and `P_out` in USD per million tokens, the provider cost is at
+most `C = (I × P_in + 200 × P_out) / 1,000,000` dollars per attempt. Use the
+highest applicable rates and add any fixed per-call charge to `C`. This assumes
+token billing for a single Messages request, with no tools or other paid
+features. **Daily ≤ 50 × C USD and monthly ≤ 500 × C USD.** For example, if the
+owner verifies a worst case of $0.01 per attempt, those bounds are **$0.50/day
+and $5/month**. The example is conditional. These limits cover model calls
+dispatched by this proxy. Separate key usage and Cloudflare plan charges have
+their own billing.
 
 ## Smoke test after deployment
 
