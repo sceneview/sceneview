@@ -143,15 +143,16 @@ enum class RigSubject(
     Armchair(
         label = "Armchair",
         assetPath = "models/rivet_aiden_armchair.glb",
-        groundX = 0.68f,
-        groundZ = 0.34f,
+        groundX = 0.74f,
+        groundZ = -0.30f,
         extent = 0.93f * SET_SCALE,
-        // Forward of the sofa's right end and turned in towards its seat, the way an armchair
-        // stands in a seating group: 34 cm of floor (real scale) between the two at the closest,
-        // a gap a person walks through. At (0.66, 0.12) turned −34° it stood 5 cm from the sofa
-        // and read as touching it from the Hero angle (2026-11-29 review). Its right side stays
-        // inside the Hero frame, which cuts anything further right.
-        yawDegrees = -50f,
+        // Beside the sofa's right end, set a little back and turned in towards the room, the way
+        // an armchair closes an L-shaped seating group: 42 cm of floor (real scale) between the
+        // two at the closest, a gap a person walks through, and from the Hero angle the two
+        // silhouettes no longer overlap. At (0.66, 0.12) turned −34° it stood 5 cm from the sofa
+        // and read as touching it (2026-11-29 review); set forward instead, it hid the sofa's arm.
+        // [CameraRig.SCENE_TARGET] is centred on the group so its right side stays in frame.
+        yawDegrees = -70f,
         // 0.77 m tall for 0.93 m wide.
         heightRatio = 0.83f,
     ),
@@ -229,8 +230,14 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /** Centre of the three-subject stage — the pivot the Recenter action returns to. */
-    val SCENE_TARGET: Position = Position(0f, 0.34f, 0.02f)
+    /**
+     * Centre of the three-subject stage — the pivot the Recenter action returns to.
+     *
+     * Not the sofa's own centre: the armchair closes the group on the sofa's right, so the
+     * group's middle along the Hero camera's right vector sits 0.23 m right of the sofa. Aimed
+     * at the sofa, the Hero frame cut the armchair in half.
+     */
+    val SCENE_TARGET: Position = Position(0.20f, 0.34f, -0.10f)
 
     /**
      * World-space extents of the whole stage, feeding its auto-fit distance.
@@ -256,7 +263,7 @@ object CameraRig {
      * the slack showing as empty floor. Per-subject fits keep the stock fill: a single subject
      * roughly *is* its bounding sphere, and there the default already frames it.
      */
-    const val STAGE_FILL: Float = 1.24f
+    const val STAGE_FILL: Float = 1.08f
 
     /**
      * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
