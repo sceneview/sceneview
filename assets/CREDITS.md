@@ -12,7 +12,7 @@ Source of truth: [`assets/catalog.json`](catalog.json). This file is generated
 by [`.claude/scripts/generate-credits.py`](../.claude/scripts/generate-credits.py).
 Re-run the script after any catalog edit to keep both files in sync.
 
-Total models: **144** (plus 6 pending metadata, 9 pending license review).
+Total models: **145** (plus 6 pending metadata, 9 pending license review).
 
 ---
 
@@ -170,6 +170,10 @@ Total models: **144** (plus 6 pending metadata, 9 pending license review).
 
 - **[Bell X-1 (1947)](http://n2t.net/ark:/65665/nv99a205dd3-3969-43d2-971c-d3d3e6c6b1f2)** by Smithsonian National Air and Space Museum — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **[Triceratops skeleton](http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b)** by Smithsonian National Museum of Natural History — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+## Procedural
+
+- **[Cobalt butterfly](https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Threejs
 
