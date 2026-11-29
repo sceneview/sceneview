@@ -106,6 +106,8 @@ enum class CameraView(
  *                      the content extent the per-subject auto-fit distance is computed from.
  * @property yawDegrees Resting yaw, so each subject presents its best side to the Hero angle
  *                      instead of all three facing the same way like stock on a shelf.
+ * @property heightRatio Height over [extent]: 1 for a subject whose height is its longest side,
+ *                      less for a wide one (a sofa), so a focus aims at the middle of its height.
  */
 enum class RigSubject(
     val label: String,
@@ -114,44 +116,59 @@ enum class RigSubject(
     val groundZ: Float,
     val extent: Float,
     val yawDegrees: Float,
+    val heightRatio: Float = 1f,
 ) {
-    // Sheen fabric over a wooden frame (Khronos, CC0): the centre of the stage, where the camera
-    // flies first. It replaced the motorcycle helmet, which every other demo also showed (2026
-    // walkthrough: "the same helmet on every card").
-    SheenChair(
-        label = "Sheen Chair",
-        assetPath = "models/khronos_sheen_chair.glb",
+    // A living-room set, the job a furniture retailer does with SceneView: the Rivet Sloane sofa
+    // at the centre, where the camera flies first, the Rivet Aiden armchair turned towards it and
+    // the Rivet arc floor lamp reaching over the sofa's end (Amazon Berkeley Objects, CC-BY 4.0).
+    // It replaced the Sheen Chair, the Shiba and the Khronos Lantern: a conformance asset, a toy
+    // dog and a garden lantern, three objects no room holds together (2026-11-29 asset bar).
+    //
+    // The set is the real room at 0.42 scale, every piece by the same factor: sofa 2.14 m,
+    // armchair 0.93 m, lamp 1.93 m tall. The stage, its camera fits and its pan bounds were
+    // tuned at that size, and one shared factor keeps the three true to each other.
+    //
+    // No subject on this stage may carry a third-party trademark: its catalog card and any
+    // store capture of it show them all (#5247). None of the three does.
+    Sofa(
+        label = "Sofa",
+        assetPath = "models/rivet_sloane_sofa.glb",
         groundX = 0f,
         groundZ = 0f,
-        // Wider than it is tall: its width is its extent, so a little more than the helmet had
-        // keeps the same visual mass at the centre.
-        extent = 0.62f,
-        yawDegrees = -22f,
+        extent = 2.14f * SET_SCALE,
+        yawDegrees = 18f,
+        // 0.89 m tall for 2.14 m long.
+        heightRatio = 0.42f,
     ),
-    // No subject on this stage may carry a third-party trademark: its catalog card and any
-    // store capture of it show them all (#5247). That ruled out the Nike sneaker and the
-    // Canon film camera the stage used to hold.
-    Shiba(
-        label = "Shiba",
-        assetPath = "models/shiba.glb",
-        groundX = 0.44f,
-        groundZ = -0.27f,
-        // The long, low one of the three (it took the toy car's place): nose to tail is its
-        // extent. The three subjects are matched by visual mass, not by bounding-box extent.
-        extent = 0.6f,
-        yawDegrees = 38f,
+    Armchair(
+        label = "Armchair",
+        assetPath = "models/rivet_aiden_armchair.glb",
+        groundX = 0.74f,
+        groundZ = -0.30f,
+        extent = 0.93f * SET_SCALE,
+        // Beside the sofa's right end, set a little back and turned in towards the room, the way
+        // an armchair closes an L-shaped seating group: 42 cm of floor (real scale) between the
+        // two at the closest, a gap a person walks through, and from the Hero angle the two
+        // silhouettes no longer overlap. At (0.66, 0.12) turned −34° it stood 5 cm from the sofa
+        // and read as touching it (2026-11-29 review); set forward instead, it hid the sofa's arm.
+        // [CameraRig.SCENE_TARGET] is centred on the group so its right side stays in frame.
+        yawDegrees = -70f,
+        // 0.77 m tall for 0.93 m wide.
+        heightRatio = 0.83f,
     ),
-    Lantern(
-        label = "Lantern",
-        assetPath = "models/khronos_lantern.glb",
-        groundX = -0.44f,
-        groundZ = 0.27f,
-        // Tall and thin, the counterweight to the long dog: its height is its extent, so it
-        // needs a larger one than the chair to read as more than a stick.
-        extent = 0.66f,
-        yawDegrees = -34f,
+    FloorLamp(
+        label = "Floor lamp",
+        assetPath = "models/rivet_arc_floor_lamp.glb",
+        groundX = -0.72f,
+        groundZ = -0.26f,
+        // Its height is its longest side.
+        extent = 1.93f * SET_SCALE,
+        yawDegrees = 104f,
     ),
 }
+
+/** Scale of the living-room set on the camera stage: see [RigSubject]. */
+internal const val SET_SCALE: Float = 0.42f
 
 /**
  * The camera maths of the `camera-gestures` demo, as pure functions.
@@ -213,8 +230,14 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /** Centre of the three-subject stage — the pivot the Recenter action returns to. */
-    val SCENE_TARGET: Position = Position(0f, 0.34f, 0.02f)
+    /**
+     * Centre of the three-subject stage — the pivot the Recenter action returns to.
+     *
+     * Not the sofa's own centre: the armchair closes the group on the sofa's right, so the
+     * group's middle along the Hero camera's right vector sits 0.23 m right of the sofa. Aimed
+     * at the sofa, the Hero frame cut the armchair in half.
+     */
+    val SCENE_TARGET: Position = Position(0.20f, 0.34f, -0.10f)
 
     /**
      * World-space extents of the whole stage, feeding its auto-fit distance.
@@ -240,14 +263,14 @@ object CameraRig {
      * the slack showing as empty floor. Per-subject fits keep the stock fill: a single subject
      * roughly *is* its bounding sphere, and there the default already frames it.
      */
-    const val STAGE_FILL: Float = 1.24f
+    const val STAGE_FILL: Float = 1.08f
 
     /**
      * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
      * the spot it stands on. Framing an object from its feet puts it in the top half of the frame.
      */
     fun focusTarget(subject: RigSubject): Position =
-        Position(subject.groundX, subject.extent * 0.46f, subject.groundZ)
+        Position(subject.groundX, subject.extent * subject.heightRatio * 0.46f, subject.groundZ)
 
     /** Eye position for [pose] — the single conversion from spherical to world space. */
     fun eye(pose: OrbitPose): Position {

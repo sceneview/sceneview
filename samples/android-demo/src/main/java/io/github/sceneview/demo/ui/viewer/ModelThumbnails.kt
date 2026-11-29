@@ -38,6 +38,14 @@ object ModelThumbnails {
         "kitchenaid_stand_mixer" to R.drawable.model_thumb_hd_kitchenaid_stand_mixer,
         "air_jordan_1" to R.drawable.model_thumb_hd_air_jordan_1,
         "canon_at1" to R.drawable.model_thumb_hd_canon_at1,
+        // Poly Haven furniture (CC0) bundled for the demos' own scenes (2026-11-29 asset bar):
+        // rendered from the bundled GLB in Blender Cycles (studio_warm IBL, transparent background),
+        // not yet through tools/demo-previews.
+        "polyhaven_mid_century_lounge_chair" to R.drawable.model_thumb_polyhaven_mid_century_lounge_chair,
+        "polyhaven_modern_arm_chair_01" to R.drawable.model_thumb_polyhaven_modern_arm_chair_01,
+        "polyhaven_green_chair_01" to R.drawable.model_thumb_polyhaven_green_chair_01,
+        "polyhaven_metal_stool_02" to R.drawable.model_thumb_polyhaven_metal_stool_02,
+        "polyhaven_wall_clock" to R.drawable.model_thumb_polyhaven_wall_clock,
         // HD pack scans with no bundled stand-in: keyed by the entry's `thumbnailStem`, rendered
         // from the downloaded GLB itself. The viewer also shows them on the stage until it loads.
         "hd_apollo11_exterior" to R.drawable.model_thumb_hd_apollo11_exterior,
