@@ -62,15 +62,16 @@ object LightingStage {
     /** Hero size, world units on the chair's longest axis (its height). */
     const val HERO_UNITS: Float = 0.5f
 
-    /** Where the hero's base stands: on the floor, 1 cm above [FLOOR_TOP]'s slab top. */
+    /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
     const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
 
     /**
      * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
-     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 cm below that,
-     * close enough to read as contact under ambient occlusion without the mesh intersecting it.
+     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
+     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
+     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
      */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.01f
+    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f

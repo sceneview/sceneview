@@ -24,6 +24,8 @@ class ForbiddenDemoModelsTest {
     /** Files that still name a banned model, each with the screen it feeds. Shrink only. */
     private val PENDING: Map<String, String> = mapOf(
         "ARCloudAnchorDemo.kt" to "ar-cloud-anchor: the hosted anchor's model",
+        "ARFeatureComparison.kt" to "AR feature comparison: DemoMath.HELMET_ASSET",
+        "ARImageDemo.kt" to "ar-image: DemoMath.HELMET_ASSET on the tracked image",
         "ARDepthOfFieldDemo.kt" to "ar-depth-of-field: the subject",
         "ARGeospatialAnchorsDemo.kt" to "ar-geospatial-anchors: terrain and rooftop drops",
         "ARPoseDemo.kt" to "ar-placement Free pose (deep link only)",
@@ -35,11 +37,41 @@ class ForbiddenDemoModelsTest {
         "SampleAssets.kt" to "Sketchfab registry: offline fallbacks of streamed models",
     )
 
+    private val sources: List<File> by lazy {
+        sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+    }
+
+    /**
+     * References to a non-private constant that holds a banned path — `DemoMath.HELMET_ASSET`
+     * for a constant inside an object, the bare name for a top-level one. A screen that loads
+     * the helmet through `DemoMath.HELMET_ASSET` never spells its path, so matching the path
+     * alone let ARImageDemo through (#5363 review).
+     */
+    private val bannedConstantReferences: List<Regex> by lazy {
+        sources.flatMap { file ->
+            val text = file.readText()
+            BANNED_CONSTANT.findAll(text).mapNotNull { match ->
+                if (match.groupValues[1].contains("private")) return@mapNotNull null
+                val name = match.groupValues[2]
+                val indented = match.groupValues[1].startsWith(" ") || match.groupValues[1].startsWith("\t")
+                val owner = if (indented) {
+                    OBJECT_DECLARATION.findAll(text.substring(0, match.range.first)).lastOrNull()
+                        ?.groupValues?.get(1)
+                } else {
+                    null
+                }
+                Regex(if (owner != null) "\\b$owner\\.$name\\b" else "\\b$name\\b")
+            }.toList()
+        }
+    }
+
+    private fun namesBannedModel(text: String): Boolean =
+        BANNED.containsMatchIn(text) || bannedConstantReferences.any { it.containsMatchIn(text) }
+
     @Test
     fun `no demo screen outside the pending list names a banned model`() {
-        val offenders = sourceRoot.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .filter { BANNED.containsMatchIn(it.readText()) }
+        val offenders = sources
+            .filter { namesBannedModel(it.readText()) }
             .map { it.name }
             .toSortedSet()
         val unexpected = offenders - PENDING.keys
@@ -50,9 +82,8 @@ class ForbiddenDemoModelsTest {
     fun `the pending list holds no file that has been cleaned`() {
         // A cleaned file must leave the list, so it cannot quietly take a banned model back.
         val stale = PENDING.keys.filter { name ->
-            val file = sourceRoot.walkTopDown().firstOrNull { it.isFile && it.name == name }
-                ?: return@filter true
-            !BANNED.containsMatchIn(file.readText())
+            val file = sources.firstOrNull { it.name == name } ?: return@filter true
+            !namesBannedModel(file.readText())
         }
         assertEquals("cleaned files still listed as pending", emptyList<String>(), stale)
     }
@@ -70,7 +101,22 @@ class ForbiddenDemoModelsTest {
         ).forEach { assertTrue(it, !BANNED.containsMatchIn("\"$it\"")) }
     }
 
+    @Test
+    fun `a screen that loads a banned model through a constant is caught`() {
+        assertTrue(bannedConstantReferences.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
+        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair: not a reference.
+        assertTrue(bannedConstantReferences.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
+    }
+
     private companion object {
+        /** `const val NAME = "models/<banned>.glb"`, with its modifiers and indentation. */
+        val BANNED_CONSTANT = Regex(
+            "(?m)^([ \\t]*(?:(?:private|internal|public)\\s+)?)const\\s+val\\s+(\\w+)\\s*(?::\\s*String\\s*)?=\\s*" +
+                "\"models/(?:khronos_[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
+                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame)\\.glb\"",
+        )
+        val OBJECT_DECLARATION = Regex("(?m)^[ \\t]*(?:(?:private|internal|public|data)\\s+)*object\\s+(\\w+)")
+
         val BANNED = Regex(
             "\"models/(khronos_[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
                 "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame)\\.glb\"",
