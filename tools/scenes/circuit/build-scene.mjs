@@ -1,13 +1,13 @@
 // Night circuit — builds the one GLB of the homepage showpiece scene:
-// the Car Concept (Khronos glTF sample, CC BY 4.0) on a procedural start grid.
-//   node build-scene.mjs <CarConcept.glb> <texturesDir> <out.glb> [--meshopt]
-// Changes made to the car: the third-party logos are replaced (number plate, tyre
-// sidewalls), the largest textures are resized, the paint's flake normal is toned down
-// (under small bright lamps it read as grain). Everything else in the file is generated here.
+// the Ferrari F40 (CC BY 4.0, Black Snow) on a procedural wet start grid.
+//   node build-scene.mjs <ferrari_f40.glb> <texturesDir> <out.glb> [--meshopt]
+// Also stays compatible with legacy CarConcept inputs. Everything outside the car
+// (start grid, wet asphalt, puddles, grandstands, LED boards, gantry, skyline,
+// rain, headlight beams, baked contact shadow) is generated here.
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO, PropertyType, TextureInfo } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, KHRMaterialsEmissiveStrength, KHRMaterialsUnlit, KHRTextureTransform, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, KHRMaterialsClearcoat, KHRMaterialsEmissiveStrength, KHRMaterialsUnlit, KHRTextureTransform, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, meshopt, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { execFileSync } from 'node:child_process';
@@ -21,31 +21,71 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 const doc = await io.read(carPath);
 const root = doc.getRoot(), scene = root.listScenes()[0], buf = root.listBuffers()[0];
 const read = (f) => fs.readFileSync(path.join(texDir, f));
+const emissiveStrength = doc.createExtension(KHRMaterialsEmissiveStrength);
+const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
 
-// ── Car textures ──
-const tex = root.listTextures();
-const bySize = (w, h) => tex.filter((t) => { const s = t.getSize(); return s && s[0] === w && s[1] === h; });
-// Number plate / badge artwork (the 512x128 wordmark used by the plate and as an emissive mask).
-const plate = bySize(512, 128).find((t) => t.listParents().some((p) => p.getName && p.getName() === 'License'));
-plate.setImage(read('plate.png')).setMimeType('image/png');
-// Tyre sidewall: base colour (logos) and normal map (embossed logos).
-const side = root.listMaterials().find((m) => m.getName() === 'Tireside');
-side.getBaseColorTexture().setImage(read('tire_color.png')).setMimeType('image/png');
-side.getNormalTexture().setImage(read('tire_normal.png')).setMimeType('image/png');
-for (const m of root.listMaterials()) if (/^Paint \d Carmine$/.test(m.getName())) m.setNormalScale(m.getNormalScale() * 0.35);
-// Largest textures: resize / re-encode with ffmpeg (no logos in these).
-function reencode(t, args, mime) {
-  const tmpIn = path.join(texDir, '_in.png'), tmpOut = path.join(texDir, mime === 'image/jpeg' ? '_out.jpg' : '_out.png');
-  fs.writeFileSync(tmpIn, t.getImage());
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', tmpIn, ...args, tmpOut]);
-  t.setImage(fs.readFileSync(tmpOut)).setMimeType(mime);
-  fs.unlinkSync(tmpIn); fs.unlinkSync(tmpOut);
-}
-for (const t of tex) {
-  const s = t.getSize(), bytes = t.getImage().byteLength;
-  if (t === plate || !s) continue;
-  if (s[0] === 2048) reencode(t, ['-vf', 'scale=1024:1024:flags=lanczos', '-q:v', '3'], 'image/jpeg');
-  else if (bytes > 90000 && t.getMimeType() === 'image/png') reencode(t, ['-q:v', '2'], 'image/jpeg');
+// ── Car materials & textures ──
+const mats = root.listMaterials();
+const isFerrariF40 = mats.some((m) => m.getName() === 'super_headlight' || m.getName() === 'F40_Brake');
+if (isFerrariF40) {
+  for (const m of mats) {
+    const name = m.getName();
+    if (name === 'material') {
+      // Deep Rosso Corsa clear-coated lacquer paint under night floods
+      m.setBaseColorFactor([0.32, 0.007, 0.006, 1.0])
+        .setMetallicFactor(0.12)
+        .setRoughnessFactor(0.16)
+        .setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat()
+          .setClearcoatFactor(1.0)
+          .setClearcoatRoughnessFactor(0.03));
+    } else if (name === 'super_headlight') {
+      m.setName('Headlight')
+        .setBaseColorFactor([0.92, 0.96, 1.0, 1.0])
+        .setEmissiveFactor([0.82, 0.90, 1.0])
+        .setRoughnessFactor(0.1)
+        .setExtension('KHR_materials_emissive_strength', emissiveStrength.createEmissiveStrength().setEmissiveStrength(10));
+    } else if (name === 'super_brakelight') {
+      m.setName('Brakelight')
+        .setBaseColorFactor([0.85, 0.02, 0.01, 1.0])
+        .setEmissiveFactor([1.0, 0.04, 0.01])
+        .setRoughnessFactor(0.15)
+        .setExtension('KHR_materials_emissive_strength', emissiveStrength.createEmissiveStrength().setEmissiveStrength(2));
+    } else if (name === 'super_signal_L') {
+      m.setName('Signallight')
+        .setBaseColorFactor([0.95, 0.28, 0.0, 1.0])
+        .setEmissiveFactor([1.0, 0.36, 0.0])
+        .setRoughnessFactor(0.15)
+        .setExtension('KHR_materials_emissive_strength', emissiveStrength.createEmissiveStrength().setEmissiveStrength(2));
+    } else if (name === 'F40_Rrims') {
+      m.setMetallicFactor(0.92).setRoughnessFactor(0.18);
+    } else if (name === 'F40_Chrome' || name === 'F40_Chrome.001') {
+      m.setMetallicFactor(1.0).setRoughnessFactor(0.08);
+    }
+  }
+} else {
+  const tex = root.listTextures();
+  const bySize = (w, h) => tex.filter((t) => { const s = t.getSize(); return s && s[0] === w && s[1] === h; });
+  const plate = bySize(512, 128).find((t) => t.listParents().some((p) => p.getName && p.getName() === 'License'));
+  if (plate) plate.setImage(read('plate.png')).setMimeType('image/png');
+  const side = mats.find((m) => m.getName() === 'Tireside');
+  if (side) {
+    side.getBaseColorTexture()?.setImage(read('tire_color.png')).setMimeType('image/png');
+    side.getNormalTexture()?.setImage(read('tire_normal.png')).setMimeType('image/png');
+  }
+  for (const m of mats) if (/^Paint \d Carmine$/.test(m.getName())) m.setNormalScale(m.getNormalScale() * 0.35);
+  function reencode(t, args, mime) {
+    const tmpIn = path.join(texDir, '_in.png'), tmpOut = path.join(texDir, mime === 'image/jpeg' ? '_out.jpg' : '_out.png');
+    fs.writeFileSync(tmpIn, t.getImage());
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', tmpIn, ...args, tmpOut]);
+    t.setImage(fs.readFileSync(tmpOut)).setMimeType(mime);
+    fs.unlinkSync(tmpIn); fs.unlinkSync(tmpOut);
+  }
+  for (const t of tex) {
+    const s = t.getSize(), bytes = t.getImage().byteLength;
+    if (t === plate || !s) continue;
+    if (s[0] === 2048) reencode(t, ['-vf', 'scale=1024:1024:flags=lanczos', '-q:v', '3'], 'image/jpeg');
+    else if (bytes > 90000 && t.getMimeType() === 'image/png') reencode(t, ['-q:v', '2'], 'image/jpeg');
+  }
 }
 
 // The car's own nodes, before the set joins them in the scene (the contact shadow below
@@ -93,7 +133,6 @@ function addMesh(name, geo, material, colors) {
 }
 
 const set = buildSet();
-const emissiveStrength = doc.createExtension(KHRMaterialsEmissiveStrength);
 const groups = {};
 for (const b of set.boxes) (groups[b.mat] = groups[b.mat] || new Geo()).box(b.c, b.s);
 for (const [name, geo] of Object.entries(groups)) {
@@ -214,8 +253,11 @@ const fadeMaterial = (name, rgba) => {
     const A = ring(0, r0), B = ring(1, r1);
     for (let k = 0; k < seg; k++) geo.quad(A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k]);
   };
-  cone([0.72, 0.66, 2.35], [0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
-  cone([-0.72, 0.66, 2.35], [-0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
+  const beamX = isFerrariF40 ? 0.72 : 0.72;
+  const beamY = isFerrariF40 ? 0.56 : 0.66;
+  const beamZ = isFerrariF40 ? 2.18 : 2.35;
+  cone([beamX, beamY, beamZ], [0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
+  cone([-beamX, beamY, beamZ], [-0.06, -0.05, 1], 7.5, 0.1, 1.25, 18);
   addMesh('Beams', geo, fadeMaterial('Beam', [0.72, 0.85, 1, 0.045]));
 }
 
