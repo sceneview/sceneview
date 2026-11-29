@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_added">NEW EXPERIENCE</string>
+    <string name="news_fixed">FEELS BETTER</string>
+    <string name="news_faster">MORE FLUID</string>
+    <string name="news_simpler">SIMPLIFIED</string>
+    <string name="news_refined">REFINED</string>
+    <string name="news_try_sample">Try it now</string>
+    <string name="news_app_update">Around the app</string>
+    <string name="news_app_preview">SceneView home preview</string>
+    <string name="news_empty_title">You’re all caught up.</string>
+    <string name="news_empty_body">New experiences will appear here with a preview and a shortcut to try them.</string>
+</resources>
