@@ -6,33 +6,47 @@
 <resources>
 
     <string name="demo_ar_pool_title">Pool in your garden</string>
-    <string name="demo_ar_pool_subtitle">A real-size pool dug into your lawn</string>
+    <string name="demo_ar_pool_subtitle">Configure an in-ground pool at 1:1 or 1:10 tabletop scale</string>
 
     <!-- Sheet intro: what the user sees and what to do. -->
-    <string name="ar_pool_intro">An in-ground pool at real size, cut into the ground in front of you. Point at a lawn or a floor, then drag it into place and twist to turn it. Only the opening is drawn: the ground around it stays real.</string>
+    <string name="ar_pool_intro">Preview an in-ground pool cut into your lawn at 1:1 scale, or switch to 1:10 Tabletop to inspect finishes, Roman steps and night lighting indoors on any table. Drag to move and twist to align.</string>
     <!-- Gesture hint shown once, after the pool lands. -->
-    <string name="ar_pool_hint">Drag to move. Twist to turn. The pool stays at real size.</string>
+    <string name="ar_pool_hint">Drag to move · Twist to align · Switch 1:10 for tabletop</string>
 
     <string name="ar_pool_size">Size</string>
     <!-- One size option: length × width, in whole metres. -->
     <string name="ar_pool_size_option">%1$d × %2$d m</string>
-    <!-- Status pill once placed: length × width, then the shallow and deep end depths. -->
-    <string name="ar_pool_dimensions">%1$d × %2$d m · %3$.1f–%4$.1f m deep</string>
+    <!-- Status pill once placed: length × width, surface area and water volume. -->
+    <string name="ar_pool_dimensions">%1$d × %2$d m · %3$d m² · %4$d m³</string>
     <!-- QA only: the pool is drawn at a sixth of its size to fit an indoor recording. -->
     <string name="ar_pool_dimensions_miniature">%1$s · shown at 1:6</string>
+    <string name="ar_pool_dimensions_tabletop">1:10 model · %1$s</string>
+
+    <string name="ar_pool_scale">Scale</string>
+    <string name="ar_pool_scale_garden">1:1 Garden</string>
+    <string name="ar_pool_scale_tabletop">1:10 Model</string>
+    <string name="ar_pool_scale_dock">Scale</string>
+    <string name="ar_pool_scale_label">Scale mode: %1$s</string>
 
     <string name="ar_pool_liner">Liner</string>
-    <string name="ar_pool_liner_white">White</string>
-    <string name="ar_pool_liner_sand">Sand</string>
-    <string name="ar_pool_liner_gray">Light gray</string>
-    <string name="ar_pool_liner_blue">Blue</string>
+    <string name="ar_pool_liner_white">Carrara</string>
+    <string name="ar_pool_liner_sand">Riviera</string>
+    <string name="ar_pool_liner_gray">Basalt</string>
+    <string name="ar_pool_liner_blue">Aegean</string>
     <!-- Accessible name of the dock button that cycles the liner color. -->
     <string name="ar_pool_liner_label">Liner color: %1$s</string>
+
+    <string name="ar_pool_coping">Coping stone</string>
+    <string name="ar_pool_coping_limestone">Limestone</string>
+    <string name="ar_pool_coping_travertine">Travertine</string>
+    <string name="ar_pool_coping_basalt">Dark basalt</string>
+    <string name="ar_pool_coping_dock">Stone</string>
+    <string name="ar_pool_coping_label">Coping stone: %1$s</string>
 
     <!-- Dock caption (one word) and accessible name of the night toggle: the garden goes
          dark and the two underwater lamps light the pool. -->
     <string name="ar_pool_night">Night</string>
     <string name="ar_pool_night_label">Night, pool lights on</string>
-    <string name="ar_pool_night_switch">Night, with the pool lights on</string>
+    <string name="ar_pool_night_switch">Night, with underwater LEDs</string>
 
 </resources>
