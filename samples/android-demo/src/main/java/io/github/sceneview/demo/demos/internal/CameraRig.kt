@@ -115,26 +115,30 @@ enum class RigSubject(
     val extent: Float,
     val yawDegrees: Float,
 ) {
-    Helmet(
-        label = "Motorcycle Helmet",
-        assetPath = "models/moto_helmet_v2.glb",
+    // Sheen fabric over a wooden frame (Khronos, CC0): the centre of the stage, where the camera
+    // flies first. It replaced the motorcycle helmet, which every other demo also showed (2026
+    // walkthrough: "the same helmet on every card").
+    SheenChair(
+        label = "Sheen Chair",
+        assetPath = "models/khronos_sheen_chair.glb",
         groundX = 0f,
         groundZ = 0f,
-        extent = 0.58f,
+        // Wider than it is tall: its width is its extent, so a little more than the helmet had
+        // keeps the same visual mass at the centre.
+        extent = 0.62f,
         yawDegrees = -22f,
     ),
     // No subject on this stage may carry a third-party trademark: its catalog card and any
     // store capture of it show them all (#5247). That ruled out the Nike sneaker and the
     // Canon film camera the stage used to hold.
-    ToyCar(
-        label = "Toy Car",
-        assetPath = "models/khronos_toy_car.glb",
+    Shiba(
+        label = "Shiba",
+        assetPath = "models/shiba.glb",
         groundX = 0.44f,
         groundZ = -0.27f,
-        // Long and low, the car on a draped cloth wider than itself: at the helmet's extent the
-        // car would be a speck on the cloth. The three subjects are matched by visual mass, not
-        // by bounding-box extent.
-        extent = 0.74f,
+        // The long, low one of the three (it took the toy car's place): nose to tail is its
+        // extent. The three subjects are matched by visual mass, not by bounding-box extent.
+        extent = 0.6f,
         yawDegrees = 38f,
     ),
     Lantern(
@@ -142,8 +146,8 @@ enum class RigSubject(
         assetPath = "models/khronos_lantern.glb",
         groundX = -0.44f,
         groundZ = 0.27f,
-        // Tall and thin, the counterweight to the long car: its height is its extent, so it
-        // needs a larger one than the round helmet to read as more than a stick.
+        // Tall and thin, the counterweight to the long dog: its height is its extent, so it
+        // needs a larger one than the chair to read as more than a stick.
         extent = 0.66f,
         yawDegrees = -34f,
     ),
