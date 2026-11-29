@@ -208,7 +208,7 @@
         : { set: 'living', look: [-0.35, 0.85, 0.3], angle: -0.3, radius: 9.6, lift: 0.12, ...side(0.48, 0), minAspect: 1.4 };
       case 'compose': return mobile
         ? { set: 'living', look: add(center('armchair'), [0.35, 0.55, -0.35]), angle: -1.1, radius: 4.8, lift: 0.16, sx: 0, sy: 0.4, minAspect: 1.15 }
-        : { set: 'living', look: add(center('armchair'), [-0.05, 0.55, 0]), angle: -1.25, radius: 4.8, lift: 0.16, ...side(0.48, 0.4), minAspect: 1.15 };
+        : { set: 'living', look: add(center('armchair'), [-0.05, 0.55, 0]), angle: -1.05, radius: 4.8, lift: 0.16, ...side(0.56, 0.4), minAspect: 1.15 };
       case 'light': return { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.02, radius: 12.5, lift: 0.08, fov: 22, ...side(0.4, 0.4), minAspect: 1.1 };
       case 'paint': return mobile
         ? { set: 'car', look: add(center('peugeot'), [0, 0.7, 0]), angle: 1.78, radius: 7, lift: 0.1, fov: 34, sx: 0, sy: 0.4, minAspect: 1.2 }

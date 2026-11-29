@@ -193,6 +193,7 @@ main{position:relative}
   .world[data-side] .shade{opacity:0}
   .world-poster{inset:0}
   .hud{gap:12px}
+  .hud>span:not(.hud-live):not(.hud-place),.hud>span:has([data-hud=fps]){display:none}
   .chapter.hero{min-height:0;display:block;padding:104px 0 0}
   .hero-card{width:auto}
   .hero-card{display:contents}
@@ -247,7 +248,8 @@ main{position:relative}
   .universes .dot,.universes .long{display:none}
   .hero .eyebrow{display:none}
   .hero-title{font-size:clamp(1.6rem,4.4vw,2.2rem)}
-  .hero .lead{font-size:.875rem;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .hero .lead{font-size:.8125rem;line-height:1.45}
+  .hero-actions .button+.button{display:none}
   .hero-actions{margin:12px 0 8px;gap:8px}
   .hero-actions .button{min-height:42px;padding:8px 14px;font-size:.8125rem;gap:16px}
   .hero-meta{display:none}
