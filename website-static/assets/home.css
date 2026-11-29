@@ -11,7 +11,13 @@
 .plates{position:fixed;inset:0;z-index:0;background:var(--bg);pointer-events:none;overflow:hidden}
 .plate{position:absolute;inset:0;background-repeat:repeat-x;background-size:var(--plate-size,cover);background-position:var(--plate-pos,center);opacity:0;transition:opacity 1s var(--ease)}
 .plate.is-front{opacity:1}
-.plates:before{content:'';position:absolute;inset:0;z-index:1;background:rgba(var(--scrim),.20)}
+.plates:before{content:'';position:absolute;inset:0;z-index:1;background:rgba(var(--scrim),.20);transition:opacity .6s var(--ease)}
+/* Chapter 06 architectural maquette studio stage (replaces blurry HDRI blob) */
+.world[data-room=cutaway] .plate{opacity:0!important}
+.world[data-room=cutaway] .plates{background:radial-gradient(ellipse 84% 66% at 50% 42%,#282d37 0%,#151820 52%,#0b0c0f 100%)}
+.world[data-room=cutaway][data-night=true] .plates{background:radial-gradient(ellipse 82% 64% at 50% 42%,#151d33 0%,#0b0f1c 56%,#06070b 100%)}
+:root[data-theme=light] .world[data-room=cutaway] .plates{background:radial-gradient(ellipse 86% 68% at 50% 42%,#f5f2eb 0%,#e5dfd3 58%,#d4cdc0 100%)}
+.world[data-room=cutaway] .plates:before{opacity:0}
 .shade{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .8s var(--ease)}
 .shade-l{background:linear-gradient(90deg,rgba(var(--scrim),.62) 0,rgba(var(--scrim),.34) 32%,rgba(var(--scrim),0) 56%)}
 .shade-r{background:linear-gradient(270deg,rgba(var(--scrim),.62) 0,rgba(var(--scrim),.34) 32%,rgba(var(--scrim),0) 56%)}
@@ -52,6 +58,12 @@ main{position:relative}
 .stop{min-height:132vh;display:flex;align-items:center}
 .stop .chapter-copy{width:min(100%,490px,38vw)}
 .stop[data-side=right]{justify-content:flex-end}
+/* Chapter 06 cutaway: bottom architectural bar keeps the full 5-room maquette 100% unobstructed */
+.stop.cutaway-chapter{min-height:100vh;align-items:flex-end;justify-content:center;padding-top:72px;padding-bottom:clamp(62px,7.5vh,84px)}
+.stop.cutaway-chapter .cutaway-bar{width:min(100%,1040px);display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.18fr);gap:14px 36px;align-items:center;padding:20px 28px}
+.cutaway-bar h2{font-size:clamp(1.85rem,2.6vw,2.65rem);margin-bottom:0}
+.cutaway-bar .cutaway-body>p:not(.mcp-echo){font-size:clamp(.88rem,.96vw,.98rem);line-height:1.5;color:var(--fg);margin:0}
+.cutaway-bar .gesture-row{margin:10px 0 8px}
 
 /* ---------- hero & 4 product universes ---------- */
 .hero{--u-accent:#4f70ff;--u-on-accent:#fff;--u-hover:#6a87ff;--u-on-hover:#fff;--u-em:#8fa8ff}
@@ -231,7 +243,10 @@ main{position:relative}
   .chapter{padding-top:64px;padding-bottom:64px}
   .chapter h2{font-size:clamp(1.95rem,8.8vw,2.8rem)}
   .stop{min-height:0;display:block;padding-top:50vh}
+  .stop.cutaway-chapter{padding-bottom:64px}
   .stop .chapter-copy{width:auto;margin:0 calc(-1 * var(--gutter));border-left:0;border-right:0;padding:22px var(--gutter) 26px}
+  .stop.cutaway-chapter .cutaway-bar{display:block;width:auto;padding:22px var(--gutter) 26px}
+  .cutaway-bar h2{margin-bottom:.38em}
   .gesture-row,.paint-row{margin:16px 0 14px;gap:7px}
   .pill-btn,.swatch,.fit-badge{min-height:38px;padding:7px 11px;font-size:.625rem}
   .relight-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
@@ -275,7 +290,9 @@ main{position:relative}
   .hero-panel>.hero-meta{display:none}
 
   .stop{min-height:110vh;display:flex;align-items:center;padding-top:54px;padding-bottom:14px}
+  .stop.cutaway-chapter{align-items:center;justify-content:flex-start;padding-bottom:14px}
   .stop .chapter-copy{width:min(100%,44vw);margin:0;border:1px solid var(--card-border);padding:14px 18px}
+  .stop.cutaway-chapter .cutaway-bar{display:block;width:min(100%,44vw);padding:14px 18px}
   .chapter h2{font-size:clamp(1.5rem,3.6vw,2.1rem);margin-bottom:6px}
   .chapter-copy>p:not(.eyebrow):not(.note):not(.mcp-echo){font-size:.8rem;line-height:1.45}
   .gesture-row,.paint-row{margin:10px 0 8px;gap:6px}

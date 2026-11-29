@@ -9,7 +9,6 @@ import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
-import { smoothNormals } from './smooth.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '../..');
 const SRC = path.join(REPO, 'website-static/models/platforms');
@@ -115,8 +114,12 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
   await finishAndWrite(doc, 'armchair_v3_meshopt.glb');
 }
 
-// 4. Peugeot 2008: preserve FULL smooth body geometry, simplify ONLY dense tires/wheels/interior,
-//    add real KHR_materials_clearcoat, machined alloy rims, chrome, sleek tinted glass, clean EU plate.
+// 4. Peugeot 2008: preserve 100% of original CAD body, roof, wheel-arch & rim geometry and
+//    author-baked smooth normals (NO destructive smoothNormals override, NO high-error wheel
+//    simplification, NO flatten across mirrored nodes so reused wheel meshes stay instanced!).
+//    Upgrade materials with real KHR_materials_clearcoat, satin anthracite trim, chrome, glass,
+//    and a crisp blank EU licence plate; strip unused UVs on solid-color materials and compress
+//    losslessly with meshopt high (~2.38 MB raw / ~1.64 MB gzip, loaded in Wave 3 after first paint).
 {
   const doc = await io.read(path.join(SRC, 'peugeot_2008.glb'));
   const root = doc.getRoot();
@@ -181,64 +184,27 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
     }
   }
 
-  // First flatten + join per material so all door/fender/hood panels share vertices across seams!
-  await doc.transform(dedup(), flatten(), join({ keepNamed: false }), weld({ tolerance: 0.0005 }));
-
-  // Selectively simplify ONLY the over-tessellated solid-color tires (112k), rims (98k), and interior (22k)
-  // while leaving Bianca_White body paint (39k) & black roof (22k) 100% untouched!
-  const heavyTargets = {
-    '2020_Peugeot_e-2008_wheel_tire_01_dm': { ratio: 0.14, error: 0.08 },
-    '2020_Peugeot_e-2008_wheel_black': { ratio: 0.15, error: 0.08 },
-    '2020_Peugeot_e-2008_int': { ratio: 0.25, error: 0.08 },
-  };
+  // Strip unused TEXCOORD_* from solid-color materials (zero textures) so normal-preserving weld()
+  // and meshopt pack tightly while keeping 100% of original authored CAD normals intact.
   for (const mesh of root.listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
-      const matName = prim.getMaterial()?.getName();
-      const cfg = heavyTargets[matName];
-      if (!cfg) continue;
-      const pos = prim.getAttribute('POSITION');
-      const idx = prim.getIndices();
-      if (!pos || !idx) continue;
-      // These 3 materials are solid-color (no textures): weld vertices by position so MeshoptSimplifier can collapse edges!
-      const vcount = pos.getCount();
-      const posArr = new Float32Array(pos.getArray());
-      const nor = prim.getAttribute('NORMAL');
-      const norArr = nor ? new Float32Array(nor.getArray()) : null;
-      const remap = new Uint32Array(vcount);
-      const map = new Map();
-      const newPos = [], newNor = [];
-      let nextV = 0;
-      for (let i = 0; i < vcount; i++) {
-        const x = posArr[3*i], y = posArr[3*i+1], z = posArr[3*i+2];
-        const k = `${Math.round(x*2000)},${Math.round(y*2000)},${Math.round(z*2000)}`;
-        let v = map.get(k);
-        if (v === undefined) {
-          v = nextV++;
-          map.set(k, v);
-          newPos.push(x, y, z);
-          if (norArr) newNor.push(norArr[3*i], norArr[3*i+1], norArr[3*i+2]);
+      const mat = prim.getMaterial();
+      if (mat && !mat.getBaseColorTexture() && !mat.getNormalTexture() && !mat.getMetallicRoughnessTexture()) {
+        for (const sem of prim.listSemantics()) {
+          if (sem.startsWith('TEXCOORD_')) prim.setAttribute(sem, null);
         }
-        remap[i] = v;
       }
-      const oldIdx = idx.getArray();
-      const remappedIdx = new Uint32Array(oldIdx.length);
-      for (let i = 0; i < oldIdx.length; i++) remappedIdx[i] = remap[oldIdx[i]];
-      const weldedPos = new Float32Array(newPos);
-      const targetCount = Math.max(900, Math.floor((remappedIdx.length * cfg.ratio) / 3) * 3);
-      const [dstIdx] = MeshoptSimplifier.simplify(remappedIdx, weldedPos, 3, targetCount, cfg.error);
-      const finalIdx = dstIdx.length > 0 ? dstIdx : remappedIdx;
-      const buf = pos.getBuffer();
-      prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(weldedPos).setBuffer(buf));
-      if (norArr) prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(newNor)).setBuffer(buf));
-      for (const sem of prim.listSemantics()) if (sem !== 'POSITION' && sem !== 'NORMAL') prim.setAttribute(sem, null);
-      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(finalIdx).setBuffer(buf));
     }
   }
 
-  // Compute silky crease-aware smooth normals AFTER joining across all body panels (52° crease keeps
-  // crisp character lines while smoothing every door/hood curve), then re-weld vertices cleanly!
-  await smoothNormals(doc, ['Bianca_White', '2020_Peugeot_e-2008_black', '2020_Peugeot_e-2008_vitres_exterieur'], 52);
-  await doc.transform(weld({ tolerance: 0.0001 }), prune(), dedup(), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await doc.transform(
+    dedup(),
+    weld({ tolerance: 0.0001 }),
+    prune(),
+    dedup(),
+    reorder({ encoder: MeshoptEncoder }),
+    meshopt({ encoder: MeshoptEncoder, level: 'high' })
+  );
   const peugeotOut = path.join(OUT, 'peugeot_v3_meshopt.glb');
   await io.write(peugeotOut, doc);
   console.log(`${'peugeot_v3_meshopt.glb'.padEnd(36)} ${(fs.statSync(peugeotOut).size / 1024).toFixed(0).padStart(5)} KB  ${String(countTris(doc)).padStart(7)} tris`);

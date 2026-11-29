@@ -83,7 +83,7 @@
       id: 'exterior-wing',
       models: [
         { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 485000 },
-        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 1338000 },
+        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 2425000 },
         { id: 'vespa',          src: G + 'vespa_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -46, 0], bytes: 1072000 },
       ],
     },
@@ -199,7 +199,8 @@
       const top = el.getBoundingClientRect().top + scrollY;
       const at = el.dataset.camAt === 'early' ? top - vh * 0.55
         : narrow.matches && el.classList.contains('stop') ? top - vh * 0.06
-          : top + el.offsetHeight / 2 - vh / 2;
+          : el.dataset.cam === 'cutaway' && !shortLandscape.matches ? top + el.offsetHeight - vh
+            : top + el.offsetHeight / 2 - vh / 2;
       return Math.min(maxScroll, Math.max(0, at));
     });
     for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
@@ -347,12 +348,15 @@
           ? { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.62, -0.22], angle: 0.44, radius: 5.1, lift: 0.17, fov: 28, sx: 0, sy: 0.34, minAspect: 0.90 }
           : { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.62, -0.22], angle: 0.46, radius: 4.8, lift: 0.14, fov: 28, ...side(-0.42, 0.34), minAspect: 1.08 };
       case 'cutaway':
-        // Isometric dollhouse cutaway revealing the ENTIRE continuous 5-room house from salon to courtyard!
+        // Full-house 3/4 architectural isometric cutaway: bottom-docked bar leaves the entire
+        // 5-room house (Salon -> Kitchen -> Entryway -> Glazed Garage -> Courtyard) unobstructed!
         return mobile
-          ? { room: 'cutaway', place: 'studio', intensity: 30000, look: [12.0, 0.55, -0.35], angle: 0.12, radius: 36.0, lift: 0.54, fov: 28, sx: 0, sy: 0.30, minAspect: 0.85, cutaway: true }
-          : { room: 'cutaway', place: 'studio', intensity: 30000, look: [12.2, 0.55, -0.35], angle: 0.12, radius: 35.5, lift: 0.50, fov: 28, ...side(0.18, -0.12), minAspect: 1.15, cutaway: true };
+          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [9.8, 0.45, -0.20], angle: -0.46, radius: 38.0, lift: 0.52, fov: 32, sx: 0, sy: 0.34, minAspect: 1.05, cutaway: true }
+          : landscape
+            ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 46.0, lift: 0.46, fov: 26, sx: 0.36, sy: 0, minAspect: 1.45, cutaway: true }
+            : { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 49.5, lift: 0.46, fov: 26, sx: 0, sy: 0.21, minAspect: 1.45, cutaway: true };
       case 'reality':
-        return { room: 'cutaway', place: 'studio', look: [11.6, 0.6, -0.35], angle: 0.16, radius: 28.5, lift: 0.50, fov: 26, veil: 0.94, cutaway: true };
+        return { room: 'cutaway', place: 'studio', look: [12.0, 0.50, -0.20], angle: -0.24, radius: 42.0, lift: 0.48, fov: 26, veil: 0.94, cutaway: true };
       default:
         return { room: 'salon', place: 'loft', look: [-0.3, 0.85, -0.15], angle: -0.18, radius: 7.4, lift: 0.14 };
     }
@@ -420,11 +424,13 @@
   function panPlate(c) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const f = (h / 2) / Math.tan(c.fov * Math.PI / 360);
-    const W = 0.5 * 2 * Math.PI * f, H = 0.9 * Math.PI * f;
+    // Cap equirectangular magnification so window views stay razor-sharp on desktop & portrait
+    const H = Math.min(0.9 * Math.PI * f, Math.max(h * 2.1, w * 1.45));
+    const W = H * 2;
     const x = w / 2 + (c.angle / (2 * Math.PI) - 0.25) * W;
     const pitch = Math.atan2(c.height - c.target[1], c.radius);
-    // Lift outdoor plate slightly so bright sky & treetops frame cleanly inside the loft window
-    const y = h / 2 - 0.9 * f * Math.tan(pitch) - H / 2 + H * 0.16;
+    // Lift outdoor plate slightly so bright sky & sunlit treetops frame cleanly inside the loft window
+    const y = h / 2 - (H / Math.PI) * Math.tan(pitch) - H / 2 + H * 0.11;
     const css = `${W.toFixed(0)}px ${H.toFixed(0)}px|${x.toFixed(1)}px ${y.toFixed(1)}px`;
     if (css === lastPlateCss) return;
     lastPlateCss = css;
@@ -569,6 +575,8 @@
     world.style.setProperty('--veil', cam.veil.toFixed(3));
     if (world.dataset.side !== g.side) world.dataset.side = g.side;
     if (world.dataset.room !== g.room) world.dataset.room = g.room;
+    const nightFlag = String(!!gesture.nightMode);
+    if (world.dataset.night !== nightFlag) world.dataset.night = nightFlag;
 
     const pose = {
       target: cam.target,
@@ -609,7 +617,7 @@
         })),
       }, {
         when: 'immediate',
-        budget: { bytes: 28e6, triangles: 600000 },
+        budget: { bytes: 32e6, triangles: 800000 },
         onProgress: event => {
           if (event.type === 'model') registerSceneModels(scene);
           if (event.type === 'complete') { registerSceneModels(scene); resolve(scene); }
