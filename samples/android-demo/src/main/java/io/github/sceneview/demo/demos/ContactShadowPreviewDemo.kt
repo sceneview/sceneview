@@ -68,6 +68,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
 import java.util.Locale
@@ -94,21 +96,21 @@ import java.util.Locale
  * The redesign makes the contrast **simultaneous and kinetic** instead of sequential and
  * static:
  *
- * - **Two boxes, side by side — same size and material, deliberately DIFFERENT motion.** The
+ * - **Two vases, side by side — same size and material, deliberately DIFFERENT motion.** The
  *   left one bounces and lands, grounded by a [ContactShadowContext.Floor] pool; the right one
  *   hovers high and never touches down, with no shadow. The comparison is spatial, so it needs
  *   no memory and no interaction — one glance settles it.
- * - **The left box STRIKES the floor** ([DemoMath.bounceHeight], a rectified sine) every 2.6 s,
- *   and its pool *responds to height*: it slides out from under the box along the key light as
- *   the box lifts, spreading and fading as it goes, then snaps back dark, tight and centred on
+ * - **The left vase STRIKES the floor** ([DemoMath.bounceHeight], a rectified sine) every 2.6 s,
+ *   and its pool *responds to height*: it slides out from under the vase along the key light as
+ *   the vase lifts, spreading and fading as it goes, then snaps back dark, tight and centred on
  *   landing (see [DemoMath.groundingShadowOffset] / [DemoMath.groundingSpread] /
  *   [DemoMath.groundingIntensityFactor]). The shadow's **path** is the strongest contact cue the
- *   visual system has — the classic "ball-in-a-box" illusion. **The right box does the opposite:**
+ *   visual system has — the classic "ball-in-a-box" illusion. **The right vase does the opposite:**
  *   it hovers high and bobs slowly ([DemoMath.floatHoverY], a plain sine well above the floor),
- *   never landing, with no shadow. The floating is carried by the box's *own motion* — a box that
+ *   never landing, with no shadow. The floating is carried by the vase's *own motion* — a vase that
  *   visibly stays aloft needs no shadow to read as airborne — so the missing shadow reads as
- *   "it's in the air", not "the shadow is broken" (#2740). The earlier revision hopped BOTH boxes
- *   identically, which failed exactly here: a shadowless box doing the same motion as its grounded
+ *   "it's in the air", not "the shadow is broken" (#2740). The earlier revision hopped BOTH vases
+ *   identically, which failed exactly here: a shadowless vase doing the same motion as its grounded
  *   twin conveys "floating" only by the *absence* of a shadow, and an absence does not read.
  * - **Overlay chips name the two states** ("Contact shadow" / "No shadow"), so the one-line
  *   takeaway is on screen without opening anything.
@@ -116,18 +118,29 @@ import java.util.Locale
  *   real screen area instead of degenerating into a sliver — at the original high-and-far
  *   framing the shadow was too small to ever be the subject.
  *
- * ### The wall TV gets its own beat — it is the decisive argument
+ * ### Real objects, not primitives
  *
- * Behind the comparison, a TV is mounted on the back wall, grounded by a
+ * The comparison used to be staged with two orange primitive cubes and a flat black box for a
+ * TV. A contact shadow exists to make *real* content sit in a scene, and a primitive cube
+ * never looks like it belongs anywhere, shadow or not — so the demo argued for photorealism
+ * with nothing photoreal on screen. The subjects are now photo-scanned PBR objects from Poly
+ * Haven (CC0, credited in `CREDITS.md`): an antique ceramic vase, twice — the same object on
+ * both sides, so the shadow stays the only variable — and a gilt-framed oil painting on the
+ * wall. A painting is also the better wall case: it is the thing people actually hang flush on
+ * a wall, and the one a ceiling light grounds least.
+ *
+ * ### The wall painting gets its own beat — it is the decisive argument
+ *
+ * Behind the comparison, a gilt-framed painting hangs on the back wall, grounded by a
  * [ContactShadowContext.Wall] pool. This is the case a *real* shadow map cannot serve:
  * indoor light comes from the ceiling, nearly parallel to the wall, so a flat-mounted panel
  * casts essentially nothing onto it.
  *
- * That argument used to be made in a whisper. The TV was scenery, and its preset picker was a
+ * That argument used to be made in a whisper. The painting was scenery, and its preset picker was a
  * settings-sheet row — which failed it twice over: the sheet's scrim dims the scene, so you
  * could never watch the wall pool change *while* changing it, and a control sitting among the
  * global ones read as global while it only ever drove this one pool. [WallShadowBeat] fixes
- * both by anchoring the picker on screen, in the TV's half of the frame, with a one-line
+ * both by anchoring the picker on screen, in the painting's half of the frame, with a one-line
  * verdict per preset — so the A/B is live, and the control's scope is self-evident instead of
  * being patched over by its label.
  *
@@ -143,8 +156,8 @@ import java.util.Locale
  * sit alongside the procedural pool and muddy the comparison. The only grounding cue on
  * screen is the contact shadow — which is the point.
  *
- * QA mode ([DemoSettings.qaMode]) freezes the clock at t = 0: the grounded box sits at ground
- * contact (pool at full strength) and the floating box at its hover rest height, so screenshot
+ * QA mode ([DemoSettings.qaMode]) freezes the clock at t = 0: the grounded vase sits at ground
+ * contact (pool at full strength) and the floating vase at its hover rest height, so screenshot
  * suites get a deterministic frame that already shows the full grounded-vs-floating contrast.
  */
 @Composable
@@ -226,17 +239,13 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val floorMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(Color(0xFFCFCBC4), metallic = 0f, roughness = 0.85f)
     }
-    val tvBody = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF20242A), metallic = 0f, roughness = 0.8f)
-    }
-    val tvScreen = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF06080C), metallic = 0f, roughness = 0.15f)
-    }
-    // ONE material instance shared by both boxes — identical look is what isolates the
-    // shadow as the only variable in the comparison.
-    val boxMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFFB4693C), metallic = 0f, roughness = 0.7f)
-    }
+    // The subjects are real, photo-scanned PBR objects (Poly Haven, CC0) — the same object on
+    // both sides of the comparison, so the shadow stays the only variable. Each vase is its own
+    // instance: one `ModelInstance` can back one node only.
+    val modelLoader = rememberModelLoader(engine)
+    val groundedVase = rememberModelInstance(modelLoader, CONTACT_VASE_ASSET)
+    val floatingVase = rememberModelInstance(modelLoader, CONTACT_VASE_ASSET)
+    val painting = rememberModelInstance(modelLoader, CONTACT_PAINTING_ASSET)
 
     // The room's materials are LIT (PBR), so they need an IBL or they render flat and dark — a
     // coloured skybox alone supplies no irradiance. Studio HDR does the ambient lighting; the
@@ -254,7 +263,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
-    firstFrame.holdUntil(landed = litEnvironment != null)
+    // Nor are the frames before the three models are in: an empty room is not the comparison.
+    firstFrame.holdUntil(
+        landed = litEnvironment != null && groundedVase != null && floatingVase != null && painting != null,
+    )
 
     val resetAll: () -> Unit = demoState::reset
 
@@ -325,8 +337,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             // The room is authored for the lens, not for a window: the home shot shows the same
             // slice of it, top to bottom, at every aspect. What the chrome covers goes to the SDK
             // as `contentPadding`, which makes the area left free the lens's whole field — so on
-            // a phone held sideways, where the scene runs under the glass (#4310), the TV, the
-            // boxes and their pools are drawn above the controls instead of behind them (#4326),
+            // a phone held sideways, where the scene runs under the glass (#4310), the painting, the
+            // vases and their pools are drawn above the controls instead of behind them (#4326),
             // and follow the settings sheet up.
             val frame = demoSceneFrame()
             SceneView(
@@ -339,13 +351,14 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     firstFrame.onFrame(frameTimeNanos)
                     labelsVisible = contactShadowLabelsVisible(labelCamera.worldPosition)
                 },
+                modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environment = environment,
                 // Keep the hand-built room where it was authored — auto-centring would reframe the
                 // scene and break the deterministic camera below.
                 autoCenterContent = false,
-                // Low and pulled in: ~22° above the floor at the boxes, framing the comparison
-                // pair in the lower half and the wall TV in the upper half. Seen high and far
+                // Low and pulled in: ~22° above the floor at the vases, framing the comparison
+                // pair in the lower half and the wall painting in the upper half. Seen high and far
                 // (the v1 framing), a floor pool degenerates into a sliver and can never read.
                 //
                 // Orbit is completely free — no yaw clamp (#3802 reworked: an earlier revision
@@ -391,10 +404,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 // ── The hero comparison: a grounded bouncer vs a floating twin ────────────────
                 // LEFT — grounded, and it BOUNCES to strike the floor. The pool tracks the hop:
                 // full-strength and tight at contact, dimmer and wider at the top (ambient-occlusion
-                // physics). That coupling is what makes this box read as LANDING ON the floor.
+                // physics). That coupling is what makes this vase read as LANDING ON the floor.
                 if (shadowsEnabled) {
-                    // The pool follows the light's ground projection as the box lifts (ball-in-a-box):
-                    // centred and tight at contact, drifted out from under the box at the top of the
+                    // The pool follows the light's ground projection as the vase lifts (ball-in-a-box):
+                    // centred and tight at contact, drifted out from under the vase at the top of the
                     // hop. This slide — not the dim/spread alone — is what sells "landing on" vs
                     // "floating"; the shadowless twin gives the eye nothing equivalent to track.
                     val (slideX, slideZ) = DemoMath.groundingShadowOffset(
@@ -407,33 +420,41 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                         normal = Direction(y = 1f),
                         intensity = ContactShadowContext.Floor.intensity * intensityFactor *
                             DemoMath.groundingIntensityFactor(hopHeight),
-                        position = Position(x = -BOX_HALF_SPACING + slideX, y = 0f, z = BOXES_Z + slideZ),
+                        position = Position(x = -VASE_HALF_SPACING + slideX, y = 0f, z = VASES_Z + slideZ),
                         scale = Scale(DemoMath.groundingSpread(hopHeight)),
                     )
                 }
-                CubeNode(
-                    size = Size(BOX_EDGE_METERS, BOX_EDGE_METERS, BOX_EDGE_METERS),
-                    position = Position(
-                        x = -BOX_HALF_SPACING,
-                        y = BOX_EDGE_METERS / 2f + hopHeight,
-                        z = BOXES_Z,
-                    ),
-                    materialInstance = boxMaterial,
-                )
+                groundedVase?.let {
+                    ModelNode(
+                        modelInstance = it,
+                        scaleToUnits = VASE_HEIGHT_METERS,
+                        // Origin on the base, so `y` is the gap between the vase and the floor.
+                        centerOrigin = Position(y = -1f),
+                        position = Position(x = -VASE_HALF_SPACING, y = hopHeight, z = VASES_Z),
+                        rotation = VASE_FACING,
+                        autoAnimate = false,
+                    )
+                }
                 // RIGHT — the floating twin. It does NOT bounce to the floor: it hovers high and
                 // bobs slowly (DemoMath.floatHoverY), clearly aloft, with no contact shadow. The
-                // floating is carried by the box's own MOTION — hovering high, never landing — so the
+                // floating is carried by the vase's own MOTION — hovering high, never landing — so the
                 // absent shadow reads as "it's in the air", not "the shadow is missing" (#2740). This
-                // is the positive, kinetic cue an identically-hopping shadowless box could never give.
-                CubeNode(
-                    size = Size(BOX_EDGE_METERS, BOX_EDGE_METERS, BOX_EDGE_METERS),
-                    position = Position(
-                        x = BOX_HALF_SPACING,
-                        y = DemoMath.floatHoverY(bounceElapsedNanos),
-                        z = BOXES_Z,
-                    ),
-                    materialInstance = boxMaterial,
-                )
+                // is the positive, kinetic cue an identically-hopping shadowless vase could never give.
+                floatingVase?.let {
+                    ModelNode(
+                        modelInstance = it,
+                        scaleToUnits = VASE_HEIGHT_METERS,
+                        centerOrigin = Position(y = -1f),
+                        // floatHoverY is the hover height of the subject's CENTRE.
+                        position = Position(
+                            x = VASE_HALF_SPACING,
+                            y = DemoMath.floatHoverY(bounceElapsedNanos) - VASE_HEIGHT_METERS / 2f,
+                            z = VASES_Z,
+                        ),
+                        rotation = VASE_FACING,
+                        autoAnimate = false,
+                    )
+                }
 
                 // #3802: the room is built and lit for a roughly head-on view, so orbiting toward
                 // broadside collapses the two billboards' screen-space projections until "Shadow" /
@@ -448,15 +469,15 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 Node(isVisible = labelsVisible) {
                     listOf(
                         Position(
-                            -BOX_HALF_SPACING,
-                            BOX_EDGE_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
-                            BOXES_Z,
+                            -VASE_HALF_SPACING,
+                            VASE_HEIGHT_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
+                            VASES_Z,
                         ) to groundedLabel,
                         Position(
-                            BOX_HALF_SPACING,
-                            DemoMath.floatHoverY(bounceElapsedNanos) + BOX_EDGE_METERS / 2f +
+                            VASE_HALF_SPACING,
+                            DemoMath.floatHoverY(bounceElapsedNanos) + VASE_HEIGHT_METERS / 2f +
                                 CONTACT_LABEL_GAP_METERS,
-                            BOXES_Z,
+                            VASES_Z,
                         ) to noShadowLabel,
                     ).forEach { (position, label) ->
                         TextNode(
@@ -474,26 +495,25 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     }
                 }
 
-                // ── Wall-mounted TV — the case a real shadow map cannot serve ─────────────────
+                // ── Wall-hung painting — the case a real shadow map cannot serve ──────────────
                 if (shadowsEnabled) {
                     ContactShadow(
-                        size = Size(x = TV_SHADOW_WIDTH_METERS, y = TV_SHADOW_HEIGHT_METERS, z = 0f),
+                        size = Size(x = FRAME_SHADOW_WIDTH_METERS, y = FRAME_SHADOW_HEIGHT_METERS, z = 0f),
                         context = wallContext,
                         normal = Direction(z = 1f),
                         intensity = wallContext.intensity * intensityFactor,
-                        position = Position(x = 0f, y = TV_CENTER_Y_METERS, z = WALL_Z + 0.01f),
+                        position = Position(x = 0f, y = FRAME_CENTER_Y_METERS, z = WALL_Z + 0.01f),
                     )
                 }
-                Node(position = Position(x = 0f, y = TV_CENTER_Y_METERS, z = WALL_Z + 0.02f)) {
-                    CubeNode(
-                        size = Size(TV_WIDTH_METERS, TV_HEIGHT_METERS, 0.04f),
-                        position = Position(z = 0.02f),
-                        materialInstance = tvBody,
-                    )
-                    CubeNode(
-                        size = Size(1.20f, 0.68f, 0.01f),
-                        position = Position(z = 0.045f),
-                        materialInstance = tvScreen,
+                painting?.let {
+                    ModelNode(
+                        modelInstance = it,
+                        // The frame's widest extent is its width.
+                        scaleToUnits = FRAME_WIDTH_METERS,
+                        // Origin on the centre of its back, so the back sits flat on the wall.
+                        centerOrigin = Position(z = -1f),
+                        position = Position(x = 0f, y = FRAME_CENTER_Y_METERS, z = WALL_Z + 0.015f),
+                        autoAnimate = false,
                     )
                 }
             }
@@ -502,16 +522,16 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 }
 
 /**
- * The wall TV's own beat: the preset picker for its pool, anchored on screen next to the thing
+ * The wall painting's own beat: the preset picker for its pool, anchored on screen next to the thing
  * it controls, with a one-line verdict for the preset in force.
  *
  * **Why this is not a settings-sheet row (#2740 follow-up).** The picker used to live in the
- * sheet, which failed the TV twice. The sheet's scrim dims the scene, so the wall pool could
+ * sheet, which failed the painting twice. The sheet's scrim dims the scene, so the wall pool could
  * never be watched *while* being changed — a sequential, half-blind comparison, the very flaw
- * the box pair was redesigned to escape. And sitting among the global controls it read as
- * global, while it only ever drove [wallContext] — the TV's pool, never the two boxes a viewer
+ * the vase pair was redesigned to escape. And sitting among the global controls it read as
+ * global, while it only ever drove [wallContext] — the painting's pool, never the two vases a viewer
  * takes to be the subject. The previous mitigation was to rename it "TV wall preset": a label
- * patch over a scope mismatch. Anchoring the control in the TV's half of the frame makes the
+ * patch over a scope mismatch. Anchoring the control in the painting's half of the frame makes the
  * scope self-evident and the A/B live, and it takes the settings sheet from four controls down
  * to three.
  *
@@ -520,9 +540,9 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
  * all. Each preset states what it costs on a wall, so switching to `Floor` teaches ("too dark,
  * too round — a sticker") rather than merely looking different.
  *
- * Like [GroundingLegend], this is anchored to the *frame*, not to the TV's projected position:
- * the camera is an orbit manipulator, so any drag moves the TV under a fixed overlay. It sits
- * in the upper half because the home framing puts the TV there.
+ * Like [GroundingLegend], this is anchored to the *frame*, not to the painting's projected position:
+ * the camera is an orbit manipulator, so any drag moves the painting under a fixed overlay. It sits
+ * in the upper half because the home framing puts the painting there.
  */
 @Composable
 internal fun WallShadowBeat(
@@ -661,32 +681,48 @@ private const val MULTIPLIER_SIGN = '×'
 
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
-/** Edge length of the two comparison boxes, metres. */
-internal const val BOX_EDGE_METERS = 0.38f
+/** The comparison subject: a photo-scanned ceramic vase (Poly Haven, CC0), base at its origin. */
+internal const val CONTACT_VASE_ASSET = "models/polyhaven_antique_ceramic_vase.glb"
+
+/** The wall subject: a gilt-framed oil painting (Poly Haven, CC0), facing +Z. */
+internal const val CONTACT_PAINTING_ASSET = "models/polyhaven_fancy_picture_frame.glb"
+
+/**
+ * Height each vase is drawn at, metres — the vase's tallest extent, so its `scaleToUnits`. It is
+ * the 0.38 m the hop and hover of [DemoMath] were tuned for: the floating vase's base clears the
+ * landed vase's rim exactly.
+ */
+internal const val VASE_HEIGHT_METERS = 0.38f
 
 /** Half the centre-to-centre spacing of the comparison pair, metres. */
-internal const val BOX_HALF_SPACING = 0.38f
+internal const val VASE_HALF_SPACING = 0.38f
 
 /** Z position of the comparison pair — pulled toward the camera, in front of the room. */
-internal const val BOXES_Z = 0.35f
+internal const val VASES_Z = 0.35f
 
-/** Clear height between the top of a box and the middle of its label, metres. */
+/** Turns the vases' painted side, not the seam of the scan, to the camera. */
+private val VASE_FACING = io.github.sceneview.math.Rotation(y = 30f)
+
+/** Clear height between the top of a vase and the middle of its label, metres. */
 internal const val CONTACT_LABEL_GAP_METERS = 0.12f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
 internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
 
-/** Z of the back wall, metres. The TV and its pool sit a centimetre or two in front of it. */
+/** Z of the back wall, metres. The painting and its pool sit a centimetre or two in front of it. */
 internal const val WALL_Z = -2f
 
-/** The wall TV: its body, and the height of its centre above the floor, metres. */
-internal const val TV_WIDTH_METERS = 1.26f
-internal const val TV_HEIGHT_METERS = 0.74f
-internal const val TV_CENTER_Y_METERS = 1.3f
+/**
+ * The painting: its frame's outer width and height (the scan's 603 x 464 mm, enlarged to a
+ * living-room canvas), and the height of its centre above the floor, metres.
+ */
+internal const val FRAME_WIDTH_METERS = 1.0f
+internal const val FRAME_HEIGHT_METERS = FRAME_WIDTH_METERS * 464f / 603f
+internal const val FRAME_CENTER_Y_METERS = 1.3f
 
-/** The quad the TV's pool is drawn on, flat against the wall and centred on the TV, metres. */
-internal const val TV_SHADOW_WIDTH_METERS = 2.4f
-internal const val TV_SHADOW_HEIGHT_METERS = 1.6f
+/** The quad the painting's pool is drawn on, flat against the wall and centred on it, metres. */
+internal const val FRAME_SHADOW_WIDTH_METERS = 2.0f
+internal const val FRAME_SHADOW_HEIGHT_METERS = 1.6f
 
 /**
  * Width of the back wall and side of the square floor, metres. Wide enough that neither ends
@@ -705,13 +741,14 @@ private const val ROOM_WIDTH_METERS = 80f
 private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
 
 /**
- * Side of the grounded box's square shadow quad, metres. Generously larger than the box
- * ([BOX_EDGE_METERS]) — the Floor gradient fades out well before the quad edge — while
- * keeping the pool clear of the shadowless twin at [BOX_HALF_SPACING], including at the
- * peak of the hop, where it has slid furthest out from under its own box. Only the
- * grounded box has a quad; the comparison depends on the twin's floor staying bare.
+ * Side of the grounded vase's square shadow quad, metres. About twice the vase's footprint
+ * (0.22 m across at [VASE_HEIGHT_METERS]) — the Floor gradient fades out well before the quad
+ * edge, so the dark core hugs the base — while keeping the pool clear of the shadowless twin at
+ * [VASE_HALF_SPACING], including at the peak of the hop, where it has slid furthest out from
+ * under its own vase. Only the grounded vase has a quad; the comparison depends on the twin's
+ * floor staying bare.
  */
-internal const val SHADOW_QUAD_METERS = 0.8f
+internal const val SHADOW_QUAD_METERS = 0.55f
 
 /** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**
@@ -797,10 +834,10 @@ internal class ContactShadowShot(val eye: Position, val target: Position, val fo
  * vertical field is spent on that band alone: at 28 mm from the authored eye the horizontal field
  * passes 135° and the room is a small picture stretched towards the ends of a very wide one. The
  * strip shot stands further back on the same line of sight, behind a longer lens — the same
- * slice of the room top to bottom, from the front of the grounded box's pool to above the TV,
- * with the far wall larger against the boxes in front of it and a field near 100°. Stepping back
- * rather than only zooming in is what keeps the boxes in: from the authored eye they sit too far
- * below the TV for a longer lens to hold both.
+ * slice of the room top to bottom, from the front of the grounded vase's pool to above the painting,
+ * with the far wall larger against the vases in front of it and a field near 100°. Stepping back
+ * rather than only zooming in is what keeps the vases in: from the authored eye they sit too far
+ * below the painting for a longer lens to hold both.
  */
 internal fun contactShadowHomeShot(strip: Boolean): ContactShadowShot =
     if (strip) {

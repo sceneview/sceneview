@@ -41,7 +41,6 @@ import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberBundledSubject
-import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
@@ -49,15 +48,16 @@ import io.github.sceneview.rememberModelLoader
 
 /**
  * The additive automatic-placement convenience API, placing a real object at its real size:
- * the bundled motorcycle helmet (about 30 cm), on a table or on the floor. It replaced the
- * KitchenAid stand mixer, whose lettering put a third-party trademark on the demo's own screen
- * (#5247).
+ * a photo-scanned antique ceramic vase (Poly Haven, CC0, 44 cm), at home on a table or on the
+ * floor. It replaced the motorcycle helmet, which the other demos also showed (2026 walkthrough),
+ * which itself replaced the KitchenAid stand mixer, whose lettering put a third-party trademark on
+ * the demo's own screen (#5247).
  */
 @Composable
 fun PlacementSceneDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val product = rememberBundledSubject(modelLoader, DemoMath.HELMET_ASSET, HELMET_SIZE_METRES)
+    val product = rememberBundledSubject(modelLoader, QUICK_PLACE_ASSET, QUICK_PLACE_SIZE_METRES)
     val state = rememberAutoPlacementState()
     // AutoPlacementScene draws the coaching card itself (coaching = true, the default); this
     // only tells the demo when to keep its own pill quiet, from the same tracking reason.
@@ -127,8 +127,8 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 onTrackingFailureChanged = { trackingFailure = it },
             ) { placement ->
                 product.instance?.let {
-                    // Its own real size (about 30 cm), so it reads as a helmet next to the
-                    // user's own table or floor.
+                    // Its own real size (44 cm), so it reads as a vase next to the user's own
+                    // table or floor.
                     AutoPlacementModel(placement, state, it, scaleToUnits = product.realSizeMetres)
                 }
             }
@@ -174,5 +174,8 @@ internal fun autoPlacementRecoveryCardShown(
     phase: PlacementPhase,
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** The motorcycle helmet's real height: an open-face helmet is about 30 cm. */
-private const val HELMET_SIZE_METRES = 0.30f
+/** Quick place's subject: the Contact shadows demo's photo-scanned vase, base at its origin. */
+internal const val QUICK_PLACE_ASSET = "models/polyhaven_antique_ceramic_vase.glb"
+
+/** The vase's real height, its longest side: the scan is 44 cm tall. */
+private const val QUICK_PLACE_SIZE_METRES = 0.44f

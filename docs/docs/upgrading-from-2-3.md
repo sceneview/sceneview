@@ -472,3 +472,7 @@ section 1.8). Nothing to change in your code.
 | 2.3.4 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
 | 2.3.4 | Animation driven from `onFrame` → `FrameRatePolicy.Continuous()` | 2.5 |
 | 2.3.4 | `FileLoader.httpLoader` → `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |
+
+## Help with the upgrade
+
+Stuck on a step, or want the upgrade done with your team? Questions go to [GitHub Discussions](https://github.com/sceneview/sceneview/discussions). For paid help on your own app (an upgrade from 2.x, a blocking crash, a custom feature), see [SceneView for teams](https://sceneview.github.io/teams.html).
