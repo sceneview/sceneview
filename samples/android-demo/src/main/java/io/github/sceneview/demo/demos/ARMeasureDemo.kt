@@ -115,6 +115,7 @@ import io.github.sceneview.demo.common.shareText
 import io.github.sceneview.demo.demos.internal.MeasureObjectButton
 import io.github.sceneview.demo.demos.internal.MeasureObjectCard
 import io.github.sceneview.demo.demos.internal.ObjectDimension
+import io.github.sceneview.demo.demos.internal.objectAxisColor
 import io.github.sceneview.demo.demos.internal.ObjectMeasure
 import io.github.sceneview.demo.demos.internal.ObjectMeasureCandidate
 import io.github.sceneview.demo.demos.internal.ObjectMeasureStage
@@ -899,8 +900,9 @@ fun MeasureScreen(onBack: () -> Unit) {
                     ) {
                         val cameraPosition = cameraNode.worldPosition
                         if (objectMode) {
-                            val pointMaterial = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentProgress)
                             ObjectDimension.entries.forEach { axis ->
+                                // Each dimension in its own colour, the one the step guide shows.
+                                val pointMaterial = rememberUnlitMaterialInstance(materialLoader, objectAxisColor(axis))
                                 val dimension = objectMeasure.dimension(axis)
                                 val points = dimension.endpoints.mapNotNull { objectPositions[it] }
                                 key(axis, dimension.endpoints) {

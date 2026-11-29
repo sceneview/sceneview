@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,27 @@ internal fun objectMeasureStatus(axis: ObjectDimension, value: ObjectMeasureValu
         ObjectMeasureProvenance.Manual -> "entered manually"
         ObjectMeasureProvenance.Measured -> "captured"
     } + ". Continue, correct or repeat."
+
+/**
+ * One colour per dimension, shared by the step guide and the 3D line it draws, so "2 · Width"
+ * on the card and the green line on the object are visibly the same thing.
+ */
+internal fun objectAxisColor(axis: ObjectDimension): Color = when (axis) {
+    ObjectDimension.Length -> Color(0xFF60A5FA)
+    ObjectDimension.Width -> Color(0xFF34D399)
+    ObjectDimension.Height -> Color(0xFFF59E0B)
+}
+
+/** Where to aim for each dimension, said as the two physical places to touch. */
+internal fun objectAxisGuide(axis: ObjectDimension): String = when (axis) {
+    ObjectDimension.Length -> "Aim at one end of the longest side, then at the other end."
+    ObjectDimension.Width -> "Aim at the front edge, then at the back edge."
+    ObjectDimension.Height -> "Aim at the base, then at the top. Step back to see both."
+}
+
+/** The step header of the capture stage: "Step 2 of 3 · Width". */
+internal fun objectStepTitle(axis: ObjectDimension): String =
+    "Step ${axis.ordinal + 1} of 3 · ${axis.name}"
 
 internal fun objectMeasureInputError(input: String, edited: Boolean): Boolean =
     edited && parseObjectMillimeters(input) == null
@@ -67,34 +90,39 @@ internal fun <P> MeasureObjectCard(
         ) {
             Text(
                 when (measure.stage) {
-                    ObjectMeasureStage.Prepare -> "Prepare object measurement"
-                    ObjectMeasureStage.Capture -> "Capture ${measure.selected.name.lowercase()} · ${measure.selected.ordinal + 1} of 3"
+                    ObjectMeasureStage.Prepare -> "Measure an object in 3 steps"
+                    ObjectMeasureStage.Capture -> objectStepTitle(measure.selected)
                     ObjectMeasureStage.Review -> "Review · L × W × H"
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(OBJECT_MEASURE_UNCERTAINTY, style = MaterialTheme.typography.bodySmall)
+            Text(
+                OBJECT_MEASURE_UNCERTAINTY,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             when (measure.stage) {
                 ObjectMeasureStage.Prepare -> {
+                    ObjectStepGuide(measure, onSelect = null)
                     Text("Hold the phone 50–60 cm from the object and move slightly sideways. Keep the object still.")
-                    Text("Aim at two ends of each dimension on the object. Change your viewpoint for height; avoid the table and cables.", style = MaterialTheme.typography.bodySmall)
                     if (!depthSupported) Text("Depth is not available yet. You can enter dimensions manually.", style = MaterialTheme.typography.bodySmall)
                 }
                 ObjectMeasureStage.Capture -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ObjectDimension.entries.forEach { axis ->
-                            TextButton(onClick = { onChange(measure.select(axis)) }, modifier = Modifier.weight(1f)) {
-                                Text(objectMeasureChip(axis, measure.dimension(axis).value))
-                            }
-                        }
-                    }
+                    ObjectStepGuide(measure, onSelect = { onChange(measure.select(it)) })
                     val dimension = measure.dimension()
                     Text(
                         if (dimension.value != null) objectMeasureStatus(measure.selected, dimension.value)
-                        else "Aim at endpoint ${dimension.endpoints.size + 1} of 2 on the object, then tap Capture.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        else objectAxisGuide(measure.selected),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
+                    if (dimension.value == null) {
+                        Text(
+                            "Point ${dimension.endpoints.size + 1} of 2",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = objectAxisColor(measure.selected),
+                        )
+                    }
                     Row {
                         TextButton(onClick = { onChange(measure.undo()) }, enabled = dimension.endpoints.isNotEmpty() || dimension.value != null) { Text("Undo") }
                         TextButton(onClick = { onChange(measure.repeat(measure.selected)) }) { Text("Repeat") }
@@ -160,5 +188,42 @@ internal fun <P> MeasureObjectButton(measure: ObjectMeasure<P>, onChange: (Objec
             } else "Capture endpoint ${measure.dimension().endpoints.size + 1}"
             ObjectMeasureStage.Review -> "New object"
         })
+    }
+}
+
+/**
+ * The three steps, always in view: 1 Length → 2 Width → 3 Height, each in its axis colour, the
+ * current one filled, a done one carrying its value. Tapping a step (capture stage only) goes
+ * back to it.
+ */
+@Composable
+private fun <P> ObjectStepGuide(measure: ObjectMeasure<P>, onSelect: ((ObjectDimension) -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ObjectDimension.entries.forEach { axis ->
+            val value = measure.dimension(axis).value
+            val current = measure.stage == ObjectMeasureStage.Capture && axis == measure.selected
+            val color = objectAxisColor(axis)
+            Surface(
+                onClick = { onSelect?.invoke(axis) },
+                enabled = onSelect != null,
+                shape = MaterialTheme.shapes.small,
+                color = if (current) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(if (current) 2.dp else 1.dp, if (current || value != null) color else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.weight(1f),
+            ) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Text(
+                        "${axis.ordinal + 1} · ${axis.name}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (current || value != null) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        if (value != null) "${objectMeasureNumber(value)} mm" else "—",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
