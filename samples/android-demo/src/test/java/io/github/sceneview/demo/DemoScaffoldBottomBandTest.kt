@@ -519,7 +519,7 @@ class DemoScaffoldBottomBandTest {
         assertLandscapeCardDefersSnackbar(
             fontScale = 1f,
             modeSwitch = DemoModeSwitch(
-                listOf(DemoMode("place", R.string.demo_mode_place), DemoMode("free-pose", R.string.demo_mode_free_pose)),
+                listOf(DemoMode("place", R.string.demo_mode_floor), DemoMode("wall", R.string.demo_mode_wall)),
                 selected = 0,
                 onSelect = {},
             ),

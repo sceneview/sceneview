@@ -188,6 +188,23 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         realWorldSizeMeters = 0.74f,
         sizeIsMeasured = true,
     ),
+    // Two Khronos glTF sample models (Wayfair, CC BY 4.0, credited in CREDITS.md) that
+    // already ship in the APK for the Model Viewer: velvet and sheen PBR, and real
+    // thumbnails, at no download or APK cost. Sizes are their measured bounding boxes.
+    PlacementModel(
+        id = "glam-velvet-sofa",
+        displayName = "Velvet sofa",
+        assetLocation = "models/khronos_glam_velvet_sofa.glb",
+        realWorldSizeMeters = 2.19f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "sheen-chair",
+        displayName = "Sheen lounge chair",
+        assetLocation = "models/khronos_sheen_chair.glb",
+        realWorldSizeMeters = 0.83f,
+        sizeIsMeasured = true,
+    ),
 )
 
 /**

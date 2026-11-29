@@ -3,9 +3,11 @@
      `DemoModePill`. Some modes were cards of their own before; their old ids still open them
      through `DeepLinkRouter`. Keep them one or two words: the pill sits over the scene. -->
 <resources>
-    <string name="demo_mode_place">Place</string>
-    <string name="demo_mode_free_pose">Free pose</string>
-    <string name="demo_mode_one_call">One call</string>
+    <!-- ar-placement: intents, not API names. Floor and Wall are the two surfaces of the
+         hand-written flow, Quick place the one-call `AutoPlacementScene`. -->
+    <string name="demo_mode_floor">Floor</string>
+    <string name="demo_mode_wall">Wall</string>
+    <string name="demo_mode_quick_place">Quick place</string>
     <string name="demo_mode_camera">Camera</string>
     <string name="demo_mode_pip">PiP</string>
     <string name="demo_mode_balls">Balls</string>

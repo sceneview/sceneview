@@ -576,13 +576,14 @@ demos:
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARPoseDemo.swift
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARLightingDemo.swift
     contract: >-
-      Place | Free pose | One call. Place: pick a model on a still pre-AR
-      chooser (Floor|Wall, 6 bundled + 6 streamed rows); the camera then
-      auto-places it on the first surface (TV on the first wall),
-      bottom-aligned with a contact shadow; drag/twist/pinch; dock has Models
-      and Reset. Free pose (the former `ar-pose` card, samples step 0): a 0.3 m
+      Floor | Wall | Quick place. Floor and Wall: pick a model on a still
+      pre-AR chooser (6 bundled rows, plus the streamed rows whose thumbnail is
+      known); the camera then auto-places it on the first surface (TV on the
+      first wall), bottom-aligned with a contact shadow; drag/twist/pinch; dock
+      has Models and Reset. Quick place: the same floor flow as a single
+      `AutoPlacementScene` call. Free pose (the former `ar-pose` card): a 0.3 m
       lantern 1 m ahead, RGB axes gizmo, X/Y/Z offset sliders, live coordinate
-      pill. One call: the same floor flow as a single `AutoPlacementScene` call.
+      pill — deep link only (`?tab=free-pose`), no longer in the pill.
     parity: diverges
     evidence: >-
       Core matches (AutoPlacementScene.swift:29-33,

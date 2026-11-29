@@ -571,9 +571,9 @@ class PlacementCardClearsChromeTest {
 
         /** The three modes `ArPlacementFragment` hosts, with their real labels. */
         val MODES = listOf(
-            DemoMode("place", R.string.demo_mode_place),
-            DemoMode("free-pose", R.string.demo_mode_free_pose),
-            DemoMode("one-call", R.string.demo_mode_one_call),
+            DemoMode("place", R.string.demo_mode_floor),
+            DemoMode("wall", R.string.demo_mode_wall),
+            DemoMode("one-call", R.string.demo_mode_quick_place),
         )
     }
 }
