@@ -18,6 +18,19 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskStreamingFallbackTest {
+    @Test fun `quota failure stays terminal and preserves its retry delay without a scripted answer`() = runTest {
+        var fallbackCalled = false
+        val quota = AnswerChunk.Failed("Ask proxy returned HTTP 429", retryAfterSeconds = 3600)
+        val primary = StreamingAnswerProvider { _, _ -> flow { emit(quota) } }
+        val fallback = StreamingAnswerProvider { _, _ ->
+            fallbackCalled = true
+            flow { emit(AnswerChunk.Text("This must not be written")) }
+        }
+        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskContext()).toList()
+        assertEquals(listOf(quota), chunks)
+        assertFalse(fallbackCalled)
+    }
+
     private val context = AskContext()
     private val fallback = StreamingAnswerProvider { _, _ -> flow {
         emit(AnswerChunk.Text("Script. "))

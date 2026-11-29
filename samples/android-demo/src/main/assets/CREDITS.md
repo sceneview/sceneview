@@ -15,7 +15,7 @@ Re-run that script after adding, removing or re-compressing a bundled asset;
 `ci.yml` → `build` (step "Check asset credits") fails if this file and the
 assets disagree.
 
-Assets bundled: **102**.
+Assets bundled: **104**.
 
 > **Optimization note (#934, #2305).** The bundled GLBs and HDRs are compressed
 > for a lean APK while preserving on-device visual quality:
@@ -90,6 +90,7 @@ Assets bundled: **102**.
 - `models/vespa_et3.glb` — **[Vespa Primavera ET3](https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9)** by Nadia Ribitis — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.6 MB)
 - `models/wishbone_chair.glb` — **[Wishbone dining chair](https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb)** by Amazon.com — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.3 MB)
 - `models/xbox_wireless_controller.glb` — **[Xbox Wireless Controller](https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45)** by Chistodrako._. — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (171 KB)
+- `procedural/cobalt-butterfly.glb` — **[Cobalt butterfly](https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (155 KB)
 - `splats/rainbow_sphere.ply` — **[rainbow_sphere.ply](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (448 KB)  
   Generated procedurally by `tools/generate-splat-sphere.py`
 
@@ -172,6 +173,7 @@ Assets bundled: **102**.
   Compiled from `samples/android-demo/src/main/materials/viewer_grid.mat` (3D viewers' ground grid, #4651)
 - `mediapipe/pose_landmarker_lite.task` — **[MediaPipe Pose Landmarker (lite)](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)** by Google LLC — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (5.8 MB)  
   On-device pose model bundle used by `ARBodyTrackerDemo`
+- `procedural/cobalt-butterfly-license.txt` — **[Cobalt butterfly](https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (0 KB)
 - `rerun/example/example-manifest.json` — **[example-manifest.json](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (10 KB)  
   Lens, dense cloud and media index of 3D Scan's example
 - `rerun/example/example-media.bin` — **[example-media.bin](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (6.6 MB)  

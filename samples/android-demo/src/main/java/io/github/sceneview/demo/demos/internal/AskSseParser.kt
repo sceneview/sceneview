@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** Incremental SSE framing, independent of socket reads (including split CRLF delimiters). */
 internal class AskSseParser {
@@ -56,7 +57,9 @@ internal class AskSseParser {
         val json = Json.parseToJsonElement(payload) as? JsonObject ?: error("Invalid SSE object")
         fun string(key: String): String? = (json[key] as? JsonPrimitive)
             ?.takeIf { it.isString }?.content
-        string("error")?.let { return AnswerChunk.Failed(it, string("code")) }
+        string("error")?.let {
+            return AnswerChunk.Failed(it, string("code"), (json["retryAfterSeconds"] as? JsonPrimitive)?.longOrNull)
+        }
         if ((json["done"] as? JsonPrimitive)?.booleanOrNull == true) {
             val doodle = when (string("doodle")) {
                 "underline" -> Doodle.Underline

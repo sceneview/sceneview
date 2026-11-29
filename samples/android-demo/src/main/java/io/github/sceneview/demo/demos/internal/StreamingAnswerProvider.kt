@@ -23,8 +23,9 @@ internal sealed interface AnswerChunk {
     /**
      * @param code The proxy's stable machine code, when it sends one: [BUDGET_EXHAUSTED] or
      *             [BUDGET_UNAVAILABLE] once the shared daily or monthly ceiling is hit.
+     * @param retryAfterSeconds How long the proxy asks the phone to wait (a 429), when it says.
      */
-    data class Failed(val reason: String, val code: String? = null) : AnswerChunk {
+    data class Failed(val reason: String, val code: String? = null, val retryAfterSeconds: Long? = null) : AnswerChunk {
         /** The live service is out of questions for now; the offline answer still plays. */
         val budget: Boolean get() = code == BUDGET_EXHAUSTED || code == BUDGET_UNAVAILABLE
 
@@ -140,7 +141,8 @@ internal class FallbackStreamingAnswerProvider(
                         }
                         is AnswerChunk.Failed -> {
                             emit(chunk)
-                            useFallback = !hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis
+                            useFallback = !isAskQuotaFailure(chunk.reason) &&
+                                (!hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis)
                             break
                         }
                     }
