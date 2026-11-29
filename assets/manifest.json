@@ -295,6 +295,24 @@
       "author": "NORBERTO-3D"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_antique_ceramic_vase.glb",
+      "scope": "android",
+      "sha256": "78491964f91c50434c32ac20abd4ec2185537008b1e399bb62bb139a8c62bd26",
+      "size": 1163488,
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "license": "CC0-1.0",
+      "author": "James Ray Cock"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_fancy_picture_frame.glb",
+      "scope": "android",
+      "sha256": "6105b2380247135956841abccdaefc13751a8fe162d0b910e07dd810c4e2c9ca",
+      "size": 739640,
+      "source": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/quaternius_ranger.glb",
       "scope": "android",
       "sha256": "e936bd22068b5cc41727389b450c24de252fd8195aa92d7ada94f9ae19064c1c",
