@@ -214,6 +214,24 @@
       "author": "SDC PERFORMANCE™️"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/architect_lamp.glb",
+      "scope": "android",
+      "sha256": "5c9115607cdaf7cc0de608abc349b83ada12a3a406af7bf7974e1ef0b0e09245",
+      "size": 2247724,
+      "source": "https://polyhaven.com/a/desk_lamp_arm_01",
+      "license": "CC0-1.0",
+      "author": "Kuutti Siitonen (modelling & texturing), Yann Kervran (rigging)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/boombox.glb",
+      "scope": "android",
+      "sha256": "d400a0cf278670ece1e5d6fe99eb0799dee5278cd12a8970d34750013c1f7002",
+      "size": 2805324,
+      "source": "https://polyhaven.com/a/boombox",
+      "license": "CC0-1.0",
+      "author": "Thomas Paul Mouilleron"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/canon_at1.glb",
       "scope": "android",
       "sha256": "634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b",
@@ -241,6 +259,15 @@
       "author": "Riley Queen"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/desktop_3d_printer.glb",
+      "scope": "android",
+      "sha256": "7ce53d1dff26099fcc2a3082a9dce364637c5bbcb4c1fccf4fe2946103a434be",
+      "size": 301352,
+      "source": "https://sketchfab.com/3d-models/3d-printer-0e825a8d48b14bee883a131fe029d4fc",
+      "license": "CC-BY-4.0",
+      "author": "Gregsterius"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/dji_mavic_3.glb",
       "scope": "android",
       "sha256": "dbfa9af5cdb79f3cb93c5a0eb194a7af807c4a357ca5b22d802e5a07e907a891",
@@ -266,6 +293,15 @@
       "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
       "license": "CC-BY-4.0",
       "author": "Mr. Max"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/fangyi_bronze.glb",
+      "scope": "android",
+      "sha256": "9148a828bb43196f139d0163cb52f3688a742687dca1acc12cda596d53f7b860",
+      "size": 1044560,
+      "source": "https://asia.si.edu/object/F1930.54a-b/",
+      "license": "CC0-1.0",
+      "author": "Smithsonian National Museum of Asian Art"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/ferrari_f40.glb",
@@ -349,6 +385,24 @@
       "author": "MelissaVerdonck"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/leica_m3.glb",
+      "scope": "android",
+      "sha256": "3bc69e2d4a8d70e2bdf21ef4c8a5f6332d963caf767b718b2c2ad29b2cfe08e3",
+      "size": 1709184,
+      "source": "https://polyhaven.com/a/Camera_01",
+      "license": "CC0-1.0",
+      "author": "Rajil Jose Macatangay"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/marble_bust.glb",
+      "scope": "android",
+      "sha256": "d5fac204fe0b163251f17bf2c22383dc1e401b84dd3fa53a784a2762c9c8938a",
+      "size": 539492,
+      "source": "https://polyhaven.com/a/marble_bust_01",
+      "license": "CC0-1.0",
+      "author": "Rico Cilliers"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/moto_helmet_v2.glb",
       "scope": "android",
       "sha256": "ea4612976f74423ae7ddfa4d584ba29f62e64a7363f4baaee7d63dfdf02d8be4",
@@ -358,10 +412,37 @@
       "author": "sayedgamal655"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/nasa_apollo_lm.glb",
+      "scope": "android",
+      "sha256": "4ae97b88f3ce6c844f233b6a5aa208630e6b61c4d53e875c642b8371b10aa696",
+      "size": 592444,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/nasa_ingenuity.glb",
+      "scope": "android",
+      "sha256": "d13aa0137600e8d37aa55977055c3c12fa9ec68da5697068ece902c76daeb16b",
+      "size": 1263876,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ingenuity%20Mars%20Helicopter",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA/JPL-Caltech"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/nasa_jwst.glb",
+      "scope": "android",
+      "sha256": "5db2f353cc8299d233554c665ed277f885f030f49ae5f65ec2172924c31ff8a7",
+      "size": 759120,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A)",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA/GSFC"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/night_circuit.glb",
       "scope": "android",
-      "sha256": "c728182ee511e92858da43112e2b1325d6e1a98d43ecb76571796c0f3dbeea0a",
-      "size": 2405892,
+      "sha256": "53c0b0803edebc6791e78508f25d70f16e35d696f0a879d82af137d4b2050fe1",
+      "size": 2313728,
       "source": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
       "license": "CC-BY-4.0",
       "author": "Black Snow; set by SceneView"

@@ -285,6 +285,7 @@ def run_blender_normalize(args: argparse.Namespace) -> int:
         for obj in meshes:
             obj.select_set(True)
         bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.make_single_user(object=True, obdata=True, material=False)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         bpy.context.view_layer.update()
 

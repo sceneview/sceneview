@@ -15,7 +15,7 @@ Re-run that script after adding, removing or re-compressing a bundled asset;
 `ci.yml` → `build` (step "Check asset credits") fails if this file and the
 assets disagree.
 
-Assets bundled: **93**.
+Assets bundled: **102**.
 
 > **Optimization note (#934, #2305).** The bundled GLBs and HDRs are compressed
 > for a lean APK while preserving on-device visual quality:
@@ -38,12 +38,16 @@ Assets bundled: **93**.
 - `models/air_jordan_1.glb` — **[Nike Air Jordan 1](https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725)** by makoto — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.0 MB)
 - `models/airpods_pro.glb` — **[AirPods Pro](https://sketchfab.com/3d-models/airpods-pro-4478dddbfa244f6f9b93eebbd027a73b)** by JY_JY_ — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (710 KB)
 - `models/apple_watch_series_7.glb` — **[Apple Watch Series 7](https://sketchfab.com/3d-models/apple-watch-series-7-free-watch-face-sdctm-cf15ecbf159f42a28df5e56bdfa666bb)** by SDC PERFORMANCE™️ — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (942 KB)
+- `models/architect_lamp.glb` — **[Orange architect desk lamp](https://polyhaven.com/a/desk_lamp_arm_01)** by Kuutti Siitonen (modelling & texturing), Yann Kervran (rigging) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.2 MB)
+- `models/boombox.glb` — **[Retro stereo boombox](https://polyhaven.com/a/boombox)** by Thomas Paul Mouilleron — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.8 MB)
 - `models/canon_at1.glb` — **[Canon AT-1 (1977)](https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82)** by AleixoAlonso — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.1 MB)
 - `models/canon_eos_rp_v2.glb` — **[Canon EOS RP Mirrorless Camera](https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1)** by fahadratul — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.2 MB)
 - `models/chess_set.glb` — **[Chess set](https://polyhaven.com/a/chess_set)** by Riley Queen — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.6 MB)
+- `models/desktop_3d_printer.glb` — **[Desktop 3D printer](https://sketchfab.com/3d-models/3d-printer-0e825a8d48b14bee883a131fe029d4fc)** by Gregsterius — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (301 KB)
 - `models/dji_mavic_3.glb` — **[DJI Mavic 3 Cine](https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b)** by aurumjuda747 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.3 MB)
 - `models/dji_mavic_3_v2.glb` — **[DJI Mavic 3 Cine](https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b)** by aurumjuda747 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (6.4 MB)
 - `models/dyson_hot_cool_fan.glb` — **[Dyson Hot+Cool fan](https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e)** by Mr. Max — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (278 KB)
+- `models/fangyi_bronze.glb` — **[Fangyi bronze vessel](https://asia.si.edu/object/F1930.54a-b/)** by Smithsonian National Museum of Asian Art — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.0 MB)
 - `models/ferrari_f40.glb` — **[Ferrari F40](https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70)** by Black Snow — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.1 MB)
 - `models/gopro_hero_8.glb` — **[GoPro HERO8](https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b)** by Umezawa — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (357 KB)
 - `models/khronos_fox.glb` — **[Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox)** by PixelMannen (model), tomkranis (rigging & animation), @AsoboStudio and @scurest (glTF conversion) — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (96 KB)
@@ -54,9 +58,14 @@ Assets bundled: **93**.
 - `models/khronos_toy_car.glb` — **[Toy Car](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar)** by Guido Odendahl (model); Eric Chadwick (extensions and scene composition) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (2.2 MB)
 - `models/kitchenaid_stand_mixer.glb` — **[KitchenAid stand mixer](https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d)** by MelissaVerdonck — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (375 KB)  
   Modified derivative (CC-BY-4.0 indicate-changes): the hosted copy removes the power cord trailing on the counter, its plug and the strain relief hanging on it (#4614), so the bounds are the mixer's own (23 x 36 x 39 cm instead of 32 x 36 x 53 cm), and re-centres the footprint on the origin. The cord's entry on the motor head, every other mesh and every material are untouched.
+- `models/leica_m3.glb` — **[Rangefinder camera (Leica M3)](https://polyhaven.com/a/Camera_01)** by Rajil Jose Macatangay — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.7 MB)
+- `models/marble_bust.glb` — **[Marble bust (Roman portrait)](https://polyhaven.com/a/marble_bust_01)** by Rico Cilliers — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (539 KB)
 - `models/moto_helmet_v2.glb` — **[Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac)** by sayedgamal655 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.1 MB)  
   Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website and web-demo copies are the original file.
-- `models/night_circuit.glb` — **[Night circuit (Ferrari F40 on a SceneView set)](https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70)** by Black Snow; set by SceneView — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.4 MB)  
+- `models/nasa_apollo_lm.glb` — **[Apollo 11 Lunar Module](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module)** by NASA — [NASA Media Usage Guidelines (no endorsement implied; insignia removed)](https://www.nasa.gov/nasa-brand-center/images-and-media/) (592 KB)
+- `models/nasa_ingenuity.glb` — **[Ingenuity Mars Helicopter](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ingenuity%20Mars%20Helicopter)** by NASA/JPL-Caltech — [NASA Media Usage Guidelines (no endorsement implied; insignia removed)](https://www.nasa.gov/nasa-brand-center/images-and-media/) (1.3 MB)
+- `models/nasa_jwst.glb` — **[James Webb Space Telescope](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A))** by NASA/GSFC — [NASA Media Usage Guidelines (no endorsement implied; insignia removed)](https://www.nasa.gov/nasa-brand-center/images-and-media/) (759 KB)
+- `models/night_circuit.glb` — **[Night circuit (Ferrari F40 on a SceneView set)](https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70)** by Black Snow; set by SceneView — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.3 MB)  
   The Ferrari F40 on the night circuit built by `tools/scenes/circuit/build.sh`, the android-demo home hero (#3948)
 - `models/nintendo_switch_oled.glb` — **[Nintendo Switch OLED](https://sketchfab.com/3d-models/nintendo-switch-oled-model-9b8721e10a4f4a689fc4f72cdcee4b01)** by rtql8d — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (546 KB)
 - `models/perseverance_rover.glb` — **[Perseverance Mars rover](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover)** by NASA/JPL-Caltech — [NASA Media Usage Guidelines (no endorsement implied; insignia removed)](https://www.nasa.gov/nasa-brand-center/images-and-media/) (7.0 MB)
