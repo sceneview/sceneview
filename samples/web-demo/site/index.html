@@ -29,7 +29,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
     <!-- The opening model starts downloading with the page, not after the engine boots. -->
-    <link rel="preload" href="models/kitchenaid_stand_mixer.glb" as="fetch" crossorigin>
+    <link rel="preload" href="models/ferrari_f40.glb" as="fetch" crossorigin>
 
     <!-- Filament.js WASM engine — self-hosted (never an external CDN, see issue #1586).
          filament.js resolves filament.wasm relative to its own directory (js/filament/). -->
@@ -1175,20 +1175,25 @@
       // camera on the model's front three-quarter.
       // Each card shows `thumbs/<file>.webp`, a 320 px square rendered from this page's
       // photo studio (light theme), so the previews match what a pick shows.
-      var DEFAULT_MODEL = { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb' };
+      var DEFAULT_MODEL = { name: 'Ferrari F40', file: 'ferrari_f40.glb' };
       var CDN_MODELS = ([
-        { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb', category: 'Products', author: 'MelissaVerdonck', license: 'CC BY 4.0' },
-        { name: 'Canon EOS RP', file: 'canon_eos_rp_v2.glb', category: 'Products', author: 'fahadratul', license: 'CC BY 4.0' },
-        { name: 'Sony MDR-7506 headphones', file: 'sony_mdr_7506.glb', category: 'Products', author: 'AndreiVNK', license: 'CC BY 4.0' },
-        { name: 'SMEG toaster', file: 'smeg_toaster.glb', category: 'Products', author: 'The Fresh Lab', license: 'CC BY 4.0' },
+        { name: 'Ferrari F40', file: 'ferrari_f40.glb', category: 'Vehicles & science', author: 'Black Snow', license: 'CC BY 4.0' },
+        { name: 'Porsche 911 Turbo (1975)', file: 'porsche_911.glb', category: 'Vehicles & science', author: 'Karol Miklas', license: 'CC BY 4.0' },
+        { name: 'Nike Air Jordan 1', file: 'air_jordan_1.glb', category: 'Products', author: 'makoto', license: 'CC BY 4.0' },
         { name: 'DJI Mavic 3 Cine', file: 'dji_mavic_3_v2.glb', category: 'Products', author: 'aurumjuda747', license: 'CC BY 4.0' },
-        { name: 'Vintage camera', file: 'vintage_camera.glb', category: 'Products', author: 'Rajil Jose Macatangay', license: 'CC0' },
+        { name: 'Canon EOS RP', file: 'canon_eos_rp_v2.glb', category: 'Products', author: 'fahadratul', license: 'CC BY 4.0' },
+        { name: 'Apple Watch Series 7', file: 'apple_watch_series_7.glb', category: 'Products', author: 'SDC PERFORMANCE', license: 'CC BY 4.0' },
+        { name: 'Sony MDR-7506 headphones', file: 'sony_mdr_7506.glb', category: 'Products', author: 'AndreiVNK', license: 'CC BY 4.0' },
+        { name: 'Nintendo Switch OLED', file: 'nintendo_switch_oled.glb', category: 'Products', author: 'rtql8d', license: 'CC BY 4.0' },
+        { name: 'Xbox Wireless Controller', file: 'xbox_wireless_controller.glb', category: 'Products', author: 'Chistodrako._.', license: 'CC BY 4.0' },
+        { name: 'AirPods Pro', file: 'airpods_pro.glb', category: 'Products', author: 'JY_JY_', license: 'CC BY 4.0' },
+        { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb', category: 'Products', author: 'MelissaVerdonck', license: 'CC BY 4.0' },
+        { name: 'SMEG toaster', file: 'smeg_toaster.glb', category: 'Products', author: 'The Fresh Lab', license: 'CC BY 4.0' },
+        { name: 'Marble chess set', file: 'chess_set.glb', category: 'Design', author: 'Riley Queen', license: 'CC0' },
         { name: 'Rivet Aiden armchair', file: 'rivet_aiden_armchair.glb', category: 'Design', author: 'Amazon.com', license: 'CC BY 4.0' },
-        { name: 'Chess set', file: 'chess_set.glb', category: 'Design', author: 'Riley Queen', license: 'CC0' },
-        { name: 'Motorcycle helmet', file: 'moto_helmet_v2.glb', category: 'Design', author: 'sayedgamal655', license: 'CC BY 4.0' },
-        { name: 'Vespa Primavera ET3', file: 'vespa_et3.glb', category: 'Vehicles & science', author: 'Nadia Ribitis', license: 'CC BY 4.0' },
         { name: 'Perseverance Mars rover', file: 'perseverance_rover.glb', category: 'Vehicles & science', author: 'NASA/JPL-Caltech', license: 'NASA media guidelines' },
         { name: 'Triceratops skeleton', file: 'triceratops_skeleton.glb', category: 'Vehicles & science', author: 'Smithsonian NMNH', license: 'CC0' },
+        { name: 'Animated T-Rex', file: 'AnimatedTrex.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
         { name: 'Animated dragon', file: 'animated_dragon.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
         { name: 'Animated butterfly', file: 'animated_butterfly.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
         { name: 'Phoenix', file: 'phoenix_bird.glb', category: 'Animated', author: 'NORBERTO-3D', license: 'CC BY 4.0' }

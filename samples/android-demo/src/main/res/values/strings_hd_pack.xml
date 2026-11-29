@@ -118,5 +118,15 @@
     <string name="demo_model_desc_hd_fangyi_bronze">35 cm, real size · HD</string>
     <string name="demo_model_desc_hd_canon_at1">14 cm, real size · HD</string>
     <string name="demo_model_desc_hd_citroen_h_van">4.30 m, real size · HD</string>
+    <string name="demo_model_desc_hd_marble_bust">48 cm, real size · Roman marble</string>
+    <string name="demo_model_desc_hd_leica_m3">24 cm, real size · Brass &amp; glass</string>
+    <string name="demo_model_desc_hd_boombox">56 cm, real size · Retro stereo</string>
+    <string name="demo_model_desc_hd_architect_lamp">58 cm, real size · Enamel steel</string>
+    <string name="demo_model_desc_hd_nasa_apollo_lm">1.80 m display · NASA Apollo 11</string>
+    <string name="demo_model_desc_hd_nasa_ingenuity">1.20 m rotor span · Mars helicopter</string>
+    <string name="demo_model_desc_hd_nasa_jwst">2.10 m display · NASA JWST</string>
     <string name="demo_model_desc_hd_mech_drone">60 cm, real size · HD</string>
+    <string name="demo_model_desc_hd_ferrari_f40">4.53 m, real size · HD</string>
+    <string name="demo_model_desc_hd_porsche_911">4.29 m, real size · HD</string>
+    <string name="demo_model_desc_hd_chess_set">55 cm, real size · HD</string>
 </resources>

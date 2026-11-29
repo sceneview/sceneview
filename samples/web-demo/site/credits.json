@@ -4,11 +4,41 @@
   "title": "Bundled Asset Credits — SceneView web demo",
   "artefact": "the sceneview.github.io/web-demo deploy",
   "source": "assets/catalog.json",
-  "total": 20,
+  "total": 28,
   "sections": [
     {
       "title": "3D models",
       "assets": [
+        {
+          "file": "models/AnimatedTrex.glb",
+          "name": "Animated T-Rex Dinosaur Biting Attack Loop",
+          "author": "LasquetiSpice",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/animated-t-rex-dinosaur-biting-attack-loop-5bbcadb7d9274843abb5ada35767dba1",
+          "size": 6612924,
+          "note": ""
+        },
+        {
+          "file": "models/air_jordan_1.glb",
+          "name": "Nike Air Jordan 1",
+          "author": "makoto",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
+          "size": 1039048,
+          "note": ""
+        },
+        {
+          "file": "models/airpods_pro.glb",
+          "name": "AirPods Pro",
+          "author": "JY_JY_",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/airpods-pro-4478dddbfa244f6f9b93eebbd027a73b",
+          "size": 710484,
+          "note": ""
+        },
         {
           "file": "models/animated_butterfly.glb",
           "name": "Animated Flying Fluttering Butterfly Loop",
@@ -30,13 +60,23 @@
           "note": ""
         },
         {
+          "file": "models/apple_watch_series_7.glb",
+          "name": "Apple Watch Series 7",
+          "author": "SDC PERFORMANCE™️",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/apple-watch-series-7-free-watch-face-sdctm-cf15ecbf159f42a28df5e56bdfa666bb",
+          "size": 941572,
+          "note": ""
+        },
+        {
           "file": "models/canon_eos_rp_v2.glb",
           "name": "Canon EOS RP Mirrorless Camera",
           "author": "fahadratul",
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
-          "size": 8257272,
+          "size": 1220804,
           "note": ""
         },
         {
@@ -46,7 +86,7 @@
           "license": "CC0-1.0",
           "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
           "sourceUrl": "https://polyhaven.com/a/chess_set",
-          "size": 6959336,
+          "size": 5585780,
           "note": ""
         },
         {
@@ -56,7 +96,17 @@
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
-          "size": 6422152,
+          "size": 1288140,
+          "note": ""
+        },
+        {
+          "file": "models/ferrari_f40.glb",
+          "name": "Ferrari F40",
+          "author": "Black Snow",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
+          "size": 1081344,
           "note": ""
         },
         {
@@ -66,7 +116,7 @@
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
-          "size": 2802612,
+          "size": 375416,
           "note": "Modified derivative (CC-BY-4.0 indicate-changes): the hosted copy removes the power cord trailing on the counter, its plug and the strain relief hanging on it (#4614), so the bounds are the mixer's own (23 x 36 x 39 cm instead of 32 x 36 x 53 cm), and re-centres the footprint on the origin. The cord's entry on the motor head, every other mesh and every material are untouched."
         },
         {
@@ -78,6 +128,16 @@
           "sourceUrl": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
           "size": 3134276,
           "note": "Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website and web-demo copies are the original file."
+        },
+        {
+          "file": "models/nintendo_switch_oled.glb",
+          "name": "Nintendo Switch OLED",
+          "author": "rtql8d",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/nintendo-switch-oled-model-9b8721e10a4f4a689fc4f72cdcee4b01",
+          "size": 545580,
+          "note": ""
         },
         {
           "file": "models/perseverance_rover.glb",
@@ -97,6 +157,16 @@
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
           "size": 1630364,
+          "note": ""
+        },
+        {
+          "file": "models/porsche_911.glb",
+          "name": "FREE 1975 Porsche 911 (930) Turbo",
+          "author": "Karol Miklas",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
+          "size": 4116460,
           "note": ""
         },
         {
@@ -126,7 +196,7 @@
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
-          "size": 1153892,
+          "size": 720532,
           "note": ""
         },
         {
@@ -146,7 +216,7 @@
           "license": "CC0-1.0",
           "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
           "sourceUrl": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
-          "size": 7750584,
+          "size": 1386036,
           "note": ""
         },
         {
@@ -167,6 +237,16 @@
           "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
           "sourceUrl": "https://polyhaven.com/a/Camera_01",
           "size": 6184160,
+          "note": ""
+        },
+        {
+          "file": "models/xbox_wireless_controller.glb",
+          "name": "Xbox Wireless Controller",
+          "author": "Chistodrako._.",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
+          "size": 171308,
           "note": ""
         }
       ]

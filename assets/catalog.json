@@ -4693,6 +4693,176 @@
         "android-demo"
       ],
       "defaultScale": 1.0
+    },
+    {
+      "id": "marble_bust",
+      "name": "Marble bust (Roman portrait)",
+      "_comment": "Android demo (Materials default hero and Museum showcase): Poly Haven marble_bust_01 (1k), Draco-compressed and normalized to 0.48 m grounded height.",
+      "source": "polyhaven",
+      "sourceId": "marble_bust_01",
+      "sourceUrl": "https://polyhaven.com/a/marble_bust_01",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "marble_bust.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "sculpture",
+        "marble",
+        "materials",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "leica_m3",
+      "name": "Rangefinder camera (Leica M3)",
+      "_comment": "Android demo (AR Depth of Field, Secondary Camera, and Photography showcase): Poly Haven Camera_01 (1k), Draco-compressed and normalized to 0.24 m grounded span.",
+      "source": "polyhaven",
+      "sourceId": "Camera_01",
+      "sourceUrl": "https://polyhaven.com/a/Camera_01",
+      "author": "Rajil Jose Macatangay",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "leica_m3.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "camera",
+        "photography",
+        "brass",
+        "glass",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "boombox",
+      "name": "Retro stereo boombox",
+      "_comment": "Android demo (Spatial Audio 3D emitter and Tech showcase): Poly Haven boombox (1k), Draco-compressed and normalized to 0.56 m grounded width.",
+      "source": "polyhaven",
+      "sourceId": "boombox",
+      "sourceUrl": "https://polyhaven.com/a/boombox",
+      "author": "Thomas Paul Mouilleron",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "boombox.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "audio",
+        "music",
+        "retro",
+        "electronics",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "architect_lamp",
+      "name": "Orange architect desk lamp",
+      "_comment": "Android demo (Design and Lighting showcase): Poly Haven desk_lamp_arm_01 (1k), Draco-compressed and normalized to 0.58 m grounded height.",
+      "source": "polyhaven",
+      "sourceId": "desk_lamp_arm_01",
+      "sourceUrl": "https://polyhaven.com/a/desk_lamp_arm_01",
+      "author": "Kuutti Siitonen (modelling & texturing), Yann Kervran (rigging)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "architect_lamp.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "lamp",
+        "design",
+        "lighting",
+        "furniture",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_apollo_lm",
+      "name": "Apollo 11 Lunar Module",
+      "_comment": "Android demo (Space showcase): NASA 3D Resources Apollo Lunar Module, Draco-compressed and normalized to 1.80 m grounded showcase scale.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module",
+      "author": "NASA",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_apollo_lm.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "apollo",
+        "museum"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_ingenuity",
+      "name": "Ingenuity Mars Helicopter",
+      "_comment": "Android demo (Animation Physics and Space showcase): NASA 3D Resources Ingenuity Mars Helicopter, Draco-compressed and normalized to real 1.20 m rotor span.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ingenuity%20Mars%20Helicopter",
+      "author": "NASA/JPL-Caltech",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_ingenuity.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "mars",
+        "drone",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_jwst",
+      "name": "James Webb Space Telescope",
+      "_comment": "Android demo (Space showcase): NASA 3D Resources JWST (A), simplified to <85k triangles, Draco-compressed and normalized to 2.10 m grounded showcase span.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A)",
+      "author": "NASA/GSFC",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_jwst.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "telescope",
+        "museum"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
     }
   ],
   "environments": [

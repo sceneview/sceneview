@@ -39,39 +39,33 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: a green velvet armchair on a carved dark-wood frame (Poly Haven "Green Chair 01",
-     * CC0) — a soft, sheen-catching fabric next to a hard varnished wood, two materials that
-     * answer a light change two different ways, the piece a furniture retailer relights for every
-     * room. It replaced the mid-century lounge chair, which already carries Camera paths: the same
-     * chair heading three demos read as "always the same model" (2026-11-29 review). Before it:
-     * the Wishbone chair (a dining chair with no dining room), and the motorcycle helmet. A
-     * black-leather armchair was tried and dropped: its leather read as one black mass under the
-     * darker rigs.
-     *
-     * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
-     * stands on the slab whichever of its sides is the longest.
+     * The hero: the Ferrari F40 Rosso Corsa (Black Snow, CC-BY 4.0) — glossy automotive lacquer,
+     * dark glass canopy, brushed alloy rims and rubber tyres, a subject whose highlights, fresnel
+     * reflections and soft contact shadow respond immediately to every IBL, studio key and sun
+     * elevation change. Normalized to +Z front and base y = 0.
      */
-    const val HERO_MODEL: String = "models/polyhaven_green_chair_01.glb"
+    const val HERO_MODEL: String = "models/ferrari_f40.glb"
 
     /**
-     * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair
-     * turns round (180°) less 30°, to the three-quarter front view a catalogue shot uses.
+     * The hero's resting yaw. The normalized GLB faces +Z (toward the camera); a gentle −28° turn
+     * presents its classic three-quarter front nose and flank to the opening shot.
      */
-    const val HERO_YAW_DEGREES: Float = 150f
+    const val HERO_YAW_DEGREES: Float = -28f
 
-    /** Hero size, world units on the chair's longest axis (its height). */
-    const val HERO_UNITS: Float = 0.5f
+    /** Hero length (m) along the Ferrari F40's longest axis (1.45 m gallery scale). */
+    const val HERO_UNITS: Float = 1.45f
+
+    /** Scaled height (m) of the F40 (4.53 x 1.17 x 2.11 m -> 0.375 m at [HERO_UNITS]). */
+    private const val HERO_HEIGHT: Float = 0.375f
 
     /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
-    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
+    const val HERO_BASE_Y: Float = -(HERO_HEIGHT / 2f)
 
     /**
      * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
-     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
-     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
-     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
+     * [HERO_BASE_Y]; the floor sits 1 mm below that so tires rest without z-fighting.
      */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
+    const val FLOOR_TOP: Float = HERO_BASE_Y - 0.001f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f
@@ -137,13 +131,13 @@ object LightingStage {
     const val FLOOR_REFLECTANCE: Float = 0.55f
 
     /** Radius of each photographic probe ball. */
-    const val PROBE_RADIUS: Float = 0.065f
+    const val PROBE_RADIUS: Float = 0.085f
 
     /** How far to either side of the hero the probe balls stand. */
-    const val PROBE_OFFSET_X: Float = 0.34f
+    const val PROBE_OFFSET_X: Float = 0.54f
 
     /** Probes are pulled forward of the hero so the camera never hides one behind it. */
-    const val PROBE_OFFSET_Z: Float = 0.14f
+    const val PROBE_OFFSET_Z: Float = 0.50f
 
     /** The chrome ball — mirrors the environment. Stage left. */
     val chromeProbePosition: Position
@@ -161,10 +155,10 @@ object LightingStage {
     /**
      * World extents of the *subject* — hero plus both probes — for
      * [io.github.sceneview.demo.rememberFitOrbitRadius]. Deliberately not the floor: framing on
-     * a 4 m ground would push the camera so far back the helmet became a speck.
+     * a 4 m ground would push the camera so far back the hero became a speck.
      */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
-    const val SUBJECT_EXTENT_Y: Float = HERO_UNITS
+    const val SUBJECT_EXTENT_Y: Float = HERO_HEIGHT
     const val SUBJECT_EXTENT_Z: Float = HERO_UNITS
 
     /**

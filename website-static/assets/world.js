@@ -57,25 +57,24 @@
     ] },
     { id: 'car', place: 'rooftop', plateYaw: 0.1, models: [
       ground('car', 18, -4, 598144),
-      { id: 'peugeot', src: M + 'peugeot_2008_homepage_meshopt.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 1513308, role: 'primary' },
+      { id: 'peugeot', src: M + 'ferrari_f40.glb', position: [18, 0, -4], rotation: [0, 0, 0], bytes: 1082000, role: 'primary' },
     ] },
     { id: 'studio', place: 'studio', plateYaw: 0.25, models: [
       ground('studio', 33.9, 0.1, 64604),
       { id: 'jordan', src: M + 'air_jordan_1.glb', position: [34, 0, 0], rotation: [0, 28, 0], bytes: 3516852, role: 'primary' },
-      { id: 'canon', src: M + 'canon_at1.glb', position: [33.66, 0, 0.3], rotation: [0, 24, 0], bytes: 3117736 },
+      { id: 'canon', src: M + 'canon_eos_rp_v2.glb', position: [33.66, 0, 0.3], rotation: [0, 24, 0], bytes: 1216000 },
     ] },
     { id: 'kitchen', place: 'loft', plateYaw: 0.08, models: [
       ground('kitchen', 48, 0.05, 314560),
       { id: 'table', src: M + 'rivet_anne_desk.glb', position: [48, 0, 0], rotation: [0, 0, 0], bytes: 2167048, role: 'primary' },
-      { id: 'mixer', src: M + 'kitchenaid_stand_mixer.glb', position: [47.62, 0.762, 0.02], rotation: [0, -62, 0], bytes: 2802612 },
+      { id: 'mixer', src: M + 'kitchenaid_stand_mixer.glb', position: [47.62, 0.762, 0.02], rotation: [0, 32, 0], bytes: 376000 },
       { id: 'toaster', src: M + 'smeg_toaster_homepage_meshopt.glb', position: [48.28, 0.762, 0.06], rotation: [0, -18, 0], bytes: 518252 },
-      shadow(ROUND, 47.62, 0.762, 0.02, 0.42, 0.5, -62),
+      shadow(ROUND, 47.62, 0.762, 0.02, 0.42, 0.5, 32),
       shadow(SQUARE, 48.28, 0.762, 0.06, 0.4, 0.24, -18),
     ] },
-    // The scooter's paint is dark and worn: its set lifts the dusk light (the car keeps 46 k).
-    { id: 'street', place: 'seafront', plateYaw: 0.5, intensity: 72000, models: [
+    { id: 'street', place: 'seafront', plateYaw: 0.5, intensity: 58000, models: [
       ground('street', 64, -2, 614828),
-      { id: 'vespa', src: M + 'vespa_et3.glb', position: [64, 0, -2], rotation: [0, -55, 0], bytes: 2611440, role: 'primary' },
+      { id: 'vespa', src: M + 'porsche_911.glb', position: [64, 0, -2], rotation: [0, -35, 0], bytes: 4120000, role: 'primary' },
     ] },
   ];
   const SET = Object.fromEntries(SETS.map(s => [s.id, s]));

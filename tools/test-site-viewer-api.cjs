@@ -80,7 +80,7 @@ test('four relight controls on both pages reference existing KTX1 cubemaps', () 
 });
 
 test('gallery files, quick controls and attribution match manifest/catalogue', () => {
-  const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','vespa_et3.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb','printed-icosahedron.3mf'];
+  const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','ferrari_f40.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb','printed-icosahedron.3mf'];
   assert.deepEqual(options.map(o=>o['data-src'].split('/').at(-1)), expected);
   const manifest=JSON.parse(fs.readFileSync('assets/manifest.json')).files;
   const catalogue=JSON.parse(fs.readFileSync('assets/catalog.json')).models;
@@ -251,8 +251,8 @@ test('gallery select, quick pills and shared model URLs update selection and att
   f.pills[6].emit('click');await new Promise(setImmediate);
   assert.equal(f.choice.value,'phoenix');assert.match(f.credit.textContent,/NORBERTO-3D/);
   assert.equal(f.pills[6].attributes['aria-pressed'],'true');
-  await f.win.__spatial.load('https://sceneview.github.io/web-demo/models/vespa_et3.glb');
-  assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
+  await f.win.__spatial.load('https://sceneview.github.io/web-demo/models/ferrari_f40.glb');
+  assert.equal(f.choice.value,'ferrari');assert.match(f.credit.textContent,/Black Snow/);
   await f.win.__spatial.load('/models/printed-icosahedron.3mf');
   assert.equal(f.choice.value,'icosahedron');assert.equal(f.credit.hidden,true);
   f.failModel();await f.win.__spatial.load('/missing.glb');

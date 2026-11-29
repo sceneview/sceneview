@@ -689,53 +689,48 @@ private const val MULTIPLIER_SIGN = '×'
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
 /**
- * The comparison subject: an industrial metal stool with a wooden seat (Poly Haven, CC0), base at
- * its origin — a real piece of furniture, the thing a furniture shop grounds on a floor. It
- * replaced the antique ceramic vase, a vase set down for no reason (2026-11-29 asset bar).
+ * The comparison subject: Nike Air Jordan 1 pair (makoto, CC-BY 4.0), normalized to +Z front,
+ * base at y = 0, real size 30 cm — an iconic product whose grounded vs hovering contact shadow
+ * reads at a glance.
  */
-internal const val CONTACT_STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
+internal const val CONTACT_STOOL_ASSET = "models/air_jordan_1.glb"
 
 /**
  * The wall subject: a modern station-style wall clock (Poly Haven, CC0), back at z = 0, facing +Z.
- * It replaced the gilt-framed oil painting: a contemporary living-room wall, not a museum one.
  */
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
 /**
- * The stool at its real size (Poly Haven's measurements of the scan): 47.3 cm on its longest
- * side, which is its `scaleToUnits`, and 45.8 cm tall — a low workshop stool. It used to be
- * drawn at 38 cm, 80 % of its size, next to a 60 cm clock: the room had no scale a viewer could
- * trust (2026-11-29 review). The hop and hover of [DemoMath] are tuned for this height: the
- * floating stool's base clears the landed stool's seat.
+ * Real size of the Air Jordan 1 pair: 31.0 cm on its longest axis (`scaleToUnits`), 15.0 cm tall.
  */
-internal const val STOOL_SIZE_METERS = 0.473f
+internal const val STOOL_SIZE_METERS = 0.310f
 
-/** The stool's real height, metres: its seat top when it stands on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.458f
+/** Real height of the sneaker pair, metres: collar top when standing on the floor. */
+internal const val STOOL_HEIGHT_METERS = 0.150f
 
-/** The stool's real footprint across, metres (its widest side seen from above). */
-internal const val STOOL_FOOTPRINT_METERS = 0.473f
+/** Real footprint across, metres (longest horizontal dimension). */
+internal const val STOOL_FOOTPRINT_METERS = 0.310f
 
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size stools, so each reads as its own object.
  */
-internal const val STOOL_HALF_SPACING = 0.41f
+internal const val STOOL_HALF_SPACING = 0.28f
 
-/** Z position of the comparison pair — pulled toward the camera, in front of the room. */
-internal const val STOOLS_Z = 0.35f
+/** Z position of the comparison pair — pulled toward the camera, in front of the wall. */
+internal const val STOOLS_Z = 0.28f
 
-/** Turns the stools' three-quarter side to the camera, so the legs and the ring read. */
-private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 30f)
+/** Turns the sneakers' three-quarter profile to the camera so silhouette and sole contact read. */
+private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 26f)
 
-/** Clear height between the top of a stool and the middle of its label, metres. */
-internal const val CONTACT_LABEL_GAP_METERS = 0.12f
+/** Clear height between the top of a sneaker and the middle of its label, metres. */
+internal const val CONTACT_LABEL_GAP_METERS = 0.07f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
-internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
+internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
 
 /** Z of the back wall, metres. The clock and its pool sit a centimetre or two in front of it. */
-internal const val WALL_Z = -2f
+internal const val WALL_Z = -1.55f
 
 /**
  * The clock: its outer diameter, both ways — the scan's real 32 cm (it used to be blown up to
@@ -777,7 +772,7 @@ private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
  * under its own stool. Only the grounded stool has a quad; the comparison depends on the twin's
  * floor staying bare.
  */
-internal const val SHADOW_QUAD_METERS = 0.9f
+internal const val SHADOW_QUAD_METERS = 0.46f
 
 /** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**
@@ -848,7 +843,7 @@ internal fun contactShadowLabelsVisible(eye: Position): Boolean =
         orbitYawDeviationDegrees(eye = eye, target = CONTACT_CAMERA_TARGET, referenceYawDegrees = 0f),
     ) > 0f
 
-internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
+internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.06f, z = 2.55f)
 
 /**
  * Camera orbit target — see the comment at its `rememberCameraManipulator` call site. Also the
@@ -856,7 +851,7 @@ internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
  * `0°` yaw in [CONTACT_CAMERA_EYE]/[CONTACT_CAMERA_TARGET]'s convention, which is why [contactShadowLabelsVisible]
  * passes `referenceYawDegrees = 0f`.
  */
-internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.75f, z = -0.5f)
+internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.72f, z = -0.35f)
 
 /** Where the home shot stands, what it looks at and through which lens. */
 internal class ContactShadowShot(val eye: Position, val target: Position, val focalLengthMm: Double)
@@ -892,7 +887,7 @@ internal fun contactShadowHomeShot(strip: Boolean): ContactShadowShot =
 internal const val AUTHORED_FOCAL_LENGTH_MM = 28.0
 
 /** How much further from its target the strip shot stands than the authored one. */
-private const val STRIP_CAMERA_PULL_BACK = 1.8f
+private const val STRIP_CAMERA_PULL_BACK = 1.92f
 
 /** The strip shot's lens: the pool's front edge just inside the bottom of the band. */
-private const val STRIP_FOCAL_LENGTH_MM = 70.0
+private const val STRIP_FOCAL_LENGTH_MM = 72.0

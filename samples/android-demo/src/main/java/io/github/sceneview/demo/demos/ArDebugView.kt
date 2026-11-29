@@ -1237,7 +1237,7 @@ internal fun ArDebugSceneView(
                 anchors.forEach { anchor ->
                     // One instance per anchor: a Filament model instance can only hang off one node.
                     key(anchor.id) {
-                        val stool = rememberModelInstance(modelLoader, "models/polyhaven_metal_stool_02.glb")
+                        val stool = rememberModelInstance(modelLoader, "models/marble_bust.glb")
                         Node(
                             position = Position(anchor.pose.x, anchor.pose.y, anchor.pose.z),
                             apply = {

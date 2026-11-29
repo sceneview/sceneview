@@ -437,12 +437,11 @@ internal val HERO_BEATS = listOf(
 )
 
 /**
- * A mid-century lounge chair (Poly Haven, CC0): moulded plywood shell, leather cushions, swivel
- * base — the design piece a furniture brand shoots a product film round. No badge, no lettering,
- * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
- * asset bar).
+ * The 1975 Porsche 911 (930) Turbo (Karol Miklas, CC-BY 4.0): gloss black body, whale-tail
+ * spoiler, Fuchs wheels — the automotive silhouette a director shoots a cinematic camera path
+ * round. Normalized to +Z front, base y = 0, real-world metres.
  */
-internal const val CAMERA_PATH_SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
+internal const val CAMERA_PATH_SUBJECT_ASSET = "models/porsche_911.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47

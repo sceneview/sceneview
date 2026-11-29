@@ -73,21 +73,19 @@ import java.util.Locale
 private const val TAG = "ModelThumbnailsDemo"
 
 /**
- * The models the demo ships, as a furniture retailer's library would list them: one thumbnail
- * each, per angle. Real catalogue pieces only (2026-11-29 asset bar): the Khronos samples, the
- * Quaternius Ranger, the Shiba and the motorcycle helmet left the grid, and no entry carries a
- * third-party mark (#5247).
+ * The unified iconic hero models the demo ships: one thumbnail each, per angle.
+ * Every entry is normalized (+Z front, y = 0 floor, real-world metres).
  */
 private val THUMBNAIL_MODELS = listOf(
-    "models/polyhaven_mid_century_lounge_chair.glb" to "Lounge chair",
-    "models/polyhaven_modern_arm_chair_01.glb" to "Leather armchair",
-    "models/polyhaven_green_chair_01.glb" to "Velvet armchair",
-    "models/rivet_sloane_sofa.glb" to "Mid-century sofa",
-    "models/rivet_aiden_armchair.glb" to "Club armchair",
-    "models/rivet_arc_floor_lamp.glb" to "Arc floor lamp",
-    "models/polyhaven_metal_stool_02.glb" to "Industrial stool",
-    "models/polyhaven_wall_clock.glb" to "Wall clock",
-    "models/wishbone_chair.glb" to "Dining chair",
+    "models/ferrari_f40.glb" to "Ferrari F40",
+    "models/porsche_911.glb" to "Porsche 911 Turbo",
+    "models/air_jordan_1.glb" to "Nike Air Jordan 1",
+    "models/dji_mavic_3.glb" to "DJI Mavic 3 Cine",
+    "models/canon_eos_rp_v2.glb" to "Canon EOS RP",
+    "models/apple_watch_series_7.glb" to "Apple Watch Series 7",
+    "models/chess_set.glb" to "Marble chess set",
+    "models/sony_mdr_7506.glb" to "Sony MDR-7506",
+    "models/nintendo_switch_oled.glb" to "Nintendo Switch OLED",
 )
 
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */

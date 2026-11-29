@@ -69,25 +69,77 @@ class PlacementCatalogueCoverageTest {
         val gltf = Json.parseToJsonElement(String(glb, 20, jsonLength, Charsets.UTF_8)).jsonObject
         val accessors = gltf["accessors"]!!.jsonArray
         val meshes = gltf["meshes"]!!.jsonArray
+        val nodes = gltf["nodes"]?.jsonArray ?: return null
+        val scenes = gltf["scenes"]?.jsonArray
+        val sceneIdx = gltf["scene"]?.jsonPrimitive?.int ?: 0
+        val roots = scenes?.getOrNull(sceneIdx)?.jsonObject?.get("nodes")?.jsonArray
+            ?.map { it.jsonPrimitive.int } ?: nodes.indices.toList()
         val min = FloatArray(3) { Float.MAX_VALUE }
         val max = FloatArray(3) { -Float.MAX_VALUE }
         var any = false
-        for (node in gltf["nodes"]?.jsonArray.orEmpty().map { it.jsonObject }) {
-            val mesh = node["mesh"]?.jsonPrimitive?.int ?: continue
-            val scale = node.floats("scale") ?: listOf(1f, 1f, 1f)
-            val translation = node.floats("translation") ?: listOf(0f, 0f, 0f)
-            for (primitive in meshes[mesh].jsonObject["primitives"]!!.jsonArray) {
-                val position = primitive.jsonObject["attributes"]!!.jsonObject["POSITION"]!!.jsonPrimitive.int
-                val accessor = accessors[position].jsonObject
-                val lo = accessor.floats("min")!!
-                val hi = accessor.floats("max")!!
-                for (i in 0..2) {
-                    min[i] = minOf(min[i], lo[i] * scale[i] + translation[i])
-                    max[i] = maxOf(max[i], hi[i] * scale[i] + translation[i])
-                }
-                any = true
+
+        fun matMul(a: FloatArray, b: FloatArray): FloatArray {
+            val out = FloatArray(16)
+            for (c in 0..3) for (r in 0..3) {
+                var sum = 0f
+                for (k in 0..3) sum += a[k * 4 + r] * b[c * 4 + k]
+                out[c * 4 + r] = sum
             }
+            return out
         }
+
+        fun nodeMat(node: JsonObject): FloatArray {
+            node.floats("matrix")?.let { return it.toFloatArray() }
+            val t = node.floats("translation") ?: listOf(0f, 0f, 0f)
+            val q = node.floats("rotation") ?: listOf(0f, 0f, 0f, 1f)
+            val s = node.floats("scale") ?: listOf(1f, 1f, 1f)
+            val (x, y, z, w) = q
+            val xx = x * x; val yy = y * y; val zz = z * z
+            val xy = x * y; val xz = x * z; val yz = y * z
+            val wx = w * x; val wy = w * y; val wz = w * z
+            return floatArrayOf(
+                (1f - 2f * (yy + zz)) * s[0], (2f * (xy + wz)) * s[0], (2f * (xz - wy)) * s[0], 0f,
+                (2f * (xy - wz)) * s[1], (1f - 2f * (xx + zz)) * s[1], (2f * (yz + wx)) * s[1], 0f,
+                (2f * (xz + wy)) * s[2], (2f * (yz - wx)) * s[2], (1f - 2f * (xx + yy)) * s[2], 0f,
+                t[0], t[1], t[2], 1f,
+            )
+        }
+
+        val ident = floatArrayOf(
+            1f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f,
+            0f, 0f, 1f, 0f,
+            0f, 0f, 0f, 1f,
+        )
+
+        fun walk(idx: Int, parent: FloatArray) {
+            val node = nodes[idx].jsonObject
+            val m = matMul(parent, nodeMat(node))
+            node["mesh"]?.jsonPrimitive?.int?.let { mesh ->
+                for (primitive in meshes[mesh].jsonObject["primitives"]!!.jsonArray) {
+                    val position = primitive.jsonObject["attributes"]!!.jsonObject["POSITION"]!!.jsonPrimitive.int
+                    val accessor = accessors[position].jsonObject
+                    val lo = accessor.floats("min")!!
+                    val hi = accessor.floats("max")!!
+                    for (dx in floatArrayOf(lo[0], hi[0])) {
+                        for (dy in floatArrayOf(lo[1], hi[1])) {
+                            for (dz in floatArrayOf(lo[2], hi[2])) {
+                                val px = m[0] * dx + m[4] * dy + m[8] * dz + m[12]
+                                val py = m[1] * dx + m[5] * dy + m[9] * dz + m[13]
+                                val pz = m[2] * dx + m[6] * dy + m[10] * dz + m[14]
+                                min[0] = minOf(min[0], px); max[0] = maxOf(max[0], px)
+                                min[1] = minOf(min[1], py); max[1] = maxOf(max[1], py)
+                                min[2] = minOf(min[2], pz); max[2] = maxOf(max[2], pz)
+                            }
+                        }
+                    }
+                    any = true
+                }
+            }
+            node["children"]?.jsonArray?.forEach { walk(it.jsonPrimitive.int, m) }
+        }
+
+        roots.forEach { walk(it, ident) }
         return if (any) (0..2).maxOf { max[it] - min[it] } else null
     }
 

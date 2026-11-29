@@ -80,8 +80,8 @@ fun ARPoseDemo(onBack: () -> Unit) {
     // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
     val arPlaybackDataset = rememberArPlaybackDataset()
 
-    // A desktop fan at its real 60 cm height makes the free pose useful for a product preview.
-    val fanInstance = rememberModelInstance(modelLoader, "models/dyson_hot_cool_fan.glb")
+    // Ingenuity Mars Helicopter at ~0.55 m scale makes free 3D pose tuning crisp and immediate.
+    val fanInstance = rememberModelInstance(modelLoader, "models/nasa_ingenuity.glb")
 
     // Sliders hold the user-tweakable *offset* from the pose captured in front of
     // the camera on first tracked frame. Keeping the offset small and centred means
