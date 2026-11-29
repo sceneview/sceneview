@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Spatial answer shows the object, not a debug cube ([#5343](https://github.com/sceneview/sceneview/pull/5343)).** A desk, table, shelf or box is drawn as its own silhouette at the given size, with clean dimension lines and a contact shadow, and "View in your space" opens AR from a prominent button. The developer paragraph is gone and the JSON payload moved behind an icon.
