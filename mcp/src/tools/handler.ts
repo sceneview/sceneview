@@ -44,12 +44,7 @@ import {
   MODEL_OPTIMIZATION_GUIDE,
   WEB_RENDERING_GUIDE,
 } from "../extra-guides.js";
-import {
-  formatGenerateResult,
-  type GenerateProvider,
-  type GenerateQuality,
-  generateModel,
-} from "../generate-model.js";
+import { runGenerate3dModel } from "../generate-model-tool.js";
 import { formatGeneratedScene, generateScene } from "../generate-scene.js";
 import { LLMS_TXT } from "../generated/llms-txt.js";
 import { IOS_NODE_TYPE_COUNT, LATEST_SCENEVIEW_RELEASE } from "../generated/version.js";
@@ -103,13 +98,14 @@ const NODE_SECTIONS = parseNodeSections(API_DOCS);
  * @param toolName  MCP tool name, e.g. `"get_sample"`.
  * @param args      Arguments bag from the MCP client. `undefined` and
  *                  `null` are both tolerated.
- * @param _ctx      Optional context (user, request id). Currently
- *                  unused by any handler, reserved for future tool wiring.
+ * @param ctx       Optional context (user, request id, `extras.surface`).
+ *                  `generate_3d_model` reads it to refuse `save_to_path`
+ *                  on the shared remote surface.
  */
 export async function dispatchTool(
   toolName: string,
   args: Record<string, unknown> | undefined,
-  _ctx: DispatchContext = {}
+  ctx: DispatchContext = {}
 ): Promise<ToolResult> {
   switch (toolName) {
     // ── get_sample ────────────────────────────────────────────────────────────
@@ -949,17 +945,8 @@ export async function dispatchTool(
 
     // ── generate_3d_model ────────────────────────────────────────────────────
     case "generate_3d_model": {
-      const genResult = await generateModel({
-        prompt: args?.prompt as string | undefined,
-        imageUrl: args?.imageUrl as string | undefined,
-        quality: args?.quality as GenerateQuality | undefined,
-        provider: args?.provider as GenerateProvider | undefined,
-      });
-      const genText = formatGenerateResult(genResult);
-      return {
-        content: withDisclaimer([{ type: "text", text: genText }]),
-        isError: genResult.ok ? undefined : true,
-      };
+      const genResult = await runGenerate3dModel(args, ctx);
+      return { ...genResult, content: withDisclaimer(genResult.content) };
     }
 
     // ── analyze_project ───────────────────────────────────────────────────────

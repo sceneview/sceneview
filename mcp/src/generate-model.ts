@@ -8,6 +8,11 @@
  * `provider` picks one explicitly; otherwise Tripo is used when its key is
  * set (unchanged behaviour), then TRELLIS.2 when only the Runware key is.
  *
+ * This module holds the two AI providers only. The tool entry point is
+ * `generate-model-tool.ts`, which adds the key-free parametric mode
+ * (`generate-model-parametric.ts`) and the shared real-world-scale /
+ * `save_to_path` output stage (`generate-model-output.ts`).
+ *
  * `search_models` finds assets that already exist; this tool closes the other
  * half of the agentic asset loop: when no existing model fits, the assistant
  * generates a brand-new GLB from a text prompt or a source image using the
