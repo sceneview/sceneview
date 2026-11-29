@@ -66,12 +66,14 @@ test('all main pages retain discovery, analytics and correct production metadata
 });
 
 test('four relight controls on both pages reference existing KTX1 cubemaps', () => {
+  // The home moves its car between four real places; the playground keeps its studio set.
+  const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','studio','circuit','daylight']};
   for (const file of pages.slice(0,2)) {
     const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>/g)].map(m=>attrs(m[1]));
-    assert.deepEqual(presets.map(p=>p['data-environment']), ['neutral','studio','circuit','daylight']);
+    assert.deepEqual(presets.map(p=>p['data-environment']), expected[file]);
     for (const preset of presets) {
       assert.equal(preset.type, 'button');
-      assert.equal(preset['aria-pressed'], preset['data-environment']==='neutral' ? 'true' : 'false');
+      assert.equal(preset['aria-pressed'], preset['data-environment']===expected[file][0] ? 'true' : 'false');
       assert.equal(fs.readFileSync(path.join(root,preset['data-ibl'])).subarray(0,12).toString('hex'), 'ab4b5458203131bb0d0a1a0a');
     }
   }
@@ -116,7 +118,7 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
     const code=read(file).match(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/)[1];
     assert.match(code,/class="tok-/);
     if (file==='playground.html') new Script(`async function example() { ${plain(code)} }`);
-    else assert.match(plain(code), /rememberModelInstance\([\s\S]*"models\/dragon.glb"[\s\S]*scaleToUnits = 1.0f/);
+    else assert.match(plain(code), /rememberModelInstance\([\s\S]*"models\/rivet_aiden_armchair.glb"[\s\S]*ModelNode\(/);
   }
   assert.match(css,/pre\{[^}]*overflow:auto/);
   assert.match(css,/\.compose-section>\*[^}]*min-width:0/);
