@@ -196,6 +196,24 @@
       "author": "AleixoAlonso"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/dji_mavic_3_v2.glb",
+      "scope": "android",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/dyson_hot_cool_fan.glb",
+      "scope": "android",
+      "sha256": "356a8b7d8d0f21883d9853388ca4fc18b08bbdf54b1dcedcc3ad3d7a2a59aadf",
+      "size": 277924,
+      "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "license": "CC-BY-4.0",
+      "author": "Mr. Max"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
       "scope": "android",
       "sha256": "d4dda1047f1ae22a8c6a69457396300d1c36d9aceb79432938880e7f734daee2",

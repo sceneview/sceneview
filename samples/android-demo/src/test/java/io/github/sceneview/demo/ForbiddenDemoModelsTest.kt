@@ -23,17 +23,6 @@ class ForbiddenDemoModelsTest {
 
     /** Files that still name a banned model, each with the screen it feeds. Shrink only. */
     private val PENDING: Map<String, String> = mapOf(
-        "ARCloudAnchorDemo.kt" to "ar-cloud-anchor: the hosted anchor's model",
-        "ARFeatureComparison.kt" to "AR feature comparison: DemoMath.HELMET_ASSET",
-        "ARImageDemo.kt" to "ar-image: DemoMath.HELMET_ASSET on the tracked image",
-        "ARDepthOfFieldDemo.kt" to "ar-depth-of-field: the subject",
-        "ARGeospatialAnchorsDemo.kt" to "ar-geospatial-anchors: terrain and rooftop drops",
-        "ARPoseDemo.kt" to "ar-placement Free pose (deep link only)",
-        "ARRecordPlaybackDemo.kt" to "ar-rerun: the replayed model",
-        "AnimationPhysicsDemo.kt" to "animation-physics: the animated characters",
-        "ArDebugView.kt" to "AR debug overlay: the anchor marker",
-        "PlacementSceneDemo.kt" to "ar-placement Quick place: the subject",
-        "DemoMath.kt" to "HELMET_ASSET: AR image, depth / people occlusion, stabilization",
         "SampleAssets.kt" to "Sketchfab registry: offline fallbacks of streamed models",
     )
 
@@ -48,8 +37,11 @@ class ForbiddenDemoModelsTest {
      * alone let ARImageDemo through (#5363 review).
      */
     private val bannedConstantReferences: List<Regex> by lazy {
-        sources.flatMap { file ->
-            val text = file.readText()
+        constantReferences(sources.map { it.readText() })
+    }
+
+    private fun constantReferences(texts: List<String>): List<Regex> =
+        texts.flatMap { text ->
             BANNED_CONSTANT.findAll(text).mapNotNull { match ->
                 if (match.groupValues[1].contains("private")) return@mapNotNull null
                 val name = match.groupValues[2]
@@ -63,7 +55,6 @@ class ForbiddenDemoModelsTest {
                 Regex(if (owner != null) "\\b$owner\\.$name\\b" else "\\b$name\\b")
             }.toList()
         }
-    }
 
     private fun namesBannedModel(text: String): Boolean =
         BANNED.containsMatchIn(text) || bannedConstantReferences.any { it.containsMatchIn(text) }
@@ -103,9 +94,19 @@ class ForbiddenDemoModelsTest {
 
     @Test
     fun `a screen that loads a banned model through a constant is caught`() {
-        assertTrue(bannedConstantReferences.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
-        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair: not a reference.
-        assertTrue(bannedConstantReferences.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
+        val references = constantReferences(
+            listOf(
+                "internal object DemoMath {\n    const val HELMET_ASSET = \"models/moto_helmet_v2.glb\"\n}",
+                "internal const val QUICK_PLACE_ASSET = \"models/khronos_lantern.glb\"",
+                "private const val FOX_ASSET = \"models/khronos_fox.glb\"",
+            ),
+        )
+        assertTrue(references.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
+        assertTrue(references.any { it.containsMatchIn("load(QUICK_PLACE_ASSET)") })
+        // A private constant only matters in its own file, which already spells the path; and
+        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair, not a reference.
+        assertTrue(references.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
+        assertTrue(references.none { it.containsMatchIn("load(FOX_ASSET)") })
     }
 
     private companion object {

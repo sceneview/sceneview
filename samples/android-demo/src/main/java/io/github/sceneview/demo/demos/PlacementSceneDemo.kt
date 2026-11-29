@@ -40,6 +40,7 @@ import io.github.sceneview.demo.common.placement.coachStackSlot
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.rememberArPlaybackDataset
@@ -47,11 +48,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 
 /**
- * The additive automatic-placement convenience API, placing a real object at its real size:
- * a photo-scanned antique ceramic vase (Poly Haven, CC0, 44 cm), at home on a table or on the
- * floor. It replaced the motorcycle helmet, which the other demos also showed (2026 walkthrough),
- * which itself replaced the KitchenAid stand mixer, whose lettering put a third-party trademark on
- * the demo's own screen (#5247).
+ * The automatic-placement convenience API puts a Rivet Aiden armchair on the floor
+ * at its real 93 cm size, so the user can judge whether it fits in the room.
  */
 @Composable
 fun PlacementSceneDemo(onBack: () -> Unit) {
@@ -127,7 +125,7 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 onTrackingFailureChanged = { trackingFailure = it },
             ) { placement ->
                 product.instance?.let {
-                    // Its own real size (44 cm), so it reads as a vase next to the user's own
+                    // Its own real size (93 cm), so it reads as an armchair next to the user's own
                     // table or floor.
                     AutoPlacementModel(placement, state, it, scaleToUnits = product.realSizeMetres)
                 }
@@ -174,8 +172,8 @@ internal fun autoPlacementRecoveryCardShown(
     phase: PlacementPhase,
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** Quick place's subject: the Contact shadows demo's photo-scanned vase, base at its origin. */
-internal const val QUICK_PLACE_ASSET = "models/polyhaven_antique_ceramic_vase.glb"
+/** Quick place's real-size armchair, shared with the placement catalogue. */
+internal const val QUICK_PLACE_ASSET = DemoMath.ARMCHAIR_ASSET
 
-/** The vase's real height, its longest side: the scan is 44 cm tall. */
-private const val QUICK_PLACE_SIZE_METRES = 0.44f
+/** The armchair's real longest side. */
+private const val QUICK_PLACE_SIZE_METRES = DemoMath.ARMCHAIR_SIZE_METRES
