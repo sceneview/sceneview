@@ -100,7 +100,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## What this file still contributes over the AR View tab
  *
- *  - **A richer catalogue** — the six bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
+ *  - **A richer catalogue** — the four bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
  *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
  *    own thumbnail is known — a row with no picture yet stays out of the grid rather than
  *    showing a placeholder tile.
@@ -261,7 +261,7 @@ fun ARPlacementDemo(
     ) {
         // A streamed row joins the grid once its own picture is known (or it is the armed
         // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
-        // catalogue (2026 walkthrough), and offline or keyless the six bundled rows suffice.
+        // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
         val shownSlugs = placementSlugs.filter { slug ->
             streamedThumbnails[slug.uid] != null || slug.uid == armedSlug?.uid
         }

@@ -577,7 +577,7 @@ demos:
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARLightingDemo.swift
     contract: >-
       Floor | Wall | Quick place. Floor and Wall: pick a model on a still
-      pre-AR chooser (6 bundled rows, plus the streamed rows whose thumbnail is
+      pre-AR chooser (4 bundled rows, plus the streamed rows whose thumbnail is
       known); the camera then auto-places it on the first surface (TV on the
       first wall), bottom-aligned with a contact shadow; drag/twist/pinch; dock
       has Models and Reset. Quick place: the same floor flow as a single
