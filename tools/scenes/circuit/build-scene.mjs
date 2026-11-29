@@ -10,6 +10,7 @@ import { NodeIO, PropertyType, TextureInfo } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsClearcoat, KHRMaterialsEmissiveStrength, KHRMaterialsUnlit, KHRTextureTransform, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, meshopt, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import draco3d from 'draco3dgltf';
 import { execFileSync } from 'node:child_process';
 import { buildSet, EMIT, MAT, sky, rng } from './circuit-def.mjs';
 
@@ -17,7 +18,12 @@ const [carPath, texDir, outPath] = process.argv.slice(2);
 const useMeshopt = process.argv.includes('--meshopt');
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  .registerDependencies({
+    'draco3d.decoder': await draco3d.createDecoderModule(),
+    'draco3d.encoder': await draco3d.createEncoderModule(),
+    'meshopt.encoder': MeshoptEncoder,
+    'meshopt.decoder': MeshoptDecoder,
+  });
 const doc = await io.read(carPath);
 const root = doc.getRoot(), scene = root.listScenes()[0], buf = root.listBuffers()[0];
 const read = (f) => fs.readFileSync(path.join(texDir, f));
@@ -31,13 +37,13 @@ if (isFerrariF40) {
   for (const m of mats) {
     const name = m.getName();
     if (name === 'material') {
-      // Deep Ferrari Rosso Corsa clear-coated lacquer paint under night floods
-      m.setBaseColorFactor([0.44, 0.008, 0.006, 1.0])
-        .setMetallicFactor(0.08)
-        .setRoughnessFactor(0.11)
+      // Luminous Ferrari Rosso Corsa clear-coated lacquer paint under night floods
+      m.setBaseColorFactor([0.72, 0.016, 0.010, 1.0])
+        .setMetallicFactor(0.06)
+        .setRoughnessFactor(0.14)
         .setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat()
           .setClearcoatFactor(1.0)
-          .setClearcoatRoughnessFactor(0.02));
+          .setClearcoatRoughnessFactor(0.03));
     } else if (name === 'super_headlight') {
       m.setName('Headlight')
         .setBaseColorFactor([1.0, 0.95, 0.86, 1.0])
@@ -165,8 +171,8 @@ for (const [name, geo] of Object.entries(lit)) {
   const asphalt = doc.createMaterial('Wet asphalt')
     .setBaseColorTexture(t('asphalt_color.jpg', 'image/jpeg')).setBaseColorFactor([0.6, 0.6, 0.64, 1])
     .setMetallicRoughnessTexture(t('asphalt_orm.jpg', 'image/jpeg')).setRoughnessFactor(1).setMetallicFactor(0)
-    .setNormalTexture(t('asphalt_normal.jpg', 'image/jpeg')).setNormalScale(1);
-  asphalt.getNormalTextureInfo().setExtension('KHR_texture_transform', transform.createTransform().setScale([8, 8]));
+    .setNormalTexture(t('asphalt_normal.jpg', 'image/jpeg')).setNormalScale(0.32);
+  asphalt.getNormalTextureInfo().setExtension('KHR_texture_transform', transform.createTransform().setScale([4.5, 4.5]));
   addMesh('Asphalt', geo, asphalt);
 
   const X = 13, Z = 96, water = new Geo(), y = 0.006;
@@ -214,7 +220,7 @@ const fadeMaterial = (name, rgba) => {
 {
   // Keep the car's immediate 3.6 m envelope clear so no rain streaks pierce the hood or glass,
   // and draw ultra-fine mist streaks in the floodlit paddock and down the straight.
-  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.22, W = 0.0024, R_CAR = 3.6, R0 = 5.4, R1 = 13.5, geo = new Geo();
+  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.22, W = 0.0028, R_CAR = 3.6, R0 = 5.4, R1 = 13.5, geo = new Geo();
   const CX = 0, CZ = 0.25, r = rng(23);
   const streak = (x, y, z) => {
     geo.quad([x - W, y, z], [x + W, y, z], [x + W, y + L, z], [x - W, y + L, z]);   // faces ±Z
@@ -226,7 +232,7 @@ const fadeMaterial = (name, rgba) => {
     if (d >= R_CAR && d < R0) { if (inner++ >= 180) continue; } else if (d > R1) { if (outer++ >= 620) continue; } else continue;
     streak(x, y, z); streak(x, y + RAIN_H, z);                            // and its copy one period up
   }
-  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.82, 0.88, 1, 0.16]));
+  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.85, 0.90, 1, 0.22]));
   const times = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 0.6])).setBuffer(buf);
   const values = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 0, -RAIN_H, 0])).setBuffer(buf);
   const sampler = doc.createAnimationSampler().setInput(times).setOutput(values).setInterpolation('LINEAR');
@@ -254,7 +260,7 @@ const fadeMaterial = (name, rgba) => {
   };
   const beamX = isFerrariF40 ? 0.68 : 0.72;
   const beamY = isFerrariF40 ? 0.50 : 0.66;
-  const beamZ = isFerrariF40 ? 2.24 : 2.35;
+  const beamZ = isFerrariF40 ? 2.36 : 2.35;
   cone([beamX, beamY, beamZ], [0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
   cone([-beamX, beamY, beamZ], [-0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
   addMesh('Beams', geo, fadeMaterial('Beam', [1.0, 0.93, 0.82, 0.012]));
@@ -345,6 +351,9 @@ const fadeMaterial = (name, rgba) => {
 // materials (Rain, Beam) are equal by value and distinct by name on purpose.
 await doc.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }), prune());
 if (useMeshopt) {
+  for (const ext of doc.getRoot().listExtensionsUsed()) {
+    if (ext.extensionName === 'KHR_draco_mesh_compression') ext.dispose();
+  }
   doc.createExtension(EXTMeshoptCompression).setRequired(true);
   await doc.transform(reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 16 }));
 } else {

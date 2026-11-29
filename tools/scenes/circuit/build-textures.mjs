@@ -51,11 +51,11 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 //                       along the track; drawn as a second, mirror-flat layer just above.
 {
   const N = 512, g1 = makeNoise(128, 128, 23), g2 = makeNoise(256, 256, 29), Hh = new Float32Array(N * N), nrm = Buffer.alloc(N * N * 3);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Hh[y * N + x] = g1(x / N, y / N) * 0.6 + g2(x / N, y / N) * 0.4;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Hh[y * N + x] = g1(x / N, y / N) * 0.78 + g2(x / N, y / N) * 0.22;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const hx = Hh[y * N + (x + 1) % N] - Hh[y * N + (x + N - 1) % N];
     const hy = Hh[((y + 1) % N) * N + x] - Hh[((y + N - 1) % N) * N + x];
-    let nx = -hx * 1.1, ny = -hy * 1.1, nz = 1;
+    let nx = -hx * 0.36, ny = -hy * 0.36, nz = 1;
     const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
     const i = (y * N + x) * 3;
     nrm[i] = Math.round((nx * 0.5 + 0.5) * 255); nrm[i + 1] = Math.round((ny * 0.5 + 0.5) * 255); nrm[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
@@ -65,7 +65,7 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
   const M = 256, damp = fbm(4, 7, 4, 5), patch = fbm(3, 24, 24, 9), orm = Buffer.alloc(M * M * 3), col = Buffer.alloc(M * M * 3);
   for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
     const u = x / M, v = y / M, i = (y * M + x) * 3, d = damp(u, v), q = patch(u, v);
-    const rough = 0.14 + d * 0.24 + q * 0.06;
+    const rough = 0.12 + d * 0.18 + q * 0.04;
     orm[i] = 255; orm[i + 1] = Math.round(rough * 255); orm[i + 2] = 0;
     const c = 0.27 + q * 0.06 - (1 - d) * 0.05;                         // sRGB: the wetter, the darker
     col[i] = Math.round(c * 255); col[i + 1] = Math.round(c * 255); col[i + 2] = Math.round(Math.min(1, c * 1.05) * 255);
