@@ -148,7 +148,7 @@ private data class AnimationModel(
 
 private val ANIMATION_MODELS = listOf(
     AnimationModel(
-        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
+        R.string.demo_animation_physics_subject_drone, "models/mech_drone.glb", 0.60f,
         ProductMotion.Subject.DRONE,
         listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
     ),
@@ -686,6 +686,14 @@ private fun AnimationSection(onBack: () -> Unit) {
             }
         } else {
             animatedNode.rotation = Rotation(result.pitch, result.yaw, result.roll)
+            val animator = animatedNode.modelInstance.animator
+            if (animator.animationCount > 0) {
+                val clipDur = animator.getAnimationDuration(0)
+                if (clipDur > 0f) {
+                    animator.applyAnimation(0, clipTime % clipDur)
+                    animator.updateBoneMatrices()
+                }
+            }
             droneRotors.forEachIndexed { index, (rotor, rest) ->
                 val direction = if (index % 2 == 0) 1f else -1f
                 // The whole matrix, from the rest transform: a quaternion-only write on a glTF

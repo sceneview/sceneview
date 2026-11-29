@@ -188,7 +188,7 @@ object SampleAssets {
             displayName = "Walking Robot",
             author = "ArtsByKev",
             licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/nasa_apollo_lm.glb",
+            fallbackBundledPath = "models/mech_drone.glb",
             scaleToUnits = 0.40f,
             hasBakedAnimation = true,
             category = "animation",
