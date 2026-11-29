@@ -263,8 +263,8 @@ your own keys, your own rate limits, or `analyze_project` against a local checko
 
 ## What you get
 
-Every tool is free and there is no API key. The three generation tools that talk to a
-third-party service use *your* credentials; everything else works the moment the server starts.
+Every tool is free to call without a SceneView API key. Sketchfab search uses your Sketchfab key.
+For AI model generation, the local package supports SceneView's free tier or your own provider key.
 
 ### Start here
 
@@ -318,7 +318,7 @@ Six tools carry most of what assistants actually do with SceneView. If you read 
 | Tool | What it does |
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
-| `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware, Tripo AI or Meshy (BYOK — set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY`). Optional `targetSize` and `save_to_path` |
+| `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via SceneView's free tier (local package) or your own Runware, Tripo AI or Meshy key. Optional `targetSize` and `save_to_path` |
 | `analyze_project` | Scans a local SceneView project on disk — detects platform, extracts version, flags outdated deps and known anti-patterns |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
@@ -370,13 +370,13 @@ Call it like `search_models({ query: "red sports car", category: "cars-vehicles"
 
 When no existing model fits, `generate_3d_model` closes the other half of the asset loop: it generates a fresh GLB from a **structured list of primitives** (parametric), a **text prompt** (text→3D) or a **source image** (image→3D) — ready for `rememberModelInstance(modelLoader, ...)` and AR placement.
 
-The parametric mode runs locally with no key; the AI modes use your own provider key and are billed by that provider.
+Parametric mode runs locally. For AI generation, choose SceneView's free tier or use your own provider key.
 
 ### Free tier — AI generation with no key
 
-With no `TRIPO_API_KEY` or `RUNWARE_API_KEY` set, a text or image request goes to SceneView's free tier (`provider: "free"`), which runs TRELLIS.2 on SceneView's own account. It is small on purpose: a few generations per installation per day, under a fixed monthly budget for everyone together. When the allowance or the budget is used up, the tool says so, links the [waitlist](https://sceneview.github.io/teams.html#contact) and gives the key setup below; nothing else changes.
+In the local package, set `provider: "free"` to use SceneView's TRELLIS.2 allowance even when a provider key is set. For a text or image request with no provider specified, the tool picks Tripo first, then Runware, then Meshy, and uses the free tier only if none of these keys is set. The tier allows a few generations per installation per day under a shared monthly budget. When the allowance or the budget is used up, the tool says so, links the [waitlist](https://sceneview.github.io/teams.html#contact) and gives instructions for using your own key.
 
-It is available in the local package only (`npx -y sceneview-mcp`). It sends the prompt or the image URL and a random installation id (created on first use in `~/.config/sceneview-mcp/install-id`) to `ar.sceneview.dev`; see [PRIVACY.md](PRIVACY.md). Set `SCENEVIEW_FREE_GENERATION=0` to turn it off on your machine.
+The local package (`npx -y sceneview-mcp`) sends the prompt or image URL, a random installation ID, and the package name and version to `https://ar.sceneview.dev/v4/mcp/generate`. Set `SCENEVIEW_FREE_GENERATION_ENDPOINT` to a full URL to send free-tier requests there instead. Set `SCENEVIEW_FREE_GENERATION=0` to disable the tier. For provider data flows and retention, see [PRIVACY.md](PRIVACY.md).
 
 ### Parametric mode — no key, no network
 
@@ -513,7 +513,7 @@ The MCP server is tested with **2,015 unit tests** across 91 test files covering
       Tests  2015 passed (2015)
 ```
 
-All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` in its AI modes (TRELLIS.2 / Tripo AI / Meshy, BYOK; the parametric mode is offline). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
+All tools work **fully offline** except `sceneview://known-issues` (GitHub API, cached 10 min), `search_models` (Sketchfab, BYOK), and `generate_3d_model` in its AI modes (SceneView free tier, or Runware / Tripo AI / Meshy with your own key). Anonymous telemetry also makes a network call unless `SCENEVIEW_TELEMETRY=0` (see [below](#anonymous-telemetry)).
 
 ---
 
@@ -537,7 +537,7 @@ Install Node.js from [nodejs.org](https://nodejs.org/) (LTS recommended). npm an
 
 ### Firewall or proxy issues
 
-The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI, Runware or Meshy (when `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` is set and `generate_3d_model` is called in an AI mode, plus the download of the generated GLB when `targetSize` or `save_to_path` is used), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
+The only network calls are to the GitHub API (for known issues), Sketchfab (when `SKETCHFAB_API_KEY` is set), Tripo AI, Runware or Meshy (when generating with your own key), `ar.sceneview.dev` (free-tier generation, or the configured `SCENEVIEW_FREE_GENERATION_ENDPOINT`), the generated GLB's host (when using `targetSize` or `save_to_path` in AI modes), and the anonymous telemetry endpoint (off with `SCENEVIEW_TELEMETRY=0`). Everything else works offline.
 
 ```json
 {
