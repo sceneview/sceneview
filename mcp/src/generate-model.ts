@@ -51,8 +51,14 @@
  * render a clear message without crashing the server.
  */
 
+import {
+  FREE_TIER_LABEL,
+  freeTierDisabledLocally,
+  generateWithFreeTier,
+} from "./generate-model-hosted.js";
 import { generateWithMeshy, MESHY_KEYS_URL, MESHY_TIERS } from "./generate-model-meshy.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
+import { PACKAGE_VERSION } from "./generated/version.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -90,8 +96,11 @@ const ATTRIBUTION = "Tripo AI (https://www.tripo3d.ai)";
 
 export type GenerateQuality = keyof typeof QUALITY_TIERS;
 
-/** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware; `"meshy"` = Meshy. */
-export type GenerateProvider = "tripo" | "trellis" | "meshy";
+/**
+ * `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware; `"meshy"` = Meshy;
+ * `"free"` = SceneView's key-free tier.
+ */
+export type GenerateProvider = "tripo" | "trellis" | "meshy" | "free";
 
 export interface GenerateModelOptions {
   /** Text prompt for text→3D. Exactly one of `prompt` / `imageUrl` is required. */
@@ -107,9 +116,15 @@ export interface GenerateModelOptions {
   /**
    * Generation provider. Omitted → Tripo when `TRIPO_API_KEY` is set,
    * otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set, otherwise Meshy when
-   * `MESHY_API_KEY` is set.
+   * `MESHY_API_KEY` is set, otherwise the free tier when `allowFreeTier`.
    */
   provider?: GenerateProvider;
+  /**
+   * Allow the key-free tier (`generate-model-hosted.ts`) when no key is set.
+   * Only the local package passes true: on the shared hosted endpoint every
+   * caller would share one installation id.
+   */
+  allowFreeTier?: boolean;
   /** Test/tuning hook — poll cadence. Not exposed in the MCP schema. */
   pollIntervalMs?: number;
   /** Test/tuning hook — overall deadline. Not exposed in the MCP schema. */
@@ -134,6 +149,8 @@ export interface GeneratedModel {
   provider: GenerateProvider;
   license: string;
   attribution: string;
+  /** Free tier only: generations left today for this installation, when reported. */
+  remainingToday?: number | null;
 }
 
 export interface GenerateModelSuccess {
@@ -149,7 +166,8 @@ export type GenerateErrorCode =
   | "bad_response"
   | "invalid_input"
   | "task_failed"
-  | "timeout";
+  | "timeout"
+  | "unavailable";
 
 export interface GenerateModelError {
   ok: false;
@@ -389,11 +407,24 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   const runwareKey = process.env.RUNWARE_API_KEY?.trim() ?? "";
   const meshyKey = process.env.MESHY_API_KEY?.trim() ?? "";
   const requested: GenerateProvider | undefined =
-    options.provider === "tripo" || options.provider === "trellis" || options.provider === "meshy"
+    options.provider === "tripo" ||
+    options.provider === "trellis" ||
+    options.provider === "meshy" ||
+    options.provider === "free"
       ? options.provider
       : undefined;
+  const freeTierUsable = options.allowFreeTier === true && !freeTierDisabledLocally();
   const provider: GenerateProvider | undefined =
-    requested ?? (tripoKey ? "tripo" : runwareKey ? "trellis" : meshyKey ? "meshy" : undefined);
+    requested ??
+    (tripoKey
+      ? "tripo"
+      : runwareKey
+        ? "trellis"
+        : meshyKey
+          ? "meshy"
+          : freeTierUsable
+            ? "free"
+            : undefined);
 
   // Meshy's own, shorter limit is checked in generateWithMeshy.
   if (hasPrompt && provider !== "meshy" && prompt.length > MAX_PROMPT_LENGTH) {
@@ -402,6 +433,32 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       code: "invalid_input",
       message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
     };
+  }
+
+  if (provider === "free") {
+    const byokHelp = missingKeyError().message;
+    if (!freeTierUsable) {
+      return {
+        ok: false,
+        code: "unavailable",
+        message: [
+          options.allowFreeTier === true
+            ? "The free tier is turned off on this machine (SCENEVIEW_FREE_GENERATION=0)."
+            : "The free tier is only available in the local package (`npx -y sceneview-mcp`), not on the shared hosted endpoint.",
+          "",
+          byokHelp,
+        ].join("\n"),
+      };
+    }
+    return generateWithFreeTier({
+      prompt: hasPrompt ? prompt : undefined,
+      imageUrl: hasImage ? imageUrl : undefined,
+      quality,
+      version: PACKAGE_VERSION,
+      byokHelp,
+      pollIntervalMs: options.pollIntervalMs,
+      timeoutMs: options.timeoutMs,
+    });
   }
 
   if (provider === "meshy") {
@@ -610,14 +667,17 @@ export function formatGenerateResult(result: GenerateModelResult): string {
   }
 
   const m = result.model;
-  const trellis = m.provider === "trellis";
+  const free = m.provider === "free";
+  const trellis = m.provider === "trellis" || free;
   const meshy = m.provider === "meshy";
   const sourceLabel = m.mode === "text" ? "Prompt" : "Source image";
-  const tierLabel = trellis
-    ? TRELLIS_TIERS[m.quality].label
-    : meshy
-      ? MESHY_TIERS[m.quality].label
-      : QUALITY_TIERS[m.quality].label;
+  const tierLabel = free
+    ? FREE_TIER_LABEL
+    : trellis
+      ? TRELLIS_TIERS[m.quality].label
+      : meshy
+        ? MESHY_TIERS[m.quality].label
+        : QUALITY_TIERS[m.quality].label;
   const expiry = meshy
     ? "Meshy keeps the files for 3 days after generation — download the file and self-host it"
     : trellis
@@ -638,6 +698,9 @@ export function formatGenerateResult(result: GenerateModelResult): string {
       ? [`- **${meshy ? "Meshy" : "Tripo"} credits consumed:** ${m.creditsConsumed}`]
       : []),
     ...(m.costUsd !== null ? [`- **Cost:** US$${m.costUsd} (billed to your Runware account)`] : []),
+    ...(free && typeof m.remainingToday === "number"
+      ? [`- **Free generations left today:** ${m.remainingToday}`]
+      : []),
     `- **License:** ${m.license}`,
     `- **Generator:** ${m.attribution}`,
     "",

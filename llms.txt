@@ -7390,7 +7390,8 @@ on Runware (set `RUNWARE_API_KEY`, ~$0.01–0.03 per model); `provider: "tripo"`
 `TRIPO_API_KEY`; `quality: "fast"` = P1 low-poly AR-ready ~25–30 s, `quality: "hd"` = H3.1 quad
 topology up to ~100 s); `provider: "meshy"` = Meshy (set `MESHY_API_KEY`; `fast` = Meshy 6 Lite,
 `hd` = Meshy 7.1, PBR textures, 15/30 Meshy credits per model). Without `provider`, whichever key is
-configured is used (Tripo, then Runware, then Meshy). Full flow: generate → download → `rememberModelInstance` → place in AR.
+configured is used (Tripo, then Runware, then Meshy); with no key at all, the local package uses
+SceneView's free tier (`provider: "free"`, TRELLIS.2, a few generations per installation per day). Full flow: generate → download → `rememberModelInstance` → place in AR.
 
 ```
 1. MCP: generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })
