@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.whatsnew
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -95,9 +96,11 @@ internal fun WhatsNewFeatureCard(
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
-                when (primary.id) {
-                    "ar-orbital" -> ButterflyThumbnail()
-                    "ask-ar" -> AskStudioThumbnail()
+                val studio = NEWS_STUDIO_ART[primary.id]
+                when {
+                    primary.id == "ar-orbital" -> ButterflyThumbnail()
+                    primary.id == "ask-ar" -> AskStudioThumbnail()
+                    studio != null -> StudioThumbnail(studio, title)
                     else -> {
                         val preview = primary.previewPainter()
                         if (preview != null) Image(
@@ -141,6 +144,37 @@ internal fun WhatsNewFeatureCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * Samples whose catalogue preview is a test model or an empty stage get a product from the HD
+ * pack on a studio sweep instead: the card shows what the sample is for (a sofa placed in a room,
+ * a car the camera flies around, a toaster on its shadow), not the glTF sample it shipped with.
+ */
+private val NEWS_STUDIO_ART: Map<String, Int> = mapOf(
+    "ar-placement" to R.drawable.model_thumb_hd_rivet_sloane_sofa,
+    "camera-path" to R.drawable.model_thumb_hd_peugeot_2008,
+    "contact-shadow-preview" to R.drawable.model_thumb_hd_smeg_toaster,
+)
+
+@Composable
+private fun StudioThumbnail(art: Int, title: String) {
+    val dark = isSystemInDarkTheme()
+    val sweep = if (dark) listOf(Color(0xFF34302B), Color(0xFF181614)) else listOf(Color(0xFFF4F1EC), Color(0xFFDCD5CB))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(sweep)), contentAlignment = Alignment.Center) {
+        // The floor the product stands on: a soft ellipse, so it is not floating in a gradient.
+        Canvas(Modifier.fillMaxSize()) {
+            drawOval(
+                Color.Black.copy(alpha = if (dark) 0.35f else 0.12f),
+                topLeft = Offset(size.width * 0.22f, size.height * 0.78f),
+                size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.1f),
+            )
+        }
+        Image(
+            painter = painterResource(art), contentDescription = title,
+            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
+        )
     }
 }
 

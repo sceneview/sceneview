@@ -1447,7 +1447,7 @@ private fun AskControls(
             .fillMaxWidth()
             .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Space.sm),
+        verticalArrangement = Arrangement.spacedBy(Space.sm + Space.xs),
     ) {
         // The conversation, as a chat reads, never taller than the lower third: the room is the answer.
         Column(Modifier.heightIn(max = ConversationMaxHeight).verticalScroll(rememberScrollState())) {
