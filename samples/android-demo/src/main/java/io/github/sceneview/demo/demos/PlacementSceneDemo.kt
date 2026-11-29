@@ -36,6 +36,8 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.common.placement.coachStackSlot
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
@@ -76,28 +78,33 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
             {
                 // Until the product is in, its pill names it and narrates the download.
                 CatalogueProductPill(product)
+                // No surface after 10 s, or a lost placement, is a decision: the same card as
+                // Floor and Wall (why, what to try, one action), not a bare status line that left
+                // the visitor with "No surface found." and the retry hidden in Settings.
+                val card = quickPlaceCard(state.phase)
                 val message = when {
+                    card != null -> null
                     product.instance == null -> if (product.needsPill) null else R.string.ar_place_loading_model
                     state.phase == PlacementPhase.SCANNING -> R.string.ar_place_move_slowly
-                    state.phase == PlacementPhase.NO_SURFACE -> R.string.ar_place_no_surface_title
                     state.phase == PlacementPhase.TRACKING_LOST -> R.string.ar_place_tracking_paused
                     state.phase == PlacementPhase.RECOVERING -> R.string.ar_place_finding_placement
-                    state.phase == PlacementPhase.RECOVERY_FAILED -> R.string.ar_place_recovery_failed_title
                     state.phase == PlacementPhase.CAMERA_ERROR -> R.string.ar_place_camera_error_title
                     else -> null
                 }
                 DemoStatusBanner(text = message?.let { stringResource(it) }, tone = DemoStatusTone.Guidance)
+                PlacementActionCard(
+                    card = card,
+                    onViewIn3D = null,
+                    onKeepScanning = { state.keepScanning(SystemClock.uptimeMillis()) },
+                    onScanAgain = { state.resetPlacement(SystemClock.uptimeMillis()) },
+                    onRestartSession = null,
+                )
             }
         },
         controls = {
             Text(stringResource(R.string.ar_place_real_size))
             TextButton(onClick = { state.resetPlacement(SystemClock.uptimeMillis()) }) {
                 Text(stringResource(R.string.ar_dock_reset_label))
-            }
-            if (state.phase == PlacementPhase.NO_SURFACE) {
-                TextButton(onClick = { state.keepScanning(SystemClock.uptimeMillis()) }) {
-                    Text(stringResource(R.string.ar_place_keep_scanning))
-                }
             }
         },
     ) {
@@ -163,6 +170,17 @@ internal fun autoPlacementGuidancePadding(bandWidth: Dp, recoveryCardShown: Bool
         top = if (recoveryCardShown) LocalDemoChromeTopInset.current else 0.dp,
         bottom = if (slot.besideChrome) 0.dp else bottom,
     )
+}
+
+/**
+ * Quick place's help card: no surface after [io.github.sceneview.ar.AutoPlacementState.NO_SURFACE_TIMEOUT_MS],
+ * or a placement that could not be recovered. A camera error is not here: the SDK's own
+ * recovery card explains it ([autoPlacementRecoveryCardShown]).
+ */
+internal fun quickPlaceCard(phase: PlacementPhase): PlacementCard? = when (phase) {
+    PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
+    PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
+    else -> null
 }
 
 /** The SDK can explain a refused camera before a session exists. */
