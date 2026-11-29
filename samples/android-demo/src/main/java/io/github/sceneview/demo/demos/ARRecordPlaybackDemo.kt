@@ -768,7 +768,6 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
 }
 
 private const val STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
-private const val STOOL_SIZE_METERS = 0.45f
 private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L
