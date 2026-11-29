@@ -2,9 +2,11 @@ package io.github.sceneview.demo.ui.home
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -27,16 +30,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -45,14 +52,18 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.categoryDisplayNameRes
 import io.github.sceneview.demo.previewPainter
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.pressScale
+import kotlin.math.abs
 
 /**
  * One page of the Showcase's featured pager.
@@ -160,25 +171,34 @@ fun HomeFeaturedPager(
                 .fillMaxWidth()
                 .testTag(FeaturedTestTags.PAGER),
         ) { index ->
+            val pageOffset = abs(pagerState.getOffsetDistanceInPages(index)).coerceIn(0f, 1f)
             when (val page = pages[index]) {
-                is FeaturedPage.Demo -> FeaturedCard(
-                    height = height,
-                    title = stringResource(page.titleRes ?: page.entry.titleRes),
-                    subtitle = stringResource(page.entry.subtitleRes),
-                    actionLabel = stringResource(R.string.home_hero_open),
-                    media = if (page.key == windowKey) {
-                        null
-                    } else {
-                        // The band is the dark stage in both themes, so its pages take the
-                        // dark capture: a light-theme still put the white copy on pale wood
-                        // (Rolling Balls, #4622).
-                        page.heroArt?.let { painterResource(it) } ?: page.entry.previewPainter(dark = true)
-                    },
-                    onClick = { onDemoClick(page.entry.id) },
-                    window = page.key == windowKey,
-                )
+                is FeaturedPage.Demo -> {
+                    val isWindow = page.key == windowKey
+                    FeaturedCard(
+                        height = height,
+                        eyebrow = stringResource(categoryDisplayNameRes(page.entry.category)),
+                        liveStageBadge = isWindow,
+                        title = stringResource(page.titleRes ?: page.entry.titleRes),
+                        subtitle = stringResource(page.entry.subtitleRes),
+                        actionLabel = stringResource(R.string.home_hero_open),
+                        media = if (isWindow) {
+                            null
+                        } else {
+                            // The band is the dark stage in both themes, so its pages take the
+                            // dark capture: a light-theme still put the white copy on pale wood
+                            // (Rolling Balls, #4622).
+                            page.heroArt?.let { painterResource(it) } ?: page.entry.previewPainter(dark = true)
+                        },
+                        onClick = { onDemoClick(page.entry.id) },
+                        window = isWindow,
+                        pageOffset = if (isWindow) 0f else pageOffset,
+                    )
+                }
                 is FeaturedPage.WhatsNew -> FeaturedCard(
                     height = height,
+                    eyebrow = page.version,
+                    liveStageBadge = false,
                     title = stringResource(R.string.home_featured_whats_new_title, page.version),
                     subtitle = pluralStringResource(
                         R.plurals.home_featured_whats_new_subtitle,
@@ -189,6 +209,7 @@ fun HomeFeaturedPager(
                     media = null,
                     glyph = true,
                     onClick = onWhatsNewClick,
+                    pageOffset = pageOffset,
                 )
             }
         }
@@ -221,6 +242,8 @@ fun HomeFeaturedPager(
 @Composable
 private fun FeaturedCard(
     height: Dp,
+    eyebrow: String,
+    liveStageBadge: Boolean,
     title: String,
     subtitle: String,
     actionLabel: String,
@@ -228,15 +251,25 @@ private fun FeaturedCard(
     onClick: () -> Unit,
     glyph: Boolean = false,
     window: Boolean = false,
+    pageOffset: Float = 0f,
 ) {
     val dark = isSystemInDarkTheme()
     val colors = SceneViewTokens.HomeColor
     val home = SceneViewTokens.Home
     val interaction = remember { MutableInteractionSource() }
+    val scale = 1f - 0.035f * pageOffset
+    val cardAlpha = 1f - 0.18f * pageOffset
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
+            .graphicsLayer {
+                if (!window && pageOffset > 0f) {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = cardAlpha
+                }
+            }
             .semantics(mergeDescendants = true) {}
             .then(if (window) Modifier else Modifier.pressScale(interaction))
             .clickable(
@@ -248,7 +281,7 @@ private fun FeaturedCard(
         shape = if (window) RectangleShape else RoundedCornerShape(SceneViewTokens.Radius.xl),
         color = if (window) Color.Transparent else heroField(),
         shadowElevation = if (dark || window) 0.dp else SceneViewTokens.Elevation.md,
-        border = if (dark && !window) BorderStroke(home.cardOutlineWidth, outlineSubtle()) else null,
+        border = if (!window) BorderStroke(1.dp, Color(0x38FFFFFF)) else null,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (media != null) {
@@ -265,8 +298,9 @@ private fun FeaturedCard(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                home.heroScrimStart to SceneViewTokens.SpatialGalleryColor.stageScrimStart,
-                                1f to SceneViewTokens.SpatialGalleryColor.stageScrimEnd,
+                                0.32f to Color.Transparent,
+                                0.72f to Color(0x990B0F17),
+                                1f to Color(0xE80B0F17),
                             ),
                         ),
                 )
@@ -288,6 +322,31 @@ private fun FeaturedCard(
                     .padding(home.heroPadding),
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
+                // Over-Media smoked-glass category badge for clear editorial hierarchy.
+                Row(
+                    modifier = Modifier
+                        .background(Color(0xB8121419), CircleShape)
+                        .border(1.dp, Color(0x4DFFFFFF), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (liveStageBadge) Color(0xFF34D399) else Color(0xFF6EA8FF)),
+                    )
+                    Text(
+                        text = eyebrow.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = Color(0xEBFFFFFF),
+                    )
+                }
                 Text(
                     text = title,
                     style = SceneViewTokens.Type.display,
@@ -302,7 +361,7 @@ private fun FeaturedCard(
                 )
                 Surface(
                     modifier = Modifier
-                        .padding(top = SceneViewTokens.Space.sm)
+                        .padding(top = SceneViewTokens.Space.xs)
                         .height(home.heroPillHeight),
                     shape = RoundedCornerShape(SceneViewTokens.Radius.full),
                     color = colors.heroPillBackground,
@@ -355,28 +414,31 @@ private val featuredGlyphSize = 28.dp
 private val indicatorDot = 6.dp
 
 /**
- * Dots over the scrim, bottom-right, opposite the copy. Drawn inside the card
- * rather than under it so the pager stays exactly one grid item tall and the
- * Showcase's vertical rhythm is unchanged.
- *
- * Colours are the fixed hero tokens for the same reason the copy uses them: the
- * card is dark in both themes, so a `colorScheme` role would vanish in light
- * mode.
+ * Smoked-glass capsule page indicator over the scrim, bottom-right, with an animated expanding
+ * active capsule so it reads crisply over any 3D capture in light or dark mode.
  */
 @Composable
 private fun PageIndicator(count: Int, selected: Int, modifier: Modifier = Modifier) {
-    val colors = SceneViewTokens.HomeColor
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        modifier = modifier
+            .background(Color(0xA6121419), CircleShape)
+            .border(1.dp, Color(0x45FFFFFF), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { index ->
+            val isSelected = index == selected
+            val width by animateDpAsState(
+                targetValue = if (isSelected) 18.dp else indicatorDot,
+                label = "indicator-width",
+            )
             Box(
                 modifier = Modifier
-                    .size(indicatorDot)
+                    .height(indicatorDot)
+                    .width(width)
                     .background(
-                        color = if (index == selected) colors.heroTitle else colors.heroSubtitle.copy(alpha = 0.4f),
+                        color = if (isSelected) Color(0xFF6EA8FF) else Color(0x73FFFFFF),
                         shape = CircleShape,
                     ),
             )
