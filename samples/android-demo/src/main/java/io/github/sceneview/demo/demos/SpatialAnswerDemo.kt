@@ -295,7 +295,9 @@ private fun SceneScope.DimensionedObject(
         h to Position(-w/2 - gap * 3.2f, h/2, d/2),
     )
     labels.forEach { (value, position) ->
-        TextNode(text = dimensionLabel(value), position = position, widthMeters = annotationScale * 0.26f, heightMeters = annotationScale * 0.085f,
+        // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
+        TextNode(text = dimensionLabel(value), fontSize = 84f, position = position,
+            widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
             textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
     }
 }
