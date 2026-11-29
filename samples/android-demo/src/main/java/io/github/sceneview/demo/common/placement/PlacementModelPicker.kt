@@ -184,7 +184,7 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
     PlacementModel(
         id = "dji-mavic-3-v2",
         displayName = "DJI Mavic 3 Cine",
-        assetLocation = "models/dji_mavic_3.glb",
+        assetLocation = "models/dji_mavic_3_v2.glb",
         realWorldSizeMeters = 0.350f,
         sizeIsMeasured = true,
     ),
