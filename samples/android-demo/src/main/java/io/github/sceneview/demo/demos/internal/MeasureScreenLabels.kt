@@ -36,13 +36,17 @@ data class MeasureScreenLabel(
     val leader: Boolean get() = abs(x - anchorX) > 0.5f || abs(y - anchorY) > 0.5f
 }
 
+/** A screen area no label may cover, centred on ([x], [y]): the reticle, where the point goes. */
+data class MeasureKeepOut(val x: Float, val y: Float, val halfWidth: Float, val halfHeight: Float)
+
 /** The slots a label tries, in label heights (plus the gap) down the screen. */
 private val SCREEN_SLOTS = floatArrayOf(0f, -1f, 1f, -2f)
 
 /**
  * Places [spots] inside a [viewWidth] x [viewHeight] view, keeping [gap] pixels between pills.
  * Labels stay between [top] and [bottom], clear of the screen's own controls. A label whose
- * anchor is out of that band is left out, except the live one, which is pulled back in.
+ * anchor is out of that band is left out, except the live one, which is pulled back in. No label
+ * covers [keepOut] (the reticle: you must see where the point goes); the live one steps above it.
  */
 fun measureScreenLabelLayout(
     spots: List<MeasureProjectedSpot>,
@@ -51,7 +55,10 @@ fun measureScreenLabelLayout(
     gap: Float,
     top: Float = 0f,
     bottom: Float = viewHeight,
+    keepOut: MeasureKeepOut? = null,
 ): List<MeasureScreenLabel> {
+    fun covers(x: Float, y: Float, halfW: Float, halfH: Float) = keepOut != null &&
+        abs(keepOut.x - x) < keepOut.halfWidth + halfW + gap && abs(keepOut.y - y) < keepOut.halfHeight + halfH + gap
     val ordered = spots.sortedWith(compareBy<MeasureProjectedSpot> { it.spot.rank }.thenByDescending { it.spot.length })
     val placed = ArrayList<MeasureScreenLabel>(spots.size)
     for (p in ordered) {
@@ -59,7 +66,8 @@ fun measureScreenLabelLayout(
         val halfH = p.height / 2f
         if (p.spot.rank == MeasureLabelRank.Live) {
             val x = p.x.coerceIn(halfW + gap, (viewWidth - halfW - gap).coerceAtLeast(halfW + gap))
-            val y = p.y.coerceIn(top + halfH + gap, (bottom - halfH - gap).coerceAtLeast(top + halfH + gap))
+            var y = p.y.coerceIn(top + halfH + gap, (bottom - halfH - gap).coerceAtLeast(top + halfH + gap))
+            if (keepOut != null && covers(x, y, halfW, halfH)) y = keepOut.y - keepOut.halfHeight - halfH - gap
             placed += MeasureScreenLabel(p.spot, x, y, p.width, p.height, p.x, p.y)
             continue
         }
@@ -69,6 +77,7 @@ fun measureScreenLabelLayout(
             // Pulled in from the side edges rather than dropped: a long line's length stays read.
             val x = p.x.coerceIn(halfW + gap, (viewWidth - halfW - gap).coerceAtLeast(halfW + gap))
             if (x - halfW < 0f || x + halfW > viewWidth || y - halfH < top || y + halfH > bottom) continue
+            if (covers(x, y, halfW, halfH)) continue
             val free = placed.none { o ->
                 abs(o.x - x) < (o.width + p.width) / 2f + gap && abs(o.y - y) < (o.height + p.height) / 2f + gap
             }

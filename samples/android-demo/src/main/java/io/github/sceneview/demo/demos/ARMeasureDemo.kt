@@ -824,7 +824,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                     } else if (!capturing) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             AnimatedVisibility(
-                                visible = listRows.isNotEmpty(),
+                                visible = listRows.isNotEmpty() && !listOpen,
                                 enter = fadeIn(SceneViewTokens.Motion.fade()),
                                 exit = fadeOut(SceneViewTokens.Motion.fade()),
                                 modifier = Modifier.align(Alignment.End),
@@ -1103,7 +1103,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 if (isTracking || capturing) {
                                     surfaceLayer.syncPlanes(livePlanes, next?.view?.snap?.position, frame.timestamp, shown = !capturing)
                                 }
-                                val target = next?.view?.snap?.position?.takeIf { !capturing }
+                                val target = next?.view?.snap?.position?.takeIf { !capturing && !listOpen }
                                 surfaceLayer.syncRing(
                                     position = target,
                                     normal = next?.normal,

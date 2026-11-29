@@ -11,7 +11,7 @@ line, **Undo** sits on its left; lines, points and lengths are drawn flat over t
 size whatever the distance, the length being measured big and Cobalt on its own line, every settled
 one in a white pill on the visible part of its segment. Instead of the dot grid, the surfaces found
 show as a faint veil until the aim lands on one; then a soft light around the ring marks it. The
-ruler button lists every measurement with a cm/in switch, Share and Clear all; **Photo** shares the
+ruler button lists every measurement with a m/ft switch, Share and Clear all; **Photo** shares the
 camera image with the measurements drawn on it and the total in a card at its foot.
 
 - **Distance** — aim the centre reticle and press **Add point**. The reticle snaps to points you
@@ -41,7 +41,7 @@ camera image with the measurements drawn on it and the total in a card at its fo
 adds a point. Undo steps back one action at a time (an opening's first corner, the last opening,
 a locked height, then the raised walls, then the closure, then a point). Share sends every figure
 as plain text. Units follow the language, as the room plan's do: feet and inches in US English,
-metres everywhere else. The cm/in switch in the measurements list changes them for the screen and its plan alike.
+metres everywhere else. The m/ft switch in the measurements list changes them for the screen and its plan alike.
 
 In Wall and Room every point after the first is the camera ray's hit on the **floor plane of the
 first point**, not the raw hit test: aimed at the foot of a wall, the hit test lands on the wall a

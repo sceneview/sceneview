@@ -56,4 +56,18 @@ class MeasureScreenLabelsTest {
         }
         assertTrue(placed.size < crowd.size)
     }
+
+    @Test fun `no label covers the reticle, the live one steps above it`() {
+        val reticle = MeasureKeepOut(540f, 1170f, 40f, 40f)
+        val placed = measureScreenLabelLayout(
+            listOf(spot("seg", MeasureLabelRank.Segment, 540f, 1150f, 3f), spot("live", MeasureLabelRank.Live, 560f, 1180f)),
+            1080f, 2340f, 8f, keepOut = reticle,
+        )
+        assertEquals(2, placed.size)
+        placed.forEach { label ->
+            val clear = abs(label.x - 540f) >= 40f + label.width / 2f + 8f || abs(label.y - 1170f) >= 40f + label.height / 2f + 8f
+            assertTrue("${label.spot.key} covers the reticle", clear)
+        }
+        assertTrue(placed.first { it.spot.key == "live" }.y < 1170f)
+    }
 }

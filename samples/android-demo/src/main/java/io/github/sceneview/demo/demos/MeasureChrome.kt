@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos
 
 import android.graphics.Bitmap
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -111,6 +112,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.MeasureLabelRank
 import io.github.sceneview.demo.demos.internal.MeasureLabelSpot
 import io.github.sceneview.demo.demos.internal.MeasureProjectedSpot
+import io.github.sceneview.demo.demos.internal.MeasureKeepOut
 import io.github.sceneview.demo.demos.internal.measureScreenLabelLayout
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.math.Position
@@ -150,7 +152,7 @@ internal object MeasureInk {
     val edgeOuter = Color(0xBF000000)
     val tabShadow = Shadow(color = Color(0x99000000), offset = Offset(0f, 1f), blurRadius = 6f)
 
-    val liveLabel = TextStyle(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val liveLabel = TextStyle(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
     val label = TextStyle(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
@@ -334,7 +336,9 @@ private fun DrawScope.drawMeasureOverlayClipped(
         val y = if (live) anchor.y - h * 0.9f else anchor.y
         Triple(MeasureProjectedSpot(spot, anchor.x, y, w, h), layout, anchor)
     }
-    val placed = measureScreenLabelLayout(measured.map { it.first }, size.width, size.height, 6.dp.toPx(), bandTop, bandBottom)
+    // The reticle sits at the centre of the view; nothing may hide where the point goes.
+    val reticle = MeasureKeepOut(size.width / 2f, size.height / 2f, RETICLE_KEEP_OUT.toPx(), RETICLE_KEEP_OUT.toPx())
+    val placed = measureScreenLabelLayout(measured.map { it.first }, size.width, size.height, 6.dp.toPx(), bandTop, bandBottom, reticle)
     val byKey = measured.associateBy { it.first.spot.key }
     for (label in placed) {
         val (_, layout, anchor) = byKey[label.spot.key] ?: continue
@@ -351,13 +355,13 @@ private fun DrawScope.drawMeasureOverlayClipped(
             MeasureInk.shadow, topLeft + Offset(0f, 1.5.dp.toPx()),
             Size(label.width, label.height), radius,
         )
-        drawRoundRect(color = if (live) MeasureInk.cobalt else MeasureInk.text, topLeft = topLeft, size = Size(label.width, label.height), cornerRadius = radius)
+        drawRoundRect(color = if (live) MeasureInk.accent else MeasureInk.text, topLeft = topLeft, size = Size(label.width, label.height), cornerRadius = radius)
         if (area) {
             drawRoundRect(MeasureInk.accent, topLeft, Size(label.width, label.height), radius, style = Stroke(2.dp.toPx()))
         }
         drawText(
             layout,
-            color = if (live) MeasureInk.text else MeasureInk.shutterInk,
+            color = if (live) MeasureInk.onAccent else MeasureInk.shutterInk,
             topLeft = Offset(topLeft.x + padH, topLeft.y + padV),
         )
     }
@@ -425,6 +429,7 @@ internal fun MeasureOverlay(
 }
 
 private val LABEL_SAFE_TOP = 132.dp
+private val RETICLE_KEEP_OUT = 40.dp
 private val LABEL_SAFE_BOTTOM = 300.dp
 
 // ── The centre reticle ───────────────────────────────────────────────────────────────────────
@@ -835,7 +840,7 @@ private fun UnitSwitch(metric: Boolean, onMetric: (Boolean) -> Unit) {
         Modifier.height(36.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(true to "cm", false to "in").forEach { (isMetric, text) ->
+        listOf(true to "m", false to "ft").forEach { (isMetric, text) ->
             val on = isMetric == metric
             Box(
                 Modifier
@@ -944,6 +949,7 @@ private suspend fun copySurface(view: SurfaceView): Bitmap? {
                 }
             }, Handler(Looper.getMainLooper()))
         } catch (e: IllegalArgumentException) {
+            Log.w("MeasureCapture", "PixelCopy refused the surface", e)
             bitmap.recycle()
             continuation.resume(null)
         }
