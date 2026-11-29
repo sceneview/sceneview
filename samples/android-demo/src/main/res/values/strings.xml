@@ -422,7 +422,6 @@
     <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
     <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
     <string name="spatial_ar_note">Real scale · 1 metre in the payload = 1 metre in AR. Compare visually; placement depends on surface tracking.</string>
-    <string name="spatial_footnote">SceneView demonstrates the component that turns an assistant’s spatial answer into 3D and AR. This is not an integration with any vendor’s app. Parsing runs on device, without an LLM or network. No automatic fit detection or accuracy claim.</string>
     <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
     <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
     <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>
