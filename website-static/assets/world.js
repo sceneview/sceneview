@@ -54,7 +54,7 @@
     },
   };
 
-  /* ---------- progressive loading waves inside ONE shared world coordinate system ---------- */
+  /* ---------- progressive per-room loading waves inside ONE shared world coordinate system ---------- */
   const G = '/assets/home/scene/';
   const WAVES = [
     {
@@ -69,25 +69,36 @@
       ],
     },
     {
-      id: 'interior-props',
+      id: 'kitchen',
       models: [
         { id: 'mixer',    src: G + 'kitchenaid_v3_meshopt.glb', position: [4.95, 0.90, -0.32], rotation: [0, -56, 0], bytes: 390000 },
         { id: 'toaster',  src: G + 'smeg_v3_meshopt.glb',       position: [5.78, 0.90, -0.26], rotation: [0, -18, 0], bytes: 456000 },
         { id: 'dims',     src: G + 'overlay_dims_v3.glb',       position: [0, 0, 0], rotation: [0, 0, 0], bytes: 5000 },
+      ],
+    },
+    {
+      id: 'entry',
+      models: [
         { id: 'jordan',   src: G + 'jordan_v3_meshopt.glb',     position: [9.95, 0.45, -1.08], rotation: [0, 28, 0], bytes: 1102000 },
         { id: 'suitcase', src: G + 'suitcase_v3.glb',           position: [11.08, 0, -0.82], rotation: [0, -22, 0], bytes: 24000 },
         { id: 'sizer',    src: G + 'overlay_sizer_v3.glb',      position: [11.08, 0, -0.82], rotation: [0, -22, 0], bytes: 4000 },
       ],
     },
     {
-      id: 'exterior-wing',
+      id: 'garage',
       models: [
         { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 485000 },
         { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 2425000 },
+      ],
+    },
+    {
+      id: 'courtyard',
+      models: [
         { id: 'vespa',          src: G + 'vespa_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -46, 0], bytes: 1072000 },
       ],
     },
   ];
+  const WAVES_BY_ID = Object.fromEntries(WAVES.map(w => [w.id, w]));
 
   /* ---------- state ---------- */
   const FOV = 30;
@@ -95,8 +106,10 @@
   let anchors = [], vh = innerHeight, maxScroll = 1;
   let cam = null, frameHandle = 0, lastTime = 0, frames = 0, fpsClock = 0;
   let pointerX = 0, pointerY = 0, smoothX = 0, smoothY = 0;
-  let placeNow = null, carPlace = 'rooftop', plateFront = 0, lastPlateCss = '', lastPose = '';
-  let activeUniverse = 'sceneview';
+  let placeNow = null, carPlace = 'rooftop', plateFront = 0, lastPlateCss = '', lastPose = '', lastVeil = '';
+  let activeUniverse = 'sceneview', gradedUniverse = null;
+  let lastBudget = 0;
+  let lastReticleRoom = '', reticlePulseUntil = 0;
 
   // Interactive 3D gesture state across the 6 chapters
   const gesture = {
@@ -165,14 +178,22 @@
     });
   }
 
+  function tintOverlays(universeKey, targetId) {
+    const u = UNIVERSES[universeKey] || UNIVERSES.sceneview;
+    const acc = u.accent;
+    if (!targetId || targetId === 'dims') {
+      setModelMaterial('dims', null, { baseColor: [acc[0], acc[1], acc[2], 1], emissive: [acc[0] * 0.85, acc[1] * 0.85, acc[2] * 0.85] });
+    }
+    if (!targetId || targetId === 'reticle') {
+      setModelMaterial('reticle', null, { baseColor: [acc[0], acc[1], acc[2], 1], emissive: [acc[0] * 0.75, acc[1] * 0.75, acc[2] * 0.75] });
+    }
+  }
+
   function applyUniverseGrading(universeKey) {
     activeUniverse = UNIVERSES[universeKey] ? universeKey : 'sceneview';
+    tintOverlays(activeUniverse);
+    if (!viewer || typeof Filament === 'undefined' || gradedUniverse === activeUniverse) return;
     const u = UNIVERSES[activeUniverse];
-    // Tint 3D overlays (dimension bars, airline sizer, AR reticle) with active universe accent
-    const acc = u.accent;
-    setModelMaterial('dims', null, { baseColor: [acc[0], acc[1], acc[2], 1], emissive: [acc[0] * 0.85, acc[1] * 0.85, acc[2] * 0.85] });
-    setModelMaterial('reticle', null, { baseColor: [acc[0], acc[1], acc[2], 1], emissive: [acc[0] * 0.75, acc[1] * 0.75, acc[2] * 0.75] });
-    if (!viewer || typeof Filament === 'undefined') return;
     try {
       const eng = viewer._engine;
       const view = viewer._view;
@@ -186,9 +207,19 @@
       const prev = viewer._colorGrading;
       view.setColorGrading(next);
       viewer._colorGrading = next;
+      gradedUniverse = activeUniverse;
       if (prev && prev !== next) { try { eng.destroyColorGrading(prev); } catch (_) {} }
       viewer.requestRender();
     } catch (_) { /* keep default Filmic grading if any builder method is absent */ }
+  }
+
+  function updatePixelBudget() {
+    if (!viewer || typeof viewer.setPixelBudget !== 'function') return;
+    const budget = (narrow.matches || shortLandscape.matches) ? 1.1e6 : 2.2e6;
+    if (budget !== lastBudget) {
+      lastBudget = budget;
+      viewer.setPixelBudget(budget);
+    }
   }
 
   /* ---------- page-only behaviour: anchors, videos, tabs, mobile menu ---------- */
@@ -205,6 +236,8 @@
     });
     for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
     anchors[0] = 0;
+    updatePixelBudget();
+    if (running) wake();
   }
 
   // Mobile nav toggle (compact single-bar header on phones)
@@ -410,15 +443,17 @@
   function showPlace(g) {
     const resolved = resolvePlace(g);
     const token = `${resolved.key}:${resolved.intensity}`;
-    if (token === placeNow) return;
+    if (token === placeNow) return Promise.resolve();
     placeNow = token;
     const place = PLACES[resolved.key];
-    viewer.loadEnvironment(place.ibl, resolved.intensity).catch(() => {});
+    const envPromise = viewer.loadEnvironment(place.ibl, resolved.intensity);
+    envPromise.catch(() => {});
     plateFront = 1 - plateFront;
     plates[plateFront].style.backgroundImage = `url("${place.plate}")`;
     plates[plateFront].classList.add('is-front');
     plates[1 - plateFront].classList.remove('is-front');
     if (placeLabel) placeLabel.textContent = resolved.label;
+    return envPromise;
   }
 
   function panPlate(c) {
@@ -439,8 +474,13 @@
   }
 
   /* ---------- live 3D gesture updates (roof cutaway, lights, overlays, armchair & vespa animation) ---------- */
-  let lastRoofCut = null;
+  let lastRoofCut = null, lastReticleKey = '', lastDimsVisible = null, lastSizerVisible = null;
+  function pulseReticle(now) {
+    if (!reduced.matches) reticlePulseUntil = (now || performance.now()) + 2400;
+  }
   function syncGestures(g, now) {
+    let active = false;
+
     // 1. Roof lifts cleanly away in Chapter 6 isometric cutaway
     const roof = modelsById.get('house_roof');
     if (roof && lastRoofCut !== g.cutaway) {
@@ -451,22 +491,44 @@
     // 2. AR reticle shows cleanly in Ch.01 Salon (under armchair) and Ch.05 Courtyard (under Vespa), hidden in Hero & elsewhere
     const reticle = modelsById.get('reticle');
     if (reticle) {
+      if (g.room !== lastReticleRoom) {
+        lastReticleRoom = g.room;
+        if (g.room === 'salon' || g.room === 'courtyard') pulseReticle(now);
+      }
+      const pulsing = !reduced.matches && now < reticlePulseUntil;
       if (g.room === 'salon') {
-        const pulse = reduced.matches ? 1 : 1 + Math.sin(now * 0.003) * 0.025;
-        reticle.setTransform({ position: [-2.05, 0.012, 0.85], scale: [pulse, 1, pulse] });
+        const pulse = pulsing ? 1 + Math.sin(now * 0.004) * 0.025 * Math.min(1, (reticlePulseUntil - now) / 600) : 1;
+        const rk = `s:${pulse.toFixed(4)}`;
+        if (rk !== lastReticleKey) {
+          lastReticleKey = rk;
+          reticle.setTransform({ position: [-2.05, 0.012, 0.85], scale: [pulse, 1, pulse] });
+        }
+        if (pulsing) active = true;
       } else if (g.room === 'courtyard') {
-        const pulse = reduced.matches ? 1 : 1 + Math.sin(now * 0.003) * 0.02;
-        reticle.setTransform({ position: [24.05, -0.004, -0.20], scale: [1.35 * pulse, 1, 1.35 * pulse] });
-      } else {
+        const pulse = pulsing ? 1 + Math.sin(now * 0.004) * 0.02 * Math.min(1, (reticlePulseUntil - now) / 600) : 1;
+        const rk = `c:${pulse.toFixed(4)}`;
+        if (rk !== lastReticleKey) {
+          lastReticleKey = rk;
+          reticle.setTransform({ position: [24.05, -0.004, -0.20], scale: [1.35 * pulse, 1, 1.35 * pulse] });
+        }
+        if (pulsing) active = true;
+      } else if (lastReticleKey !== 'h') {
+        lastReticleKey = 'h';
         reticle.setTransform({ position: [0, -120, 0] });
       }
     }
 
-    // 3. Kitchen 3D dimension bars (Ch.2) & Cabin Airline Sizer (Ch.3)
+    // 3. Kitchen 3D dimension bars (Ch.2) & Cabin Airline Sizer (Ch.3) — only mutate on change!
     const dims = modelsById.get('dims');
-    if (dims) dims.setTransform({ position: gesture.dimsVisible ? [0, 0, 0] : [0, -120, 0] });
+    if (dims && lastDimsVisible !== gesture.dimsVisible) {
+      lastDimsVisible = gesture.dimsVisible;
+      dims.setTransform({ position: gesture.dimsVisible ? [0, 0, 0] : [0, -120, 0] });
+    }
     const sizer = modelsById.get('sizer');
-    if (sizer) sizer.setTransform({ position: gesture.sizerVisible ? [11.08, 0, -0.82] : [11.08, -120, -0.82] });
+    if (sizer && lastSizerVisible !== gesture.sizerVisible) {
+      lastSizerVisible = gesture.sizerVisible;
+      sizer.setTransform({ position: gesture.sizerVisible ? [11.08, 0, -0.82] : [11.08, -120, -0.82] });
+    }
 
     // 4. Magnetic AR armchair placement & MCP move_node animation
     const armchair = modelsById.get('armchair');
@@ -482,6 +544,10 @@
         armchair._cur[1] += dz * ease;
         armchair._cur[2] += dr * ease;
         armchair.setTransform({ position: [armchair._cur[0], 0, armchair._cur[1]], rotation: [0, armchair._cur[2], 0] });
+        active = true;
+      } else if (armchair._cur[0] !== tx || armchair._cur[1] !== tz || armchair._cur[2] !== ry) {
+        armchair._cur = [tx, tz, ry];
+        armchair.setTransform({ position: [tx, 0, tz], rotation: [0, ry, 0] });
       }
     }
 
@@ -494,6 +560,10 @@
       if (Math.abs(d) > 0.05) {
         vespa._ry += d * (reduced.matches ? 1 : 0.14);
         vespa.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, vespa._ry, 0] });
+        active = true;
+      } else if (vespa._ry !== targetRy) {
+        vespa._ry = targetRy;
+        vespa.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, targetRy, 0] });
       }
     }
 
@@ -529,32 +599,36 @@
         viewer.setLight(sunLight, { intensity: wantSun });
       }
     }
+
+    return active;
   }
 
-  /* ---------- render loop ---------- */
+  /* ---------- on-demand render loop (parks cleanly to 0 rAF/s & 0 renders/s at rest) ---------- */
   let running = false, journeyInView = true;
-  function resume() {
+  function wake() {
     if (!running || frameHandle || document.hidden || !journeyInView) return;
     lastTime = 0;
     frameHandle = requestAnimationFrame(tick);
   }
+  function resume() { wake(); }
   function pause() { if (frameHandle) cancelAnimationFrame(frameHandle); frameHandle = 0; }
-  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : resume()));
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : wake()));
   if ('IntersectionObserver' in window) {
     const inView = new Set();
     const journey = new IntersectionObserver(entries => {
       entries.forEach(entry => (entry.isIntersecting ? inView.add(entry.target) : inView.delete(entry.target)));
       journeyInView = inView.size > 0;
       world.classList.toggle('in-journey', journeyInView);
-      journeyInView ? resume() : pause();
+      journeyInView ? wake() : pause();
     });
     chapters.forEach(chapter => journey.observe(chapter));
   }
   world.classList.add('in-journey');
 
   function tick(now) {
-    frameHandle = requestAnimationFrame(tick);
+    frameHandle = 0;
     const g = goal();
+    ensureWavesForScroll(scrollY);
     if (!cam) cam = JSON.parse(JSON.stringify(g));
     const k = reduced.matches ? 1 : 1 - Math.pow(0.002, Math.min(0.05, (now - lastTime || 16) / 1000));
     lastTime = now;
@@ -565,14 +639,35 @@
     cam.fov += (g.fov - cam.fov) * k;
     cam.veil += (g.veil - cam.veil) * k;
     cam.room = g.room;
+
+    const camDiff = Math.max(
+      Math.abs(g.target[0] - cam.target[0]),
+      Math.abs(g.target[1] - cam.target[1]),
+      Math.abs(g.target[2] - cam.target[2]),
+      Math.abs(g.angle - cam.angle),
+      Math.abs(g.radius - cam.radius),
+      Math.abs(g.height - cam.height),
+      Math.abs(g.fov - cam.fov),
+      Math.abs(g.veil - cam.veil),
+    );
+    const camMoving = !reduced.matches && camDiff > 0.0008;
+    if (!camMoving) {
+      cam.target[0] = g.target[0]; cam.target[1] = g.target[1]; cam.target[2] = g.target[2];
+      cam.angle = g.angle; cam.radius = g.radius; cam.height = g.height; cam.fov = g.fov; cam.veil = g.veil;
+    }
+
+    let pointerMoving = false;
     if (finePointer.matches && !reduced.matches) {
-      smoothX += (pointerX - smoothX) * 0.05;
-      smoothY += (pointerY - smoothY) * 0.05;
+      smoothX += (pointerX - smoothX) * 0.08;
+      smoothY += (pointerY - smoothY) * 0.08;
+      pointerMoving = Math.abs(pointerX - smoothX) > 0.001 || Math.abs(pointerY - smoothY) > 0.001;
+      if (!pointerMoving) { smoothX = pointerX; smoothY = pointerY; }
     } else { smoothX = smoothY = 0; }
 
     showPlace(g);
-    syncGestures(g, now);
-    world.style.setProperty('--veil', cam.veil.toFixed(3));
+    const gesturesActive = syncGestures(g, now);
+    const veilStr = cam.veil.toFixed(3);
+    if (veilStr !== lastVeil) { lastVeil = veilStr; world.style.setProperty('--veil', veilStr); }
     if (world.dataset.side !== g.side) world.dataset.side = g.side;
     if (world.dataset.room !== g.room) world.dataset.room = g.room;
     const nightFlag = String(!!gesture.nightMode);
@@ -593,22 +688,43 @@
     if (now - fpsClock > 600) {
       if (hudFps) hudFps.textContent = String(Math.round(frames * 1000 / (now - fpsClock)));
       frames = 0; fpsClock = now;
+    } else if (hudFps && hudFps.textContent === '--') {
+      hudFps.textContent = '60';
+    }
+
+    // Park both loops cleanly once camera, parallax and gestures have settled!
+    if ((camMoving || pointerMoving || gesturesActive) && !document.hidden && journeyInView) {
+      frameHandle = requestAnimationFrame(tick);
     }
   }
 
-  /* ---------- progressive wave loader ---------- */
+  /* ---------- progressive per-room wave loader ---------- */
   function registerSceneModels(scene) {
     if (!scene || !Array.isArray(scene.models)) return;
+    let added = false;
     scene.models.forEach(m => {
-      if (m && m.id && typeof m.setTransform === 'function') {
+      if (m && m.id && typeof m.setTransform === 'function' && !modelsById.has(m.id)) {
         modelsById.set(m.id, m);
-        if (m.id === 'reticle') m.setTransform({ position: [0, -120, 0] });
-        if (m.id === 'dims' || m.id === 'reticle') applyUniverseGrading(activeUniverse);
+        added = true;
+        if (m.id === 'reticle') { lastReticleKey = 'h'; m.setTransform({ position: [0, -120, 0] }); }
+        if (m.id === 'dims' || m.id === 'reticle') tintOverlays(activeUniverse, m.id);
+        if (m.id === 'dims') { lastDimsVisible = gesture.dimsVisible; if (!gesture.dimsVisible) m.setTransform({ position: [0, -120, 0] }); }
+        if (m.id === 'sizer') { lastSizerVisible = gesture.sizerVisible; if (!gesture.sizerVisible) m.setTransform({ position: [11.08, -120, -0.82] }); }
+        if (m.id === 'jordan' && gesture.jordanSuede) {
+          setModelMaterial('jordan', 'shoe', { baseColor: [0.92, 0.84, 0.74, 1], roughness: 0.94, metallic: 0 });
+        }
+        if (m.id === 'peugeot' && gesture.carPaint !== 'cobalt') {
+          const sw = PAINT_SWATCHES[gesture.carPaint];
+          if (sw) setModelMaterial('peugeot', 'Bianca_White', { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
+        }
       }
     });
+    if (added && running) wake();
   }
+
   function loadWave(wave) {
-    if (loadedWaves.has(wave.id) || !viewer) return loadedWaves.get(wave.id);
+    if (!wave || !viewer) return Promise.resolve();
+    if (loadedWaves.has(wave.id)) return loadedWaves.get(wave.id);
     const job = waveQueue = waveQueue.then(() => new Promise(resolve => {
       const scene = viewer.loadScene({
         camera: cam ? { target: cam.target, angle: cam.angle, radius: cam.radius, height: cam.height } : undefined,
@@ -617,7 +733,7 @@
         })),
       }, {
         when: 'immediate',
-        budget: { bytes: 32e6, triangles: 800000 },
+        budget: { bytes: 8e6, triangles: 400000 },
         onProgress: event => {
           if (event.type === 'model') registerSceneModels(scene);
           if (event.type === 'complete') { registerSceneModels(scene); resolve(scene); }
@@ -627,6 +743,23 @@
     }));
     loadedWaves.set(wave.id, job);
     return job;
+  }
+
+  // Trigger each room's models only as the visitor approaches that room (IBLs load strictly on room entry).
+  // Visitors who stay at the Hero never pay for Kitchen, Entry, Garage, Courtyard or extra IBLs!
+  function ensureWavesForScroll(y) {
+    if (!viewer || anchors.length < 7) return;
+    // anchors: [0:hero, 1:salon, 2:kitchen, 3:entry, 4:garage, 5:courtyard, 6:cutaway, 7:reality]
+    if (y >= anchors[1] * 0.35) loadWave(WAVES_BY_ID.kitchen);
+    if (y >= anchors[1] + (anchors[2] - anchors[1]) * 0.25) loadWave(WAVES_BY_ID.entry);
+    if (y >= anchors[2] + (anchors[3] - anchors[2]) * 0.25) loadWave(WAVES_BY_ID.garage);
+    if (y >= anchors[3] + (anchors[4] - anchors[3]) * 0.25) loadWave(WAVES_BY_ID.courtyard);
+    if (y >= anchors[4] + (anchors[5] - anchors[4]) * 0.25) {
+      loadWave(WAVES_BY_ID.kitchen);
+      loadWave(WAVES_BY_ID.entry);
+      loadWave(WAVES_BY_ID.garage);
+      loadWave(WAVES_BY_ID.courtyard);
+    }
   }
 
   /* ---------- interactive chapter controls ---------- */
@@ -639,6 +772,8 @@
         gesture.armchairSnapped = !gesture.armchairSnapped;
         snapBtn.setAttribute('aria-pressed', String(gesture.armchairSnapped));
         snapBtn.textContent = gesture.armchairSnapped ? 'Reset armchair' : 'Snap AR placement';
+        pulseReticle();
+        wake();
       });
     }
     const lampBtn = document.querySelector('[data-gesture=lamp-toggle]');
@@ -648,6 +783,7 @@
         gesture.lampOn = !gesture.lampOn;
         lampBtn.setAttribute('aria-pressed', String(gesture.lampOn));
         lampBtn.textContent = gesture.lampOn ? 'Lamp: On' : 'Lamp: Off';
+        wake();
       });
     }
 
@@ -659,6 +795,8 @@
         gesture.dimsVisible = !gesture.dimsVisible;
         dimsBtn.setAttribute('aria-pressed', String(gesture.dimsVisible));
         dimsBtn.textContent = gesture.dimsVisible ? '3D dimensions: On' : '3D dimensions: Off';
+        loadWave(WAVES_BY_ID.kitchen);
+        wake();
       });
     }
 
@@ -670,9 +808,11 @@
         gesture.jordanSuede = !gesture.jordanSuede;
         pbrBtn.setAttribute('aria-pressed', String(gesture.jordanSuede));
         pbrBtn.textContent = gesture.jordanSuede ? 'Material: Brushed Suede' : 'Material: Full-Grain Leather';
+        loadWave(WAVES_BY_ID.entry);
         setModelMaterial('jordan', 'shoe', gesture.jordanSuede
           ? { baseColor: [0.92, 0.84, 0.74, 1], roughness: 0.94, metallic: 0 }
           : { baseColor: [1, 1, 1, 1], roughness: 0.65, metallic: 0 });
+        wake();
       });
     }
     const sizerBtn = document.querySelector('[data-gesture=sizer-toggle]');
@@ -682,6 +822,8 @@
         gesture.sizerVisible = !gesture.sizerVisible;
         sizerBtn.setAttribute('aria-pressed', String(gesture.sizerVisible));
         sizerBtn.textContent = gesture.sizerVisible ? 'Cabin sizer: On' : 'Cabin sizer: Off';
+        loadWave(WAVES_BY_ID.entry);
+        wake();
       });
     }
 
@@ -695,7 +837,9 @@
         if (!sw) return;
         gesture.carPaint = key;
         paintBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        loadWave(WAVES_BY_ID.garage);
         setModelMaterial('peugeot', 'Bianca_White', { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
+        wake();
       });
     });
 
@@ -708,10 +852,10 @@
         if (relightStatus) relightStatus.textContent = `Loading ${button.textContent}…`;
         carPlace = key;
         presets.forEach(preset => preset.setAttribute('aria-pressed', String(preset === button)));
-        if (cam && cam.room === 'garage') showPlace({ room: 'garage', place: 'car' });
+        loadWave(WAVES_BY_ID.garage);
         try {
-          const response = await fetch(button.dataset.ibl, { cache: 'force-cache' });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          await showPlace({ room: 'garage', place: 'car' });
+          wake();
           if (request === wireGestures.gen && relightStatus) relightStatus.textContent = `${button.textContent}: the car is lit by this place now.`;
         } catch (reason) {
           if (request === wireGestures.gen && relightStatus) relightStatus.textContent = `Lighting could not load. ${reason.message}`;
@@ -728,6 +872,9 @@
         gesture.vespaSteer = gesture.vespaHeadlight;
         vespaBtn.setAttribute('aria-pressed', String(gesture.vespaHeadlight));
         vespaBtn.textContent = gesture.vespaHeadlight ? 'Headlight & steer: On' : 'Headlight & steer';
+        loadWave(WAVES_BY_ID.courtyard);
+        pulseReticle();
+        wake();
       });
     }
 
@@ -740,6 +887,7 @@
         nightBtn.setAttribute('aria-pressed', String(gesture.nightMode));
         nightBtn.textContent = gesture.nightMode ? 'Lighting: Night' : 'Lighting: Daylight';
         if (cam) showPlace(goal());
+        wake();
       });
     }
     const mcpBtn = document.querySelector('[data-gesture=mcp-move]');
@@ -754,6 +902,7 @@
             ? 'MCP → move_node("armchair", { x: -1.55, z: 1.12, yRot: 22 }) ✓'
             : 'MCP → move_node("armchair", { x: -2.05, z: 0.85, yRot: 36 }) ✓';
         }
+        wake();
       });
     }
   }
@@ -772,17 +921,30 @@
     if (reason) console.warn('SceneView home scene unavailable:', reason);
   }
 
-  async function start() {
+  function offerSaveDataGate() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'save-data-cta';
+    btn.textContent = 'Enable interactive 3D house';
+    btn.addEventListener('click', () => { btn.remove(); start(true); });
+    world.appendChild(btn);
+  }
+
+  async function start(force) {
     if (!hasWebGL2() || typeof SceneView === 'undefined') return fallback();
+    if (!force && navigator.connection && navigator.connection.saveData) {
+      offerSaveDataGate();
+      return;
+    }
     try {
       viewer = await SceneView.create(canvas, {
         transparent: true, fov: FOV, autoRotate: false,
         iblUrl: PLACES.loft.ibl, iblIntensity: PLACES.loft.intensity,
         lightIntensity: 36000, renderMode: 'onDemand', initTimeoutMs: 20000,
       });
-      if (narrow.matches) viewer.setPixelBudget(1.1e6);
+      updatePixelBudget();
       viewer.setOrbitLimits({ minRadius: 0.2, maxRadius: 120, minHeight: null, maxHeight: null });
-      viewer.setBloom({ strength: 0.08, threshold: true, resolution: 360, levels: 5 });
+      viewer.setBloom({ strength: 0.08, threshold: true, resolution: narrow.matches ? 240 : 320, levels: 4 });
 
       // Dynamic architectural lighting rigs
       sunLight = viewer.addLight({ type: 'directional', color: [1.0, 0.96, 0.90], intensity: 48000, direction: [-0.45, -0.78, -0.42] });
@@ -797,7 +959,8 @@
       const first = goal();
       viewer.setCameraOrbit({ target: first.target, angle: first.angle, radius: first.radius, height: first.height, fov: first.fov });
 
-      // Wave 1: Salon + interior architecture (~1.3 MB total) -> unlocks live canvas immediately!
+      // Wave 1: Salon + interior architecture only -> unlocks live canvas immediately;
+      // rooms 2..5 and extra IBLs load strictly on scroll approach.
       const wave1 = await loadWave(WAVES[0]);
       const primary = wave1 && wave1.primary ? await wave1.primary.catch(() => null) : null;
       if (!primary) throw new Error('The house interior could not load.');
@@ -807,17 +970,16 @@
       root.classList.add('world-ready');
       wireGestures();
       running = true;
-      resume();
+      ensureWavesForScroll(scrollY);
+      wake();
 
-      // Stream Waves 2 & 3 right after first paint settles, keeping initial first-render transfer tiny (~7 MB)
-      const streamRest = () => {
-        loadWave(WAVES[1]);
-        loadWave(WAVES[2]);
-        Object.values(PLACES).forEach(place => fetch(place.ibl, { cache: 'force-cache' }).catch(() => {}));
+      window.__world = {
+        viewer,
+        get cam() { return cam; },
+        get anchors() { return anchors; },
+        get isParked() { return frameHandle === 0; },
+        shot, goal, modelsById, gesture, loadWave, ensureWavesForScroll,
       };
-      setTimeout(streamRest, 350);
-
-      window.__world = { viewer, get cam() { return cam; }, get anchors() { return anchors; }, shot, goal, modelsById, gesture, loadWave };
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(new Error('WebGL context lost')); });
       window.addEventListener('pagehide', event => {
         pause();
@@ -825,16 +987,24 @@
         running = false;
         viewer.dispose();
       });
-      window.addEventListener('pageshow', event => { if (event.persisted) resume(); });
+      window.addEventListener('pageshow', event => { if (event.persisted) wake(); });
     } catch (reason) { fallback(reason); }
   }
 
   /* ---------- wiring ---------- */
+  addEventListener('scroll', () => {
+    if (!running) return;
+    ensureWavesForScroll(scrollY);
+    wake();
+  }, { passive: true });
   addEventListener('resize', measure, { passive: true });
+  addEventListener('orientationchange', measure, { passive: true });
   addEventListener('load', measure);
   addEventListener('pointermove', event => {
+    if (!finePointer.matches || reduced.matches) return;
     pointerX = event.clientX / innerWidth * 2 - 1;
     pointerY = event.clientY / innerHeight * 2 - 1;
+    if (running) wake();
   }, { passive: true });
   if ('ResizeObserver' in window) new ResizeObserver(measure).observe(body);
   measure();

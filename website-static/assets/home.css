@@ -39,6 +39,8 @@
 .hud-pill b,.hud-place,.hud-live{color:var(--fg);font-weight:500}
 .hud-live{display:inline-flex;align-items:center;gap:7px}
 .hud-live:before{content:'';width:6px;height:6px;border-radius:50%;background:#ff4d2e;box-shadow:0 0 0 3px rgba(255,77,46,.22)}
+.save-data-cta{position:fixed;right:20px;bottom:18px;z-index:14;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;background:var(--card-bg);border:1px solid var(--line-strong);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:var(--mono);font-size:.6875rem;letter-spacing:.08em;text-transform:uppercase;color:var(--fg);cursor:pointer}
+.save-data-cta:hover{background:var(--fg);color:var(--bg)}
 
 main{position:relative}
 .chapter{max-width:var(--max);margin:auto;padding:clamp(88px,12vh,152px) var(--gutter);position:relative;z-index:3}
