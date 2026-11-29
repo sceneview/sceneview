@@ -21,8 +21,17 @@ test('the five primary pages share one navigation and accurate platform labels',
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
+    const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
+    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
   }
+  const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
+  assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
+  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.arcamera/);
+  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.willitfit/);
+  assert.match(universes, /href="\/shopify\/"/);
+  assert.ok((home.match(/<canvas\b/g) || []).length <= 2, 'the home draws at most two WebGL canvases');
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });
