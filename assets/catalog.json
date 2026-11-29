@@ -4496,6 +4496,54 @@
         "web-demo"
       ],
       "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_antique_ceramic_vase",
+      "name": "Antique ceramic vase",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Antique Ceramic Vase 01\" at 2k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "antique_ceramic_vase_01",
+      "sourceUrl": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "author": "James Ray Cock",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_antique_ceramic_vase.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "vase",
+        "ceramic",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_fancy_picture_frame",
+      "name": "Fancy picture frame",
+      "_comment": "Android demo, Contact shadows (the wall case): Poly Haven \"Fancy Picture Frame 01\" at 1k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "fancy_picture_frame_01",
+      "sourceUrl": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_fancy_picture_frame.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "painting",
+        "frame",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
     }
   ],
   "environments": [
