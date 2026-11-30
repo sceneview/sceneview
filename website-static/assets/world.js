@@ -377,7 +377,7 @@
       case 'garage':
         // Glazed concrete garage with clear-coat 1975 Porsche 911 Turbo + deep baked under-chassis shadow
         return mobile
-          ? { room: 'garage', place: 'car', look: [16.30, 0.66, -0.15], angle: 0.34, radius: 9.6, lift: 0.17, fov: 26, sx: 0, sy: 0.34, minAspect: 1.05 }
+          ? { room: 'garage', place: 'car', look: [16.30, 0.56, -0.15], angle: 0.34, radius: 7.5, lift: 0.14, fov: 36, sx: 0, sy: 0.24, minAspect: 0.90 }
           : { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.2, lift: 0.13, fov: 26, ...side(0.46, 0.34), minAspect: 1.18 };
       case 'courtyard':
         // Sunlit paved courtyard in full daylight with Mongoose Tyax MTB & hard solar shadow
