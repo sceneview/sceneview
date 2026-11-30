@@ -1,11 +1,12 @@
 // Builds all fixed and meshopt-compressed hero GLBs for sceneview.dev v3
 // into website-static/assets/home/scene/.
-// Usage (with @gltf-transform/*, meshoptimizer, sharp in NODE_PATH):
-//   NODE_PATH=/tmp/v3-tools/node_modules node tools/home-scene/optimize-v3.mjs
+// Usage (with @gltf-transform/*, meshoptimizer, sharp, draco3dgltf in NODE_PATH):
+//   NODE_PATH=/tmp/v3-tools/node_modules node tools/home-scene/optimize-v3.mjs [--only=porsche,mtb,jordan,kitchenaid]
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsClearcoat } from '@gltf-transform/extensions';
 import { dedup, prune, flatten, join, weld, simplify, reorder, meshopt, metalRough } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
+import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,10 +16,18 @@ const SRC = path.join(REPO, 'website-static/models/platforms');
 const OUT = path.join(REPO, 'website-static/assets/home/scene');
 fs.mkdirSync(OUT, { recursive: true });
 
+const onlyArg = process.argv.find(a => a.startsWith('--only='));
+const ONLY = onlyArg ? new Set(onlyArg.slice(7).split(',').map(s => s.trim()).filter(Boolean)) : null;
+const want = key => !ONLY || ONLY.has(key);
+
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  .registerDependencies({
+    'meshopt.encoder': MeshoptEncoder,
+    'meshopt.decoder': MeshoptDecoder,
+    'draco3d.decoder': await draco3d.createDecoderModule(),
+  });
 
 function countTris(doc) {
   let tris = 0;
@@ -58,7 +67,14 @@ async function resizeTextures(doc, maxEdge = 1024, quality = 82, transformFn = n
   }
 }
 
+function stripDracoExtension(doc) {
+  for (const ext of doc.getRoot().listExtensionsUsed()) {
+    if (ext.extensionName === 'KHR_draco_mesh_compression') ext.dispose();
+  }
+}
+
 async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError = 0.001 } = {}) {
+  stripDracoExtension(doc);
   await doc.transform(dedup(), flatten(), join({ keepNamed: false }), weld({ tolerance: 0.0001 }));
   if (simplifyRatio < 1) {
     await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: simplifyError, lockBorder: false }));
@@ -71,14 +87,14 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
 }
 
 // 1. Rivet Sloane Sofa: meshopt + 1024px mozjpeg textures (~2.95 MB -> ~550 KB)
-{
+if (want('sofa')) {
   const doc = await io.read(path.join(SRC, 'rivet_sloane_sofa.glb'));
   await resizeTextures(doc, 1024, 80);
   await finishAndWrite(doc, 'sofa_v3_meshopt.glb');
 }
 
 // 2. Rivet Arc Floor Lamp: meshopt + 1024px JPEG + calm blown-out white lampshade (~3.15 MB -> ~350 KB)
-{
+if (want('lamp')) {
   const doc = await io.read(path.join(SRC, 'rivet_arc_floor_lamp.glb'));
   const baseTex = doc.getRoot().listMaterials()[0]?.getBaseColorTexture();
   await resizeTextures(doc, 1024, 82, async (tex, buf, tw, th) => {
@@ -107,19 +123,18 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
 }
 
 // 3. Rivet Aiden Armchair: re-pack cleanly into v3 folder (~900 KB -> ~500 KB)
-{
+if (want('armchair')) {
   const doc = await io.read(path.join(SRC, 'rivet_aiden_armchair_homepage_meshopt.glb'));
   await resizeTextures(doc, 1024, 80);
   for (const mat of doc.getRoot().listMaterials()) mat.setName('Armchair_Leather');
   await finishAndWrite(doc, 'armchair_v3_meshopt.glb');
 }
 
-// 4. Peugeot 2008: preserve 100% of original CAD body, roof, chrome & light geometry and
-//    author-baked smooth normals, while batching all 308 instanced nodes into 12 per-material
-//    primitives (handling negative-determinant mirrored wheels by inverting winding & using
-//    inverse-transpose normal matrices) and applying targeted crease-preserving decimation to
-//    over-dense tires, alloy rims, tinted glass, and dark interior (~2.37 MB -> ~1.06 MB raw,
-//    308 -> 12 primitives, 340k -> 134k tris).
+// 4. 1975 Porsche 911 (930) Turbo (from unified #5376/#5378 catalog):
+//    preserve 100% of original CAD body paint & coat normals, remove expensive WebGL2
+//    screen-space transmission passes (glass & light lenses -> crisp showroom BLEND),
+//    batch all 143 nodes / 74 primitives into 13 per-material primitives (winding-safe
+//    negative-det baking), and gently decimate dense undercarriage/interior plastics & rims.
 {
   function invertTranspose3x3(m) {
     const a00 = m[0], a01 = m[4], a02 = m[8];
@@ -198,190 +213,176 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
     };
   }
 
-  const doc = await io.read(path.join(SRC, 'peugeot_2008.glb'));
-  const root = doc.getRoot();
-  const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
+  if (want('porsche')) {
+    const doc = await io.read(path.join(SRC, 'porsche_911.glb'));
+    const root = doc.getRoot();
+    const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
 
-  // Replace watermarked licence plate texture with a crisp minimalist blank EU plate
-  // (UV is horizontally mirrored on the plate mesh, so place the blue EU band on the right edge)
-  const plateSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256">
-    <rect width="512" height="256" rx="18" fill="#ecebe5"/>
-    <rect x="6" y="6" width="500" height="244" rx="14" fill="none" stroke="#222428" stroke-width="6"/>
-    <rect x="447" y="9" width="56" height="238" rx="10" fill="#1e3a8a"/>
-    <circle cx="475" cy="72" r="14" fill="none" stroke="#eab308" stroke-width="3" stroke-dasharray="4 4"/>
-  </svg>`;
-  const plateJpg = await sharp(Buffer.from(plateSvg)).jpeg({ quality: 88 }).toBuffer();
-  for (const t of root.listTextures()) {
-    if (t.getSize()?.[0] === 512 && t.getSize()?.[1] === 256) {
-      t.setImage(plateJpg).setMimeType('image/jpeg');
+    // Strip KHR_materials_transmission so WebGL2 never triggers a full-scene refraction pass,
+    // and upgrade automotive PBR materials cleanly (GT Silver default matching #5378).
+    for (const mat of root.listMaterials()) {
+      const nm = mat.getName();
+      if (mat.getExtension('KHR_materials_transmission')) {
+        mat.setExtension('KHR_materials_transmission', null);
+      }
+      if (nm === 'paint' || nm === 'coat') {
+        mat.setBaseColorFactor([0.74, 0.76, 0.80, 1]);
+        mat.setMetallicFactor(0.88);
+        mat.setRoughnessFactor(nm === 'coat' ? 0.16 : 0.18);
+        const cc = clearcoatExt.createClearcoat().setClearcoatFactor(1.0).setClearcoatRoughnessFactor(0.05);
+        mat.setExtension('KHR_materials_clearcoat', cc);
+      } else if (nm === 'glass') {
+        mat.setBaseColorTexture(null);
+        mat.setMetallicRoughnessTexture(null);
+        mat.setAlphaMode('BLEND');
+        mat.setBaseColorFactor([0.03, 0.045, 0.06, 0.44]);
+        mat.setMetallicFactor(0.12);
+        mat.setRoughnessFactor(0.06);
+      } else if (nm === '_30_lights_refraction') {
+        mat.setAlphaMode('BLEND');
+        mat.setBaseColorFactor([0.95, 0.98, 1.0, 0.14]);
+        mat.setMetallicFactor(0.05);
+        mat.setRoughnessFactor(0.04);
+      } else if (nm === '_30_tire') {
+        mat.setMetallicRoughnessTexture(null);
+        mat.setMetallicFactor(0.0);
+        mat.setRoughnessFactor(0.82);
+      } else if (nm === 'black') {
+        mat.setBaseColorFactor([0.025, 0.027, 0.032, 1]);
+        mat.setMetallicFactor(0.12);
+        mat.setRoughnessFactor(0.55);
+      }
     }
-  }
 
-  // Upgrade materials to true showroom automotive PBR
-  for (const mat of root.listMaterials()) {
-    const nm = mat.getName();
-    if (nm === 'Bianca_White') {
-      mat.setBaseColorFactor([0.018, 0.092, 0.36, 1]);
-      mat.setMetallicFactor(0.68);
-      mat.setRoughnessFactor(0.24);
-      const cc = clearcoatExt.createClearcoat().setClearcoatFactor(1.0).setClearcoatRoughnessFactor(0.06);
-      mat.setExtension('KHR_materials_clearcoat', cc);
-    } else if (nm === '2020_Peugeot_e-2008_black') {
-      mat.setBaseColorFactor([0.018, 0.02, 0.024, 1]);
-      mat.setMetallicFactor(0.35);
-      mat.setRoughnessFactor(0.18);
-      const cc = clearcoatExt.createClearcoat().setClearcoatFactor(0.85).setClearcoatRoughnessFactor(0.08);
-      mat.setExtension('KHR_materials_clearcoat', cc);
-    } else if (nm === '2020_Peugeot_e-2008_wheel_black') {
-      mat.setBaseColorFactor([0.14, 0.15, 0.17, 1]);
-      mat.setMetallicFactor(0.38);
-      mat.setRoughnessFactor(0.38);
-    } else if (nm === '2020_Peugeot_e-2008_chrome_0') {
-      mat.setBaseColorFactor([0.86, 0.88, 0.90, 1]);
-      mat.setMetallicFactor(0.95);
-      mat.setRoughnessFactor(0.14);
-    } else if (nm === '2020_Peugeot_e-2008_wheel_tire_01_dm') {
-      mat.setBaseColorFactor([0.025, 0.025, 0.028, 1]);
-      mat.setMetallicFactor(0.0);
-      mat.setRoughnessFactor(0.82);
-    } else if (nm === '2020_Peugeot_e-2008_glass_clear' || nm === '2020_Peugeot_e-2008_vitres_exterieur') {
-      mat.setBaseColorFactor([0.03, 0.045, 0.06, 0.42]);
-      mat.setMetallicFactor(0.1);
-      mat.setRoughnessFactor(0.06);
-    } else if (nm === '2020_Peugeot_e-2008_rouge_vitre') {
-      mat.setBaseColorFactor([0.55, 0.02, 0.015, 1]);
-      mat.setMetallicFactor(0.1);
-      mat.setRoughnessFactor(0.12);
-    } else if (nm === 'BLackTrim') {
-      mat.setBaseColorFactor([0.035, 0.037, 0.04, 1]);
-      mat.setMetallicFactor(0.05);
-      mat.setRoughnessFactor(0.55);
-    }
-  }
-
-  for (const mesh of root.listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
-      const mat = prim.getMaterial();
-      if (mat && !mat.getBaseColorTexture() && !mat.getNormalTexture() && !mat.getMetallicRoughnessTexture()) {
-        for (const sem of prim.listSemantics()) {
-          if (sem.startsWith('TEXCOORD_')) prim.setAttribute(sem, null);
+    for (const mesh of root.listMeshes()) {
+      for (const prim of mesh.listPrimitives()) {
+        const mat = prim.getMaterial();
+        if (mat && !mat.getBaseColorTexture() && !mat.getNormalTexture() && !mat.getMetallicRoughnessTexture()) {
+          for (const sem of prim.listSemantics()) {
+            if (sem.startsWith('TEXCOORD_')) prim.setAttribute(sem, null);
+          }
         }
       }
     }
-  }
 
-  // Batch all 308 instanced nodes by material with winding-safe negative-det baking
-  const groups = new Map();
-  for (const node of root.listNodes()) {
-    const mesh = node.getMesh();
-    if (!mesh) continue;
-    const m = node.getWorldMatrix();
-    const { det, n: nm } = invertTranspose3x3(m);
-    const flipWinding = det < 0;
-    for (const prim of mesh.listPrimitives()) {
-      const mat = prim.getMaterial();
-      if (!groups.has(mat)) {
-        groups.set(mat, { pos: [], norm: [], uv: [], hasUv: !!prim.getAttribute('TEXCOORD_0'), idx: [], vertCount: 0 });
+    // Batch all 143 nodes / 74 primitives into 13 per-material primitives (preserving winding & normals)
+    const groups = new Map();
+    for (const node of root.listNodes()) {
+      const mesh = node.getMesh();
+      if (!mesh) continue;
+      const m = node.getWorldMatrix();
+      const { det, n: nm } = invertTranspose3x3(m);
+      const flipWinding = det < 0;
+      for (const prim of mesh.listPrimitives()) {
+        const mat = prim.getMaterial();
+        if (!groups.has(mat)) {
+          groups.set(mat, { pos: [], norm: [], uv: [], hasUv: !!prim.getAttribute('TEXCOORD_0'), idx: [], vertCount: 0 });
+        }
+        const g = groups.get(mat);
+        const posAcc = prim.getAttribute('POSITION');
+        const normAcc = prim.getAttribute('NORMAL');
+        const uvAcc = prim.getAttribute('TEXCOORD_0');
+        const idxAcc = prim.getIndices();
+        const vc = posAcc.getCount();
+        const base = g.vertCount;
+        const p = [0, 0, 0], nv = [0, 0, 0], uv = [0, 0];
+        for (let i = 0; i < vc; i++) {
+          posAcc.getElement(i, p);
+          g.pos.push(
+            m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+            m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+            m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+          );
+          if (normAcc) {
+            normAcc.getElement(i, nv);
+            const nx = nm[0] * nv[0] + nm[3] * nv[1] + nm[6] * nv[2];
+            const ny = nm[1] * nv[0] + nm[4] * nv[1] + nm[7] * nv[2];
+            const nz = nm[2] * nv[0] + nm[5] * nv[1] + nm[8] * nv[2];
+            const len = Math.hypot(nx, ny, nz) || 1;
+            g.norm.push(nx / len, ny / len, nz / len);
+          } else { g.norm.push(0, 1, 0); }
+          if (g.hasUv) {
+            if (uvAcc) { uvAcc.getElement(i, uv); g.uv.push(uv[0], uv[1]); }
+            else g.uv.push(0, 0);
+          }
+        }
+        if (idxAcc) {
+          for (let i = 0; i < idxAcc.getCount(); i += 3) {
+            const i0 = base + idxAcc.getScalar(i), i1 = base + idxAcc.getScalar(i + 1), i2 = base + idxAcc.getScalar(i + 2);
+            if (flipWinding) g.idx.push(i0, i2, i1); else g.idx.push(i0, i1, i2);
+          }
+        } else {
+          for (let i = 0; i < vc; i += 3) {
+            if (flipWinding) g.idx.push(base + i, base + i + 2, base + i + 1); else g.idx.push(base + i, base + i + 1, base + i + 2);
+          }
+        }
+        g.vertCount += vc;
       }
-      const g = groups.get(mat);
-      const posAcc = prim.getAttribute('POSITION');
-      const normAcc = prim.getAttribute('NORMAL');
-      const uvAcc = prim.getAttribute('TEXCOORD_0');
-      const idxAcc = prim.getIndices();
-      const vc = posAcc.getCount();
-      const base = g.vertCount;
-      const p = [0, 0, 0], nv = [0, 0, 0], uv = [0, 0];
-      for (let i = 0; i < vc; i++) {
-        posAcc.getElement(i, p);
-        g.pos.push(
-          m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-          m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-          m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+    }
+    const pScene = root.listScenes()[0];
+    for (const n of root.listNodes()) n.dispose();
+    for (const m of root.listMeshes()) m.dispose();
+    const pBuf = root.listBuffers()[0] || doc.createBuffer();
+    const SIMPLIFY_SPEC = {
+      '_30_rim': { ratio: 0.55, error: 0.003 },
+    };
+    const pRoot = doc.createNode('Porsche_911');
+    pScene.addChild(pRoot);
+    for (const [mat, g] of groups.entries()) {
+      const matName = mat?.getName() || 'unnamed';
+      const prim = doc.createPrimitive().setMaterial(mat);
+      const spec = SIMPLIFY_SPEC[matName];
+      if (spec) {
+        const tmp = new Document();
+        const tb = tmp.createBuffer();
+        const tp = tmp.createPrimitive();
+        tp.setAttribute('POSITION', tmp.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(tb));
+        tp.setAttribute('NORMAL', tmp.createAccessor().setType('VEC3').setArray(new Float32Array(g.norm)).setBuffer(tb));
+        if (g.hasUv) tp.setAttribute('TEXCOORD_0', tmp.createAccessor().setType('VEC2').setArray(new Float32Array(g.uv)).setBuffer(tb));
+        tp.setIndices(tmp.createAccessor().setType('SCALAR').setArray(new Uint32Array(g.idx)).setBuffer(tb));
+        tmp.createScene().addChild(tmp.createNode().setMesh(tmp.createMesh(matName).addPrimitive(tp)));
+        await tmp.transform(
+          weld({ tolerance: 0.0005 }),
+          simplify({ simplifier: MeshoptSimplifier, ratio: spec.ratio, error: spec.error, lockBorder: false }),
+          prune()
         );
-        if (normAcc) {
-          normAcc.getElement(i, nv);
-          const nx = nm[0] * nv[0] + nm[3] * nv[1] + nm[6] * nv[2];
-          const ny = nm[1] * nv[0] + nm[4] * nv[1] + nm[7] * nv[2];
-          const nz = nm[2] * nv[0] + nm[5] * nv[1] + nm[8] * nv[2];
-          const len = Math.hypot(nx, ny, nz) || 1;
-          g.norm.push(nx / len, ny / len, nz / len);
-        } else { g.norm.push(0, 1, 0); }
-        if (g.hasUv) {
-          if (uvAcc) { uvAcc.getElement(i, uv); g.uv.push(uv[0], uv[1]); }
-          else g.uv.push(0, 0);
-        }
-      }
-      if (idxAcc) {
-        for (let i = 0; i < idxAcc.getCount(); i += 3) {
-          const i0 = base + idxAcc.getScalar(i), i1 = base + idxAcc.getScalar(i + 1), i2 = base + idxAcc.getScalar(i + 2);
-          if (flipWinding) g.idx.push(i0, i2, i1); else g.idx.push(i0, i1, i2);
-        }
+        const outP = tmp.getRoot().listMeshes()[0].listPrimitives()[0];
+        const oPos = outP.getAttribute('POSITION').getArray();
+        const oNorm = outP.getAttribute('NORMAL').getArray();
+        const oUv = outP.getAttribute('TEXCOORD_0')?.getArray();
+        const oIdx = outP.getIndices().getArray();
+        prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(oPos)).setBuffer(pBuf));
+        prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(oNorm)).setBuffer(pBuf));
+        if (oUv) prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(oUv)).setBuffer(pBuf));
+        const idxArr = (oPos.length / 3) > 65535 ? new Uint32Array(oIdx) : new Uint16Array(oIdx);
+        prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(idxArr).setBuffer(pBuf));
       } else {
-        for (let i = 0; i < vc; i += 3) {
-          if (flipWinding) g.idx.push(base + i, base + i + 2, base + i + 1); else g.idx.push(base + i, base + i + 1, base + i + 2);
-        }
+        prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(pBuf));
+        prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.norm)).setBuffer(pBuf));
+        if (g.hasUv) prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(g.uv)).setBuffer(pBuf));
+        const idxArr = g.vertCount > 65535 ? new Uint32Array(g.idx) : new Uint16Array(g.idx);
+        prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(idxArr).setBuffer(pBuf));
       }
-      g.vertCount += vc;
+      pRoot.addChild(doc.createNode(matName).setMesh(doc.createMesh(matName).addPrimitive(prim)));
     }
-  }
-  const pjScene = root.listScenes()[0];
-  for (const n of root.listNodes()) n.dispose();
-  for (const m of root.listMeshes()) m.dispose();
-  const pjBuf = root.listBuffers()[0] || doc.createBuffer();
-  const SIMPLIFY_SPEC = {
-    '2020_Peugeot_e-2008_wheel_tire_01_dm': { ratio: 0.16, error: 0.012, crease: 45 },
-    '2020_Peugeot_e-2008_wheel_black':      { ratio: 0.24, error: 0.008, crease: 36 },
-    '2020_Peugeot_e-2008_glass_clear':      { ratio: 0.28, error: 0.005, crease: 35 },
-    '2020_Peugeot_e-2008_int':              { ratio: 0.22, error: 0.015, crease: 50 },
-  };
-  const pjRoot = doc.createNode('Peugeot_2008');
-  pjScene.addChild(pjRoot);
-  for (const [mat, g] of groups.entries()) {
-    const matName = mat?.getName() || 'unnamed';
-    const prim = doc.createPrimitive().setMaterial(mat);
-    const spec = SIMPLIFY_SPEC[matName];
-    if (spec && !g.hasUv) {
-      const tmp = new Document();
-      const tb = tmp.createBuffer();
-      const tp = tmp.createPrimitive();
-      tp.setAttribute('POSITION', tmp.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(tb));
-      tp.setIndices(tmp.createAccessor().setType('SCALAR').setArray(new Uint32Array(g.idx)).setBuffer(tb));
-      tmp.createScene().addChild(tmp.createNode().setMesh(tmp.createMesh(matName).addPrimitive(tp)));
-      await tmp.transform(
-        weld({ tolerance: 0.001 }),
-        simplify({ simplifier: MeshoptSimplifier, ratio: spec.ratio, error: spec.error, lockBorder: false }),
-        prune()
-      );
-      const outP = tmp.getRoot().listMeshes()[0].listPrimitives()[0];
-      const rebuilt = buildCreaseNormals(outP.getAttribute('POSITION').getArray(), outP.getIndices().getArray(), spec.crease);
-      prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(rebuilt.pos).setBuffer(pjBuf));
-      prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(rebuilt.norm).setBuffer(pjBuf));
-      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(rebuilt.idx).setBuffer(pjBuf));
-    } else {
-      prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(pjBuf));
-      prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.norm)).setBuffer(pjBuf));
-      if (g.hasUv) prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(g.uv)).setBuffer(pjBuf));
-      const idxArr = g.vertCount > 65535 ? new Uint32Array(g.idx) : new Uint16Array(g.idx);
-      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(idxArr).setBuffer(pjBuf));
-    }
-    pjRoot.addChild(doc.createNode(matName).setMesh(doc.createMesh(matName).addPrimitive(prim)));
-  }
 
-  await doc.transform(
-    dedup(),
-    weld({ tolerance: 0.0001 }),
-    prune(),
-    dedup(),
-    reorder({ encoder: MeshoptEncoder }),
-    meshopt({ encoder: MeshoptEncoder, level: 'high' })
-  );
-  const peugeotOut = path.join(OUT, 'peugeot_v3_meshopt.glb');
-  await io.write(peugeotOut, doc);
-  console.log(`${'peugeot_v3_meshopt.glb'.padEnd(36)} ${(fs.statSync(peugeotOut).size / 1024).toFixed(0).padStart(5)} KB  ${String(countTris(doc)).padStart(7)} tris`);
+    stripDracoExtension(doc);
+    await doc.transform(
+      dedup(),
+      weld({ tolerance: 0.0001 }),
+      prune(),
+      dedup(),
+      reorder({ encoder: MeshoptEncoder }),
+      meshopt({ encoder: MeshoptEncoder, level: 'high' })
+    );
+    const porscheOut = path.join(OUT, 'porsche_v3_meshopt.glb');
+    await io.write(porscheOut, doc);
+    console.log(`${'porsche_v3_meshopt.glb'.padEnd(36)} ${(fs.statSync(porscheOut).size / 1024).toFixed(0).padStart(5)} KB  ${String(countTris(doc)).padStart(7)} tris`);
+  }
 }
 
-// 5. Air Jordan 1: fix glossy plastic leather roughness -> realistic full-grain leather + meshopt (~3.52 MB -> ~650 KB)
-{
+// 5. Air Jordan 1 (#5376 normalized): fix glossy plastic leather roughness -> full-grain leather + meshopt
+if (want('jordan')) {
   const doc = await io.read(path.join(SRC, 'air_jordan_1.glb'));
   const mrTexSet = new Set();
   for (const mat of doc.getRoot().listMaterials()) {
@@ -401,21 +402,21 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
     }
     return null;
   });
-  await finishAndWrite(doc, 'jordan_v3_meshopt.glb', { simplifyRatio: 0.65, simplifyError: 0.003 });
+  await finishAndWrite(doc, 'jordan_v3_meshopt.glb', { simplifyRatio: 0.46, simplifyError: 0.003 });
 }
 
-// 6. KitchenAid Stand Mixer: convert specularGlossiness -> metallicRoughness PBR + lift crushed red base + meshopt
-{
+// 6. KitchenAid Stand Mixer (#5376 normalized): Empire Red body (SSP_304254Metallic) + stainless steel bowl + meshopt
+if (want('kitchenaid')) {
   const doc = await io.read(path.join(SRC, 'kitchenaid_stand_mixer.glb'));
   await doc.transform(metalRough());
   for (const mat of doc.getRoot().listMaterials()) {
     const nm = mat.getName();
-    if (nm === 'aiStandardSurface4') {
-      // Classic KitchenAid Empire Red glossy enamel
+    if (nm === 'SSP_304254Metallic_SSP_304254') {
+      // Classic KitchenAid Empire Red glossy enamel body
       mat.setBaseColorFactor([0.52, 0.032, 0.036, 1]);
-      mat.setMetallicFactor(0.15);
-      mat.setRoughnessFactor(0.24);
-    } else if (nm === 'SSP_581268Aluminum_SSP_581268' || nm === 'SSP_304254Metallic_SSP_304254') {
+      mat.setMetallicFactor(0.18);
+      mat.setRoughnessFactor(0.22);
+    } else if (nm === 'SSP_581268Aluminum_SSP_581268' || nm === 'aiStandardSurface4') {
       mat.setBaseColorFactor([0.82, 0.84, 0.86, 1]);
       mat.setMetallicFactor(0.92);
       mat.setRoughnessFactor(0.22);
@@ -426,11 +427,11 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
       mat.setRoughnessFactor(0.65);
     }
   }
-  await finishAndWrite(doc, 'kitchenaid_v3_meshopt.glb', { simplifyRatio: 0.65, simplifyError: 0.002 });
+  await finishAndWrite(doc, 'kitchenaid_v3_meshopt.glb', { simplifyRatio: 0.36, simplifyError: 0.002 });
 }
 
 // 7. SMEG Toaster: tame blown-out mint highlight so SMEG enamel & logo stay crisp
-{
+if (want('smeg')) {
   const doc = await io.read(path.join(SRC, 'smeg_toaster_homepage_meshopt.glb'));
   for (const mat of doc.getRoot().listMaterials()) {
     const nm = mat.getName();
@@ -447,46 +448,9 @@ async function finishAndWrite(doc, outName, { simplifyRatio = 1, simplifyError =
   await finishAndWrite(doc, 'smeg_v3_meshopt.glb', { simplifyRatio: 0.65, simplifyError: 0.002 });
 }
 
-// 8. Vespa ET3: FIX BLEND -> MASK (eliminates depth-buffer sorting tear on front wheel!),
-//    brighten vintage cherry-red paint & clean roughness for daylight courtyard, compress PNG -> clean PNG/WebP + meshopt
-{
-  const doc = await io.read(path.join(SRC, 'vespa_et3.glb'));
-  const mat = doc.getRoot().listMaterials()[0];
-  if (mat) {
-    mat.setName('Vespa_Body');
-    // Critical fix: BLEND disabled depth writes, tearing the front wheel through the fender!
-    // Alpha channel is 98% solid with 1.8% cutout (spokes/trim), so MASK writes depth cleanly.
-    mat.setAlphaMode('MASK');
-    mat.setAlphaCutoff(0.5);
-    mat.setDoubleSided(true);
-    const baseTex = mat.getBaseColorTexture();
-    if (baseTex) {
-      const { data, info } = await sharp(Buffer.from(baseTex.getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      for (let i = 0; i < data.length; i += 4) {
-        // Lift crushed shadow tones slightly (+18% gamma lift) so vintage Vespa reads cleanly in daylight
-        data[i] = Math.min(255, Math.round(Math.pow(data[i] / 255, 0.82) * 255));
-        data[i + 1] = Math.min(255, Math.round(Math.pow(data[i + 1] / 255, 0.84) * 255));
-        data[i + 2] = Math.min(255, Math.round(Math.pow(data[i + 2] / 255, 0.86) * 255));
-      }
-      // Keep crisp alpha cutout at 768px quantized 8-bit PNG (~220 KB vs 1.37 MB original!)
-      const out = await sharp(data, { raw: info }).resize(768, 768).png({ compressionLevel: 9, palette: true, colors: 256, effort: 8 }).toBuffer();
-      baseTex.setImage(out).setMimeType('image/png');
-    }
-    const mrTex = mat.getMetallicRoughnessTexture();
-    if (mrTex) {
-      const buf = await sharp(Buffer.from(mrTex.getImage())).resize(512, 512).removeAlpha().jpeg({ quality: 76, mozjpeg: true }).toBuffer();
-      mrTex.setImage(buf).setMimeType('image/jpeg');
-    }
-    const normTex = mat.getNormalTexture();
-    if (normTex) {
-      const buf = await sharp(Buffer.from(normTex.getImage())).resize(512, 512).removeAlpha().jpeg({ quality: 78, mozjpeg: true }).toBuffer();
-      normTex.setImage(buf).setMimeType('image/jpeg');
-    }
-    const occTex = mat.getOcclusionTexture();
-    if (occTex) {
-      const buf = await sharp(Buffer.from(occTex.getImage())).resize(512, 512).removeAlpha().jpeg({ quality: 76, mozjpeg: true }).toBuffer();
-      occTex.setImage(buf).setMimeType('image/jpeg');
-    }
-  }
-  await finishAndWrite(doc, 'vespa_v3_meshopt.glb');
+// 8. Mongoose Tyax Mountain Bike (from unified #5376 catalog): 2 primitives, real 1.75 m scale, crisp daylight PBR
+if (want('mtb')) {
+  const doc = await io.read(path.join(SRC, 'mongoose_tyax_mtb.glb'));
+  await resizeTextures(doc, 1024, 82);
+  await finishAndWrite(doc, 'mtb_v3_meshopt.glb', { simplifyRatio: 0.72, simplifyError: 0.002 });
 }

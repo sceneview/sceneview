@@ -38,8 +38,8 @@ export const PLACEMENTS = {
   toaster:  { src: 'smeg_v3_meshopt.glb',       pos: [5.78, 0.90, -0.26],   rotY: -18 },
   jordan:   { src: 'jordan_v3_meshopt.glb',     pos: [9.95, 0.45, -1.08],   rotY: 28 },
   suitcase: { src: 'suitcase_v3.glb',           pos: [11.08, 0, -0.82],     rotY: -22 },
-  peugeot:  { src: 'peugeot_v3_meshopt.glb',    pos: [16.45, 0, -0.15],     rotY: -28 },
-  vespa:    { src: 'vespa_v3_meshopt.glb',      pos: [24.05, -0.02, -0.20], rotY: -46 },
+  porsche:  { src: 'porsche_v3_meshopt.glb',    pos: [16.45, 0, -0.15],     rotY: -28 },
+  mtb:      { src: 'mtb_v3_meshopt.glb',        pos: [24.05, -0.02, -0.20], rotY: -54 },
 };
 
 /* ==================== Geometry Builder Helpers ==================== */
@@ -678,17 +678,17 @@ async function buildExterior() {
   const buf = doc.createBuffer();
   const scene = doc.createScene('house-exterior');
 
-  const trisPeugeot = await readModelTriangles(path.join(SCENE_DIR, PLACEMENTS.peugeot.src), PLACEMENTS.peugeot.pos, PLACEMENTS.peugeot.rotY);
-  const trisVespa = await readModelTriangles(path.join(SCENE_DIR, PLACEMENTS.vespa.src), PLACEMENTS.vespa.pos, PLACEMENTS.vespa.rotY);
+  const trisPorsche = await readModelTriangles(path.join(SCENE_DIR, PLACEMENTS.porsche.src), PLACEMENTS.porsche.pos, PLACEMENTS.porsche.rotY);
+  const trisMtb = await readModelTriangles(path.join(SCENE_DIR, PLACEMENTS.mtb.src), PLACEMENTS.mtb.pos, PLACEMENTS.mtb.rotY);
 
-  // Polished concrete garage floor (x: 12.5 .. 20.5, z: -3.8 .. 4.4, y: 0) with deep under-chassis + 4-tire contact shadow!
+  // Polished concrete garage floor (x: 12.5 .. 20.5, z: -3.8 .. 4.9, y: 0) with deep under-chassis + 4-tire contact shadow!
   const garageFloorJpg = await bakeFloorTexture({
     pbrColorFile: path.join(PBR_DIR, 'Concrete034/Concrete034_1K-JPG_Color.jpg'),
     tileSize: 2.2,
     tint: [0.74, 0.73, 0.70],
     W: 1024, H: 1024,
-    x0: 12.5, z0: -3.8, x1: 20.5, z1: 4.4, floorY: 0,
-    tris: trisPeugeot,
+    x0: 12.5, z0: -3.8, x1: 20.5, z1: 4.9, floorY: 0,
+    tris: trisPorsche,
     wallEdges: [
       { axis: 'z', val: -3.8, radius: 0.65, strength: 0.42 },
       { axis: 'x', val: 12.5, radius: 0.45, strength: 0.36, minZ: -3.8, maxZ: 1.6 },
@@ -702,14 +702,14 @@ async function buildExterior() {
     .setRoughnessFactor(0.36).setMetallicFactor(0.04);
   matGarageFloor.getBaseColorTextureInfo().setWrapS(33071).setWrapT(33071);
 
-  // Sunlit cobblestone courtyard floor (x: 20.5 .. 29.0, z: -4.2 .. 5.2, y: -0.02) with crisp solar + contact shadow under Vespa!
+  // Sunlit cobblestone courtyard floor (x: 20.5 .. 29.0, z: -4.2 .. 5.2, y: -0.02) with crisp solar + contact shadow under MTB!
   const courtFloorJpg = await bakeFloorTexture({
     pbrColorFile: path.join(PBR_DIR, 'PavingStones131/PavingStones131_1K-JPG_Color.jpg'),
     tileSize: 2.0,
     tint: [0.88, 0.85, 0.80],
     W: 1024, H: 1024,
     x0: 20.5, z0: -4.2, x1: 29.0, z1: 5.2, floorY: -0.02,
-    tris: trisVespa,
+    tris: trisMtb,
     boxAO: [
       { x0: 21.10, z0: -3.65, x1: 22.15, z1: -3.05, radius: 0.30, strength: 0.55 }, // Courtyard planter
     ],
@@ -756,8 +756,8 @@ async function buildExterior() {
 
   const H = 3.25;
   // Garage floor + maquette base
-  bGarageFloor.addFloorPlane(12.5, -3.8, 20.5, 4.4, 0);
-  bSteel.addBox(12.5, -0.18, -3.92, 20.5, -0.002, 4.42, { bottomAO: 0.6 });
+  bGarageFloor.addFloorPlane(12.5, -3.8, 20.5, 4.9, 0);
+  bSteel.addBox(12.5, -0.18, -3.92, 20.5, -0.002, 4.92, { bottomAO: 0.6 });
 
   // Garage North Back Wall with clerestory window strip (y ∈ [2.25, 2.95]) letting outdoor HDRI spill in!
   bGarageWall.addBox(12.5, 0, -4.02, 20.5, 2.25, -3.8, { uvScale: 2.2, bottomAO: 0.64 });
@@ -923,10 +923,10 @@ async function buildOverlays() {
       const a1 = ((i + 1) / segs) * Math.PI * 2;
       b.addQuad(
         [Math.cos(a0) * rIn, y, Math.sin(a0) * rIn],
-        [Math.cos(a0) * rOut, y, Math.sin(a0) * rOut],
-        [Math.cos(a1) * rOut, y, Math.sin(a1) * rOut],
         [Math.cos(a1) * rIn, y, Math.sin(a1) * rIn],
-        [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]
+        [Math.cos(a1) * rOut, y, Math.sin(a1) * rOut],
+        [Math.cos(a0) * rOut, y, Math.sin(a0) * rOut],
+        [0, 1, 0], [[0, 0], [0, 1], [1, 1], [1, 0]]
       );
     }
     // 4 cardinal alignment ticks

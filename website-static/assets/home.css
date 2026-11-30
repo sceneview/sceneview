@@ -231,7 +231,7 @@ main{position:relative}
   .universes [role=tab]{padding:8px 4px;min-height:40px;font-size:.5625rem;letter-spacing:.05em;gap:5px}
   .universes .long{display:none}
   .universes .dot{width:6px;height:6px}
-  .hero-panel{display:flex;flex-direction:column;width:100%}
+  .hero-panel{display:flex;flex-direction:column;flex:1;width:100%}
   .hero-panel>*{width:100%!important;max-width:none!important;box-sizing:border-box}
   .hero-panel>.eyebrow,.hero-panel>.hero-title{background:var(--card-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
   .hero-panel>.eyebrow{margin:0;padding:12px var(--gutter) 4px;font-size:.625rem}
@@ -240,12 +240,12 @@ main{position:relative}
   .hero-panel>.lead{margin-top:clamp(185px,31svh,275px);background:var(--card-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--card-border);padding:18px var(--gutter) 0;font-size:.9375rem;line-height:1.5}
   .hero-panel>.hero-actions{margin:0;background:var(--card-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);padding:14px var(--gutter) 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .hero-panel>.hero-actions .button{width:100%;min-height:44px}
-  .hero-panel>.hero-meta{background:var(--card-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);padding:10px var(--gutter) 18px;gap:6px 14px;font-size:.625rem;border-top:0}
+  .hero-panel>.hero-meta{flex:1;align-content:start;background:var(--card-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);padding:10px var(--gutter) 20px;gap:6px 14px;font-size:.625rem;border-top:0}
 
   .chapter{padding-top:64px;padding-bottom:64px}
   .chapter h2{font-size:clamp(1.95rem,8.8vw,2.8rem)}
   .stop{min-height:0;display:block;padding-top:50vh}
-  .stop.cutaway-chapter{padding-bottom:64px}
+  .stop.cutaway-chapter{min-height:0;display:block;padding-top:50vh;padding-bottom:64px}
   .stop .chapter-copy{width:auto;margin:0 calc(-1 * var(--gutter));border-left:0;border-right:0;padding:22px var(--gutter) 26px}
   .stop.cutaway-chapter .cutaway-bar{display:block;width:auto;padding:22px var(--gutter) 26px}
   .cutaway-bar h2{margin-bottom:.38em}

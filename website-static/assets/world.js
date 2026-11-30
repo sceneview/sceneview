@@ -88,14 +88,14 @@
     {
       id: 'garage',
       models: [
-        { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 575000 },
-        { id: 'peugeot',        src: G + 'peugeot_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 1080000 },
+        { id: 'house_exterior', src: G + 'house_exterior_v3.glb', position: [0, 0, 0], rotation: [0, 0, 0], bytes: 560000 },
+        { id: 'porsche',        src: G + 'porsche_v3_meshopt.glb', position: [16.45, 0, -0.15], rotation: [0, -28, 0], bytes: 950000 },
       ],
     },
     {
       id: 'courtyard',
       models: [
-        { id: 'vespa',          src: G + 'vespa_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -46, 0], bytes: 305000 },
+        { id: 'mtb',            src: G + 'mtb_v3_meshopt.glb', position: [24.05, -0.02, -0.20], rotation: [0, -54, 0], bytes: 320000 },
       ],
     },
   ];
@@ -120,22 +120,21 @@
     dimsVisible: true,
     jordanSuede: false,
     sizerVisible: true,
-    carPaint: 'cobalt',
-    vespaHeadlight: false,
-    vespaSteer: false,
+    carPaint: 'silver',
+    mtbTurn: false,
     nightMode: false,
     mcpMoved: false,
   };
-  let lampLight = null, kitchenLight = null, vespaLight = null, sunLight = null;
+  let lampLight = null, kitchenLight = null, sunLight = null;
   const modelsById = new Map();
   const loadedWaves = new Map();
   let waveQueue = Promise.resolve();
 
   const PAINT_SWATCHES = {
-    cobalt:    { label: 'Vertigo Blue', color: [0.018, 0.092, 0.36, 1], metallic: 0.68, roughness: 0.24 },
-    pearl:     { label: 'Pearl White',  color: [0.84, 0.85, 0.86, 1],   metallic: 0.22, roughness: 0.18 },
-    obsidian:  { label: 'Obsidian',     color: [0.025, 0.028, 0.035, 1], metallic: 0.55, roughness: 0.20 },
-    vermilion: { label: 'Vermilion',    color: [0.62, 0.045, 0.032, 1], metallic: 0.48, roughness: 0.22 },
+    silver:    { label: 'GT Silver',    color: [0.74, 0.76, 0.80, 1],  metallic: 0.88, roughness: 0.16 },
+    cobalt:    { label: 'Cobalt Blue',  color: [0.022, 0.11, 0.42, 1], metallic: 0.78, roughness: 0.18 },
+    obsidian:  { label: 'Obsidian',     color: [0.025, 0.028, 0.035, 1], metallic: 0.65, roughness: 0.16 },
+    vermilion: { label: 'Guards Red',   color: [0.64, 0.038, 0.028, 1], metallic: 0.45, roughness: 0.18 },
   };
 
   /* ---------- Filament low-level helpers (per-model material mutation & ColorGrading) ---------- */
@@ -376,20 +375,19 @@
           ? { room: 'entry', place: 'loft', look: [10.45, 0.56, -0.92], angle: -0.18, radius: 3.5, lift: 0.19, sx: 0, sy: 0.34, minAspect: 0.94 }
           : { room: 'entry', place: 'loft', look: [10.42, 0.54, -0.92], angle: -0.20, radius: 3.55, lift: 0.17, ...side(0.42, 0.34), minAspect: 1.12 };
       case 'garage':
-        // Glazed concrete garage with clear-coat Peugeot 2008 + deep baked under-chassis shadow
+        // Glazed concrete garage with clear-coat 1975 Porsche 911 Turbo + deep baked under-chassis shadow
         return mobile
-          ? { room: 'garage', place: 'car', look: [16.45, 0.72, -0.15], angle: 0.32, radius: 8.4, lift: 0.17, fov: 26, sx: 0, sy: 0.34, minAspect: 0.95 }
-          : { room: 'garage', place: 'car', look: [16.45, 0.72, -0.15], angle: 0.34, radius: 8.5, lift: 0.13, fov: 26, ...side(0.46, 0.34), minAspect: 1.18 };
+          ? { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.7, lift: 0.17, fov: 26, sx: 0, sy: 0.34, minAspect: 0.95 }
+          : { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.2, lift: 0.13, fov: 26, ...side(0.46, 0.34), minAspect: 1.18 };
       case 'courtyard':
-        // Sunlit paved courtyard in full daylight with Vespa ET3 (fixed front wheel!) & hard sun shadow
+        // Sunlit paved courtyard in full daylight with Mongoose Tyax MTB & hard solar shadow
         return mobile
-          ? { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.62, -0.22], angle: 0.44, radius: 5.1, lift: 0.17, fov: 28, sx: 0, sy: 0.34, minAspect: 0.90 }
-          : { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.62, -0.22], angle: 0.46, radius: 4.8, lift: 0.14, fov: 28, ...side(-0.42, 0.34), minAspect: 1.08 };
+          ? { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.54, -0.20], angle: 0.38, radius: 4.5, lift: 0.16, fov: 28, sx: 0, sy: 0.34, minAspect: 0.90 }
+          : { room: 'courtyard', place: 'garden', intensity: 40000, look: [24.05, 0.54, -0.20], angle: 0.42, radius: 4.6, lift: 0.14, fov: 28, ...side(-0.42, 0.34), minAspect: 1.08 };
       case 'cutaway':
-        // Full-house 3/4 architectural isometric cutaway: bottom-docked bar leaves the entire
-        // 5-room house (Salon -> Kitchen -> Entryway -> Glazed Garage -> Courtyard) unobstructed!
+        // Full-house 3/4 architectural isometric cutaway: bottom-docked bar on desktop and 50vh window on mobile
         return mobile
-          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [9.8, 0.45, -0.20], angle: -0.46, radius: 38.0, lift: 0.52, fov: 32, sx: 0, sy: 0.34, minAspect: 1.05, cutaway: true }
+          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -0.58, radius: 29.5, lift: 0.48, fov: 32, sx: 0, sy: 0.40, minAspect: 1.85, cutaway: true }
           : landscape
             ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 46.0, lift: 0.46, fov: 26, sx: 0.36, sy: 0, minAspect: 1.45, cutaway: true }
             : { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 49.5, lift: 0.46, fov: 26, sx: 0, sy: 0.21, minAspect: 1.45, cutaway: true };
@@ -556,23 +554,23 @@
       }
     }
 
-    // 5. Vespa gentle handlebar/turn pivot animation (Ch.5)
-    const vespa = modelsById.get('vespa');
-    if (vespa) {
-      const targetRy = gesture.vespaSteer ? -28 : -46;
-      if (vespa._ry === undefined) vespa._ry = targetRy;
-      const d = targetRy - vespa._ry;
+    // 5. Mountain bike gentle showcase turn pivot (Ch.5)
+    const mtb = modelsById.get('mtb');
+    if (mtb) {
+      const targetRy = gesture.mtbTurn ? -24 : -54;
+      if (mtb._ry === undefined) mtb._ry = targetRy;
+      const d = targetRy - mtb._ry;
       if (Math.abs(d) > 0.05) {
-        vespa._ry += d * (reduced.matches ? 1 : 0.14);
-        vespa.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, vespa._ry, 0] });
+        mtb._ry += d * (reduced.matches ? 1 : 0.14);
+        mtb.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, mtb._ry, 0] });
         active = true;
-      } else if (vespa._ry !== targetRy) {
-        vespa._ry = targetRy;
-        vespa.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, targetRy, 0] });
+      } else if (mtb._ry !== targetRy) {
+        mtb._ry = targetRy;
+        mtb.setTransform({ position: [24.05, -0.02, -0.20], rotation: [0, targetRy, 0] });
       }
     }
 
-    // 6. Dynamic Filament lights (lamp warm glow, night cutaway illumination, Vespa headlight, courtyard sun)
+    // 6. Dynamic Filament lights (lamp warm glow, night cutaway illumination, courtyard sun)
     if (lampLight) {
       const wantLamp = gesture.lampOn || gesture.nightMode ? (gesture.nightMode ? 260000 : 140000) : 0;
       if (lampLight._i !== wantLamp) {
@@ -588,13 +586,6 @@
       if (kitchenLight._i !== wantK) {
         kitchenLight._i = wantK;
         viewer.setLight(kitchenLight, { intensity: wantK });
-      }
-    }
-    if (vespaLight) {
-      const wantV = (gesture.vespaHeadlight || gesture.nightMode) ? 280000 : 0;
-      if (vespaLight._i !== wantV) {
-        vespaLight._i = wantV;
-        viewer.setLight(vespaLight, { intensity: wantV });
       }
     }
     if (sunLight) {
@@ -721,9 +712,9 @@
         if (m.id === 'jordan' && gesture.jordanSuede) {
           setModelMaterial('jordan', 'shoe', { baseColor: [0.92, 0.84, 0.74, 1], roughness: 0.94, metallic: 0 });
         }
-        if (m.id === 'peugeot' && gesture.carPaint !== 'cobalt') {
+        if (m.id === 'porsche' && gesture.carPaint !== 'silver') {
           const sw = PAINT_SWATCHES[gesture.carPaint];
-          if (sw) setModelMaterial('peugeot', 'Bianca_White', { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
+          if (sw) setModelMaterial('porsche', /^(?:paint|coat)$/, { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
         }
       }
     });
@@ -846,7 +837,7 @@
         gesture.carPaint = key;
         paintBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
         loadWave(WAVES_BY_ID.garage);
-        setModelMaterial('peugeot', 'Bianca_White', { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
+        setModelMaterial('porsche', /^(?:paint|coat)$/, { baseColor: sw.color, metallic: sw.metallic, roughness: sw.roughness });
         wake();
       });
     });
@@ -871,15 +862,14 @@
       });
     });
 
-    // Ch.5 Courtyard: Vespa headlight + steer turn gesture
-    const vespaBtn = document.querySelector('[data-gesture=vespa-demo]');
-    if (vespaBtn) {
-      vespaBtn.disabled = false;
-      vespaBtn.addEventListener('click', () => {
-        gesture.vespaHeadlight = !gesture.vespaHeadlight;
-        gesture.vespaSteer = gesture.vespaHeadlight;
-        vespaBtn.setAttribute('aria-pressed', String(gesture.vespaHeadlight));
-        vespaBtn.textContent = gesture.vespaHeadlight ? 'Headlight & steer: On' : 'Headlight & steer';
+    // Ch.5 Courtyard: MTB angle & AR reticle pulse gesture
+    const mtbBtn = document.querySelector('[data-gesture=mtb-demo]');
+    if (mtbBtn) {
+      mtbBtn.disabled = false;
+      mtbBtn.addEventListener('click', () => {
+        gesture.mtbTurn = !gesture.mtbTurn;
+        mtbBtn.setAttribute('aria-pressed', String(gesture.mtbTurn));
+        mtbBtn.textContent = gesture.mtbTurn ? 'Reset angle' : 'Turn & inspect';
         loadWave(WAVES_BY_ID.courtyard);
         pulseReticle();
         wake();
@@ -958,7 +948,6 @@
       sunLight = viewer.addLight({ type: 'directional', color: [1.0, 0.96, 0.90], intensity: 48000, direction: [-0.45, -0.78, -0.42] });
       lampLight = viewer.addLight({ type: 'point', color: [1.0, 0.82, 0.56], position: [0.65, 1.55, -0.60], intensity: 140000, falloff: 5.5 });
       kitchenLight = viewer.addLight({ type: 'point', color: [1.0, 0.90, 0.76], position: [5.40, 2.55, -0.25], intensity: 40000, falloff: 9.0 });
-      vespaLight = viewer.addLight({ type: 'point', color: [1.0, 0.95, 0.82], position: [23.40, 0.92, 0.15], intensity: 0, falloff: 4.5 });
 
       placeNow = 'loft:' + PLACES.loft.intensity;
       plates[0].style.backgroundImage = `url("${PLACES.loft.plate}")`;

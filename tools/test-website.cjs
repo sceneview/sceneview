@@ -279,7 +279,7 @@ for (const registered of [true, false]) {
   });
 }
 
-test('home 3D house uses per-room lazy waves, KTX2 textures, batched Peugeot, and 64px mobile IBLs', () => {
+test('home 3D house uses per-room lazy waves, KTX2 textures, batched Porsche, and 64px mobile IBLs', () => {
   const worldJs = read('assets/world.js');
   assert.match(worldJs, /ensureWavesForScroll/, 'rooms must load on scroll approach');
   assert.doesNotMatch(worldJs, /setTimeout\s*\(\s*streamRest/, 'must not eagerly stream all rooms after 350ms');
@@ -293,19 +293,19 @@ test('home 3D house uses per-room lazy waves, KTX2 textures, batched Peugeot, an
     assert.equal(buf.readUInt32LE(52), 6, `${name}_ibl_64.ktx cubemap faces`);
   }
 
-  const pj = readFileSync(resolve(root, 'assets/home/scene/peugeot_v3_meshopt.glb'));
-  const pjJson = JSON.parse(pj.subarray(20, 20 + pj.readUInt32LE(12)).toString('utf8'));
-  let pjPrims = 0;
-  for (const n of pjJson.nodes || []) {
-    if (n.mesh !== undefined) pjPrims += (pjJson.meshes[n.mesh].primitives || []).length;
+  const car = readFileSync(resolve(root, 'assets/home/scene/porsche_v3_meshopt.glb'));
+  const carJson = JSON.parse(car.subarray(20, 20 + car.readUInt32LE(12)).toString('utf8'));
+  let carPrims = 0;
+  for (const n of carJson.nodes || []) {
+    if (n.mesh !== undefined) carPrims += (carJson.meshes[n.mesh].primitives || []).length;
   }
-  assert.ok(pjPrims <= 15, `expected batched Peugeot <= 15 primitives, got ${pjPrims}`);
+  assert.ok(carPrims <= 15, `expected batched Porsche <= 15 primitives, got ${carPrims}`);
 
   // All textured home scene GLBs must use GPU-compressed KTX2 (KHR_texture_basisu)
   for (const file of [
     'armchair_v3_meshopt.glb', 'sofa_v3_meshopt.glb', 'lamp_v3_meshopt.glb',
     'house_interior_v3.glb', 'house_exterior_v3.glb', 'jordan_v3_meshopt.glb',
-    'vespa_v3_meshopt.glb', 'peugeot_v3_meshopt.glb',
+    'mtb_v3_meshopt.glb', 'porsche_v3_meshopt.glb',
   ]) {
     const buf = readFileSync(resolve(root, 'assets/home/scene', file));
     const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));

@@ -64,9 +64,13 @@ function targetSize(file, origW, origH, roleSet, imgIdx) {
     if (imgIdx >= 3) maxEdge = 512;
     else if (!isNormal && !isMR) maxEdge = 768;
   }
-  if (file === 'vespa_v3_meshopt.glb') {
+  if (file === 'mtb_v3_meshopt.glb') {
     if (!isNormal && !isMR && !isEmissive) maxEdge = 768;
     else maxEdge = 512;
+  }
+  if (file === 'porsche_v3_meshopt.glb') {
+    if (origW <= 256 && origH <= 256) return [round4(origW), round4(origH)];
+    maxEdge = 512;
   }
   if (file === 'house_interior_v3.glb') {
     if (origW === 1536) return [1024, 512];
@@ -78,19 +82,12 @@ function targetSize(file, origW, origH, roleSet, imgIdx) {
     if (origW >= 1024) maxEdge = 1024;
     else maxEdge = Math.min(origW, 512);
   }
-  if (file === 'peugeot_v3_meshopt.glb') {
-    return [round4(origW), round4(origH)];
-  }
 
   const scale = Math.max(origW, origH) > maxEdge ? maxEdge / Math.max(origW, origH) : 1;
   return [round4(origW * scale), round4(origH * scale)];
 }
 
-const GEO_SIMPLIFY = {
-  'kitchenaid_v3_meshopt.glb': { ratio: 0.45, error: 0.004 },
-  'smeg_v3_meshopt.glb':       { ratio: 0.40, error: 0.004 },
-  'jordan_v3_meshopt.glb':     { ratio: 0.60, error: 0.004 },
-};
+const GEO_SIMPLIFY = {};
 
 function countTris(doc) {
   let t = 0;
@@ -187,7 +184,7 @@ for (const file of glbs) {
       dedup(),
       prune(),
       reorder({ encoder: MeshoptEncoder }),
-      meshopt({ encoder: MeshoptEncoder, level: file === 'peugeot_v3_meshopt.glb' ? 'high' : 'medium' })
+      meshopt({ encoder: MeshoptEncoder, level: file === 'porsche_v3_meshopt.glb' ? 'high' : 'medium' })
     );
     await io.write(fullPath, doc);
   }
