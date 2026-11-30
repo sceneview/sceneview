@@ -135,7 +135,6 @@ import io.github.sceneview.demo.ui.viewer.ShowroomReflection
 import io.github.sceneview.demo.ui.viewer.rememberShowroomReflection
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
-import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.ViewerOpeningMove
 import io.github.sceneview.demo.ui.viewer.flyToOne
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
@@ -1919,15 +1918,10 @@ private fun SingleModelSection(
                         shadowAlpha = fitProgress.value,
                     )
                 }
-                // The ground grid every viewer shares (#4651), on the floor the model settles onto.
-                if (bounds != null) {
-                    ViewerGroundGrid(
-                        floorY = stageFloorY,
-                        target = modelCenter,
-                        isDark = showroomDark,
-                        requestRender = renderInvalidator::requestRender,
-                    )
-                }
+                // No ground grid here (#4651 drew one): a CAD grid under a catalogue piece reads
+                // as an editor, not a showroom, and pixelated the shadow in light theme
+                // (2026-11-29 blind review, both judges). The floor, its light pool and the
+                // contact shadow already say where the ground is.
                 activeModelInstance?.let { instance ->
                     // "Spin scene" turns the model about its bounding-box centre, not the glTF
                     // origin: counter-translate the pivot so the centre stays put under the camera.
