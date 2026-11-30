@@ -584,7 +584,11 @@ fun PlacementModelPickerSheet(
 internal fun placementThumbnailResFor(model: PlacementModel): Int? =
     model.assetLocation
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
-        ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
+        ?.substringAfterLast('/')?.substringBeforeLast('.')
+        // A catalogue product bundled byte for byte from the HD pack keeps its card render under
+        // the pack's `hd_` key, as the Model Viewer looks it up (`thumbnailStem`): #5376 renamed
+        // the hero files to bare stems, and the DJI, Canon, Watch, Sony… cards lost their picture.
+        ?.let { stem -> ModelThumbnails.resourceFor(stem) ?: ModelThumbnails.resourceFor("hd_$stem") }
 
 @Composable
 internal fun PlacementModelCard(

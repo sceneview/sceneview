@@ -134,6 +134,8 @@ object ModelThumbnails {
         "nasa_ingenuity" to R.drawable.model_thumb_hd_nasa_ingenuity,
         "hd_dji_mavic_3_v2" to R.drawable.model_thumb_hd_dji_mavic_3_v2,
         "dji_mavic_3" to R.drawable.model_thumb_hd_dji_mavic_3_v2,
+        // Poly Haven chess set (CC0), the AR picker's board: `tools/render-demo-previews.py`.
+        "chess_set" to R.drawable.model_thumb_chess_set,
     )
     fun resourceFor(assetName: String): Int? = resources[assetName]
 }

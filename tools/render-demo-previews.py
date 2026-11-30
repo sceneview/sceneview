@@ -52,6 +52,7 @@ THUMB_ITEMS: list[tuple[str, str, float, float]] = [
     ("model_thumb_hd_bell_x1.webp", "bell_x1.glb", 36.0, 15.0),
     ("model_thumb_hd_triceratops_skeleton.webp", "triceratops_skeleton.glb", 58.0, 12.0),
     ("model_thumb_hd_dji_mavic_3_v2.webp", "dji_mavic_3.glb", 34.0, 16.0),
+    ("model_thumb_chess_set.webp", "chess_set.glb", 30.0, 24.0),
 ]
 
 SPECIAL_CAR_OVERRIDES: dict[str, dict] = {

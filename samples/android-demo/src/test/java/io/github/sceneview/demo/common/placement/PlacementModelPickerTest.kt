@@ -182,6 +182,15 @@ class PlacementModelPickerTest {
     }
 
     @Test
+    fun `every bundled placement row has its picture`() {
+        // #5378: after #5376 renamed the heroes to bare stems, only the cards whose stem was
+        // also a bare key kept a picture; the DJI, Canon, Watch, chess set and Sony showed the
+        // generic AR glyph.
+        val missing = BUNDLED_PLACEMENT_MODELS.filter { placementThumbnailResFor(it) == null }
+        assertEquals(emptyList<String>(), missing.map { it.assetLocation })
+    }
+
+    @Test
     fun `an asset stem with no generated thumbnail falls back to null, whatever the source`() {
         val unmapped = PlacementModel(
             id = "unmapped",
