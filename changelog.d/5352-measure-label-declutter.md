@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Demo: Measure labels no longer pile up ([#5352](https://github.com/sceneview/sceneview/pull/5352)).** Distance, Wall and Room lay out their AR labels together: one per segment, moved aside with a leader line when two would overlap, and only the live length and a room's area in the accent. Switching mode no longer leaves the previous mode's lines, labels and readout on screen.
