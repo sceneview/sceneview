@@ -24,22 +24,6 @@ class SceneUnderTitleBandContractTest {
     private val reserve = Regex("""bottomOverlayReservesScene\s*=\s*true""")
 
     @Test
-    fun `Product animation does not inset its scene under the title band`() {
-        val animation = source("AnimationPhysicsDemo")
-        assertTrue("AnimationPhysicsDemo moved — point this contract at it.", animation.contains("DemoScaffold("))
-        assertFalse(reserve.containsMatchIn(animation))
-    }
-
-    @Test
-    fun `Contact shadows runs under the bands and frames its room in what they leave free`() {
-        val contact = source("ContactShadowPreviewDemo")
-        assertTrue("ContactShadowPreviewDemo moved — point this contract at it.", contact.contains("DemoScaffold("))
-        assertFalse(reserve.containsMatchIn(contact))
-        // Without the inset, the bands reach the lens through contentPadding alone.
-        assertTrue(contact.contains("contentPadding = frame.contentPadding"))
-    }
-
-    @Test
     fun `Double Pendulum runs under the bands and frames its swing in what they leave free`() {
         val pendulum = source("DoublePendulumDemo")
         assertTrue("DoublePendulumDemo moved — point this contract at it.", pendulum.contains("DemoScaffold("))

@@ -39,50 +39,39 @@ object LightingStage {
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * The hero: the Ferrari F40 Rosso Corsa (Black Snow, CC-BY 4.0) — glossy automotive lacquer,
-     * dark glass canopy, brushed alloy rims and rubber tyres, a subject whose highlights, fresnel
-     * reflections and soft contact shadow respond immediately to every IBL, studio key and sun
-     * elevation change. Normalized to +Z front and base y = 0.
+     * The hero: a green velvet armchair on a carved dark-wood frame (Poly Haven "Green Chair 01",
+     * CC0) — a soft, sheen-catching fabric next to a hard varnished wood, two materials that
+     * answer a light change two different ways, the piece a furniture retailer relights for every
+     * room. It replaced the mid-century lounge chair, which already carries Camera paths: the same
+     * chair heading three demos read as "always the same model" (2026-11-29 review). Before it:
+     * the Wishbone chair (a dining chair with no dining room), and the motorcycle helmet. A
+     * black-leather armchair was tried and dropped: its leather read as one black mass under the
+     * darker rigs.
+     *
+     * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
+     * stands on the slab whichever of its sides is the longest.
      */
-    const val HERO_MODEL: String = "models/ferrari_f40.glb"
+    const val HERO_MODEL: String = "models/polyhaven_green_chair_01.glb"
 
     /**
-     * The hero's resting yaw. The normalized GLB faces +Z (toward the camera); a gentle −28° turn
-     * presents its classic three-quarter front nose and flank to the opening shot.
+     * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair
+     * turns round (180°) less 30°, to the three-quarter front view a catalogue shot uses.
      */
-    const val HERO_YAW_DEGREES: Float = -28f
+    const val HERO_YAW_DEGREES: Float = 150f
 
-    /** Hero length (m) along the Ferrari F40's longest axis (1.45 m gallery scale). */
-    const val HERO_UNITS: Float = 1.45f
-
-    /** Scaled height (m) of the F40 (4.53 x 1.17 x 2.11 m -> 0.375 m at [HERO_UNITS]). */
-    private const val HERO_HEIGHT: Float = 0.375f
-
-    /**
-     * Scaled width (m) of the F40, mirrors included (2.11 m of 4.53 m -> 0.675 m at
-     * [HERO_UNITS]). With [HERO_UNITS] it is the footprint the probe balls keep clear of.
-     */
-    const val HERO_WIDTH: Float = 0.675f
-
-    /**
-     * The hero's contact-shadow footprint for the Image rig, world units: the F40's body
-     * (2.11 x 4.53 m with its mirrors, 0.32 scale at [HERO_UNITS]) less the mirrors, and the soft
-     * edge. The Image rig casts no shadow of its own: without this pool the car floated on the
-     * slab (2026-11-29 blind review).
-     */
-    const val HERO_SHADOW_HALF_U: Float = 0.30f
-    const val HERO_SHADOW_HALF_V: Float = 0.70f
-    const val HERO_SHADOW_FADE: Float = 0.10f
-    const val HERO_SHADOW_CORNER: Float = 0.14f
+    /** Hero size, world units on the chair's longest axis (its height). */
+    const val HERO_UNITS: Float = 0.5f
 
     /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
-    const val HERO_BASE_Y: Float = -(HERO_HEIGHT / 2f)
+    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
 
     /**
      * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
-     * [HERO_BASE_Y]; the floor sits 1 mm below that so tires rest without z-fighting.
+     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
+     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
+     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
      */
-    const val FLOOR_TOP: Float = HERO_BASE_Y - 0.001f
+    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f
@@ -148,40 +137,13 @@ object LightingStage {
     const val FLOOR_REFLECTANCE: Float = 0.55f
 
     /** Radius of each photographic probe ball. */
-    const val PROBE_RADIUS: Float = 0.085f
+    const val PROBE_RADIUS: Float = 0.065f
 
-    /**
-     * How far to either side of the hero the probe balls stand.
-     *
-     * The probes were placed for the lounge chair, a 0.8 m subject; at 0.54 m the chrome ball
-     * stood against the F40's nose and the grey one in front of its door (#5378). The car,
-     * [HERO_UNITS] long and turned by [HERO_YAW_DEGREES], reaches 0.64 m to either side of the
-     * stage centre, and 0.80 m across the screen from the QA yaw: at 1 m both balls stand
-     * clear of it on screen from the home yaw to 45° of orbit, with 0.43 m of floor between
-     * each ball and the car.
-     */
-    const val PROBE_OFFSET_X: Float = 1.0f
+    /** How far to either side of the hero the probe balls stand. */
+    const val PROBE_OFFSET_X: Float = 0.34f
 
-    /**
-     * The chrome ball stands this far forward, beside the nose, and the grey one as far back,
-     * beside the tail: the pair is symmetric about the car's centre, as the car's own nose and
-     * tail are, so neither ball hides behind the body from the home or the QA yaw.
-     */
-    const val PROBE_OFFSET_Z: Float = 0.25f
-
-    /**
-     * Distance on the floor between a point and the hero's footprint — the [HERO_UNITS] by
-     * [HERO_WIDTH] rectangle turned by [HERO_YAW_DEGREES] about the stage centre. `0` inside it.
-     */
-    fun distanceToHeroFootprint(x: Float, z: Float): Float {
-        // Into the car's own frame (nose on +Z), undoing the yaw `Rotation(y = …)` applies.
-        val yaw = HERO_YAW_DEGREES.toRadians()
-        val localX = x * cos(yaw) - z * sin(yaw)
-        val localZ = x * sin(yaw) + z * cos(yaw)
-        val dx = (kotlin.math.abs(localX) - HERO_WIDTH / 2f).coerceAtLeast(0f)
-        val dz = (kotlin.math.abs(localZ) - HERO_UNITS / 2f).coerceAtLeast(0f)
-        return kotlin.math.sqrt(dx * dx + dz * dz)
-    }
+    /** Probes are pulled forward of the hero so the camera never hides one behind it. */
+    const val PROBE_OFFSET_Z: Float = 0.14f
 
     /** The chrome ball — mirrors the environment. Stage left. */
     val chromeProbePosition: Position
@@ -189,7 +151,7 @@ object LightingStage {
 
     /** The matte grey ball — reads the key light's direction and softness. Stage right. */
     val matteProbePosition: Position
-        get() = Position(PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, -PROBE_OFFSET_Z)
+        get() = Position(PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, PROBE_OFFSET_Z)
 
     /** Marker sphere drawn at each analytic light so the user can see where a light *is*. */
     const val MARKER_RADIUS: Float = 0.045f
@@ -199,10 +161,10 @@ object LightingStage {
     /**
      * World extents of the *subject* — hero plus both probes — for
      * [io.github.sceneview.demo.rememberFitOrbitRadius]. Deliberately not the floor: framing on
-     * a 4 m ground would push the camera so far back the hero became a speck.
+     * a 4 m ground would push the camera so far back the helmet became a speck.
      */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
-    const val SUBJECT_EXTENT_Y: Float = HERO_HEIGHT
+    const val SUBJECT_EXTENT_Y: Float = HERO_UNITS
     const val SUBJECT_EXTENT_Z: Float = HERO_UNITS
 
     /**
@@ -221,7 +183,7 @@ object LightingStage {
      * `rememberHeroOrbitCameraManipulator` takes a **horizontal** radius and a height, so the
      * elevation it actually flies at is `atan(height / radius)` — a fixed height therefore means
      * a different angle on every viewport. The stage frames on its widest axis (hero plus both
-     * probes, 2.2 m across since #5378), which on a portrait phone puts the camera several metres out; the 0.42 m
+     * probes, 1 m across), which on a portrait phone puts the camera around 3.5 m out; the 0.42 m
      * height this used to hardcode was 7° there, not the 20° declared above, and on-device QA on
      * 2026-09-08 caught the result: a 4 m floor seen edge-on, filling the lower half of the frame
      * as a black wall with the helmet cut in two by its far edge.
@@ -504,10 +466,10 @@ object LightingStage {
     // ── Stage fade ───────────────────────────────────────────────────────────────────────────
 
     /**
-     * How far behind the orbit target the fade begins. The car's tail and both probes sit within
-     * 1.1 m of the target, so they are never fogged; the floor under and just behind them is.
+     * How far behind the orbit target the fade begins. The helmet and both probes sit within
+     * 0.4 m of the target, so they are never fogged; the floor under and just behind them is.
      */
-    const val STAGE_FADE_START_BEHIND_TARGET: Float = 1.2f
+    const val STAGE_FADE_START_BEHIND_TARGET: Float = 0.6f
 
     /** Opacity the fade has reached by the time a ray could first meet the floor's edge. */
     const val STAGE_FADE_OPACITY_AT_EDGE: Float = 0.995f
@@ -623,10 +585,7 @@ object LightingStage {
     const val SUN_INTENSITY: Float = 160_000f
 
     /** IBL intensity range for the Image rig, in lux. The library's balanced default is 10 klx. */
-    // 30 000, the intensity Filament draws the skybox at: the hero is lit by exactly the sky the
-    // viewer sees behind it. At 10 000 the subject read as a dark mass against a bright sky
-    // (2026-11-29 blind review, both judges).
-    const val IBL_INTENSITY_DEFAULT: Float = 30_000f
+    const val IBL_INTENSITY_DEFAULT: Float = 10_000f
     const val IBL_INTENSITY_MIN: Float = 500f
     const val IBL_INTENSITY_MAX: Float = 60_000f
 

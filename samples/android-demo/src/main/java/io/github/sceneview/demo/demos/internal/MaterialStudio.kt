@@ -304,30 +304,8 @@ internal object MaterialStudio {
     /** Radius of a gallery ball, metres. */
     const val BALL_RADIUS: Float = 0.2f
 
-    /** Centre-to-centre distance between two gallery columns, metres. */
+    /** Centre-to-centre distance between two gallery balls, metres. */
     const val BALL_SPACING: Float = 0.6f
-
-    /**
-     * Longest side of a gallery *object* (bust, camera, sneaker, car), metres: the
-     * `scaleToUnits` every wall cell is fitted to. A little more than a ball's diameter, so a
-     * bust reads at the size a ball did.
-     */
-    const val OBJECT_UNITS: Float = BALL_RADIUS * 2.2f
-
-    /**
-     * Height a two-line caption takes under its cell at the gallery framing, metres (about
-     * 110 px at the 1080 px-wide fit, gap included). "Car paint — clearcoat" and "Crystal —
-     * transmission" wrap on a phone.
-     */
-    const val CAPTION_BAND: Float = 0.24f
-
-    /**
-     * Centre-to-centre distance between two gallery rows, metres. Taller than [BALL_SPACING]:
-     * a bust is as tall as [OBJECT_UNITS], and its caption hangs under it, so a row needs the
-     * object, the caption band and some air before the next row's top. At the old 0.6 m the
-     * captions of one row sat on the heads of the next one.
-     */
-    const val ROW_SPACING: Float = 0.8f
 
     /** Latitude / longitude subdivisions of every ball — high enough that a mirror has no facets. */
     const val BALL_STACKS: Int = 48
@@ -354,13 +332,13 @@ internal object MaterialStudio {
         if (count <= 0 || columns <= 0) return emptyList()
         val rows = (count + columns - 1) / columns
         val xOffset = (columns - 1) * BALL_SPACING / 2f
-        val yOffset = (rows - 1) * ROW_SPACING / 2f
+        val yOffset = (rows - 1) * BALL_SPACING / 2f
         return (0 until count).map { index ->
             val row = index / columns
             val column = index % columns
             Position(
                 x = column * BALL_SPACING - xOffset,
-                y = yOffset - row * ROW_SPACING,
+                y = yOffset - row * BALL_SPACING,
                 z = 0f,
             )
         }
@@ -377,7 +355,7 @@ internal object MaterialStudio {
     fun wallExtentY(count: Int = library.size, columns: Int = COLUMNS): Float {
         if (count <= 0 || columns <= 0) return 0f
         val rows = (count + columns - 1) / columns
-        return (rows - 1) * ROW_SPACING + OBJECT_UNITS
+        return (rows - 1) * BALL_SPACING + 2f * BALL_RADIUS
     }
 
     // ── Camera ────────────────────────────────────────────────────────────────────────────

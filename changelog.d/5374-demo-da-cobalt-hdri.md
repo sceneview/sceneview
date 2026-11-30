@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Demo: a brighter, grounded Lighting hero and a Model Viewer without a CAD grid ([#5374](https://github.com/sceneview/sceneview/pull/5374)).** The Lighting demo's Image rig opens at the skybox's own 30 000 lux instead of 10 000, so the Ferrari F40 is lit by the sky drawn behind it, and a rounded contact shadow sized to the car grounds it on the slab (an IBL casts no shadow of its own). The Model Viewer drops the ground grid: the floor, its light pool and the contact shadow already place the model.

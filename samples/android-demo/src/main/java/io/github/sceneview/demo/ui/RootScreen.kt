@@ -339,52 +339,25 @@ fun RootScreen(
             // hiding it via Modifier.alpha or visibility would still steal ~90 px
             // from the live AR camera viewport (#2238).
             if (!arSessionActive) {
-                androidx.compose.foundation.layout.Column {
-                    androidx.compose.material3.HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                    ) {
-                        val navColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        RootTab.entries.forEach { tab ->
-                            val isSelected = selectedTab == tab
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { selectedTab = tab },
-                                colors = navColors,
-                                // The badge rides the Showcase tab so a list left
-                                // pending stays visible from every tab, not only
-                                // from the one that hosts its entry point.
-                                icon = {
-                                    if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
-                                        BadgedBox(badge = { Badge() }) {
-                                            Icon(tab.icon, contentDescription = null)
-                                        }
-                                    } else {
+                NavigationBar {
+                    RootTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            // The badge rides the Showcase tab so a list left
+                            // pending stays visible from every tab, not only
+                            // from the one that hosts its entry point.
+                            icon = {
+                                if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
+                                    BadgedBox(badge = { Badge() }) {
                                         Icon(tab.icon, contentDescription = null)
                                     }
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        fontWeight = if (isSelected) {
-                                            androidx.compose.ui.text.font.FontWeight.SemiBold
-                                        } else {
-                                            androidx.compose.ui.text.font.FontWeight.Medium
-                                        },
-                                    )
-                                },
-                            )
-                        }
+                                } else {
+                                    Icon(tab.icon, contentDescription = null)
+                                }
+                            },
+                            label = { Text(stringResource(tab.labelRes)) },
+                        )
                     }
                 }
             }

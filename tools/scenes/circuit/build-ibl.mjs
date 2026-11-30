@@ -68,9 +68,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = trace([Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]);
     r += c[0]; g += c[1]; b += c[2];
   }
-  const i = (y * W + x) * 3;
-  const IBL_GAIN = 1.45;
-  data[i] = (r / 4) * IBL_GAIN; data[i + 1] = (g / 4) * IBL_GAIN; data[i + 2] = (b / 4) * IBL_GAIN;
+  const i = (y * W + x) * 3; data[i] = r / 4; data[i + 1] = g / 4; data[i + 2] = b / 4;
 }
 
 // Radiance RGBE, new-style scanlines written as literal runs (no compression needed).

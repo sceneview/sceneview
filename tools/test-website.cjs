@@ -21,13 +21,10 @@ test('the five primary pages share one navigation and accurate platform labels',
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    // The home's universe switcher and the shared "Made with SceneView" footer list
-    // name the apps built on SceneView, Shopify 3D included.
+    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
     const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
-    const footerApps = /<!-- footer-apps -->[\s\S]*?<!-- \/footer-apps -->/;
-    assert.doesNotMatch(staticHtml(html.replace(universes, '').replace(footerApps, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
     assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
-    assert.match(html, /<!-- footer-apps -->[\s\S]*href="\/shopify\/"[\s\S]*Shopify 3D[\s\S]*<!-- \/footer-apps -->/, file);
   }
   const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
   assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
@@ -278,40 +275,3 @@ for (const registered of [true, false]) {
     assert.deepEqual(f.calls, ['destroy', 'lose', 'restore']);
   });
 }
-
-test('home 3D house uses per-room lazy waves, KTX2 textures, batched Porsche, and 64px mobile IBLs', () => {
-  const worldJs = read('assets/world.js');
-  assert.match(worldJs, /ensureWavesForScroll/, 'rooms must load on scroll approach');
-  assert.doesNotMatch(worldJs, /setTimeout\s*\(\s*streamRest/, 'must not eagerly stream all rooms after 350ms');
-  assert.match(worldJs, /saveData/, 'must respect Save-Data opt-in');
-  assert.match(worldJs, /updatePixelBudget/, 'must cap pixel budget on desktop and mobile');
-
-  for (const name of ['loft', 'rooftop', 'seafront', 'garden', 'studio']) {
-    const buf = readFileSync(resolve(root, `environments/places/${name}_ibl_64.ktx`));
-    assert.equal(buf.readUInt32LE(36), 64, `${name}_ibl_64.ktx width`);
-    assert.equal(buf.readUInt32LE(40), 64, `${name}_ibl_64.ktx height`);
-    assert.equal(buf.readUInt32LE(52), 6, `${name}_ibl_64.ktx cubemap faces`);
-  }
-
-  const car = readFileSync(resolve(root, 'assets/home/scene/porsche_v3_meshopt.glb'));
-  const carJson = JSON.parse(car.subarray(20, 20 + car.readUInt32LE(12)).toString('utf8'));
-  let carPrims = 0;
-  for (const n of carJson.nodes || []) {
-    if (n.mesh !== undefined) carPrims += (carJson.meshes[n.mesh].primitives || []).length;
-  }
-  assert.ok(carPrims <= 15, `expected batched Porsche <= 15 primitives, got ${carPrims}`);
-
-  // All textured home scene GLBs must use GPU-compressed KTX2 (KHR_texture_basisu)
-  for (const file of [
-    'armchair_v3_meshopt.glb', 'sofa_v3_meshopt.glb', 'lamp_v3_meshopt.glb',
-    'house_interior_v3.glb', 'house_exterior_v3.glb', 'jordan_v3_meshopt.glb',
-    'mtb_v3_meshopt.glb', 'porsche_v3_meshopt.glb',
-  ]) {
-    const buf = readFileSync(resolve(root, 'assets/home/scene', file));
-    const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
-    assert.ok((json.images || []).length > 0, `${file} has images`);
-    for (const img of json.images) {
-      assert.equal(img.mimeType, 'image/ktx2', `${file} texture must be KTX2`);
-    }
-  }
-});

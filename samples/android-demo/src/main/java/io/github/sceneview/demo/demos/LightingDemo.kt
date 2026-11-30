@@ -80,9 +80,7 @@ import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
-import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.rememberCameraNode
@@ -814,26 +812,6 @@ fun LightingDemo(onBack: () -> Unit) {
 
                 // ── The stage ────────────────────────────────────────────────────────────────
                 LightingStageFloor()
-                // An IBL casts no shadow: under the Image rig the car needs a contact pool to
-                // stand on the slab. The analytic rigs throw a real shadow and need none.
-                if (rig == LightingRig.Image) {
-                    ContactShadow(
-                        size = Size(
-                            x = 2f * (LightingStage.HERO_SHADOW_HALF_U + LightingStage.HERO_SHADOW_FADE),
-                            y = 0f,
-                            z = 2f * (LightingStage.HERO_SHADOW_HALF_V + LightingStage.HERO_SHADOW_FADE),
-                        ),
-                        intensity = 0.6f,
-                        footprint = ContactShadowFootprint(
-                            halfU = LightingStage.HERO_SHADOW_HALF_U,
-                            halfV = LightingStage.HERO_SHADOW_HALF_V,
-                            fade = LightingStage.HERO_SHADOW_FADE,
-                            cornerRadius = LightingStage.HERO_SHADOW_CORNER,
-                        ),
-                        position = Position(y = LightingStage.HERO_BASE_Y + 0.002f),
-                        rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
-                    )
-                }
                 heroInstance?.let { instance ->
                     ModelNode(
                         modelInstance = instance,

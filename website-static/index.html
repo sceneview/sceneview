@@ -101,12 +101,11 @@
 <script src="/assets/world.js" defer></script></head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
-<div class="world" data-side="left" data-room="salon">
+<div class="world" data-side="left">
 <div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><source media="(max-width: 760px)" srcset="/assets/home/scene/poster-living-portrait.webp"><img src="/assets/home/scene/poster-living.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
-<canvas id="world-canvas" tabindex="-1" role="img" aria-label="Live 3D house rendered by SceneView with Filament.js. One continuous camera moves through six connected rooms: a loft living room with a Rivet sofa, armchair and arc lamp; a travertine kitchen island with a KitchenAid stand mixer and SMEG toaster; an oak entryway with Air Jordan 1 sneakers and a 55x40x20 cm cabin suitcase; a glazed concrete garage with a clear-coat 1975 Porsche 911 Turbo; a sunlit cobblestone courtyard with a Mongoose Tyax mountain bike; and an isometric cutaway of the entire house."></canvas>
-<div class="veil" aria-hidden="true"></div>
-<div class="hud-pill" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Daylight loft</span></div></div>
-<noscript><style>.world-poster{display:block!important}.hud-pill,.relight,.gesture-row,.paint-row{display:none!important}.universes{display:none!important}.home .masthead nav{display:flex;position:static;flex-wrap:wrap;gap:6px 12px}</style><p class="noscript-note">The live 3D house needs JavaScript and WebGL2. A still of the living room is shown instead; every word of this page is here as text.</p></noscript>
+<canvas id="world-canvas" tabindex="-1" role="img" aria-label="Live 3D scene rendered by SceneView with Filament.js. As the page scrolls, the camera flies through five sets: a living room with a Rivet sofa, armchair and arc lamp; a Peugeot 2008 on a rooftop car park; Air Jordan 1 sneakers and a Canon AT-1 camera in a product studio; a KitchenAid mixer and a SMEG toaster on a desk; a Vespa ET3 on a seafront at dusk."></canvas>
+<div class="veil" aria-hidden="true"></div></div>
+<noscript><style>.world-poster{display:block!important}.hud,.relight{display:none!important}.universes{display:none!important}</style><p class="noscript-note">The live 3D scene needs JavaScript and WebGL2. A still of the first set is shown instead; every word of this page is here as text.</p></noscript>
 <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
@@ -116,9 +115,7 @@
 <a href="/docs.html">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<div class="nav-tools">
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button>
-<button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-label="Toggle navigation menu">Menu</button></div></div></header>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 
 <section class="chapter hero" id="scene" data-cam="hero" data-side="left" data-universe="sceneview" aria-label="SceneView and the apps built on it">
@@ -132,126 +129,125 @@
 <div class="hero-panel" role="tabpanel" id="panel-sceneview" aria-labelledby="tab-sceneview">
 <p class="eyebrow">SceneView 4.76 <span>Open-source 3D &amp; AR SDK</span></p>
 <h1 class="hero-title">Make room <em>for another dimension.</em></h1>
-<p class="lead">Declarative 3D and AR for Jetpack Compose, powered by Filament and ARCore. One continuous real-scale scene across Android, web and desktop.</p>
+<p class="lead">SceneView is the declarative 3D and AR SDK for Jetpack Compose. Filament renders it, ARCore puts it in the room, and the same scene runs on the web and the desktop.</p>
 <div class="actions hero-actions">
 <a class="button primary" href="/docs/quickstart/" data-track="hero-quickstart">Read the quickstart</a>
 <a class="button" href="/playground.html" data-track="hero-playground">Open the playground</a></div>
 <p class="hero-meta"><span>Android <b>Stable</b></span><span>Web + Desktop <b>Alpha</b></span><span>Apache 2.0</span></p></div>
-<!-- the three apps below are built on SceneView: the house stays, only the palette and Filament ColorGrading shift -->
+<!-- the three apps below are built on SceneView: the scene stays, only the colours change -->
 <div class="hero-panel" role="tabpanel" id="panel-armv" aria-labelledby="tab-armv" hidden>
 <p class="eyebrow">Built with SceneView <span>Android</span></p>
 <h2 class="hero-title">Open any 3D file. <em>Put it in your room.</em></h2>
-<p class="lead">3D AR Model Viewer opens GLB, STL and OBJ files, places them on your floor at real size with ARCore, and generates 3D models from a photo or prompt.</p>
+<p class="lead">3D AR Model Viewer opens GLB, STL and OBJ files, places them on your floor at real size with ARCore, and creates 3D models from a photo, a drawing or a sentence.</p>
 <div class="actions hero-actions">
 <a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-armv-play">Get it on Google Play</a></div>
 <p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
 <div class="hero-panel" role="tabpanel" id="panel-wif" aria-labelledby="tab-wif" hidden>
 <p class="eyebrow">Built with SceneView <span>Android</span></p>
 <h2 class="hero-title">Will that sofa fit? <em>Check before moving day.</em></h2>
-<p class="lead">Will It Fit previews furniture at your exact dimensions in a live 3D room with floor rulers, then anchors it at 1:1 scale on your own floor in AR.</p>
+<p class="lead">Will It Fit shows furniture at the size you enter in a live 3D room, with dimension lines on the floor, then sets it on your own floor at real size in AR.</p>
 <div class="actions hero-actions">
 <a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-wif-play">Get it on Google Play</a></div>
 <p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
 <div class="hero-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop" hidden>
 <p class="eyebrow">Built with SceneView <span>Shopify app</span></p>
 <h2 class="hero-title">Product photos <em>to 3D and AR.</em></h2>
-<p class="lead">Turn one product photo into a true-scale textured 3D model, verify its dimensions, and publish native 3D and AR media for iOS Quick Look and Android WebXR.</p>
+<p class="lead">Turn one product photo into a textured 3D model, set its real dimensions, approve it and publish it as native product media, with AR on iOS and Android.</p>
 <div class="actions hero-actions">
 <a class="button primary" href="/shopify/" data-track="hero-shopify">See the Shopify app</a></div>
 <p class="hero-meta"><span>Shopify</span><span>iOS Quick Look</span><span>Android WebXR</span></p></div>
-<!-- /universes --></div>
+<!-- /universes -->
+<p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Set 01 · Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p></div>
 </section>
 
-<section class="chapter stop salon-chapter" data-cam="salon" data-side="left">
+<section class="chapter stop compose-chapter" data-cam="compose" data-side="left">
 <div class="chapter-copy">
-<p class="eyebrow"><b>01</b> Loft salon <span>Furniture &amp; AR · IKEA, Philips Hue</span></p>
-<h2>See it in your room <em>before it ships.</em></h2>
-<p>In Jetpack Compose, a sofa, leather armchair or warm arc lamp is a <code>ModelNode</code> inside <code>SceneView { }</code>. Every glTF arrives in real metres with locked floor contact shadows and dynamic Filament lighting.</p>
-<div class="gesture-row" role="group" aria-label="Living room 3D gestures">
-<button type="button" class="pill-btn" data-gesture="armchair-snap" aria-pressed="false" disabled>Snap AR placement</button>
-<button type="button" class="pill-btn" data-gesture="lamp-toggle" aria-pressed="true" disabled>Lamp: On</button></div>
-<a class="text-link" href="#code">See the Compose code</a></div>
+<p class="eyebrow"><b>01</b> Compose <span>Online furniture</span></p>
+<h2>An armchair is <em>just</em> a&nbsp;composable.</h2>
+<p>Furniture stores use SceneView to put a chair in your living room before you buy it. In code, the chair is a <code>ModelNode</code> inside <code>SceneView { }</code>: loading, lifecycle and disposal follow your UI. The glTF is in metres, so the chair arrives at its real size.</p>
+<a class="text-link" href="#code">See the code</a></div>
 </section>
 
-<section class="chapter stop kitchen-chapter" data-cam="kitchen" data-side="right">
+<section class="chapter stop light-chapter" data-cam="light" data-side="left">
+<div class="chapter-grid">
 <div class="chapter-copy">
-<p class="eyebrow"><b>02</b> Kitchen island <span>Appliances &amp; Will It Fit</span></p>
-<h2>Know it fits <em>before you buy.</em></h2>
-<p>ARSceneView brings ARCore planes, anchors and real-world measurements into the same declarative tree. Check a KitchenAid stand mixer and SMEG toaster on a honed travertine island at true 1:1 scale.</p>
-<div class="gesture-row" role="group" aria-label="Kitchen dimension controls">
-<span class="fit-badge" aria-live="polite">36 × 22 cm · Fits</span>
-<button type="button" class="pill-btn" data-gesture="dims-toggle" aria-pressed="true" disabled>3D dimensions: On</button></div>
-<a class="text-link" href="/docs/quickstart/">Start with ARSceneView</a></div>
+<p class="eyebrow"><b>02</b> Filament <span>Automotive</span></p>
+<h2>Paint that knows <em>where it is parked.</em></h2>
+<p>Public builds of myAudi, My Porsche and My CUPRA include SceneView. Every SceneView scene is drawn by Filament, Google’s physically based renderer: clear coat, glass and chrome lit by a real place, the same on a phone and in this tab. Move the car.</p>
+<div class="relight" data-relight>
+<div class="relight-pills" role="group" aria-label="Move the car to another place">
+<button type="button" data-environment="rooftop" data-ibl="/environments/places/rooftop_ibl.ktx" aria-pressed="true" disabled>Rooftop</button>
+<button type="button" data-environment="seafront" data-ibl="/environments/places/seafront_ibl.ktx" aria-pressed="false" disabled>Seafront</button>
+<button type="button" data-environment="garden" data-ibl="/environments/places/garden_ibl.ktx" aria-pressed="false" disabled>Garden</button>
+<button type="button" data-environment="studio" data-ibl="/environments/places/studio_ibl.ktx" aria-pressed="false" disabled>Studio</button></div>
+<span class="relight-status" role="status"></span></div>
+<dl class="spec-list">
+<div><dt>Format</dt><dd>glTF 2.0 · GLB</dd></div>
+<div><dt>Shading</dt><dd>PBR, metallic–roughness</dd></div>
+<div><dt>Light</dt><dd>Real HDRI → KTX IBL</dd></div>
+<div><dt>Model</dt><dd>135 k triangles · 1.5 MB meshopt</dd></div></dl>
+<p class="credit">Set 02 · Automotive · <a href="/credits.html">Peugeot 2008, David_Holiday, CC BY 4.0 · Rooftop Night, Greg Zaal, CC0</a></p></div></div>
 </section>
 
-<section class="chapter stop entry-chapter" data-cam="entry" data-side="left">
+<section class="chapter stop beat" data-cam="paint" data-side="right">
+<p class="beat-line">Walk <em>round it.</em></p>
+<p class="beat-note">Drag on a phone, scroll here: the same orbit camera, the same paint.</p>
+</section>
+
+<section class="chapter stop web-chapter" data-cam="web" data-side="right">
 <div class="chapter-copy">
-<p class="eyebrow"><b>03</b> Entryway <span>Retail · Commerce &amp; Travel</span></p>
-<h2>One photo. <em>True-scale 3D.</em></h2>
-<p>Swap physically based materials live on an Air Jordan 1 sneaker resting on an oak bench, or check a 55 × 40 × 20 cm cabin suitcase inside an airline sizer cage before heading to the gate.</p>
-<div class="gesture-row" role="group" aria-label="Retail material and sizer controls">
-<button type="button" class="pill-btn" data-gesture="jordan-pbr" aria-pressed="false" disabled>Material: Full-Grain Leather</button>
-<button type="button" class="pill-btn" data-gesture="sizer-toggle" aria-pressed="true" disabled>Cabin sizer: On</button></div>
+<p class="eyebrow"><b>03</b> Web <span>Retail</span></p>
+<h2>A product page that <em>turns.</em></h2>
+<p>This page is SceneView for the web: Filament compiled to WebAssembly, drawing glTF through WebGL2. The sneakers and the camera are files the Android demo ships too. Each set downloads as you scroll towards it, inside a budget picked for your device.</p>
+<dl class="spec-list">
+<div><dt>Runtime</dt><dd>Filament.js · WebGL2</dd></div>
+<div><dt>Loading</dt><dd>Progressive, per device tier</dd></div></dl>
 <div class="actions">
 <a class="button" href="/playground.html">Open the playground</a>
 <a class="text-link" href="/docs/quickstart-web/">Web quickstart</a></div></div>
 </section>
 
-<section class="chapter stop light-chapter" data-cam="garage" data-side="left">
-<div class="chapter-copy">
-<p class="eyebrow"><b>04</b> Glazed garage <span>Automotive · VW, Audi, Porsche, CUPRA</span></p>
-<h2>Showroom paint, <em>real-world light.</em></h2>
-<p>Public builds of Volkswagen, myAudi, My Porsche and My CUPRA include SceneView. Filament renders clear-coat paint, Fuchs alloy rims and glass on polished concrete, lit by real outdoor HDRIs.</p>
-<div class="paint-row" role="group" aria-label="Switch clear-coat paint finish">
-<button type="button" class="swatch" data-paint="silver" aria-pressed="true" aria-label="GT Silver" disabled><span style="background:#bcc0c7"></span>Silver</button>
-<button type="button" class="swatch" data-paint="cobalt" aria-pressed="false" aria-label="Cobalt Blue" disabled><span style="background:#163d9c"></span>Blue</button>
-<button type="button" class="swatch" data-paint="obsidian" aria-pressed="false" aria-label="Obsidian Black" disabled><span style="background:#1d2026"></span>Obsidian</button>
-<button type="button" class="swatch" data-paint="vermilion" aria-pressed="false" aria-label="Guards Red" disabled><span style="background:#b9241b"></span>Red</button></div>
-<div class="relight" data-relight>
-<div class="relight-pills" role="group" aria-label="Relight the car with a real HDRI">
-<button type="button" data-environment="rooftop" data-ibl="/environments/places/rooftop_ibl.ktx" aria-pressed="true" disabled>Rooftop</button>
-<button type="button" data-environment="seafront" data-ibl="/environments/places/seafront_ibl.ktx" aria-pressed="false" disabled>Seafront</button>
-<button type="button" data-environment="garden" data-ibl="/environments/places/garden_ibl.ktx" aria-pressed="false" disabled>Garden</button>
-<button type="button" data-environment="studio" data-ibl="/environments/places/studio_ibl.ktx" aria-pressed="false" disabled>Studio</button></div>
-<span class="relight-status" role="status"></span></div></div>
+<section class="chapter stop beat" data-cam="macro" data-side="right">
+<p class="beat-line">Close enough <em>to read the lens.</em></p>
+<p class="credit">Set 03 · Retail · <a href="/credits.html">Air Jordan 1, makoto, CC BY 4.0 · Canon AT-1, AleixoAlonso, CC BY 4.0 · Studio Small 08, Sergej Majboroda, CC0</a></p>
 </section>
 
-<section class="chapter stop courtyard-chapter" data-cam="courtyard" data-side="right">
+<section class="chapter stop kitchen-chapter" data-cam="kitchen" data-side="left">
 <div class="chapter-copy">
-<p class="eyebrow"><b>05</b> Paved courtyard <span>Mobility &amp; Outdoor AR</span></p>
-<h2>Built for daylight, <em>not just labs.</em></h2>
-<p>Step outside through the garage portal onto sunlit cobblestones. SceneView grounds bikes, scooters and outdoor gear with crisp solar shadows and real sky reflections—continuing Sceneform’s lineage on modern Filament and ARCore.</p>
-<div class="gesture-row" role="group" aria-label="Courtyard bike controls">
-<button type="button" class="pill-btn" data-gesture="mtb-demo" aria-pressed="false" disabled>Turn &amp; inspect</button></div>
-<a class="text-link" href="/docs/migration/">Migrate from Sceneform</a></div>
-</section>
-
-<section class="chapter stop cutaway-chapter" data-cam="cutaway" data-side="bottom">
-<div class="chapter-copy cutaway-bar">
-<div class="cutaway-head">
-<p class="eyebrow"><b>06</b> Full house cutaway <span>AI, MCP &amp; Multi-platform</span></p>
-<h2>One 3D engine. <em>Every screen. AI-ready.</em></h2></div>
-<div class="cutaway-body">
-<p>The roof lifts to reveal the entire continuous house running in a single Filament engine—under 4.5 MB before first paint. Relight from daylight to night or preview the <code>move_node()</code> transform exposed by our MCP server.</p>
-<div class="gesture-row" role="group" aria-label="Cutaway lighting and MCP preview controls">
-<button type="button" class="pill-btn" data-gesture="cutaway-night" aria-pressed="false" disabled>Lighting: Daylight</button>
-<button type="button" class="pill-btn" data-gesture="mcp-move" aria-pressed="false" disabled>Preview MCP move_node()</button></div>
-<p class="mcp-echo" data-mcp-status aria-live="polite">Preview · <code>npx -y sceneview-mcp</code></p></div></div>
+<p class="eyebrow"><b>04</b> ARCore <span>Kitchen</span></p>
+<h2>Will it fit <em>on the&nbsp;table?</em></h2>
+<p>ARSceneView brings ARCore into the same declarative tree: planes, anchors, depth and light estimation, written as composables. That is how a shopper checks a stand mixer against a real table, at its real size, before ordering it.</p>
+<a class="text-link" href="/docs/quickstart/">Start with ARSceneView</a>
+<p class="credit">Set 04 · Kitchen · <a href="/credits.html">KitchenAid mixer, MelissaVerdonck · SMEG toaster, The Fresh Lab · Rivet desk, Amazon Berkeley Objects · CC BY 4.0</a></p></div>
 </section>
 
 <section class="chapter reality-chapter" data-cam="reality" data-cam-at="early" data-side="none">
 <div class="reality-head">
 <h2>Then point a <em>real camera</em> at&nbsp;it.</h2>
-<p>A browser tab cannot open your phone’s ARCore session here, so these are real captures: spaces scanned with the SceneView demo app on a Pixel 9, then rendered again by SceneView on the web.</p></div>
+<p>A browser tab cannot open your camera here, so these are real captures: rooms scanned with the SceneView demo app on a Pixel 9, then drawn again by SceneView in a browser.</p></div>
 <div class="reality-media">
 <figure class="media media-tall">
-<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" data-poster="/assets/demos/scan-terrace-dark.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-dark.mp4" type="video/mp4"></video>
-<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" data-poster="/assets/demos/scan-terrace-light.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-light.mp4" type="video/mp4"></video>
+<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-terrace-dark.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-dark.mp4" type="video/mp4"></video>
+<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-terrace-light.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-light.mp4" type="video/mp4"></video>
 <figcaption><b>Scan</b> A terrace captured with the demo app on a Pixel 9.</figcaption></figure>
 <figure class="media media-wide">
-<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" data-poster="/assets/demos/scan-kitchen-dark.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-dark.mp4" type="video/mp4"></video>
-<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" data-poster="/assets/demos/scan-kitchen-light.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-light.mp4" type="video/mp4"></video>
+<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-kitchen-dark.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-dark.mp4" type="video/mp4"></video>
+<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-kitchen-light.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-light.mp4" type="video/mp4"></video>
 <figcaption><b>Scan</b> A kitchen, cut open like a dollhouse and re-rendered by SceneView on the web.</figcaption></figure></div>
+</section>
+
+<section class="chapter stop beat" data-cam="everywhere" data-side="right">
+<p class="beat-line">Same scene, <em>any street.</em></p>
+<p class="beat-note">Cars, bikes and scooters a buyer can walk round, lit by the place they will live in.</p>
+</section>
+
+<section class="chapter stop lineage-chapter" data-cam="lineage" data-side="left">
+<div class="chapter-copy">
+<p class="eyebrow"><b>05</b> Lineage</p>
+<h2>Sceneform stopped. <em>The scene didn’t.</em></h2>
+<p>Google archived Sceneform in 2020. SceneView carried its ideas forward and rebuilt them for Compose, on current versions of Filament and ARCore. Still shipping a Sceneform app? The migration guide maps each concept to its SceneView equivalent.</p>
+<a class="text-link" href="/docs/migration/">Move from Sceneform</a>
+<p class="credit">Set 05 · Mobility · <a href="/credits.html">Vespa ET3, Nadia Ribitis, CC BY 4.0 · The Sky Is On Fire, Greg Zaal, CC0</a></p></div>
 </section>
 
 <div class="classic">
@@ -260,7 +256,7 @@
 <div class="band-copy">
 <p class="eyebrow">Code</p>
 <h2 id="code-title">Copy it. <em>Run it.</em></h2>
-<p>The armchair from the loft living room, in Kotlin for Jetpack Compose and in JavaScript for the web SDK. Loading, lifecycle and disposal follow your UI; the glTF is in metres, so the chair arrives at its real size.</p>
+<p>The armchair from the living room, in Kotlin for Jetpack Compose and in JavaScript for the web SDK. Loading, lifecycle and disposal follow your UI; the glTF is in metres, so the chair arrives at its real size.</p>
 <a class="text-link" href="/docs/quickstart/" data-track="code-quickstart">Read the quickstart</a></div>
 <div class="code-tabs" data-code-tabs>
 <div class="code-tablist" role="tablist" aria-label="Code sample language">
@@ -278,8 +274,8 @@
     )?.<span class="tok-function">let</span> { armchair -&gt;
         <span class="tok-type">ModelNode</span>(
             modelInstance = armchair,
-            position = <span class="tok-type">Position</span>(x = <span class="tok-number">-2.05f</span>, z = <span class="tok-number">0.85f</span>),
-            rotation = <span class="tok-type">Rotation</span>(y = <span class="tok-number">36f</span>)
+            position = <span class="tok-type">Position</span>(x = <span class="tok-number">-1.95f</span>, z = <span class="tok-number">1.0f</span>),
+            rotation = <span class="tok-type">Rotation</span>(y = <span class="tok-number">38f</span>)
         )
     }
 }</code></pre></div>
@@ -301,10 +297,10 @@
 <p class="eyebrow">Platforms</p>
 <h2 id="platforms-title">One scene. <em>Three</em>&nbsp;surfaces.</h2>
 <ol class="platform-rows">
-<li><a href="/docs/quickstart/"><span class="row-name"><img class="platform-ico" src="/assets/brand/ecosystem/android.svg" alt="" width="18" height="18">Android</span><span class="row-stack">Jetpack Compose · Filament · ARCore</span><span class="row-status is-stable">Stable</span></a></li>
+<li><a href="/docs/quickstart/"><span class="row-name">Android</span><span class="row-stack">Jetpack Compose · Filament · ARCore</span><span class="row-status is-stable">Stable</span></a></li>
 <li><a href="/docs/quickstart-web/"><span class="row-name">Web</span><span class="row-stack">Kotlin/JS · Filament.js · WebGL2</span><span class="row-status">Alpha</span></a></li>
 <li><a href="/docs/desktop-filament/"><span class="row-name">Desktop</span><span class="row-stack">Compose Multiplatform viewer</span><span class="row-status">Alpha</span></a></li>
-<li><a href="/docs/platforms/"><span class="row-name"><img class="platform-ico" src="/assets/brand/ecosystem/apple.svg" alt="" width="16" height="16">iOS</span><span class="row-stack">SwiftUI · RealityKit · also Flutter and React Native</span><span class="row-status is-ended">End of life, 4.68</span></a></li></ol>
+<li><a href="/docs/platforms/"><span class="row-name">iOS</span><span class="row-stack">SwiftUI · RealityKit · also Flutter and React Native</span><span class="row-status is-ended">End of life, 4.68</span></a></li></ol>
 <p class="note">Published 4.68.0 packages for Apple, Flutter and React Native stay installable; there are no new releases. <a href="/docs/platforms/">Read the platform status.</a></p></div>
 <div class="band-copy ai-copy">
 <p class="eyebrow">Assistants</p>
@@ -327,16 +323,8 @@
 
 <section class="band proof-band" aria-labelledby="proof-title">
 <p class="eyebrow" id="proof-title">In production</p>
-<ul class="proof-logos">
-<li><a href="/production.html#adoption" aria-label="Volkswagen"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen" loading="lazy"><span>Volkswagen</span></a></li>
-<li><a href="/production.html#adoption" aria-label="myAudi"><img src="/assets/brand/used-in/audi-logo.svg" alt="myAudi" loading="lazy"><span>myAudi</span></a></li>
-<li><a href="/production.html#adoption" aria-label="My Porsche"><img src="/assets/brand/used-in/porsche-logo.svg" alt="My Porsche" loading="lazy"><span>My Porsche</span></a></li>
-<li><a href="/production.html#adoption" aria-label="My CUPRA"><img src="/assets/brand/used-in/cupra-logo.svg" alt="My CUPRA" loading="lazy"><span>My CUPRA</span></a></li>
-<li><a href="/production.html#adoption" aria-label="Philips Hue"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"><span>Philips Hue</span></a></li>
-<li><a href="/production.html#adoption" aria-label="IKEA"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"><span>IKEA</span></a></li>
-<li><a href="/production.html#adoption" aria-label="Medal"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"><span>Medal</span></a></li>
-<li><a href="/production.html#adoption" aria-label="Bitkey"><img src="/assets/brand/used-in/bitkey-logo-black.svg" alt="Bitkey" loading="lazy"><span>Bitkey</span></a></li>
-<li><a href="/production.html#adoption" aria-label="Vocable"><img src="/assets/brand/used-in/willowtree-logo-white.svg" alt="Vocable" loading="lazy"><span>Vocable</span></a></li></ul>
+<ul class="proof-names">
+<li>Volkswagen</li><li>myAudi</li><li>My Porsche</li><li>My CUPRA</li><li>Philips Hue</li><li>IKEA</li><li>Medal</li><li>Bitkey</li><li>Vocable</li></ul>
 <div class="proof-foot">
 <p>Public builds of these apps include SceneView. Listed from public evidence, not endorsements.</p>
 <a class="text-link" href="/production.html" data-track="proof-evidence">See the evidence</a></div>
@@ -348,16 +336,15 @@
 <article class="work-card">
 <p class="eyebrow">SceneView for teams</p>
 <h3>Your app runs SceneView. <em>Work with its maintainers.</em></h3>
-<p>Upgrades from 2.x, a blocking crash, or a custom 3D feature built for your product—delivered directly with the maintainers. Every request gets a written scope; paid work is invoiced by Open Source Collective.</p>
-<div class="actions">
-<a class="button primary" href="/teams.html" data-track="work-teams">Describe your project</a></div></article>
+<p>Upgrades from 2.x, a blocking crash, or a 3D feature built for your product, done with the people who maintain the SDK. Every request gets a written scope; paid work is invoiced by Open Source Collective.</p>
+<a class="button primary" href="/teams.html" data-track="work-teams">Describe your project</a></article>
 <article class="work-card">
 <p class="eyebrow">Sponsors</p>
-<h3>Independent open source. <em>Keep it open.</em></h3>
+<h3>Keep it <em>open.</em></h3>
 <p>Sponsorship funds shared maintenance of the SDK your app depends on: releases, Filament and ARCore upgrades, issues and docs. Every transaction is public.</p>
 <div class="actions">
-<a class="button" href="https://opencollective.com/sceneview"><img class="btn-ico" src="/assets/brand/ecosystem/opencollective.svg" alt="" width="16" height="16">Open Collective</a>
-<a class="button" href="https://github.com/sponsors/sceneview"><img class="btn-ico" src="/assets/brand/ecosystem/github.svg" alt="" width="16" height="16">GitHub Sponsors</a></div></article></div>
+<a class="button" href="https://opencollective.com/sceneview">Open Collective</a>
+<a class="text-link" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a></div></article></div>
 </section>
 </div>
 </main>
@@ -367,9 +354,9 @@
 <div class="footer-links">
 <div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
 <div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a></div>
-<!-- footer-apps --><div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a><a href="/shopify/">Shopify 3D</a></div><!-- /footer-apps --></div></div>
+<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model &amp; texture credits</a></div><span>Built with SceneView + Filament · CC0 ambientCG &amp; Poly Haven</span></div></footer>
+<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 </body></html>
