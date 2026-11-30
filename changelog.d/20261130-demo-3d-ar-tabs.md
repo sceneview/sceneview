@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: two tabs that say what they hold, 3D and AR.** Showcase and AR View listed the same AR demos twice. The 3D tab now files the 3D demos and the AR tab the AR ones, under the same section headers (Place in AR, Understand the World, Developer Tools); search still finds every demo. The AR tab opens on "Place a model in your room" and features Measure, Catch the flyers, Ask in AR and 3D Scan.

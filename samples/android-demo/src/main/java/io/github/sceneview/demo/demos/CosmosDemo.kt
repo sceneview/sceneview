@@ -446,25 +446,25 @@ fun CosmosDemo(onBack: () -> Unit) {
                 )
             },
         ),
-        // Over the dock: the Star scene's two views whenever the star is on screen — the
-        // voyage's Star shot included — then the scene switch, always. The scaffold measures
+        // Over the dock: the scene switch, Spacetime one segment of it. The scaffold measures
         // the band; nothing here places it.
         bottomOverlay = {
             CosmosBottomControls(
                 scene = scene,
                 spacetime = spacetime,
-                onSpacetime = showSpacetime,
                 onPick = { picked ->
-                    if (CosmosChrome.pickChangesScene(picked, scene)) {
+                    if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
                         // Another scene leaves Spacetime.
                         showSpacetime(false)
                         // The scene picked is shown still; a few seconds of calm and the voyage
                         // goes on.
                         voyage.pick(flight)
-                        scene = picked
+                        scene = picked.scene
                         // `galaxy` | `star` | `burst` | `flow` — the taxonomy shared with iOS.
-                        logSampleInteraction(telemetrySampleId, picked.name.lowercase())
+                        logSampleInteraction(telemetrySampleId, picked.scene.name.lowercase())
                     }
+                    // Star and Spacetime are the same scene: only the view changes.
+                    showSpacetime(picked.spacetime)
                 },
             )
         },
@@ -476,13 +476,8 @@ fun CosmosDemo(onBack: () -> Unit) {
                 valueRange = 0f..1f,
                 decimals = 2,
             )
+            // The voyage is the dock's Autoplay, not a second switch here.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            ToggleRow("Voyage", voyageOn) { on ->
-                if (on) showSpacetime(false)
-                voyageOn = on
-                if (on) voyage.resumeNow() else voyage.stop(flight)
-            }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             ToggleRow("Animate", animating) { animating = it }
         },
     ) {

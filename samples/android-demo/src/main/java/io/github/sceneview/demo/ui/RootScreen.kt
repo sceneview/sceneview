@@ -30,7 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -127,6 +127,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
+import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
@@ -134,7 +135,7 @@ import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
 /**
- * Top-level UI scaffold. Hosts the three primary tabs (Showcase, AR View,
+ * Top-level UI scaffold. Hosts the three primary tabs (3D, AR,
  * About) under a single M3 [NavigationBar]. The Showcase tab — the home grid
  * in [HomeScreen] — is the landing experience; the online model gallery
  * ([ExploreTabScreen]) is reached from its closing "Browse online models"
@@ -182,7 +183,7 @@ fun RootScreen(
     // live AR session are the screens a bug is actually filed against.
     val reportScreenLabel = when {
         selectedTab == RootTab.Showcase && galleryOpen -> "Explore gallery"
-        selectedTab == RootTab.ArView && arSessionActive -> "AR View tab · session active"
+        selectedTab == RootTab.ArView && arSessionActive -> "AR tab · session active"
         else -> selectedTab.reportLabel
     }
     // Manual screen_view for the tab host: one Activity hosts every screen, so the automatic
@@ -428,8 +429,15 @@ fun RootScreen(
                         TeamCard.onHome(consentAskedThisSession = Telemetry.consentAskedThisSession)
                     }
                     val teamCardContext = LocalContext.current
+                    val listedDemos = rememberListedDemos()
+                    // The 3D tab files the 3D demos, the AR tab the AR ones: a demo lives in
+                    // one tab, never two. The search field still finds every demo.
+                    val threeDIds = remember(listedDemos) {
+                        listedDemos.filterNot { it.isArDemo }.map { it.id }.toSet()
+                    }
                     HomeScreen(
-                        demos = rememberListedDemos(),
+                        demos = listedDemos,
+                        catalogueIds = threeDIds,
                         query = query,
                         onQueryChange = {
                             if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
@@ -493,8 +501,8 @@ enum class RootTab(
     /** `screen_view.screen_name` — shared with the iOS demo. */
     val analyticsName: String,
 ) {
-    Showcase(R.string.tab_showcase, Icons.Filled.GridView, "Showcase tab", "home"),
-    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR View tab", "ar_view"),
+    Showcase(R.string.tab_showcase, Icons.Filled._3dRotation, "3D tab", "home"),
+    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR tab", "ar_view"),
     About(R.string.tab_about, Icons.Filled.Info, "About tab", "about"),
 }
 
