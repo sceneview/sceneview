@@ -200,4 +200,12 @@ class PlacementModelPickerTest {
         )
         assertNull(placementThumbnailResFor(unmapped))
     }
+
+    @Test
+    fun `the first rows, default selection included, carry no third-party lettering`() {
+        // #5247: the picker's first screen can end up in a store screenshot. #5376 put the
+        // Nike Air Jordan 1 back on top, as the default selection.
+        val firstScreen = BUNDLED_PLACEMENT_MODELS.take(6).map { it.id }
+        assertEquals(emptyList<String>(), firstScreen.filter { it in setOf("air-jordan-1", "smeg-toaster") })
+    }
 }

@@ -164,7 +164,7 @@ import kotlin.math.sin
  * the environment's IBL finishes prefiltering.
  *
  * - **Gallery** — the nine materials at once, under a slow camera *sweep* rather than an
- *   orbit. Tap a sphere and the camera flies onto it, then hands over to *Inspect*;
+ *   orbit. Tap a bust and the camera flies onto it, then hands over to *Inspect*;
  *   leaving Inspect flies back out to the wall (#3609).
  * - **Inspect** — one of them, large, with its parameters on live sliders. *Compare* splits
  *   the stage so the material you were looking at a moment ago stays on screen next to the

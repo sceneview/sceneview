@@ -154,19 +154,13 @@ data class PlacementModel(
  * sizes below are their own bounding boxes, so the read-out says "Actual size". The old GLBs
  * stay in the APK — `SampleAssets` fallbacks and other demos still load them.
  *
- * **No third-party trademark (#5247).** The picker is the demo's own screen, so it may end up in
- * a store screenshot, and stores reject third-party marks there. The SMEG toaster (its lettering)
- * and the Nike Air Jordan 1 (its swoosh) left it; both stay in the Model Viewer's catalogue,
- * where the user picks them.
+ * **Lettering and logos stay out of the first screen (#5247).** The picker is the demo's own
+ * screen, so its first rows may end up in a store screenshot. Every Model Viewer model needs a
+ * row here for "View in AR" at real size ([PlacementCatalogueCoverageTest]), so the Nike Air
+ * Jordan 1 (its swoosh) and the SMEG toaster (its lettering) stay, below the fold; the first row
+ * is the default selection, so it is never one of them.
  */
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
-    PlacementModel(
-        id = "air-jordan-1",
-        displayName = "Nike Air Jordan 1",
-        assetLocation = "models/air_jordan_1.glb",
-        realWorldSizeMeters = 0.310f,
-        sizeIsMeasured = true,
-    ),
     PlacementModel(
         id = "porsche-911",
         displayName = "Porsche 911 Turbo (1975)",
@@ -214,6 +208,13 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         displayName = "Sony MDR-7506 headphones",
         assetLocation = "models/sony_mdr_7506.glb",
         realWorldSizeMeters = 0.220f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "air-jordan-1",
+        displayName = "Nike Air Jordan 1",
+        assetLocation = "models/air_jordan_1.glb",
+        realWorldSizeMeters = 0.310f,
         sizeIsMeasured = true,
     ),
     PlacementModel(
