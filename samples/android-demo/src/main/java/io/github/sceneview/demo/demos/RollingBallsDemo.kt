@@ -140,7 +140,10 @@ private enum class BallKind(
     /** Dot on the material chip. */
     val swatch: Color,
 ) {
-    Rubber(R.string.demo_rolling_balls_ball_rubber, 0.075f, 0.82f, 0.03f, 1f, TrayStage.RUBBER_COLORS.first()),
+    Rubber(
+        R.string.demo_rolling_balls_ball_rubber, 0.075f, 0.82f, 0.03f, 1f,
+        TrayStage.ROLLING_RUBBER_COLORS.first(),
+    ),
     Steel(R.string.demo_rolling_balls_ball_steel, 0.06f, 0.35f, 0.008f, 4f, TrayStage.STEEL_COLOR),
     Brass(R.string.demo_rolling_balls_ball_brass, 0.062f, 0.52f, 0.009f, 3.2f, TrayStage.BRASS_COLOR),
     Glass(R.string.demo_rolling_balls_ball_glass, 0.065f, 0.5f, 0.012f, 1.6f, TrayStage.GLASS_COLOR),
@@ -151,7 +154,7 @@ private enum class BallKind(
 
 /**
  * One ball on the board. [id] is unique for the screen's life, so a Compose key is never reused;
- * [tint] picks a rubber ball's colour from [TrayStage.RUBBER_COLORS].
+ * [tint] picks a rubber ball's colour from [TrayStage.ROLLING_RUBBER_COLORS].
  */
 private data class TrayBall(
     val id: Int,
@@ -939,7 +942,7 @@ private fun rememberBoardMaterials(materialLoader: MaterialLoader, floorColor: C
                 setParameter("transmission", 1f)
                 setParameter("ior", TrayStage.GLASS_IOR)
             },
-            rubber = TrayStage.RUBBER_COLORS.map { color ->
+            rubber = TrayStage.ROLLING_RUBBER_COLORS.map { color ->
                 studio(
                     color, metallic = 0f, roughness = TrayStage.RUBBER_ROUGHNESS,
                     coat = TrayStage.RUBBER_COAT, coatRoughness = TrayStage.RUBBER_COAT_ROUGHNESS,

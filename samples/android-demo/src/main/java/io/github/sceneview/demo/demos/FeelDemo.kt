@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -832,10 +833,11 @@ private fun FeelControls(
         if (delta != 0f) if (motion) chips.animateScrollBy(delta) else chips.scrollBy(delta)
     }
     val depthMm = abs(depth).roundToInt()
-    val depthFraction = if (selected.rigid || selected.stopMm <= 0f) {
+    val fullMm = MatterSurfaces.visualDepth(selected.stopMm, selected) / FeelMaterial.WORLD_PER_MM
+    val depthFraction = if (selected.rigid || fullMm <= 0f) {
         0f
     } else {
-        (abs(depth) / selected.stopMm.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        (abs(depth) / fullMm).coerceIn(0f, 1f)
     }
     Surface(
         color = colors.surface,
@@ -968,7 +970,11 @@ private fun FeelControls(
                                 color = if (isSelected) colors.primary else colors.outlineVariant,
                                 shape = CircleShape,
                             )
-                            .clickable(role = Role.Tab) { choose(kind) }
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { choose(kind) },
+                            )
                             .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

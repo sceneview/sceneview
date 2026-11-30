@@ -37,16 +37,17 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import io.github.sceneview.node.ContactShadowContext
-import io.github.sceneview.rememberModelInstance
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -91,6 +92,8 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.model
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -348,6 +351,27 @@ private fun SharedSpacePane(
     val floor = rememberMaterialInstance(materials, floorColor, metallic = 0f, roughness = 0.7f)
     val aliceMaterial = rememberMaterialInstance(materials, peerColor(0, dark))
     val bobMaterial = rememberMaterialInstance(materials, peerColor(1, dark))
+    // Each pane loads one GPU model per furniture type. Its pool covers the four local and four
+    // remote pieces that can coexist; every ModelNode receives a distinct resource-sharing
+    // instance instead of uploading the same GLB again for every placement.
+    val modelInstances = Array<List<ModelInstance>>(CollaborativePiece.entries.size) { emptyList() }
+    for (piece in CollaborativePiece.entries) {
+        modelInstances[piece.ordinal] = rememberCollaborativeInstances(modelLoader, piece)
+    }
+    // Keep an instance attached to the same collaborative node while older pieces are removed.
+    val instanceSlots = remember { Array(CollaborativePiece.entries.size) { mutableMapOf<String, Int>() } }
+    for (piece in CollaborativePiece.entries) {
+        val activeKeys = session.placedNodes
+            .filter { it.modelKey == piece.key }
+            .mapTo(mutableSetOf()) { it.nodeKey }
+        val slots = instanceSlots[piece.ordinal]
+        slots.keys.retainAll(activeKeys)
+        for (nodeKey in activeKeys) {
+            slots.getOrPut(nodeKey) {
+                (0 until MAX_SHARED_OBJECTS).first { candidate -> candidate !in slots.values }
+            }
+        }
+    }
     // A low orbit and a wide lens: the viewer across the floor is inside the frame from the start.
     // Side by side the chrome leaves each view a strip: a lower orbit and a longer lens fill it.
     val home = remember(index, wide) {
@@ -417,7 +441,8 @@ private fun SharedSpacePane(
                 val material = materialOf(placed.ownerPeerId)
                 val piece = CollaborativePiece.fromKey(placed.modelKey)
                 if (material != null && piece != null) key(placed.nodeKey, placed.modelKey) {
-                    val instance = rememberModelInstance(modelLoader, piece.assetPath)
+                    val slot = instanceSlots[piece.ordinal][placed.nodeKey]
+                    val instance = slot?.let(modelInstances[piece.ordinal]::getOrNull)
                     val t = placed.translation
                     val q = placed.quaternion
                     val s = placed.scale
@@ -483,6 +508,26 @@ private fun SharedSpacePane(
     }
 }
 
+/** One GLB load and [MAX_SHARED_OBJECTS] resource-sharing instances for a furniture type. */
+@Composable
+private fun rememberCollaborativeInstances(
+    modelLoader: ModelLoader,
+    piece: CollaborativePiece,
+): List<ModelInstance> {
+    val instances = produceState(
+        initialValue = emptyList<ModelInstance>(),
+        key1 = modelLoader,
+        key2 = piece,
+    ) {
+        value = modelLoader.loadInstancedModel(piece.assetPath, MAX_SHARED_OBJECTS)
+    }.value
+    DisposableEffect(instances) {
+        val model = instances.firstOrNull()?.model
+        onDispose { model?.let(modelLoader::destroyModel) }
+    }
+    return instances
+}
+
 @Composable
 private fun PeerTag(
     name: String, color: Color, session: CollaborativeSession, peerId: String, modifier: Modifier,
@@ -530,6 +575,7 @@ private fun yawQuaternion(degrees: Float): FloatArray {
 }
 
 private const val OBJECTS_PER_PEER = 4
+private const val MAX_SHARED_OBJECTS = OBJECTS_PER_PEER * 2
 private const val POSE_COMPONENTS = 7
 private const val FLOOR_RADIUS = 1.45f
 private const val FLOOR_SIDES = 72

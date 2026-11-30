@@ -460,11 +460,11 @@ fun CosmosDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.demo_cosmos_recenter_label),
                 caption = stringResource(R.string.demo_cosmos_recenter),
                 onClick = {
+                    flight.start()
                     voyage.resetDrag()
                     spacetimeView[0] = 0f
                     spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
                     if (focus != CosmosFocus.System) {
-                        flight.start()
                         focus = CosmosFocus.System
                     }
                 },

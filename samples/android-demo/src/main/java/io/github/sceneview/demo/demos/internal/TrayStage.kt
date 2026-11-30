@@ -52,11 +52,17 @@ object TrayStage {
     const val GLASS_ROUGHNESS: Float = 0.02f
     const val GLASS_IOR: Float = 1.52f
 
-    /**
-     * Modernised 2026 studio rubber palette (no generic purple): industrial vermilion, cobalt,
-     * warm amber, emerald and ceramic ivory. All five read sharply on every board wood finish.
-     */
+    /** Shared paint palette. Keep these names and colours aligned with Finger Drawing. */
     val RUBBER_COLORS: List<Color> = listOf(
+        Color(0xFFF2654B), // coral
+        Color(0xFF2E86F0), // azure
+        Color(0xFFF5B029), // amber
+        Color(0xFF2FBF8F), // mint
+        Color(0xFF9B5DE5), // orchid
+    )
+
+    /** Modern studio palette used only by Rolling Balls. */
+    val ROLLING_RUBBER_COLORS: List<Color> = listOf(
         Color(0xFFEA580C), // vermilion
         Color(0xFF2563EB), // cobalt
         Color(0xFFF59E0B), // amber

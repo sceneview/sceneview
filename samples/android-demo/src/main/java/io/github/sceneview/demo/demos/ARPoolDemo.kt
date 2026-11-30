@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -577,18 +580,31 @@ private fun PoolConfiguratorBar(
         ) {
             PoolLiner.entries.forEach { finish ->
                 val selected = finish == liner
+                val label = stringResource(finish.label)
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(finish.swatch)
-                        .border(
-                            width = if (selected) 2.5.dp else 1.dp,
-                            color = if (selected) Color(0xFF6EA8FF) else Color(0x88FFFFFF),
-                            shape = CircleShape,
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelectLiner(finish) },
                         )
-                        .clickable(role = Role.RadioButton) { onSelectLiner(finish) },
-                )
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(finish.swatch)
+                            .border(
+                                width = if (selected) 2.5.dp else 1.dp,
+                                color = if (selected) Color(0xFF6EA8FF) else Color(0x88FFFFFF),
+                                shape = CircleShape,
+                            ),
+                    )
+                }
             }
             if (showScaleSwitch) {
                 Box(

@@ -33,8 +33,6 @@
     <string name="ar_pool_liner_sand">Riviera</string>
     <string name="ar_pool_liner_gray">Basalt</string>
     <string name="ar_pool_liner_blue">Aegean</string>
-    <!-- Accessible name of the dock button that cycles the liner color. -->
-    <string name="ar_pool_liner_label">Liner color: %1$s</string>
 
     <string name="ar_pool_coping">Coping stone</string>
     <string name="ar_pool_coping_limestone">Limestone</string>
