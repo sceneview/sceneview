@@ -156,8 +156,8 @@
     <string name="show_more_state_collapsed">Collapsed</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
-    <string name="whats_new_sheet_subtitle">Recently shipped and fixed, straight from the release notes</string>
-    <string name="whats_new_in_review_header">New in this build — try them</string>
+    <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>
+    <string name="whats_new_in_review_header">Just arrived</string>
     <string name="whats_new_release_version">v%s</string>
     <string name="whats_new_category_added">Added</string>
     <string name="whats_new_category_fixed">Fixed</string>
@@ -298,6 +298,8 @@
     <string name="demo_source_bundled">Built-in model</string>
     <!-- Settings-sheet actions + stalled-load card (DemoScaffold). -->
     <string name="demo_menu_qa_mode">QA mode</string>
+    <!-- The dock item that eases a 3D camera back to its home framing (CameraRecenter.kt). -->
+    <string name="demo_recenter">Recenter</string>
     <string name="demo_loading_scene_cd">Scene loading</string>
     <string name="demo_scene_ready_cd">Scene ready</string>
     <string name="demo_loading_stalled_title">Still loading…</string>

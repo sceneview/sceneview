@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -137,6 +139,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     val view = rememberView(engine)
     val cameraNode = rememberCameraNode(engine)
     val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
     val firstFrame = rememberFirstFrameState(engine)
     val paints = rememberPaintMaterials(materialLoader)
 
@@ -298,6 +301,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 onClick = { erase(drawing.clear()) },
                 enabled = !drawing.isEmpty,
             ),
+            // Always live: Clear empties the stage but leaves the camera where Orbit put it.
+            recenterDockItem(recenter),
         ),
         controls = {
             FingerDrawingControls(
@@ -343,6 +348,8 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = Position(0f, 0f, CAMERA_DISTANCE),
                     targetPosition = STAGE_CENTER,
+                    // Recenter rebuilds it at that home; `SceneView` glides back there.
+                    key = recenter.generation,
                 ),
                 renderInvalidator = renderInvalidator,
                 onFrame = firstFrame.onFrame,

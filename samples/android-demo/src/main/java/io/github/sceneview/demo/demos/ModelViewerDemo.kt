@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -132,7 +135,6 @@ import io.github.sceneview.demo.ui.viewer.ShowroomReflection
 import io.github.sceneview.demo.ui.viewer.rememberShowroomReflection
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
-import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.ViewerOpeningMove
 import io.github.sceneview.demo.ui.viewer.flyToOne
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
@@ -146,6 +148,7 @@ import io.github.sceneview.demo.demos.internal.SurprisePrefetch
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
 import io.github.sceneview.demo.demos.internal.checkSurpriseSize
 import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
+import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.demos.internal.PARK_HEIGHT
 import io.github.sceneview.demo.demos.internal.PARK_LAWN_RADIUS
@@ -273,27 +276,35 @@ fun ModelViewerDemo(onBack: () -> Unit) {
  * pack files now also ship in the APK, so they open at once, offline, at their real size. Every
  * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
  */
-private val BUNDLED_VIEWER_MODELS = listOf(
-    // HD pack (2026-09-29): the full-resolution Khronos Flight Helmet, downloaded after install.
-    // Its stand-in is the bundled motorcycle helmet — the nearest thing the APK ships, another
-    // helmet — shown instantly while the HD file downloads or loads.
-    BundledViewerModel(
-        "models/moto_helmet_v2.glb",
-        "Flight Helmet",
-        R.string.demo_model_desc_flight_helmet,
-        hdAssetId = "flight-helmet",
-        thumbnailStem = "khronos_flight_helmet",
-    ),
-    bundledProduct("peugeot-2008", "Peugeot 2008", R.string.demo_model_desc_hd_peugeot_2008),
-    bundledProduct("rivet-aiden-armchair", "Rivet Aiden armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
-    bundledProduct("smeg-toaster", "SMEG toaster", R.string.demo_model_desc_hd_smeg_toaster),
+internal val BUNDLED_VIEWER_MODELS = listOf(
+    // Unified iconic hero catalogue (2026-11-29): real iconic products, museum sculptures,
+    // space hardware, and precision optics — normalized to +Z front, y = 0 floor and real metres.
+    // Opens on Nike Air Jordan 1; Ferrari F40 heads Lighting and Porsche 911 Turbo heads Camera paths.
     bundledProduct("air-jordan-1", "Nike Air Jordan 1", R.string.demo_model_desc_hd_air_jordan_1),
+    bundledProduct("porsche-911", "Porsche 911 Turbo (1975)", R.string.demo_model_desc_hd_porsche_911),
+    bundledProduct("ferrari-f40", "Ferrari F40", R.string.demo_model_desc_hd_ferrari_f40),
+    bundledProduct("marble-bust", "Roman marble bust", R.string.demo_model_desc_hd_marble_bust),
+    bundledProduct("leica-m3", "Leica M3", R.string.demo_model_desc_hd_leica_m3),
+    bundledProduct("polyhaven-mid-century-lounge-chair", "Mid-century lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
+    bundledProduct("bell-x1", "Bell X-1 (1947)", R.string.demo_model_desc_hd_bell_x1),
+    bundledProduct("perseverance-rover", "Perseverance Mars Rover", R.string.demo_model_desc_perseverance),
+    bundledProduct("nasa-ingenuity", "Ingenuity Mars Helicopter", R.string.demo_model_desc_hd_nasa_ingenuity),
+    bundledProduct("triceratops-skeleton", "Triceratops skeleton", R.string.demo_model_desc_hd_triceratops_skeleton),
+    bundledProduct("mech-drone", "Mech drone (sci-fi)", R.string.demo_model_desc_hd_mech_drone),
+    bundledProduct("boombox", "Retro Boombox", R.string.demo_model_desc_hd_boombox),
+    bundledProduct("architect-lamp", "Architect desk lamp", R.string.demo_model_desc_hd_architect_lamp),
+    bundledProduct("dji-mavic-3-v2", "DJI Mavic 3 Cine", R.string.demo_model_desc_hd_dji_mavic_3_v2),
+    bundledProduct("apple-watch-series-7", "Apple Watch Series 7", R.string.demo_model_desc_hd_apple_watch_series_7),
+    bundledProduct("chess-set", "Marble chess set", R.string.demo_model_desc_hd_chess_set),
+    bundledProduct("nintendo-switch-oled", "Nintendo Switch OLED", R.string.demo_model_desc_hd_nintendo_switch_oled),
+    bundledProduct("xbox-wireless-controller", "Xbox Wireless Controller", R.string.demo_model_desc_hd_xbox_wireless_controller),
+    bundledProduct("airpods-pro", "AirPods Pro", R.string.demo_model_desc_hd_airpods_pro),
+    bundledProduct("gopro-hero-8", "GoPro HERO8", R.string.demo_model_desc_hd_gopro_hero_8),
     bundledProduct("kitchenaid-stand-mixer", "KitchenAid stand mixer", R.string.demo_model_desc_hd_kitchenaid_stand_mixer),
-    bundledProduct("canon-at1", "Canon AT-1 (1977)", R.string.demo_model_desc_hd_canon_at1),
-    bundledProduct("vespa-et3", "Vespa Primavera ET3", R.string.demo_model_desc_hd_vespa_et3),
-    bundledProduct("rivet-sloane-sofa", "Rivet Sloane sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
-    bundledProduct("wishbone-chair", "Wishbone dining chair", R.string.demo_model_desc_hd_wishbone_chair),
-    bundledProduct("rivet-arc-floor-lamp", "Rivet arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
+    bundledProduct("smeg-toaster", "SMEG toaster", R.string.demo_model_desc_hd_smeg_toaster),
+    bundledProduct("rivet-sloane-sofa", "Mid-century sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
+    bundledProduct("rivet-aiden-armchair", "Club armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
+    bundledProduct("rivet-arc-floor-lamp", "Arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
 )
 
 /**
@@ -374,26 +385,7 @@ private val MUSEUM_VIEWER_MODELS = listOf(
         hdAssetId = "woolly-mammoth",
         thumbnailStem = "hd_woolly_mammoth",
     ),
-    // 23 mechanism clips (arm, mast, wheels…): a rig, not a performance. It opens still, and
-    // three-quarter like the mammoth — head-on it is a wall of wheels.
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Perseverance Rover",
-        description = R.string.demo_model_desc_perseverance,
-        frontYaw = -30f,
-        hdAssetId = "perseverance",
-        thumbnailStem = "hd_perseverance",
-        autoplayAnimations = false,
-    ),
-    // Real-product catalogue (#4560): museum pieces and one sci-fi drone, at real size.
-        hdOnly(
-            "bell-x1", "Bell X-1 (1947)",
-            R.string.demo_model_desc_hd_bell_x1,
-        ),
-        hdOnly(
-            "triceratops-skeleton", "Triceratops skeleton",
-            R.string.demo_model_desc_hd_triceratops_skeleton,
-        ),
+    // Real-product catalogue (#4560): museum pieces at real size (bundled highlights above).
         hdOnly(
             "fangyi-bronze", "Fangyi bronze vessel",
             R.string.demo_model_desc_hd_fangyi_bronze,
@@ -402,10 +394,6 @@ private val MUSEUM_VIEWER_MODELS = listOf(
             "citroen-h-van", "Citroën H-style van",
             R.string.demo_model_desc_hd_citroen_h_van,
             facesMinusZ = true,
-        ),
-        hdOnly(
-            "mech-drone", "Mech drone (sci-fi)",
-            R.string.demo_model_desc_hd_mech_drone,
         ),
 )
 
@@ -455,11 +443,6 @@ private val CATALOGUE_SHELVES = listOf(
             R.string.demo_model_desc_hd_tesla_model_3,
         ),
         hdOnly(
-            "mini-cooper-s", "MINI Cooper S",
-            R.string.demo_model_desc_hd_mini_cooper_s,
-            facesMinusZ = true,
-        ),
-        hdOnly(
             "fiat-500-classic", "Fiat 500 (classic)",
             R.string.demo_model_desc_hd_fiat_500_classic,
         ),
@@ -500,7 +483,6 @@ private val CATALOGUE_SHELVES = listOf(
         hdOnly(
             "iphone-13-pro-max", "iPhone 13 Pro Max",
             R.string.demo_model_desc_hd_iphone_13_pro_max,
-            facesMinusZ = true,
         ),
         hdOnly(
             "galaxy-s21-ultra", "Samsung Galaxy S21 Ultra",
@@ -515,26 +497,6 @@ private val CATALOGUE_SHELVES = listOf(
             "ipad-mini-6", "iPad mini 6",
             R.string.demo_model_desc_hd_ipad_mini_6,
             facesMinusZ = true,
-        ),
-        hdOnly(
-            "apple-watch-series-7", "Apple Watch Series 7",
-            R.string.demo_model_desc_hd_apple_watch_series_7,
-        ),
-        hdOnly(
-            "airpods-pro", "AirPods Pro",
-            R.string.demo_model_desc_hd_airpods_pro,
-        ),
-        hdOnly(
-            "nintendo-switch-oled", "Nintendo Switch OLED",
-            R.string.demo_model_desc_hd_nintendo_switch_oled,
-        ),
-        hdOnly(
-            "xbox-wireless-controller", "Xbox Wireless Controller",
-            R.string.demo_model_desc_hd_xbox_wireless_controller,
-        ),
-        hdOnly(
-            "sony-mdr-7506", "Sony MDR-7506 headphones",
-            R.string.demo_model_desc_hd_sony_mdr_7506,
         ),
         hdOnly(
             "skullcandy-crusher", "Skullcandy Crusher headphones",
@@ -553,24 +515,8 @@ private val CATALOGUE_SHELVES = listOf(
             R.string.demo_model_desc_hd_ue_boom_speaker,
         ),
         hdOnly(
-            "gopro-hero-8", "GoPro HERO8",
-            R.string.demo_model_desc_hd_gopro_hero_8,
-        ),
-        hdOnly(
-            "canon-eos-rp-v2", "Canon EOS RP camera",
-            R.string.demo_model_desc_hd_canon_eos_rp_v2,
-        ),
-        hdOnly(
             "instax-mini-8", "Instax Mini 8 camera",
             R.string.demo_model_desc_hd_instax_mini_8,
-        ),
-        hdOnly(
-            "dji-mavic-3-v2", "DJI Mavic 3 drone",
-            R.string.demo_model_desc_hd_dji_mavic_3_v2,
-        ),
-        hdOnly(
-            "desktop-3d-printer", "Desktop 3D printer",
-            R.string.demo_model_desc_hd_desktop_3d_printer,
         ),
     )),
     CatalogueShelf(R.string.demo_model_picker_cat_fashion, listOf(
@@ -597,14 +543,6 @@ private val CATALOGUE_SHELVES = listOf(
         hdOnly(
             "jansport-backpack", "JanSport backpack",
             R.string.demo_model_desc_hd_jansport_backpack,
-        ),
-        hdOnly(
-            "rolex-watch-v2", "Rolex watch",
-            R.string.demo_model_desc_hd_rolex_watch_v2,
-        ),
-        hdOnly(
-            "moto-helmet-v2", "Motorcycle helmet",
-            R.string.demo_model_desc_hd_moto_helmet_v2,
         ),
         hdOnly(
             "tennis-racket", "Tennis racket",
@@ -755,9 +693,8 @@ private fun ModeSelector(
 // ─── Single Model section ─────────────────────────────────────────────────────
 // The original `model-viewer` demo — the flagship full-screen 3D model viewer.
 //
-// **Default state.** Opens the first bundled entry, the Flight Helmet: its bundled
-// stand-in (`moto_helmet_v2.glb`, CC-BY 4.0) renders at once, with or without a
-// Sketchfab API key, and the HD file replaces it when it is on disk. The CAMERA
+// **Default state.** Opens the first bundled entry, the mid-century lounge chair (Poly
+// Haven, CC0): bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
 // orbits the model so lights, reflections and IBL hit the same surface every frame.
 //
 // **"Surprise me" button.** When the user taps the extended FAB at the
@@ -928,7 +865,7 @@ private fun SingleModelSection(
         if (surpriseStage == SurpriseStage.Decoding) surpriseStage = null
     }
     val streamedModelInstance = streamedModel?.instance
-    // The selected bundled model (the Flight Helmet's stand-in at launch). Loaded
+    // The selected bundled model (the leather armchair at launch). Loaded
     // eagerly so the first frame after launch shows the hero shot.
     // A Museum & Space entry has no bundled stand-in: nothing to load until its HD file is in.
     // Called unconditionally, for the reason above (#1464): a null path is a value, not a
@@ -1345,7 +1282,7 @@ private fun SingleModelSection(
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
-    // own default (the Flight Helmet) to the Showcase home. One level at a time: revert to
+    // own default (the leather armchair) to the Showcase home. One level at a time: revert to
     // the default model first, exit only from there. Scoped to the bundled-model swap only —
     // an opened external file still on stage (`openedFile`, the "Open with SceneView" handoff) is
     // a different, narrower flow this issue does not report on.
@@ -1420,6 +1357,39 @@ private fun SingleModelSection(
         // describes. The cover now says what is happening instead of guessing at a frame
         // that has not been rendered.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
+        topOverlay = if (openedFile == null && streamedFileUrl == null) {
+            {
+                val meters = remember(selectedModel.assetPath) {
+                    BUNDLED_PLACEMENT_MODELS.firstOrNull { it.assetLocation == selectedModel.assetPath }
+                        ?.realWorldSizeMeters
+                }
+                val sizeLabel = remember(meters) {
+                    when {
+                        meters == null -> null
+                        meters >= 1f -> "%.2f m".format(Locale.US, meters)
+                        else -> "${(meters * 100f).toInt()} cm"
+                    }
+                }
+                GlassPill(Modifier.padding(horizontal = SceneViewTokens.Space.md)) {
+                    Text(
+                        text = buildString {
+                            append("1:1 · ")
+                            append(selectedModel.displayName)
+                            if (sizeLabel != null) {
+                                append(" · ")
+                                append(sizeLabel)
+                            }
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlass,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            null
+        },
         controls = {
             // Camera-distance slider — makes zoom discoverable without a pinch
             // gesture (and Maestro-testable, see #1571). The displayed value is
@@ -1470,8 +1440,11 @@ private fun SingleModelSection(
                 logControl("recenter")
                 // Capture the pose actually on screen — post-orbit, pre-reset — before anything
                 // moves, so the flight below starts from there instead of snapping to the
-                // cold-open's synthetic swung-off-axis pose (#3622).
-                cameraManipulatorRef.value?.beginRecenterFlight()
+                // cold-open's synthetic swung-off-axis pose (#3622). The camera then holds that
+                // pose until the flight actually starts — a frame or more later, or only once the
+                // model being loaded is measured — instead of showing the resting pose meanwhile.
+                // QA mode lands at once, as every flight there does.
+                cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
                 // Recenter drops the zoom override too (#3403) — the camera returning to its
                 // framed home pose while keeping a 4x zoom is not "recentred".
                 DemoSettings.cameraDistance = null
@@ -1486,19 +1459,7 @@ private fun SingleModelSection(
         // in and out with the standard M3 enter/exit instead of appearing and vanishing
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
-        bottomOverlay = if (hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
-            // #3585 — "Surprise me" was reachable only from the third row of a sheet the
-            // user had to open first, and it is the one action of this viewer that makes
-            // people keep tapping. A glass pill floating over the scene re-rolls without
-            // opening anything. It is the only entry point since #3828: a second copy at the
-            // top of the Models sheet read as two different features.
-            // The dock is full (Models, Lighting, Animate, Recenter) and AR owns the
-            // accent, so a fifth labelled dock item is not available — DESIGN.md caps the
-            // dock at four plus the accent. The pill is theme-independent like every
-            // other piece of chrome over a live viewport. Hidden without a Sketchfab key
-            // (App Store / F-Droid builds): there is no catalogue to surprise anyone with.
-            // CC-BY wants the author named wherever the model is shown (#4034): a Surprise pick
-            // carries its credit while it is on screen, above the pill that rolled it.
+        bottomOverlay = if (openedFile == null || hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
             val credit = surprisePick?.first?.takeIf {
                 !surpriseInFlight && streamedModel?.location == surprisePick?.second &&
                     streamedFileUrl == surprisePick?.second
@@ -1518,13 +1479,7 @@ private fun SingleModelSection(
                     )
                 }
             }
-            // HD pack: while an HD entry shows its stand-in, the pill names the HD model and says
-            // how far along it is ("Flight Helmet · downloading 34 %"). Tapping it when nothing is
-            // running asks to download now, with the size stated first. It stays on "loading"
-            // until the HD model is in the scene, and leaves then.
             if (hdPillShown && hdAsset != null) {
-                // The pill narrates THIS model's file and job: each model downloads on its own tap,
-                // one file at a time, so while another one is on the wire this one is queued.
                 val status = hdAssetStatus
                 val hdFailed = hdLoadFailed || (hdFileLocation == null && status == HdPackStatus.Failed)
                 val hdPillBusy = !hdFailed && (
@@ -1539,36 +1494,72 @@ private fun SingleModelSection(
                         stringResource(R.string.hd_pill_downloading, ((ownFraction ?: 0f) * 100).toInt())
                     status == HdPackStatus.WaitingForWifi -> stringResource(R.string.hd_pill_waiting_wifi)
                     status == HdPackStatus.WaitingForNetwork -> stringResource(R.string.hd_pill_waiting_network)
-                    // The size of this model's own file, not of the whole pack.
                     else -> stringResource(R.string.hd_pill_download, hdPackSize(context, hdAsset.bytes))
                 }
                 GlassActionPill(
                     icon = Icons.Outlined.HighQuality,
-                    // Names what the tap gets — the stand-in on screen is another model.
                     subject = hdAsset.title,
                     label = hdLabel,
                     onClick = {
-                        // A file on disk that failed to load retries the load; anything else
-                        // asks to download now, size first.
                         if (hdLoadFailed) hdRejectedLocation = null else hdDialogOpen = true
                     },
                     loading = hdPillBusy,
                     progress = ownFraction?.takeIf { hdFileLocation == null },
-                    // What the pill says, then what a tap does when it opens the download dialog.
                     contentDescription = stringResource(R.string.glass_pill_subject_label, hdAsset.title, hdLabel)
                         .let { if (hdPillBusy || hdLoadFailed) it else stringResource(R.string.hd_pill_hint, it) },
                 )
             }
-            if (hasSketchfabKey) {
-                GlassActionPill(
-                    icon = Icons.Filled.Shuffle,
-                    label = surpriseStage?.let { surpriseStageText(it) }
-                        ?: stringResource(R.string.demo_model_viewer_surprise),
-                    onClick = { logControl("surprise"); rollSurprise() },
-                    loading = surpriseInFlight,
-                    progress = (surpriseStage as? SurpriseStage.Fetching)?.fraction,
-                    contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
-                )
+            if (openedFile == null || hasSketchfabKey) {
+                val chrome = io.github.sceneview.demo.theme.LocalStageChrome.current
+                val quickHeroes = remember { BUNDLED_VIEWER_MODELS.take(11) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(SceneViewTokens.Space.md))
+                    if (hasSketchfabKey) {
+                        GlassActionPill(
+                            icon = Icons.Filled.Shuffle,
+                            label = surpriseStage?.let { surpriseStageText(it) }
+                                ?: stringResource(R.string.demo_model_viewer_surprise),
+                            onClick = { logControl("surprise"); rollSurprise() },
+                            loading = surpriseInFlight,
+                            progress = (surpriseStage as? SurpriseStage.Fetching)?.fraction,
+                            contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
+                        )
+                    }
+                    if (openedFile == null) {
+                        quickHeroes.forEach { candidate ->
+                            val selected = streamedFileUrl == null && selectedModel == candidate
+                            Surface(
+                                onClick = {
+                                    cancelSurprise()
+                                    streamedFileUrl = null
+                                    onSelectModel(candidate)
+                                    logControl("quick_pick_${candidate.displayName}")
+                                },
+                                shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                color = if (selected) chrome.accent.copy(alpha = 0.85f) else chrome.glass,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) chrome.accent else chrome.edgeRing.copy(alpha = 0.7f),
+                                ),
+                            ) {
+                                Text(
+                                    text = candidate.displayName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) chrome.onAccent else chrome.onGlass,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(SceneViewTokens.Space.md))
+                }
             }
             AnimatedVisibility(
                 visible = animationBarOpen && animationNames.isNotEmpty(),
@@ -1927,15 +1918,10 @@ private fun SingleModelSection(
                         shadowAlpha = fitProgress.value,
                     )
                 }
-                // The ground grid every viewer shares (#4651), on the floor the model settles onto.
-                if (bounds != null) {
-                    ViewerGroundGrid(
-                        floorY = stageFloorY,
-                        target = modelCenter,
-                        isDark = showroomDark,
-                        requestRender = renderInvalidator::requestRender,
-                    )
-                }
+                // No ground grid here (#4651 drew one): a CAD grid under a catalogue piece reads
+                // as an editor, not a showroom, and pixelated the shadow in light theme
+                // (2026-11-29 blind review, both judges). The floor, its light pool and the
+                // contact shadow already say where the ground is.
                 activeModelInstance?.let { instance ->
                     // "Spin scene" turns the model about its bounding-box centre, not the glTF
                     // origin: counter-translate the pivot so the centre stays put under the camera.

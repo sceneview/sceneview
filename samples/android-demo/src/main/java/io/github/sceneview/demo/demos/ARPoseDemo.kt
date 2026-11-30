@@ -80,17 +80,12 @@ fun ARPoseDemo(onBack: () -> Unit) {
     // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
     val arPlaybackDataset = rememberArPlaybackDataset()
 
-    // Real bundled GLB instead of the old placeholder cube/sphere (#1618). The Khronos
-    // Lantern is a hanging-light object — a model that intuitively "sits at a precise
-    // point in space", which is exactly the concept this pose-placement demo teaches.
-    // It is PBR-textured (metal + emissive) so it reads as a finished asset under
-    // ARCore's ENVIRONMENTAL_HDR estimation. `rememberModelInstance` loads on the main
-    // thread and returns null while the GLB decodes — handled below.
-    val lanternInstance = rememberModelInstance(modelLoader, "models/khronos_lantern.glb")
+    // Ingenuity Mars Helicopter at ~0.55 m scale makes free 3D pose tuning crisp and immediate.
+    val fanInstance = rememberModelInstance(modelLoader, "models/nasa_ingenuity.glb")
 
     // Sliders hold the user-tweakable *offset* from the pose captured in front of
     // the camera on first tracked frame. Keeping the offset small and centred means
-    // the lantern starts where the user is already pointing — the previous version
+    // the fan starts where the user is already pointing — the previous version
     // placed it at ARCore world origin (wherever the phone was at session-start),
     // which is usually off-screen once the user moves.
     var x by remember { mutableFloatStateOf(0f) }
@@ -105,7 +100,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
     // explanation card forever.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     // Base pose: 1 m in front of the camera at the moment the demo gained tracking.
-    // Captured once per session to keep the lantern anchored in world space (so sliders
+    // Captured once per session to keep the fan anchored in world space (so sliders
     // nudge it relative to that anchor, not to the moving camera).
     var basePose by remember { mutableStateOf<Pose?>(null) }
 
@@ -177,12 +172,12 @@ fun ARPoseDemo(onBack: () -> Unit) {
         },
         // Live X/Y/Z coordinate readout (#1618) — rendered as a screen-anchored
         // Compose overlay rather than a world-space TextNode floating above the
-        // lantern. The world-space label followed the lantern off the right screen
+        // fan. The world-space label followed the fan off the right screen
         // edge as soon as the X slider offset the pose sideways, clipping the numbers
         // (#2727). A screen-space pill keeps the readout fully on-screen and readable
         // for any slider value, matching the sibling AR demos' status-pill idiom
         // (e.g. ARDepthVisualizationDemo). Shown only once the pose is placed so the
-        // numbers appear alongside the lantern they describe.
+        // numbers appear alongside the fan they describe.
         topOverlay = {
             if (isTracking && basePose != null) {
                 // Chrome over the camera feed is theme-independent and takes the glass
@@ -231,7 +226,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
                     if (isTracking && basePose == null) {
                         // Compute a pose 1 m in front of the camera, without tilt —
                         // keep the camera's yaw (facing direction) but zero-out
-                        // pitch/roll so the base pose is level and the lantern stays
+                        // pitch/roll so the base pose is level and the fan stays
                         // upright on the horizon rather than matching the phone's
                         // exact orientation.
                         val cameraPose = frame.camera.pose
@@ -258,7 +253,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
                     }
                     // Blender-style XYZ axes anchored at the base pose so the user
                     // always sees where the pose's origin sits in the world. Sliders
-                    // nudge the lantern relative to this anchor — the gizmo makes that
+                    // nudge the fan relative to this anchor — the gizmo makes that
                     // mapping visible (red = X, green = Y, blue = Z).
                     PoseNode(pose = base) {
                         Axes3DNode(
@@ -267,19 +262,19 @@ fun ARPoseDemo(onBack: () -> Unit) {
                             thickness = 0.005f,
                         )
                     }
-                    // The lantern — a real bundled GLB placed at the slider-driven pose.
-                    // `scaleToUnits = 0.3f` fits it to a 0.3 m cube so it reads clearly
+                    // The fan — a real bundled GLB placed at the slider-driven pose.
+                    // `scaleToUnits = 0.6f` fits it to a 0.6 m cube so it reads clearly
                     // at 1 m from the camera. `rememberModelInstance` returns null while
                     // the GLB is still decoding, so guard with `?.let`.
-                    lanternInstance?.let { instance ->
+                    fanInstance?.let { instance ->
                         PoseNode(pose = objectPose) {
                             ModelNode(
                                 modelInstance = instance,
-                                scaleToUnits = 0.3f,
-                                // The lantern sits centred on the slider-driven pose. A previous
+                                scaleToUnits = 0.6f,
+                                // The fan sits centred on the slider-driven pose. A previous
                                 // `centerOrigin = Position(0, -1, 0)` (bottom-align) here was a
                                 // silent no-op — the composable discarded it (fixed library-side) —
-                                // so it's removed to keep the lantern centred on the pose exactly
+                                // so it's removed to keep the fan centred on the pose exactly
                                 // as shipped, which is the natural read for a 6DoF pose marker.
                             )
                         }

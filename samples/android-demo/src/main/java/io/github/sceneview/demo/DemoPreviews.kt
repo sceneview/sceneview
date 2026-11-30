@@ -71,6 +71,7 @@ object DemoPreviews {
         "ar-scene-semantics" to PreviewPair(R.drawable.preview_ar_scene_semantics_light, R.drawable.preview_ar_scene_semantics_dark),
         "ar-splat-room" to PreviewPair(R.drawable.preview_ar_splat_room_light, R.drawable.preview_ar_splat_room_dark),
         "camera-gestures" to PreviewPair(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),
+        "camera-path" to PreviewPair(R.drawable.preview_camera_path_light, R.drawable.preview_camera_path_dark),
         "contact-shadow-preview" to PreviewPair(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
         "custom-geometry" to PreviewPair(R.drawable.preview_custom_geometry_light, R.drawable.preview_custom_geometry_dark),
         "debug-overlay" to PreviewPair(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),

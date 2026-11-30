@@ -121,9 +121,17 @@ import io.github.sceneview.material.setMetallic
 import io.github.sceneview.material.setReflectance
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.model
+import io.github.sceneview.model.renderableInstances
+import io.github.sceneview.model.renderableManager
+import io.github.sceneview.utils.readBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
@@ -156,7 +164,7 @@ import kotlin.math.sin
  * the environment's IBL finishes prefiltering.
  *
  * - **Gallery** — the nine materials at once, under a slow camera *sweep* rather than an
- *   orbit. Tap a sphere and the camera flies onto it, then hands over to *Inspect*;
+ *   orbit. Tap a bust and the camera flies onto it, then hands over to *Inspect*;
  *   leaving Inspect flies back out to the wall (#3609).
  * - **Inspect** — one of them, large, with its parameters on live sliders. *Compare* splits
  *   the stage so the material you were looking at a moment ago stays on screen next to the
@@ -239,6 +247,34 @@ internal enum class MaterialsMode(@StringRes val labelRes: Int, val analyticsMod
     Occlusion(R.string.demo_materials_mode_occlusion, "occlusion"),
 }
 
+/**
+ * The 3D geometry the nine PBR materials are draped onto. Defaults to real sculpted product
+ * geometry (Sony MDR-7506 studio headphones: crisp curves, low polycount for 9-up instancing)
+ * rather than bare shader spheres; users can switch to Air Jordan 1, Ferrari F40, or a
+ * calibration sphere at any time.
+ */
+internal enum class MaterialSubject(
+    val label: String,
+    val assetPath: String?,
+    val yawDegrees: Float,
+) {
+    MarbleBust("Marble Bust", "models/marble_bust.glb", -22f),
+    Leica("Leica M3", "models/leica_m3.glb", -24f),
+    Sneaker("Air Jordan 1", "models/air_jordan_1.glb", -28f),
+    Ferrari("Ferrari F40", "models/ferrari_f40.glb", -32f),
+    Sphere("Sphere", null, 0f),
+}
+
+private fun ModelInstance.applyStudioMaterial(material: MaterialInstance) {
+    val rm = renderableManager
+    for (ri in renderableInstances) {
+        val count = rm.getPrimitiveCount(ri)
+        for (p in 0 until count) {
+            rm.setMaterialInstanceAt(ri, p, material)
+        }
+    }
+}
+
 @Composable
 private fun ModeSelector(
     current: MaterialsMode,
@@ -273,6 +309,7 @@ private fun StudioSection(
 
     var selectedIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_INDEX) }
     var environmentIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_ENVIRONMENT_INDEX) }
+    var subject by remember { mutableStateOf(MaterialSubject.MarbleBust) }
     var compare by remember { mutableStateOf(true) }
     var animating by remember { mutableStateOf(true) }
 
@@ -287,8 +324,37 @@ private fun StudioSection(
     }
 
     val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Load ONE GPU mesh and spawn (library.size + 2) Filament instances (9 gallery + 2 inspect)
+    // so every PBR finish drapes across real sculpted geometry with zero duplicated buffers.
+    var subjectInstances by remember(subject) { mutableStateOf<List<ModelInstance>>(emptyList()) }
+    LaunchedEffect(subject, modelLoader) {
+        val path = subject.assetPath
+        if (path == null) {
+            subjectInstances = emptyList()
+            return@LaunchedEffect
+        }
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching { context.assets.readBuffer(path) }.getOrNull()
+        } ?: return@LaunchedEffect
+        // Filament JNI runs on Main (LaunchedEffect dispatcher).
+        subjectInstances = runCatching {
+            modelLoader.createInstancedModel(
+                buffer = bytes,
+                count = library.size + 2,
+            )
+        }.getOrDefault(emptyList())
+    }
+    DisposableEffect(subjectInstances) {
+        val owned = subjectInstances
+        onDispose {
+            owned.firstOrNull()?.let { runCatching { modelLoader.destroyModel(it.model) } }
+        }
+    }
 
     val environmentOption = MaterialStudio.environments[environmentIndex]
     // The skybox is DRAWN here, unlike the demo this replaces. See
@@ -747,8 +813,10 @@ private fun StudioSection(
         onSingleTapUp = { _, node ->
             if (!inspecting) onDismissGalleryHint()
             if (!inspecting && !focusing) {
-                val tapped = library.indexOfFirst { it.id == node?.name }
-                if (tapped >= 0) focusOn(tapped)
+                val tapped = generateSequence(node) { it.parent }
+                    .mapNotNull { candidate -> library.indexOfFirst { it.id == candidate.name }.takeIf { it >= 0 } }
+                    .firstOrNull()
+                if (tapped != null) focusOn(tapped)
             }
         },
         onScroll = { _, _, _, _ -> if (!inspecting) onDismissGalleryHint() },
@@ -799,6 +867,7 @@ private fun StudioSection(
         onResetSettings = {
             selectedIndex = MaterialStudio.DEFAULT_INDEX
             environmentIndex = MaterialStudio.DEFAULT_ENVIRONMENT_INDEX
+            subject = MaterialSubject.MarbleBust
             compare = true
             animating = true
             resetTick++
@@ -869,6 +938,22 @@ private fun StudioSection(
         },
         controls = {
             ModeSelector(mode, ::changeMode)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            ) {
+                MaterialSubject.entries.forEach { option ->
+                    FilterChip(
+                        selected = subject == option,
+                        onClick = { subject = option },
+                        label = { Text(option.label) },
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
             // The wall does not look interactive — nine spheres read as a picture (#3609).
             // The sheet says so once, in Gallery only, where it is true.
@@ -1038,43 +1123,102 @@ private fun StudioSection(
                 // the origin is exactly what makes the two balls read as a pair.
                 autoCenterContent = false,
             ) {
+                val hasObjectInstances = subjectInstances.size >= library.size + 2
                 if (inspecting) {
                     if (compare) {
-                        SphereNode(
-                            radius = MaterialStudio.COMPARE_RADIUS,
-                            stacks = MaterialStudio.BALL_STACKS,
-                            slices = MaterialStudio.BALL_SLICES,
-                            materialInstance = baseInstance,
-                            position = Position(-MaterialStudio.COMPARE_OFFSET, 0f, 0f),
-                        )
-                        SphereNode(
-                            radius = MaterialStudio.COMPARE_RADIUS,
-                            stacks = MaterialStudio.BALL_STACKS,
-                            slices = MaterialStudio.BALL_SLICES,
-                            materialInstance = instances[selectedIndex],
-                            position = Position(MaterialStudio.COMPARE_OFFSET, 0f, 0f),
-                        )
+                        if (hasObjectInstances) {
+                            val leftObj = subjectInstances[library.size]
+                            val rightObj = subjectInstances[library.size + 1]
+                            key(subject, "compare-left", selected.id) {
+                                ModelNode(
+                                    modelInstance = leftObj,
+                                    scaleToUnits = MaterialStudio.COMPARE_RADIUS * 2.25f,
+                                    centerOrigin = Position(0f, 0f, 0f),
+                                    position = Position(-MaterialStudio.COMPARE_OFFSET, 0f, 0f),
+                                    rotation = Rotation(y = subject.yawDegrees),
+                                    autoAnimate = false,
+                                    apply = { leftObj.applyStudioMaterial(baseInstance) },
+                                )
+                            }
+                            key(subject, "compare-right", selected.id) {
+                                ModelNode(
+                                    modelInstance = rightObj,
+                                    scaleToUnits = MaterialStudio.COMPARE_RADIUS * 2.25f,
+                                    centerOrigin = Position(0f, 0f, 0f),
+                                    position = Position(MaterialStudio.COMPARE_OFFSET, 0f, 0f),
+                                    rotation = Rotation(y = subject.yawDegrees),
+                                    autoAnimate = false,
+                                    apply = { rightObj.applyStudioMaterial(instances[selectedIndex]) },
+                                )
+                            }
+                        } else {
+                            SphereNode(
+                                radius = MaterialStudio.COMPARE_RADIUS,
+                                stacks = MaterialStudio.BALL_STACKS,
+                                slices = MaterialStudio.BALL_SLICES,
+                                materialInstance = baseInstance,
+                                position = Position(-MaterialStudio.COMPARE_OFFSET, 0f, 0f),
+                            )
+                            SphereNode(
+                                radius = MaterialStudio.COMPARE_RADIUS,
+                                stacks = MaterialStudio.BALL_STACKS,
+                                slices = MaterialStudio.BALL_SLICES,
+                                materialInstance = instances[selectedIndex],
+                                position = Position(MaterialStudio.COMPARE_OFFSET, 0f, 0f),
+                            )
+                        }
                     } else {
-                        SphereNode(
-                            radius = MaterialStudio.HERO_RADIUS,
-                            stacks = MaterialStudio.BALL_STACKS,
-                            slices = MaterialStudio.BALL_SLICES,
-                            materialInstance = instances[selectedIndex],
-                        )
+                        if (hasObjectInstances) {
+                            val heroObj = subjectInstances[library.size + 1]
+                            key(subject, "hero", selected.id) {
+                                ModelNode(
+                                    modelInstance = heroObj,
+                                    scaleToUnits = MaterialStudio.HERO_RADIUS * 2.25f,
+                                    centerOrigin = Position(0f, 0f, 0f),
+                                    rotation = Rotation(y = subject.yawDegrees),
+                                    autoAnimate = false,
+                                    apply = { heroObj.applyStudioMaterial(instances[selectedIndex]) },
+                                )
+                            }
+                        } else {
+                            SphereNode(
+                                radius = MaterialStudio.HERO_RADIUS,
+                                stacks = MaterialStudio.BALL_STACKS,
+                                slices = MaterialStudio.BALL_SLICES,
+                                materialInstance = instances[selectedIndex],
+                            )
+                        }
                     }
                 } else {
                     val positions = MaterialStudio.wallPositions()
                     library.forEachIndexed { index, material ->
-                        key(material.id) {
-                            SphereNode(
-                                radius = MaterialStudio.BALL_RADIUS,
-                                stacks = MaterialStudio.BALL_STACKS,
-                                slices = MaterialStudio.BALL_SLICES,
-                                materialInstance = instances[index],
-                                position = positions[index],
-                                // Picked back out by name in `onSingleTapUp` above.
-                                apply = { name = material.id },
-                            )
+                        key(subject, material.id) {
+                            if (hasObjectInstances) {
+                                val cellObj = subjectInstances[index]
+                                ModelNode(
+                                    modelInstance = cellObj,
+                                    scaleToUnits = MaterialStudio.OBJECT_UNITS,
+                                    centerOrigin = Position(0f, 0f, 0f),
+                                    position = positions[index],
+                                    rotation = Rotation(y = subject.yawDegrees),
+                                    autoAnimate = false,
+                                    // Picked back out by name in `onSingleTapUp` above.
+                                    apply = {
+                                        name = material.id
+                                        cellObj.applyStudioMaterial(instances[index])
+                                    },
+                                )
+                            } else {
+                                SphereNode(
+                                    radius = MaterialStudio.BALL_RADIUS,
+                                    stacks = MaterialStudio.BALL_STACKS,
+                                    slices = MaterialStudio.BALL_SLICES,
+                                    materialInstance = instances[index],
+                                    position = positions[index],
+                                    // Picked back out by name in `onSingleTapUp` above.
+                                    apply = { name = material.id },
+                                )
+                            }
                         }
                     }
                 }
@@ -1115,8 +1259,10 @@ private fun StudioSection(
                     animationSpec = SceneViewTokens.Motion.fade(),
                     label = "galleryCaptionVisibility",
                 )
+                // Under the cell's lowest point: a bust stands [MaterialStudio.OBJECT_UNITS]
+                // tall, a little more than a ball's diameter.
                 val positions = if (!inspecting) MaterialStudio.wallPositions().map {
-                    Position(it.x, it.y - MaterialStudio.BALL_RADIUS, it.z)
+                    Position(it.x, it.y - MaterialStudio.OBJECT_UNITS / 2f, it.z)
                 } else if (compare) listOf(
                     Position(-MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
                     Position(MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
@@ -1495,13 +1641,13 @@ private fun lerpColor(from: Color, to: Color, amount: Float): Color {
  * over from the retired `occlusion-material` demo (#1776), which #2239 Batch 4 folded in
  * here, with its framing unchanged (#2304).
  *
- * A helmet sits at the origin under a static camera. A plane stands between the two at
- * `z = +0.7 m` with its edge on the helmet's centre line.
+ * An armchair sits at the origin under a static camera. A plane stands between the two at
+ * `z = +0.7 m` with its edge on the armchair's centre line.
  *
  * - **Occluder visible ON** — the plane wears a tinted unlit material, so the user can see
- *   where it is. It hides the half of the helmet behind it because it is painted over it.
+ *   where it is. It hides the half of the armchair behind it because it is painted over it.
  * - **Occluder visible OFF** — the same plane wears the occlusion material. It paints no
- *   pixels at all, yet still writes depth, so the half of the helmet behind it fails the
+ *   pixels at all, yet still writes depth, so the half of the armchair behind it fails the
  *   depth test and disappears into the background. A sharp vertical cut, and nothing on top
  *   of it. That is the whole feature.
  *
@@ -1520,8 +1666,8 @@ private fun OcclusionSection(
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Hoisted so the helmet loads once — re-toggling the occluder never re-parses the GLB.
-    val helmetInstance = rememberModelInstance(modelLoader, "models/moto_helmet_v2.glb")
+    // Hoisted so the sculpture loads once — re-toggling the occluder never re-parses the GLB.
+    val armchairInstance = rememberModelInstance(modelLoader, "models/marble_bust.glb")
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.
@@ -1530,13 +1676,13 @@ private fun OcclusionSection(
         Color(0.4f, 0.4f, 0.45f, 1f),
     )
 
-    // Default `false` so the section opens on the actual feature — a helmet visibly cut by an
+    // Default `false` so the section opens on the actual feature — an armchair visibly cut by an
     // invisible plane — and the ground truth is one tap away, not the other way round.
     var occluderVisible by remember { mutableStateOf(false) }
 
     val firstFrame = rememberFirstFrameState(engine)
-    // The section is a helmet cut by a plane: without the helmet there is nothing to cut (#4459).
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = helmetInstance != null)
+    // The section is an armchair cut by a plane: without the armchair there is nothing to cut (#4459).
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = armchairInstance != null)
 
     DemoScaffold(
         title = stringResource(R.string.demo_materials_title),
@@ -1604,17 +1750,25 @@ private fun OcclusionSection(
                 environment = rememberModelDemoEnvironment(environmentLoader, firstFrame),
                 // Static camera — the section is about depth ordering at a fixed viewpoint.
                 // eye x == target x == 0, so the occluder's edge (world x = 0) projects to
-                // the screen centre: a clean vertical cut down the helmet's middle (#2304).
+                // the screen centre: a clean vertical cut down the armchair's middle (#2304).
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = Position(0f, 0.2f, 1.4f),
                     targetPosition = Position(0f, 0f, 0f),
                 ),
-                // The hand-authored helmet + plane positions are meaningful — keep them in
+                // The hand-authored armchair + plane positions are meaningful — keep them in
                 // world space instead of letting the union bbox auto-centre move them.
                 autoCenterContent = false,
             ) {
-                helmetInstance?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 0.6f)
+                armchairInstance?.let { instance ->
+                    // Centred on the origin: the armchair's own origin sits under its base,
+                    // so without it the chair would hang above the occluder's cut.
+                    ModelNode(
+                        modelInstance = instance,
+                        // 0.36 m wide: this camera's lens is long, and the whole chair has to
+                        // fit with room around it for the cut to read.
+                        scaleToUnits = 0.36f,
+                        centerOrigin = Position(0f, 0f, 0f),
+                    )
                 }
                 PlaneNode(
                     size = Size(x = 1.4f, y = 1.4f, z = 0f),
@@ -1624,7 +1778,7 @@ private fun OcclusionSection(
                 )
             }
             LoadingScrim(
-                loading = helmetInstance == null,
+                loading = armchairInstance == null,
                 label = stringResource(R.string.demo_materials_loading),
             )
         }

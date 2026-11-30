@@ -209,12 +209,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /**
-     * Asset path of the bundled motorcycle helmet GLB (sayedgamal655, CC-BY 4.0) — the
-     * comparison model of the Depth / People occlusion demos. It replaced the Khronos
-     * *DamagedHelmet*, whose original is CC-BY-NC and so cannot sit on a promotional screen.
-     */
-    const val HELMET_ASSET = "models/moto_helmet_v2.glb"
+    /** Rivet Aiden armchair (Amazon, CC-BY 4.0), shown at its real longest side. */
+    const val ARMCHAIR_ASSET = "models/rivet_aiden_armchair.glb"
+    const val ARMCHAIR_SIZE_METRES = 0.93f
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF
@@ -492,40 +489,32 @@ internal object DemoMath {
     const val CONTACT_FLOAT_PERIOD_NANOS = 3_400_000_000L
 
     /**
-     * Rest height (metres, box **centre**) of the floating box.
+     * Rest height (metres, subject **centre**) of the floating twin.
      *
-     * The two boxes are 0.38 m apart along X and never intersect, so what this constant buys is
-     * a **vertical reading order on screen**, not a physical gap. The real geometry, with the
-     * demo's 0.38 m box edge (half-edge 0.19 m) and 0.34 m hop peak:
+     * The two subjects are 0.82 m apart along X and never intersect, so what this constant buys is
+     * a **vertical reading order on screen** in addition to their horizontal separation. The real
+     * geometry, with the demo's real-size Nike Air Jordan 1 pair (0.150 m tall, half-height
+     * 0.075 m) and 0.34 m hop peak:
      *
      * | face | metres |
      * |---|---|
-     * | grounded box top, at its landing pose | 0.38 |
-     * | grounded box top, at the peak of the hop | 0.72 |
-     * | floating box bottom, at the bottom of the bob | 0.38 |
-     * | floating box top, at the bottom of the bob | 0.76 |
-     * | floating box top, at the top of the bob | 0.86 |
+     * | grounded subject top, at its landing pose | 0.150 |
+     * | grounded subject top, at the peak of the hop | 0.490 |
+     * | floating subject bottom, at the bottom of the bob | 0.615 |
+     * | floating subject top, at the bottom of the bob | 0.765 |
+     * | floating subject top, at the top of the bob | 0.865 |
      *
-     * So there is **no face-to-face clearance over the hopping box**: at the peak of the hop the
-     * grounded box's top face is 0.34 m *above* the floating box's lowest bottom face — the two
-     * silhouettes overlap in screen-Y, and they are only told apart by their 0.38 m horizontal
-     * separation. Against the grounded box's *landing* pose the two faces are exactly flush
-     * (0.38 m vs 0.38 m, 0.00 m of clearance), which is the floor this constant may never sink
-     * below.
+     * Every phase keeps full face-to-face clearance: even at the peak of the hop, the floating
+     * subject's lowest bottom face (0.615 m) stays 0.125 m above the grounded subject's highest
+     * top face (0.490 m), so the silhouettes never overlap in screen-Y. Its lowest top face
+     * (0.765 m) sits 0.275 m above the hopping peak (0.490 m), and its highest top face (0.865 m)
+     * stays 0.275 m below the 32 cm wall clock (1.140 m). All four figures are pinned by the
+     * `floatHoverY stool bounds clear the landed stool and stay below the wall clock` test.
      *
-     * A genuine clearance over the *peak* is geometrically impossible in this room and was not
-     * what shipped: it would need a rest centre above `0.72 + bob + half-edge = 0.96 m`, whose
-     * top face at 1.20 m punches through the wall TV's bottom edge (0.93 m). The room affords a
-     * rest centre of at most 0.69 m.
-     *
-     * What the constants *do* guarantee, and what carries the "aloft" reading at every phase, is
-     * a **top-face** ordering: the floating box's top face at its lowest (0.76 m) still sits
-     * 0.04 m above the grounded box's top face at its highest (0.72 m), so the floating box is
-     * never overtaken by its hopping twin. Its own top face stays 0.07 m below the wall TV
-     * (0.86 m vs 0.93 m). All four figures are pinned by the
-     * `floatHoverY box faces clear the landed box and stay below the wall TV` test.
+     * Kept at 0.74 m (matching `CONTACT_CAMERA_TARGET.y = 0.75 m`) after swapping from the 0.458 m
+     * workshop stool to the 0.150 m Air Jordan 1 pair.
      */
-    const val CONTACT_FLOAT_CENTER_Y_METERS = 0.62f
+    const val CONTACT_FLOAT_CENTER_Y_METERS = 0.74f
 
     /** Peak bob deviation of the floating box from [CONTACT_FLOAT_CENTER_Y_METERS], metres. */
     const val CONTACT_FLOAT_BOB_METERS = 0.05f

@@ -34,17 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.ui.ExpandableColumn
 import io.github.sceneview.demo.DemoEntry
-import io.github.sceneview.demo.IN_REVIEW_BADGE_VISIBLE
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
-import io.github.sceneview.sample.ui.demoCategoryAccent
 
 /**
  * The "What's new" surface — a card at the head of the Samples grid plus the
@@ -150,7 +147,8 @@ fun WhatsNewSheet(
     onDemoClick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val demoTitles = rememberNewsDemos()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     DemoModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.statusBarsPadding(),
@@ -187,75 +185,28 @@ fun WhatsNewSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 inReviewDemos.forEach { demo ->
-                    InReviewDemoRow(demo = demo, onClick = { onDemoClick(demo.id) })
+                    WhatsNewFeatureCard(
+                        headline = stringResource(demo.titleRes) + ": " + stringResource(demo.subtitleRes), category = WhatsNewCategory.Added,
+                        demoTitles = listOf(demo to stringResource(demo.titleRes)),
+                        onDemoClick = onDemoClick,
+                    )
                 }
             }
 
+            if (releases.isEmpty() && inReviewDemos.isEmpty()) WhatsNewEmptyState()
             releases.forEach { release ->
-                ReleaseSection(release = release)
+                ReleaseSection(release = release, demoTitles = demoTitles, onDemoClick = onDemoClick)
             }
         }
     }
 }
 
 @Composable
-private fun InReviewDemoRow(demo: DemoEntry, onClick: () -> Unit) {
-    val accent = demoCategoryAccent(demo.category)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = demo.icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(22.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(demo.titleRes),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-                Text(
-                    text = stringResource(demo.subtitleRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // #3800: the full string never fit one line next to the "In
-                    // review" badge and was hard-clipped mid-sentence. Two lines
-                    // covers every current subtitle; an ellipsis is only a
-                    // safety net if a future one is longer still.
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 16.sp,
-                )
-            }
-            // Debug-only: the row itself is a user-facing "try this" entry, the
-            // chip on it is internal review vocabulary. See IN_REVIEW_BADGE_VISIBLE.
-            if (IN_REVIEW_BADGE_VISIBLE) {
-                Text(
-                    text = stringResource(R.string.samples_chip_in_review),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReleaseSection(release: WhatsNewRelease) {
+private fun ReleaseSection(
+    release: WhatsNewRelease,
+    demoTitles: List<Pair<DemoEntry, String>> = emptyList(),
+    onDemoClick: (String) -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -287,6 +238,8 @@ private fun ReleaseSection(release: WhatsNewRelease) {
                     category = category,
                     highlights = group,
                     stateKey = "${release.version}-$category",
+                    demoTitles = demoTitles,
+                    onDemoClick = onDemoClick,
                 )
             }
         }
@@ -298,6 +251,8 @@ private fun CategoryGroup(
     category: WhatsNewCategory,
     highlights: List<WhatsNewHighlight>,
     stateKey: String,
+    demoTitles: List<Pair<DemoEntry, String>>,
+    onDemoClick: (String) -> Unit,
 ) {
     val accent = categoryAccent(category)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -317,21 +272,10 @@ private fun CategoryGroup(
             stateKey = stateKey,
             spacing = 6.dp,
         ) { highlight ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .size(6.dp)
-                        .background(color = accent, shape = CircleShape),
-                )
-                Text(
-                    text = highlight.headline,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            WhatsNewFeatureCard(
+                headline = highlight.headline, category = category,
+                demoTitles = demoTitles, onDemoClick = onDemoClick,
+            )
         }
     }
 }
@@ -342,9 +286,9 @@ private const val WHATS_NEW_COLLAPSED_HIGHLIGHTS = 3
 @Composable
 private fun categoryAccent(category: WhatsNewCategory) = when (category) {
     WhatsNewCategory.Added -> MaterialTheme.colorScheme.primary
-    WhatsNewCategory.Fixed -> MaterialTheme.colorScheme.tertiary
-    WhatsNewCategory.Changed -> MaterialTheme.colorScheme.secondary
-    WhatsNewCategory.Performance -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Fixed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Changed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Performance -> androidx.compose.ui.graphics.Color(0xFF638AFF)
     WhatsNewCategory.Removed -> MaterialTheme.colorScheme.error
 }
 

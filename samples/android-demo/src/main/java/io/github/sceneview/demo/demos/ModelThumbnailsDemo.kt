@@ -73,20 +73,19 @@ import java.util.Locale
 private const val TAG = "ModelThumbnailsDemo"
 
 /**
- * The models the demo ships, as a library would list them: one thumbnail each, per angle. The
- * night circuit is left out: it is a whole set, with quantized positions (see [ModelSnapshot]).
+ * The unified iconic hero models the demo ships: one thumbnail each, per angle.
+ * Every entry is normalized (+Z front, y = 0 floor, real-world metres).
  */
 private val THUMBNAIL_MODELS = listOf(
-    "models/phoenix_bird.glb" to "Phoenix Bird",
-    "models/moto_helmet_v2.glb" to "Motorcycle Helmet",
-    "models/khronos_glam_velvet_sofa.glb" to "Velvet Sofa",
-    "models/khronos_sheen_chair.glb" to "Sheen Chair",
-    "models/khronos_iridescent_dish.glb" to "Olive Dish",
-    "models/khronos_lantern.glb" to "Lantern",
-    "models/khronos_toy_car.glb" to "Toy Car",
-    "models/quaternius_ranger.glb" to "Ranger",
-    "models/khronos_fox.glb" to "Fox",
-    "models/shiba.glb" to "Shiba",
+    "models/ferrari_f40.glb" to "Ferrari F40",
+    "models/porsche_911.glb" to "Porsche 911 Turbo",
+    "models/air_jordan_1.glb" to "Nike Air Jordan 1",
+    "models/dji_mavic_3.glb" to "DJI Mavic 3 Cine",
+    "models/canon_eos_rp_v2.glb" to "Canon EOS RP",
+    "models/apple_watch_series_7.glb" to "Apple Watch Series 7",
+    "models/chess_set.glb" to "Marble chess set",
+    "models/sony_mdr_7506.glb" to "Sony MDR-7506",
+    "models/nintendo_switch_oled.glb" to "Nintendo Switch OLED",
 )
 
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */

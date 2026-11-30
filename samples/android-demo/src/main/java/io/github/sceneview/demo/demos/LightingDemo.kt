@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Lens
 import androidx.compose.material.icons.filled.Pause
@@ -56,6 +55,8 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.Dithering
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.createEnvironment
@@ -78,12 +79,16 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
+import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -443,6 +448,10 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingStage.RIM_ELEVATION_DEGREES,
     )
 
+    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
+
     DemoScaffold(
         title = stringResource(R.string.demo_lighting_title),
         onBack = onBack,
@@ -495,16 +504,6 @@ fun LightingDemo(onBack: () -> Unit) {
         },
         dock = listOf(
             DockItem(
-                icon = Icons.Filled.Cloud,
-                label = "Sky",
-                // Only the image rig owns this choice: the studio has no sky by definition and
-                // the sun rig's sky *is* the demonstration. A dock item that silently does
-                // nothing is worse than one that says it cannot.
-                enabled = rig == LightingRig.Image,
-                selected = skyVisible,
-                onClick = { showSky = !showSky },
-            ),
-            DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 label = "Animate",
                 selected = orbiting,
@@ -524,6 +523,10 @@ fun LightingDemo(onBack: () -> Unit) {
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
             ),
+            // Recenter took Sky's place: the dock holds four, the camera keeps the user's framing
+            // after a drag for good, and Sky — enabled on one rig of three — is the Image rig's
+            // own switch in Settings already. Last, next to Settings, as on every screen.
+            recenterDockItem(recenter),
         ),
         controls = {
             RigSelector(rig) { next ->
@@ -757,6 +760,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 engine = engine,
                 view = view,
                 scene = scene,
+                renderInvalidator = renderInvalidator,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
@@ -776,6 +780,8 @@ fun LightingDemo(onBack: () -> Unit) {
                 // the orbit pivot.
                 autoCenterContent = false,
                 cameraManipulator = rememberHeroOrbitCameraManipulator(
+                    recenterGeneration = recenter.generation,
+                    requestRender = renderInvalidator::requestRender,
                     trigger = orbiting && heroInstance != null,
                     radius = orbitRadius,
                     yHeight = LightingStage.orbitHeight(orbitRadius),
@@ -808,10 +814,35 @@ fun LightingDemo(onBack: () -> Unit) {
 
                 // ── The stage ────────────────────────────────────────────────────────────────
                 LightingStageFloor()
+                // An IBL casts no shadow: under the Image rig the car needs a contact pool to
+                // stand on the slab. The analytic rigs throw a real shadow and need none.
+                if (rig == LightingRig.Image) {
+                    ContactShadow(
+                        size = Size(
+                            x = 2f * (LightingStage.HERO_SHADOW_HALF_U + LightingStage.HERO_SHADOW_FADE),
+                            y = 0f,
+                            z = 2f * (LightingStage.HERO_SHADOW_HALF_V + LightingStage.HERO_SHADOW_FADE),
+                        ),
+                        intensity = 0.6f,
+                        footprint = ContactShadowFootprint(
+                            halfU = LightingStage.HERO_SHADOW_HALF_U,
+                            halfV = LightingStage.HERO_SHADOW_HALF_V,
+                            fade = LightingStage.HERO_SHADOW_FADE,
+                            cornerRadius = LightingStage.HERO_SHADOW_CORNER,
+                        ),
+                        position = Position(y = LightingStage.HERO_BASE_Y + 0.002f),
+                        rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
+                    )
+                }
                 heroInstance?.let { instance ->
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = LightingStage.HERO_UNITS,
+                        // Base on the floor, not centre on the origin, so the chair stands on the
+                        // slab instead of hovering above it.
+                        centerOrigin = Position(y = -1f),
+                        position = Position(y = LightingStage.HERO_BASE_Y),
+                        rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
                     )
                 }
                 SphereNode(

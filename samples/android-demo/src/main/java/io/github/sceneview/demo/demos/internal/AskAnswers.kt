@@ -184,7 +184,7 @@ internal object ScriptedAnswerProvider : AnswerProvider {
     )
 
     /** For anything the script does not know. */
-    internal val FALLBACK = AskAnswer("Ask me *tomorrow!*", Doodle.Underline)
+    internal val FALLBACK = AskAnswer("Try a *room question*.", Doodle.Underline, reply = "This offline demo knows a few room questions. Try: How far is that wall? Live answers are available when the service is connected.")
 
     override suspend fun answer(question: String, context: AskContext): AskAnswer =
         match(question)?.answer?.invoke(context) ?: FALLBACK

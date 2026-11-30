@@ -86,9 +86,16 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val HELMET_ASSET = "models/moto_helmet_v2.glb"
+/**
+ * The subject: the DJI Mavic 3 Cine drone (aurumjuda747, CC-BY 4.0) — a compact, high-detail
+ * hardware subject inspected simultaneously from main and Picture-in-Picture cameras.
+ */
+private const val HELMET_ASSET = "models/leica_m3.glb"
 
-/** The helmet's largest side, in metres; it stands on the floor. */
+/**
+ * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a
+ * tabletop model of a room, so the 93 cm chair is drawn at the 0.5 m the stage was framed for.
+ */
 private const val HELMET_SIZE = 0.5f
 
 /** How far from the centre a tap can walk the helmet: both cameras keep the whole stage in frame. */

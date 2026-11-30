@@ -538,7 +538,7 @@ class DemoMathTest {
         // streamed file:// URI. glTF is +Y up: a placement may turn a model, never tip it.
         val bundled = bundledModel("models").listFiles { file -> file.extension == "glb" }!!
             .map { "models/${it.name}" }
-        assertTrue("the helmet must be among $bundled", DemoMath.HELMET_ASSET in bundled)
+        assertTrue("the armchair must be among $bundled", DemoMath.ARMCHAIR_ASSET in bundled)
         for (path in bundled + "file:///data/user/0/app/cache/streamed.glb") {
             val rotation = Quaternion.fromEuler(DemoMath.placementRotationFor(path))
             assertEquals("$path tilt", 0f, PlacementRotation.tiltDegrees(rotation), 1e-4f)
@@ -546,14 +546,14 @@ class DemoMathTest {
     }
 
     @Test
-    fun `the helmet stands in AR the way the Model Viewer shows it`() {
+    fun `the armchair stands in AR the way the Model Viewer shows it`() {
         // Whatever up-axis conversion the file carries in its node rotations, gltfio applies it
-        // on load, which is why the Model Viewer — no correction at all — shows the helmet
+        // on load, which is why the Model Viewer — no correction at all — shows the armchair
         // upright. The AR placement must keep exactly those axes.
-        val root = glbRootRotation(bundledModel(DemoMath.HELMET_ASSET))
+        val root = glbRootRotation(bundledModel(DemoMath.ARMCHAIR_ASSET))
         val viewer = root
-        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.HELMET_ASSET)) * root
-        assertSameAxes("helmet AR vs viewer", viewer, ar)
+        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET)) * root
+        assertSameAxes("armchair AR vs viewer", viewer, ar)
 
         // The regression (#3735): the #1477 correction undid that conversion and tipped the
         // helmet's up axis a full 90° — on its back, visor to the ceiling, in AR only.
@@ -733,7 +733,7 @@ class DemoMathTest {
     @Test
     fun `floatHoverY never leaves the bob envelope`() {
         // Sample a whole period densely: the hover must stay within ±bob of the rest height,
-        // so the floating vase can never drift into the floor or the wall painting.
+        // so the floating stool can never drift into the floor or the wall clock.
         for (i in 0..200) {
             val t = floatPeriod * i / 200
             val y = DemoMath.floatHoverY(t)
@@ -751,65 +751,66 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY vase bounds clear the landed vase and stay below the wall painting`() {
-        // Asserts on box FACES, never on centres: a centre comparison is satisfied by two boxes
+    fun `floatHoverY stool bounds clear the landed stool and stay below the wall clock`() {
+        // Asserts on subject FACES, never on centres: a centre comparison is satisfied by two boxes
         // that visibly interpenetrate, so it cannot testify to any clearance (#2961 — the
         // predecessor of this test compared centres while its comment claimed a face clearance).
-        // The vases stand 0.38 m tall (VASE_HEIGHT_METERS in the demo), so the half-height is
-        // 0.19 m; the demo seats the grounded vase's base at the hop height and the floating
-        // vase's centre at floatHoverY(). "Box" below is the vase's bounding box.
-        assertEquals(0.38f, io.github.sceneview.demo.demos.VASE_HEIGHT_METERS, eps)
-        val boxHalfEdge = io.github.sceneview.demo.demos.VASE_HEIGHT_METERS / 2f
+        // The comparison subjects stand at their real height, 0.150 m (Air Jordan 1 pair,
+        // STOOL_HEIGHT_METERS in the demo), so the half-height is 0.075 m; the demo seats the
+        // grounded subject's base at the hop height and the floating subject's centre at
+        // floatHoverY(). "Box" below is its bounding box.
+        assertEquals(0.150f, io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS, eps)
+        val boxHalfEdge = io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS / 2f
         val groundedLandedTop = boxHalfEdge + boxHalfEdge
         val groundedPeakTop = boxHalfEdge + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + boxHalfEdge
         val floatingLowestBottom = floatCenter - floatBob - boxHalfEdge
         val floatingLowestTop = floatCenter - floatBob + boxHalfEdge
         val floatingHighestTop = floatCenter + floatBob + boxHalfEdge
 
-        // 1. Floor of the design: the floating box's bottom face never sinks below the grounded
-        // box's top face at its LANDING pose. Measured clearance is 0.000 m — the two faces are
-        // exactly flush (0.38 m), so this bound is knife-edge and any downward drift breaks it.
+        // 1. Floor of the design: the floating box's bottom face stays well above the grounded
+        // box's top face at its LANDING pose (0.615 m over 0.150 m → 0.465 m clearance).
         val landedClearance = floatingLowestBottom - groundedLandedTop
         assertTrue(
             "floating bottom ($floatingLowestBottom m) must not sink below the landed box's top " +
                 "($groundedLandedTop m) — clearance ${landedClearance} m, must be >= 0.000 m",
             landedClearance >= -eps,
         )
+        assertEquals("landed face clearance, metres", 0.465f, landedClearance, eps)
 
-        // 2. And the honest converse: over the PEAK of the hop there is NO clearance at all. The
-        // grounded box's top face rises 0.340 m ABOVE the floating box's lowest bottom face; the
-        // silhouettes overlap in screen-Y and are told apart only by their 0.38 m X separation.
-        // Pinned so the KDoc's stated overlap can never quietly stop matching the constants.
-        assertEquals(
-            "grounded peak top ($groundedPeakTop m) vs floating lowest bottom " +
-                "($floatingLowestBottom m): overlap must be 0.340 m, not a clearance",
-            0.340f,
-            groundedPeakTop - floatingLowestBottom,
-            eps,
+        // 2. Full face-to-face clearance even over the PEAK of the hop: the floating box's lowest
+        // bottom face (0.615 m) stays 0.125 m above the grounded box's peak top face (0.490 m),
+        // so the silhouettes never overlap in screen-Y.
+        val peakClearance = floatingLowestBottom - groundedPeakTop
+        assertTrue(
+            "floating lowest bottom ($floatingLowestBottom m) must clear grounded peak top " +
+                "($groundedPeakTop m) — clearance ${peakClearance} m, expected 0.125 m",
+            peakClearance > eps,
         )
+        assertEquals("peak face clearance, metres", 0.125f, peakClearance, eps)
 
-        // 3. What actually carries the "aloft" reading at every phase is the TOP-face ordering:
-        // the floating box's top face at its lowest still clears the grounded box's top face at
-        // its highest by 0.040 m, so the hopping twin never overtakes it.
+        // 3. Top-face ordering: the floating box's top face at its lowest (0.765 m) clears the
+        // grounded box's top face at its highest (0.490 m) by 0.275 m, so the hopping twin never
+        // overtakes it.
         val topMargin = floatingLowestTop - groundedPeakTop
         assertTrue(
             "floating top at the bottom of the bob ($floatingLowestTop m) must stay above the " +
                 "grounded top at the peak of the hop ($groundedPeakTop m) — margin ${topMargin} m, " +
-                "expected 0.040 m",
+                "expected 0.275 m",
             topMargin > eps,
         )
-        assertEquals("top-face margin, metres", 0.040f, topMargin, eps)
+        assertEquals("top-face margin, metres", 0.275f, topMargin, eps)
 
-        // 4. Headroom: the floating vase's top stays 0.055 m below the wall painting's bottom edge
-        // (frame centre y = 1.3 m, height 0.77 m → bottom 0.915 m) so they never visually overlap.
+        // 4. Headroom: the floating subject's top (0.865 m) stays 0.275 m below the wall clock's
+        // bottom edge (clock centre y = 1.3 m, diameter 0.32 m → bottom 1.14 m) so they never
+        // visually overlap.
         val frameBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
             io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
         val frameMargin = frameBottom - floatingHighestTop
         assertTrue(
-            "floating vase top ($floatingHighestTop m) must stay below the painting's bottom " +
-                "($frameBottom m) — margin ${frameMargin} m, expected 0.055 m",
+            "floating top ($floatingHighestTop m) must stay below the clock's bottom " +
+                "($frameBottom m) — margin ${frameMargin} m, expected 0.275 m",
             frameMargin > eps,
         )
-        assertEquals("wall-painting headroom, metres", 0.055f, frameMargin, 0.002f)
+        assertEquals("wall-clock headroom, metres", 0.275f, frameMargin, 0.002f)
     }
 }
