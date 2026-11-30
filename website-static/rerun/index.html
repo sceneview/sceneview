@@ -1,2 +1,1105 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page moved — SceneView</title><meta http-equiv="refresh" content="0;url=/playground.html"><link rel="canonical" href="https://sceneview.github.io/playground.html"><meta name="robots" content="noindex"><script>location.replace("/playground.html" + location.search + location.hash);</script></head><body><p>This page has moved. <a href="/playground.html">Continue to SceneView</a>.</p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https:; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <!-- This page's address can hold a recording's link (`?url=`), possibly a signed one. A page
+       of this site opened from here would otherwise receive that address as its referrer, and
+       report it to the site's analytics. Other hosts already got the origin alone; with this,
+       every request and every link from this page does. -->
+  <meta name="referrer" content="strict-origin">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch(e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
+       Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
+  <script src="/assets/analytics.js"></script>
+  <title>AR Session Viewer — SceneView</title>
+  <meta name="description" content="View and share AR debug sessions captured with SceneView. Powered by Rerun.io.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#005bc1">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+  <!-- Open Graph (will be overwritten by JS once metadata loaded) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AR Session — SceneView">
+  <meta property="og:description" content="Interactive AR debug session viewer.">
+  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+
+  <style>
+    :root {
+      --color-primary: #005bc1;
+      --color-primary-dim: #0050aa;
+      --color-tertiary: #6446cd;
+      --color-on-surface: #1e3256;
+      --color-on-surface-variant: #4c5f85;
+      --color-on-primary: #f9f8ff;
+      --color-surface: #f9f9ff;
+      --color-surface-container: #e9edff;
+      --color-surface-container-high: #e0e8ff;
+      --color-outline: #687ba3;
+      --color-outline-variant: #9fb2dd;
+      --color-status-stable: #16a34a;
+      --color-status-warning: #f59e0b;
+      --color-status-error: #dc2626;
+      --gradient-hero: linear-gradient(135deg, #005bc1 0%, #6446cd 100%);
+      --shadow-card: 0 12px 32px rgba(30, 50, 86, 0.06);
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
+      --header-height: 56px;
+    }
+    [data-theme="dark"] {
+      --color-primary: #79c0ff;
+      --color-primary-dim: #58a6ff;
+      --color-tertiary: #d2a8ff;
+      --color-on-surface: #f0f6fc;
+      --color-on-surface-variant: #c9d1d9;
+      --color-on-primary: #001d3d;
+      --color-surface: #0d1117;
+      --color-surface-container: #21262d;
+      --color-surface-container-high: #282e36;
+      --color-outline: #30363d;
+      --color-outline-variant: #484f58;
+      --color-status-warning: #fbbf24;
+      --color-status-error: #f87171;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0; padding: 0;
+      height: 100%; width: 100%;
+      font-family: var(--font-body);
+      background: var(--color-surface);
+      color: var(--color-on-surface);
+      overflow: hidden;
+    }
+    body { display: block; padding-top: var(--header-height); }
+
+    /* ── Header ────────────────────────────────────────────────────── */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--header-height);
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 16px;
+      background: var(--color-surface);
+      border-bottom: 1px solid var(--color-outline-variant);
+      z-index: 10;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none;
+      color: var(--color-on-surface);
+      font-weight: 600;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .brand-mark {
+      width: 28px; height: 28px;
+      background: var(--gradient-hero);
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.5px;
+    }
+    .session-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex; flex-direction: column;
+      line-height: 1.2;
+    }
+    .session-title {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-sub {
+      font-size: 12px;
+      color: var(--color-on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-sub .sep { opacity: 0.5; margin: 0 6px; }
+    .session-sub .quality-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 4px;
+      background: var(--color-status-stable);
+    }
+    .session-sub .quality-dot.warning { background: var(--color-status-warning); }
+    .session-sub .quality-dot.error { background: var(--color-status-error); }
+
+    .toolbar {
+      display: flex; gap: 6px; align-items: center;
+      flex-shrink: 0;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--color-outline-variant);
+      background: var(--color-surface-container);
+      color: var(--color-on-surface);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 150ms, border-color 150ms, transform 100ms;
+    }
+    .btn:hover {
+      background: var(--color-surface-container-high);
+      border-color: var(--color-outline);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      border-color: var(--color-primary);
+    }
+    .btn-primary:hover {
+      background: var(--color-primary-dim);
+      border-color: var(--color-primary-dim);
+    }
+    .btn-icon {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+    .btn svg { width: 14px; height: 14px; }
+    .btn-icon svg { width: 16px; height: 16px; }
+
+    /* ── Viewer container ─────────────────────────────────────────── */
+    #viewer {
+      position: relative;
+      width: 100vw;
+      height: calc(100vh - var(--header-height));
+      /* Ground behind the canvas: the page's, so a viewer that restarts for the other theme
+         does not flash dark in light mode. */
+      background: var(--color-surface);
+      overflow: hidden;
+    }
+    #viewer > canvas {
+      display: block;
+    }
+
+    /* ── Loading state ────────────────────────────────────────────── */
+    .splash {
+      position: fixed;
+      top: var(--header-height); left: 0; right: 0; bottom: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: var(--color-surface);
+      color: var(--color-on-surface);
+      gap: 16px;
+      z-index: 5;
+    }
+    .splash.hidden { display: none; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--color-outline-variant);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .splash-text { font-size: 14px; color: var(--color-on-surface-variant); text-align: center; }
+    .splash.error .spinner { display: none; }
+    .error-icon {
+      font-size: 48px;
+      line-height: 1;
+    }
+    .error-title { font-weight: 600; font-size: 18px; }
+    .error-detail {
+      max-width: 480px;
+      text-align: center;
+      color: var(--color-on-surface-variant);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 0 24px;
+    }
+
+    /* ── Empty state (no session loaded) ─────────────────────────── */
+    .empty {
+      max-width: 920px;
+      width: 100%;
+      padding: 32px 24px;
+      box-sizing: border-box;
+      max-height: calc(100vh - var(--header-height));
+      overflow-y: auto;
+    }
+    .empty-head {
+      text-align: center;
+      max-width: 560px;
+      margin: 0 auto 28px;
+    }
+    .empty h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: var(--gradient-hero);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .empty-head p {
+      margin: 0;
+      color: var(--color-on-surface-variant);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .empty code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--color-surface-container);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .empty-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .panel {
+      background: var(--color-surface-container);
+      border: 1px solid var(--color-outline-variant);
+      border-radius: 14px;
+      padding: 22px 22px 20px;
+      display: flex; flex-direction: column;
+      gap: 14px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+    .panel.primary {
+      border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+      background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-container));
+    }
+    .panel-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-on-surface-variant);
+    }
+    .panel.primary .panel-eyebrow {
+      color: var(--color-primary);
+    }
+    .panel-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0;
+      color: var(--color-on-surface);
+      letter-spacing: -0.01em;
+    }
+    .panel-body {
+      font-size: 13px;
+      color: var(--color-on-surface-variant);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    /* QR */
+    .qr-wrap {
+      display: flex; align-items: center; justify-content: center;
+      width: 168px; height: 168px;
+      margin: 4px auto 0;
+      background: white;
+      border-radius: 10px;
+      padding: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .qr-wrap svg, .qr-wrap img { width: 100%; height: 100%; display: block; }
+    .qr-skeleton {
+      width: 100%; height: 100%;
+      background: var(--color-surface-container-high);
+      border-radius: 4px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 50% { opacity: 0.5; } }
+    .qr-caption {
+      font-size: 12px;
+      color: var(--color-on-surface-variant);
+      margin: 0;
+    }
+    .store-row {
+      display: flex; gap: 8px; justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .store-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: var(--color-on-surface);
+      color: var(--color-surface);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: opacity 150ms;
+    }
+    .store-badge:hover { opacity: 0.85; }
+    .store-badge svg { width: 18px; height: 18px; }
+    .store-badge .store-line1 {
+      font-size: 9px;
+      opacity: 0.75;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: block;
+      line-height: 1;
+    }
+    .store-badge .store-line2 {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+      display: block;
+    }
+    .cta-mobile {
+      display: none;
+      width: 100%;
+      height: 44px;
+      align-items: center; justify-content: center;
+      gap: 8px;
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 150ms;
+    }
+    .cta-mobile:hover { background: var(--color-primary-dim); }
+    .cta-mobile svg { width: 18px; height: 18px; }
+
+    /* Drop zone */
+    .dropzone {
+      position: relative;
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 6px;
+      padding: 22px 16px;
+      background: var(--color-surface);
+      border: 2px dashed var(--color-outline-variant);
+      border-radius: 10px;
+      color: var(--color-on-surface-variant);
+      font-size: 13px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 150ms, background 150ms, color 150ms;
+      min-height: 140px;
+    }
+    .dropzone:hover, .dropzone.hover {
+      border-color: var(--color-primary);
+      background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+      color: var(--color-on-surface);
+    }
+    .dropzone svg {
+      width: 28px; height: 28px;
+      color: var(--color-on-surface-variant);
+    }
+    .dropzone strong { color: var(--color-on-surface); font-weight: 600; }
+    .dropzone input[type=file] {
+      position: absolute; inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .url-row {
+      display: flex; gap: 6px;
+      margin-top: 4px;
+    }
+    .url-row input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--color-outline-variant);
+      background: var(--color-surface);
+      color: var(--color-on-surface);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .url-row input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+    }
+    .url-row button {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--color-outline-variant);
+      background: var(--color-surface-container);
+      color: var(--color-on-surface);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .url-row button:hover { background: var(--color-surface-container-high); }
+
+    .empty-foot {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--color-on-surface-variant);
+    }
+    .empty-foot a {
+      color: var(--color-on-surface-variant);
+      text-decoration: none;
+      border-bottom: 1px dotted var(--color-outline-variant);
+    }
+    .empty-foot a:hover { color: var(--color-primary); border-color: var(--color-primary); }
+    .empty-foot .sep { opacity: 0.5; margin: 0 8px; }
+
+    /* Mobile: stack panels, swap QR for CTA button */
+    @media (max-width: 720px) {
+      .empty { padding: 20px 16px; }
+      .empty-grid { grid-template-columns: 1fr; gap: 12px; }
+      .empty h1 { font-size: 24px; }
+      .qr-wrap { display: none; }
+      .qr-caption { display: none; }
+      .cta-mobile { display: inline-flex; }
+    }
+
+    /* ── Toast (copy feedback) ────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--color-on-surface);
+      color: var(--color-surface);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-card);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms, transform 200ms;
+      z-index: 100;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Mobile ───────────────────────────────────────────────────── */
+    /* Up to 720px, not 600: with their labels the five buttons squeezed the title out below
+       700px, and pushed the theme switch off the screen from 620px down to 601px. */
+    @media (max-width: 720px) {
+      header { padding: 0 10px; gap: 10px; }
+      .brand-text { display: none; }
+      .toolbar .btn-label { display: none; }
+      .toolbar .btn { padding: 0 10px; }
+    }
+
+    /* ── Responsive: hide non-essential text on small viewports ──── */
+    @media (max-width: 480px) {
+      .session-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a class="brand" href="https://sceneview.github.io/" title="SceneView home">
+      <span class="brand-mark" aria-hidden="true">SV</span>
+      <span class="brand-text">SceneView</span>
+    </a>
+
+    <div class="session-meta" id="session-meta">
+      <div class="session-title" id="session-title">AR Session Viewer</div>
+      <div class="session-sub" id="session-sub">Powered by Rerun.io</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn" id="btn-download" title="Download .rrd recording" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span class="btn-label">Download</span>
+      </button>
+
+      <button class="btn" id="btn-embed" title="Copy embed snippet" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"/>
+          <polyline points="8 6 2 12 8 18"/>
+        </svg>
+        <span class="btn-label">Embed</span>
+      </button>
+
+      <button class="btn btn-primary" id="btn-share" title="Copy share link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/>
+          <polyline points="16 6 12 2 8 6"/>
+          <line x1="12" y1="2" x2="12" y2="15"/>
+        </svg>
+        <span class="btn-label">Share</span>
+      </button>
+
+      <a class="btn" id="btn-open-in-app" href="/open/?demo=ar-rerun" target="_blank" rel="noopener" title="Open the 3D Scan demo on your phone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+          <line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+        <span class="btn-label">Open in app</span>
+      </a>
+
+      <button class="btn btn-icon" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="viewer"></div>
+
+  <div class="splash" id="splash">
+    <div class="spinner"></div>
+    <div class="splash-text" id="splash-text">Loading session…</div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    // ─── Config ────────────────────────────────────────────────────────────
+    // The Rerun release the demo apps write their `.rrd` files in: `VERSION_*` in
+    // `samples/android-demo/.../demos/internal/RerunRrdWriter.kt`, `rerunVersion` in
+    // `samples/ios-demo/.../Demos/Rerun/RerunRRDWriter.swift`. Move the three together — an
+    // older viewer warns about every export and is the first thing that stops opening them.
+    const VIEWER_VERSION = '0.38.1';
+    const VIEWER_MODULE = `https://cdn.jsdelivr.net/npm/@rerun-io/web-viewer@${VIEWER_VERSION}/+esm`;
+    // R2 bucket base URL — set once R2 is provisioned.
+    // Until then `?r=<hash>` is unsupported; only `?url=` works.
+    const R2_BASE = ''; // e.g. 'https://pub-XXXX.r2.dev'
+    // This page without a recording in its address — where the drop zone is. Named in the errors
+    // that send the visitor there.
+    const START_PAGE = `${location.host}${location.pathname}`;
+
+    // ─── Helpers ───────────────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const showSplash = (msg, isError = false) => {
+      const splash = $('splash');
+      splash.classList.remove('hidden', 'error');
+      if (isError) splash.classList.add('error');
+      // The empty state takes the splash over: put the spinner and the text slot back.
+      if (!$('splash-text')) {
+        splash.innerHTML = '<div class="spinner"></div><div class="splash-text" id="splash-text"></div>';
+      }
+      $('splash-text').innerHTML = isError
+        ? `<div class="error-icon">⚠️</div><div class="error-title">${escapeHtml(msg.title || 'Error')}</div><div class="error-detail">${escapeHtml(msg.detail || '')}</div>`
+        : msg;
+    };
+    const hideSplash = () => $('splash').classList.add('hidden');
+    const showLoadError = (err) => {
+      console.error(err);
+      showSplash({ title: 'Failed to load session', detail: err.message || String(err) }, true);
+    };
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+    const toast = (msg) => {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    };
+
+    // ─── Theme toggle ──────────────────────────────────────────────────────
+    const pageTheme = () =>
+      document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    // Set by `bootViewer` once a viewer runs: it has to follow the page.
+    let onPageThemeChange = null;
+    $('btn-theme').addEventListener('click', () => {
+      const next = pageTheme() === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('sceneview-theme', next); } catch (e) { /* ignore */ }
+      if (onPageThemeChange) onPageThemeChange();
+    });
+
+    // ─── Resolve session URL ───────────────────────────────────────────────
+    const params = new URLSearchParams(location.search);
+    const directUrl = params.get('url');
+    const sessionHash = params.get('r');
+
+    // What `?url=` may name: an https address on any host — this page's `connect-src` is open to
+    // `https:` for that, and to nothing else outside the site — or a path on this site, resolved
+    // against this page because the viewer reads a relative path as a host name. The value is
+    // fetched and becomes the Download link, so every other scheme (`javascript:`, `data:`,
+    // `blob:`, `file:`, plain `http:`) stops here, with the reason on screen.
+    const resolveRecordingUrl = (raw) => {
+      let url;
+      try {
+        url = new URL(raw, location.href);
+      } catch (e) {
+        return { refused: 'That is not a link this page can read. A link to a recording looks like https://example.com/session.rrd.' };
+      }
+      const onThisSite = url.protocol === 'http:' && url.origin === location.origin; // a local preview
+      if (url.protocol === 'https:' || onThisSite) {
+        // `https://name:password@host/…`: a browser refuses to fetch such an address, before any
+        // request leaves. The message does not repeat the link: a password stays off the screen.
+        if (url.username || url.password) {
+          return { refused: `This link carries a user name or a password (the part before the "@"), and a browser does not open such a link from a page. A link to share must not hold credentials: host the recording at a public https address, or download it and drop it on ${START_PAGE}.` };
+        }
+        return { href: url.href };
+      }
+      if (url.protocol === 'file:') {
+        // What the capture sidecar hands back for a file it saved on the computer: `?url=file://…`.
+        return { refused: `That is a file on a computer, and a web page cannot open it from a link. Drop the file on ${START_PAGE} instead.` };
+      }
+      if (url.protocol === 'http:') {
+        return { refused: `This page only loads recordings over https, and this link starts with http://. Host the file at an https address, or download it and drop it on ${START_PAGE}.` };
+      }
+      return { refused: `This page only opens https:// links to a recording, not "${url.protocol}" ones. For a file on this device, drop it on ${START_PAGE} instead.` };
+    };
+
+    let rrdUrl = null;
+    let metadataUrl = null;
+    let refusedLink = null;
+
+    if (directUrl) {
+      const recording = resolveRecordingUrl(directUrl);
+      rrdUrl = recording.href || null;
+      refusedLink = recording.refused || null;
+      // Allow caller to pass metadata URL alongside via &m= — same rule, and optional: one that
+      // is refused is left out.
+      const metadataParam = params.get('m');
+      metadataUrl = (metadataParam && resolveRecordingUrl(metadataParam).href) || null;
+    } else if (sessionHash && R2_BASE) {
+      rrdUrl = `${R2_BASE}/sessions/${encodeURIComponent(sessionHash)}.rrd`;
+      metadataUrl = `${R2_BASE}/sessions/${encodeURIComponent(sessionHash)}.json`;
+    }
+
+    // ─── Empty state ───────────────────────────────────────────────────────
+    if (refusedLink) {
+      showLoadError(new Error(refusedLink));
+    } else if (!rrdUrl) {
+      renderEmptyState();
+      // Wire share to copy current URL anyway
+      $('btn-share').addEventListener('click', () => copyToClipboard(location.href, 'Page URL copied'));
+    } else {
+      bootViewer(rrdUrl, metadataUrl).catch(showLoadError);
+    }
+
+    function renderEmptyState() {
+      // Slug must match `DemoRegistry.kt` and the `ALLOWED_DEMOS` set in
+      // `/open/index.html` — that page handles `sceneview://demo/<id>` →
+      // store fallback. We point the QR at it (rather than the custom
+      // scheme directly) so the chain works for users who haven't
+      // installed the app yet.
+      const OPEN_URL = 'https://sceneview.github.io/open?demo=ar-rerun';
+      const PLAY_URL = 'https://play.google.com/store/apps/details?id=io.github.sceneview.demo';
+      const APP_STORE_URL = 'https://apps.apple.com/us/app/sceneview/id6761329763';
+
+      $('splash').innerHTML = `
+        <div class="empty">
+          <div class="empty-head">
+            <h1>AR Session Viewer</h1>
+            <p>Replay AR sessions captured with <a href="https://sceneview.github.io/" style="color: var(--color-primary); text-decoration: none;">SceneView</a>, or capture a fresh one from your phone — powered by the Rerun web viewer.</p>
+          </div>
+          <div class="empty-grid">
+
+            <div class="panel primary">
+              <div class="panel-eyebrow">Try it live</div>
+              <h2 class="panel-title">Capture a session on your phone</h2>
+              <p class="panel-body">Open the 3D Scan demo in the SceneView app, record an AR session, then save &amp; share it.</p>
+
+              <div class="qr-wrap" id="qr"><div class="qr-skeleton"></div></div>
+              <p class="qr-caption">Scan with your phone camera</p>
+
+              <a class="cta-mobile" id="cta-mobile" href="${escapeHtml(OPEN_URL)}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                  <line x1="12" y1="18" x2="12.01" y2="18"/>
+                </svg>
+                Open 3D Scan demo
+              </a>
+
+              <div class="store-row">
+                <a class="store-badge" href="${escapeHtml(PLAY_URL)}" target="_blank" rel="noopener">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.5a1.5 1.5 0 00-.6 1.2v18.6a1.5 1.5 0 00.6 1.2l10.7-10.5L3.6 1.5zm12 11.4l3.5 2-3.5 2L5.5 12l10.1-4.9 3.5 2-3.5 2v1.8zM4.6 22.7l10.4-10.2 2.6 1.5-13 8.7zM4.6 1.3l13 8.7-2.6 1.5L4.6 1.3z"/></svg>
+                  <span>
+                    <span class="store-line1">Get it on</span>
+                    <span class="store-line2">Google Play</span>
+                  </span>
+                </a>
+                <a class="store-badge" href="${escapeHtml(APP_STORE_URL)}" target="_blank" rel="noopener">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 12.04c-.03-2.71 2.21-4.01 2.31-4.07-1.26-1.84-3.22-2.09-3.91-2.12-1.66-.17-3.24.98-4.09.98-.85 0-2.15-.95-3.54-.92-1.82.03-3.5 1.06-4.43 2.69-1.89 3.28-.48 8.13 1.36 10.79.9 1.3 1.97 2.76 3.36 2.71 1.35-.05 1.86-.87 3.49-.87 1.63 0 2.09.87 3.51.84 1.45-.03 2.37-1.32 3.26-2.63 1.03-1.51 1.45-2.97 1.47-3.05-.03-.01-2.82-1.08-2.85-4.27zM14.4 4.13c.74-.9 1.24-2.16 1.1-3.42-1.07.04-2.36.71-3.13 1.6-.69.79-1.29 2.07-1.13 3.3 1.19.09 2.41-.6 3.16-1.48z"/></svg>
+                  <span>
+                    <span class="store-line1">Download on the</span>
+                    <span class="store-line2">App Store</span>
+                  </span>
+                </a>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-eyebrow">Already have a recording?</div>
+              <h2 class="panel-title">Drop a <code>.rrd</code> file</h2>
+              <p class="panel-body">Or paste an https link to one. Its host has to let other websites read the file (CORS).</p>
+
+              <label class="dropzone" id="dropzone">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <div><strong>Drop file</strong> or click to choose</div>
+                <input type="file" id="file-input" accept=".rrd,application/octet-stream" />
+              </label>
+
+              <div class="url-row">
+                <input type="url" id="url-input" placeholder="https://example.com/session.rrd" autocomplete="off" spellcheck="false" />
+                <button type="button" id="url-load">Load</button>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="empty-foot">
+            <a href="/use-cases.html">What a 3D scan is good for</a>
+            <span class="sep">·</span>
+            <a href="https://www.npmjs.com/package/rerun-3d-mcp">rerun-3d-mcp</a>
+            <span class="sep">·</span>
+            <a href="https://github.com/sceneview/sceneview/tree/main/arsceneview/src/main/java/io/github/sceneview/ar/rerun">RerunBridge source</a>
+            <span class="sep">·</span>
+            <a href="https://rerun.io/" target="_blank" rel="noopener">Powered by Rerun.io</a>
+          </div>
+        </div>
+      `;
+
+      // ── QR (desktop only — CSS hides .qr-wrap on mobile but we still
+      //    avoid the network/CPU cost of rendering it on small viewports)
+      const isSmall = window.matchMedia('(max-width: 720px)').matches;
+      if (!isSmall) {
+        import('../js/qrcode-min.js')
+          .then((mod) => mod.renderQrSvg(OPEN_URL, { size: 168, padding: 0 }))
+          .then((svg) => { $('qr').innerHTML = svg; })
+          .catch((e) => {
+            console.error('QR render failed', e);
+            $('qr').innerHTML = '<p style="font-size:11px;color:var(--color-on-surface-variant);padding:8px;text-align:center">QR unavailable — use the install buttons below.</p>';
+          });
+      }
+
+      // ── File / drop / URL handlers
+      const dz = $('dropzone');
+      const fileInput = $('file-input');
+      const loadLocally = (urlOrFile, fileName) => {
+        // Bootstrap the viewer in-place. We can't redirect via
+        // `location.href = ?url=blob:…` because blob URLs are scoped to
+        // the document that created them — a navigation invalidates them
+        // before the new page can fetch.
+        const url = typeof urlOrFile === 'string'
+          ? urlOrFile
+          : URL.createObjectURL(urlOrFile);
+        const titleHint = typeof urlOrFile === 'string'
+          ? null
+          : (fileName || urlOrFile.name || 'Local recording');
+        showSplash('Loading session…');
+        bootViewer(url, null).then(() => {
+          if (titleHint) {
+            $('session-title').textContent = titleHint.replace(/\.rrd$/i, '');
+            $('session-sub').textContent = 'Local file · powered by Rerun.io';
+          }
+        }).catch(showLoadError);
+      };
+      const loadFile = (file) => { if (file) loadLocally(file); };
+      fileInput.addEventListener('change', (e) => loadFile(e.target.files[0]));
+      ['dragenter', 'dragover'].forEach((ev) =>
+        dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('hover'); }));
+      ['dragleave', 'drop'].forEach((ev) =>
+        dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('hover'); }));
+      dz.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+
+      const urlInput = $('url-input');
+      const submitUrl = () => {
+        const v = urlInput.value.trim();
+        if (!v) return;
+        // For shareable hosted URLs we DO redirect — that way the page
+        // URL reflects the loaded session and Share / Embed work as
+        // expected.
+        location.href = `${location.pathname}?url=${encodeURIComponent(v)}`;
+      };
+      $('url-load').addEventListener('click', submitUrl);
+      urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitUrl(); });
+    }
+
+    // ─── Boot ──────────────────────────────────────────────────────────────
+    async function bootViewer(rrdUrl, metadataUrl) {
+      // 1. Load the viewer module, the metadata and the recording's headers together
+      const [{ WebViewer }, metadata] = await Promise.all([
+        import(VIEWER_MODULE),
+        metadataUrl ? fetchJson(metadataUrl).catch(() => null) : Promise.resolve(null),
+        checkReachable(rrdUrl),
+      ]);
+
+      // 2. Apply metadata to header
+      if (metadata) applyMetadata(metadata);
+
+      // 3. Wire toolbar
+      wireToolbar(rrdUrl, metadata);
+
+      // 4. Boot viewer
+      answerViewerUpdateCheck();
+      const viewer = new WebViewer();
+      let viewerTheme = null;
+      const startViewer = async () => {
+        viewerTheme = pageTheme();
+        try {
+          await viewer.start(rrdUrl, $('viewer'), {
+            hide_welcome_screen: true,
+            // The canvas fills `#viewer`, and the viewer follows its size from there on.
+            width: '100%',
+            height: '100%',
+            // The page's theme, not the system's: the header toggle is the one switch.
+            theme: viewerTheme,
+          });
+        } catch (err) {
+          throw new Error(`The Rerun viewer could not start in this browser. (${err.message || err})`);
+        }
+        hideSplash();
+      };
+      await startViewer();
+
+      // The viewer takes its theme when it starts and has no setter: on a theme switch it
+      // starts again on the same recording, one switch at a time.
+      let restart = Promise.resolve();
+      onPageThemeChange = () => {
+        restart = restart.then(async () => {
+          if (viewerTheme === pageTheme()) return;
+          showSplash('Loading session…');
+          viewer.stop();
+          await startViewer();
+        }).catch(showLoadError);
+      };
+      onPageThemeChange(); // a switch made while the viewer was starting
+
+      // Track view in GA if present
+      if (typeof gtag === 'function') {
+        gtag('event', 'rerun_session_view', {
+          session_id: metadata?.id || sessionHash || 'direct-url',
+        });
+      }
+    }
+
+    async function fetchJson(url) {
+      const r = await fetch(url, { mode: 'cors' });
+      if (!r.ok) throw new Error(`metadata fetch ${r.status}`);
+      return r.json();
+    }
+
+    // The viewer stays on an empty screen when it cannot read the recording, and tells the page
+    // nothing. Ask for the start of the file first, so a link that cannot open ends on the
+    // page's error, with the cause when the browser lets the page know it and the possible
+    // causes when it does not.
+    async function checkReachable(url) {
+      if (url.startsWith('blob:')) return; // a file picked on this device
+      const host = new URL(url).host;
+      let blockedByPolicy = false;
+      const onViolation = (e) => { if (e.effectiveDirective === 'connect-src') blockedByPolicy = true; };
+      document.addEventListener('securitypolicyviolation', onViolation);
+      const request = new AbortController();
+      try {
+        let response;
+        try {
+          response = await fetch(url, { signal: request.signal });
+        } catch (err) {
+          await new Promise((resolve) => setTimeout(resolve)); // the violation event comes as a task
+          if (blockedByPolicy) {
+            // Left to a link that redirects off https: `connect-src` holds on every hop.
+            throw new Error(`The link sends the browser to an address this page may not load: only https addresses are allowed. Download the file, then drop it on ${START_PAGE} instead.`);
+          }
+          // A browser reports an answer the page may not read and no answer at all with the same
+          // error. A request that asks to read nothing back tells those two apart — and no more:
+          // it hides the status, so a host that forbids the read and a host that answered 404 or
+          // 403 without a CORS header look the same from here. The message names both.
+          const hostAnswers = await fetch(url, { mode: 'no-cors', signal: request.signal }).then(() => true, () => false);
+          throw new Error(hostAnswers
+            ? `The browser could not read the answer from ${host}. Either ${host} does not let other websites read the file (it sends no cross-origin, or CORS, permission), or the link is wrong, private or expired. Check the link. If it is right, host the recording where cross-origin requests are allowed, or download it and drop it on ${START_PAGE}.`
+            : `The browser got no answer from ${host}. The address may be wrong, this device may be offline, a content blocker may have stopped the request, or the secure connection (TLS) to ${host} may have failed.`);
+        }
+        if (!response.ok) {
+          throw new Error(response.status === 404
+            ? `There is no file at this link: ${host} answered 404 (not found). Check the address.`
+            : `${host} answered ${response.status} instead of a recording. The file may be private or the link may have expired.`);
+        }
+        if (!(await startsWithRrdHeader(response))) {
+          throw new Error(`The file at this link is not a Rerun recording: a .rrd file starts with "RRF2", and this one does not. Check that the link goes to the file itself, not to a page about it.`);
+        }
+        // The viewer tells a recording by the end of the link's path — a query string after it
+        // is fine — and opens nothing otherwise.
+        if (!/\.rrd$/i.test(new URL(url).pathname)) {
+          throw new Error(`This is a Rerun recording, but its link does not end in .rrd, and the viewer only opens links that do. Host it under a name that ends in .rrd, or download it and drop it on ${START_PAGE}.`);
+        }
+      } finally {
+        document.removeEventListener('securitypolicyviolation', onViolation);
+        request.abort(); // the first bytes are enough: the viewer downloads the recording itself
+      }
+    }
+
+    // The four bytes every `.rrd` starts with — `RerunRrdWriter.kt`, `RerunRRDWriter.swift`.
+    async function startsWithRrdHeader(response) {
+      if (!response.body) return false;
+      const reader = response.body.getReader();
+      const head = [];
+      while (head.length < 4) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        head.push(...value.subarray(0, 4 - head.length));
+      }
+      return String.fromCharCode(...head) === 'RRF2';
+    }
+
+    // On startup the viewer asks GitHub for the latest Rerun release and tells the visitor to
+    // download it when it is newer than itself. This page pins the viewer on purpose, and the
+    // web viewer has no option to skip the check. Answer that one request here with the pinned
+    // version: nothing leaves the browser — `connect-src` is open to https hosts, so the call
+    // would go out otherwise — and the viewer has nothing to announce.
+    let updateCheckAnswered = false;
+    function answerViewerUpdateCheck() {
+      if (updateCheckAnswered) return;
+      updateCheckAnswered = true;
+      const RELEASE_CHECK_URL = 'https://api.github.com/repos/rerun-io/rerun/releases/latest';
+      const pageFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url !== RELEASE_CHECK_URL) return pageFetch(input, init);
+        return Promise.resolve(new Response(JSON.stringify({ tag_name: VIEWER_VERSION }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      };
+    }
+
+    // ─── Metadata → header ─────────────────────────────────────────────────
+    function applyMetadata(m) {
+      const title = m.title || m.name || 'AR Session';
+      $('session-title').textContent = title;
+      document.title = `${title} — SceneView`;
+
+      // Update OG tags
+      const setMeta = (prop, val) => {
+        const el = document.querySelector(`meta[property="${prop}"]`);
+        if (el) el.setAttribute('content', val);
+      };
+      setMeta('og:title', `${title} — SceneView AR Session`);
+      if (m.description) setMeta('og:description', m.description);
+
+      // Subtitle: device · duration · frames · quality
+      const parts = [];
+      if (m.device) parts.push(escapeHtml(m.device));
+      if (m.os) parts.push(escapeHtml(m.os));
+      if (typeof m.durationSeconds === 'number') parts.push(formatDuration(m.durationSeconds));
+      if (typeof m.frameCount === 'number') parts.push(`${m.frameCount.toLocaleString()} frames`);
+      if (typeof m.trackingQuality === 'number') {
+        const q = m.trackingQuality;
+        const cls = q >= 0.85 ? '' : q >= 0.5 ? 'warning' : 'error';
+        parts.push(`<span class="quality-dot ${cls}"></span>${Math.round(q * 100)}% tracking`);
+      }
+      $('session-sub').innerHTML = parts.join('<span class="sep">·</span>') || 'Powered by Rerun.io';
+    }
+
+    function formatDuration(sec) {
+      if (sec < 60) return `${sec.toFixed(1)}s`;
+      const m = Math.floor(sec / 60);
+      const s = Math.round(sec % 60);
+      return `${m}m ${s}s`;
+    }
+
+    // ─── Toolbar wiring ────────────────────────────────────────────────────
+    function wireToolbar(rrdUrl, metadata) {
+      const dl = $('btn-download');
+      dl.hidden = false;
+      dl.addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = rrdUrl;
+        a.download = (metadata?.title || 'sceneview-session') + '.rrd';
+        // A browser ignores `download` for a file on another host and follows the link instead:
+        // in a new tab then, so the viewer stays open, and without handing that host this
+        // window or this page's address.
+        if (new URL(rrdUrl).origin !== location.origin) {
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        }
+        // The link is never added to the page: its click then reaches no listener of the
+        // document, and the site's analytics, which records clicks on links to other hosts
+        // with the link's address, does not see the recording's link.
+        a.click();
+      });
+
+      const embed = $('btn-embed');
+      // A file opened from this device has no link an embed could point at.
+      embed.hidden = rrdUrl.startsWith('blob:');
+      embed.addEventListener('click', () => {
+        const snippet = `<iframe src="${location.href}" style="width:100%;height:480px;border:0;border-radius:8px" allow="fullscreen"></iframe>`;
+        copyToClipboard(snippet, 'Embed snippet copied');
+      });
+
+      $('btn-share').addEventListener('click', () => {
+        if (navigator.share) {
+          navigator.share({
+            title: metadata?.title || 'AR Session',
+            text: 'AR debug session captured with SceneView',
+            url: location.href,
+          }).catch(() => copyToClipboard(location.href, 'Link copied'));
+        } else {
+          copyToClipboard(location.href, 'Link copied');
+        }
+      });
+    }
+
+    function copyToClipboard(text, msg) {
+      const done = () => toast(msg);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, done) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ }
+      ta.remove();
+    }
+  </script>
+</body>
+</html>
