@@ -37,6 +37,12 @@ object TrayStage {
     val STEEL_COLOR: Color = Color(0xFFD7DCE3)
     const val STEEL_ROUGHNESS: Float = 0.06f
 
+    /** Polished yellow gold (sRGB), as close to the metal's measured base colour as sRGB allows. */
+    val GOLD_COLOR: Color = Color(0xFFF2C25A)
+
+    /** A jeweller's polish, a touch softer than the steel so the two read apart. */
+    const val GOLD_ROUGHNESS: Float = 0.12f
+
     /** `stage-tray-glass` — the glass marble: a pale aqua tint on the light passing through. */
     val GLASS_COLOR: Color = Color(0xFFBFE6EA)
     const val GLASS_ROUGHNESS: Float = 0.02f

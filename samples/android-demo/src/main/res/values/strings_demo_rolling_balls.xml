@@ -11,7 +11,8 @@
     <string name="demo_rolling_balls_ball_rubber">Rubber</string>
     <string name="demo_rolling_balls_ball_steel">Steel</string>
     <string name="demo_rolling_balls_ball_glass">Glass</string>
-    <string name="demo_rolling_balls_explainer">PhysicsBody.step supplies gravity and the floor bounce; this sample adds mass-weighted sphere impulses at a fixed 120 Hz step. Balls roll as solid spheres do: 5/7 of the slope\'s pull, minus a little rolling resistance. Rubber bounces, steel is heavy and barely bounces, glass sits in between. Tap the board to drop a ball there; drag a ball to carry it, let go mid-swipe to throw it — the held ball shoves the others aside. Reset replays the same opening shot.</string>
+    <string name="demo_rolling_balls_ball_gold">Gold</string>
+    <string name="demo_rolling_balls_explainer">PhysicsBody.step supplies gravity and the floor bounce; this sample adds mass-weighted sphere impulses at a fixed 120 Hz step. Balls roll as solid spheres do: 5/7 of the slope\'s pull, minus a little rolling resistance. Rubber bounces, steel is heavy and barely bounces, glass sits in between, and gold is the heaviest of all. Tap the board to drop a ball there; drag a ball to carry it, let go mid-swipe to throw it — the held ball shoves the others aside. Reset replays the same opening shot.</string>
     <string name="demo_rolling_balls_tilt_label">Tilt the board</string>
     <string name="demo_rolling_balls_tilt_drag">Tilt</string>
     <string name="demo_rolling_balls_tilt_level">Level</string>
