@@ -32,9 +32,10 @@ class ContactShadowHomeShotTest {
 
     /** Top of the higher of the two labels, at the top of the hop and of the hover. */
     private val labelTop = maxOf(
-        STOOL_HEIGHT_METERS + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-        DemoMath.CONTACT_FLOAT_CENTER_Y_METERS + DemoMath.CONTACT_FLOAT_BOB_METERS + STOOL_HEIGHT_METERS / 2f,
-    ) + CONTACT_LABEL_GAP_METERS + CONTACT_LABEL_HEIGHT_METERS / 2f
+        DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + CONTACT_GROUNDED_LABEL_LIFT_METERS,
+        DemoMath.CONTACT_FLOAT_CENTER_Y_METERS + DemoMath.CONTACT_FLOAT_BOB_METERS - STOOL_HEIGHT_METERS / 2f +
+            CONTACT_FLOATING_LABEL_LIFT_METERS,
+    ) + CONTACT_LABEL_HEIGHT_METERS / 2f
 
     private val frameTop = FRAME_CENTER_Y_METERS + FRAME_HEIGHT_METERS / 2f
     private val frameBottom = FRAME_CENTER_Y_METERS - FRAME_HEIGHT_METERS / 2f

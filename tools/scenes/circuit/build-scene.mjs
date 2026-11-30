@@ -10,6 +10,7 @@ import { NodeIO, PropertyType, TextureInfo } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsClearcoat, KHRMaterialsEmissiveStrength, KHRMaterialsUnlit, KHRTextureTransform, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, meshopt, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import draco3d from 'draco3dgltf';
 import { execFileSync } from 'node:child_process';
 import { buildSet, EMIT, MAT, sky, rng } from './circuit-def.mjs';
 
@@ -17,7 +18,12 @@ const [carPath, texDir, outPath] = process.argv.slice(2);
 const useMeshopt = process.argv.includes('--meshopt');
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  .registerDependencies({
+    'draco3d.decoder': await draco3d.createDecoderModule(),
+    'draco3d.encoder': await draco3d.createEncoderModule(),
+    'meshopt.encoder': MeshoptEncoder,
+    'meshopt.decoder': MeshoptDecoder,
+  });
 const doc = await io.read(carPath);
 const root = doc.getRoot(), scene = root.listScenes()[0], buf = root.listBuffers()[0];
 const read = (f) => fs.readFileSync(path.join(texDir, f));
@@ -31,13 +37,13 @@ if (isFerrariF40) {
   for (const m of mats) {
     const name = m.getName();
     if (name === 'material') {
-      // Deep Ferrari Rosso Corsa clear-coated lacquer paint under night floods
-      m.setBaseColorFactor([0.44, 0.008, 0.006, 1.0])
-        .setMetallicFactor(0.08)
-        .setRoughnessFactor(0.11)
+      // Luminous Ferrari Rosso Corsa clear-coated lacquer paint under night floods
+      m.setBaseColorFactor([0.72, 0.016, 0.010, 1.0])
+        .setMetallicFactor(0.06)
+        .setRoughnessFactor(0.14)
         .setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat()
           .setClearcoatFactor(1.0)
-          .setClearcoatRoughnessFactor(0.02));
+          .setClearcoatRoughnessFactor(0.03));
     } else if (name === 'super_headlight') {
       m.setName('Headlight')
         .setBaseColorFactor([1.0, 0.95, 0.86, 1.0])
@@ -163,10 +169,10 @@ for (const [name, geo] of Object.entries(lit)) {
   const t = (f, mime) => doc.createTexture(f).setImage(read(f)).setMimeType(mime);
   const transform = doc.createExtension(KHRTextureTransform);
   const asphalt = doc.createMaterial('Wet asphalt')
-    .setBaseColorTexture(t('asphalt_color.jpg', 'image/jpeg')).setBaseColorFactor([0.6, 0.6, 0.64, 1])
+    .setBaseColorTexture(t('asphalt_color.jpg', 'image/jpeg')).setBaseColorFactor([0.74, 0.74, 0.78, 1])
     .setMetallicRoughnessTexture(t('asphalt_orm.jpg', 'image/jpeg')).setRoughnessFactor(1).setMetallicFactor(0)
-    .setNormalTexture(t('asphalt_normal.jpg', 'image/jpeg')).setNormalScale(1);
-  asphalt.getNormalTextureInfo().setExtension('KHR_texture_transform', transform.createTransform().setScale([8, 8]));
+    .setNormalTexture(t('asphalt_normal.jpg', 'image/jpeg')).setNormalScale(0.55);
+  asphalt.getNormalTextureInfo().setExtension('KHR_texture_transform', transform.createTransform().setScale([5.5, 5.5]));
   addMesh('Asphalt', geo, asphalt);
 
   const X = 13, Z = 96, water = new Geo(), y = 0.006;
@@ -214,19 +220,22 @@ const fadeMaterial = (name, rgba) => {
 {
   // Keep the car's immediate 3.6 m envelope clear so no rain streaks pierce the hood or glass,
   // and draw ultra-fine mist streaks in the floodlit paddock and down the straight.
-  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.22, W = 0.0024, R_CAR = 3.6, R0 = 5.4, R1 = 13.5, geo = new Geo();
-  const CX = 0, CZ = 0.25, r = rng(23);
+  const RAIN_H = 6, X = 16, Z0 = -14, Z1 = 22, L = 0.16, W = 0.0020, R_CAR = 3.8, R0 = 5.6, R1 = 13.5, geo = new Geo();
+  const CX = 0, CZ = 0.25, CAM_X = 3.78, CAM_Z = 5.54, r = rng(23);
   const streak = (x, y, z) => {
     geo.quad([x - W, y, z], [x + W, y, z], [x + W, y + L, z], [x - W, y + L, z]);   // faces ±Z
     geo.quad([x, y, z - W], [x, y, z + W], [x, y + L, z + W], [x, y + L, z - W]);   // faces ±X
   };
   let inner = 0, outer = 0;
-  while (inner < 180 || outer < 620) {
+  while (inner < 160 || outer < 620) {
     const x = (r() - 0.5) * 2 * X, z = Z0 + r() * (Z1 - Z0), y = r() * RAIN_H, d = Math.hypot(x - CX, z - CZ);
-    if (d >= R_CAR && d < R0) { if (inner++ >= 180) continue; } else if (d > R1) { if (outer++ >= 620) continue; } else continue;
+    const dCam = Math.hypot(x - CAM_X, z - CAM_Z);
+    // Keep rain out of the camera lens corridor across the F40 nose so no frozen toothpick bisects the bumper.
+    if (dCam < 3.4 || (x > -0.9 && x < 2.2 && z > 1.8 && z < 5.2)) continue;
+    if (d >= R_CAR && d < R0) { if (inner++ >= 160) continue; } else if (d > R1) { if (outer++ >= 620) continue; } else continue;
     streak(x, y, z); streak(x, y + RAIN_H, z);                            // and its copy one period up
   }
-  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.82, 0.88, 1, 0.16]));
+  const rain = addMesh('Rain', geo, fadeMaterial('Rain', [0.85, 0.90, 1, 0.16]));
   const times = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 0.6])).setBuffer(buf);
   const values = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 0, -RAIN_H, 0])).setBuffer(buf);
   const sampler = doc.createAnimationSampler().setInput(times).setOutput(values).setInterpolation('LINEAR');
@@ -234,30 +243,44 @@ const fadeMaterial = (name, rgba) => {
   doc.createAnimation('Rain').addSampler(sampler).addChannel(channel);
 }
 
-// ── Headlight beams: two faint unlit cones in the haze ahead of the car, brightest at the
-//    lamp (fade.png along the cone). The page scales their alpha with the headlights
-//    (setMaterial('Beam', { baseColor })). ──
+// ── Headlight beams: feathered crossed volumetric ribbons in the wet mist ahead of the car,
+//    aimed down along the asphalt with soft radial falloff (beam.png) so no hard polygon edge
+//    cuts across the bumper. The page scales their alpha with the headlights. ──
+const beamTex = doc.createTexture('beam').setImage(read('beam.png')).setMimeType('image/png');
+const beamMaterial = (name, rgba) => {
+  const m = doc.createMaterial(name).setBaseColorFactor(rgba).setBaseColorTexture(beamTex).setAlphaMode('BLEND')
+    .setDoubleSided(true).setExtension('KHR_materials_unlit', unlit.createUnlit());
+  m.getBaseColorTextureInfo().setWrapS(TextureInfo.WrapMode.CLAMP_TO_EDGE).setWrapT(TextureInfo.WrapMode.CLAMP_TO_EDGE);
+  return m;
+};
 {
   const geo = new Geo();
-  const cone = (apex, dir, len, r0, r1, seg) => {
+  const ribbonBeam = (apex, dir, len, r0, r1, planes) => {
     const l = Math.hypot(...dir), d = dir.map((v) => v / l);
     const up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     let u = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]];
     const ul = Math.hypot(...u); u = u.map((v) => v / ul);
     const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-    const ring = (t, rad) => Array.from({ length: seg }, (_, k) => {
-      const a = (k / seg) * 2 * Math.PI, c = Math.cos(a) * rad, s = Math.sin(a) * rad;
-      return [apex[0] + d[0] * len * t + u[0] * c + v[0] * s, apex[1] + d[1] * len * t + u[1] * c + v[1] * s, apex[2] + d[2] * len * t + u[2] * c + v[2] * s];
-    });
-    const A = ring(0, r0), B = ring(1, r1);
-    for (let k = 0; k < seg; k++) geo.quad(A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k]);
+    const tip = [apex[0] + d[0] * len, apex[1] + d[1] * len, apex[2] + d[2] * len];
+    for (let k = 0; k < planes; k++) {
+      const a = (k / planes) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      const ax = (rad) => [(u[0] * c + v[0] * s) * rad, (u[1] * c + v[1] * s) * rad, (u[2] * c + v[2] * s) * rad];
+      const o0 = ax(r0), o1 = ax(r1);
+      geo.quad(
+        [apex[0] - o0[0], apex[1] - o0[1], apex[2] - o0[2]],
+        [apex[0] + o0[0], apex[1] + o0[1], apex[2] + o0[2]],
+        [tip[0] + o1[0], tip[1] + o1[1], tip[2] + o1[2]],
+        [tip[0] - o1[0], tip[1] - o1[1], tip[2] - o1[2]],
+        [[0, 0], [1, 0], [1, 1], [0, 1]],
+      );
+    }
   };
   const beamX = isFerrariF40 ? 0.68 : 0.72;
-  const beamY = isFerrariF40 ? 0.50 : 0.66;
-  const beamZ = isFerrariF40 ? 2.24 : 2.35;
-  cone([beamX, beamY, beamZ], [0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
-  cone([-beamX, beamY, beamZ], [-0.04, -0.06, 1], 5.4, 0.05, 0.58, 24);
-  addMesh('Beams', geo, fadeMaterial('Beam', [1.0, 0.93, 0.82, 0.012]));
+  const beamY = isFerrariF40 ? 0.48 : 0.66;
+  const beamZ = isFerrariF40 ? 2.34 : 2.35;
+  ribbonBeam([beamX, beamY, beamZ], [0.03, -0.14, 1], 4.8, 0.08, 0.56, 4);
+  ribbonBeam([-beamX, beamY, beamZ], [-0.03, -0.14, 1], 4.8, 0.08, 0.56, 4);
+  addMesh('Beams', geo, beamMaterial('Beam', [1.0, 0.94, 0.84, 0.012]));
 }
 
 // ── Contact shadow: the ground under the car, darkened by what hangs over it. Without SSR
@@ -345,6 +368,9 @@ const fadeMaterial = (name, rgba) => {
 // materials (Rain, Beam) are equal by value and distinct by name on purpose.
 await doc.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }), prune());
 if (useMeshopt) {
+  for (const ext of doc.getRoot().listExtensionsUsed()) {
+    if (ext.extensionName === 'KHR_draco_mesh_compression') ext.dispose();
+  }
   doc.createExtension(EXTMeshoptCompression).setRequired(true);
   await doc.transform(reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 16 }));
 } else {

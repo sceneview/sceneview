@@ -548,7 +548,7 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/nasa_apollo_lm.glb"
+    val terrainModel = "models/perseverance_rover.glb"
     val rooftopModel = "models/architect_lamp.glb"
 
     GeospatialScreen(
