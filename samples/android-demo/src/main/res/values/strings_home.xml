@@ -2,7 +2,7 @@
 <!-- Showcase (home) tab chrome — `ui/home/*`. Demo titles and subtitles live
      in `strings_demo_<id>.xml`; only the home screen's own strings are here. -->
 <resources>
-    <string name="tab_showcase">Showcase</string>
+    <string name="tab_showcase">3D</string>
 
     <!-- Header -->
     <string name="home_search">Search demos</string>
