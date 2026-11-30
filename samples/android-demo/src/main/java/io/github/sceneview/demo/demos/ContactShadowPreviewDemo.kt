@@ -477,13 +477,13 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     listOf(
                         Position(
                             -STOOL_HALF_SPACING,
-                            STOOL_HEIGHT_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
+                            hopHeight + CONTACT_GROUNDED_LABEL_LIFT_METERS,
                             STOOLS_Z,
                         ) to groundedLabel,
                         Position(
                             STOOL_HALF_SPACING,
-                            DemoMath.floatHoverY(bounceElapsedNanos) + STOOL_HEIGHT_METERS / 2f +
-                                CONTACT_LABEL_GAP_METERS,
+                            DemoMath.floatHoverY(bounceElapsedNanos) - STOOL_HEIGHT_METERS / 2f +
+                                CONTACT_FLOATING_LABEL_LIFT_METERS,
                             STOOLS_Z,
                         ) to noShadowLabel,
                     ).forEach { (position, label) ->
@@ -711,6 +711,9 @@ internal const val STOOL_HEIGHT_METERS = 0.150f
 /** Real footprint across, metres (longest horizontal dimension). */
 internal const val STOOL_FOOTPRINT_METERS = 0.310f
 
+/** Real depth of the pair, metres: heel to toe of the sneaker set forward, across both. */
+internal const val STOOL_DEPTH_METERS = 0.251f
+
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size stools, so each reads as its own object.
@@ -721,10 +724,26 @@ internal const val STOOL_HALF_SPACING = 0.28f
 internal const val STOOLS_Z = 0.28f
 
 /** Turns the sneakers' three-quarter profile to the camera so silhouette and sole contact read. */
-private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 26f)
+internal const val STOOL_FACING_DEGREES = 26f
+private val STOOL_FACING = io.github.sceneview.math.Rotation(y = STOOL_FACING_DEGREES)
 
-/** Clear height between the top of a sneaker and the middle of its label, metres. */
-internal const val CONTACT_LABEL_GAP_METERS = 0.07f
+/**
+ * Height of the "Shadow" label's centre above the base of the grounded pair, metres.
+ *
+ * Not the pair's height plus a gap: turned three-quarters, the pair is 25 cm deep, and the camera
+ * looks down on it at about 20°. The sneaker set back rises on screen above the collar of the one
+ * in front, and a label centred over the pair, 7 cm above its top, sat on that far collar. The
+ * lift is what keeps the label's bottom edge a clear degree above every top corner of the pair, at
+ * every height of the hop, from the home shot — and still clear from the strip shot.
+ */
+internal const val CONTACT_GROUNDED_LABEL_LIFT_METERS = 0.32f
+
+/**
+ * Height of the "No shadow" label's centre above the base of the floating pair, metres. The pair
+ * hovers near the camera's height, so its depth hardly rises on screen and it needs less lift
+ * than the grounded one; more would put the label against the clock's pool on the wall behind.
+ */
+internal const val CONTACT_FLOATING_LABEL_LIFT_METERS = 0.27f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
 internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
