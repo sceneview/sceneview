@@ -1,0 +1,1792 @@
+{
+  "_comment": "Binary 3D assets kept out of git. Each file is stored on the GitHub Release below under its sha256 and materialised at `path` by `bash tools/fetch-assets.sh`. Add or refresh an entry with `bash tools/fetch-assets.sh --register <path>`; source/licence come from assets/catalog.json (CREDITS.md stays generated from there).",
+  "release": {
+    "repo": "sceneview/sceneview",
+    "tag": "assets-v1"
+  },
+  "baseUrl": "https://github.com/sceneview/sceneview/releases/download/assets-v1",
+  "scopes": {
+    "android": {
+      "dirs": [
+        "samples/android-demo/src/main/assets/models",
+        "samples/android-demo/src/main/assets/environments",
+        "samples/android-demo/src/main/assets/splats"
+      ],
+      "extensions": [
+        ".glb",
+        ".hdr",
+        ".spz",
+        ".ply",
+        ".ktx"
+      ]
+    },
+    "ios": {
+      "dirs": [
+        "samples/ios-demo/SceneViewDemo/Models",
+        "samples/ios-demo/SceneViewDemo/Environments"
+      ],
+      "extensions": [
+        ".usdz",
+        ".hdr"
+      ],
+      "needs": [
+        "android"
+      ],
+      "_why": "the iOS demo bundles ../android-demo/src/main/assets/models/shiba.glb and ../android-demo/src/main/assets/splats/raccoon_family.spz"
+    },
+    "tv": {
+      "dirs": [
+        "samples/android-tv-demo/src/main/assets/models"
+      ],
+      "extensions": [
+        ".glb"
+      ],
+      "needs": [
+        "android"
+      ],
+      "_why": "the TV app also packages ../android-demo/src/main/assets"
+    },
+    "web": {
+      "dirs": [
+        "website-static/models/platforms"
+      ],
+      "extensions": [
+        ".glb"
+      ],
+      "needs": [
+        "web-demo"
+      ],
+      "_why": "docs.yml deploys the web demo to /web-demo/ with the site and fetches the web scope only, so web brings the web demo's catalog models along"
+    },
+    "web-demo": {
+      "dirs": [
+        "samples/web-demo/site/models"
+      ],
+      "extensions": [
+        ".glb"
+      ],
+      "_why": "the web demo's curated catalog (sceneview.github.io/web-demo); the animated models and phoenix_bird.glb stay committed to git"
+    },
+    "web-test": {
+      "dirs": [
+        "samples/web-demo/site/kotlin-bundle"
+      ],
+      "extensions": [
+        ".spz"
+      ],
+      "_why": "fixtures of the kotlin-bundle test pages (local runs and test CI); docs.yml fetches the web scope only, so nothing here is deployed"
+    }
+  },
+  "files": [
+    {
+      "path": "samples/android-demo/src/main/assets/environments/chinese_garden_2k.hdr",
+      "scope": "android",
+      "sha256": "0ebefc734b593f4845739360d778c5e1cd854b873cf4008ff4a92dceabf82314",
+      "size": 1783624,
+      "source": "https://polyhaven.com/a/chinese_garden",
+      "license": "CC0-1.0",
+      "author": "Sergej Majboroda"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/circuit_ibl.ktx",
+      "scope": "android",
+      "sha256": "d9366d1d9240806bf045126588b5910a8a53ce272e8643147eec2612fc4540ea",
+      "size": 2095484,
+      "source": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+      "license": "Apache-2.0",
+      "author": "SceneView project"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/night_sky_2k.hdr",
+      "scope": "android",
+      "sha256": "3831cff6a46395cb0d0af9a23826c055e576099e268831bdb60b210934c8a205",
+      "size": 1748871,
+      "source": "https://polyhaven.com/a/dikhololo_night",
+      "license": "CC0-1.0",
+      "author": "Greg Zaal"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/outdoor_cloudy_2k.hdr",
+      "scope": "android",
+      "sha256": "4d35cf790915471ffd17f7858f5e7fc77afa81097867a743b9cc3c3dd9dd4949",
+      "size": 1648041,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/rooftop_night_2k.hdr",
+      "scope": "android",
+      "sha256": "8a48e1323e900920a504ac40e672e2ceca60787efd35348f099dd802000d66fb",
+      "size": 1630876,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/sky_on_fire_2k.hdr",
+      "scope": "android",
+      "sha256": "eae66d621f29054aa064ab778c7b104fafd294b6610b13c57da94168ec5abd70",
+      "size": 1493430,
+      "source": "https://polyhaven.com/a/the_sky_is_on_fire",
+      "license": "CC0-1.0",
+      "author": "Greg Zaal"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/studio_2k.hdr",
+      "scope": "android",
+      "sha256": "65dac5dcbfb435e49fc503c0bd966d0ad307bbba96bbfd54a28ddfff06b01116",
+      "size": 1651939,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/studio_showroom_dark_2k.hdr",
+      "scope": "android",
+      "sha256": "d6b108d9f84ef466bf1e84e3d4d06ca2496886c2b2da07c4828bbf368542ec0c",
+      "size": 240316,
+      "source": "https://github.com/sceneview/sceneview/tree/main/tools/scenes",
+      "license": "CC0-1.0",
+      "author": "SceneView project"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/studio_showroom_light_2k.hdr",
+      "scope": "android",
+      "sha256": "d5e9a345199bfa77ab627632211949c91f164b749a9539036838dc9036cb4739",
+      "size": 239601,
+      "source": "https://github.com/sceneview/sceneview/tree/main/tools/scenes",
+      "license": "CC0-1.0",
+      "author": "SceneView project"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/studio_warm_2k.hdr",
+      "scope": "android",
+      "sha256": "5a7c640c089dbb2c5b4bc731214cbc57eae28ea1c8063990a4f4659a1d7d091c",
+      "size": 1512887,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/environments/sunset_2k.hdr",
+      "scope": "android",
+      "sha256": "8b9dc6b9f746919cd66032c4b2c70146e4c0919d1be61f7949ae35b2cf732426",
+      "size": 1198468,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/air_jordan_1.glb",
+      "scope": "android",
+      "sha256": "3537837022a6e852e21e1408e4d8684b056c486d909e23e18204026bda9ce53e",
+      "size": 3516852,
+      "source": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
+      "license": "CC-BY-4.0",
+      "author": "makoto"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/canon_at1.glb",
+      "scope": "android",
+      "sha256": "634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b",
+      "size": 3117736,
+      "source": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
+      "license": "CC-BY-4.0",
+      "author": "AleixoAlonso"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/dji_mavic_3_v2.glb",
+      "scope": "android",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/dyson_hot_cool_fan.glb",
+      "scope": "android",
+      "sha256": "356a8b7d8d0f21883d9853388ca4fc18b08bbdf54b1dcedcc3ad3d7a2a59aadf",
+      "size": 277924,
+      "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "license": "CC-BY-4.0",
+      "author": "Mr. Max"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
+      "scope": "android",
+      "sha256": "d4dda1047f1ae22a8c6a69457396300d1c36d9aceb79432938880e7f734daee2",
+      "size": 96112,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "license": "CC-BY-4.0",
+      "author": "PixelMannen (model), tomkranis (rigging & animation)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_glam_velvet_sofa.glb",
+      "scope": "android",
+      "sha256": "67202c74a1a33377771f162dc7fad612a6c9bd51ee15124c488e9851d9ac5266",
+      "size": 3149844,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
+      "license": "CC-BY-4.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_iridescent_dish.glb",
+      "scope": "android",
+      "sha256": "1540b4a36b790a907f4824cfe848ba481b3da3cc8070172b7b3ba178f78a7ed1",
+      "size": 5742828,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescentDishWithOlives",
+      "license": "CC-BY-4.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_lantern.glb",
+      "scope": "android",
+      "sha256": "e29c4cfc010b9910def525b2a1345cfd459dde79f16a9d5d8d63fbb66abeb8a3",
+      "size": 9008428,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern",
+      "license": "CC0-1.0",
+      "author": "Microsoft"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_sheen_chair.glb",
+      "scope": "android",
+      "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
+      "size": 4125648,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
+      "license": "CC0-1.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_toy_car.glb",
+      "scope": "android",
+      "sha256": "8f5bd4830ee22b310c4b84cfe9cd82b818704d24dd2530dcc3f4a428665d945f",
+      "size": 2152460,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
+      "license": "CC0-1.0",
+      "author": "Guido Odendahl (model); Eric Chadwick (extensions and scene composition)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/kitchenaid_stand_mixer.glb",
+      "scope": "android",
+      "sha256": "9ac5502d10abdd6418cb57efdb913212a62e3eeaec16a621ac3b1daac72cc460",
+      "size": 2802612,
+      "source": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
+      "license": "CC-BY-4.0",
+      "author": "MelissaVerdonck"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/moto_helmet_v2.glb",
+      "scope": "android",
+      "sha256": "ea4612976f74423ae7ddfa4d584ba29f62e64a7363f4baaee7d63dfdf02d8be4",
+      "size": 3105652,
+      "source": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+      "license": "CC-BY-4.0",
+      "author": "sayedgamal655"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/night_circuit.glb",
+      "scope": "android",
+      "sha256": "e36f8a9a5ea6fd2957e49422fd104e739c192ac37b27e5057a7ffe6312982609",
+      "size": 4244656,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/peugeot_2008.glb",
+      "scope": "android",
+      "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
+      "size": 10128808,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/phoenix_bird.glb",
+      "scope": "android",
+      "sha256": "cb68b7f4827d6f7bee47ca7b8bb882437b9945d00c974338e55a720f53b5d6f0",
+      "size": 1630364,
+      "source": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
+      "license": "CC-BY-4.0",
+      "author": "NORBERTO-3D"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_antique_ceramic_vase.glb",
+      "scope": "android",
+      "sha256": "78491964f91c50434c32ac20abd4ec2185537008b1e399bb62bb139a8c62bd26",
+      "size": 1163488,
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "license": "CC0-1.0",
+      "author": "James Ray Cock"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_fancy_picture_frame.glb",
+      "scope": "android",
+      "sha256": "6105b2380247135956841abccdaefc13751a8fe162d0b910e07dd810c4e2c9ca",
+      "size": 739640,
+      "source": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_green_chair_01.glb",
+      "scope": "android",
+      "sha256": "89a4672af06a385bb8c719a3ce0f148e963b911d7355593f2941b673c388c2c9",
+      "size": 1983952,
+      "source": "https://polyhaven.com/a/GreenChair_01",
+      "license": "CC0-1.0",
+      "author": "Kirill Sannikov"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_metal_stool_02.glb",
+      "scope": "android",
+      "sha256": "dc5c2d56789aab6ff03a04f50fc858ef61db9295c89a03c39fb8aef3cc648f80",
+      "size": 2545640,
+      "source": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "author": "Ulan Cabanilla"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_mid_century_lounge_chair.glb",
+      "scope": "android",
+      "sha256": "86ef21ef34c790c7be68bdaf20a982a274b8a38c7b04e689b71261c308670dbd",
+      "size": 3134480,
+      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "license": "CC0-1.0",
+      "author": "Kuutti Siitonen"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_modern_arm_chair_01.glb",
+      "scope": "android",
+      "sha256": "260424e541106a0e1edda6418d3abe8663f7eae4763250b84512516f8ff98f0b",
+      "size": 3966252,
+      "source": "https://polyhaven.com/a/modern_arm_chair_01",
+      "license": "CC0-1.0",
+      "author": "Vibrant Nordic"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
+      "scope": "android",
+      "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
+      "size": 1709040,
+      "source": "https://polyhaven.com/a/wall_clock",
+      "license": "CC0-1.0",
+      "author": "PierreB3D"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/quaternius_ranger.glb",
+      "scope": "android",
+      "sha256": "e936bd22068b5cc41727389b450c24de252fd8195aa92d7ada94f9ae19064c1c",
+      "size": 5680796,
+      "source": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+      "license": "CC0-1.0",
+      "author": "Quaternius"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/rivet_aiden_armchair.glb",
+      "scope": "android",
+      "sha256": "d96687f7f13126d16d152ce711bbab67543c2b451e729d314165db831c5f82b3",
+      "size": 2621284,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/rivet_arc_floor_lamp.glb",
+      "scope": "android",
+      "sha256": "b4454ea0337324fa21e90dc8bc8455b108de9d6d6c8d6d0a61b392e23f40f296",
+      "size": 3150512,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/rivet_sloane_sofa.glb",
+      "scope": "android",
+      "sha256": "1a16989c040a944a706ff1b76e565dd3929a7828f310403ac408fafadfb62d72",
+      "size": 2945016,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/S/B072PZC1KS.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/shiba.glb",
+      "scope": "android",
+      "sha256": "21215a951c2d8b171b4c9500369bf01a60aeaa346a1e89091213396768bffed3",
+      "size": 669048,
+      "source": "https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c",
+      "license": "CC-BY-4.0",
+      "author": "zixisun51"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/smeg_toaster.glb",
+      "scope": "android",
+      "sha256": "5213ffded7d6c154c039eb83ee1bdd798d044fb9a581235eb94138db528058e0",
+      "size": 3032820,
+      "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+      "license": "CC-BY-4.0",
+      "author": "The Fresh Lab"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/vespa_et3.glb",
+      "scope": "android",
+      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
+      "size": 2611440,
+      "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
+      "license": "CC-BY-4.0",
+      "author": "Nadia Ribitis"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/wishbone_chair.glb",
+      "scope": "android",
+      "sha256": "0cc48b68637280cc06c73c44643aabf79e1cc9c941033f9726f77432ce334b5e",
+      "size": 2257568,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/splats/raccoon_family.spz",
+      "scope": "android",
+      "sha256": "71a7677843a970e6f56b9c08b6fa2259a0afe39bc03d70053f8461215c37771b",
+      "size": 3306117,
+      "source": "https://github.com/nianticlabs/spz/blob/main/samples/racoonfamily.spz",
+      "license": "MIT",
+      "author": "Niantic Labs"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/splats/rainbow_sphere.ply",
+      "scope": "android",
+      "sha256": "ac781217d736620275a22aadc0039a20229c7a7eb1558e686e073810d62c0f60",
+      "size": 448451,
+      "source": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+      "license": "Apache-2.0",
+      "author": "SceneView project"
+    },
+    {
+      "path": "samples/android-tv-demo/src/main/assets/models/khronos_duck.glb",
+      "scope": "tv",
+      "sha256": "65bf938f54d6073e619e76e007820bbf980cdc3dc0daec0d94830ffc4ae54ab5",
+      "size": 120484,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Duck",
+      "license": "SCEA Shared Source License",
+      "author": "Sony Computer Entertainment"
+    },
+    {
+      "path": "samples/android-tv-demo/src/main/assets/models/nike_air_jordan.glb",
+      "scope": "tv",
+      "sha256": "dd510104b6271bb1bfb715046b8ebe6231da56e85a179d6b4d813433e7a8598d",
+      "size": 31001140,
+      "source": "https://sketchfab.com/3d-models/nike-air-jordan-fd462c530d974f33a523d88a7562f1cf",
+      "license": "CC-BY-4.0",
+      "author": "Ar41k"
+    },
+    {
+      "path": "samples/android-tv-demo/src/main/assets/models/toon_cat.glb",
+      "scope": "tv",
+      "sha256": "f76291f5d37d60fc58e8006a1111a5960958545fc4d9592988682ad3a9aaef81",
+      "size": 205288,
+      "source": "https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/autumn_field.hdr",
+      "scope": "ios",
+      "sha256": "c54d0b38c90417419f83ed695c56f47675565536b0d3aa9a023a7472a70ed844",
+      "size": 4374736,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/chinese_garden.hdr",
+      "scope": "ios",
+      "sha256": "0ebefc734b593f4845739360d778c5e1cd854b873cf4008ff4a92dceabf82314",
+      "size": 1783624,
+      "source": "https://polyhaven.com/a/chinese_garden",
+      "license": "CC0-1.0",
+      "author": "Sergej Majboroda"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/night_sky.hdr",
+      "scope": "ios",
+      "sha256": "35b5ef6d664b9d32db5ef852f52f97b4227a0dca1830e9c8bdb3af5dc2f169cf",
+      "size": 7050455,
+      "source": "https://polyhaven.com/a/dikhololo_night",
+      "license": "CC0-1.0",
+      "author": "Greg Zaal"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/outdoor_cloudy.hdr",
+      "scope": "ios",
+      "sha256": "3fbd33f279f29bd64925c1dd3214fd46c627493d21f1100248b6b1098da4d06e",
+      "size": 6480797,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/rooftop_night.hdr",
+      "scope": "ios",
+      "sha256": "8ace3b81da7659381998ea4423fb4c7ffc1310ac27c4baa7a32088bd093de82e",
+      "size": 6509158,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/studio.hdr",
+      "scope": "ios",
+      "sha256": "9d021b5b0202cf8e984cc788f7699da670e4765372e5ba6cee19a496cad737aa",
+      "size": 6470014,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/studio_warm.hdr",
+      "scope": "ios",
+      "sha256": "6e677b7421f4a14f0844dece04243c4ab3f4bf1a05bf4bb79e29368b3ecc7746",
+      "size": 5930381,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Environments/sunset.hdr",
+      "scope": "ios",
+      "sha256": "799e6fa9a58dfbec1426d62486aa87fa097a85cf16bb121c79f9ee1125a54288",
+      "size": 4344656,
+      "source": "https://polyhaven.com",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/animated_butterfly.usdz",
+      "scope": "ios",
+      "sha256": "c45d6eba8b59d2c51be2719ef8a9320b2f6235d54bdb3cc5c0cd3e4c3d2b727a",
+      "size": 3228959,
+      "source": "https://sketchfab.com/3d-models/animated-flying-fluttering-butterfly-loop-80f8d9a6dadc411e89ca366cb0cfb0d9",
+      "license": "CC-BY-4.0",
+      "author": "LasquetiSpice"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/cyberpunk_car.usdz",
+      "scope": "ios",
+      "sha256": "bf5d877fdf8b23d18719e78bddca3421819d8db1d4da62ba42b17229779650ab",
+      "size": 2928603,
+      "source": "https://sketchfab.com/3d-models/cyberpunk-car-b4301ff99d214d16a7a43708a5866bf0",
+      "license": "CC-BY-4.0",
+      "author": "4d_Bob"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/cyberpunk_character.usdz",
+      "scope": "ios",
+      "sha256": "52c7f19294257f5b16ed2dec9eda7f36f9d789ea6964c83ad439831600c94fac",
+      "size": 8152320,
+      "source": "https://sketchfab.com/3d-models/cyberpunk-character-019f4b3fd3c74ed0bc6c8dbe9cd50d51",
+      "license": "CC-BY-4.0",
+      "author": "Esk"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/cyberpunk_hovercar.usdz",
+      "scope": "ios",
+      "sha256": "1cf38e850f10f9a4a0b7f3d1dd270ce306a29eb5f95beec7d6e5f1f77b2339e2",
+      "size": 3695242,
+      "source": "https://sketchfab.com/3d-models/free-cyberpunk-hovercar-3205b1075bb44ffc826bce0c2a04d74c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lionsharp Studios (modified by SceneView — display plinth removed)"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/earthquake_california.usdz",
+      "scope": "ios",
+      "sha256": "85fd6115f0e7fb7720eb4e6dfdc61211d4d560257388522eeb1b26e1c8fe4295",
+      "size": 25335648,
+      "source": "https://sketchfab.com/3d-models/august-7-2024-m52-earthquake-in-california-9c38a08933154e128bb550246285f9e4",
+      "license": "CC-BY-4.0",
+      "author": "Kyle"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/fantasy_book.usdz",
+      "scope": "ios",
+      "sha256": "1bdb83ac7fd002859d8a3ff6708dd8dc6a2781100084eeb7f1c7de0c3265aea3",
+      "size": 3214600,
+      "source": "https://sketchfab.com/3d-models/medieval-fantasy-book-06d5a80a04fc4c5ab552759e9a97d91a",
+      "license": "CC-BY-4.0",
+      "author": "Pixel"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/ferrari_f40.usdz",
+      "scope": "ios",
+      "sha256": "3bc64ddf2d80394aa6e40d85d054e339bad3df2e2ab4635d146fc0ae1036f667",
+      "size": 4264019,
+      "source": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
+      "license": "CC-BY-4.0",
+      "author": "Black Snow"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/fiat_punto.usdz",
+      "scope": "ios",
+      "sha256": "a5d43ea6f39c1140c249b1b2eb9eb59d6e6a0df9a8898bc6ad643358772af373",
+      "size": 3028932,
+      "source": "https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1",
+      "license": "CC-BY-4.0",
+      "author": "Karol Miklas"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/game_boy_classic.usdz",
+      "scope": "ios",
+      "sha256": "492c7435cdaa881bebea600091a731f626d84672169a4797d76a5c052334061c",
+      "size": 5431874,
+      "source": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
+      "license": "CC-BY-4.0",
+      "author": "JonhyOliver"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/khronos_fox.usdz",
+      "scope": "ios",
+      "sha256": "4b794d7df67ed5cf6b6d29d0e601991c941b28b1a63253df2809dfe6ec615b61",
+      "size": 139880,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "license": "CC-BY-4.0",
+      "author": "PixelMannen (model), tomkranis (rigging & animation)"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/khronos_fox_clips.usdz",
+      "scope": "ios",
+      "sha256": "8d67fcb7e51ccf78f6293e8f63b9feda62d66c0953934013751b1d7a1c24bf41",
+      "size": 171923,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "license": "CC-BY-4.0",
+      "author": "PixelMannen (model), tomkranis (rigging & animation)"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/khronos_lantern.usdz",
+      "scope": "ios",
+      "sha256": "7891ad9dc6aa241863d8c979562818c07b70b4686aee9ea77cd438566a1ea04d",
+      "size": 9356255,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern",
+      "license": "CC0-1.0",
+      "author": "Microsoft"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/khronos_toy_car.usdz",
+      "scope": "ios",
+      "sha256": "b9a0e77282503e0663e5e202a2910dc6fb477824f2cf369738c26482cc379d14",
+      "size": 9171863,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
+      "license": "CC0-1.0",
+      "author": "Guido Odendahl (model); Eric Chadwick (extensions and scene composition)"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/mosquito_amber.usdz",
+      "scope": "ios",
+      "sha256": "1a6197aa3c3262136fa408bd1e5e6dc592a5d36147157cf0848101e79c866830",
+      "size": 3683955,
+      "source": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "license": "CC-BY-4.0",
+      "author": "Loïc Norgeot"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/nike_air_jordan.usdz",
+      "scope": "ios",
+      "sha256": "323c70b22a30b5c3d1f63b6323327ec7adbac8d3fb3f109012417ba07439a639",
+      "size": 10820512,
+      "source": "https://sketchfab.com/3d-models/nike-air-jordan-fd462c530d974f33a523d88a7562f1cf",
+      "license": "CC-BY-4.0",
+      "author": "Ar41k"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/phoenix_bird.usdz",
+      "scope": "ios",
+      "sha256": "4032b7261d1ea334fbbb2ed17cd8d17669fc76801c9e6f8786c3f935add4d819",
+      "size": 1162886,
+      "source": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
+      "license": "CC-BY-4.0",
+      "author": "NORBERTO-3D"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/porsche_911.usdz",
+      "scope": "ios",
+      "sha256": "1a095acd3d56dab712f627ebce3f518d7bc84139e6e3414d4db4841b97b49198",
+      "size": 12351092,
+      "source": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
+      "license": "CC-BY-4.0",
+      "author": "Karol Miklas"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/ps5_dualsense.usdz",
+      "scope": "ios",
+      "sha256": "36a7990e81db956fa86f58c0c7fb85097ff3c368175c038c20b0979e6f1b00c0",
+      "size": 3297630,
+      "source": "https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936",
+      "license": "CC-BY-4.0",
+      "author": "AHarmlessPotato"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/red_car.usdz",
+      "scope": "ios",
+      "sha256": "0be7bfb111329af8b4905df6f0824ffda44ea18d5d8264e75c5fba06f675ecc3",
+      "size": 241457,
+      "source": "https://www.fab.com/listings/c86be43c-3923-4c98-b752-40bedb121239",
+      "license": "CC-BY-4.0",
+      "author": "SerjogaSan"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/shiba.usdz",
+      "scope": "ios",
+      "sha256": "e1fb62029ad40224bc2510ef0ea326640b82cec4662c1e31bd86c4a8008b117c",
+      "size": 385610,
+      "source": "https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c",
+      "license": "CC-BY-4.0",
+      "author": "zixisun51"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/ship_in_clouds.usdz",
+      "scope": "ios",
+      "sha256": "356d1d463edaf71257928b67610606c851aab8c776363121f05877984df1b74c",
+      "size": 6727605,
+      "source": "https://sketchfab.com/3d-models/ship-in-clouds-c475323dc7f24e26ba2009c08c8e1941",
+      "license": "CC-BY-4.0",
+      "author": "Bastien Genbrugge"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/tesla_cybertruck.usdz",
+      "scope": "ios",
+      "sha256": "0d28034e25634b243c546bc8bef75c3db84dfe5965cedf37d8768779d30b377e",
+      "size": 4343008,
+      "source": "https://sketchfab.com/3d-models/tesla-cybertruck-657e71b3e2ad468196668e9c9df708fb",
+      "license": "CC-BY-4.0",
+      "author": "hashikemu"
+    },
+    {
+      "path": "samples/ios-demo/SceneViewDemo/Models/tree_scene.usdz",
+      "scope": "ios",
+      "sha256": "cab455e7970e81f2f32cbf2a9eaeab5a89312704eada7e5b91c080d70af3e412",
+      "size": 13440458,
+      "source": "https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd",
+      "license": "CC-BY-4.0",
+      "author": "mateustorresg (modified by SceneView — grass-tuft prims removed)"
+    },
+    {
+      "path": "samples/web-demo/site/kotlin-bundle/raccoon_family.spz",
+      "scope": "web-test",
+      "sha256": "71a7677843a970e6f56b9c08b6fa2259a0afe39bc03d70053f8461215c37771b",
+      "size": 3306117,
+      "source": "https://github.com/nianticlabs/spz/blob/main/samples/racoonfamily.spz",
+      "license": "MIT",
+      "author": "Niantic Labs"
+    },
+    {
+      "path": "samples/web-demo/site/models/canon_eos_rp_v2.glb",
+      "scope": "web-demo",
+      "sha256": "ed79d5eef1939129d4724c12ead86897446e20cb68066510e30291162c1d6d78",
+      "size": 8257272,
+      "source": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
+      "license": "CC-BY-4.0",
+      "author": "fahadratul"
+    },
+    {
+      "path": "samples/web-demo/site/models/chess_set.glb",
+      "scope": "web-demo",
+      "sha256": "a033ce7acfdd3e5541f8dc2b0d4397e9a549c75b5b22a87b74cb1e909b7392bd",
+      "size": 6959336,
+      "source": "https://polyhaven.com/a/chess_set",
+      "license": "CC0-1.0",
+      "author": "Riley Queen"
+    },
+    {
+      "path": "samples/web-demo/site/models/dji_mavic_3_v2.glb",
+      "scope": "web-demo",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "samples/web-demo/site/models/kitchenaid_stand_mixer.glb",
+      "scope": "web-demo",
+      "sha256": "9ac5502d10abdd6418cb57efdb913212a62e3eeaec16a621ac3b1daac72cc460",
+      "size": 2802612,
+      "source": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
+      "license": "CC-BY-4.0",
+      "author": "MelissaVerdonck"
+    },
+    {
+      "path": "samples/web-demo/site/models/moto_helmet_v2.glb",
+      "scope": "web-demo",
+      "sha256": "77c3ab5042092f9762394a496646ff66b98789f8a6694c96c4cb14760356ae08",
+      "size": 3134276,
+      "source": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+      "license": "CC-BY-4.0",
+      "author": "sayedgamal655"
+    },
+    {
+      "path": "samples/web-demo/site/models/perseverance_rover.glb",
+      "scope": "web-demo",
+      "sha256": "2743f2e284bf85badc46ee0fa46468918b2cd3f27dde218fb481bbeeefec8d09",
+      "size": 6961068,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA/JPL-Caltech"
+    },
+    {
+      "path": "samples/web-demo/site/models/rivet_aiden_armchair.glb",
+      "scope": "web-demo",
+      "sha256": "d96687f7f13126d16d152ce711bbab67543c2b451e729d314165db831c5f82b3",
+      "size": 2621284,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "samples/web-demo/site/models/smeg_toaster.glb",
+      "scope": "web-demo",
+      "sha256": "5213ffded7d6c154c039eb83ee1bdd798d044fb9a581235eb94138db528058e0",
+      "size": 3032820,
+      "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+      "license": "CC-BY-4.0",
+      "author": "The Fresh Lab"
+    },
+    {
+      "path": "samples/web-demo/site/models/sony_mdr_7506.glb",
+      "scope": "web-demo",
+      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
+      "size": 1153892,
+      "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
+      "license": "CC-BY-4.0",
+      "author": "AndreiVNK"
+    },
+    {
+      "path": "samples/web-demo/site/models/triceratops_skeleton.glb",
+      "scope": "web-demo",
+      "sha256": "6b23cbd0c35c8a25ce70663e7cd94211c1ffcf92c44cc81d201a7731339923cc",
+      "size": 7750584,
+      "source": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
+      "license": "CC0-1.0",
+      "author": "Smithsonian National Museum of Natural History"
+    },
+    {
+      "path": "samples/web-demo/site/models/vespa_et3.glb",
+      "scope": "web-demo",
+      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
+      "size": 2611440,
+      "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
+      "license": "CC-BY-4.0",
+      "author": "Nadia Ribitis"
+    },
+    {
+      "path": "samples/web-demo/site/models/vintage_camera.glb",
+      "scope": "web-demo",
+      "sha256": "0011bd1470e9dbf25fa18650d8ed9e788df9645d08048a82f0db55664585082f",
+      "size": 6184160,
+      "source": "https://polyhaven.com/a/Camera_01",
+      "license": "CC0-1.0",
+      "author": "Rajil Jose Macatangay"
+    },
+    {
+      "path": "website-static/models/platforms/AnimatedAstronaut.glb",
+      "scope": "web",
+      "sha256": "7264e88a90d58f00f15ca1d41f58105a7045f066735a3eeeab81ea5f5ac81b76",
+      "size": 20250184,
+      "source": "https://sketchfab.com/3d-models/animated-floating-astronaut-in-space-suit-loop-e2c4b146e58141e4b87917456a9970b1",
+      "license": "CC-BY-4.0",
+      "author": "LasquetiSpice"
+    },
+    {
+      "path": "website-static/models/platforms/AnimatedElephant.glb",
+      "scope": "web",
+      "sha256": "b5717fcb42225138c3831e2e97d7c1d0a5e6edae2b235d5f6c902659ea0398f6",
+      "size": 3994644,
+      "source": "https://sketchfab.com/3d-models/elephant-animation-idle-a8e7e10f005f4baab0a2f5079d759fcd",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/AnimatedTrex.glb",
+      "scope": "web",
+      "sha256": "a4895ef979393e36fce6188226ba4f4fabda258babf1a00192bc2866d9842154",
+      "size": 6612924,
+      "source": "https://sketchfab.com/3d-models/animated-t-rex-dinosaur-biting-attack-loop-5bbcadb7d9274843abb5ada35767dba1",
+      "license": "CC-BY-4.0",
+      "author": "LasquetiSpice"
+    },
+    {
+      "path": "website-static/models/platforms/AntiqueCamera.glb",
+      "scope": "web",
+      "sha256": "ae89695479ad997f09ebea8060a5ad01312ad8fe7ffb92f73b4e895109feecd2",
+      "size": 17540348,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AntiqueCamera",
+      "license": "CC0-1.0",
+      "author": "UX3D (Maximillan Kamps)"
+    },
+    {
+      "path": "website-static/models/platforms/CarConcept.glb",
+      "scope": "web",
+      "sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+      "size": 11778688,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)"
+    },
+    {
+      "path": "website-static/models/platforms/CasioKeyboard.glb",
+      "scope": "web",
+      "sha256": "90e868183a48d83d1ccd7aaac081cab8a97bfa87cbccb9760d6673fb95fb18b6",
+      "size": 2344764,
+      "source": "https://sketchfab.com/3d-models/keyboard-casio-vl-tone-be22fbe1ef0044f3bedc6e3edf459593",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/ChronographWatch.glb",
+      "scope": "web",
+      "sha256": "8e875fcd83efb433afed9ef1c18b2c2b2e075e2bf48371cadfd2a3cf529f1aef",
+      "size": 7446368,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+      "license": "CC-BY-4.0",
+      "author": "KhronosGroup"
+    },
+    {
+      "path": "website-static/models/platforms/CoffeeCart.glb",
+      "scope": "web",
+      "sha256": "ab393bbbc0288adeed0063ea08002d4ad41114566b238d048e55843d3c27f658",
+      "size": 15946512,
+      "source": "https://sketchfab.com/3d-models/coffee-cart-1a97f872c1ac4a83a0132cd749d0b2a8",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/Duck.glb",
+      "scope": "web",
+      "sha256": "65bf938f54d6073e619e76e007820bbf980cdc3dc0daec0d94830ffc4ae54ab5",
+      "size": 120484,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Duck",
+      "license": "SCEA Shared Source License",
+      "author": "Sony Computer Entertainment"
+    },
+    {
+      "path": "website-static/models/platforms/Fox.glb",
+      "scope": "web",
+      "sha256": "d97044e701822bac5a62696459b27d7b375aada5de8574ed4362edbba94771f7",
+      "size": 162852,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "license": "CC-BY-4.0",
+      "author": "PixelMannen (model), tomkranis (rigging & animation)"
+    },
+    {
+      "path": "website-static/models/platforms/GameBoyClassic.glb",
+      "scope": "web",
+      "sha256": "7ee2518797d7cdc5b89c636214ebab476e7e541ec06499971816b8624e8373c3",
+      "size": 2866976,
+      "source": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
+      "license": "CC-BY-4.0",
+      "author": "JonhyOliver"
+    },
+    {
+      "path": "website-static/models/platforms/IridescenceLamp.glb",
+      "scope": "web",
+      "sha256": "17cfdc79ec9e38fadb28db159734c5f9592ca423977b546e5057e350ba29ff13",
+      "size": 4083912,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescenceLamp",
+      "license": "CC-BY-4.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "website-static/models/platforms/KoiFish.glb",
+      "scope": "web",
+      "sha256": "487d5062b04de9112dc67e285e6cbf2535ccf516c666131501a4e29b50d74b6e",
+      "size": 5005124,
+      "source": "https://sketchfab.com/3d-models/koi-fish-236859b809984f52b70c94fd040b9c59",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/Lantern.glb",
+      "scope": "web",
+      "sha256": "a79458c4b02d695187a952f23a63b8bf278e7bc3d316a3c2a314f2d6974181f1",
+      "size": 9564264,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern",
+      "license": "CC0-1.0",
+      "author": "Microsoft"
+    },
+    {
+      "path": "website-static/models/platforms/MaterialsVariantsShoe.glb",
+      "scope": "web",
+      "sha256": "e1d7cb190382111e5a5b37b51e9a7f007f7eb2ab1b6185e0188e8d0a0d1265a7",
+      "size": 7833592,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
+      "license": "CC-BY-4.0",
+      "author": "Shopify"
+    },
+    {
+      "path": "website-static/models/platforms/MosquitoInAmber.glb",
+      "scope": "web",
+      "sha256": "1c0b49000650e8a8c00d69bc8d64e46d33527871a47d74e4f2278887325cc35f",
+      "size": 24229904,
+      "source": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "license": "CC-BY-4.0",
+      "author": "Loïc Norgeot"
+    },
+    {
+      "path": "website-static/models/platforms/NightCircuit.glb",
+      "scope": "web",
+      "sha256": "e36f8a9a5ea6fd2957e49422fd104e739c192ac37b27e5057a7ffe6312982609",
+      "size": 4244656,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView"
+    },
+    {
+      "path": "website-static/models/platforms/NightCity.glb",
+      "scope": "web",
+      "sha256": "0f484f70c311cd85b6f22876372d668d67f98fbe608173dcb0fe8541c7e8c6ff",
+      "size": 4214148,
+      "source": "https://sketchfab.com/3d-models/low-poly-night-city-building-skyline-b0035b8713b048bb8ddf311ee67c28c8",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/SheenChair.glb",
+      "scope": "web",
+      "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
+      "size": 4125648,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
+      "license": "CC0-1.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "website-static/models/platforms/Sneaker.glb",
+      "scope": "web",
+      "sha256": "e1d7cb190382111e5a5b37b51e9a7f007f7eb2ab1b6185e0188e8d0a0d1265a7",
+      "size": 7833592,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
+      "license": "CC-BY-4.0",
+      "author": "Shopify"
+    },
+    {
+      "path": "website-static/models/platforms/SunglassesKhronos.glb",
+      "scope": "web",
+      "sha256": "25d72dd0869c99f94a3c0d6dfe0707714eca056e531f6ff77e7545719c86ab8c",
+      "size": 371188,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos",
+      "license": "CC-BY-4.0",
+      "author": "Khronos"
+    },
+    {
+      "path": "website-static/models/platforms/ToonCat.glb",
+      "scope": "web",
+      "sha256": "f76291f5d37d60fc58e8006a1111a5960958545fc4d9592988682ad3a9aaef81",
+      "size": 205288,
+      "source": "https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/ToyCar.glb",
+      "scope": "web",
+      "sha256": "8f5bd4830ee22b310c4b84cfe9cd82b818704d24dd2530dcc3f4a428665d945f",
+      "size": 2152460,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
+      "license": "CC0-1.0",
+      "author": "Guido Odendahl (model); Eric Chadwick (extensions and scene composition)"
+    },
+    {
+      "path": "website-static/models/platforms/Trumpet.glb",
+      "scope": "web",
+      "sha256": "78c20f012089c2b011ae58df8fef34ce3d7674ba15eaa9fdb3b9097e91f79d4b",
+      "size": 2741980,
+      "source": "https://sketchfab.com/3d-models/trumpet-3f2d4f5b962340b2933012e1bc634d88",
+      "license": "CC-BY-4.0",
+      "author": ""
+    },
+    {
+      "path": "website-static/models/platforms/VelvetSofa.glb",
+      "scope": "web",
+      "sha256": "67202c74a1a33377771f162dc7fad612a6c9bd51ee15124c488e9851d9ac5266",
+      "size": 3149844,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
+      "license": "CC-BY-4.0",
+      "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "website-static/models/platforms/WaterBottle.glb",
+      "scope": "web",
+      "sha256": "b337e526fd6a162013c2984aeec163f5fbb4f717252724dfc3f3458bd51df94b",
+      "size": 8966700,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle",
+      "license": "CC0-1.0",
+      "author": "KhronosGroup"
+    },
+    {
+      "path": "website-static/models/platforms/adidas_high_top.glb",
+      "scope": "web",
+      "sha256": "1f16ff525103e45d1e71900b0402b2270761905e45361aaa42854b455ee2a60c",
+      "size": 4341464,
+      "source": "https://sketchfab.com/3d-models/sneakers-adidas-yellow-black-89b7408463b144d0bd157cc788dd496d",
+      "license": "CC-BY-4.0",
+      "author": "mr.pinoux"
+    },
+    {
+      "path": "website-static/models/platforms/air_jordan_1.glb",
+      "scope": "web",
+      "sha256": "3537837022a6e852e21e1408e4d8684b056c486d909e23e18204026bda9ce53e",
+      "size": 3516852,
+      "source": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
+      "license": "CC-BY-4.0",
+      "author": "makoto"
+    },
+    {
+      "path": "website-static/models/platforms/airpods_pro.glb",
+      "scope": "web",
+      "sha256": "3dc5fe166ad944f7e47e0e4aa39806390f954be749635d8ea08677629fe8c5e2",
+      "size": 3124180,
+      "source": "https://sketchfab.com/3d-models/airpods-pro-4478dddbfa244f6f9b93eebbd027a73b",
+      "license": "CC-BY-4.0",
+      "author": "JY_JY_"
+    },
+    {
+      "path": "website-static/models/platforms/amazonbasics_portable_ac.glb",
+      "scope": "web",
+      "sha256": "1c73fd79f706ad684665f2b967dedfb0dca1358a2f6eac15a4877e546be70e9d",
+      "size": 3066328,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B07N6RTLP7.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/apple_watch_series_7.glb",
+      "scope": "web",
+      "sha256": "ac3c33a32bc27c562e6655245e20327d17c77c988f11aab3016496d851e4e5e3",
+      "size": 5904504,
+      "source": "https://sketchfab.com/3d-models/apple-watch-series-7-free-watch-face-sdctm-cf15ecbf159f42a28df5e56bdfa666bb",
+      "license": "CC-BY-4.0",
+      "author": "SDC PERFORMANCE™️"
+    },
+    {
+      "path": "website-static/models/platforms/bell_x1.glb",
+      "scope": "web",
+      "sha256": "19b95b584e758764ba11a908f81588c4efb2e8449eef9cf415e8d3cdd235f482",
+      "size": 12584296,
+      "source": "http://n2t.net/ark:/65665/nv99a205dd3-3969-43d2-971c-d3d3e6c6b1f2",
+      "license": "CC0-1.0",
+      "author": "Smithsonian National Air and Space Museum"
+    },
+    {
+      "path": "website-static/models/platforms/canon_at1.glb",
+      "scope": "web",
+      "sha256": "634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b",
+      "size": 3117736,
+      "source": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
+      "license": "CC-BY-4.0",
+      "author": "AleixoAlonso"
+    },
+    {
+      "path": "website-static/models/platforms/canon_eos_rp.glb",
+      "scope": "web",
+      "sha256": "b5cdac4bba72d029e6e164a3602aefab2472ec4e7d644f74397e7f4c9879b2bb",
+      "size": 11895244,
+      "source": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
+      "license": "CC-BY-4.0",
+      "author": "fahadratul"
+    },
+    {
+      "path": "website-static/models/platforms/canon_eos_rp_v2.glb",
+      "scope": "web",
+      "sha256": "ed79d5eef1939129d4724c12ead86897446e20cb68066510e30291162c1d6d78",
+      "size": 8257272,
+      "source": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
+      "license": "CC-BY-4.0",
+      "author": "fahadratul"
+    },
+    {
+      "path": "website-static/models/platforms/citroen_h_van.glb",
+      "scope": "web",
+      "sha256": "9ae053f1ff1f2037988e6e1edc3788b92a5e4084e094ed147836821ed54b009a",
+      "size": 3721960,
+      "source": "https://sketchfab.com/3d-models/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc",
+      "license": "CC-BY-4.0",
+      "author": "Daniel Zhabotinsky"
+    },
+    {
+      "path": "website-static/models/platforms/city_bike.glb",
+      "scope": "web",
+      "sha256": "553f7fcc1a8d3cf510eca52ea7ea6335bafab7f90257720848bc913fb7711f6f",
+      "size": 4233232,
+      "source": "https://sketchfab.com/3d-models/bicycle-197dd882a69846e0825e80566996cbba",
+      "license": "CC-BY-4.0",
+      "author": "TheDrone"
+    },
+    {
+      "path": "website-static/models/platforms/converse_chuck_taylor.glb",
+      "scope": "web",
+      "sha256": "a30611a5f9088952e46ffb1e725cd91574f84b65d0ff8606dc858645634a469d",
+      "size": 2429420,
+      "source": "https://sketchfab.com/3d-models/converse-free-bc791439d26f4dd9974819c168e12385",
+      "license": "CC-BY-4.0",
+      "author": "Yaroslav Karas"
+    },
+    {
+      "path": "website-static/models/platforms/desktop_3d_printer.glb",
+      "scope": "web",
+      "sha256": "33204ab77302e37c9e22bf9fed758d20d7af43e3941383eb17706762b5a23bee",
+      "size": 1649932,
+      "source": "https://sketchfab.com/3d-models/3d-printer-0e825a8d48b14bee883a131fe029d4fc",
+      "license": "CC-BY-4.0",
+      "author": "Gregsterius"
+    },
+    {
+      "path": "website-static/models/platforms/dji_mavic_3.glb",
+      "scope": "web",
+      "sha256": "8aaece3760fab41819d84719b560e5834a81fef3a4205e44d5d28de26bf860eb",
+      "size": 9894232,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "website-static/models/platforms/dji_mavic_3_v2.glb",
+      "scope": "web",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "website-static/models/platforms/dyson_hot_cool_fan.glb",
+      "scope": "web",
+      "sha256": "356a8b7d8d0f21883d9853388ca4fc18b08bbdf54b1dcedcc3ad3d7a2a59aadf",
+      "size": 277924,
+      "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "license": "CC-BY-4.0",
+      "author": "Mr. Max"
+    },
+    {
+      "path": "website-static/models/platforms/fangyi_bronze.glb",
+      "scope": "web",
+      "sha256": "7e94e18ccef9cdd615aeca6dae8ad8f063d46ef484daf3bbb6a725ab12c07f64",
+      "size": 12650084,
+      "source": "https://asia.si.edu/object/F1930.54a-b/",
+      "license": "CC0-1.0",
+      "author": "Smithsonian National Museum of Asian Art"
+    },
+    {
+      "path": "website-static/models/platforms/ferrari_f40.glb",
+      "scope": "web",
+      "sha256": "a1ec281f1c219c049ecd07e4ef20c69d26c233b6270614743ca015a7f5713674",
+      "size": 8058920,
+      "source": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
+      "license": "CC-BY-4.0",
+      "author": "Black Snow"
+    },
+    {
+      "path": "website-static/models/platforms/fiat_500_classic.glb",
+      "scope": "web",
+      "sha256": "0102e48ba2a49b389185d233ab0210f0a70fcb8570f110d61537cdbfc0af623f",
+      "size": 12045368,
+      "source": "https://sketchfab.com/3d-models/fiat-500-4606659ff31142e3b8080f995514452f",
+      "license": "CC-BY-4.0",
+      "author": "Francesco Coldesina"
+    },
+    {
+      "path": "website-static/models/platforms/galaxy_s21_ultra.glb",
+      "scope": "web",
+      "sha256": "4fde3dea8d4ce1e482a10256ed92ebc26c4e01ff8200c1e80a3e9aae3df1880d",
+      "size": 1480976,
+      "source": "https://sketchfab.com/3d-models/samsung-galaxy-s21-ultra-cd962832be7744efb6b37fe0ee2027e7",
+      "license": "CC-BY-4.0",
+      "author": "DatSketch"
+    },
+    {
+      "path": "website-static/models/platforms/glass_door_fridge.glb",
+      "scope": "web",
+      "sha256": "375130dab71a4b0e8fd6e0a79646a1d22d7bbc5d523fefe88c2feb217aadfdba",
+      "size": 10128796,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CommercialRefrigerator",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH; based on \"Commercial Fridge\" by Sean Thomas"
+    },
+    {
+      "path": "website-static/models/platforms/glass_kettle.glb",
+      "scope": "web",
+      "sha256": "512b170f6ca6273b4b1f986610fd4162df53210781fa29852e7a6ed8eac9a5ef",
+      "size": 2184200,
+      "source": "https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235",
+      "license": "CC-BY-4.0",
+      "author": "Halil Kantarci"
+    },
+    {
+      "path": "website-static/models/platforms/gopro_hero_8.glb",
+      "scope": "web",
+      "sha256": "5d428d3fe0f783a353d57d4bb2e7727233a43e96cdd1edc58e18b03f6682956e",
+      "size": 2587688,
+      "source": "https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b",
+      "license": "CC-BY-4.0",
+      "author": "Umezawa"
+    },
+    {
+      "path": "website-static/models/platforms/ikea_kallax_shelf.glb",
+      "scope": "web",
+      "sha256": "dc67977aff03663962087499780bc7f23d7eef4c0d92dcd02411c127439748e7",
+      "size": 9960,
+      "source": "https://sketchfab.com/3d-models/kallax-shelf-e2d30124563947608a500df26f77b659",
+      "license": "CC-BY-4.0",
+      "author": "CN Entertainment"
+    },
+    {
+      "path": "website-static/models/platforms/ikea_linnmon_alex_desk.glb",
+      "scope": "web",
+      "sha256": "28fcae86aae568e1269e50c0adfd29273518024a3c62f8be0a5880dbe2eaf582",
+      "size": 436536,
+      "source": "https://sketchfab.com/3d-models/ikea-linnmonalex-desk-902aa1b8083741bdbc2b09e092c2b39a",
+      "license": "CC-BY-4.0",
+      "author": "janicezhao"
+    },
+    {
+      "path": "website-static/models/platforms/ikea_nockeby_sofa.glb",
+      "scope": "web",
+      "sha256": "c7d93b628d16d4c9e38f2ff4c4ca7ba9d59495287c0765697662d87c9f74eaf9",
+      "size": 738800,
+      "source": "https://sketchfab.com/3d-models/sofa-ikea-nockeby-db5d6bbf7f34482ca1be89456fcc4070",
+      "license": "CC-BY-4.0",
+      "author": "Filipe.Soares"
+    },
+    {
+      "path": "website-static/models/platforms/ikea_trensum_mirror.glb",
+      "scope": "web",
+      "sha256": "ad8eec5ab5373b1fff53fb8b7da0554658823e277bfb9234e2ab5afbdb193e23",
+      "size": 1211912,
+      "source": "https://sketchfab.com/3d-models/mirror-ikea-trensum-258799ba04874be4a972b13eaf180fa0",
+      "license": "CC-BY-4.0",
+      "author": "YouniqueĪdeaStudio"
+    },
+    {
+      "path": "website-static/models/platforms/instax_mini_8.glb",
+      "scope": "web",
+      "sha256": "865c0ad33f607575f5a21556b8354a02c6db5bf1bc3c68176023e6c229ba3351",
+      "size": 1329300,
+      "source": "https://sketchfab.com/3d-models/instax-mini-8-instant-camera-606912cf09074dcbb35f6c4a3842d528",
+      "license": "CC-BY-4.0",
+      "author": "mariainggrid"
+    },
+    {
+      "path": "website-static/models/platforms/ipad_mini_6.glb",
+      "scope": "web",
+      "sha256": "a462088b7bd84b7752802c109beee04110047c3b1a4f355624c863f790e93d5e",
+      "size": 1986244,
+      "source": "https://sketchfab.com/3d-models/ipad-mini-6-2021-f363c2b1c74a462588db184bd4fb024e",
+      "license": "CC-BY-4.0",
+      "author": "DatSketch"
+    },
+    {
+      "path": "website-static/models/platforms/iphone_13_pro_max.glb",
+      "scope": "web",
+      "sha256": "5444408154c5cc4d5c7ed3acbb76462503d79853eafcaada5ebe638e0f16949a",
+      "size": 1266888,
+      "source": "https://sketchfab.com/3d-models/apple-iphone-13-pro-max-4328dea00e47497dbeac73c556121bc9",
+      "license": "CC-BY-4.0",
+      "author": "DatSketch"
+    },
+    {
+      "path": "website-static/models/platforms/jansport_backpack.glb",
+      "scope": "web",
+      "sha256": "450b23b958a6a820ad667c2bab0f44e720258ff7e6d966f7cca06e30ac750032",
+      "size": 1257144,
+      "source": "https://app.gazebosim.org/GoogleResearch/fuel/models/Jansport_School_Backpack_Blue_Streak",
+      "license": "CC-BY-4.0",
+      "author": "Google LLC"
+    },
+    {
+      "path": "website-static/models/platforms/jbl_charge_speaker.glb",
+      "scope": "web",
+      "sha256": "555e607119ba55a232966e20ed783dbba09d0b724ae4c4dfadd04c3db418b06e",
+      "size": 546752,
+      "source": "https://app.gazebosim.org/GoogleResearch/fuel/models/JBL_Charge_Speaker_portable_wireless_wired_Green",
+      "license": "CC-BY-4.0",
+      "author": "Google LLC"
+    },
+    {
+      "path": "website-static/models/platforms/jbl_tour_one_m3.glb",
+      "scope": "web",
+      "sha256": "af7c9c34a4f51bf87ae7d0e09e781c67b3825602783a4d55c204608424ca2f1c",
+      "size": 5537296,
+      "source": "https://sketchfab.com/3d-models/jbl-tour-one-m3-black-45f0b3ccbee84492a05998d5daecff16",
+      "license": "CC-BY-4.0",
+      "author": "cubemodelex"
+    },
+    {
+      "path": "website-static/models/platforms/jbl_tour_one_m3_v2.glb",
+      "scope": "web",
+      "sha256": "d0ad13c2ca8762c611a1db6cc3ca6d60bd0b1f2c855fd615b863fc0fd7675a15",
+      "size": 4369516,
+      "source": "https://sketchfab.com/3d-models/jbl-tour-one-m3-black-45f0b3ccbee84492a05998d5daecff16",
+      "license": "CC-BY-4.0",
+      "author": "cubemodelex"
+    },
+    {
+      "path": "website-static/models/platforms/kitchenaid_stand_mixer.glb",
+      "scope": "web",
+      "sha256": "9ac5502d10abdd6418cb57efdb913212a62e3eeaec16a621ac3b1daac72cc460",
+      "size": 2802612,
+      "source": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
+      "license": "CC-BY-4.0",
+      "author": "MelissaVerdonck"
+    },
+    {
+      "path": "website-static/models/platforms/macbook_pro_13.glb",
+      "scope": "web",
+      "sha256": "a7a8e9aa65bf7844f399c02772f72c4bd44e8dd02da846042c73c6d227ee2fb5",
+      "size": 3646128,
+      "source": "https://sketchfab.com/3d-models/macbook-pro-13-inch-2020-efab224280fd4c3993c808107f7c0b38",
+      "license": "CC-BY-4.0",
+      "author": "timblewee"
+    },
+    {
+      "path": "website-static/models/platforms/mech_drone.glb",
+      "scope": "web",
+      "sha256": "42301ddf17e5401e357a9742b6350d3d8a53a024e45476117c44a31b79b3b6a1",
+      "size": 4708024,
+      "source": "https://sketchfab.com/3d-models/mech-drone-8d06874aac5246c59edb4adbe3606e0e",
+      "license": "CC-BY-4.0",
+      "author": "Willy Decarpentrie"
+    },
+    {
+      "path": "website-static/models/platforms/mini_cooper_s.glb",
+      "scope": "web",
+      "sha256": "497215ed37844240c11fe5fd30a84417c2d703cafb299d7d9ac94d7becadc841",
+      "size": 4524592,
+      "source": "https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847",
+      "license": "CC-BY-4.0",
+      "author": "cenobyte"
+    },
+    {
+      "path": "website-static/models/platforms/mongoose_tyax_mtb.glb",
+      "scope": "web",
+      "sha256": "8d09fe20aba4aab8a218c6a8f52b477b5eebd0cb21f611861a6eccd022b83f18",
+      "size": 6772088,
+      "source": "https://sketchfab.com/3d-models/mtb-mongoose-tyax-d5c7ab157aa84eb08e2deaee6165e764",
+      "license": "CC-BY-4.0",
+      "author": "Saushkin"
+    },
+    {
+      "path": "website-static/models/platforms/moto_helmet.glb",
+      "scope": "web",
+      "sha256": "1dbef2dd8bac59436d74d957ee8b80fb7b2216101417b9fcc78d7c25d749ea20",
+      "size": 3576408,
+      "source": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+      "license": "CC-BY-4.0",
+      "author": "sayedgamal655"
+    },
+    {
+      "path": "website-static/models/platforms/moto_helmet_v2.glb",
+      "scope": "web",
+      "sha256": "77c3ab5042092f9762394a496646ff66b98789f8a6694c96c4cb14760356ae08",
+      "size": 3134276,
+      "source": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+      "license": "CC-BY-4.0",
+      "author": "sayedgamal655"
+    },
+    {
+      "path": "website-static/models/platforms/nike_pegasus_36.glb",
+      "scope": "web",
+      "sha256": "93f459bc5f48b2ea69d042b508cefd3c8001210f07e7be6b94a7dff1807e0851",
+      "size": 3765916,
+      "source": "https://sketchfab.com/3d-models/nike-air-zoom-pegasus-36-00fd99e778c244c3bd3b65f99dad7cb2",
+      "license": "CC-BY-4.0",
+      "author": "quaz30"
+    },
+    {
+      "path": "website-static/models/platforms/nintendo_switch_oled.glb",
+      "scope": "web",
+      "sha256": "a42759caf572a83e703c854dc4d288384ad0d38c7add41a397c5af2996dcce10",
+      "size": 2634880,
+      "source": "https://sketchfab.com/3d-models/nintendo-switch-oled-model-9b8721e10a4f4a689fc4f72cdcee4b01",
+      "license": "CC-BY-4.0",
+      "author": "rtql8d"
+    },
+    {
+      "path": "website-static/models/platforms/perseverance_rover.glb",
+      "scope": "web",
+      "sha256": "2743f2e284bf85badc46ee0fa46468918b2cd3f27dde218fb481bbeeefec8d09",
+      "size": 6961068,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA/JPL-Caltech"
+    },
+    {
+      "path": "website-static/models/platforms/peugeot_2008.glb",
+      "scope": "web",
+      "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
+      "size": 10128808,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "7ff71e139521f01f8b0bc3c6c8cae190b2bacc1cf665e2b58fac6c6954fafddd",
+      "size": 1513308,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/photorealistic_guitar.glb",
+      "scope": "web",
+      "sha256": "1c77f0b6dd81ba943cc00806a40620cf8ee2214a86e1e69a77b8e88635ec4336",
+      "size": 826316,
+      "source": "https://sketchfab.com/3d-models/photorealistic-western-guitar-f8d68a2c328345418db71b36f44168b9",
+      "license": "CC-BY-4.0",
+      "author": "Keandir"
+    },
+    {
+      "path": "website-static/models/platforms/photorealistic_guitar_v2.glb",
+      "scope": "web",
+      "sha256": "7767bd65ea424faa33dd490108e5a80894483bb8138229c0d3248b5ef467c0c0",
+      "size": 941708,
+      "source": "https://sketchfab.com/3d-models/photorealistic-western-guitar-f8d68a2c328345418db71b36f44168b9",
+      "license": "CC-BY-4.0",
+      "author": "Keandir"
+    },
+    {
+      "path": "website-static/models/platforms/reebok_fueltrain.glb",
+      "scope": "web",
+      "sha256": "bc91ee49b37ec12d559b376a6dc58bec2ea78d59269d0e66b3cbeaaad088f70f",
+      "size": 1160972,
+      "source": "https://app.gazebosim.org/GoogleResearch/fuel/models/Reebok_FUELTRAIN",
+      "license": "CC-BY-4.0",
+      "author": "Google LLC"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_aiden_armchair.glb",
+      "scope": "web",
+      "sha256": "d96687f7f13126d16d152ce711bbab67543c2b451e729d314165db831c5f82b3",
+      "size": 2621284,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_aiden_armchair_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "5a337957281923f5a46a89647fefd1281da86d21b6e25fa97cbb281be8d75df3",
+      "size": 923752,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_anne_desk.glb",
+      "scope": "web",
+      "sha256": "75c9a78ac7899f35e06ea9da168ffe67dae08552edb0cd007a32dc49e4e8367d",
+      "size": 2167048,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/P/B07B7DL32P.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_arc_floor_lamp.glb",
+      "scope": "web",
+      "sha256": "b4454ea0337324fa21e90dc8bc8455b108de9d6d6c8d6d0a61b392e23f40f296",
+      "size": 3150512,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_media_console.glb",
+      "scope": "web",
+      "sha256": "e695cb5fc1d9b6b0087003b10ec36469a0515f8071fe30fb0cb49dec51445a08",
+      "size": 7293260,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/R/B084QWW4LR.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rivet_sloane_sofa.glb",
+      "scope": "web",
+      "sha256": "1a16989c040a944a706ff1b76e565dd3929a7828f310403ac408fafadfb62d72",
+      "size": 2945016,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/S/B072PZC1KS.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/rolex_watch.glb",
+      "scope": "web",
+      "sha256": "02437768bce9c85624d18269af7f87defb87953d6655e982205c9e95450b573b",
+      "size": 2569860,
+      "source": "https://sketchfab.com/3d-models/rolex-watch-0fde5c5f56d841cda53ae4a01f66dfaf",
+      "license": "CC-BY-4.0",
+      "author": "sudo-self"
+    },
+    {
+      "path": "website-static/models/platforms/rolex_watch_v2.glb",
+      "scope": "web",
+      "sha256": "dcc32801e63a1d01386691eb349859253c73d1e49aa836fa46f23a9466c51c94",
+      "size": 13457668,
+      "source": "https://sketchfab.com/3d-models/rolex-watch-0fde5c5f56d841cda53ae4a01f66dfaf",
+      "license": "CC-BY-4.0",
+      "author": "sudo-self"
+    },
+    {
+      "path": "website-static/models/platforms/school_backpack.glb",
+      "scope": "web",
+      "sha256": "a7c44e766b91ff51256b8ddab0b0df03a5e67989dbab4a1db2800729a4726327",
+      "size": 3475684,
+      "source": "https://sketchfab.com/3d-models/school-backpack-524d7fc724094ead9f203ed06bae76e1",
+      "license": "CC-BY-4.0",
+      "author": "MadeByYeshe"
+    },
+    {
+      "path": "website-static/models/platforms/skullcandy_crusher.glb",
+      "scope": "web",
+      "sha256": "9b81e7875667b35d651d4614c19fe62fb6df5e57588f592539ab7a51aef1ec8e",
+      "size": 1588980,
+      "source": "https://sketchfab.com/3d-models/headphones-skullcandy-crusher-wireless-4e902017e4624547b440da0a6658a689",
+      "license": "CC-BY-4.0",
+      "author": "Ankledot"
+    },
+    {
+      "path": "website-static/models/platforms/smeg_toaster.glb",
+      "scope": "web",
+      "sha256": "5213ffded7d6c154c039eb83ee1bdd798d044fb9a581235eb94138db528058e0",
+      "size": 3032820,
+      "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+      "license": "CC-BY-4.0",
+      "author": "The Fresh Lab"
+    },
+    {
+      "path": "website-static/models/platforms/smeg_toaster_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "55350ffc635a26a114e42b99b9ffae619adb2be3b94d71d671052d4321e8a8d6",
+      "size": 518252,
+      "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+      "license": "CC-BY-4.0",
+      "author": "The Fresh Lab"
+    },
+    {
+      "path": "website-static/models/platforms/sneaker_vibe.glb",
+      "scope": "web",
+      "sha256": "86ad3fa6b49b29e8ce081aaed3d0aaef4cf81499aeb5f5a0d36a3a8912b92628",
+      "size": 5301456,
+      "source": "https://sketchfab.com/3d-models/sneaker-vibe-1e52862eb2634fa3b5c13bf9e261945b",
+      "license": "CC-BY-4.0",
+      "author": "vmmaniac"
+    },
+    {
+      "path": "website-static/models/platforms/sony_mdr_7506.glb",
+      "scope": "web",
+      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
+      "size": 1153892,
+      "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
+      "license": "CC-BY-4.0",
+      "author": "AndreiVNK"
+    },
+    {
+      "path": "website-static/models/platforms/stone_beam_dalton_sofa.glb",
+      "scope": "web",
+      "sha256": "1b660eb8c7805cd01712a17b4b9d9964a0ba5eaf6d1050a4d52fd1e40f949788",
+      "size": 4848720,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B07HZ6HH61.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/tennis_racket.glb",
+      "scope": "web",
+      "sha256": "617371b3f99b2fdabf159ba881796cae52bf689bdea9b8a4f64473a081697f1b",
+      "size": 647080,
+      "source": "https://sketchfab.com/3d-models/tennis-racket-c314dcce06ba488ca624957f579b8196",
+      "license": "CC-BY-4.0",
+      "author": "Yanez Designs"
+    },
+    {
+      "path": "website-static/models/platforms/tesla_model_3.glb",
+      "scope": "web",
+      "sha256": "63667916bfda2c94517cd1d2e61ff50288b37a1de346f249eb2c23e3fd8a5659",
+      "size": 549128,
+      "source": "https://sketchfab.com/3d-models/tesla-model-3-123c10f376ec4f18b93c73afc382808b",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/threejs_robot_expressive.glb",
+      "scope": "web",
+      "sha256": "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319",
+      "size": 463988,
+      "source": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive",
+      "license": "CC0-1.0",
+      "author": "Tomás Laulhé (Quaternius), modified by Don McCurdy"
+    },
+    {
+      "path": "website-static/models/platforms/tier_escooter.glb",
+      "scope": "web",
+      "sha256": "61ed64c3feaceaa9c2bc9e730262b2281d1ac0e72e0d72a52cb34fefe2f73f93",
+      "size": 3136468,
+      "source": "https://sketchfab.com/3d-models/tier-scooter-9479a6d3f1474971afde26b33fe96c55",
+      "license": "CC-BY-4.0",
+      "author": "Niilo Poutanen"
+    },
+    {
+      "path": "website-static/models/platforms/triceratops_skeleton.glb",
+      "scope": "web",
+      "sha256": "6b23cbd0c35c8a25ce70663e7cd94211c1ffcf92c44cc81d201a7731339923cc",
+      "size": 7750584,
+      "source": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
+      "license": "CC0-1.0",
+      "author": "Smithsonian National Museum of Natural History"
+    },
+    {
+      "path": "website-static/models/platforms/ue_boom_speaker.glb",
+      "scope": "web",
+      "sha256": "a75e97a096f82c79144affcd8db0021428a53d36012f823a484a5aadd7129a4f",
+      "size": 366592,
+      "source": "https://app.gazebosim.org/GoogleResearch/fuel/models/Logitech_Ultimate_Ears_Boom_Wireless_Speaker_Night_Black",
+      "license": "CC-BY-4.0",
+      "author": "Google LLC"
+    },
+    {
+      "path": "website-static/models/platforms/ugg_classic_tall.glb",
+      "scope": "web",
+      "sha256": "b00f5549cae9d5b1b5f933ba2322871d24a58e98bc39f9d2435bd91104b05006",
+      "size": 843964,
+      "source": "https://app.gazebosim.org/GoogleResearch/fuel/models/UGG_Classic_Tall_Womens_Boots_Chestnut_7",
+      "license": "CC-BY-4.0",
+      "author": "Google LLC"
+    },
+    {
+      "path": "website-static/models/platforms/vespa_et3.glb",
+      "scope": "web",
+      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
+      "size": 2611440,
+      "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
+      "license": "CC-BY-4.0",
+      "author": "Nadia Ribitis"
+    },
+    {
+      "path": "website-static/models/platforms/wishbone_chair.glb",
+      "scope": "web",
+      "sha256": "0cc48b68637280cc06c73c44643aabf79e1cc9c941033f9726f77432ce334b5e",
+      "size": 2257568,
+      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
+      "license": "CC-BY-4.0",
+      "author": "Amazon.com"
+    },
+    {
+      "path": "website-static/models/platforms/xbox_wireless_controller.glb",
+      "scope": "web",
+      "sha256": "bd3e8ca764bd420c53bb3a159c3fb920f03c3f8a9b328b3ecde5011e10d7ea7a",
+      "size": 1386164,
+      "source": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
+      "license": "CC-BY-4.0",
+      "author": "Chistodrako._."
+    }
+  ]
+}

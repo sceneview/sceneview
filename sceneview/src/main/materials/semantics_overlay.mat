@@ -1,0 +1,121 @@
+// semantics_overlay.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Color-codes ARCore Scene Semantics segmentation (#1730 / #1868). Samples an R8
+//             label-ordinal texture (the raster from `Frame.semanticImage()`) and maps each
+//             pixel to one of the 12 outdoor-class colors, modulated by a global `opacity`.
+//             Drawn as a transparent full-screen overlay on top of the live camera feed so
+//             the camera ↔ semantic blend reads through Filament's alpha pipeline.
+// Used by:    MaterialLoader.createSemanticsOverlayInstance() — opt-in AR visualization.
+// Parameters:
+//   semanticTexture — sampler2d, R8 image; each texel's red channel is a SemanticLabel ordinal
+//                     (0..11, UNLABELED first) scaled to [0, 1] (255 → 1.0). Upload the
+//                     `Frame.semanticImage()` R8 buffer into a single-channel Filament Texture.
+//   opacity         — float [0, 1], global overlay alpha. 0 = camera only, 1 = full overlay.
+//   inverseFilmic   — bool: the View tone-maps with ToneMapper.Filmic (createARView) rather than
+//                     PBR Neutral (createView, the default). Picks which exact inverse the
+//                     palette is pre-distorted by. Set from the view the overlay is drawn in.
+// matc profile: C (ARCore overlay — "--optimize-size -p mobile -a opengl -a vulkan").
+//
+// #2224/#2325: `blending: transparent` composites ONE*src + (1-a)*dst, but Filament does NOT
+//             premultiply unlit baseColor for us. Emitting a straight `tint` made dialling
+//             `opacity` down never reduce the tint over the camera feed — the overlay
+//             composited as `tint + (1-a)*bg` and read near-opaque. The fragment now
+//             premultiplies the tint by the final alpha → `lerp(bg, tint, alpha)`.
+//
+// The 12-class palette is a compile-time `const` array: the ARCore Scene Semantics model
+// always emits exactly the same 12 ordinals (UNLABELED, then SKY..WATER), so baking the colors keeps the
+// parameter surface tiny (one texture + one float) and the lookup branch-free. The colors are
+// ported from Google's `samples/semantics_java` `background_semantics.frag` reference.
+//
+// #5102: the palette holds sRGB-encoded colours, the same bytes the demo's legend
+//        (SemanticsOverlay.PALETTE_ARGB) paints. Written straight into baseColor they were taken
+//        as linear and then tone-mapped and sRGB-encoded by the View: SKY #66B0F5 reached the
+//        screen as (157, 204, 237). Each colour is now decoded with the exact sRGB EOTF and
+//        pre-distorted by the exact inverse of the View's tone mapper, taken in the Rec.2020
+//        space Filament tone-maps in, so a class displays in its documented colour. #5219: that
+//        inverse lives in include/view_tone_map_inverse.fs, shared with the video, view-texture,
+//        splat and AR camera-stream materials.
+material {
+    name : semanticsOverlay,
+    shadingModel : unlit,
+    blending : transparent,
+    culling : none,
+    depthWrite : false,
+    depthCulling : false,
+    parameters : [
+        {
+            type : sampler2d,
+            name : semanticTexture
+        },
+        {
+            type : float,
+            name : opacity
+        },
+        {
+            // true when the overlay is drawn in a Filmic view (createARView), false for the
+            // createView default (PBR Neutral). Set from the view the overlay is drawn in.
+            type : bool,
+            name : inverseFilmic
+        }
+    ],
+    requires : [
+        uv0
+    ]
+}
+
+fragment {
+    // Per-class sRGB colors (the bytes the legend paints, #5102) for the 12 ARCore Scene
+    // Semantics outdoor labels, indexed by the byte
+    // ARCore writes in the semantic image, which is the `SemanticLabel` ordinal:
+    //   0 UNLABELED  1 SKY  2 BUILDING  3 TREE  4 ROAD  5 SIDEWALK
+    //   6 TERRAIN  7 STRUCTURE  8 OBJECT  9 VEHICLE  10 PERSON  11 WATER
+    // The table used to start at SKY and end at UNLABELED, one place off ARCore's order: each
+    // class took the next one's color, unclassified pixels were tinted sky blue and water was
+    // left transparent (#4036).
+    const vec3 SEMANTIC_PALETTE[12] = vec3[12](
+        vec3(0.00, 0.00, 0.00),  // UNLABELED  — black, never drawn (transparent)
+        vec3(0.40, 0.69, 0.96),  // SKY        — light blue
+        vec3(0.85, 0.37, 0.34),  // BUILDING   — terracotta
+        vec3(0.30, 0.69, 0.31),  // TREE       — green
+        vec3(0.46, 0.46, 0.46),  // ROAD       — grey
+        vec3(0.74, 0.74, 0.55),  // SIDEWALK   — khaki
+        vec3(0.80, 0.62, 0.42),  // TERRAIN    — tan
+        vec3(0.62, 0.46, 0.74),  // STRUCTURE  — purple
+        vec3(1.00, 0.76, 0.03),  // OBJECT     — amber
+        vec3(0.13, 0.59, 0.95),  // VEHICLE    — strong blue
+        vec3(0.96, 0.26, 0.55),  // PERSON     — pink
+        vec3(0.00, 0.74, 0.83)   // WATER      — cyan
+    );
+
+    // The exact inverse of the View's tone mapper and OETF, in the Rec.2020 space Filament
+    // grades in, shared by every pass-through material (#5219). The few palette colours that
+    // would need a negative channel (VEHICLE's and WATER's red under Filmic) are clipped at zero.
+    #include "include/view_tone_map_inverse.fs"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+
+        // The R8 texel red channel holds the SemanticLabel ordinal scaled to [0, 1]
+        // (label ordinal o → o/255 on upload). Recover the integer ordinal; the palette is
+        // indexed with it clamped, so a stray byte can never index out of bounds.
+        float raw = texture(materialParams_semanticTexture, getUV0()).r;
+        int label = int(raw * 255.0 + 0.5);
+        int ordinal = clamp(label, 0, 11);
+
+        // The palette is sRGB, like the legend's bytes: pre-distort it by the inverse of what the
+        // View applies after this shader (#5102).
+        vec3 tint = inverseViewTonemapSRGB(SEMANTIC_PALETTE[ordinal], materialParams.inverseFilmic);
+
+        // UNLABELED (ordinal 0) stays fully transparent so the live camera feed shows
+        // through un-classified pixels — only confident classes get tinted. A byte past the
+        // last class is no classification either.
+        float classAlpha = (label >= 1 && label <= 11) ? 1.0 : 0.0;
+
+        material.baseColor.a = clamp(materialParams.opacity, 0.0, 1.0) * classAlpha;
+        // #2224/#2325 — premultiply the tint by the final alpha. With `blending: transparent`
+        // Filament composites ONE * src + (1-a) * dst and does NOT premultiply unlit baseColor,
+        // so emitting a straight `tint` composited as `tint + (1-a)*bg` (opacity never reduced
+        // the tint). Premultiplying makes it `alpha*tint + (1-alpha)*bg` = lerp(bg, tint, alpha).
+        material.baseColor.rgb = tint * material.baseColor.a;
+    }
+}

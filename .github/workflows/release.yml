@@ -1,0 +1,814 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      mcp_only:
+        description: Publish sceneview-mcp only (skip every SDK publisher, the API docs and the GitHub Release)
+        required: false
+        type: boolean
+        default: false
+
+# Only one release at a time
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ── 0. The gate every publisher below waits on (#3061) ─────────────────────
+  # Until this job existed, this workflow performed FIVE irreversible
+  # publications — Maven Central, three npm packages, pub.dev — and not one of
+  # them consulted the breaking-change/patch guard. The policy that a
+  # source-breaking change ships MINOR and never PATCH was enforced only at
+  # collation time, i.e. in a commit, days before the tag that actually
+  # publishes. #3061 named `publish-rn` (`VERSION=${GITHUB_REF_NAME#v}` straight
+  # onto npm, where a `^` range takes a patch without review); the gap was all
+  # five.
+  #
+  # ⚠️ The obvious fix would have been a FALSE GREEN, and that is why this job
+  # passes `--from-changelog`. `check-breaking-change-bump.sh`'s default mode
+  # iterates `changelog.d/*.md`, and `collate-changelog.sh` has DELETED every
+  # fragment by the time a tag exists. Called plainly here it would loop zero
+  # times, count zero breaking fragments and print `✓` having read nothing — a
+  # job that cannot fail, wired in to look like a gate. `--from-changelog`
+  # reads the collated `## vX.Y.Z` section instead, through the same scanner,
+  # and treats "no section / empty section" as exit 2 rather than as a pass.
+  #
+  # ONE job, and every publisher `needs:` it — including `create-release`,
+  # whose `if: always()` would otherwise cut a public GitHub Release out of a
+  # refused version while the publishers sat skipped. Keeping that single edge
+  # makes the guard the shared entry point for every publication.
+  breaking-change-guard:
+    name: Breaking-change / patch-bump guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # A manual dispatch only publishes from `main` or from a `v*` tag (#4416).
+    # npm Trusted Publishing matches this workflow FILE, not the ref it runs
+    # on, so a dispatch on a feature branch whose `mcp/package.json` carried an
+    # unpublished version used to publish that branch with valid provenance.
+    # Off those refs this job is skipped, and a skipped `needs:` skips every
+    # publisher below; `create-release` runs under `always()` and is held by
+    # its own `needs.breaking-change-guard.result == 'success'`.
+    #
+    # A tag push is always `refs/tags/v…` (see `on:`), and so is the dispatch
+    # `tag-release.sh` sends (`--ref v$V`): both pass exactly as before.
+    #
+    # What this does NOT cover: a dispatch runs the workflow file of the ref it
+    # is sent to, so a branch that predates this condition, or edits it out,
+    # is not held by it. Closing that takes a GitHub environment with a branch
+    # rule, bound to the npm trusted publisher.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # Both trigger paths, exactly as publish-rn derives its npm version: the
+      # tag on a `push`, `gradle.properties` on a dispatch. A guard that judged
+      # a different version from the one being published would be worse than
+      # none — it would be a green stamp on the wrong release.
+      - name: Resolve the version this run would publish
+        id: version
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          else
+            VERSION=${GITHUB_REF_NAME#v}
+          fi
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not resolve the release version from $GITHUB_EVENT_NAME"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Guarding v$VERSION"
+
+      - name: Refuse a patch-level release that ships a breaking change
+        # Through `env:`, never `${{ }}` inside `run:` — an expression
+        # substituted into the script text is code before bash parses it.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash .claude/scripts/check-breaking-change-bump.sh "$VERSION" --from-changelog
+
+  # ── 1. Publish Android library to Maven Central ────────────────────────────
+  publish-library:
+    name: Publish to Maven Central
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [breaking-change-guard]
+    if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Check if version already published
+        id: check-maven
+        run: |
+          set -euo pipefail
+          # Maven Central artifacts are immutable — re-publishing the same
+          # version always fails with `Component … already exists`. The npm
+          # publish jobs below skip-if-published; mirror that here so a
+          # workflow_dispatch retry after a partial failure (e.g. an npm
+          # job blew up but Maven succeeded) doesn't leave Create GitHub
+          # Release stuck. Closes FU10 (#1003 follow-up).
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          else
+            VERSION=${GITHUB_REF_NAME#v}
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # HEAD against the published .pom — 200 means already on Central,
+          # 404 means not there yet. Anything else (5xx, 429, no answer at
+          # all) is NOT "not published": the step fails instead of guessing
+          # (#4416). A curl that exits non-zero is recorded as such rather
+          # than trusted for whatever status it printed before dying.
+          STATUS=$(curl -sSI --retry 3 --max-time 30 -o /dev/null -w "%{http_code}" \
+            "https://repo1.maven.org/maven2/io/github/sceneview/sceneview/${VERSION}/sceneview-${VERSION}.pom") \
+            || STATUS="curl-exit-$?"
+          case "$STATUS" in
+            200)
+              echo "::notice::sceneview ${VERSION} already on Maven Central — skipping publish"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "Publishing sceneview ${VERSION} (not yet on Maven Central)"
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Maven Central probe answered ${STATUS} (neither 200 nor 404) — refusing to publish on a guess"
+              exit 1
+              ;;
+          esac
+
+      - name: Publish
+        if: steps.check-maven.outputs.skip != 'true'
+        run: ./gradlew publishAndReleaseToMavenCentral --no-daemon --no-parallel --no-configuration-cache
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_NEXUS_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_NEXUS_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+      # Post-publish registry verification (#3021). Central is the slow one:
+      # at v4.26.0 the POM 404'd for roughly half an hour after a green
+      # publish job, so this carries a propagation budget and reports an
+      # explicit INCONCLUSIVE rather than manufacturing a red release out of
+      # an OSSRH sync delay. Every user-installable module, because a partial
+      # publish (one module's POM on Central, another's missing) is exactly
+      # the shape an exit code cannot show — and `sceneview-compose` was left
+      # out of this list on the first draft, which is that shape in miniature.
+      #
+      # An INCONCLUSIVE here is NOT a verification, and the script itself writes
+      # it to $GITHUB_STEP_SUMMARY (not this step — a caller that has to
+      # remember is a caller that will forget): a warning nobody reads is how
+      # "we check Maven now" becomes true on paper only.
+      - name: Verify the artifacts are really on Maven Central
+        if: steps.check-maven.outputs.skip != 'true'
+        # The version reaches the shell through the ENVIRONMENT, never through
+        # `${{ }}` inside `run:`. An expression in `run:` is substituted into
+        # the script text before bash parses it, so its value is code; through
+        # `env:` it is data. GitHub's own script-injection guidance, raised in
+        # review of PR #3130 — the same rule for all five verify steps.
+        env:
+          VERSION: ${{ steps.check-maven.outputs.version }}
+        run: |
+          rc=0
+          # ONE propagation budget for the whole set, not one per artifact:
+          # 15 min here, against this job's `timeout-minutes: 30` and the
+          # ~6 min the publish itself took at v4.29.0.
+          PUBLISH_VERIFY_DEADLINE=$(( $(date +%s) + 900 ))
+          export PUBLISH_VERIFY_DEADLINE
+          for artifact in sceneview arsceneview sceneview-core sceneview-compose; do
+            # Not piped into anything. A pipeline reports the exit status of
+            # its LAST command, so `verify | tee` would have made every failure
+            # here read as success.
+            vrc=0
+            bash .claude/scripts/verify-published-version.sh \
+              maven "io.github.sceneview:$artifact" "$VERSION" || vrc=$?
+            # Every artifact is probed even after one fails — a partial publish
+            # is the finding, and stopping at the first would hide the rest.
+            if [ "$vrc" -ne 0 ]; then
+              rc=1
+            fi
+          done
+          exit "$rc"
+
+  # ── 2. Build and publish Dokka API docs ────────────────────────────────────
+  publish-api-docs:
+    name: Publish API docs
+    runs-on: ubuntu-latest
+    # Headroom for the worst case: 3 Dokka retry attempts × `timeout_minutes:
+    # 10` (#1127) + checkout/setup-gradle + the gh-pages deploy step (#1252).
+    # The previous 15 would have killed the job mid-retry before the wrapper
+    # could exhaust its 3 attempts.
+    timeout-minutes: 45
+    # Also behind the guard: this job pushes a versioned API-doc tree to the
+    # public `sceneview.github.io` site, so a refused release must not leave
+    # documentation for it standing.
+    needs: [breaking-change-guard]
+    if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
+    permissions:
+      contents: read
+    # Cross-workflow serialisation (#1417). This job and docs.yml's `deploy`
+    # job both push to the external `sceneview/sceneview.github.io` repo. On a
+    # release tag both workflows fire concurrently and the second push is
+    # rejected (non-fast-forward). A job-level `concurrency` group is shared
+    # ACROSS workflows when the group name matches, so this MUST stay identical
+    # to the group in docs.yml's `deploy` job. `cancel-in-progress: false` —
+    # the API-docs deploy must always complete, never be cancelled mid-push.
+    concurrency:
+      group: sceneview-github-io-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Generate Dokka docs
+        # `--no-configuration-cache` works around a Dokka 1.x + Gradle config
+        # cache deserialization crash on `FactoryNamedDomainObjectContainer
+        # dokkaSourceSets` (release.yml run 25870464897 at v4.3.0 cut, see
+        # #1150). The base `setup-gradle` action enables the config cache
+        # globally for incremental builds, but Dokka can't serialize its
+        # source-set container — pin this single step out of the cache.
+        #
+        # Wrapped in nick-fields/retry@v4 so transient 503s from
+        # `repo.maven.apache.org` during Dokka's dependency resolution don't
+        # block the whole release. A genuine Dokka failure still surfaces
+        # after 3 attempts; a network flake survives. See #1127.
+        #
+        # No `continue-on-error`/`|| echo` swallow — `create-release` runs
+        # independently now (#1150 decoupled the Dokka veto) but a Dokka
+        # failure should still surface as a workflow red X, not silently
+        # produce a release with no API docs.
+        uses: nick-fields/retry@v4
+        with:
+          max_attempts: 3
+          timeout_minutes: 10
+          retry_on: error
+          # Dokka 2.2.0 (bumped in gradle/libs.versions.toml#L59) removed V1
+          # mode. The V1 task `dokkaHtml` now errors with "Cannot run Dokka
+          # V1 tasks when V2 mode is enabled" — observed on v4.3.3, v4.3.4,
+          # v4.3.5 releases. V2 equivalent is `dokkaGenerateHtml`. Output
+          # path is unchanged (`build/dokka/html/`).
+          command: ./gradlew :sceneview:dokkaGenerateHtml :arsceneview:dokkaGenerateHtml --no-configuration-cache
+
+      # NOTE: there is intentionally NO `upload-artifact` for the Dokka
+      # output here. `docs.yml` consumes it via `download-artifact`, but
+      # `download-artifact` only resolves artifacts produced *within the
+      # same workflow run* — release.yml and docs.yml are separate runs,
+      # so the upload was dead weight. release.yml publishes the API docs
+      # itself in the gh-pages deploy steps below; on a docs-only run the
+      # `Preserve already-published Dokka API docs` step in docs.yml pulls
+      # `/api/` straight from the live site. See #1500.
+
+      # Arrange the just-generated Dokka HTML under a versioned tree so the
+      # gh-pages deploy below publishes it to a stable, browseable URL.
+      # Layout written into ./aggregated-dokka/ :
+      #   <version>/sceneview/index.html      ← :sceneview module API
+      #   <version>/arsceneview/index.html    ← :arsceneview module API
+      #   latest/sceneview/index.html         ← copy of the just-tagged version
+      #   latest/arsceneview/index.html
+      # Combined with `destination_dir: api/sceneview` + `keep_files: true`
+      # in the deploy step, this produces:
+      #   sceneview.github.io/api/sceneview/<version>/sceneview/
+      #   sceneview.github.io/api/sceneview/latest/sceneview/
+      # See #1252.
+      - name: Arrange Dokka HTML for gh-pages
+        id: arrange-dokka
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          else
+            VERSION=${GITHUB_REF_NAME#v}
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Dokka V2 (`dokkaGenerateHtml`) writes to `<module>/build/dokka/html/`.
+          SCENEVIEW_HTML="sceneview/build/dokka/html"
+          ARSCENEVIEW_HTML="arsceneview/build/dokka/html"
+          if [ ! -f "$SCENEVIEW_HTML/index.html" ] || [ ! -f "$ARSCENEVIEW_HTML/index.html" ]; then
+            echo "::error::Dokka HTML missing — expected $SCENEVIEW_HTML/index.html and $ARSCENEVIEW_HTML/index.html"
+            exit 1
+          fi
+          for slot in "$VERSION" latest; do
+            mkdir -p "aggregated-dokka/$slot/sceneview" "aggregated-dokka/$slot/arsceneview"
+            cp -r "$SCENEVIEW_HTML/." "aggregated-dokka/$slot/sceneview/"
+            cp -r "$ARSCENEVIEW_HTML/." "aggregated-dokka/$slot/arsceneview/"
+          done
+          echo "Arranged Dokka HTML for v$VERSION (+ latest/) under aggregated-dokka/"
+          find aggregated-dokka -maxdepth 2 -type d | sort
+
+      # Publish the versioned Dokka tree to the marketing-site repo
+      # `sceneview/sceneview.github.io` so `sceneview.github.io/api/sceneview/*`
+      # finally serves a browseable API reference (was 404 since v4.3.3).
+      #
+      # Auth: SSH `deploy_key` (secrets.PAGES_DEPLOY_KEY) — the SAME deploy key
+      # `docs.yml` already uses for the cross-repo Pages push, so no
+      # new secret is required.
+      #
+      # `keep_files: true` is critical: the target repo also hosts the
+      # marketing site + docs (deployed by docs.yml) and previously-released
+      # API versions — without it, actions-gh-pages would wipe everything not
+      # in `publish_dir`. With `destination_dir: api/sceneview`, only that
+      # subtree is touched; the site root and other `/api/sceneview/<ver>/`
+      # folders are preserved across deploys.
+      #
+      # Only runs on real tag pushes — on workflow_dispatch the working tree
+      # may not match a published tag, so we skip to avoid mislabelling
+      # `latest/`.
+      - name: Deploy Dokka to sceneview.github.io
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}
+          external_repository: sceneview/sceneview.github.io
+          publish_branch: main
+          publish_dir: ./aggregated-dokka
+          destination_dir: api/sceneview
+          keep_files: true
+          commit_message: "deploy: API docs for ${{ github.ref_name }}"
+          user_name: github-actions[bot]
+          user_email: github-actions[bot]@users.noreply.github.com
+
+      # The SSH deploy-key push above does NOT trigger GitHub Pages' legacy
+      # auto-build (bot/deploy-key pushes are deliberately skipped to avoid
+      # recursive automation). Without this step a release lands fresh
+      # `/api/` docs on `sceneview.github.io` that the live site never
+      # rebuilds — the same drift class as #1826. Force a build via the
+      # Pages REST API. Mirrors the step in `docs.yml`.
+      # NOTE: the `secrets` context is NOT allowed in a step `if:` expression
+      # (only `github`, `env`, `steps`, `inputs`, etc. are). Referencing
+      # `secrets.*` here makes the WHOLE workflow file invalid
+      # ("Unrecognized named-value: 'secrets'") and every release run fails
+      # at startup with 0 jobs. The token check is therefore done inside the
+      # `run:` script via `$PAGES_TOKEN` instead.
+      - name: Trigger GitHub Pages build (legacy auto-build skips bot pushes)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
+        run: |
+          if [ -z "$PAGES_TOKEN" ]; then
+            echo "::warning::No Pages rebuild token configured — skipping."
+            exit 0
+          fi
+          echo "Requesting a GitHub Pages build for sceneview/sceneview.github.io..."
+          HTTP=$(curl -sS -o /tmp/pages-build.json -w '%{http_code}' -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $PAGES_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/sceneview/sceneview.github.io/pages/builds)
+          echo "Pages build request HTTP $HTTP"
+          head -c 400 /tmp/pages-build.json || true
+          echo
+          if [ "$HTTP" != "201" ]; then
+            # NON-fatal (#2014): the Dokka deploy above already pushed the new
+            # docs to sceneview.github.io — a failed Pages-REBUILD trigger
+            # must never red-light a release whose artifacts all published.
+            # A dead/expired PAGES_REBUILD_TOKEN PAT surfaces as a loud
+            # warning; renew the secret per #2014 to restore auto-rebuild.
+            echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
+            echo "::warning::Release is unaffected; sceneview.github.io /api docs may"
+            echo "::warning::show a stale version until PAGES_REBUILD_TOKEN is renewed."
+            exit 0
+          fi
+          echo "Pages build queued — sceneview.github.io will rebuild shortly."
+
+  # ── npm authentication (#3302) ─────────────────────────────────────────────
+  # Every npm publish from 4.32.0 to 4.39.0 failed: first E404 (a granular
+  # NPM_TOKEN that no longer covered the packages), then, after the 2026-08-26
+  # rotation, EOTP — the new token does not bypass the account's 2FA, and CI
+  # cannot answer an authenticator prompt. sceneview-web and
+  # @sceneview-sdk/react-native stayed at 4.31.0, sceneview-mcp at 4.0.16.
+  #
+  # The durable fix is npm Trusted Publishing: the three jobs below request a
+  # GitHub OIDC token (`id-token: write`) and run npm >= 11.5.1, which exchanges
+  # it for a short-lived publish credential when the package lists this
+  # repository + `release.yml` as its trusted publisher. No secret, no expiry,
+  # no 2FA prompt, provenance attached automatically.
+  #
+  # No npm token is used anywhere any more. Every publish since the trusted
+  # publishers were set up went through OIDC (npm shows `GitHub Actions` as the
+  # publisher, with SLSA provenance, for sceneview-web 4.69.5, sceneview-mcp
+  # 4.2.0 and @sceneview-sdk/react-native 4.68.0), and the NPM_TOKEN fallback
+  # never worked anyway: measured on 2026-10-08, a token alone is refused with
+  # EOTP. The secret expires on 2026-11-24 and is not renewed. A publish
+  # succeeds through OIDC or not at all, and OIDC is only granted to this file.
+
+  # ── 3. Publish MCP to npm ──────────────────────────────────────────────────
+  # REPUBLISHING THE MCP BETWEEN SDK RELEASES
+  # sceneview-mcp is on its own version track (#1705) and often has to ship
+  # without an SDK tag. Once the `mcp/package.json` bump is on main, dispatch
+  # THIS workflow on main, scoped to the MCP:
+  #
+  #   gh workflow run release.yml --ref main -f mcp_only=true
+  #
+  # `mcp_only` (#4416) skips every other publisher, the SPM check, the API-docs
+  # job and `create-release` by their own `if:`, so this job is the only one
+  # that can publish. Before the input existed the same dispatch relied on each
+  # publisher finding its own version already on its registry — run 37814936574
+  # (2026-10-08) shipped sceneview-mcp 4.1.2 that way — and that still holds
+  # for a dispatch WITHOUT the input: it publishes EVERY package whose version
+  # on the dispatched ref is not on its registry yet. On a main where
+  # `VERSION_NAME` is bumped but not tagged, it ships the SDK too.
+  #
+  # No `if:` on this job, on purpose: it runs on a tag push, on a full dispatch
+  # and on an MCP-only one. The ref restriction reaches it through `needs:`.
+  #
+  # There is no separate MCP workflow, and there cannot be one. npm accepts ONE
+  # trusted-publishing workflow per package, and sceneview-mcp's is this file.
+  # `mcp-publish.yml` used to be that separate dispatch path; from there the
+  # OIDC exchange was refused, npm fell back to NPM_TOKEN, and the publish
+  # died on EOTP (run 37814710611, 2026-10-08). It was deleted for that reason.
+  publish-mcp:
+    name: Publish MCP to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # 5 min of it is the npm registry check
+    needs: [breaking-change-guard]
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC), see the note above publish-mcp (#3302)
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-mcp
+        with:
+          registry-url: https://registry.npmjs.org
+
+      - name: Check if version already published
+        id: check-mcp
+        working-directory: mcp
+        run: |
+          set -euo pipefail
+          # MCP has its own version cycle — always use package.json version
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Check the *specific* version rather than the latest dist-tag.
+          # `npm view <pkg>@<ver> version` prints the version and exits 0 when it
+          # exists, and exits 1 with `npm error code E404` when it does not.
+          # Any other failure (registry 5xx, auth, no network) is NOT "not
+          # published": the step fails instead of guessing (#4416).
+          NPM_ERROR="${RUNNER_TEMP:-/tmp}/sceneview-mcp-npm-view.err"
+          if PUBLISHED=$(npm view "sceneview-mcp@$VERSION" version 2>"$NPM_ERROR"); then
+            if [ "$PUBLISHED" != "$VERSION" ]; then
+              cat "$NPM_ERROR" >&2
+              echo "::error::npm returned an unexpected version for sceneview-mcp@$VERSION: $PUBLISHED"
+              exit 1
+            fi
+            echo "::notice::sceneview-mcp@$VERSION already published — skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'code E404' "$NPM_ERROR"; then
+            echo "Publishing sceneview-mcp@$VERSION (not yet on npm)"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            cat "$NPM_ERROR" >&2
+            echo "::error::npm registry probe failed; refusing to publish sceneview-mcp@$VERSION"
+            exit 1
+          fi
+
+      - name: Build
+        if: steps.check-mcp.outputs.skip != 'true'
+        working-directory: mcp
+        run: npm run prepare
+
+      - name: Test
+        if: steps.check-mcp.outputs.skip != 'true'
+        working-directory: mcp
+        run: npm test
+
+      - name: Upgrade npm for Trusted Publishing (OIDC needs npm >= 11.5.1)
+        if: steps.check-mcp.outputs.skip != 'true'
+        run: |
+          npm install -g npm@11.20.0
+          npm --version
+
+      - name: Publish
+        if: steps.check-mcp.outputs.skip != 'true'
+        working-directory: mcp
+        run: npm publish --access public
+
+      # Post-publish registry verification (#3021). The version verified is
+      # the one `check-mcp` read out of mcp/package.json — sceneview-mcp is on
+      # its own release track and must never be pinned to VERSION_NAME.
+      - name: Verify sceneview-mcp is really on npm
+        if: steps.check-mcp.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.check-mcp.outputs.version }}
+        run: bash .claude/scripts/verify-published-version.sh npm sceneview-mcp "$VERSION"
+
+      # The official MCP Registry (registry.modelcontextprotocol.io) still
+      # listed 3.4.7 in November 2026: nothing published there after npm.
+      # The io.github.sceneview namespace is proven with this job's GitHub
+      # OIDC token, and the npm package with `mcpName` in mcp/package.json.
+      # Not gated on `check-mcp`: when npm already has the version, an
+      # MCP-only dispatch still fills a registry gap. Already listed -> no-op.
+      # continue-on-error: the registry is a preview service, and by this
+      # step Maven and npm are out. A registry outage must not hold back the
+      # GitHub Release (create-release needs this job); it shows as a warning,
+      # and the next MCP-only dispatch retries it.
+      - name: Publish to the MCP Registry
+        continue-on-error: true
+        timeout-minutes: 5
+        working-directory: mcp
+        env:
+          PUBLISHER_VERSION: v1.8.8
+          PUBLISHER_SHA256: 09f1fa70ee146b640584274a1a6b2b8a0310b05d4321fa9224e6df6a016d67f4
+        run: |
+          set -euo pipefail
+          trap 'echo "::warning::MCP Registry publish failed; re-run with gh workflow run release.yml --ref main -f mcp_only=true"' ERR
+          NAME=$(node -p "require('./server.json').name")
+          VERSION=$(node -p "require('./server.json').version")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::mcp/server.json is $VERSION but mcp/package.json is $PKG_VERSION"
+            exit 1
+          fi
+          # One record per version: ask for this exact one (200 = listed,
+          # 404 = not yet). A search page is paginated and can miss it.
+          ENCODED=$(node -p "encodeURIComponent(require('./server.json').name)")
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --max-time 20 \
+            "https://registry.modelcontextprotocol.io/v0/servers/$ENCODED/versions/$VERSION")
+          case "$STATUS" in
+            200) echo "::notice::$NAME $VERSION is already in the MCP Registry"; exit 0 ;;
+            404) echo "Publishing $NAME $VERSION to the MCP Registry" ;;
+            *) echo "::error::MCP Registry probe returned HTTP $STATUS"; exit 1 ;;
+          esac
+          curl -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/mcp-publisher.tar.gz" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  $RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
+          echo "::notice::$NAME $VERSION published to the MCP Registry"
+
+  # ── 4. Publish sceneview-web to npm ────────────────────────────────────────
+  publish-web:
+    name: Publish sceneview-web to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [breaking-change-guard]
+    if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC), see the note above publish-mcp (#3302)
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Check if version already published
+        id: check-web
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            # No `|| echo "0.0.0"` fallback (#4416): an unreadable package.json
+            # used to turn into an attempt to publish sceneview-web@0.0.0.
+            VERSION=$(node -p "require('./sceneview-web/package.json').version") || VERSION=""
+          else
+            VERSION=${GITHUB_REF_NAME#v}
+          fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "undefined" ]; then
+            echo "::error::Could not read a version for sceneview-web (sceneview-web/package.json on a dispatch, the tag on a push) — refusing to publish"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Check the *specific* version rather than the latest dist-tag.
+          # `npm view <pkg>@<ver> version` prints the version and exits 0 when it
+          # exists, and exits 1 with `npm error code E404` when it does not.
+          # Any other failure (registry 5xx, auth, no network) is NOT "not
+          # published": the step fails instead of guessing (#4416).
+          NPM_ERROR="${RUNNER_TEMP:-/tmp}/sceneview-web-npm-view.err"
+          if PUBLISHED=$(npm view "sceneview-web@$VERSION" version 2>"$NPM_ERROR"); then
+            if [ "$PUBLISHED" != "$VERSION" ]; then
+              cat "$NPM_ERROR" >&2
+              echo "::error::npm returned an unexpected version for sceneview-web@$VERSION: $PUBLISHED"
+              exit 1
+            fi
+            echo "::notice::sceneview-web@$VERSION already published — skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'code E404' "$NPM_ERROR"; then
+            echo "Publishing sceneview-web@$VERSION (not yet on npm)"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            cat "$NPM_ERROR" >&2
+            echo "::error::npm registry probe failed; refusing to publish sceneview-web@$VERSION"
+            exit 1
+          fi
+
+      - name: Build sceneview-web JS library
+        if: steps.check-web.outputs.skip != 'true'
+        # Runs BEFORE setup-node on purpose (#2787): setup-node's `registry-url`
+        # writes an .npmrc with `_authToken=${NODE_AUTH_TOKEN}`, and the Kotlin/JS
+        # `:kotlinNpmInstall` task shells out to yarn, which aborts on that line
+        # when the variable is unset. Kotlin/JS downloads its own Node and yarn,
+        # so the build needs neither setup-node nor any npm token.
+        run: ./gradlew :sceneview-web:jsBrowserProductionWebpack
+
+      - uses: actions/setup-node@v7
+        if: steps.check-web.outputs.skip != 'true'
+        with:
+          # npm Trusted Publishing (OIDC) documents Node >= 22.14.
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Upgrade npm for Trusted Publishing (OIDC needs npm >= 11.5.1)
+        if: steps.check-web.outputs.skip != 'true'
+        run: |
+          npm install -g npm@11.20.0
+          npm --version
+
+      - name: Prepare and publish npm package
+        if: steps.check-web.outputs.skip != 'true'
+        env:
+          # Defined but empty: setup-node v7 no longer exports a placeholder, and
+          # the .npmrc it wrote references this variable. npm publishes through
+          # OIDC (id-token: write), never with a token.
+          NODE_AUTH_TOKEN: ""
+        run: |
+          VERSION="${{ steps.check-web.outputs.version }}"
+          BUILD_DIR="sceneview-web/build/kotlin-webpack/js/productionExecutable"
+          # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit
+          # a `.d.ts` from `@JsExport` by default and the API surface is small
+          # enough that a hand-maintained file is cheaper than wiring
+          # dtsGenerator. See #946.
+          cp sceneview-web/sceneview-web.d.ts "$BUILD_DIR/sceneview-web.d.ts"
+          # Apache-2.0 §4(a)/(d): the tarball must carry the license and the NOTICE.
+          cp LICENSE NOTICE "$BUILD_DIR/"
+          cat > "$BUILD_DIR/package.json" << EOF
+          {
+            "name": "sceneview-web",
+            "version": "$VERSION",
+            "description": "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
+            "main": "sceneview-web.js",
+            "types": "sceneview-web.d.ts",
+            "keywords": ["3d", "webgl", "filament", "sceneview", "gltf", "wasm"],
+            "homepage": "https://github.com/sceneview/sceneview",
+            "repository": {
+              "type": "git",
+              "url": "https://github.com/sceneview/sceneview.git",
+              "directory": "sceneview-web"
+            },
+            "funding": [
+              { "type": "opencollective", "url": "https://opencollective.com/sceneview" },
+              { "type": "github", "url": "https://github.com/sponsors/sceneview" }
+            ],
+            "license": "Apache-2.0"
+          }
+          EOF
+          cd "$BUILD_DIR"
+          npm publish --access public
+
+      # Post-publish registry verification (#3021).
+      - name: Verify sceneview-web is really on npm
+        if: steps.check-web.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.check-web.outputs.version }}
+        run: bash .claude/scripts/verify-published-version.sh npm sceneview-web "$VERSION"
+
+  # ── 5. Create GitHub Release with auto-generated notes ────────────────────
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [breaking-change-guard, publish-library, publish-mcp, publish-web, publish-api-docs]
+    # User-visible artifacts (Maven Central + the 3 npm packages + SPM tag)
+    # must NOT have failed before we cut the GitHub Release — those are what
+    # users actually install. `publish-api-docs` (Dokka HTML) is secondary:
+    # if it fails (e.g. config-cache deserialization, see #1150), users can
+    # still consume the released libraries — they just won't get fresh API
+    # docs on this tag. A Dokka failure should not block the user-visible
+    # release. We keep `publish-api-docs` in `needs:` to enforce ordering and
+    # surface its status in the run, but the gate below does NOT veto on it.
+    #
+    # Skipped (because the version is already on the registry) is OK —
+    # only an outright failure blocks. Harmonised on the
+    # `!= 'failure' && != 'cancelled'` pattern across all publishers.
+    # Closes FU13 (#1003) and #1150.
+    #
+    # ⚠️ The guard is the ONE `needs:` entry tested for `== 'success'`, and it
+    # has to be (#3061). Everything else here is a `!= 'failure'` because a
+    # SKIPPED publisher (version already on the registry) is a legitimate
+    # re-run. But a failed guard also leaves every publisher `skipped` — so
+    # under the lenient pattern this job would have sailed through and cut a
+    # public GitHub Release for the very version the guard just refused, with
+    # nothing published behind it. `always()` is what makes that reachable;
+    # this line is what closes it.
+    if: |
+      always()
+      && needs.breaking-change-guard.result == 'success'
+      && needs.publish-library.result != 'failure'
+      && needs.publish-library.result != 'cancelled'
+      && needs.publish-mcp.result != 'failure'
+      && needs.publish-mcp.result != 'cancelled'
+      && needs.publish-web.result != 'failure'
+      && needs.publish-web.result != 'cancelled'
+      && (github.event_name != 'workflow_dispatch' || !inputs.mcp_only)
+      && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Extract the matching `## vX.Y.Z — …` section from CHANGELOG.md so the
+      # GitHub Release body matches the hand-written narrative we maintain in
+      # the repo (single source of truth). Bare `generate_release_notes: true`
+      # produces a flat "What's Changed → Other Changes" PR list because PRs
+      # rarely carry the labels declared in `.github/release.yml`, which is
+      # below the project's release-note quality standard (see v4.0.9 / v4.1.0
+      # for the reference format). If the CHANGELOG section is missing we
+      # fall back to the auto-generator so the release still ships.
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          awk -v ver="## v$VERSION" '
+            $0 ~ "^"ver"( |$)"  { found=1; print; next }
+            found && /^## v[0-9]/ { exit }
+            found                 { print }
+          ' CHANGELOG.md > release-notes.md || true
+          if [ -s release-notes.md ]; then
+            # A GitHub release body is capped at 125,000 characters and the API
+            # TRUNCATES rather than rejecting, so an oversized section ships cut
+            # off mid-sentence with a green step and no warning anywhere (#3012:
+            # v4.26.0 extracted 132,833 characters and published 124,999).
+            #
+            # Dropping whole trailing `###` subsections keeps the body valid
+            # markdown and keeps the loss legible — never a mid-word cut. The
+            # pointer is appended so the release page says what is missing
+            # instead of implying these are the complete notes.
+            VERSION="$VERSION" python3 - <<'PY'
+          import os, pathlib, re
+          CAP = 125000
+          version = os.environ["VERSION"]
+          p = pathlib.Path("release-notes.md")
+          text = p.read_text()
+          if len(text) <= CAP:
+              raise SystemExit(0)
+          parts = re.split(r"(?m)^(?=### )", text)
+          head, sections = parts[0], parts[1:]
+          link = (f"https://github.com/sceneview/sceneview/blob/v{version}"
+                  f"/CHANGELOG.md")
+          kept, dropped = [], []
+          for s in sections:
+              title = s.splitlines()[0].removeprefix("### ").strip()
+              # `not dropped` makes the loss TRAILING, which is what the comment
+              # above promises. A greedy keep-whatever-fits pass would drop one
+              # large high-value section and keep the small trivia after it —
+              # with v4.26.0's own shape (### Fixed alone was 73,275 characters)
+              # that means losing Fixed and keeping Tests and Docs, inverting the
+              # priority the CHANGELOG's ordering expresses. Trailing loss is
+              # predictable and matches how someone reads the notes; cherry-picked
+              # loss is neither. Raised in review of PR #3013.
+              #
+              # +600 leaves room for the pointer this loop has not built yet.
+              if not dropped and len(head) + len("".join(kept)) + len(s) + 600 <= CAP:
+                  kept.append(s)
+              else:
+                  dropped.append(title)
+
+          def pointer(what):
+              return ("\n### Not shown here\n\n"
+                      f"{what} — omitted only because a GitHub release body is capped "
+                      f"at {CAP:,} characters and this release is larger. Read the "
+                      f"complete notes in [CHANGELOG.md]({link}), the single source "
+                      "of truth.\n")
+
+          body = head + "".join(kept) + pointer(", ".join(dropped))
+          # Dropping subsections is the readable path, not a guarantee: a
+          # section with no `### ` subsections at all, or one whose preamble
+          # alone overflows, leaves `body` still over the cap — and shipping it
+          # would silently reintroduce #3012 through the very guard meant to
+          # stop it. Fall back to cutting at a LINE boundary, which is still
+          # valid markdown and still says what happened.
+          if len(body) > CAP:
+              keep = CAP - 600
+              body = text[:keep].rsplit("\n", 1)[0] + pointer("The tail of these notes")
+              dropped = dropped or ["(no ### subsections to drop — cut at a line boundary)"]
+          p.write_text(body)
+          print(f"::warning::Release notes exceeded {CAP} characters "
+                f"({len(text)}) — trimmed the body and linked CHANGELOG.md "
+                f"instead: {', '.join(dropped)}")
+          PY
+            echo "extracted=true" >> "$GITHUB_OUTPUT"
+            echo "Extracted $(wc -c < release-notes.md) characters for v$VERSION from CHANGELOG.md"
+          else
+            echo "extracted=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No '## v$VERSION' section in CHANGELOG.md — falling back to auto-generated PR list"
+          fi
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: ${{ steps.notes.outputs.extracted == 'true' && 'release-notes.md' || '' }}
+          generate_release_notes: ${{ steps.notes.outputs.extracted != 'true' }}
+          make_latest: true

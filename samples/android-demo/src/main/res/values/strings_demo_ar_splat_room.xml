@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the `ar-splat-room` demo (registered by `ArSplatRoomFragment.kt`): your own Rerun
+     recording, stood on a table in AR as a dollhouse (#4075; a stock capture until then, #4023).
+     The screen's other words live in `DollhouseCopy`, beside the Rerun demo's own.
+     Android's resource merger fans every `res/values/*.xml` file in, so
+     `R.string.demo_ar_splat_room_title` etc. remain globally resolvable. -->
+<resources>
+    <string name="demo_ar_splat_room_title">Room model</string>
+    <string name="demo_ar_splat_room_subtitle">The room you recorded, standing on your table as a miniature</string>
+</resources>

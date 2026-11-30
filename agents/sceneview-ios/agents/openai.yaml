@@ -1,0 +1,10 @@
+# OpenAI skill metadata (ChatGPT + Codex). Optional: the skill works without it,
+# this only shapes how the skill is displayed and invoked. Schema:
+# https://developers.openai.com/plugins/build/skills
+interface:
+  display_name: "SceneView — Apple 4.68.0 (end of life)"
+  short_description: "Maintain existing SceneViewSwift 4.68.0 code; end of life"
+  brand_color: "#005bc1"
+  default_prompt: "Use $sceneview-ios to maintain or migrate this existing SceneViewSwift 4.68.0 app."
+policy:
+  allow_implicit_invocation: true

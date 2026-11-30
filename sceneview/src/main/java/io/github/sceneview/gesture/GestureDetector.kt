@@ -1,0 +1,434 @@
+package io.github.sceneview.gesture
+
+import android.content.Context
+import android.view.MotionEvent
+import androidx.annotation.RestrictTo
+import dev.romainguy.kotlin.math.Float2
+import io.github.sceneview.collision.HitResult
+import io.github.sceneview.node.Node
+import io.github.sceneview.node.notifyEditingPressed
+import io.github.sceneview.node.notifyEditingReleased
+
+/**
+ * Detects various gestures and events using the supplied {@link MotionEvent}s.
+ *
+ * The gesture listener callback will notify users when a particular motion event has occurred.
+ * This class should only be used with [MotionEvent]s reported via touch (don't use for trackball
+ * events).
+ *
+ * Responds to Android touch events with listeners.
+ */
+open class GestureDetector(context: Context, var listener: OnGestureListener?) {
+    interface OnGestureListener {
+        fun onDown(e: MotionEvent, node: Node?)
+        fun onShowPress(e: MotionEvent, node: Node?)
+        fun onSingleTapUp(e: MotionEvent, node: Node?)
+        fun onScroll(e1: MotionEvent?, e2: MotionEvent, node: Node?, distance: Float2)
+        fun onLongPress(e: MotionEvent, node: Node?)
+        fun onFling(e1: MotionEvent?, e2: MotionEvent, node: Node?, velocity: Float2)
+        fun onSingleTapConfirmed(e: MotionEvent, node: Node?)
+        fun onDoubleTap(e: MotionEvent, node: Node?)
+        fun onDoubleTapEvent(e: MotionEvent, node: Node?)
+        fun onContextClick(e: MotionEvent, node: Node?)
+        fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent, node: Node?)
+        fun onMove(detector: MoveGestureDetector, e: MotionEvent, node: Node?)
+        fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent, node: Node?)
+        fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent, node: Node?)
+        fun onRotate(detector: RotateGestureDetector, e: MotionEvent, node: Node?)
+        fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent, node: Node?)
+        fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent, node: Node?)
+        fun onScale(detector: ScaleGestureDetector, e: MotionEvent, node: Node?)
+        fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent, node: Node?)
+    }
+
+    open class SimpleOnGestureListener : OnGestureListener {
+        override fun onDown(e: MotionEvent, node: Node?) {}
+        override fun onShowPress(e: MotionEvent, node: Node?) {}
+        override fun onSingleTapUp(e: MotionEvent, node: Node?) {}
+        override fun onScroll(e1: MotionEvent?, e2: MotionEvent, node: Node?, distance: Float2) {}
+        override fun onLongPress(e: MotionEvent, node: Node?) {}
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, node: Node?, velocity: Float2) {}
+        override fun onSingleTapConfirmed(e: MotionEvent, node: Node?) {}
+        override fun onDoubleTap(e: MotionEvent, node: Node?) {}
+        override fun onDoubleTapEvent(e: MotionEvent, node: Node?) {}
+        override fun onContextClick(e: MotionEvent, node: Node?) {}
+        override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onMove(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onRotate(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onScale(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {}
+        override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {}
+    }
+
+    var touchedNode: Node? = null
+
+    /**
+     * SDK-internal double-tap hook, invoked just **before** [listener]'s `onDoubleTap`.
+     *
+     * `SceneView` wires this to the camera gesture detector so the built-in double-tap-to-zoom
+     * (#3608) rides the one double-tap recogniser the scene already has. Keeping it separate from
+     * [listener] is the whole point: a consumer that supplies its own `onGestureListener` replaces
+     * [listener] wholesale, and the camera must not lose its zoom because of it. Both run, in this
+     * order, on every double-tap.
+     */
+    internal var onDoubleTapCamera: ((MotionEvent) -> Unit)? = null
+
+    private var lastTouchEvent: MotionEvent? = null
+
+    /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */
+    private val editingInertia = NodeEditingInertia { listener }
+
+    /**
+     * `true` while a node edit is still coasting after the finger lifted. The render loop keeps
+     * ticking (and calling [advanceInertia]) for as long as this holds.
+     *
+     * Library plumbing between the gesture detector and the scene render loops.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    val isCoasting: Boolean get() = editingInertia.isCoasting
+
+    /**
+     * Where a drag coasts once the finger lifts — `ARSceneView` sets one so the coast travels in
+     * world space; screen space when `null`. See [MoveCoastSpace].
+     *
+     * Library plumbing between the gesture detector and the scene render loops.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    var moveCoastSpace: MoveCoastSpace?
+        get() = editingInertia.space
+        set(value) {
+            editingInertia.space = value
+        }
+
+    /**
+     * Advances every node edit still coasting by one frame of [deltaSeconds]. Called once per
+     * frame by `SceneView` / `ARSceneView`; a no-op when nothing coasts.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    fun advanceInertia(deltaSeconds: Float) {
+        if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
+    }
+
+    private data class PendingSingleTap(val down: MotionEvent, val node: Node?)
+
+    private var currentDown: MotionEvent? = null
+    private var currentDownNode: Node? = null
+    private var pendingSingleTap: PendingSingleTap? = null
+
+    private fun clearPendingSingleTap() {
+        pendingSingleTap?.down?.recycle()
+        pendingSingleTap = null
+    }
+
+    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?) {
+        node?.onSingleTapConfirmed(e)
+        listener?.onSingleTapConfirmed(e, node)
+    }
+
+    private fun confirmPendingSingleTap() {
+        val pending = pendingSingleTap ?: return
+        pendingSingleTap = null
+        try {
+            dispatchSingleTapConfirmed(pending.down, pending.node)
+        } finally {
+            pending.down.recycle()
+        }
+    }
+
+    private val gestureDetector = android.view.GestureDetector(context,
+        object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = super.onDown(e).also {
+                touchedNode?.onDown(e)
+                listener?.onDown(e, touchedNode)
+            }
+
+            override fun onShowPress(e: MotionEvent) = super.onShowPress(e).also {
+                touchedNode?.onShowPress(e)
+                listener?.onShowPress(e, touchedNode)
+            }
+
+            override fun onSingleTapUp(e: MotionEvent) = super.onSingleTapUp(e).also {
+                clearPendingSingleTap()
+                currentDown?.let {
+                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownNode)
+                }
+                touchedNode?.onSingleTapUp(e)
+                listener?.onSingleTapUp(e, touchedNode)
+            }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ) = super.onScroll(e1, e2, distanceX, distanceY).also {
+                touchedNode?.onScroll(e1, e2, distanceX, distanceY)
+                listener?.onScroll(e1, e2, touchedNode, Float2(distanceX, distanceY))
+            }
+
+            override fun onLongPress(e: MotionEvent) = super.onLongPress(e).also {
+                touchedNode?.onLongPress(e)
+                listener?.onLongPress(e, touchedNode)
+            }
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ) = super.onFling(e1, e2, velocityX, velocityY).also {
+                touchedNode?.onFling(e1, e2, velocityX, velocityY)
+                listener?.onFling(e1, e2, touchedNode, Float2(velocityX, velocityY))
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent) = super.onSingleTapConfirmed(e).also {
+                val pending = pendingSingleTap
+                pendingSingleTap = null
+                try {
+                    dispatchSingleTapConfirmed(
+                        e,
+                        if (pending != null) pending.node else touchedNode,
+                    )
+                } finally {
+                    pending?.down?.recycle()
+                }
+            }
+
+            override fun onDoubleTap(e: MotionEvent) = super.onDoubleTap(e).also {
+                clearPendingSingleTap()
+                onDoubleTapCamera?.invoke(e)
+                touchedNode?.onDoubleTap(e)
+                listener?.onDoubleTap(e, touchedNode)
+            }
+
+            override fun onDoubleTapEvent(e: MotionEvent) = super.onDoubleTapEvent(e).also {
+                touchedNode?.onDoubleTapEvent(e)
+                listener?.onDoubleTapEvent(e, touchedNode)
+            }
+
+            override fun onContextClick(e: MotionEvent) = super.onContextClick(e).also {
+                touchedNode?.onContextClick(e)
+                listener?.onContextClick(e, touchedNode)
+            }
+        }
+    )
+
+    private val moveGestureDetector = MoveGestureDetector(context,
+        object : MoveGestureDetector.SimpleOnMoveListener {
+            // Pin the whole gesture to the node it began on. The node and an explicit
+            // in-progress flag are stored separately (not `e to touchedNode`): dispatch must
+            // keep firing at the listener when the gesture began on empty space (node == null),
+            // and retaining the begin MotionEvent is both useless and unsafe — the framework
+            // recycles it. The old code destructured the stored begin Pair with a binding named
+            // `e`, SHADOWING the live `e` parameter — every onMove delivered the finger-DOWN
+            // event, so AR drag re-hit-tested the same start pixel and nodes never moved (#2629).
+            var moveBeginNode: Node? = null
+            var moveInProgress = false
+
+            override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent) =
+                super.onMoveBegin(detector, e).also {
+                    moveBeginNode = touchedNode
+                    moveInProgress = true
+                    // Finish any coast first: its deferred `…End` must not close the new edit.
+                    editingInertia.onMoveBegin(e)
+                    val accepted = touchedNode?.onMoveBegin(detector, e) == true
+                    // An overridden begin handler accepts without its delegate: own it then.
+                    editingInertia.moveOwner = (
+                        touchedNode?.gestureDelegate?.claimedNode(NodeEditingKind.Move) ?: touchedNode
+                        ).takeIf { accepted }
+                    listener?.onMoveBegin(detector, e, touchedNode)
+                }
+
+            override fun onMove(detector: MoveGestureDetector, e: MotionEvent) =
+                super.onMove(detector, e).also {
+                    if (moveInProgress) {
+                        editingInertia.onMoveSample(e)
+                        moveBeginNode?.onMove(detector, e)
+                        listener?.onMove(detector, e, moveBeginNode)
+                    }
+                }
+
+            override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent) =
+                super.onMoveEnd(detector, e).also {
+                    // A coasting drag ends later, once the node is at rest.
+                    if (moveInProgress &&
+                        !editingInertia.onMoveEnd(detector, e, moveBeginNode)
+                    ) {
+                        moveBeginNode?.onMoveEnd(detector, e)
+                        listener?.onMoveEnd(detector, e, moveBeginNode)
+                    }
+                    moveBeginNode = null
+                    moveInProgress = false
+                }
+        }
+    )
+
+    private val rotateGestureDetector = RotateGestureDetector(context,
+        object : RotateGestureDetector.SimpleOnRotateListener {
+            // Same live-event contract as the move listener above (#2629).
+            var rotateBeginNode: Node? = null
+            var rotateInProgress = false
+
+            override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent) =
+                super.onRotateBegin(detector, e).also {
+                    rotateBeginNode = touchedNode
+                    rotateInProgress = true
+                    // Finish any coast first: its deferred `…End` must not close the new edit.
+                    editingInertia.onRotateBegin(e)
+                    val accepted = touchedNode?.onRotateBegin(detector, e) == true
+                    // An overridden begin handler accepts without its delegate: own it then.
+                    editingInertia.rotateOwner = (
+                        touchedNode?.gestureDelegate?.claimedNode(NodeEditingKind.Rotate) ?: touchedNode
+                        ).takeIf { accepted }
+                    listener?.onRotateBegin(detector, e, touchedNode)
+                }
+
+            override fun onRotate(detector: RotateGestureDetector, e: MotionEvent) =
+                super.onRotate(detector, e).also {
+                    if (rotateInProgress) {
+                        editingInertia.onRotateSample(detector, e)
+                        rotateBeginNode?.onRotate(detector, e)
+                        listener?.onRotate(detector, e, rotateBeginNode)
+                    }
+                }
+
+            override fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent) {
+                if (rotateInProgress &&
+                    !editingInertia.onRotateEnd(detector, e, rotateBeginNode)
+                ) {
+                    rotateBeginNode?.onRotateEnd(detector, e)
+                    listener?.onRotateEnd(detector, e, rotateBeginNode)
+                }
+                rotateBeginNode = null
+                rotateInProgress = false
+            }
+        })
+
+    private val scaleGestureDetector = ScaleGestureDetector(context,
+        object : ScaleGestureDetector.SimpleOnScaleListener {
+            // Same live-event contract as the move listener above (#2629).
+            var scaleBeginNode: Node? = null
+            var scaleInProgress = false
+
+            override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent) =
+                super.onScaleBegin(detector, e).also {
+                    scaleBeginNode = touchedNode
+                    scaleInProgress = true
+                    // Finish any coast first: its deferred `…End` must not close the new edit.
+                    editingInertia.onScaleBegin(e)
+                    val accepted = touchedNode?.onScaleBegin(detector, e) == true
+                    // An overridden begin handler accepts without its delegate: own it then.
+                    editingInertia.scaleOwner = (
+                        touchedNode?.gestureDelegate?.claimedNode(NodeEditingKind.Scale) ?: touchedNode
+                        ).takeIf { accepted }
+                    listener?.onScaleBegin(detector, e, touchedNode)
+                }
+
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
+                super.onScale(detector, e).also {
+                    if (scaleInProgress) {
+                        editingInertia.onScaleSample(detector, e)
+                        scaleBeginNode?.onScale(detector, e)
+                        listener?.onScale(detector, e, scaleBeginNode)
+                    }
+                }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
+                if (scaleInProgress &&
+                    !editingInertia.onScaleEnd(detector, e, scaleBeginNode)
+                ) {
+                    scaleBeginNode?.onScaleEnd(detector, e)
+                    listener?.onScaleEnd(detector, e, scaleBeginNode)
+                }
+                scaleBeginNode = null
+                scaleInProgress = false
+            }
+        }
+    )
+
+    /**
+     * The editable node currently held down, so its press can be released on UP/CANCEL
+     * even when the finger has since travelled off it.
+     */
+    private var pressedNode: Node? = null
+
+    fun onTouchEvent(event: MotionEvent, hitResult: HitResult?) {
+        lastTouchEvent = event
+        touchedNode = hitResult?.node
+
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // A finger on the screen stops whatever is still coasting from the last edit.
+            editingInertia.stopAll()
+            currentDown?.recycle()
+            currentDown = MotionEvent.obtain(event)
+            currentDownNode = touchedNode
+        }
+
+        // Press/release is dispatched ahead of gesture recognition: the sub-detectors only
+        // report a Begin once their threshold is crossed, which is far too late for
+        // on-model feedback to acknowledge the touch (#3357).
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // Editing gestures bubble to the first editable ancestor (see
+                // NodeGestureDelegate's parent delegation), so the press does too.
+                val node = generateSequence(hitResult?.node) { it.parent }
+                    .firstOrNull { it.isEditable }
+                if (node !== pressedNode) {
+                    pressedNode?.gestureDelegate?.notifyEditingReleased()
+                    pressedNode = node
+                    node?.gestureDelegate?.notifyEditingPressed()
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pressedNode?.gestureDelegate?.notifyEditingReleased()
+                pressedNode = null
+            }
+        }
+
+        gestureDetector.onTouchEvent(event)
+        moveGestureDetector.onTouchEvent(event)
+        rotateGestureDetector.onTouchEvent(event)
+        scaleGestureDetector.onTouchEvent(event)
+
+        if (event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            currentDown?.recycle()
+            currentDown = null
+            currentDownNode = null
+            if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearPendingSingleTap()
+        }
+    }
+
+    /**
+     * Starts recognition on a stream that is already a drag: one a node captured on its `DOWN` and
+     * handed back past the touch slop (#4033). [down] is the `DOWN` the scene never saw, replayed
+     * at the current pointer.
+     *
+     * The move / rotate / scale detectors and the editing press take it as a plain `DOWN`. The
+     * platform tap detector must not: fed a `DOWN` here it would report a tap on the release of a
+     * short drag (the pointer barely travels from the replayed point), an immediate long press
+     * (the stream's original down time is already past the timeout) and, right after an earlier
+     * tap, a double tap that zooms the camera. Before cancelling the detector, any legitimate tap
+     * still awaiting confirmation is delivered: hand-back proves this drag cannot be its second
+     * tap. The second `CANCEL` then drops the tap region and long-press / tap timers armed by the
+     * replayed `DOWN`, while keeping that `DOWN` as the origin of `onScroll` / `onFling`.
+     */
+    internal fun onHandedBackDown(down: MotionEvent, hitResult: HitResult?) {
+        confirmPendingSingleTap()
+        val cancel = MotionEvent.obtain(down)
+        try {
+            cancel.action = MotionEvent.ACTION_CANCEL
+            gestureDetector.onTouchEvent(cancel)
+            onTouchEvent(down, hitResult)
+            gestureDetector.onTouchEvent(cancel)
+        } finally {
+            cancel.recycle()
+        }
+    }
+}

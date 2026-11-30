@@ -1,0 +1,4959 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "_comment": "SceneView shared 3D asset catalog. Source of truth for all demo assets across platforms.",
+  "version": "1.0.0",
+  "lastUpdated": "2026-10-14",
+  "sources": {
+    "sketchfab": {
+      "apiBase": "https://api.sketchfab.com/v3",
+      "authHeader": "Authorization: Token <SKETCHFAB_TOKEN>",
+      "note": "Token stored in .claude memory, not in repo"
+    },
+    "fab": {
+      "url": "https://www.fab.com",
+      "note": "No API \u2014 manual download via browser or Epic Games Launcher, then export to GLB/USDZ"
+    },
+    "polyhaven": {
+      "apiBase": "https://api.polyhaven.com",
+      "note": "Free CC0 HDR environments and textures, no auth needed"
+    }
+  },
+  "models": [
+    {
+      "id": "cobalt_butterfly",
+      "shippedAs": ["cobalt-butterfly-license.txt"],
+      "name": "Cobalt butterfly",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py",
+      "author": "SceneView contributors",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "procedural/cobalt-butterfly.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "butterfly",
+        "animated",
+        "procedural",
+        "cobalt"
+      ],
+      "_comment": "Original geometry, texture and animation; rebuilt with Python standard library only. Dedicated to CC0-1.0."
+    },
+    {
+      "id": "game_boy_classic",
+      "name": "Game Boy Classic",
+      "source": "sketchfab",
+      "sourceId": "0ae80019e6f046168923286d7e628f6f",
+      "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
+      "author": "JonhyOliver",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "GameBoyClassic.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/game_boy_classic.glb",
+          "size": "2.7MB"
+        },
+        "usdz": {
+          "file": "models/usdz/game_boy_classic.usdz",
+          "size": "5.2MB"
+        }
+      },
+      "tags": [
+        "retro",
+        "electronics",
+        "iconic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 2.5,
+      "_comment": "Obtained under CC-BY 4.0, which is irrevocable; the Sketchfab page was taken down (404, checked 2026-11-04)."
+    },
+    {
+      "id": "tree_scene",
+      "name": "Low Poly Tree Scene",
+      "source": "sketchfab",
+      "sourceId": "89daa5e21f0d4f08a59dba0d566e88bd",
+      "sourceUrl": "https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd",
+      "author": "mateustorresg (modified by SceneView — grass-tuft prims removed)",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": null,
+          "size": "41MB",
+          "note": "Too large for repo \u2014 download on demand"
+        },
+        "usdz": {
+          "file": "models/usdz/tree_scene.usdz",
+          "size": "14MB",
+          "note": "This shared copy is the unmodified original (2712 mesh prims). The modified derivative that the CC-BY-SA-4.0 indicate-changes clause covers is the iOS demo copy, samples/ios-demo/SceneViewDemo/Models/tree_scene.usdz: the 2665 individual grass-tuft prims were removed there, leaving 47 mesh prims. RealityKit's USD import cost scales with prim count, so the original took 91.71 s to parse on an iOS Simulator and the model rendered as absent inside any settle window. Trees, terrain and materials are untouched: a purely subtractive strip whose 47 surviving meshes keep byte-identical extent arrays, and at the demos' scaleToUnits the removed tufts were sub-pixel. The derivative is reproduced from this shared copy by `tools/strip-usdz-prims.sh assets/models/usdz/tree_scene.usdz <out> --prefix Grass`, verified to regenerate the committed file byte-for-byte (#2948). (`.claude/scripts/sync-assets.sh`, which pinned this divergence before the strip was reproducible, was removed in #3244 along with the rest of the harness layer.)"
+        }
+      },
+      "tags": [
+        "nature",
+        "low-poly",
+        "scene"
+      ],
+      "usedIn": [
+        "ios-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "khronos_toy_car",
+      "name": "Toy Car",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
+      "author": "Guido Odendahl (model); Eric Chadwick (extensions and scene composition)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "ToyCar.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_toy_car.glb",
+          "size": "1.2MB"
+        },
+        "usdz": {
+          "file": "models/usdz/khronos_toy_car.usdz",
+          "size": "8.8MB",
+          "note": "GLB uses KHR_draco_mesh_compression (~109k tris); USD has no equivalent mesh compression, so decoded geometry grows on conversion — see tools/convert-usdz.sh"
+        }
+      },
+      "tags": [
+        "toy",
+        "vehicle",
+        "colorful",
+        "khronos",
+        "reference"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "red_car",
+      "name": "A Red Car",
+      "source": "fab",
+      "sourceUrl": "https://www.fab.com/listings/c86be43c-3923-4c98-b752-40bedb121239",
+      "author": "SerjogaSan",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/red_car.glb",
+          "size": "342KB"
+        },
+        "usdz": {
+          "file": "models/usdz/red_car.usdz",
+          "size": "236KB"
+        }
+      },
+      "tags": [
+        "vehicle",
+        "car",
+        "sportscar",
+        "lowpoly"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "animated_dragon",
+      "name": "Animated Dragon Three Motion Loops",
+      "source": "sketchfab",
+      "sourceId": "eca98cf6cd084c1596cecf716e110c29",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_dragon.glb",
+          "size": "8.0MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_dragon.usdz",
+          "size": "8.6MB"
+        }
+      },
+      "tags": [
+        "dragon",
+        "animated",
+        "fantasy",
+        "creature"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "animated_butterfly",
+      "name": "Animated Flying Fluttering Butterfly Loop",
+      "source": "sketchfab",
+      "sourceId": "80f8d9a6dadc411e89ca366cb0cfb0d9",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-flying-fluttering-butterfly-loop-80f8d9a6dadc411e89ca366cb0cfb0d9",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_butterfly.glb",
+          "size": "3.9MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_butterfly.usdz",
+          "size": "3.1MB"
+        }
+      },
+      "tags": [
+        "butterfly",
+        "animated",
+        "nature",
+        "insect"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "retro_piano",
+      "name": "Retro Piano",
+      "source": "sketchfab",
+      "sourceId": "fd4971cd71564319aa2132266d208185",
+      "sourceUrl": "https://sketchfab.com/3d-models/retro-piano-fd4971cd71564319aa2132266d208185",
+      "author": "DailyArt",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/retro_piano.glb",
+          "size": "4.0MB"
+        },
+        "usdz": {
+          "file": "models/usdz/retro_piano.usdz",
+          "size": "1.8MB"
+        }
+      },
+      "tags": [
+        "piano",
+        "retro",
+        "music",
+        "instrument"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.0,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "phoenix_bird",
+      "name": "Phoenix Bird",
+      "source": "sketchfab",
+      "sourceId": "844ba0cf144a413ea92c779f18912042",
+      "sourceUrl": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
+      "author": "NORBERTO-3D",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/phoenix_bird.glb",
+          "size": "1.6MB"
+        },
+        "usdz": {
+          "file": "models/usdz/phoenix_bird.usdz",
+          "size": "1.1MB"
+        }
+      },
+      "tags": [
+        "phoenix",
+        "bird",
+        "animated",
+        "fantasy",
+        "fire"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "cyberpunk_car",
+      "name": "Cyberpunk Car",
+      "source": "sketchfab",
+      "sourceId": "b4301ff99d214d16a7a43708a5866bf0",
+      "sourceUrl": "https://sketchfab.com/3d-models/cyberpunk-car-b4301ff99d214d16a7a43708a5866bf0",
+      "author": "4d_Bob",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/cyberpunk_car.glb",
+          "size": "2.4MB"
+        },
+        "usdz": {
+          "file": "models/usdz/cyberpunk_car.usdz",
+          "size": "2.8MB"
+        }
+      },
+      "tags": [
+        "cyberpunk",
+        "vehicle",
+        "car",
+        "futuristic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "fantasy_book",
+      "name": "Medieval Fantasy Book",
+      "source": "sketchfab",
+      "sourceId": "06d5a80a04fc4c5ab552759e9a97d91a",
+      "sourceUrl": "https://sketchfab.com/3d-models/medieval-fantasy-book-06d5a80a04fc4c5ab552759e9a97d91a",
+      "author": "Pixel",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/fantasy_book.glb",
+          "size": "3.7MB"
+        },
+        "usdz": {
+          "file": "models/usdz/fantasy_book.usdz",
+          "size": "3.1MB"
+        }
+      },
+      "tags": [
+        "book",
+        "fantasy",
+        "medieval",
+        "animated",
+        "magic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "mosquito_amber",
+      "name": "Mosquito in Amber",
+      "source": "sketchfab",
+      "sourceId": "53a61d58c09b4d2ab30e269aa3e22078",
+      "sourceUrl": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "author": "Lo\u00efc Norgeot",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "MosquitoInAmber.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/mosquito_amber.glb",
+          "size": "5.2MB"
+        },
+        "usdz": {
+          "file": "models/usdz/mosquito_amber.usdz",
+          "size": "3.5MB"
+        }
+      },
+      "tags": [
+        "mosquito",
+        "amber",
+        "prehistoric",
+        "photogrammetry",
+        "realistic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "ship_in_clouds",
+      "name": "Ship in Clouds",
+      "source": "sketchfab",
+      "sourceId": "c475323dc7f24e26ba2009c08c8e1941",
+      "sourceUrl": "https://sketchfab.com/3d-models/ship-in-clouds-c475323dc7f24e26ba2009c08c8e1941",
+      "author": "Bastien Genbrugge",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/ship_in_clouds.glb",
+          "size": "7.6MB"
+        },
+        "usdz": {
+          "file": "models/usdz/ship_in_clouds.usdz",
+          "size": "6.4MB"
+        }
+      },
+      "tags": [
+        "ship",
+        "clouds",
+        "fantasy",
+        "flying",
+        "scene"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "cyberpunk_hovercar",
+      "name": "Cyberpunk Hovercar",
+      "source": "sketchfab",
+      "sourceId": "3205b1075bb44ffc826bce0c2a04d74c",
+      "sourceUrl": "https://sketchfab.com/3d-models/free-cyberpunk-hovercar-3205b1075bb44ffc826bce0c2a04d74c",
+      "author": "Lionsharp Studios (modified by SceneView — display plinth removed)",
+      "license": "CC-BY-SA-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/cyberpunk_hovercar.glb",
+          "size": "7.2MB"
+        },
+        "usdz": {
+          "file": "models/usdz/cyberpunk_hovercar.usdz",
+          "size": "3.5MB",
+          "note": "This shared copy is the unmodified original (126 mesh prims). The modified derivative that the CC-BY-SA-4.0 indicate-changes clause covers is the iOS demo copy, samples/ios-demo/SceneViewDemo/Models/cyberpunk_hovercar.usdz: the single flat `Plane_005` display-plinth prim was removed there, leaving 125 mesh prims — the car itself is untouched. That plinth dominated the model's bounding sphere and made the auto-framed App Store slot 1 capture read as a small subject on a mostly-empty backdrop (#3006). The derivative is reproduced from this shared copy by `tools/strip-usdz-prims.sh assets/models/usdz/cyberpunk_hovercar.usdz <out> --prefix Plane_005`. The two textures the removed plinth's material exclusively bound (`Plane.005_0_diffuse_scale6.png`, `Plane.005_0_occlusion_occl.jpg`) are still present in the derivative — dropping them needs the same visual-proof step #2948 used, and this asset's own idle fin animation made that proof impractical to establish cleanly by hand; left for a follow-up."
+        }
+      },
+      "tags": [
+        "cyberpunk",
+        "hovercar",
+        "animated",
+        "vehicle",
+        "futuristic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0,
+      "_comment": "Sketchfab lists the original as CC-BY-SA 4.0 (checked 2026-11-04), so the plinth-less modification is shared under CC-BY-SA 4.0 too."
+    },
+    {
+      "id": "cyberpunk_character",
+      "name": "Cyberpunk Character",
+      "source": "sketchfab",
+      "sourceId": "019f4b3fd3c74ed0bc6c8dbe9cd50d51",
+      "sourceUrl": "https://sketchfab.com/3d-models/cyberpunk-character-019f4b3fd3c74ed0bc6c8dbe9cd50d51",
+      "author": "Esk",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/cyberpunk_character.glb",
+          "size": "7.3MB"
+        },
+        "usdz": {
+          "file": "models/usdz/cyberpunk_character.usdz",
+          "size": "7.8MB"
+        }
+      },
+      "tags": [
+        "cyberpunk",
+        "character",
+        "humanoid",
+        "sci-fi"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "porsche_911",
+      "name": "FREE 1975 Porsche 911 (930) Turbo",
+      "source": "sketchfab",
+      "sourceId": "8568d9d14a994b9cae59499f0dbed21e",
+      "sourceUrl": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
+      "author": "Karol Miklas",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/porsche_911.glb",
+          "size": "21MB"
+        },
+        "usdz": {
+          "file": "models/usdz/porsche_911.usdz",
+          "size": "12MB"
+        }
+      },
+      "tags": [
+        "porsche",
+        "car",
+        "vehicle",
+        "classic",
+        "realistic",
+        "premium"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "black_dragon",
+      "name": "Black Dragon with Idle Animation",
+      "source": "sketchfab",
+      "sourceId": "fb0053a2e59b43868e934c239bf4eb36",
+      "sourceUrl": "https://sketchfab.com/3d-models/black-dragon-with-idle-animation-fb0053a2e59b43868e934c239bf4eb36",
+      "author": "3DHaupt",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/black_dragon.glb",
+          "size": "13MB"
+        },
+        "usdz": {
+          "file": "models/usdz/black_dragon.usdz",
+          "size": "15MB"
+        }
+      },
+      "tags": [
+        "dragon",
+        "black",
+        "animated",
+        "idle",
+        "fantasy",
+        "creature",
+        "premium"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.5,
+      "_comment": "Sketchfab lists this model as CC-BY-NC 4.0 by 3DHaupt (checked 2026-11-04); the earlier \"Arturs J / CC-BY-4.0\" credit was wrong. Not shown on any demo surface."
+    },
+    {
+      "id": "fiat_punto",
+      "name": "1995 Fiat Punto GT",
+      "source": "sketchfab",
+      "sourceId": "48db6facb4b64e99b60f36b8c01185e1",
+      "sourceUrl": "https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1",
+      "author": "Karol Miklas",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/fiat_punto.glb",
+          "size": "12MB"
+        },
+        "usdz": {
+          "file": "models/usdz/fiat_punto.usdz",
+          "size": "2.9MB"
+        }
+      },
+      "tags": [
+        "fiat",
+        "car",
+        "vehicle",
+        "retro",
+        "realistic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "shelby_cobra",
+      "name": "1965 AC Shelby Cobra 427",
+      "source": "sketchfab",
+      "sourceId": "3e9c994c428b44f087d64e738428886c",
+      "sourceUrl": "https://sketchfab.com/3d-models/1965-ac-shelby-cobra-427-wwwvecarzcom-3e9c994c428b44f087d64e738428886c",
+      "author": "vecarz",
+      "license": "CC-BY-NC-SA-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/shelby_cobra.glb",
+          "size": "15MB"
+        },
+        "usdz": {
+          "file": "models/usdz/shelby_cobra.usdz",
+          "size": "4.9MB"
+        }
+      },
+      "tags": [
+        "cobra",
+        "shelby",
+        "car",
+        "vehicle",
+        "classic",
+        "vintage",
+        "sports"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0,
+      "_comment": "Obtained under CC-BY-NC-SA 4.0; Sketchfab now shows no licence and no download (checked 2026-11-04). Not shown on any demo surface."
+    },
+    {
+      "id": "audi_tt",
+      "name": "2007 Audi TT Coupe",
+      "source": "sketchfab",
+      "sourceId": "b548ef872a8b4164a700e5b8cdb85a14",
+      "sourceUrl": "https://sketchfab.com/3d-models/2007-audi-tt-coupe-b548ef872a8b4164a700e5b8cdb85a14",
+      "author": "Ddiaz Design",
+      "license": "CC-BY-NC-SA-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/audi_tt.glb",
+          "size": "4.4MB"
+        },
+        "usdz": {
+          "file": "models/usdz/audi_tt.usdz",
+          "size": "6.5MB"
+        }
+      },
+      "tags": [
+        "audi",
+        "tt",
+        "car",
+        "vehicle",
+        "coupe",
+        "modern",
+        "german"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.5,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "earthquake_california",
+      "name": "August 7, 2024 M5.2 Earthquake in California",
+      "source": "sketchfab",
+      "sourceId": "9c38a08933154e128bb550246285f9e4",
+      "sourceUrl": "https://sketchfab.com/3d-models/august-7-2024-m52-earthquake-in-california-9c38a08933154e128bb550246285f9e4",
+      "author": "Kyle",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/earthquake_california.glb",
+          "size": "39MB"
+        },
+        "usdz": {
+          "file": "models/usdz/earthquake_california.usdz",
+          "size": "24MB"
+        }
+      },
+      "tags": [
+        "earthquake",
+        "california",
+        "geology",
+        "terrain",
+        "scientific",
+        "seismology"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.4,
+      "cameraDistance": 5.0
+    },
+    {
+      "id": "lamborghini_countach",
+      "name": "2021 Lamborghini Countach LPI 800-4",
+      "source": "sketchfab",
+      "sourceId": "d76b94884432422b966d1a7f8815afb5",
+      "sourceUrl": "https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5",
+      "author": "Lexyc16",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/lamborghini_countach.glb",
+          "size": "12MB"
+        },
+        "usdz": {
+          "file": "models/usdz/lamborghini_countach.usdz",
+          "size": "8.5MB"
+        }
+      },
+      "tags": [
+        "lamborghini",
+        "countach",
+        "supercar",
+        "vehicle",
+        "italian",
+        "hype"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.0,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "nike_air_jordan",
+      "name": "Nike Air Jordan",
+      "source": "sketchfab",
+      "sourceId": "fd462c530d974f33a523d88a7562f1cf",
+      "sourceUrl": "https://sketchfab.com/3d-models/nike-air-jordan-fd462c530d974f33a523d88a7562f1cf",
+      "author": "Ar41k",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/nike_air_jordan.glb",
+          "size": "30MB"
+        },
+        "usdz": {
+          "file": "models/usdz/nike_air_jordan.usdz",
+          "size": "10MB"
+        }
+      },
+      "tags": [
+        "nike",
+        "jordan",
+        "sneaker",
+        "shoe",
+        "fashion",
+        "hype",
+        "streetwear"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "ferrari_f40",
+      "name": "Ferrari F40",
+      "source": "sketchfab",
+      "sourceId": "52a66c41cfcd4f999fb1b1c49bf24d70",
+      "sourceUrl": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
+      "author": "Black Snow",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/ferrari_f40.glb",
+          "size": "7.7MB"
+        },
+        "usdz": {
+          "file": "models/usdz/ferrari_f40.usdz",
+          "size": "4.1MB"
+        }
+      },
+      "tags": [
+        "ferrari",
+        "f40",
+        "supercar",
+        "vehicle",
+        "italian",
+        "classic",
+        "hype"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "ps5_dualsense",
+      "name": "PlayStation 5 DualSense",
+      "source": "sketchfab",
+      "sourceId": "878c1f882808477ab81c2fe86d5a3936",
+      "sourceUrl": "https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936",
+      "author": "AHarmlessPotato",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/ps5_dualsense.glb",
+          "size": "5.6MB"
+        },
+        "usdz": {
+          "file": "models/usdz/ps5_dualsense.usdz",
+          "size": "3.1MB"
+        }
+      },
+      "tags": [
+        "playstation",
+        "ps5",
+        "controller",
+        "gaming",
+        "sony",
+        "hype",
+        "tech"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "tesla_cybertruck",
+      "name": "Tesla Cybertruck",
+      "source": "sketchfab",
+      "sourceId": "657e71b3e2ad468196668e9c9df708fb",
+      "sourceUrl": "https://sketchfab.com/3d-models/tesla-cybertruck-657e71b3e2ad468196668e9c9df708fb",
+      "author": "hashikemu",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/tesla_cybertruck.glb",
+          "size": "1.8MB"
+        },
+        "usdz": {
+          "file": "models/usdz/tesla_cybertruck.usdz",
+          "size": "4.1MB"
+        }
+      },
+      "tags": [
+        "tesla",
+        "cybertruck",
+        "electric",
+        "vehicle",
+        "futuristic",
+        "hype",
+        "tech"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "mercedes_a45_amg",
+      "name": "Mercedes-Benz A45 AMG 2018",
+      "source": "sketchfab",
+      "sourceId": "9482f251f9c34a6e91d7777db5934cfc",
+      "sourceUrl": "https://sketchfab.com/3d-models/mercedes-benz-a45-amg-2018-9482f251f9c34a6e91d7777db5934cfc",
+      "author": "Lexyc16",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/mercedes_a45_amg.glb",
+          "size": "15MB"
+        },
+        "usdz": {
+          "file": "models/usdz/mercedes_a45_amg.usdz",
+          "size": "8.6MB"
+        }
+      },
+      "tags": [
+        "mercedes",
+        "amg",
+        "a45",
+        "car",
+        "vehicle",
+        "german",
+        "hype"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.0,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "nintendo_switch",
+      "name": "Nintendo Switch Diorama",
+      "source": "sketchfab",
+      "sourceId": "7bafb356e4f34695954da8fa6cd640b4",
+      "sourceUrl": "https://sketchfab.com/3d-models/nintendo-switch-diorama-7bafb356e4f34695954da8fa6cd640b4",
+      "author": "Mikkel Garde Blaase",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/nintendo_switch.glb",
+          "size": "0.7MB"
+        },
+        "usdz": {
+          "file": "models/usdz/nintendo_switch.usdz",
+          "size": "0.8MB"
+        }
+      },
+      "tags": [
+        "nintendo",
+        "switch",
+        "gaming",
+        "console",
+        "diorama",
+        "hype",
+        "tech"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "bmw_m3_e30",
+      "name": "BMW M3 Coupe (E30) 1986",
+      "source": "sketchfab",
+      "sourceId": "8fa21fe97a6042a2a09e0b09fd546b91",
+      "sourceUrl": "https://sketchfab.com/3d-models/bmw-m3-coupe-e30-1986-8fa21fe97a6042a2a09e0b09fd546b91",
+      "author": "Lexyc16",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/bmw_m3_e30.glb",
+          "size": "9.8MB"
+        },
+        "usdz": {
+          "file": "models/usdz/bmw_m3_e30.usdz",
+          "size": "9.2MB"
+        }
+      },
+      "tags": [
+        "bmw",
+        "m3",
+        "e30",
+        "classic",
+        "vehicle",
+        "german",
+        "motorsport",
+        "hype"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0,
+      "_comment": "Non-commercial licence: kept for attribution only, never shown on a demo, store or website surface."
+    },
+    {
+      "id": "khronos_damaged_helmet",
+      "name": "Damaged Helmet",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet",
+      "author": "theblueturtle_ (original, CC-BY-NC-4.0); ctxwing (rebuild, CC-BY-4.0)",
+      "license": "CC-BY-NC-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_damaged_helmet.glb",
+          "size": "3.6MB"
+        },
+        "usdz": {
+          "file": "models/usdz/khronos_damaged_helmet.usdz",
+          "size": "4.0MB"
+        }
+      },
+      "tags": [
+        "helmet",
+        "pbr",
+        "reference",
+        "khronos",
+        "battle-damaged"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_flight_helmet",
+      "name": "Flight Helmet",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet",
+      "author": "Gary Hsu (Microsoft)",
+      "license": "CC0-1.0",
+      "hdPack": "flight-helmet",
+      "_comment": "Not bundled: downloaded once from the hd-pack-v1 release (assets/hd-pack/*.json), content-addressed by sha256.",
+      "formats": {
+        "usdz": {
+          "file": "hd-pack/7ef14ea8764e6d7d3274e874b0dc8b51b5236ec1996c47bce1ff8aa3f4fb1cce.usdz",
+          "size": "51.7MB"
+        }
+      },
+      "tags": [
+        "helmet",
+        "pbr",
+        "reference",
+        "khronos",
+        "hd-pack"
+      ],
+      "usedIn": [
+        "ios-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_water_bottle",
+      "name": "Water Bottle",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/WaterBottle",
+      "author": "Microsoft",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "WaterBottle.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_water_bottle.glb",
+          "size": "8.6MB"
+        }
+      },
+      "tags": [
+        "bottle",
+        "water",
+        "pbr",
+        "reference",
+        "khronos",
+        "transmission"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "khronos_antique_camera",
+      "name": "Antique Camera",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AntiqueCamera",
+      "author": "UX3D (Maximillan Kamps)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "AntiqueCamera.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_antique_camera.glb",
+          "size": "17MB"
+        }
+      },
+      "tags": [
+        "camera",
+        "antique",
+        "pbr",
+        "reference",
+        "khronos",
+        "detailed"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_corset",
+      "name": "Corset",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Corset",
+      "author": "KhronosGroup (UX3D)",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_corset.glb",
+          "size": "13MB"
+        }
+      },
+      "tags": [
+        "corset",
+        "fashion",
+        "pbr",
+        "reference",
+        "khronos",
+        "detailed"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_dragon_attenuation",
+      "name": "Dragon (Attenuation)",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DragonAttenuation",
+      "author": "KhronosGroup",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_dragon_attenuation.glb",
+          "size": "6.1MB"
+        }
+      },
+      "tags": [
+        "dragon",
+        "crystal",
+        "transmission",
+        "attenuation",
+        "reference",
+        "khronos"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "shiba",
+      "name": "Shiba",
+      "source": "sketchfab",
+      "sourceId": "faef9fe5ace445e7b2989d1c1ece361c",
+      "sourceUrl": "https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c",
+      "author": "zixisun51",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/shiba.glb",
+          "size": "721KB"
+        },
+        "usdz": {
+          "file": "models/usdz/shiba.usdz",
+          "size": "376KB"
+        }
+      },
+      "tags": [
+        "shiba",
+        "dog",
+        "animal",
+        "cute",
+        "low-poly"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "animated_cat",
+      "name": "An Animated Cat",
+      "source": "sketchfab",
+      "sourceId": "aec25699660043a29595f9572149d1e8",
+      "sourceUrl": "https://sketchfab.com/3d-models/an-animated-cat-aec25699660043a29595f9572149d1e8",
+      "author": "Evil_Katz",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_cat.glb",
+          "size": "3.0MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_cat.usdz",
+          "size": "1.7MB"
+        }
+      },
+      "tags": [
+        "cat",
+        "animated",
+        "animal",
+        "cute",
+        "pet"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "animated_trex",
+      "name": "Animated T-Rex Dinosaur Biting Attack Loop",
+      "source": "sketchfab",
+      "sourceId": "5bbcadb7d9274843abb5ada35767dba1",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-t-rex-dinosaur-biting-attack-loop-5bbcadb7d9274843abb5ada35767dba1",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "AnimatedTrex.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_trex.glb",
+          "size": "6.3MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_trex.usdz",
+          "size": "5.8MB"
+        }
+      },
+      "tags": [
+        "trex",
+        "dinosaur",
+        "animated",
+        "attack",
+        "prehistoric",
+        "creature"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "animated_astronaut",
+      "name": "Animated Floating Astronaut in Space Suit Loop",
+      "source": "sketchfab",
+      "sourceId": "e2c4b146e58141e4b87917456a9970b1",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-floating-astronaut-in-space-suit-loop-e2c4b146e58141e4b87917456a9970b1",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "AnimatedAstronaut.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_astronaut.glb",
+          "size": "19MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_astronaut.usdz",
+          "size": "7.1MB"
+        }
+      },
+      "tags": [
+        "astronaut",
+        "space",
+        "animated",
+        "floating",
+        "sci-fi"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "monstera_plant",
+      "name": "Monstera Deliciosa Potted Mid-Century Plant",
+      "source": "sketchfab",
+      "sourceId": "1ab9bf841df04c07b1819be596327629",
+      "sourceUrl": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629",
+      "author": "ChubbyPanda",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/monstera_plant.glb",
+          "size": "7.8MB"
+        },
+        "usdz": {
+          "file": "models/usdz/monstera_plant.usdz",
+          "size": "3.5MB"
+        }
+      },
+      "tags": [
+        "monstera",
+        "plant",
+        "nature",
+        "indoor",
+        "tropical",
+        "decor"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "mushroom_potion",
+      "name": "Mushroom Potion",
+      "source": "sketchfab",
+      "sourceId": "731600a7ec984f06a7f8ea248850859a",
+      "sourceUrl": "https://sketchfab.com/3d-models/mushroom-potion-731600a7ec984f06a7f8ea248850859a",
+      "author": "Ergoni",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/mushroom_potion.glb",
+          "size": "3.5MB"
+        },
+        "usdz": {
+          "file": "models/usdz/mushroom_potion.usdz",
+          "size": "2.0MB"
+        }
+      },
+      "tags": [
+        "mushroom",
+        "potion",
+        "fantasy",
+        "cute",
+        "magic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.9,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "animated_pterodactyl",
+      "name": "Animated Flying Pterodactyl Dinosaur Loop",
+      "source": "sketchfab",
+      "sourceId": "09f6b1ff7bfd4a2d8d9c0b9827f2a708",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-flying-pteradactal-dinosaur-loop-09f6b1ff7bfd4a2d8d9c0b9827f2a708",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_pterodactyl.glb",
+          "size": "5.4MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_pterodactyl.usdz",
+          "size": "5.6MB"
+        }
+      },
+      "tags": [
+        "pterodactyl",
+        "dinosaur",
+        "animated",
+        "flying",
+        "prehistoric"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "animated_bee",
+      "name": "Animated Bee Flying Landing Loop",
+      "source": "sketchfab",
+      "sourceId": "a39c45911dab421da0de51672c7a8f62",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-bee-flying-landing-loop-a39c45911dab421da0de51672c7a8f62",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_bee.glb",
+          "size": "7.3MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_bee.usdz",
+          "size": "8.1MB"
+        }
+      },
+      "tags": [
+        "bee",
+        "insect",
+        "animated",
+        "nature",
+        "flying"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "animated_hummingbird",
+      "name": "Animated Hovering Flying Hummingbird Loop",
+      "source": "sketchfab",
+      "sourceId": "102884713a2742ce829e368d2a790c45",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-hovering-flying-hummingbird-loop-102884713a2742ce829e368d2a790c45",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_hummingbird.glb",
+          "size": "5.8MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_hummingbird.usdz",
+          "size": "7.6MB"
+        }
+      },
+      "tags": [
+        "hummingbird",
+        "bird",
+        "animated",
+        "nature",
+        "flying"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "animated_shark",
+      "name": "Animated Swimming Great White Shark Loop",
+      "source": "sketchfab",
+      "sourceId": "297ed35c6a5f43749b0ae189d991a3f1",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-swimming-great-white-shark-loop-297ed35c6a5f43749b0ae189d991a3f1",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_shark.glb",
+          "size": "7.3MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_shark.usdz",
+          "size": "4.8MB"
+        }
+      },
+      "tags": [
+        "shark",
+        "ocean",
+        "animated",
+        "swimming",
+        "predator"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "animated_dog",
+      "name": "Animated Dog Sits Rolls Over Shake Paw",
+      "source": "sketchfab",
+      "sourceId": "d9020159339145e6b9ecd5f3d830830f",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-dog-sits-rolls-over-shake-paw-d9020159339145e6b9ecd5f3d830830f",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_dog.glb",
+          "size": "7.0MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_dog.usdz",
+          "size": "12.7MB"
+        }
+      },
+      "tags": [
+        "dog",
+        "animal",
+        "animated",
+        "cute",
+        "pet",
+        "tricks"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "animated_tropical_fish",
+      "name": "Animated Swimming Tropical Fish School Loop",
+      "source": "sketchfab",
+      "sourceId": "62ccf83b35c744d7b5ffb7be80d4ea99",
+      "sourceUrl": "https://sketchfab.com/3d-models/animated-swimming-tropical-fish-school-loop-62ccf83b35c744d7b5ffb7be80d4ea99",
+      "author": "LasquetiSpice",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_tropical_fish.glb",
+          "size": "18MB"
+        },
+        "usdz": {
+          "file": "models/usdz/animated_tropical_fish.usdz",
+          "size": "10MB"
+        }
+      },
+      "tags": [
+        "fish",
+        "ocean",
+        "animated",
+        "tropical",
+        "school",
+        "underwater"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "choco_bunny",
+      "name": "Choco Bunny",
+      "source": "sketchfab",
+      "sourceId": "583deedf74ab4df4a3f102b123d3382e",
+      "sourceUrl": "https://sketchfab.com/3d-models/choco-bunny-583deedf74ab4df4a3f102b123d3382e",
+      "author": "Ergoni",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/choco_bunny.glb",
+          "size": "2.1MB"
+        },
+        "usdz": {
+          "file": "models/usdz/choco_bunny.usdz",
+          "size": "1.4MB"
+        }
+      },
+      "tags": [
+        "bunny",
+        "chocolate",
+        "cute",
+        "holiday",
+        "easter",
+        "food"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "website",
+        "flutter",
+        "react-native"
+      ],
+      "defaultScale": 0.9,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "lowpoly_fruits",
+      "name": "Lowpoly Fruits & Vegetables",
+      "source": "sketchfab",
+      "sourceId": "d3be8fed96eb48be88b47bbe8d2951e1",
+      "sourceUrl": "https://sketchfab.com/3d-models/lowpoly-fruits-vegetables-d3be8fed96eb48be88b47bbe8d2951e1",
+      "author": "norgeotloic",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": null,
+          "size": "145MB",
+          "note": "Too large for repo (>50MB) \u2014 download on demand"
+        },
+        "usdz": {
+          "file": "models/usdz/lowpoly_fruits.usdz",
+          "size": "9.7MB"
+        }
+      },
+      "tags": [
+        "fruits",
+        "vegetables",
+        "food",
+        "low-poly",
+        "colorful"
+      ],
+      "usedIn": [
+        "ios-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "khronos_fox",
+      "name": "Fox",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "author": "PixelMannen (model), tomkranis (rigging & animation), @AsoboStudio and @scurest (glTF conversion)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "Fox.glb",
+        "khronos_fox_clips.usdz"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_fox.glb",
+          "size": "159KB"
+        },
+        "usdz": {
+          "file": "models/usdz/khronos_fox.usdz",
+          "size": "140KB"
+        }
+      },
+      "tags": [
+        "fox",
+        "animal",
+        "animated",
+        "reference",
+        "khronos"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo",
+        "flutter-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_avocado",
+      "name": "Avocado",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Avocado",
+      "author": "KhronosGroup",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_avocado.glb",
+          "size": "7.6MB"
+        }
+      },
+      "tags": [
+        "avocado",
+        "food",
+        "pbr",
+        "reference",
+        "khronos"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 1.5
+    },
+    {
+      "id": "khronos_boombox",
+      "name": "BoomBox",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BoomBox",
+      "author": "KhronosGroup",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_boombox.glb",
+          "size": "10MB"
+        }
+      },
+      "tags": [
+        "boombox",
+        "electronics",
+        "music",
+        "pbr",
+        "reference",
+        "khronos"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "khronos_chronograph_watch",
+      "name": "Chronograph Watch",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ChronographWatch.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_chronograph_watch.glb",
+          "size": "7.1MB"
+        }
+      },
+      "tags": [
+        "watch",
+        "luxury",
+        "detailed",
+        "pbr",
+        "reference",
+        "khronos",
+        "accessories"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 1.5
+    },
+    {
+      "id": "khronos_chess_set",
+      "name": "A Beautiful Game (Chess Set)",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame",
+      "author": "Chris Kuhn",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_chess_set.glb",
+          "size": "41.0MB"
+        }
+      },
+      "tags": [
+        "chess",
+        "game",
+        "pbr",
+        "photorealistic",
+        "interior",
+        "showcase"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "khronos_barramundi_fish",
+      "name": "Barramundi Fish",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish",
+      "author": "Sketchfab",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_barramundi_fish.glb",
+          "size": "11.9MB"
+        }
+      },
+      "tags": [
+        "fish",
+        "aquatic",
+        "pbr",
+        "animal",
+        "showcase"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_cesium_milk_truck",
+      "name": "Cesium Milk Truck",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck",
+      "author": "Cesium",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_cesium_milk_truck.glb",
+          "size": "361KB"
+        }
+      },
+      "tags": [
+        "truck",
+        "vehicle",
+        "animated",
+        "classic",
+        "low-poly"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "khronos_duck",
+      "name": "Duck",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Duck",
+      "author": "Sony Computer Entertainment",
+      "license": "SCEA Shared Source License",
+      "shippedAs": [
+        "Duck.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_duck.glb",
+          "size": "118KB"
+        }
+      },
+      "tags": [
+        "duck",
+        "rubber-duck",
+        "toy",
+        "classic",
+        "pbr"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_glam_velvet_sofa",
+      "name": "Glam Velvet Sofa",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
+      "author": "Wayfair, LLC (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "VelvetSofa.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_glam_velvet_sofa.glb",
+          "size": "3.0MB"
+        }
+      },
+      "tags": [
+        "sofa",
+        "furniture",
+        "interior",
+        "velvet",
+        "luxury",
+        "sheen"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "khronos_lantern",
+      "name": "Lantern",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern",
+      "author": "Microsoft",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "Lantern.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_lantern.glb",
+          "size": "9.1MB"
+        },
+        "usdz": {
+          "file": "models/usdz/khronos_lantern.usdz",
+          "size": "8.9MB"
+        }
+      },
+      "tags": [
+        "lantern",
+        "lighting",
+        "pbr",
+        "metal",
+        "emissive",
+        "showcase"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_materials_variants_shoe",
+      "name": "Materials Variants Shoe",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
+      "author": "Shopify",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "MaterialsVariantsShoe.glb",
+        "Sneaker.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_materials_variants_shoe.glb",
+          "size": "7.5MB"
+        }
+      },
+      "tags": [
+        "shoe",
+        "sneaker",
+        "fashion",
+        "material-variants",
+        "ecommerce",
+        "showcase"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.2,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_sunglasses",
+      "name": "Sunglasses",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "SunglassesKhronos.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_sunglasses.glb",
+          "size": "362KB"
+        }
+      },
+      "tags": [
+        "sunglasses",
+        "accessories",
+        "fashion",
+        "iridescence",
+        "glass"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "khronos_teacup",
+      "name": "Diffuse Transmission Teacup",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionTeacup",
+      "author": "Wayfair",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_teacup.glb",
+          "size": "4.6MB"
+        }
+      },
+      "tags": [
+        "teacup",
+        "tea",
+        "porcelain",
+        "transmission",
+        "translucent",
+        "showcase"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "harbinger_battlecruiser",
+      "name": "D.S.S. Harbinger Battle Cruiser",
+      "source": "sketchfab",
+      "sourceId": "474f62d00ed54212b37f93ce91569c53",
+      "sourceUrl": "https://sketchfab.com/3d-models/dss-harbinger-battle-cruiser-474f62d00ed54212b37f93ce91569c53",
+      "author": "Mike Pan",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/harbinger_battlecruiser.glb",
+          "size": "19.0MB"
+        }
+      },
+      "tags": [
+        "spaceship",
+        "sci-fi",
+        "battlecruiser",
+        "vehicle",
+        "space"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.3,
+      "cameraDistance": 5.0
+    },
+    {
+      "id": "robo_bun",
+      "name": "Robo Bun",
+      "source": "sketchfab",
+      "sourceId": "88b7c991fb1f40fd87af4141c923fecb",
+      "sourceUrl": "https://sketchfab.com/3d-models/robo-bun-88b7c991fb1f40fd87af4141c923fecb",
+      "author": "L.Carreon",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/robo_bun.glb",
+          "size": "24.3MB"
+        },
+        "usdz": {
+          "file": "models/usdz/robo_bun.usdz",
+          "size": "8.9MB"
+        }
+      },
+      "tags": [
+        "robot",
+        "bunny",
+        "cute",
+        "animated",
+        "character",
+        "sci-fi"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "realistic_wolf",
+      "name": "Realistic Wolf 3D Model",
+      "source": "sketchfab",
+      "sourceId": "3a969e2c3bf544d48345685b0c1f59e2",
+      "sourceUrl": "https://sketchfab.com/3d-models/realistic-wolf-3d-model-20-demo-free-download-3a969e2c3bf544d48345685b0c1f59e2",
+      "author": "cgmix",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/realistic_wolf.glb",
+          "size": "2.9MB"
+        },
+        "usdz": {
+          "file": "models/usdz/realistic_wolf.usdz",
+          "size": "1.9MB"
+        }
+      },
+      "tags": [
+        "wolf",
+        "animal",
+        "realistic",
+        "creature",
+        "nature"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "rustic_fireplace",
+      "name": "Rustic Fireplace",
+      "source": "sketchfab",
+      "sourceId": "555ad0c9171e4e4191ad7aea96ab44dd",
+      "sourceUrl": "https://sketchfab.com/3d-models/rustic-fireplace-555ad0c9171e4e4191ad7aea96ab44dd",
+      "author": "Thomas Thawer",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/rustic_fireplace.glb",
+          "size": "6.1MB"
+        },
+        "usdz": {
+          "file": "models/usdz/rustic_fireplace.usdz",
+          "size": "4.9MB"
+        }
+      },
+      "tags": [
+        "fireplace",
+        "interior",
+        "fire",
+        "cozy",
+        "architecture"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "baked_goods",
+      "name": "Baked Goods",
+      "source": "sketchfab",
+      "sourceId": "d1ae09e3cb8343bc8790b15928452906",
+      "sourceUrl": "https://sketchfab.com/3d-models/baked-goods-d1ae09e3cb8343bc8790b15928452906",
+      "author": "Aullwen",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/baked_goods.glb",
+          "size": "46.9MB"
+        },
+        "usdz": {
+          "file": "models/usdz/baked_goods.usdz",
+          "size": "5.8MB"
+        }
+      },
+      "tags": [
+        "food",
+        "bread",
+        "photogrammetry",
+        "bakery",
+        "scan",
+        "realistic"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "ios-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "koi_fish",
+      "name": "Koi Fish",
+      "source": "sketchfab",
+      "sourceId": "236859b809984f52b70c94fd040b9c59",
+      "sourceUrl": "https://sketchfab.com/3d-models/koi-fish-236859b809984f52b70c94fd040b9c59",
+      "author": "7PLUS",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "KoiFish.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/koi_fish.glb",
+          "size": "4.8MB"
+        }
+      },
+      "tags": [
+        "animal",
+        "fish",
+        "nature",
+        "water",
+        "animated"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "toon_cat",
+      "name": "Toon Cat",
+      "source": "sketchfab",
+      "sourceId": "b2bd1ee7858444bda366110a2d960386",
+      "sourceUrl": "https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386",
+      "author": "Omabuarts Studio",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ToonCat.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/toon_cat.glb",
+          "size": "200KB"
+        }
+      },
+      "tags": [
+        "animal",
+        "cat",
+        "toon",
+        "cartoon",
+        "cute"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "animated_elephant",
+      "name": "Elephant Animation Idle",
+      "source": "sketchfab",
+      "sourceId": "a8e7e10f005f4baab0a2f5079d759fcd",
+      "sourceUrl": "https://sketchfab.com/3d-models/elephant-animation-idle-a8e7e10f005f4baab0a2f5079d759fcd",
+      "author": "GremorySaiyan",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "AnimatedElephant.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/animated_elephant.glb",
+          "size": "3.8MB"
+        }
+      },
+      "tags": [
+        "animal",
+        "elephant",
+        "animated",
+        "wildlife",
+        "nature"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.4,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "casio_keyboard",
+      "name": "Casio VL-Tone Keyboard",
+      "source": "sketchfab",
+      "sourceId": "be22fbe1ef0044f3bedc6e3edf459593",
+      "sourceUrl": "https://sketchfab.com/3d-models/keyboard-casio-vl-tone-be22fbe1ef0044f3bedc6e3edf459593",
+      "author": "AleixoAlonso",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "CasioKeyboard.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/casio_keyboard.glb",
+          "size": "2.2MB"
+        }
+      },
+      "tags": [
+        "instrument",
+        "music",
+        "keyboard",
+        "retro",
+        "electronics"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "trumpet",
+      "name": "Trumpet",
+      "source": "sketchfab",
+      "sourceId": "3f2d4f5b962340b2933012e1bc634d88",
+      "sourceUrl": "https://sketchfab.com/3d-models/trumpet-3f2d4f5b962340b2933012e1bc634d88",
+      "author": "Charlie Tinley",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "Trumpet.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/trumpet.glb",
+          "size": "2.6MB"
+        }
+      },
+      "tags": [
+        "instrument",
+        "music",
+        "brass",
+        "trumpet"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "coffee_cart",
+      "name": "Coffee Cart",
+      "source": "sketchfab",
+      "sourceId": "1a97f872c1ac4a83a0132cd749d0b2a8",
+      "sourceUrl": "https://sketchfab.com/3d-models/coffee-cart-1a97f872c1ac4a83a0132cd749d0b2a8",
+      "author": "Outlier Spa",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "CoffeeCart.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/coffee_cart.glb",
+          "size": "15MB"
+        }
+      },
+      "tags": [
+        "food",
+        "coffee",
+        "cart",
+        "street-food",
+        "urban"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "night_city",
+      "name": "Low Poly Night City Building Skyline",
+      "source": "sketchfab",
+      "sourceId": "b0035b8713b048bb8ddf311ee67c28c8",
+      "sourceUrl": "https://sketchfab.com/3d-models/low-poly-night-city-building-skyline-b0035b8713b048bb8ddf311ee67c28c8",
+      "author": "99.Miles",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "NightCity.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/night_city.glb",
+          "size": "4.0MB"
+        }
+      },
+      "tags": [
+        "architecture",
+        "city",
+        "low-poly",
+        "skyline",
+        "urban",
+        "night"
+      ],
+      "usedIn": [
+        "android-demo",
+        "web-demo",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.3,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "cozy_living_room",
+      "name": "Cozy Living Room (Baked)",
+      "source": "sketchfab",
+      "sourceId": "581238dc5fda4dc990571cdc02827783",
+      "sourceUrl": "https://sketchfab.com/3d-models/cozy-living-room-baked-581238dc5fda4dc990571cdc02827783",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/cozy_living_room.glb",
+          "size": "96MB",
+          "note": "Large file \u2014 not synced to all platforms"
+        }
+      },
+      "tags": [
+        "interior",
+        "furniture",
+        "living-room",
+        "cozy",
+        "baked-lighting"
+      ],
+      "usedIn": [],
+      "defaultScale": 0.3,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "moto_helmet",
+      "name": "Motorcycle Helmet",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website and web-demo copies are the original file.",
+      "source": "sketchfab",
+      "sourceId": "6c75ac1b13a047bd86742f37ce25adac",
+      "sourceUrl": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+      "author": "sayedgamal655",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "moto_helmet_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/moto_helmet.glb",
+          "size": "3.4MB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "sport",
+        "protection",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "dji_mavic_3",
+      "name": "DJI Mavic 3 Cine",
+      "source": "sketchfab",
+      "sourceId": "60d4a042a6eb4a1e944b1af2d4e9368b",
+      "sourceUrl": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "author": "aurumjuda747",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "dji_mavic_3_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/dji_mavic_3.glb",
+          "size": "9.4MB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "tech",
+        "drone",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.7,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "jbl_tour_one_m3",
+      "name": "JBL Tour One M3 Headphones",
+      "source": "sketchfab",
+      "sourceId": "45f0b3ccbee84492a05998d5daecff16",
+      "sourceUrl": "https://sketchfab.com/3d-models/jbl-tour-one-m3-black-45f0b3ccbee84492a05998d5daecff16",
+      "author": "cubemodelex",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "jbl_tour_one_m3_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/jbl_tour_one_m3.glb",
+          "size": "5.3MB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "audio",
+        "electronics",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "canon_eos_rp",
+      "name": "Canon EOS RP Mirrorless Camera",
+      "source": "sketchfab",
+      "sourceId": "cd470005397c48ec8b68bb8a4609ecd1",
+      "sourceUrl": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
+      "author": "fahadratul",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "canon_eos_rp_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/canon_eos_rp.glb",
+          "size": "11.3MB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "photography",
+        "electronics",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 2.5,
+      "_comment": "Obtained under CC-BY 4.0, which is irrevocable; the Sketchfab page now shows no licence and no download (checked 2026-11-04)."
+    },
+    {
+      "id": "rolex_watch",
+      "name": "Rolex Luxury Watch",
+      "source": "sketchfab",
+      "sourceId": "0fde5c5f56d841cda53ae4a01f66dfaf",
+      "sourceUrl": "https://sketchfab.com/3d-models/rolex-watch-0fde5c5f56d841cda53ae4a01f66dfaf",
+      "author": "sudo-self",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rolex_watch_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/rolex_watch.glb",
+          "size": "2.5MB",
+          "note": "Optimized with meshopt compression (KHR_mesh_quantization + EXT_meshopt_compression)"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "luxury",
+        "accessory",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 1.5,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "sneaker_vibe",
+      "name": "Sneaker Vibe",
+      "source": "sketchfab",
+      "sourceId": "1e52862eb2634fa3b5c13bf9e261945b",
+      "sourceUrl": "https://sketchfab.com/3d-models/sneaker-vibe-1e52862eb2634fa3b5c13bf9e261945b",
+      "author": "vmmaniac",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/sneaker_vibe.glb",
+          "size": "5.1MB",
+          "note": "Optimized with meshopt compression"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "fashion",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "photorealistic_guitar",
+      "name": "Photorealistic Western Guitar",
+      "source": "sketchfab",
+      "sourceId": "f8d68a2c328345418db71b36f44168b9",
+      "sourceUrl": "https://sketchfab.com/3d-models/photorealistic-western-guitar-f8d68a2c328345418db71b36f44168b9",
+      "author": "Keandir",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "photorealistic_guitar_v2.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/photorealistic_guitar.glb",
+          "size": "807KB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "music",
+        "instrument",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.5,
+      "cameraDistance": 3.5
+    },
+    {
+      "id": "school_backpack",
+      "name": "School Backpack",
+      "source": "sketchfab",
+      "sourceId": "524d7fc724094ead9f203ed06bae76e1",
+      "sourceUrl": "https://sketchfab.com/3d-models/school-backpack-524d7fc724094ead9f203ed06bae76e1",
+      "author": "MadeByYeshe",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/school_backpack.glb",
+          "size": "3.3MB"
+        }
+      },
+      "tags": [
+        "realistic",
+        "hero",
+        "fashion",
+        "outdoor",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo",
+        "web-demo",
+        "website",
+        "flutter-demo",
+        "react-native-demo"
+      ],
+      "defaultScale": 0.6,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "khronos_sheen_chair",
+      "name": "Sheen Chair",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
+      "author": "Wayfair, LLC (Eric Chadwick)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "SheenChair.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_sheen_chair.glb",
+          "size": "3.9MB"
+        }
+      },
+      "tags": [
+        "chair",
+        "furniture",
+        "sheen",
+        "fabric",
+        "khronos",
+        "reference"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "khronos_iridescent_dish",
+      "name": "Iridescent Dish with Olives",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescentDishWithOlives",
+      "author": "Wayfair, LLC (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/khronos_iridescent_dish.glb",
+          "size": "5.5MB"
+        }
+      },
+      "tags": [
+        "dish",
+        "iridescence",
+        "pbr",
+        "khronos",
+        "reference"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "sheen_chair",
+      "name": "Sheen Chair (web demo)",
+      "_comment": "Sheen Chair bundled under a short filename by the web demo's curated catalog.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
+      "author": "Wayfair, LLC (Eric Chadwick)",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/sheen_chair.glb",
+          "size": "3.9MB"
+        }
+      },
+      "tags": [
+        "chair",
+        "furniture",
+        "sheen",
+        "fabric",
+        "khronos",
+        "reference"
+      ],
+      "usedIn": [
+        "web-demo"
+      ],
+      "defaultScale": 0.8,
+      "cameraDistance": 3.0
+    },
+    {
+      "id": "chronograph_watch",
+      "name": "Chronograph Watch (web demo)",
+      "_comment": "Chronograph Watch bundled under a short filename by the web demo's curated catalog.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/chronograph_watch.glb",
+          "size": "7.1MB"
+        }
+      },
+      "tags": [
+        "watch",
+        "luxury",
+        "detailed",
+        "pbr",
+        "khronos",
+        "reference"
+      ],
+      "usedIn": [
+        "web-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 1.5
+    },
+    {
+      "id": "quaternius_ranger",
+      "name": "Ranger",
+      "_comment": "Built for the demos from three free Standard packs by Quaternius, all CC0: the Male_Ranger outfit of 'Modular Character Outfits - Fantasy' (https://quaternius.com/packs/modularcharacteroutfitsfantasy.html) the head, eyes and eyebrows of Superhero_Male from 'Universal Base Characters' (https://quaternius.com/packs/universalbasecharacters.html), since the outfit ships without a head, and five clips of the 'Universal Animation Library' (https://quaternius.com/packs/universalanimationlibrary.html); all three packs share one skeleton. Clips renamed Idle, Walk, Run (Jog_Fwd_Loop), Sprint, Dance. Replaces threejs_soldier, a Mixamo character that was credited CC0 by mistake (#4586).",
+      "source": "quaternius",
+      "sourceUrl": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "models/glb/quaternius_ranger.glb",
+          "size": "5.7MB"
+        }
+      },
+      "tags": [
+        "character",
+        "animated",
+        "humanoid",
+        "reference"
+      ],
+      "usedIn": [
+        "android-demo",
+        "android-tv-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "threejs_robot_expressive",
+      "name": "Expressive Robot",
+      "_comment": "Website-only: served from website-static/models/platforms, no demo bundles it. Licence stated in the folder's README.md.",
+      "source": "threejs",
+      "sourceUrl": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive",
+      "author": "Tomás Laulhé (Quaternius), modified by Don McCurdy",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "threejs_robot_expressive.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "character",
+        "animated",
+        "robot",
+        "reference"
+      ],
+      "usedIn": [
+        "website"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "khronos_car_concept",
+      "name": "Car Concept",
+      "_comment": "Website-only: served from website-static/models/platforms, no demo bundles it.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "CarConcept.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "clearcoat",
+        "pbr"
+      ],
+      "usedIn": [
+        "website"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 4.0
+    },
+    {
+      "id": "sceneview_night_circuit",
+      "name": "Night Circuit (Car Concept on a start grid)",
+      "_comment": "Website-only: the home hero scene. The car is the Khronos Car Concept (logos replaced, textures resized); the set, lights, rain and environment map are generated by tools/scenes/circuit/.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "NightCircuit.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "scene",
+        "night",
+        "rain"
+      ],
+      "usedIn": [
+        "website"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 6.5
+    },
+    {
+      "id": "khronos_iridescence_lamp",
+      "name": "Iridescence Lamp",
+      "_comment": "Website-only: served from website-static/models/platforms, no demo bundles it.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescenceLamp",
+      "author": "Wayfair, LLC (Eric Chadwick)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "IridescenceLamp.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "lamp",
+        "furniture",
+        "iridescence",
+        "pbr"
+      ],
+      "usedIn": [
+        "website"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.5
+    },
+    {
+      "id": "ikea_nockeby_sofa",
+      "name": "IKEA NOCKEBY sofa",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "db5d6bbf7f34482ca1be89456fcc4070",
+      "sourceUrl": "https://sketchfab.com/3d-models/sofa-ikea-nockeby-db5d6bbf7f34482ca1be89456fcc4070",
+      "author": "Filipe.Soares",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ikea_nockeby_sofa.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ikea_kallax_shelf",
+      "name": "IKEA KALLAX shelf",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "e2d30124563947608a500df26f77b659",
+      "sourceUrl": "https://sketchfab.com/3d-models/kallax-shelf-e2d30124563947608a500df26f77b659",
+      "author": "CN Entertainment",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ikea_kallax_shelf.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ikea_linnmon_alex_desk",
+      "name": "IKEA LINNMON / ALEX desk",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "902aa1b8083741bdbc2b09e092c2b39a",
+      "sourceUrl": "https://sketchfab.com/3d-models/ikea-linnmonalex-desk-902aa1b8083741bdbc2b09e092c2b39a",
+      "author": "janicezhao",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ikea_linnmon_alex_desk.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ikea_trensum_mirror",
+      "name": "IKEA TRENSUM mirror",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "258799ba04874be4a972b13eaf180fa0",
+      "sourceUrl": "https://sketchfab.com/3d-models/mirror-ikea-trensum-258799ba04874be4a972b13eaf180fa0",
+      "author": "YouniqueĪdeaStudio",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ikea_trensum_mirror.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "rivet_sloane_sofa",
+      "name": "Rivet Sloane sofa",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/S/B072PZC1KS.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rivet_sloane_sofa.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "stone_beam_dalton_sofa",
+      "name": "Stone & Beam Dalton sofa",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B07HZ6HH61.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "stone_beam_dalton_sofa.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "rivet_aiden_armchair",
+      "name": "Rivet Aiden armchair",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rivet_aiden_armchair.glb",
+        "rivet_aiden_armchair_homepage_meshopt.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "wishbone_chair",
+      "name": "Wishbone dining chair",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "wishbone_chair.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "rivet_arc_floor_lamp",
+      "name": "Rivet arc floor lamp",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rivet_arc_floor_lamp.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "rivet_anne_desk",
+      "name": "Rivet Anne desk",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/P/B07B7DL32P.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rivet_anne_desk.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "rivet_media_console",
+      "name": "Rivet media console",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/R/B084QWW4LR.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "rivet_media_console.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "furniture",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "tesla_model_3",
+      "name": "Tesla Model 3",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "123c10f376ec4f18b93c73afc382808b",
+      "sourceUrl": "https://sketchfab.com/3d-models/tesla-model-3-123c10f376ec4f18b93c73afc382808b",
+      "author": "David_Holiday",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "tesla_model_3.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "peugeot_2008",
+      "name": "Peugeot 2008",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "93efd164d3374295a8ac04c36e329429",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched. The homepage copy (peugeot_2008_homepage_meshopt.glb) also replaces the licence-plate image (a slogan plate carrying a watermark) with a blank plate, simplifies the interior and underbody meshes (268 k to 135 k triangles; body, glass, chrome and trim untouched, original normals kept) and is meshopt-compressed.",
+      "sourceUrl": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "author": "David_Holiday",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "peugeot_2008.glb",
+        "peugeot_2008_homepage_meshopt.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "mini_cooper_s",
+      "name": "MINI Cooper S",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "b262744901a04cda823f17289d1a4847",
+      "sourceUrl": "https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847",
+      "author": "cenobyte",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "mini_cooper_s.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "fiat_500_classic",
+      "name": "Fiat 500 (classic)",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "4606659ff31142e3b8080f995514452f",
+      "sourceUrl": "https://sketchfab.com/3d-models/fiat-500-4606659ff31142e3b8080f995514452f",
+      "author": "Francesco Coldesina",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "fiat_500_classic.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "car",
+        "vehicle",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "mongoose_tyax_mtb",
+      "name": "Mongoose Tyax mountain bike",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "d5c7ab157aa84eb08e2deaee6165e764",
+      "sourceUrl": "https://sketchfab.com/3d-models/mtb-mongoose-tyax-d5c7ab157aa84eb08e2deaee6165e764",
+      "author": "Saushkin",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "mongoose_tyax_mtb.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "bike",
+        "scooter",
+        "mobility",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "tier_escooter",
+      "name": "TIER e-scooter",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "9479a6d3f1474971afde26b33fe96c55",
+      "sourceUrl": "https://sketchfab.com/3d-models/tier-scooter-9479a6d3f1474971afde26b33fe96c55",
+      "author": "Niilo Poutanen",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "tier_escooter.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "bike",
+        "scooter",
+        "mobility",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "vespa_et3",
+      "name": "Vespa Primavera ET3",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "5e9b5072b2224ba982366490ad5f31d9",
+      "sourceUrl": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
+      "author": "Nadia Ribitis",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "vespa_et3.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "bike",
+        "scooter",
+        "mobility",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "city_bike",
+      "name": "City bike",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "197dd882a69846e0825e80566996cbba",
+      "sourceUrl": "https://sketchfab.com/3d-models/bicycle-197dd882a69846e0825e80566996cbba",
+      "author": "TheDrone",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "city_bike.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "bike",
+        "scooter",
+        "mobility",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "kitchenaid_stand_mixer",
+      "name": "KitchenAid stand mixer",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the hosted copy removes the power cord trailing on the counter, its plug and the strain relief hanging on it (#4614), so the bounds are the mixer's own (23 x 36 x 39 cm instead of 32 x 36 x 53 cm), and re-centres the footprint on the origin. The cord's entry on the motor head, every other mesh and every material are untouched.",
+      "source": "sketchfab",
+      "sourceId": "716dfa11eb8f4020833584a3c3d09d5d",
+      "sourceUrl": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
+      "author": "MelissaVerdonck",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "kitchenaid_stand_mixer.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "smeg_toaster",
+      "name": "SMEG toaster",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "646838d76f204c83ae952e049f2948b1",
+      "sourceUrl": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+      "author": "The Fresh Lab",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "smeg_toaster.glb",
+        "smeg_toaster_homepage_meshopt.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "dyson_hot_cool_fan",
+      "name": "Dyson Hot+Cool fan",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "f31f9a62d4f64d2293d3e3969a30737e",
+      "sourceUrl": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "author": "Mr. Max",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "dyson_hot_cool_fan.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "amazonbasics_portable_ac",
+      "name": "AmazonBasics portable AC",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "abo",
+      "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B07N6RTLP7.glb",
+      "author": "Amazon.com",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "amazonbasics_portable_ac.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "glass_kettle",
+      "name": "Glass kettle",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "3f646a36c0a142cfa451af70357f4235",
+      "sourceUrl": "https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235",
+      "author": "Halil Kantarci",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "glass_kettle.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "glass_door_fridge",
+      "name": "Glass-door fridge",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CommercialRefrigerator",
+      "author": "Darmstadt Graphics Group GmbH; based on \"Commercial Fridge\" by Sean Thomas",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "glass_door_fridge.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "appliance",
+        "kitchen",
+        "home",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "iphone_13_pro_max",
+      "name": "iPhone 13 Pro Max",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "4328dea00e47497dbeac73c556121bc9",
+      "sourceUrl": "https://sketchfab.com/3d-models/apple-iphone-13-pro-max-4328dea00e47497dbeac73c556121bc9",
+      "author": "DatSketch",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "iphone_13_pro_max.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "galaxy_s21_ultra",
+      "name": "Samsung Galaxy S21 Ultra",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "cd962832be7744efb6b37fe0ee2027e7",
+      "sourceUrl": "https://sketchfab.com/3d-models/samsung-galaxy-s21-ultra-cd962832be7744efb6b37fe0ee2027e7",
+      "author": "DatSketch",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "galaxy_s21_ultra.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "macbook_pro_13",
+      "name": "MacBook Pro 13\"",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "efab224280fd4c3993c808107f7c0b38",
+      "sourceUrl": "https://sketchfab.com/3d-models/macbook-pro-13-inch-2020-efab224280fd4c3993c808107f7c0b38",
+      "author": "timblewee",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "macbook_pro_13.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ipad_mini_6",
+      "name": "iPad mini 6",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "f363c2b1c74a462588db184bd4fb024e",
+      "sourceUrl": "https://sketchfab.com/3d-models/ipad-mini-6-2021-f363c2b1c74a462588db184bd4fb024e",
+      "author": "DatSketch",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ipad_mini_6.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "apple_watch_series_7",
+      "name": "Apple Watch Series 7",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "cf15ecbf159f42a28df5e56bdfa666bb",
+      "sourceUrl": "https://sketchfab.com/3d-models/apple-watch-series-7-free-watch-face-sdctm-cf15ecbf159f42a28df5e56bdfa666bb",
+      "author": "SDC PERFORMANCE™️",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "apple_watch_series_7.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "airpods_pro",
+      "name": "AirPods Pro",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "4478dddbfa244f6f9b93eebbd027a73b",
+      "sourceUrl": "https://sketchfab.com/3d-models/airpods-pro-4478dddbfa244f6f9b93eebbd027a73b",
+      "author": "JY_JY_",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "airpods_pro.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nintendo_switch_oled",
+      "name": "Nintendo Switch OLED",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "9b8721e10a4f4a689fc4f72cdcee4b01",
+      "sourceUrl": "https://sketchfab.com/3d-models/nintendo-switch-oled-model-9b8721e10a4f4a689fc4f72cdcee4b01",
+      "author": "rtql8d",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "nintendo_switch_oled.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/nintendo_switch_oled.glb",
+          "size": "2.5MB"
+        }
+      },
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "xbox_wireless_controller",
+      "name": "Xbox Wireless Controller",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "29cc9624894a4f2cae7d2a675044db45",
+      "sourceUrl": "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45",
+      "author": "Chistodrako._.",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "xbox_wireless_controller.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "sony_mdr_7506",
+      "name": "Sony MDR-7506 headphones",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "05735b74d3524f00b648231138122a28",
+      "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
+      "author": "AndreiVNK",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "sony_mdr_7506.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "skullcandy_crusher",
+      "name": "Skullcandy Crusher headphones",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "4e902017e4624547b440da0a6658a689",
+      "sourceUrl": "https://sketchfab.com/3d-models/headphones-skullcandy-crusher-wireless-4e902017e4624547b440da0a6658a689",
+      "author": "Ankledot",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "skullcandy_crusher.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "jbl_charge_speaker",
+      "name": "JBL Charge speaker",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "google-scanned-objects",
+      "sourceUrl": "https://app.gazebosim.org/GoogleResearch/fuel/models/JBL_Charge_Speaker_portable_wireless_wired_Green",
+      "author": "Google LLC",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "jbl_charge_speaker.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ue_boom_speaker",
+      "name": "Ultimate Ears BOOM speaker",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "google-scanned-objects",
+      "sourceUrl": "https://app.gazebosim.org/GoogleResearch/fuel/models/Logitech_Ultimate_Ears_Boom_Wireless_Speaker_Night_Black",
+      "author": "Google LLC",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ue_boom_speaker.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "gopro_hero_8",
+      "name": "GoPro HERO8",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "3b38ac33b19d49d4b23b8125c6e1912b",
+      "sourceUrl": "https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b",
+      "author": "Umezawa",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "gopro_hero_8.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "instax_mini_8",
+      "name": "Instax Mini 8 camera",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "606912cf09074dcbb35f6c4a3842d528",
+      "sourceUrl": "https://sketchfab.com/3d-models/instax-mini-8-instant-camera-606912cf09074dcbb35f6c4a3842d528",
+      "author": "mariainggrid",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "instax_mini_8.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "desktop_3d_printer",
+      "name": "Desktop 3D printer",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "0e825a8d48b14bee883a131fe029d4fc",
+      "sourceUrl": "https://sketchfab.com/3d-models/3d-printer-0e825a8d48b14bee883a131fe029d4fc",
+      "author": "Gregsterius",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "desktop_3d_printer.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "electronics",
+        "tech",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "air_jordan_1",
+      "name": "Nike Air Jordan 1",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "a4b434181fbb48008ad460722fd53725",
+      "sourceUrl": "https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725",
+      "author": "makoto",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "air_jordan_1.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nike_pegasus_36",
+      "name": "Nike Air Zoom Pegasus 36",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "00fd99e778c244c3bd3b65f99dad7cb2",
+      "sourceUrl": "https://sketchfab.com/3d-models/nike-air-zoom-pegasus-36-00fd99e778c244c3bd3b65f99dad7cb2",
+      "author": "quaz30",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "nike_pegasus_36.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "converse_chuck_taylor",
+      "name": "Converse Chuck Taylor",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "bc791439d26f4dd9974819c168e12385",
+      "sourceUrl": "https://sketchfab.com/3d-models/converse-free-bc791439d26f4dd9974819c168e12385",
+      "author": "Yaroslav Karas",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "converse_chuck_taylor.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "adidas_high_top",
+      "name": "adidas high-top sneaker",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "89b7408463b144d0bd157cc788dd496d",
+      "sourceUrl": "https://sketchfab.com/3d-models/sneakers-adidas-yellow-black-89b7408463b144d0bd157cc788dd496d",
+      "author": "mr.pinoux",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "adidas_high_top.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "reebok_fueltrain",
+      "name": "Reebok FUELTRAIN",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "google-scanned-objects",
+      "sourceUrl": "https://app.gazebosim.org/GoogleResearch/fuel/models/Reebok_FUELTRAIN",
+      "author": "Google LLC",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "reebok_fueltrain.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "ugg_classic_tall",
+      "name": "UGG Classic Tall boot",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "google-scanned-objects",
+      "sourceUrl": "https://app.gazebosim.org/GoogleResearch/fuel/models/UGG_Classic_Tall_Womens_Boots_Chestnut_7",
+      "author": "Google LLC",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "ugg_classic_tall.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "jansport_backpack",
+      "name": "JanSport backpack",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "google-scanned-objects",
+      "sourceUrl": "https://app.gazebosim.org/GoogleResearch/fuel/models/Jansport_School_Backpack_Blue_Streak",
+      "author": "Google LLC",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "jansport_backpack.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "tennis_racket",
+      "name": "Tennis racket",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "c314dcce06ba488ca624957f579b8196",
+      "sourceUrl": "https://sketchfab.com/3d-models/tennis-racket-c314dcce06ba488ca624957f579b8196",
+      "author": "Yanez Designs",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "tennis_racket.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "fashion",
+        "sport",
+        "real-product",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "perseverance_rover",
+      "name": "Perseverance Mars rover",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
+      "author": "NASA/JPL-Caltech",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "perseverance_rover.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "bell_x1",
+      "name": "Bell X-1 (1947)",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "smithsonian",
+      "sourceUrl": "http://n2t.net/ark:/65665/nv99a205dd3-3969-43d2-971c-d3d3e6c6b1f2",
+      "author": "Smithsonian National Air and Space Museum",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "bell_x1.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "triceratops_skeleton",
+      "name": "Triceratops skeleton",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "smithsonian",
+      "sourceUrl": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
+      "author": "Smithsonian National Museum of Natural History",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "triceratops_skeleton.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo",
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "fangyi_bronze",
+      "name": "Fangyi bronze vessel",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceUrl": "https://asia.si.edu/object/F1930.54a-b/",
+      "author": "Smithsonian National Museum of Asian Art",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "fangyi_bronze.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "canon_at1",
+      "name": "Canon AT-1 (1977)",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "9de66868d0f240e985da00c9480bfc82",
+      "sourceUrl": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
+      "author": "AleixoAlonso",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "canon_at1.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "citroen_h_van",
+      "name": "Citroën H-style van",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "a350a422d200485ea57778dc42139edc",
+      "sourceUrl": "https://sketchfab.com/3d-models/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc",
+      "author": "Daniel Zhabotinsky",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "citroen_h_van.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "mech_drone",
+      "name": "Mech drone (sci-fi)",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "source": "sketchfab",
+      "sourceId": "8d06874aac5246c59edb4adbe3606e0e",
+      "sourceUrl": "https://sketchfab.com/3d-models/mech-drone-8d06874aac5246c59edb4adbe3606e0e",
+      "author": "Willy Decarpentrie",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "mech_drone.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "space",
+        "history",
+        "real-scale"
+      ],
+      "usedIn": [
+        "website",
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_vintage_camera",
+      "name": "Vintage camera",
+      "_comment": "Web demo catalog: Poly Haven \"Camera 01\" at 2k, packed from its glTF into one GLB with gltf-transform copy (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "Camera_01",
+      "sourceUrl": "https://polyhaven.com/a/Camera_01",
+      "author": "Rajil Jose Macatangay",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "vintage_camera.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "camera",
+        "vintage",
+        "photography",
+        "real-scale"
+      ],
+      "usedIn": [
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_chess_set",
+      "name": "Chess set",
+      "_comment": "Web demo catalog: Poly Haven \"Chess Set\" at 1k, packed from its glTF into one GLB with gltf-transform copy (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "chess_set",
+      "sourceUrl": "https://polyhaven.com/a/chess_set",
+      "author": "Riley Queen",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "chess_set.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "chess",
+        "game",
+        "decor",
+        "vintage",
+        "real-scale"
+      ],
+      "usedIn": [
+        "web-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_antique_ceramic_vase",
+      "name": "Antique ceramic vase",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Antique Ceramic Vase 01\" at 2k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "antique_ceramic_vase_01",
+      "sourceUrl": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "author": "James Ray Cock",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_antique_ceramic_vase.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "vase",
+        "ceramic",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_fancy_picture_frame",
+      "name": "Fancy picture frame",
+      "_comment": "Android demo, Contact shadows (the wall case): Poly Haven \"Fancy Picture Frame 01\" at 1k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "fancy_picture_frame_01",
+      "sourceUrl": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_fancy_picture_frame.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "painting",
+        "frame",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_metal_stool_02",
+      "name": "Industrial metal stool",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Metal Stool 02\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 60, 2.5 MB).",
+      "source": "polyhaven",
+      "sourceId": "metal_stool_02",
+      "sourceUrl": "https://polyhaven.com/a/metal_stool_02",
+      "author": "Ulan Cabanilla",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_metal_stool_02.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "stool",
+        "furniture",
+        "metal",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_wall_clock",
+      "name": "Wall clock (dial lettering painted out)",
+      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82). The maker lettering on the dial is painted out (CC0 allows it): no mark on a demo screen (#5247).",
+      "source": "polyhaven",
+      "sourceId": "wall_clock",
+      "sourceUrl": "https://polyhaven.com/a/wall_clock",
+      "author": "PierreB3D",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_wall_clock.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "clock",
+        "decor",
+        "wall",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_mid_century_lounge_chair",
+      "name": "Mid-century lounge chair",
+      "_comment": "Android demo, Camera paths (the product film), Model Viewer default and Model thumbnails: Poly Haven \"Mid-Century Lounge Chair\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "mid_century_lounge_chair",
+      "sourceUrl": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "author": "Kuutti Siitonen",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_mid_century_lounge_chair.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "chair",
+        "furniture",
+        "leather",
+        "plywood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_modern_arm_chair_01",
+      "name": "Modern leather armchair",
+      "_comment": "Android demo, Lighting (the hero), Model Viewer and Model thumbnails: Poly Haven \"Modern Arm Chair 01\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "modern_arm_chair_01",
+      "sourceUrl": "https://polyhaven.com/a/modern_arm_chair_01",
+      "author": "Vibrant Nordic",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_modern_arm_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "leather",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_green_chair_01",
+      "name": "Green velvet armchair",
+      "_comment": "Android demo, Lighting (the hero) and Model Viewer: Poly Haven \"Green Chair 01\" at 2k, packed from its glTF into one GLB (geometry and JPEG textures untouched, 1.9 MB). Green velvet over carved dark wood: two materials that answer a light change two different ways.",
+      "source": "polyhaven",
+      "sourceId": "GreenChair_01",
+      "sourceUrl": "https://polyhaven.com/a/GreenChair_01",
+      "author": "Kirill Sannikov",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_green_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "velvet",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    }
+  ],
+  "environments": [
+    {
+      "id": "rooftop_night",
+      "name": "Rooftop Night",
+      "source": "polyhaven",
+      "sourceId": "rooftop_night",
+      "sourceUrl": "https://polyhaven.com/a/rooftop_night",
+      "author": "Greg Zaal",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/rooftop_night_2k.hdr",
+      "note": "Verified 2026-10-10 against the Poly Haven download: a 1024x512 downsample of rooftop_night_2k.hdr (median pixel difference 0.3%) (#4453)",
+      "tags": [
+        "night",
+        "urban",
+        "moody"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "source": "polyhaven",
+      "sourceId": "christmas_photo_studio_07",
+      "sourceUrl": "https://polyhaven.com/a/christmas_photo_studio_07",
+      "author": "Sergej Majboroda",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/studio_2k.hdr",
+      "note": "Verified 2026-10-10 against the Poly Haven download: pixel-identical to christmas_photo_studio_07_1k.hdr (#4453)",
+      "tags": [
+        "neutral",
+        "studio",
+        "product"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "sunset",
+      "name": "Seascape",
+      "source": "polyhaven",
+      "file": "environments/hdr/sunset_2k.hdr",
+      "note": "Despite its file name, a bright cloudy sky over a calm sea, not a sunset; the viewer's Sunset is sky_on_fire_2k.hdr (#4052, #4103)",
+      "tags": [
+        "sea",
+        "outdoor",
+        "daylight",
+        "cloudy"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "outdoor_cloudy",
+      "name": "Outdoor Cloudy",
+      "source": "polyhaven",
+      "file": "environments/hdr/outdoor_cloudy_2k.hdr",
+      "tags": [
+        "outdoor",
+        "daylight",
+        "natural"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "studio_warm",
+      "name": "Studio Warm",
+      "source": "polyhaven",
+      "sourceId": "studio_small_08",
+      "sourceUrl": "https://polyhaven.com/a/studio_small_08",
+      "author": "Sergej Majboroda",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/studio_warm_2k.hdr",
+      "note": "Verified 2026-10-10 against the Poly Haven download: pixel-identical to studio_small_08_1k.hdr (#4453)",
+      "tags": [
+        "warm",
+        "cozy",
+        "studio"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "autumn_field",
+      "name": "Autumn Field",
+      "source": "polyhaven",
+      "file": "environments/hdr/autumn_field_2k.hdr",
+      "tags": [
+        "autumn",
+        "natural",
+        "outdoor"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    },
+    {
+      "id": "night_sky",
+      "name": "Night Sky (Dikhololo Night)",
+      "source": "polyhaven",
+      "sourceId": "dikhololo_night",
+      "sourceUrl": "https://polyhaven.com/a/dikhololo_night",
+      "author": "Greg Zaal",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/night_sky_2k.hdr",
+      "tags": [
+        "night",
+        "stars",
+        "milky-way",
+        "outdoor"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ]
+    },
+    {
+      "id": "chinese_garden",
+      "name": "Chinese Garden",
+      "source": "polyhaven",
+      "sourceId": "chinese_garden",
+      "sourceUrl": "https://polyhaven.com/a/chinese_garden",
+      "author": "Sergej Majboroda",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/chinese_garden_2k.hdr",
+      "tags": [
+        "garden",
+        "nature",
+        "outdoor",
+        "day"
+      ],
+      "usedIn": [
+        "android-demo",
+        "ios-demo"
+      ]
+    },
+    {
+      "id": "sky_on_fire",
+      "name": "The Sky Is On Fire",
+      "source": "polyhaven",
+      "sourceId": "the_sky_is_on_fire",
+      "sourceUrl": "https://polyhaven.com/a/the_sky_is_on_fire",
+      "author": "Greg Zaal",
+      "license": "CC0-1.0",
+      "file": "environments/hdr/sky_on_fire_2k.hdr",
+      "note": "Poly Haven 1k HDR, rolled so the sunset sits behind the viewer's model and scaled to 0.45x radiance so the sky keeps its colour under the viewer's exposure",
+      "tags": [
+        "sunset",
+        "golden-hour",
+        "outdoor",
+        "warm"
+      ],
+      "usedIn": [
+        "android-demo"
+      ]
+    }
+  ],
+  "pendingReview": [
+    {
+      "sourceUrl": "https://www.fab.com/listings/fb1f7ef9-f58f-42e4-b76e-b3b98fbad469",
+      "source": "fab",
+      "name": "New York Downtown",
+      "status": "too-expensive",
+      "reason": "Free tier limited, paid up to \u20ac11.42"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/11d20d01-b764-4936-8163-cb20d05c369e",
+      "source": "fab",
+      "name": "Survival Character FREE",
+      "status": "ue-only",
+      "reason": "Free but UE/Blender/Maya/FBX only, no GLB/USDZ"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/668b943b-d857-44e3-a6be-8f9174909769",
+      "source": "fab",
+      "name": "Survival Character James",
+      "status": "paid",
+      "reason": "\u20ac93-187"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/9e04c752-1979-4723-b78f-6d24afc532bc",
+      "source": "fab",
+      "name": "MetaHuman Techwear Outfit",
+      "status": "ue-only",
+      "reason": "Free but UE only"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/287fcb79-1c1c-4a38-a760-1c7507c722a8",
+      "source": "fab",
+      "name": "Mini Skirt & Sleeveless Blouse",
+      "status": "ue-only",
+      "reason": "Free but UE only"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/597d5fb2-35ac-4c1c-88f9-44f416b1547b",
+      "source": "fab",
+      "name": "Clothes",
+      "status": "too-large",
+      "reason": "Free CC-BY but GLB=234MB, USDZ=87MB \u2014 too large for repo"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/11b48ab2-5ac6-4507-bb8a-ac0b898c90c5",
+      "source": "fab",
+      "name": "3D Hoodie",
+      "status": "paid",
+      "reason": "\u20ac41-208"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/b98bbbbc-f231-41f8-a2fd-67164b01d8b6",
+      "source": "fab",
+      "name": "Tent Props Package",
+      "status": "paid",
+      "reason": "\u20ac31-62, UE only"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/c7c90f53-50b8-4df2-8d29-9a45daf3be4e",
+      "source": "fab",
+      "name": "Commercial Long-Range Aircraft",
+      "status": "ue-only",
+      "reason": "Free but UE only"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/427e19dd-ca86-47cd-b1b2-0b0fd01d8853",
+      "source": "fab",
+      "name": "Generic Sedan Car",
+      "status": "too-large",
+      "reason": "Free CC-BY but GLB=52MB, USDZ=22MB \u2014 too large for repo"
+    },
+    {
+      "sourceUrl": "https://www.fab.com/listings/c86be43c-3923-4c98-b752-40bedb121239",
+      "source": "fab",
+      "name": "A Red Car",
+      "status": "downloaded",
+      "catalogId": "red_car"
+    },
+    {
+      "sourceUrl": "https://sketchfab.com/3d-models/realistic-eyeball-9c58222c560842938a787264f0af545c",
+      "source": "sketchfab",
+      "status": "not-downloadable",
+      "reason": "Author disabled downloads"
+    },
+    {
+      "sourceUrl": "https://sketchfab.com/3d-models/una-109b3c7bfc09474cbd9ba0ddde45e3d6",
+      "source": "sketchfab",
+      "status": "not-downloadable",
+      "reason": "Author disabled downloads"
+    },
+    {
+      "sourceUrl": "https://sketchfab.com/3d-models/pagani-utopia-2023-4787fa901db1454bb971ba83739d1de6",
+      "source": "sketchfab",
+      "status": "paid",
+      "price": "$29.99",
+      "reason": "Sketchfab Store \u2014 requires purchase"
+    }
+  ]
+}

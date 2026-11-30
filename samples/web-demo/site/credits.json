@@ -1,0 +1,225 @@
+{
+  "_comment": "GENERATED FILE — DO NOT EDIT BY HAND. Generated from assets/catalog.json and the contents of samples/web-demo/site by .claude/scripts/generate-credits.py; `--check` fails on drift.",
+  "scope": "web-demo",
+  "title": "Bundled Asset Credits — SceneView web demo",
+  "artefact": "the sceneview.github.io/web-demo deploy",
+  "source": "assets/catalog.json",
+  "total": 20,
+  "sections": [
+    {
+      "title": "3D models",
+      "assets": [
+        {
+          "file": "models/animated_butterfly.glb",
+          "name": "Animated Flying Fluttering Butterfly Loop",
+          "author": "LasquetiSpice",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/animated-flying-fluttering-butterfly-loop-80f8d9a6dadc411e89ca366cb0cfb0d9",
+          "size": 4062652,
+          "note": ""
+        },
+        {
+          "file": "models/animated_dragon.glb",
+          "name": "Animated Dragon Three Motion Loops",
+          "author": "LasquetiSpice",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29",
+          "size": 8377076,
+          "note": ""
+        },
+        {
+          "file": "models/canon_eos_rp_v2.glb",
+          "name": "Canon EOS RP Mirrorless Camera",
+          "author": "fahadratul",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1",
+          "size": 8257272,
+          "note": ""
+        },
+        {
+          "file": "models/chess_set.glb",
+          "name": "Chess set",
+          "author": "Riley Queen",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "sourceUrl": "https://polyhaven.com/a/chess_set",
+          "size": 6959336,
+          "note": ""
+        },
+        {
+          "file": "models/dji_mavic_3_v2.glb",
+          "name": "DJI Mavic 3 Cine",
+          "author": "aurumjuda747",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+          "size": 6422152,
+          "note": ""
+        },
+        {
+          "file": "models/kitchenaid_stand_mixer.glb",
+          "name": "KitchenAid stand mixer",
+          "author": "MelissaVerdonck",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/kitchenaid-stand-mixer-716dfa11eb8f4020833584a3c3d09d5d",
+          "size": 2802612,
+          "note": "Modified derivative (CC-BY-4.0 indicate-changes): the hosted copy removes the power cord trailing on the counter, its plug and the strain relief hanging on it (#4614), so the bounds are the mixer's own (23 x 36 x 39 cm instead of 32 x 36 x 53 cm), and re-centres the footprint on the origin. The cord's entry on the motor head, every other mesh and every material are untouched."
+        },
+        {
+          "file": "models/moto_helmet_v2.glb",
+          "name": "Motorcycle Helmet",
+          "author": "sayedgamal655",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
+          "size": 3134276,
+          "note": "Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website and web-demo copies are the original file."
+        },
+        {
+          "file": "models/perseverance_rover.glb",
+          "name": "Perseverance Mars rover",
+          "author": "NASA/JPL-Caltech",
+          "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+          "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+          "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover",
+          "size": 6961068,
+          "note": ""
+        },
+        {
+          "file": "models/phoenix_bird.glb",
+          "name": "Phoenix Bird",
+          "author": "NORBERTO-3D",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
+          "size": 1630364,
+          "note": ""
+        },
+        {
+          "file": "models/rivet_aiden_armchair.glb",
+          "name": "Rivet Aiden armchair",
+          "author": "Amazon.com",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
+          "size": 2621284,
+          "note": ""
+        },
+        {
+          "file": "models/smeg_toaster.glb",
+          "name": "SMEG toaster",
+          "author": "The Fresh Lab",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1",
+          "size": 3032820,
+          "note": ""
+        },
+        {
+          "file": "models/sony_mdr_7506.glb",
+          "name": "Sony MDR-7506 headphones",
+          "author": "AndreiVNK",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
+          "size": 1153892,
+          "note": ""
+        },
+        {
+          "file": "models/splats/rainbow_sphere.ply",
+          "name": "rainbow_sphere.ply",
+          "author": "SceneView project",
+          "license": "Apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+          "size": 448451,
+          "note": "Generated procedurally by `tools/generate-splat-sphere.py`"
+        },
+        {
+          "file": "models/triceratops_skeleton.glb",
+          "name": "Triceratops skeleton",
+          "author": "Smithsonian National Museum of Natural History",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "sourceUrl": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
+          "size": 7750584,
+          "note": ""
+        },
+        {
+          "file": "models/vespa_et3.glb",
+          "name": "Vespa Primavera ET3",
+          "author": "Nadia Ribitis",
+          "license": "CC-BY-4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
+          "size": 2611440,
+          "note": ""
+        },
+        {
+          "file": "models/vintage_camera.glb",
+          "name": "Vintage camera",
+          "author": "Rajil Jose Macatangay",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "sourceUrl": "https://polyhaven.com/a/Camera_01",
+          "size": 6184160,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "title": "HDR environments",
+      "assets": [
+        {
+          "file": "environments/neutral_ibl.ktx",
+          "name": "Neutral IBL (Filament default environment)",
+          "author": "Google LLC — Filament",
+          "license": "Apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "sourceUrl": "https://github.com/google/filament/tree/main/third_party/environments",
+          "size": 2095464,
+          "note": "Prefiltered KTX environment shipped with Filament, used by the web demo as its default lighting"
+        }
+      ]
+    },
+    {
+      "title": "Other bundled assets",
+      "assets": [
+        {
+          "file": "audio/bell.wav",
+          "name": "bell.wav",
+          "author": "SceneView project",
+          "license": "CC0-1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "sourceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "size": 26538,
+          "note": "Generated locally with ffmpeg (880 Hz sine, 0.6 s) — see `assets/audio/CREDITS.md`"
+        },
+        {
+          "file": "models/printed-icosahedron.3mf",
+          "name": "printed-icosahedron.3mf",
+          "author": "SceneView project",
+          "license": "Apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+          "size": 1312,
+          "note": "Authored in-repo as a 3MF sample for the web `/open` page"
+        },
+        {
+          "file": "models/two-colour-cube.3mf",
+          "name": "two-colour-cube.3mf",
+          "author": "SceneView project",
+          "license": "Apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+          "size": 1204,
+          "note": "Authored in-repo as a 3MF sample for the web `/open` page"
+        }
+      ]
+    }
+  ]
+}

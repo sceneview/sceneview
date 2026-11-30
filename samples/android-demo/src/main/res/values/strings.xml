@@ -1,0 +1,435 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-level strings. Per-demo strings (titles, subtitles, demo-specific
+     controls) live in `strings_demo_<id>.xml` next to this file — Android's
+     resource merger fans every `res/values/*.xml` in, so `R.string.demo_*`
+     references resolve identically. See issue #1870 and
+     `samples/android-demo/demo-fragments/README.md`. -->
+<resources>
+    <string name="app_name">SceneView Demo</string>
+    <!-- GlassActionPill with a subject: "<subject> · <label>". The separator keeps its spaces. -->
+    <string name="glass_pill_subject_separator">" · "</string>
+    <string name="glass_pill_subject_label">%1$s · %2$s</string>
+    <!-- Home-screen label (owner decision, 2026-09-27). "SceneView Demo" is cut
+         to "SceneView …" in the Pixel launcher; "SceneView" fits in full. The
+         viewer app is "3D AR Viewer" on the home screen, so the two no longer
+         clash. The store title stays "SceneView Demo — SDK samples". -->
+    <string name="launcher_label">SceneView</string>
+
+    <!-- Navigation -->
+    <string name="tab_about">About</string>
+    <string name="tab_ar_view">AR View</string>
+
+    <!-- Explore screen -->
+    <string name="explore_search_placeholder">Search 3D models on %1$s</string>
+    <string name="explore_filter_animated">Animated</string>
+    <string name="explore_trending_in_3d">Trending in 3D</string>
+    <!-- The app's own demos, one tap away from the online gallery (#3993). It was titled
+         "Built with SceneView", which reads as a showcase of third-party apps. -->
+    <string name="explore_try_a_demo">Try a demo</string>
+    <!-- Featured stage when a load ends with nothing to show (#3993). %1$s is the source name. -->
+    <string name="explore_feed_error_title">Couldn\'t reach %1$s</string>
+    <string name="explore_feed_error_body">Check your connection, then try again.</string>
+    <string name="explore_feed_empty_title">Nothing on %1$s right now</string>
+    <string name="explore_feed_empty_body">Try again, or pick another source below.</string>
+    <string name="explore_retry">Try again</string>
+    <string name="explore_browse_by_source">Browse by source</string>
+    <string name="explore_categories">Categories</string>
+    <string name="explore_recent_searches">Recent searches</string>
+    <string name="explore_clear">Clear</string>
+    <string name="explore_clear_search">Clear search</string>
+    <string name="explore_close_search">Close search</string>
+    <string name="explore_view_in_3d">View in 3D</string>
+    <string name="explore_remove_query">Remove %s</string>
+    <string name="explore_search_results">Search results</string>
+    <string name="explore_search_no_results">No results for "%s"</string>
+    <!-- Source picker chip row (#2645): label preceding the Sketchfab | Icosa
+         Gallery | Poly Haven chips that let the user switch model catalog. -->
+    <!-- Defensive banner shown when SketchfabConfig.apiKey is null (#1909).
+         End-user release builds with a missing or revoked secret would
+         otherwise silently render an Explore tab without carousels and a
+         search bar that swallows every query — see issue #1909. -->
+    <string name="explore_sketchfab_disabled_title">Sketchfab unavailable</string>
+    <string name="explore_sketchfab_disabled_subtitle">Online search and trending models are unavailable.</string>
+    <string name="explore_sketchfab_disabled_dialog_title">Sketchfab is unavailable</string>
+    <string name="explore_sketchfab_disabled_dialog_body">Online search and trending models aren\'t available right now. You can still explore the curated 3D models below.</string>
+    <string name="explore_sketchfab_disabled_dismiss">Got it</string>
+    <!-- Shown instead of the "key missing" copy when the key is present but the
+         Sketchfab API rejected it with HTTP 401/403 — see issue #2095. -->
+    <string name="explore_sketchfab_rejected_title">Sketchfab unavailable</string>
+    <string name="explore_sketchfab_rejected_subtitle">Online search and trending models can\'t load.</string>
+    <string name="explore_sketchfab_rejected_dialog_body">Sketchfab couldn\'t load online models. You can still explore the curated 3D models below.</string>
+
+    <!-- Sketchfab model viewer screen -->
+    <!-- Shown under a disabled CTA when the origin catalog exposes a model but
+         not a downloadable format the demo can render (#2645). -->
+    <string name="gallery_not_downloadable">This model isn\'t available to download from its source.</string>
+    <string name="sketchfab_loading_model">Loading %s…</string>
+    <!-- Multi-source generalization of sketchfab_streaming_from (#2645): %s is
+         the origin catalog display name (Sketchfab / Icosa Gallery / Poly Haven). -->
+    <string name="gallery_streaming_from">Streaming from %s · rendering in SceneView</string>
+    <!-- Shown instead of the "· N polys" form when the source exposes no face count
+         (e.g. Poly Haven) — never show a misleading "0 polys". -->
+    <string name="sketchfab_could_not_open">Couldn\'t open this model</string>
+    <string name="sketchfab_download_failed">Download failed</string>
+    <string name="sketchfab_heavy_model_warning">Heavy model (%dk polys) — may take a moment</string>
+    <!-- The gallery viewer's one action towards the 3D AR Model Viewer app (#4622): open this
+         model there when the app is installed, its Play listing when it is not. -->
+    <string name="gallery_open_in_model_viewer_app">Open in 3D AR Model Viewer</string>
+    <string name="gallery_get_model_viewer_app">Get 3D AR Model Viewer</string>
+
+    <!-- AR screen -->
+
+    <!-- AR launcher screen -->
+    <string name="ar_experiences_title">AR Experiences</string>
+    <string name="ar_experiences_tagline">Place models, scan faces, anchor to terrain.</string>
+    <string name="ar_status_ready">AR supported on this device.</string>
+    <string name="ar_status_not_installed">AR works on this device — ARCore will install on first launch.</string>
+    <string name="ar_status_apk_old">AR works on this device — an ARCore update is available.</string>
+    <string name="ar_status_unsupported">Live AR is not supported on this device, but you can still explore the AR demos below to see how the SDK is used.</string>
+    <string name="ar_status_unknown_error">Couldn\'t check AR availability. Try one of the demos below to see how the SDK is used.</string>
+    <string name="ar_status_checking">Checking AR availability…</string>
+    <string name="ar_cta_checking">Checking…</string>
+    <string name="ar_cta_grant_camera">Grant Camera Access</string>
+    <string name="ar_cta_start_camera">Start AR Camera</string>
+    <!-- Section header above the curated AR demo grid (#2231). -->
+    <string name="ar_featured_section">Featured</string>
+    <!-- Section header above the full AR demo list. %d is the total AR demo count
+         (featured + remaining) so users see how much there is at a glance (#2231). -->
+    <string name="ar_all_demos_section">All AR demos (%d)</string>
+    <string name="ar_pick_a_model">Pick a model</string>
+    <!-- Canonical placement picker (PlacementModelPicker.kt) — shared by the AR View
+         tab and the `ar-placement` demo (#2482). -->
+    <string name="ar_picker_streaming">Streaming %1$s…</string>
+    <string name="ar_picker_source_streamed">Streamed</string>
+    <string name="ar_picker_source_streaming">Streaming…</string>
+    <!-- Dock items of the placement screen. `*_label` is the accessible name, `*_caption`
+         the one word drawn under the icon (DockItem). Both AR surfaces use these, so the
+         demo and the AR View tab cannot word the same action differently. -->
+    <string name="ar_dock_models_label">Choose a model</string>
+    <string name="ar_dock_models_caption">Models</string>
+    <string name="ar_dock_reset_label">Reset placement</string>
+    <string name="ar_dock_reset_caption">Reset</string>
+    <string name="ar_status_scanning">Scanning for surfaces…</string>
+    <!-- Placement coaching copy lives in strings_demo_ar_placement.xml (`ar_place_*`). -->
+    <string name="ar_permission_required_title">Camera permission is required to run AR</string>
+    <string name="ar_permission_required_subtitle">Grant the permission in system settings, then return to this tab.</string>
+    <string name="ar_permission_allow_subtitle">Allow camera access to start this demo.</string>
+    <string name="ar_permission_fallback_subtitle">Allow camera access to start AR. If no permission dialog appears, you can also allow it in system settings.</string>
+    <string name="ar_permission_blocked_subtitle">Camera access is off for this app. Turn it on in system settings — the demo starts when you come back.</string>
+    <string name="ar_permission_refused_subtitle">This demo draws on the live camera view, so it cannot start without it. Android will ask one more time.</string>
+    <string name="ar_permission_allow">Allow camera</string>
+    <string name="ar_permission_open_settings">Open settings</string>
+
+    <!-- Featured AR demos on the AR launcher -->
+    <string name="featured_ar_placement_title">Place in AR</string>
+    <string name="featured_ar_placement_subtitle">Point at the floor and the model appears</string>
+    <string name="featured_ar_face_title">Augmented Faces</string>
+    <string name="featured_ar_face_subtitle">Face mesh tracking and overlays</string>
+    <string name="featured_ar_cloud_anchor_title">Cloud Anchors</string>
+    <string name="featured_ar_cloud_anchor_subtitle">Persistent multi-user anchors</string>
+    <string name="featured_ar_geospatial_title">Geospatial</string>
+    <string name="featured_ar_geospatial_subtitle">Anchors on the map, buildings and terrain as meshes</string>
+    <string name="featured_ar_depth_occlusion_title">Depth Occlusion</string>
+    <string name="featured_ar_depth_occlusion_subtitle">Real-world depth masks virtual objects</string>
+
+    <!-- Samples screen -->
+    <string name="samples_back">Back</string>
+    <string name="samples_chip_preview">Preview</string>
+    <string name="samples_chip_soon">Soon</string>
+    <string name="samples_chip_in_review">In review</string>
+    <!-- Freshness markers (#3566). Drawn in release builds, unlike "In review":
+         they are addressed to users, not to whoever runs the sign-off pass. -->
+    <string name="samples_chip_new">New</string>
+    <string name="samples_chip_updated">Updated</string>
+
+    <!-- What's new (Samples tab card + sheet). Only chrome strings live here —
+         the release content itself is parsed at runtime from the bundled
+         CHANGELOG.md, so it can never go stale by someone forgetting an edit. -->
+    <!-- Show more / Show less under a folded list (ui/ShowMore.kt). -->
+    <plurals name="show_more_count">
+        <item quantity="one">Show %d more</item>
+        <item quantity="other">Show %d more</item>
+    </plurals>
+    <string name="show_less">Show less</string>
+    <!-- TalkBack state of the Show more / Show less button. -->
+    <string name="show_more_state_expanded">Expanded</string>
+    <string name="show_more_state_collapsed">Collapsed</string>
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
+    <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>
+    <string name="whats_new_in_review_header">Just arrived</string>
+    <string name="whats_new_release_version">v%s</string>
+    <string name="whats_new_category_added">Added</string>
+    <string name="whats_new_category_fixed">Fixed</string>
+    <string name="whats_new_category_changed">Changed</string>
+    <string name="whats_new_category_performance">Performance</string>
+    <string name="whats_new_category_removed">Removed</string>
+
+    <!-- "What's new since you last tested" — the per-install surface. The
+         marker it reads is written only by the Got it button; see
+         WhatsNewSince.kt. -->
+    <string name="whats_new_since_title">What\'s new</string>
+    <plurals name="whats_new_since_subtitle">
+        <item quantity="one">%1$d improvement since version %2$s</item>
+        <item quantity="other">%1$d improvements since version %2$s</item>
+    </plurals>
+    <string name="whats_new_since_subtitle_unknown">Discover the latest improvements</string>
+    <string name="whats_new_since_unreleased">New in this update</string>
+    <string name="whats_new_since_mark_seen">Got it</string>
+    <string name="whats_new_since_mark_seen_hint">You can revisit these updates from the home screen.</string>
+    <string name="whats_new_since_open_demo">Open %s</string>
+    <string name="whats_new_since_action">What\'s new</string>
+
+    <!-- Sample categories (legacy keys kept for accessibility / cross-platform docs) -->
+
+    <!-- Catalog section headers — one per DemoCategory key, drawn as a full-span
+         header on Home and as the category label in search results. -->
+    <string name="category_view_3d">Models &amp; cameras</string>
+    <string name="category_create">Materials &amp; scenes</string>
+    <string name="category_play">Play &amp; feel</string>
+    <string name="category_place_ar">Place in AR</string>
+    <string name="category_understand">Scan &amp; understand</string>
+    <string name="category_dev_tools">Developer tools</string>
+
+    <!-- Sample demo titles (legacy keys preserved for backwards compatibility) -->
+
+    <!-- Demo placeholder -->
+    <string name="demo_coming_soon">Coming soon</string>
+
+    <!-- Demo UI controls -->
+
+    <!-- Image Detection demo -->
+
+    <!-- About screen -->
+    <string name="about_identity_version">Version %1$s</string>
+    <string name="about_identity_tagline">Open-source 3D and AR for Compose, SwiftUI and the Web.</string>
+    <string name="about_support_title">Support SceneView</string>
+    <string name="about_support_description">An independent open-source project. Your support pays for the time that keeps it maintained.</string>
+    <string name="about_support_open_collective">Donate on Open Collective</string>
+    <string name="about_support_in_app">Give via Google Play</string>
+    <!-- Support SceneView sheet (About entry + moderated interstitial, support/SupportSheet.kt) -->
+    <string name="support_entry_title">Support SceneView</string>
+    <string name="support_entry_body">Help maintain the SDK, docs and samples.</string>
+    <string name="home_more_options">More options</string>
+    <string name="support_sheet_title">Keep SceneView shipping.</string>
+    <string name="support_sheet_title_ar">You just placed that in AR with SceneView.</string>
+    <string name="support_sheet_title_sample">Everything you just tried is open source.</string>
+    <string name="support_sheet_body">Your tip pays for the test phones and build machines behind every release: Filament upgrades, AR fixes, documentation and new samples like this one.</string>
+    <string name="support_sheet_note">One-time payment through Google Play. Nothing to unlock: everything stays free.</string>
+    <string name="support_tip">Tip %1$s</string>
+    <string name="support_tier_tiny">Small thanks</string>
+    <string name="support_tier_small">Thanks</string>
+    <string name="support_tier_medium">Big thanks</string>
+    <string name="support_tier_large">Huge thanks</string>
+    <string name="support_prompt_not_now">Not now</string>
+    <string name="support_prompt_never">Don\'t ask again</string>
+    <string name="support_failed">Google Play couldn\'t complete the payment. Please try again.</string>
+    <string name="support_thanks_title">Thank you! You\'re part of the next release.</string>
+    <string name="support_thanks_toast">Thank you for supporting SceneView!</string>
+    <string name="support_thanks_body">Your contribution keeps SceneView free and open source for everyone who builds with it.</string>
+    <string name="support_pending_title">Almost there</string>
+    <string name="support_pending_body">Google Play is still confirming your payment. Thank you for supporting SceneView.</string>
+    <string name="support_done">Done</string>
+    <string name="about_group_more_apps">More apps built with SceneView</string>
+    <string name="about_app_ar_model_viewer_name">3D AR Model Viewer</string>
+    <string name="about_app_ar_model_viewer_description">Open any 3D file and see it at real size in your room.</string>
+    <string name="about_app_will_it_fit_name">Will It Fit</string>
+    <string name="about_app_will_it_fit_description">See furniture at its real size in your room before you buy.</string>
+    <string name="about_more_apps_open">open on Google Play</string>
+    <string name="about_group_learn">Learn</string>
+    <string name="about_group_app">App</string>
+    <string name="about_group_legal">Legal</string>
+    <!-- Usage statistics + push (telemetry/). -->
+    <string name="about_group_privacy">Privacy &amp; notifications</string>
+    <string name="settings_usage_statistics_title">Share usage statistics</string>
+    <string name="settings_usage_statistics_supporting">Which samples are opened, and crash reports. No ads, no advertising ID. Turning it off resets the ID and deletes unsent crash reports.</string>
+    <!-- Consent sheet, shown before any collection in the EEA, the UK and Switzerland. -->
+    <string name="consent_title">Help improve SceneView Demo</string>
+    <string name="consent_body">Share usage statistics and crash reports? They show which samples get opened and what breaks, so we can fix it. No ads, no advertising ID, never sold. You can change this anytime in About › Privacy &amp; notifications.</string>
+    <string name="consent_privacy_policy">Privacy policy</string>
+    <string name="consent_share">Share</string>
+    <string name="consent_dont_share">Don\'t share</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_supporting">New samples and releases, a few times a month at most.</string>
+    <!-- "Your team ships SceneView?" (teamcard/TeamCard.kt): an in-app card, never a push.
+         Verbatim from the "Used in" docs (sceneview#5280): no price, no paid offer, no service. -->
+    <string name="team_card_title">Your team ships SceneView?</string>
+    <string name="team_card_body">Tell us your app\'s name. It goes into the Used in list once you\'ve approved the line, and you can reach the maintainer directly when something breaks.</string>
+    <string name="team_card_mail">Email us</string>
+    <string name="team_card_dismiss">Dismiss</string>
+    <string name="team_card_no_mail_app">No email app on this device. Write to %1$s.</string>
+    <string name="about_group_teams">For teams</string>
+    <string name="push_prompt_title">Get notified when new samples land</string>
+    <string name="push_prompt_body">A short note when a new sample or a release ships, a few times a month at most. You can turn it off in About › Privacy &amp; notifications at any time.</string>
+    <string name="push_prompt_notify_me">Notify me</string>
+    <string name="push_prompt_not_now">Not now</string>
+    <string name="notification_channel_whats_new">What\'s new</string>
+    <string name="notification_channel_whats_new_description">New samples and releases of SceneView Demo.</string>
+    <string name="push_default_title">New in SceneView Demo</string>
+    <string name="push_default_body">A new sample just landed. Tap to try it.</string>
+    <string name="about_source_title">Source on GitHub</string>
+    <string name="about_release_notes">Release notes</string>
+    <string name="about_license_title">License: Apache-2.0</string>
+    <string name="about_credits_attribution">Credits &amp; model attribution</string>
+    <string name="about_footer">Made with ♥ by Thomas Gorisse and the SceneView contributors</string>
+    <string name="about_author_positioning">Mobile SDKs and the AI agent pipeline behind them · Creator of SceneView, open-source 3D &amp; AR</string>
+    <string name="about_built_with">Built with Google Filament and ARCore</string>
+    <string name="about_no_browser">No browser installed to open %1$s</string>
+    <string name="about_sceneview">SceneView</string>
+    <string name="about_card_docs_title">Documentation</string>
+    <string name="about_card_playground_title">3D Playground</string>
+    <string name="about_card_feedback_title">Send feedback</string>
+
+    <!-- Credits bottom sheet (#1152 Stage 3 — CC-BY attribution surface) -->
+    <string name="credits_sheet_title">Streamed model credits</string>
+    <string name="credits_sheet_subtitle">Every model below is streamed from Sketchfab under CC-BY 4.0. Tap a row to open the original page.</string>
+    <string name="credits_sheet_footer">Bundled (offline) models and HDR environments are credited in assets/CREDITS.md inside the APK.</string>
+    <string name="credits_row_subtitle">by %1$s — CC-BY 4.0</string>
+    <string name="credits_row_open_cd">Open Sketchfab page</string>
+
+    <!-- Stage 3 per-demo offline indicator chip (DemoScaffold v2) -->
+
+    <!-- DemoScaffold v2 bottom-sheet settings (#1154) -->
+    <!-- Identity-pill asset-source suffix (DemoScaffold top row). -->
+    <string name="demo_source_streamed">Streamed</string>
+    <string name="demo_source_streaming">Streaming</string>
+    <!-- Where the model on screen comes from, never the state of the network: "Offline" read
+         as "your phone has no connection" with Wi-Fi up (#4503). -->
+    <string name="demo_source_bundled">Built-in model</string>
+    <!-- Settings-sheet actions + stalled-load card (DemoScaffold). -->
+    <string name="demo_menu_qa_mode">QA mode</string>
+    <!-- The dock item that eases a 3D camera back to its home framing (CameraRecenter.kt). -->
+    <string name="demo_recenter">Recenter</string>
+    <string name="demo_loading_scene_cd">Scene loading</string>
+    <string name="demo_scene_ready_cd">Scene ready</string>
+    <string name="demo_loading_stalled_title">Still loading…</string>
+    <string name="demo_loading_stalled_body">The scene has not rendered a frame yet.</string>
+    <string name="demo_loading_retry">Retry</string>
+    <string name="demo_content_slow">Still loading part of this scene…</string>
+    <string name="demo_content_failed">Part of this scene could not load. Return to the catalog and reopen this demo to try again.</string>
+    <!-- Loading narration (#3825): each line names the step the code is in at that moment,
+         and a trailing ellipsis is animated by NarrationText. Never add a line for a step
+         the code does not actually run. -->
+    <string name="demo_loading_generic">Loading…</string>
+    <string name="demo_settings_title">Settings</string>
+    <string name="demo_settings_fab_cd">Demo settings</string>
+    <string name="demo_more_options_cd">More options</string>
+    <!-- #4558: the identity row's last button gives the 3D view the whole screen. -->
+    <string name="demo_full_screen_cd">Full screen</string>
+    <string name="demo_full_screen_exit_cd">Exit full screen</string>
+    <string name="demo_settings_reset">Reset</string>
+    <string name="demo_settings_reset_cd">Reset demo settings to defaults</string>
+    <!-- The settings sheet has no scrim to tap (#3827), so it carries its own close. -->
+    <string name="demo_settings_close_cd">Close settings</string>
+    <!-- Predictable per-demo reset action (#1966) -->
+    <!--
+        Labeled "Reset demo", not "Reset": since #3328 it sits in the same sheet as the
+        header's settings-scoped "Reset", and two identically-labeled buttons doing
+        different things is exactly the confusion the merge set out to remove.
+    -->
+    <string name="demo_reset_action">Reset demo</string>
+    <string name="demo_reset_cd">Reset this demo to its initial state</string>
+    <string name="demo_reset_done">Demo reset — ready to try again</string>
+    <!--
+      These two sit either side of a heart icon. Neither carries padding
+      whitespace: aapt strips leading and trailing spaces from an unquoted
+      string, which is exactly how "Made with <heart>by Thomas Gorisse" reached
+      production. The gap is a layout concern and is set on the Icon. #3237
+    -->
+
+    <!-- Update banner -->
+
+    <!-- Error states -->
+
+    <!-- Accessibility -->
+    <string name="cd_back_button">Navigate back</string>
+
+    <!-- AR tracking-failure messages (TrackingFailureMessages.kt) — ported
+         from arcore-android-sdk's common/helpers/TrackingStateHelper.java.
+         Each maps a `TrackingFailureReason` to a short actionable hint. -->
+    <string name="tracking_failure_bad_state">AR session error — try restarting the demo</string>
+    <string name="tracking_failure_insufficient_light">Not enough light — try a brighter area</string>
+    <string name="tracking_failure_excessive_motion">Moving too fast — slow down</string>
+    <string name="tracking_failure_insufficient_features">Not enough detail — point at a more textured surface</string>
+    <string name="tracking_failure_camera_unavailable">Camera unavailable — close other camera apps</string>
+
+    <!-- In-app bug report — lightweight, permission-free (successor of #1932/#2188) -->
+    <string name="demo_view_source">View source</string>
+    <string name="feedback_action_cd">Send feedback</string>
+    <!-- Generic close a11y label — also reused by GalleryModelViewerScreen. -->
+    <string name="feedback_cd_close">Close</string>
+    <string name="feedback_report_title">Send feedback</string>
+    <string name="feedback_report_body">The report bundles your device info, the app\'s recent log, and an optional screenshot. Nothing leaves your device until you choose where to send it.</string>
+    <string name="feedback_report_screenshot_include">Include screenshot</string>
+    <string name="feedback_report_screenshot_cd">Screenshot preview</string>
+    <string name="feedback_report_screenshot_unavailable">Screenshot couldn\'t be captured — the report will be text-only.</string>
+    <string name="feedback_report_screenshot_may_be_black">On this device the 3D viewport may appear black in the capture.</string>
+    <string name="feedback_report_screenshot_share_only">The screenshot is attached when you share — the GitHub link can\'t carry an image.</string>
+    <string name="feedback_report_category">Category</string>
+    <string name="feedback_report_category_bug">Bug</string>
+    <string name="feedback_report_category_feature">Feature request</string>
+    <string name="feedback_report_category_question">Question</string>
+    <string name="feedback_report_note_label">Description</string>
+    <string name="feedback_report_note_required">Add a sentence (at least %1$d characters, excluding spaces; CJK characters count as two).</string>
+    <string name="feedback_report_note_placeholder">What would you like to share or ask?</string>
+    <!--
+      Names what the report carries, so "nothing leaves your device until you
+      choose" above is verifiable rather than a promise: %1$s is the screen the
+      report was filed from, %2$s the log-line count (#3390).
+    -->
+    <string name="feedback_report_attached">Attached: %1$s · %2$s</string>
+    <plurals name="feedback_report_log_lines">
+        <item quantity="one">%d log line</item>
+        <item quantity="other">%d log lines</item>
+    </plurals>
+    <string name="feedback_report_preview_show">Preview the attached report</string>
+    <string name="feedback_report_preview_hide">Hide the preview</string>
+    <string name="feedback_report_privacy">Sent only through the app you pick — no account, no upload, no recording. File paths, links and e-mail addresses in the log are masked.</string>
+    <string name="feedback_report_share">Share report</string>
+    <string name="feedback_report_open_github">Send to GitHub</string>
+    <string name="feedback_report_share_chooser">Share feedback</string>
+    <string name="feedback_report_no_app">No app available to send the report</string>
+    <string name="feedback_report_voice_cd">Dictate description</string>
+    <string name="feedback_report_voice_prompt">Describe your feedback</string>
+    <!-- Voice dictation while listening (#4618), shared by every dictating field. -->
+    <string name="voice_dictation_listening">Dictating… pause any time, tap outside the dialog to finish</string>
+    <string name="voice_dictation_stop_cd">Stop dictation</string>
+
+    <!-- "Open with SceneView" (#3482): the label Android shows in the app chooser and the
+         share sheet when another app hands over a supported model file. -->
+    <string name="open_model_filter_label">Open in SceneView Demo</string>
+    <!-- Shown when a handed-over file cannot be read, or is not a model this app opens. -->
+    <!-- A deep link to a demo removed with no replacement (DeepLinkRouter.REMOVED_DEMO_IDS). %1$s is its old title. -->
+    <string name="deep_link_removed_demo">%1$s was removed from the SceneView demo app</string>
+    <string name="open_model_failed">Couldn\'t open that file — SceneView reads .3mf, .glb, .gltf, .stl, .obj and .ply</string>
+    <string name="ar_placement_floor">Floor</string>
+    <string name="ar_placement_wall">Wall</string>
+    <string name="ar_placement_wall_model">TV</string>
+    <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
+    <string name="demo_ar_session_failed">AR could not start. Return to the catalog and reopen this demo to try again.</string>
+    <string name="demo_spatial_answer">Spatial answer</string>
+    <string name="demo_spatial_answer_subtitle">From dimensions to a 3D answer, then real-scale AR</string>
+    <string name="spatial_sentence">Show an 80 × 40 cm desk, 75 cm high, here</string>
+    <string name="spatial_prompt">Describe a dimensioned object</string>
+    <string name="spatial_show">Show</string>
+    <string name="spatial_show_json">Show developer payload</string>
+    <string name="spatial_hide_json">Hide developer payload</string>
+    <string name="spatial_source_user">Dimensions given by you</string>
+    <string name="spatial_source_estimated">Estimated dimensions</string>
+    <string name="spatial_source_measured">Measured dimensions</string>
+    <string name="spatial_view_ar">View in your space</string>
+    <string name="spatial_clear">Clear placement</string>
+    <string name="spatial_back">Back</string>
+    <string name="spatial_back_to_card">Back to 3D answer</string>
+    <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
+    <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
+    <string name="spatial_ar_note">Real scale · 1 metre in the payload = 1 metre in AR. Compare visually; placement depends on surface tracking.</string>
+    <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
+    <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
+    <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>
+    <string name="spatial_error_asset">Unknown asset. Only bundled, allow-listed models are accepted.</string>
+    <string name="spatial_error_label">Use a label of at most 60 characters.</string>
+    <string name="spatial_error_version">Unsupported payload version. Expected version 1.</string>
+    <string name="spatial_error_payload">Invalid spatial payload. Check the version, fields and object kind.</string>
+    <string name="spatial_share_link">Share link</string>
+</resources>

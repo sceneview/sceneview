@@ -1,0 +1,91 @@
+// view_texture_unlit.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Unlit alpha-blended material that draws a rendered Android View as a 3D quad,
+//             ignoring scene lighting (flat passthrough).
+// Used by:    MaterialLoader.createViewInstance (unlit = true) / ViewNode.
+// Parameters:
+//   uvOffset — float2, per-axis UV mirror offset (1,0) flips X for front-camera use.
+//   texture  — samplerExternal, the View's hardware-rendered surface texture.
+// matc profile: A (heavy Android — "-p all -a all", see tools/GenerateFilamat.sh).
+//
+// #2224/#2325: `blending: transparent` composites ONE*src + (1-a)*dst, but Filament does NOT
+//             premultiply unlit baseColor for us. A rendered Android View routinely has
+//             transparent / anti-aliased regions; emitting that straight RGBA made those fringes
+//             composite as `color + (1-a)*bg` (wash-out over bright backgrounds). The fragment
+//             now premultiplies `baseColor.rgb *= baseColor.a` AFTER the inverseTonemapSRGB step
+//             → `lerp(bg, color, alpha)`. (The lit sibling view_texture_lit.mat is unaffected:
+//             the lit shading path premultiplies the shaded output itself.)
+material {
+    name : view,
+    shadingModel : unlit,
+    blending : transparent,
+    doubleSided : true,
+
+    defines : [
+        baseColor
+    ],
+
+    parameters : [
+        {
+            // true when the node is drawn in a Filmic view (createARView), false for the
+            // createView default (PBR Neutral). Set by VideoNode / ViewNode from their view.
+            type : bool,
+            name : inverseFilmic
+        },
+        // Todo: See if still useful
+        // {
+        //     type : bool,
+        //     name : isViewReady
+        // },
+        {
+            type : float2,
+            name : uvOffset
+        },
+        {
+           type : samplerExternal,
+           name : texture
+        }
+    ],
+
+    requires : [
+        position,
+        uv0
+    ]
+}
+
+fragment {
+    // Inverse of the View's tone mapper, so the source colour displays as authored (#4595).
+    // createView grades with PBR Neutral (the default); createARView keeps Filmic, and the node
+    // sets `inverseFilmic` when it is drawn in such a view. The inverse runs in the Rec.2020
+    // space Filament grades in, shared by every pass-through material (#5219).
+    #include "include/view_tone_map_inverse.fs"
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+
+        vec2 uv = getUV0();
+
+        if (!gl_FrontFacing) {
+          uv.x = 1.0 - uv.x;
+        }
+
+        // Set offsetUv if we want to invert around an axis.
+        // In front facing camera, set uvOffset.x to 1 and uvOffset.y to 0.
+        uv.x = uv.x + materialParams.uvOffset.x * (1.0 - 2.0 * uv.x);
+        uv.y = uv.y + materialParams.uvOffset.y * (1.0 - 2.0 * uv.y);
+
+        // Todo: See if still useful
+        // if (materialParams.isViewReady) {
+            material.baseColor = texture(materialParams_texture, uv);
+            material.baseColor.rgb = inverseViewTonemapSRGB(material.baseColor.rgb, materialParams.inverseFilmic);
+            // #2224/#2325 — premultiply by alpha (AFTER the tonemap, so the inverse-tonemap
+            // operates on the straight colour and the premultiply is the last step). With
+            // `blending: transparent` Filament composites ONE * src + (1-a) * dst and does NOT
+            // premultiply unlit baseColor, so straight RGBA composited as `color + (1-a)*bg`.
+            // Premultiplying makes it lerp(bg, color, alpha). a=1 (opaque) is unchanged.
+            material.baseColor.rgb *= material.baseColor.a;
+        // } else {
+        //     material.baseColor = vec4(0.0);
+        // }
+    }
+}

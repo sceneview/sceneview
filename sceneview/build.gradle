@@ -1,0 +1,219 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    id 'filament-tools-plugin'
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.compose.compiler)
+    id 'jacoco'
+}
+
+// *************************************************************************************************
+// Filament Plugin
+// *************************************************************************************************
+//
+// Needed if you want to generate Materials, Indirect Light (IBL) and Skyboxes.
+//
+// 1) Copy/paste the /buildSrc dir into your project root folder
+// 2) Copy/paste the plugins line above (plugins: { id 'filament-tools-plugin' }) and bellow into
+// your app/module build.gradle
+// 3) Download the Filament tools release archive for your development desktop:
+// Filament release download: https://github.com/google/filament/releases
+// (Choose the corresponding version to the filament_version bellow)
+// 4) Copy/paste the Filament Plugin part from the gradle.properties file to your project
+// 5) Sync Gradle and clean your project
+if (project.properties['filamentPluginEnabled']?.toBoolean()) {
+    filamentTools {
+        // Material generation: .mat -> .filamat
+        materialInputDir = project.layout.projectDirectory.dir("src/main/materials")
+        materialOutputDir = project.layout.projectDirectory.dir("src/main/assets/materials")
+        // IBL and Skybox generation: .hdr -> _ibl.ktx and _skybox.ktx
+        iblInputDir = project.layout.projectDirectory.dir("src/main/environments")
+        iblOutputDir = project.layout.projectDirectory.dir("src/main/assets/environments")
+        iblFormat = "ktx"
+    }
+
+    clean.doFirst {
+        delete "src/main/assets/materials"
+        delete "src/main/assets/environments"
+    }
+}
+// *************************************************************************************************
+
+android {
+    namespace = 'io.github.sceneview'
+
+    // Align native library ELF PT_LOAD segments to 16 KB so consumers' APKs are accepted
+    // by Google Play on 16 KB-page-size devices (Android 15+, enforced by Play since Jan 2026).
+    // Filament ships prebuilt .so files; this property rewrites ELF PT_LOAD alignment headers
+    // at pack time. Consumers must also add this to their own app-level build.gradle (#2226).
+    experimentalProperties["android.nativeLibraryAlignmentPageSize"] = "16k"
+
+    compileSdk 37
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 36
+
+        consumerProguardFiles 'consumer-rules.pro'
+
+        buildConfigField 'String', 'VERSION_NAME', "\"${project.properties['VERSION_NAME']}\""
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Enable JaCoCo bytecode coverage on debug unit tests so the
+            // `jacocoTestReport` task below can pull an exec file out of
+            // `build/jacoco/`. See #964.
+            testCoverageEnabled true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    // Preserve compression of filament files
+    androidResources {
+        noCompress 'filamat', 'ktx'
+    }
+
+    lint {
+        warningsAsErrors = false
+        abortOnError = false
+        checkDependencies = true
+    }
+
+    testOptions {
+        unitTests {
+            // Required by Robolectric (SystemHapticEngineRobolectricTest).
+            includeAndroidResources = true
+        }
+    }
+}
+
+// AGP 9 ships built-in Kotlin support, so `org.jetbrains.kotlin.android` is gone
+// and with it the `android { kotlinOptions { } }` block. The Kotlin JVM target
+// now lives in the top-level `kotlin { }` extension AGP registers itself.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
+dependencies {
+    // Compose BOM — manages all Compose artifact versions
+    implementation platform(libs.androidx.compose.bom)
+
+    // SceneView KMP core (collision, math, triangulation)
+    api project(':sceneview-core')
+
+    // Android KTX
+    implementation libs.androidx.fragment.ktx
+
+    // App Startup — EngineWarmUpInitializer is public, and an app opts in to it through its own
+    // manifest, so the Initializer type has to be on the app's classpath.
+    api libs.androidx.startup.runtime
+
+    // Compose
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.foundation
+
+    // kotlin-math
+    api libs.kotlin.math
+
+    // Filament
+    api libs.filament.android
+    api libs.filament.gltfio
+    api libs.filament.utils
+
+    // Fuel — the http(s) client behind `FileLoader`. Its type is public (`FileLoader.fuelManager`),
+    // so it stays. `fuel-android` is deliberately absent: it only swaps the callback executor of
+    // Fuel's async `response { }` handlers for the main looper, which `FileLoader` never uses (it
+    // calls the suspending `awaitByteArray` on Dispatchers.IO), and it is what dragged the
+    // deprecated `org.jetbrains.kotlin:kotlin-android-extensions-runtime:1.4.10` into every app.
+    implementation libs.fuel
+    implementation libs.fuel.coroutines
+
+    // Unit tests (JVM)
+    testImplementation 'junit:junit:4.13.2'
+    // Kotlin reflection — used by SceneAutoFitWiringTest to assert the public `SceneView`
+    // composable actually declares the `autoFitContent` parameter (#1595 regression pin).
+    testImplementation "org.jetbrains.kotlin:kotlin-reflect"
+    // Robolectric — needed by SystemHapticEngineRobolectricTest to exercise the
+    // SDK_INT branches of SystemHapticEngine on a mocked Vibrator (pins the
+    // API 24-25 VibrationEffect-absence crash). Mirrors :arsceneview's setup.
+    testImplementation libs.robolectric
+    // Compose semantics assertions on the JVM, via Robolectric — no emulator. For
+    // NodeEditingRotationBadgeTest: the rotation badge and its live region exist only
+    // during a twist. Test classpath only: the published AAR gains no dependency.
+    testImplementation platform(libs.androidx.compose.bom)
+    testImplementation libs.androidx.compose.ui.test.junit4
+    // The verbatim 2.x agent answers in `agentcompat/` (Answer6, Answer8, Answer10) draw their
+    // loading and error states with Material 3, as an app would: they must compile unchanged.
+    testImplementation libs.androidx.compose.material3
+    // Coroutines test — FrameRatePolicyTest drives `awaitRenderingEnabled` on virtual time to
+    // assert the settled (FrameRatePolicy.OnDemand) path PARKS rather than polls (#3108). A poll
+    // loop cannot
+    // be distinguished from a park by inspection; it can by `advanceUntilIdle()`.
+    testImplementation libs.kotlin.coroutines.test
+
+    // Instrumented tests
+    androidTestImplementation libs.androidx.test.junit
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.rules
+    // Compose test rule — ModelLoadStateComposeTest drives `rememberModelLoadState` in a real
+    // composition. Test APK only: the published AAR gains no dependency.
+    androidTestImplementation platform(libs.androidx.compose.bom)
+    androidTestImplementation libs.androidx.compose.ui.test.junit4
+    androidTestImplementation libs.androidx.compose.ui.test.manifest
+}
+
+apply plugin: "com.vanniktech.maven.publish"
+
+// ── JaCoCo coverage report ────────────────────────────────────────────────
+//
+// `./gradlew :sceneview:jacocoTestReport` runs the debug-unit-test suite
+// (already runs in CI) and emits XML + HTML coverage at
+// `sceneview/build/reports/jacoco/jacocoTestReport/`. The XML lands as a
+// CI artefact via the `jacoco-coverage` workflow step so PR comments can
+// surface deltas. No threshold is enforced yet — see #964 follow-up to
+// land a baseline once the headline number is stable across two consecutive
+// CI runs.
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    def fileFilter = [
+        '**/R.class', '**/R$*.class', '**/BuildConfig.*',
+        '**/Manifest*.*', '**/*Test*.*',
+        '**/dagger/**', '**/hilt/**',
+    ]
+    def debugTree = fileTree(dir: "${buildDir}/tmp/kotlin-classes/debug", excludes: fileFilter)
+    def mainSrc = "${projectDir}/src/main/java"
+    sourceDirectories.setFrom(files([mainSrc]))
+    classDirectories.setFrom(files([debugTree]))
+    // AGP 8+ drops the exec file under `outputs/unit_test_code_coverage/`,
+    // not the legacy `build/jacoco/` location the Detekt template uses.
+    executionData.setFrom(fileTree(dir: buildDir, includes: [
+        'outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec',
+        'jacoco/testDebugUnitTest.exec', // fallback for older AGP
+    ]))
+}

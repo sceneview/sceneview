@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the `ar-face` demo (registered by
+     `ArFaceFragment.kt`). Android's resource merger
+     fans every `res/values/*.xml` file in, so `R.string.demo_ar_face_title` etc.
+     remains globally resolvable. Adding a new demo never needs to touch
+     this file or `strings.xml` — see #1870. -->
+<resources>
+    <string name="demo_ar_face_title">Face effects</string>
+    <string name="demo_ar_face_subtitle">Face mesh tracking with 3D overlays</string>
+    <!-- Bottom status pill. Kept to one line at bodyMedium. -->
+    <string name="demo_ar_face_status_aim">Point the front camera at a face</string>
+    <string name="demo_ar_face_status_tracking">Tracking %1$d face(s)</string>
+    <!-- Advisory (NOT a verdict): the front camera is slower to open than the back
+         camera on many devices, so this is shown only after a long grace window and
+         must never claim the camera is permanently unavailable. -->
+    <string name="demo_ar_face_status_starting">Still starting the front camera — point it at a face</string>
+    <!-- Distinct hard-failure message, wired to the real ARCore session-failed callback
+         (permission denied, ARCore unavailable) — a genuine failure, not a slow start. -->
+    <string name="demo_ar_face_status_camera_failed">The front camera could not be started on this device</string>
+</resources>

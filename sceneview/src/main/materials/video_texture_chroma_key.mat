@@ -1,0 +1,68 @@
+// video_texture_chroma_key.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Unlit masked material that draws video frames while keying out one colour
+//             (green-screen style transparency).
+// Used by:    MaterialLoader.createVideoInstance (chromaKeyColor != null) / VideoNode.
+// Parameters:
+//   texture        — samplerExternal, the SurfaceTexture-backed stream of decoded video frames.
+//   chromaKeyColor — float4, the RGB colour to filter out; matching pixels become transparent.
+// matc profile: A (heavy Android — "-p all -a all", see tools/GenerateFilamat.sh).
+material {
+    name : "ChromaKey Video Material",
+    parameters : [
+        {
+            // true when the node is drawn in a Filmic view (createARView), false for the
+            // createView default (PBR Neutral). Set by VideoNode / ViewNode from their view.
+            type : bool,
+            name : inverseFilmic
+        },
+        {
+            // The texture displaying the frames of the video.
+            type : samplerExternal,
+            name : texture
+        },
+        {
+            // The color to filter out of the video.
+            type : float4,
+            name : chromaKeyColor
+        }
+    ],
+    requires : [ uv0 ],
+    shadingModel : unlit,
+    doubleSided : true,
+    blending : masked
+}
+
+fragment {
+    // Inverse of the View's tone mapper, so the source colour displays as authored (#4595).
+    // createView grades with PBR Neutral (the default); createARView keeps Filmic, and the node
+    // sets `inverseFilmic` when it is drawn in such a view. The inverse runs in the Rec.2020
+    // space Filament grades in, shared by every pass-through material (#5219).
+    #include "include/view_tone_map_inverse.fs"
+
+    vec3 desaturate(vec3 color, float amount) {
+        // Convert color to grayscale using Luma formula:
+        // https://en.wikipedia.org/wiki/Luma_%28video%29
+        vec3 gray = vec3(dot(vec3(0.2126, 0.7152, 0.0722), color));
+
+        return vec3(mix(color, gray, amount));
+    }
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 uv = getUV0();
+        if (!gl_FrontFacing) {
+          uv.x = 1.0 - uv.x;
+        }
+        vec4 color = texture(materialParams_texture, uv).rgba;
+        vec3 keyColor = materialParams.chromaKeyColor.rgb;
+        float threshold = 0.675;
+        float slope = 0.2;
+        float distance = abs(length(abs(keyColor - color.rgb)));
+        float edge0 = threshold * (1.0 - slope);
+        float alpha = smoothstep(edge0, threshold, distance);
+        color.rgb = desaturate(color.rgb, 1.0 - (alpha * alpha * alpha));
+        material.baseColor.a = alpha;
+        material.baseColor.rgb = inverseViewTonemapSRGB(color.rgb, materialParams.inverseFilmic);
+        material.baseColor.rgb *= material.baseColor.a;
+    }
+}

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the `animation-physics` demo (registered by
+     `AnimationPhysicsFragment.kt`). Animation only since #4083: its former
+     Physics tab is the `rolling-balls` demo (`strings_demo_rolling_balls.xml`).
+     The retired `animation` and `physics` ids continue to deep-link through
+     `DeepLinkRouter.DEMO_ID_ALIASES`. -->
+<resources>
+    <string name="demo_animation_physics_subject_fan">Dyson desktop fan</string>
+    <string name="demo_animation_physics_subject_drone">DJI Mavic 3</string>
+    <string name="demo_animation_physics_sweep">Wide sweep</string>
+    <string name="demo_animation_physics_gentle">Gentle sweep</string>
+    <string name="demo_animation_physics_hover">Hover</string>
+    <string name="demo_animation_physics_inspect">Inspection flight</string>
+    <string name="demo_animation_physics_title">Product animation</string>
+    <string name="demo_animation_physics_subtitle">Explore a moving product from every angle</string>
+    <string name="demo_animation_physics_loading">Loading %1$s…</string>
+    <string name="demo_animation_physics_no_clip">No animation clip available</string>
+    <string name="demo_animation_physics_clip_loading">Loading…</string>
+    <string name="demo_animation_physics_scrub">Scrub pose · pauses playback</string>
+    <string name="demo_animation_physics_time">%1$.1f / %2$.1f s</string>
+    <string name="demo_animation_physics_blend_to">Blend with a second clip</string>
+    <string name="demo_animation_physics_blend">%1$s → %2$s</string>
+    <string name="demo_animation_physics_weight">%1$d%%</string>
+    <string name="demo_animation_physics_animation_explainer">Pause or scrub to inspect the product in motion. Blend two movements for a gentler sweep or a steadier flight.</string>
+    <string name="demo_animation_physics_subject">Subject</string>
+    <string name="demo_animation_physics_camera">Camera · secondary framing</string>
+    <string name="demo_animation_physics_clip">Animation clip</string>
+    <string name="demo_animation_physics_playback">Playback</string>
+    <string name="demo_animation_physics_speed">Speed</string>
+    <string name="demo_animation_physics_loop">Loop</string>
+    <string name="demo_animation_physics_once">Once</string>
+    <string name="demo_animation_physics_ibl">Brightness</string>
+    <string name="demo_animation_physics_camera_hero">Turntable</string>
+    <string name="demo_animation_physics_camera_reveal">Reveal</string>
+    <string name="demo_animation_physics_camera_vertigo">Vertigo</string>
+    <string name="demo_animation_physics_camera_tracking">Tracking</string>
+    <string name="demo_animation_physics_camera_free">Free</string>
+    <string name="demo_animation_physics_pause">Pause</string>
+    <string name="demo_animation_physics_play">Play</string>
+    <string name="demo_animation_physics_speed_value">%1$.1f×</string>
+    <string name="demo_animation_physics_lux">%1$d lux</string>
+    <string name="demo_animation_physics_clip_status">%1$s · %2$.1f / %3$.1f s</string>
+    <string name="demo_animation_physics_playing">Playing</string>
+    <string name="demo_animation_physics_paused">Paused</string>
+    <string name="demo_animation_physics_blend_status">%1$s → %2$s · blend %3$d%%</string>
+</resources>

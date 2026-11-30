@@ -1,0 +1,253 @@
+# Maestro flow — the AR demos (33 legs).
+#
+# Since #2239 the app splits these across four catalogue sections (AR Placement,
+# AR Tracking, AR Understanding, AR Anchors); this file stays one QA grouping —
+# see the note in catalog.yaml.
+#
+# `ar-instant-placement` was folded into `ar-placement` (#3405) — its subject is a
+# mode of that demo now, and its deep link resolves through DEMO_ID_ALIASES.
+#
+# `ar-terrain` and `ar-rooftop` were folded into `ar-geospatial-anchors` (#2239).
+# Both legs are KEPT: each drives its retired id, and ALIAS_INITIAL_TAB lands them
+# on the Terrain and Rooftop modes respectively, so both capabilities keep their
+# own QA leg.
+#
+# `ar-streetscape` was folded into `ar-scene-mesh` (#3463), then moved to the
+# Streetscape mode of `ar-geospatial-anchors` by samples step 0. Same treatment: the
+# `ar-streetscape` leg is KEPT and drives the retired id, which ALIAS_INITIAL_TAB
+# lands on the Streetscape mode, while the `ar-scene-mesh` leg exercises the mesh.
+#
+# Wave 1 of the AR catalogue clean-up (2026-10-17) retired three AR cards. Their legs
+# are KEPT on the retired ids, each proving its alias: `ar-scene-mesh` lands on the
+# Streetscape mode of `ar-geospatial-anchors` with the colour switch on,
+# `ar-depth-collider` on the On your table mode of `rolling-balls` and `ar-fog` on
+# `lighting`. `ar-ml-object-label` lost its card but not its route: it is Point & Ask's
+# on-device fallback, so its leg still opens the ML Kit object labels.
+#
+# Samples step 0 (2026-10-02) retired `ar-pose` and `placement-scene` (→ `ar-placement`,
+# Free pose and One call modes), `ar-record-playback` (→ `ar-rerun`, Session MP4 mode), `ar-collaborative`
+# (→ `ar-cloud-anchor`, Collaborative mode) and `ar-hand-tracking` / `ar-xr-face`
+# (→ `ar-xr`). Their legs are KEPT on the retired ids: each one proves its deep-link
+# alias still opens the mode that holds the old content.
+#
+# Run a fast subset of the device-QA harness:
+#   maestro test .maestro/android/ar.yaml
+#
+# AR demos need the ARCore-friendly emulator from
+# `.claude/scripts/setup-ar-emulator.sh` (emulated back camera, host GPU,
+# Google Play Services for AR installed). They launch a live `ARSceneView`;
+# the deep-link flow still exercises tap + drag on the camera surface and
+# asserts the process stays alive — AR tracking quality itself is covered by
+# the ARCore MP4 replay harness (umbrella #1560, slice #1565), not here.
+#
+# Each demo is exercised by the reusable flows/demo.yaml subflow. Demo ids
+# mirror ALL_DEMOS in samples/android-demo .../DemoRegistry.kt.
+appId: io.github.sceneview.demo.qa
+---
+# The AR View tab's LIVE session (consumer entry, not a deep-linked demo) —
+# launcher → Start AR Camera → automatic-placement overlay → back-arrow exit.
+# Closes the QA gap that let #2476 ship (#2482 PR 4/4).
+- runFlow:
+    file: flows/ar-view-live.yaml
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-placement
+      DEMO_NAME: AR Placement
+# One call's SDK availability card cannot be reached through ARCore on an emulator (#4525).
+- launchApp:
+    appId: io.github.sceneview.demo.qa
+    clearState: false
+    stopApp: true
+    arguments:
+      demo: ar-placement
+      tab: one-call
+      qa_mode: true
+      qa_state: ar_start_failed
+- assertVisible: "Couldn't start AR"
+- assertVisible: "Try again"
+- takeScreenshot: "ar-placement-one-call-start-failed"
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-image
+      DEMO_NAME: AR Image
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-face
+      DEMO_NAME: AR Face
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-cloud-anchor
+      DEMO_NAME: AR Cloud Anchor
+# Cloud Anchors gets a second, state-driven pass on top of the generic liveness
+# sweep (#3421): its host / resolve states need a live Cloud project and a second
+# device, so none of them are reachable on an emulator without `--es qa_state`.
+- runFlow:
+    file: flows/ar-cloud-anchor.yaml
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-streetscape
+      DEMO_NAME: AR Geospatial Anchors - Streetscape mode
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-pose
+      DEMO_NAME: AR Pose
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-rerun
+      DEMO_NAME: AR Rerun Debug
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-record-playback
+      DEMO_NAME: AR Record & Playback
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-depth-occlusion
+      DEMO_NAME: AR Depth Occlusion
+# #2239 — closes a pre-existing coverage gap found while auditing the catalogue:
+# `ar-measure` was a registered demo driven by no flow at all.
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-measure
+      DEMO_NAME: Measure
+# Measurement has one explicit commit action; tapping the camera never adds points.
+- launchApp:
+    appId: io.github.sceneview.demo.qa
+    clearState: false
+    stopApp: true
+    arguments:
+      demo: ar-measure
+      qa_mode: true
+- assertVisible: "Add point"
+- assertVisible: "Aim at a surface, then Add point"
+# Tapping the camera commits nothing: the first-point hint is still on screen.
+- tapOn:
+    point: "50%,50%"
+- assertVisible: "Add point"
+- assertVisible: "Aim at a surface, then Add point"
+- takeScreenshot: "ar-measure-add-point"
+- tapOn: "Navigate back"
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-terrain
+      DEMO_NAME: AR Terrain Anchors
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-rooftop
+      DEMO_NAME: AR Rooftop Anchors
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-image-stabilization
+      DEMO_NAME: AR Image Stabilization
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-orbital
+      DEMO_NAME: AR Orbital
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-depth-of-field
+      DEMO_NAME: Portrait focus
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-fog
+      DEMO_NAME: AR Fog alias - Lighting
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-depth-collider
+      DEMO_NAME: Depth Collider alias - Rolling Balls on your table
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-depth-visualization
+      DEMO_NAME: Depth Visualization
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-people-occlusion
+      DEMO_NAME: People Occlusion
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-point-cloud
+      DEMO_NAME: Point Cloud
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-raw-depth-point-cloud
+      DEMO_NAME: Raw Depth Point Cloud
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-plane-node
+      DEMO_NAME: Plane Lifecycle
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-scene-mesh
+      DEMO_NAME: Scene Geometry alias - Streetscape colours
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-scene-semantics
+      DEMO_NAME: Scene Semantics
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-ml-object-label
+      DEMO_NAME: ML Kit Object Labels (Point and Ask fallback)
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: placement-scene
+      DEMO_NAME: One-Call AR
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-collaborative
+      DEMO_NAME: Collaborative AR
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-body-tracker
+      DEMO_NAME: AR Body Tracker
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: point-and-ask
+      DEMO_NAME: Point and Ask
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-hand-tracking
+      DEMO_NAME: AR Hand Tracking
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-surfaces
+      DEMO_NAME: AR Surfaces
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: ar-xr-face
+      DEMO_NAME: AR XR Face
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: wall-placement
+      DEMO_NAME: Wall Placement

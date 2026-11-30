@@ -1,0 +1,1485 @@
+# parity-manifest.yml
+#
+# Android <-> iOS demo-catalog parity ledger (#2801, part of the iOS-parity
+# tracker #2798). One row per Android canonical demo id — the ids in
+# `GeneratedDemos.all` (collated by `samples/android-demo/scripts/collate-demos.sh`
+# from `samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/*Fragment.kt`,
+# NOT `DemoRegistry.kt`, which only declares the schema).
+#
+# Location: repo root (not `samples/ios-demo/`) because this ledger compares
+# TWO platforms — Android's canonical id set against iOS's registry — so it
+# is not an iOS-only artifact. It sits alongside other cross-cutting,
+# machine-readable root files (`llms.txt`, `smithery.yaml`).
+#
+# Retired Android ids are DROPPED from this ledger rather than kept with a
+# marker: the left-hand column is "Android's canonical id set", and an id that
+# is no longer canonical has no row to be in. `ar-instant-placement` left this
+# way (#3405 — folded into `ar-placement`; the Android deep link still resolves
+# through `DeepLinkRouter.DEMO_ID_ALIASES`). Slice 5 also removes the redundant
+# iOS automatic-placement entries: `ar-placement` is its sole placement route.
+# `placement-scene` kept its row until Android samples step 0 folded that
+# SDK-wrapper card into `ar-placement` too (its One call mode); its row is
+# dropped the same way.
+#
+# `iosStatus` is a mechanically-checked CURRENT-STATE fact, not an aspiration:
+#   - working:      the id is a member of iOS's `DemoDeepLinkRegistry.allowedIds`
+#                    AND resolves to a real (non-placeholder) destination —
+#                    either its own scene, or (L0.6, #2804) an alias to
+#                    another id's scene (an umbrella id routed to the most
+#                    representative pre-regroup granular scene).
+#   - stub:         the id is a member of `allowedIds` but currently falls
+#                    through to the honest placeholder (a `*Scene.swift` file
+#                    exists but is `@available false`). NO ROW USES THIS
+#                    TODAY, by design: such a Scene puts a card in the iOS
+#                    Samples tab that opens a "Coming soon" screen, i.e. a
+#                    dead end in a showcase app. #3231 deleted all 21 of them.
+#                    Prefer `android-only` — same honesty, no dead card.
+#   - android-only: the id is NOT a member of `allowedIds` at all today —
+#                    either a genuinely platform-exclusive capability (no
+#                    ARKit equivalent, never planned) or a demo iOS simply
+#                    hasn't reserved an id for yet. The deep link still lands
+#                    on `DeepLinkPlaceholder` via the unregistered-id path, so
+#                    this is not a 404.
+# `reason` is required for every non-`working` row (one line, honest, cites
+# the tracking issue). It is ALSO allowed (optional) on a `working` row as a
+# CAPABILITY CAVEAT — the id resolves to a real screen (so it is honestly
+# `working`), yet a runtime capability behind that screen cannot execute in the
+# demo build (e.g. `ar-cloud-anchor` #2864, whose Host / Resolve need an SDK the
+# demo target does not link). Do NOT delete a `reason` from a `working` row
+# assuming it is stale — read the issue it cites first. `androidStatus` mirrors
+# Android's own `DemoStatus`
+# (Working/KnownIssue/ComingSoon/InReview) for CONTEXT ONLY — it does not
+# constrain `iosStatus`, and nothing relates the two.
+#
+# This paragraph used to assert that the #2798 audit had found a strict
+# correlation — every non-`Working` Android demo landing in iOS's
+# `stub`/`android-only` bucket, "with zero exceptions". That was a snapshot of
+# one afternoon, never an invariant, and it is now plainly false: a row earns
+# `iosStatus: working` the moment iOS resolves it to a real destination,
+# whatever Android's own status is. The three ids that used to prove it
+# (`ar-cloud-anchor`, `ar-depth-collider`, `wall-placement`) have since all
+# gone `Working` or been retired on Android, so this file no longer carries a
+# standing counter-example — which is precisely why the rule is written down
+# rather than left to be re-derived from the rows.
+# Do not enforce the correlation, and never "fix" a row to restore it.
+#
+# ─── CURRENT STATE — measured, not narrated ────────────────────────────────
+# Current ledger (2026-10-29, `camera-path` goes working on iOS): 43 rows, 29 working / 0 stub / 14 android-only.
+# (2026-10-29, + `model-thumbnails` and `camera-path`: 43 rows, 28 working / 0 stub / 15 android-only.)
+# (2026-10-26, +1 android-only: `camera-path`, a keyframed camera orbit with a timeline — no iOS screen yet.)
+# (2026-10-26, +1 android-only: `model-thumbnails`, #4822 — off-screen model thumbnails, no iOS screen yet.)
+# (2026-10-18, after AR catalogue clean-up wave 1, `finger-drawing` and `ar-pool`: 41 rows, 28 working / 0 stub / 13 android-only.)
+# (2026-10-14, +1 android-only: `ar-pool`, Pool in the garden — no iOS screen yet.)
+# (Wave 1, 44 -> 41 rows: three AR cards retired and DROPPED per the ledger rule.
+#  `ar-depth-collider` is the On your table mode of `rolling-balls`, `ar-scene-mesh`
+#  the colour switch of the Streetscape mode of `ar-geospatial-anchors` and `ar-fog`
+#  lands on `lighting`. `ar-ml-object-label` lost its card but keeps its row: it stays
+#  registered as Point & Ask's on-device fallback (#2648). iOS keeps its
+#  `ar-depth-collider` and `ar-scene-mesh` screens: they are listed in the `ios:` of
+#  `rolling-balls` and `ar-geospatial-anchors`, the delete list of an iOS rewrite.)
+# (2026-10-02, iOS samples step 0: 49 -> 35 iOS cards, `secondary-camera` included. Every
+#  absorbed iOS card is now a mode of the card that absorbed it and its id an alias, so no
+#  row changes status; the `ios:` lists name the 35 scene ids only. iOS allowedIds:
+#  35 scenes + 22 aliases = 57.)
+# (Android samples step 0, 51 -> 43 rows: five android-only ids retired into the cards that
+#  absorbed them — `placement-scene`, `ar-collaborative`, `video-recording`,
+#  `ar-hand-tracking`, `ar-xr-face` — DROPPED per the ledger rule; +1 android-only `ar-xr`.
+#  Four working ids retired the same way and DROPPED: `ar-pose` (Free pose mode of
+#  `ar-placement`), `ar-record-playback` (Session MP4 mode of `ar-rerun`),
+#  `double-pendulum` (Pendulum mode of `rolling-balls`) and `secondary-camera` (PiP mode
+#  of `camera-gestures`); on iOS the first three are aliases of those same cards, and the
+#  `secondary-camera` scene is listed in `camera-gestures`' `ios:`.)
+# (android-only -> working: `splat-preview`, drawn as a point cloud on iOS — no splat renderer yet.)
+# (+1 android-only: `ar-splat-room`, #4023 — a dollhouse of your Rerun recording since #4075.)
+# (+1 android-only: `finger-drawing`, #4082 — 3D and AR modes; iOS counterpart in #3907.)
+# (+1 working: `cosmos` — iOS port with SceneViewSwift `.bloom`, iOS 26+ for the glow.)
+# (android-only -> working: `contact-shadow-preview` — procedural contact-shadow quads.)
+# (android-only -> working: `secondary-camera` — two SceneViews over one shared state, cloned helmet.)
+# The duplicate iOS one-call placement row was removed by explicit product decision;
+# Android keeps that SDK-wrapper screen as the One call mode of `ar-placement` (step 0).
+# Historical recounts below retain their measurement dates.
+# Every tally in this file lives HERE and in the per-section banners below.
+# Do NOT append a new "and now it is X/Y" paragraph when a port lands: that is
+# exactly how this header came to carry four mutually contradictory counts at
+# once (22/18/13, then 28/25, then 29/24, then 30/23) while the real numbers
+# were something else again. Update these two places in the same PR — BY HAND.
+# CI recounts them since #3650 — but ADVISORY only: the `demo-parity` job
+# warns with the right number and stays green, so a stale tally still merges
+# if you ignore it. Recount before you touch a row; if you forget, read the
+# job's warning and fix the banner in a follow-up.
+#
+# Recount, never hand-edit:
+#   python3 -c "import yaml,collections; print(collections.Counter(
+#     r['iosStatus'] for r in yaml.safe_load(open('parity-manifest.yml'))['demos']))"
+#
+# Measured 2026-08-23, after #3275 retired the `placement-reticle-preview` card
+# from the Android catalogue (a non-AR developer preview of the placement
+# visuals, absorbed by the canonical tap-to-place experience — #2482). The iOS
+# scene still exists and still opens, so iOS is now one card ahead here; that is
+# an iOS-side retirement, tracked separately, not a parity regression to "fix"
+# by putting the Android card back. Previous reading: 2026-08-17, after #3231
+# deleted every coming-soon card from the iOS demo — 54 Android ids,
+# 34 working / 0 stub / 20 android-only.
+# Re-measured 2026-09-03, after #3405 folded `ar-instant-placement` into
+# `ar-placement` (one AR placement flow, with instant placement as a mode).
+# Counted, not carried over — the 2026-08-23 reading above said "53 fragments"
+# while there were 54, so do not trust an inherited number here.
+#   - Android: 53 fragments — 42 Working / 5 KnownIssue / 2 ComingSoon / 4 InReview.
+#   - This ledger carries 52 of those 53. `gesture-feedback-preview` has no row
+#     and never had one — a pre-existing gap, not something #3405 removed.
+#
+# Re-measured again 2026-09-03, after #2239's catalogue-regroup slice: `fog` ->
+# `lighting-lab`, `gesture-feedback-preview` -> `camera-gestures`, and
+# `ar-terrain` + `ar-rooftop` -> the new `ar-geospatial-anchors`. Counted, not
+# inherited:
+#   - Android: 50 fragments — 41 Working / 4 KnownIssue / 2 ComingSoon /
+#     3 InReview.
+#   - This ledger carries 50 of those 50: the `fog` and `ar-rooftop` rows were
+#     dropped (retired ids are dropped, not marked), the `ar-terrain` row became
+#     `ar-geospatial-anchors`, and the long-standing `gesture-feedback-preview`
+#     gap closed by itself when that id was retired.
+#   - Of the 50 rows: 31 working, 0 stub, 19 android-only.
+#   - iOS is untouched by the regroup: `allowedIds` still resolves every retired
+#     Android id, because the ids retired here were never iOS-side ids.
+#   - iOS: `DemoDeepLinkRegistry.allowedIds` = 56 (48 generated ∪ 8 legacy/
+#     umbrella aliases ∪ 0 residual ids). Every one of the 56 opens a real
+#     screen — the catalogue no longer carries an id that resolves to a
+#     "Coming soon" card.
+#   - Of the 52 rows: 32 working, 0 stub, 20 android-only.
+#
+# Re-measured 2026-09-06, after #3463 folded `ar-streetscape` into the
+# `ar-scene-mesh` card (now titled "Scene Geometry", Mesh / Streetscape modes).
+# Counted from the fragments and from this file, not carried over — and the two
+# disagreed on more than the merge:
+#   - Android: 49 fragments — 40 Working / 3 KnownIssue / 2 ComingSoon /
+#     4 InReview. `ar-scene-mesh` is the one that moved to KnownIssue: it keeps
+#     the badge its absorbed half carried.
+#   - This ledger carries 49 of those 49. The `ar-streetscape` row was dropped
+#     (retired ids are dropped, not marked).
+#   - Of the 49 rows: 31 working, 0 stub, 18 android-only. The banners below
+#     said 32 / 0 / 20 before this pass and had said so since before #3405 —
+#     the two paragraphs above were both wrong, in different directions, which
+#     is what "recount, never inherit" is for. No script recounted them at the
+#     time: `check-demo-id-parity.sh` was absent from the repository then, and
+#     came back (advisory) only with #3650.
+#   - `ar-cloud-anchor`'s `androidStatus` was corrected here too (KnownIssue →
+#     InReview): #3451 rebuilt that screen and moved the fragment to InReview
+#     without touching this row.
+#
+# Re-measured 2026-09-16 (recount pass, no merge of its own). Counted from the
+# fragment files, the two collators' output and this file — the three
+# disagreed again, in three different ways:
+#   - Android: 48 fragments (49 `*Fragment.kt` files minus the `DemoFragment`
+#     base class) — 42 Working / 2 KnownIssue / 2 ComingSoon / 2 InReview.
+#     `collate-demos.sh` reports the same 48.
+#   - iOS: 48 `*Scene.swift` scenes, none `@available false`, plus 8 legacy /
+#     umbrella aliases and 0 residual ids = 56 accepted deep-link ids.
+#   - This ledger carried 49 rows; one of them, `wall-placement`, is no longer
+#     a canonical Android id — #3603 folded it into `ar-placement` and left an
+#     alias behind. Dropped here, per this file's own retired-id rule. The
+#     ledger now carries 48 of 48: 30 working, 0 stub, 18 android-only, and
+#     the banner below said 31 working.
+#   - Two `androidStatus` values were stale, both in the same direction (the
+#     fragment had been promoted without the row following): `ar-cloud-anchor`
+#     InReview → Working, `ar-depth-collider` KnownIssue → Working.
+#   - The structural gap this recount makes visible, and which no row can
+#     express: **22 of iOS's 48 Samples cards carry an id Android RETIRED** —
+#     the #1444 / #2239 / #3405 regroup keys (`animation`, `physics`, `text`,
+#     `image`, `video`, `billboard`, `custom-mesh`, `shape`, `collision`,
+#     `camera-controls`, `gesture-editing`, `dynamic-sky`, `environment`,
+#     `movable-light`, `reflection-probes`, `multi-model`, `scene-gallery`,
+#     `texture-streaming`, `occlusion-material`, `fog`, `ar-instant-placement`,
+#     `wall-placement`). Plus `placement-reticle-preview`, retired by #3275
+#     with no Android alias at all, so that deep link resolves on iOS and
+#     falls through on Android. This ledger's left-hand column is Android's
+#     canonical id set, so an iOS-only surplus card has nowhere to be recorded
+#     here; it is tracked in the backlog issues filed 2026-09-16 instead.
+#
+# How it got here — STRUCTURE, deliberately without counts (the banners below
+# are the live numbers). L0.6 (#2804, closes #2769) made every Android id
+# resolve to SOMETHING honest on iOS (a real screen, an alias to an existing
+# equivalent screen, or a clearly-labeled coming-soon/Android-only card),
+# never a silent no-op:
+#   - Job A: the 6 `#2239`-umbrella ids got a `legacyAliases` entry to their
+#     most-representative pre-regroup granular scene (real content, not a
+#     coming-soon card) → promoted from `android-only` to `working`.
+#   - Job B / Job C: 18 ids with no iOS equivalent got a dedicated stub Scene
+#     file with an honest `comingSoonTitle` → `android-only` became `stub`.
+#     REVERSED by #3231: an honest label on a card that opens nothing is still
+#     a dead end, and 21 of them were the iOS demo's most visible defect. The
+#     stubs are gone, the ids are `android-only` again, and the deep links
+#     resolve exactly as they did — through `DeepLinkPlaceholder`.
+#   - Wave A (#2798) then genuinely ported six AR demos to iOS, promoting
+#     their rows from `stub` to `working`. Three of them were non-`Working` on
+#     Android at the time (`ar-depth-collider`, `ar-cloud-anchor`,
+#     `wall-placement`) — which is what broke the "zero exceptions"
+#     correlation described above. Not special cases: any non-`Working`
+#     Android id lands in iOS's `working` bucket once its port is real,
+#     exactly like a `Working` one.
+#
+# WATCHED, NOT ENFORCED (#3650). `.claude/scripts/check-demo-id-parity.sh`
+# runs on every PR as the `demo-parity` job in `ci.yml`. It reads the live
+# Android fragments, the live iOS registry and this file, and it reports each
+# disagreement as a `::warning` annotation plus a job-summary table. It always
+# exits 0, and the job is `continue-on-error` — nothing here can turn a PR red.
+#
+# That is deliberate, and it is the second attempt. The first version of this
+# script WAS a blocking gate (named here, wrongly, as `ci.yml` -> `repo-hygiene`
+# — a job that never existed); it was deleted wholesale with the agent harness
+# by #3244 (commit 72e5709) and nothing replaced it for three months, during
+# which this header went on asserting a guard that was not there. A gate that
+# fails an honest Android-first PR gets deleted; a warning gets read. If you
+# find yourself wanting to make this blocking again, read #3650 first.
+#
+# So: a row's `iosStatus` disagreeing with the live iOS registry, a retired
+# Android id keeping its row, a banner tally drifting — all three had happened
+# by the 2026-09-16 recount below, all three now WARN on the PR that introduces
+# them, and all three still merge if nobody reads the warning. The manual pass
+# described at the bottom of this block is still the thing that keeps this file
+# honest; the job only makes forgetting it visible.
+#
+# What else verifies something, and is worth running/reading:
+#   - `samples/android-demo/scripts/collate-demos.sh --check` — Android's id
+#     set (`GeneratedDemos.all`) is the left-hand column of this ledger.
+#   - `samples/ios-demo/scripts/collate-ios-demos.sh --check` — iOS's scene id
+#     set (`GeneratedScenes.allowedIds`), the generated half of
+#     `DemoDeepLinkRegistry.allowedIds`.
+#   - `SceneViewDemoTests/DemoRegistryGuardTests` — the iOS-side invariants:
+#     no Samples card is a dead end, every legacy alias targets a live scene
+#     id, `residualIds` never collides with a live scene, and a pinned set of
+#     flagship + android-only ids resolves the way this ledger says.
+#     It checks iOS against itself; it does NOT read this file.
+# Reconciling the two id sets against these rows is a MANUAL pass. Do it, and
+# update this file (status + reason), in the SAME PR that changes either
+# platform's registry — that's the only thing keeping it honest.
+#
+# ─── PARITY — is the iOS screen the Android demo? (2026-09-26, #3907) ───
+# `iosStatus` only answers "does the deep link open a real iOS screen?". A
+# screen can be `working` and still be another demo. Seven fields per row
+# answer the second question, and Android is always the reference:
+#   category  Android's DemoCategory: VIEW_3D | CREATE | PLACE_AR |
+#             UNDERSTAND | DEV_TOOLS (the Showcase sections, in that order).
+#   android   the Android composable the iOS screen must mirror.
+#   ios       EVERY iOS scene id covering this demo; [] when none. An Android
+#             umbrella (one card, several modes) lists each iOS card that
+#             still splits it: those extra cards are the rewrite's delete list.
+#   iosFiles  the iOS view file(s) behind those scenes.
+#   contract  ONE line, the same for both platforms: what the screen shows and
+#             lets the user do, i.e. Android's behaviour.
+#   parity    exactly one value; precedence broken > fake > diverges > identical.
+#               identical            same subject, modes, controls, behaviour
+#                                    and look; only platform-forced gaps.
+#               diverges             a real iOS screen, but the content, modes,
+#                                    controls, look or card structure differ.
+#               missing              no iOS screen, and iPhone ARKit /
+#                                    RealityKit could do it.
+#               fake                 the iOS screen claims or simulates a
+#                                    capability it does not have.
+#               broken               the iOS screen exists; its core function
+#                                    does not work today.
+#               ios-only             an iOS scene with no Android counterpart.
+#               not-feasible-on-ios  Android-only because Apple lacks the API
+#                                    (the evidence names the gap).
+#   evidence  ONE line: the decisive file:line, or baseline defect D<n> from
+#             the 2026-09-22 simulator baseline.
+# After the rows: `iosOnly:` holds the iOS scenes with no Android counterpart
+# (keyed `iosId`), and `shell:` the app frame a decision-maker meets first —
+# tabs, demo chrome, deep links (keyed `surface`). Every iOS scene id appears
+# exactly once, in one row's `ios:` or in `iosOnly`. Two iOS deep-link ids
+# have no scene and so no row: `fog` (a removal notice; Android retired its
+# `ar-fog` card for `lighting` in wave 1) and
+# `ar-instant-placement`, an Android alias iOS never took (see `shell:`).
+#
+# Measured 2026-09-26 from the code at b4bff342e, not from captures:
+#   48 Android rows: 1 identical, 25 diverges, 13 missing, 2 fake, 1 broken,
+#   6 not-feasible-on-ios. iosOnly: 2 ios-only. shell: 6 surfaces, all
+#   diverges.
+#
+# Generated views — never hand-maintain a table of these rows; regenerate.
+# Tally plus one Markdown line per row (paste into an issue as is):
+#   python3 -c "import yaml,collections as C; d=yaml.safe_load(open('parity-manifest.yml')); R=d['demos']+d['iosOnly']; print(dict(C.Counter(r['parity'] for r in R))); print('| Android | iOS | parity | evidence |'); print('|---|---|---|---|'); [print('|', r.get('id') or '-', '|', ', '.join(r.get('ios') or [r.get('iosId') or '-']), '|', r['parity'], '|', r['evidence'], '|') for r in R]"
+# Coverage — every iOS scene listed exactly once (all three lists empty):
+#   python3 -c "import yaml,glob,re,collections as C; d=yaml.safe_load(open('parity-manifest.yml')); s={re.search(r'@sceneId\s+(\S+)',open(f).read()).group(1) for f in glob.glob('samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/*Scene.swift')}; n=C.Counter([i for r in d['demos'] for i in r['ios']]+[r['iosId'] for r in d['iosOnly']]); print('unlisted:', sorted(s-set(n)), 'twice:', sorted(k for k,v in n.items() if v>1), 'no scene:', sorted(set(n)-s))"
+# `check-demo-id-parity.sh` reads none of these fields, so a stale `parity`
+# merges silently: update the row in the same PR that changes either screen.
+
+demos:
+  # ─── working (29) — iOS has a real, non-placeholder destination ─────────
+  - id: animation-physics
+    androidStatus: Working
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt
+    ios: [animation-physics]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/AnimationDemo.swift
+    contract: >-
+      Animation (the Physics tab left for `rolling-balls` in #4083): Fox,
+      Ranger + 4 streamed models, play/pause/speed/loop, camera
+      Hero/Reveal/Vertigo/Tracking/Free
+    parity: diverges
+    evidence: >-
+      iOS (#4236) is the Fox only, offline, on a lit studio stage: Survey/Walk/Run
+      clips with a 0.35 s crossfade, play/pause, speed 0.25-2x, Loop/Once
+      (khronos_fox_clips.usdz, trimmed AnimationViews). Android-only: the Ranger
+      and streamed subjects, scrub, camera shots, brightness and two-clip blend
+  - id: rolling-balls
+    androidStatus: Working
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt
+    ios: [rolling-balls, ar-depth-collider]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/RollingBallsDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/RollingBallsScene.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/DoublePendulumDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ArDepthColliderScene.swift
+    contract: >-
+      Rubber/Steel/Foam ball tray on the themed stage sky (light and dark); opening shot of a
+      steel cue into a six-ball rubber pyramid; material chips drop one ball;
+      Drop, Tilt, Reset on the scene; sheet with counts, Drop 10, Level,
+      pitch and roll sliders. Android: a Pendulum mode holds the former
+      `double-pendulum` card (samples step 0), and an On your table AR mode
+      the former `ar-depth-collider` card (wave 1): Drop, Drop 5, Reset throw
+      balls from the camera that bounce off the real table through depth.
+    parity: diverges
+    evidence: >-
+      #4083: iOS is a Swift port of the Android fixed-step simulation. Captured
+      on Pixel_7a and iPhone 17 Pro sim: same opening shot at rest (Bodies 7 ·
+      impacts 113 on both), and the same drag tilt (tip toward you: impacts
+      151 on both; tip sideways: balls pile in one corner). Both stages follow
+      the theme from the same tokens. Diverges in chrome only: iOS puts Drop,
+      Tilt, Reset and Settings in one bottom toolbar. Pendulum mode: both
+      platforms since step 0 (RollingBallsScene.swift:24-25, `double-pendulum`
+      an alias of it); iOS draws grey links, an orange pivot and no bobs
+      (DoublePendulumDemo.swift:198-221)
+  - id: splat-preview
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat on a `working` row: iOS opens the same capture but
+      draws each point as a small solid dot, not a soft camera-sorted
+      gaussian. SceneViewSwift has no SplatNode yet (item 2 of #2646) and
+      RealityKit has no point primitive; the screen says so on its visible
+      peek line ("points drawn as dots") and in its sheet.
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/SplatPreviewDemo.kt
+    ios: [splat-preview]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/SplatPreviewDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/SplatScan.swift
+    contract: >-
+      Render the bundled raccoon_family.spz as a Gaussian-splat cloud,
+      orbitable, with a splat-count slider and a file readout
+    parity: diverges
+    evidence: >-
+      Same file (the Android asset, referenced by the Xcode project), same
+      decode (SPZReader, a Swift port of SpzParser's v2/v3 path), same orbit
+      home (scanFraming), same copy, same "Points drawn" slider. Diverges in
+      the look: a point cloud of 233 808 opaque dots instead of splats.
+  - id: ar-body-tracker
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat on a `working` row: iOS detects a body and follows the
+      body anchor's pose, but reads no per-joint data — ARKit's 91-joint
+      `ARSkeleton3D` is not surfaced through a SceneView node type. The
+      catalogue names it "Body anchor tracking" for that reason. Android
+      renders the skeleton.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARBodyTrackerDemo.kt
+    ios: [ar-body-tracker]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARBodyTrackerDemo.swift
+    contract: >-
+      The rear camera finds a person and draws a live skeleton (bones and
+      joints) over them; an aim banner hides once tracked.
+    parity: diverges
+    evidence: >-
+      ARBodyTrackerDemo.swift:147-151 one 6 cm green sphere at the hip;
+      ARSkeleton3D unused; raw ARView, caption without scrim :56; tagged
+      skeleton in ArBodyTrackerScene.swift:9
+  - id: ar-cloud-anchor
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat on a `working` row (#2864): iOS resolves this id to a
+      REAL scene — plane detection, tap-to-place and the anchor lifecycle are
+      live — but the demo target does NOT link Google's `arcore-ios-sdk`, so
+      Host / Resolve stay disabled behind a "Preview" badge and the billed
+      GARSession round-trip cannot run. A missing DEPENDENCY, not a missing key
+      (Android ships it; ARCORE_API_KEY is set). Vendoring arcore-ios-sdk is
+      NOT planned — see #2864 for the reopen conditions.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARCloudAnchorDemo.kt
+    ios: [ar-cloud-anchor]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ArCloudAnchorsScene.swift
+    contract: >-
+      Dock has Host | Resolve. Host: auto-place the lantern, map the room,
+      upload, share the code (clipboard or share sheet). Resolve: paste a code
+      and see the anchor in the same spot. Android: a Collaborative mode holds
+      the former `ar-collaborative` card as a full-screen shared space with no
+      camera: two local viewers, Alice and Bob, each get half the screen
+      (stacked in portrait, side by side in landscape), orbit it on their own,
+      tap the floor to place a cube, sphere or cylinder that appears in the
+      other half, and see each other as a cone (samples step 0, #4390).
+    parity: broken
+    evidence: >-
+      bridge=nil so Host and Resolve are always disabled
+      (ArCloudAnchorsScene.swift:98-100,244-247, #2864). Tap-to-place with
+      plane overlay (:268-276) vs auto (ARCloudAnchorDemo.kt:168)
+  - id: ar-depth-occlusion
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Same bundled Damaged Helmet and 0.3 m preview on both platforms, placed
+      once by the shared controller. Toggles retain the session and transform.
+      Android uses ARCore Depth API pixels; iOS uses LiDAR reconstructed mesh
+      occlusion. The masks and edge quality are not identical. Unsupported
+      devices are blocked before comparison controls appear.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARDepthOcclusionDemo.kt
+    ios: [ar-depth-occlusion]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARDepthOcclusionDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/ARPlacementExperience.swift
+    contract: >-
+      Auto-places the Damaged Helmet (0.3 m); an on/off button compares
+      real-depth occlusion; a top card states the mode and its consequence;
+      the sheet has an explainer, reset and nudge.
+    parity: diverges
+    evidence: >-
+      ARPlacementExperience.swift:134-143 same helmet and toggle in
+      DemoScaffold(.ar); no top state card or sheet explainer
+      (ARFeatureComparison.kt:142,167-171); LiDAR gate is platform-forced
+  - id: ar-depth-visualization
+    androidStatus: Working
+    iosStatus: working
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARDepthVisualizationDemo.kt
+    ios: [ar-depth-visualization]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ArDepthVisualizationScene.swift
+    contract: >-
+      A false-colour environment-depth overlay on the camera feed with a
+      Camera-to-Depth blend slider; unsupported and warming-up banners, never
+      a black screen. A sensor / ML source pill; the ML card reports download,
+      preparing, waiting for anchors, cost, holding, thermal pause and failure.
+    parity: diverges
+    evidence: >-
+      LiDAR replaces the ARCore Depth API; ML is Depth Anything V2 Small on
+      Core ML, 8-bit weights (25.4 MB vs 27.7 MB LiteRT int8), 518x392 input
+      vs 686x518 on Android. Not yet run on hardware: iPhone SE (3rd gen)
+      measurement pending.
+  - id: ar-face
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat on a `working` row: iOS tracks the face ANCHOR via
+      TrueDepth and pins accessories to its pose. RealityKit exposes no
+      morphable face mesh through its standard API, so there is no mesh
+      deformation as on Android's ARCore face-mesh shader — the catalogue names
+      it "Face anchor accessories" rather than "Augmented Faces".
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARFaceDemo.kt
+    ios: [ar-face]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARAugmentedFacesDemo.swift
+    contract: >-
+      The front camera tracks the face and overlays a translucent, lit face
+      mesh that deforms with it; a banner shows aim, tracking or camera
+      failure.
+    parity: diverges
+    evidence: >-
+      ARAugmentedFacesDemo.swift:56-81 a ring of 8 spheres on
+      AnchorEntity(.face), no mesh although ARFaceAnchor.geometry exists; no
+      status banner, no DemoScaffold
+  - id: ar-image
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat on a `working` row: iOS detects and tracks the bundled
+      reference image and follows its anchor. Runtime image-database editing
+      (adding a user-supplied image at runtime) is not wired up.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARImageDemo.kt
+    ios: [ar-image]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARImageTrackingDemo.swift
+    contract: >-
+      Shows the real target image to scan; on detection a toy car sits on it;
+      Capture this view registers the live frame as a new target at runtime;
+      status banner.
+    parity: diverges
+    evidence: >-
+      ARImageTrackingDemo.swift:104-113 anchors a 4 cm blue cube though the
+      toy car is bundled; no runtime capture (Android ARImageDemo.kt:137,330);
+      no DemoScaffold
+  - id: ar-orbital
+    androidStatus: Working
+    iosStatus: working
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/OrbitalARDemo.kt
+    ios: [ar-orbital]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/OrbitalARDemo.swift
+    contract: >-
+      Four animated flyers orbit the user at 1.5 m, with off-screen arrows.
+      Tap to catch one (freeze, scale bump, haptic, ripple); once all four are
+      caught, a tap releases them. Asset-source chip.
+    parity: diverges
+    evidence: >-
+      iOS predates #3341: 8 models, no tap/catch, no arrows
+      (OrbitalARDemo.swift:7,85). No demoChrome, only navigationTitle (:170).
+      Android: OrbitalARDemo.kt:261,435,657
+  - id: ar-people-occlusion
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Same automatically placed bundled helmet, with renderer-only toggles.
+      Android requires Scene Semantics plus Depth API and its person classifier
+      is outdoor-trained; iOS requires personSegmentationWithDepth. These are
+      different segmentation providers, not a claim of identical masks.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPeopleOcclusionDemo.kt
+    ios: [ar-people-occlusion]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARPeopleOcclusionDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/ARPlacementExperience.swift
+    contract: >-
+      The same auto-placed helmet; an on/off toggle compares people occlusion
+      (a person in front hides it); the sheet has an explainer, reset and
+      nudge.
+    parity: diverges
+    evidence: >-
+      Real people occlusion (ARPlacementExperience.swift:38,56-57); the sheet
+      differs: no explainer, an extra Share action :360, nudge 5 cm/15 deg vs
+      2 cm/2 deg :364-371
+  - id: ar-placement
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      The single iOS placement entry, also used by the AR tab: the `Automatic
+      Placement` and `One-Call AR` duplicate iOS scenes were removed in slice 5.
+      Capability caveat on a `working` row: the subject is placed automatically
+      on the first usable surface, bottom-aligned with grounding shadows. The
+      raycast is fixed to `.estimatedPlane` — `ARSceneView` exposes no alignment
+      policy — so there is no "wait for a converged plane" mode as on Android.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPlacementDemo.kt
+    ios: [ar-placement]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ArPlacementScene.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARPlacementDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/ARPlacementExperience.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARPoseDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARLightingDemo.swift
+    contract: >-
+      Floor | Wall | Quick place. Floor and Wall: pick a model on a still
+      pre-AR chooser (4 bundled rows, plus the streamed rows whose thumbnail is
+      known); the camera then auto-places it on the first surface (TV on the
+      first wall), bottom-aligned with a contact shadow; drag/twist/pinch; dock
+      has Models and Reset. Quick place: the same floor flow as a single
+      `AutoPlacementScene` call. Free pose (the former `ar-pose` card): a 0.3 m
+      lantern 1 m ahead, RGB axes gizmo, X/Y/Z offset sliders, live coordinate
+      pill — deep link only (`?tab=free-pose`), no longer in the pill.
+    parity: diverges
+    evidence: >-
+      Core matches (AutoPlacementScene.swift:29-33,
+      ARPlacementController.swift:215-220). No chooser, 2-model Menu
+      (ARPlacementExperience.swift:112-115,339). One card since step 0:
+      Place | Wall | Free pose | Light modes (ArPlacementScene.swift:31-40);
+      Light is the former ar-lighting screen, not a light-estimation toggle
+  - id: ar-plane-node
+    androidStatus: Working
+    iosStatus: working
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPlaneNodeDemo.kt
+    ios: [ar-plane-node]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARPlaneNodeDemo.swift
+    contract: >-
+      Live plane detection with the plane renderer on. One amber 8 cm cube per
+      tracked plane, a pill 'N planes tracked / N detected since start', and a
+      scanning banner.
+    parity: diverges
+    evidence: >-
+      Marker is a flat blue translucent slab (ARPlaneNodeDemo.swift:131-137)
+      vs amber cube (ARPlaneNodeDemo.kt:90,190). Pill copy differs, hardcoded
+      white/black (:199-206). D3 fixed by DemoCover
+  - id: ar-point-cloud
+    androidStatus: Working
+    iosStatus: working
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPointCloudDemo.kt
+    ios: [ar-point-cloud]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARPointCloudDemo.swift
+    contract: >-
+      Tracked feature points drawn in the scene as a brand-cyan point cloud,
+      with a live count, a confidence slider and tracking-failure /
+      still-scanning banners.
+    parity: diverges
+    evidence: >-
+      ARPointCloudDemo.swift:66-70 turns on ARView's yellow debug
+      .showFeaturePoints plus a show/hide toggle; no slider (ARKit has no
+      per-point confidence), material under white text :118
+  - id: ar-rerun
+    androidStatus: Working
+    iosStatus: working
+    category: DEV_TOOLS
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRerunDemo.kt
+    ios: [ar-rerun]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Rerun/RerunShowcaseDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Rerun/RerunSessionsLanding.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Rerun/RerunLiveCaptureView.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Rerun/RerunReplayStage.swift
+    contract: >-
+      3D Scan, plus Session MP4 by deep link. 3D Scan (the card's name on
+      both platforms, #4325) opens on a landing (Start scanning, Watch a sample
+      session, Open file, Your sessions); Start scanning first asks what is
+      scanned (an object, a room, an outdoor area; Android also offers a whole
+      home); a recording replays as a 3D rebuild of the room (camera path,
+      planes, points) and opens as a
+      dollhouse; sessions share as a file, and a live stream to the Rerun
+      viewer saves a .rrd. Session MP4 (Android only, the former
+      `ar-record-playback` card since samples step 0): record the ARCore
+      session, list takes, replay one 1:1 or with a tracking report. The
+      card shows no mode switch: Session MP4 opens by deep link only
+      (`?tab=session-mp4`, or the retired id).
+    parity: diverges
+    evidence: >-
+      Re-measured 2026-10-02 (the old evidence cited the dead
+      RerunDebugDemo.swift, deleted in step 0). iOS opens on Your sessions
+      (RerunShowcaseDemo.swift:9-11): Record a room on-device
+      (RerunLiveCaptureView, :155-162), replay it in 3D, Share exports
+      .rrd/.glb/.usdz/.ply (:239-241,414-461). Scaffold + sheet; no live
+      sidecar stream or stats card as on Android, no Session MP4 mode;
+      the Android .rrd export opens on a default layout (RerunRrdBlueprint)
+      and ends with the footer `rerun rrd verify` asks for (RerunRrdFooter),
+      RerunRRDWriter.swift writes neither yet
+  - id: camera-gestures
+    androidStatus: Working
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt
+    ios: [camera-gestures, secondary-camera]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CameraControlsDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/GestureEditingDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/SecondaryCameraDemo.swift
+    contract: >-
+      Helmet, toy car and lantern on a floor; orbit/pan/zoom with inertia,
+      tap-to-fly, double-tap back; Hero/Front/Side/Top/Close chips; dock
+      Recenter/Cinematic/Move; live azimuth/elevation/distance HUD. Android: a
+      PiP mode holds the former `secondary-camera` card, a picture-in-picture
+      second camera with Top/Side/Front/Corner/Orbit presets (samples step 0).
+    parity: diverges
+    evidence: >-
+      Orange cube + grid, Orbit/Pan/Look pickers, hint rows
+      (CameraControlsDemo.swift:33-47,90-114); Ferrari on opaque plane in a
+      Gestures mode (GestureEditingDemo.swift:83-85,248; one card since
+      step 0), D7 code-only. Since
+      #4218 the Ferrari is bottom-aligned under a pivot on the floor
+      (Android's centerOrigin = Position(y = -1f)), so it stands on its
+      shadow at any pinch; the 3-subject stage is still Android-only. The
+      PiP mode's iOS counterpart is the `secondary-camera` scene (#4250): two
+      SceneViews over one shared state with a cloned helmet, PiP camera at 80 %
+      of Android's distance, Top preset clamped at 85 deg
+  - id: cosmos
+    androidStatus: Working
+    iosStatus: working
+    reason: >-
+      Capability caveat: the bloom runs through RealityKit custom
+      post-processing, iOS 26+ only; on iOS 18-25 the scenes draw without it.
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CosmosDemo.kt
+    ios: [cosmos]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosMeshes.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosGlow.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosSystem.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosWorld.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosSpacetime.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CosmosSpacetimeScene.swift
+    contract: >-
+      Four procedural, real-time scenes in additive HDR light plus bloom: a
+      four-arm spiral galaxy of 60 000 camera-facing star sprites with
+      alpha-blended dust lanes, built in layers so it shows within a second, a plasma
+      star (noise-shaded sphere, Fresnel limb, magnetic loops), a looping
+      burst of ~460 charged-particle tracks, and a vortex flow field of
+      streamlines with travelling pulses. The Star scene opens on a whole
+      system: a ringed world orbits the star, lit by it (terminator,
+      atmosphere rim, ring shadow on the planet, planet shadow on the rings,
+      fading orbit trail); tapping the planet or the star flies the camera
+      there on ease-expressive, round the star (#4192). Whenever the star is
+      on screen, a Starlight | Spacetime pill above the dock lays the system
+      down on a spacetime sheet: the camera rises, the glow drops away, five
+      more worlds and two moons fall into wells the masses carve in a lit
+      fabric (Plummer wells, horizon and sphere shadows, the ringed
+      world's ring shadow), and a drag orbits the camera within 30-70 degrees
+      of pitch; `?tab=spacetime` deep-links to it. Dock picks a scene;
+      an optional tour cycles them and flies to the planet once; Bloom
+      slider; no video, no texture.
+    parity: diverges
+    evidence: >-
+      Same meshes, seeds, cameras, captions and dock. No custom shader on iOS
+      (UnlitMaterial additive quads, camera-facing on the CPU). Motion is
+      rebuilt without a shader: ribbon dashes travel by scrolling a repeating
+      dash atlas through textureCoordinateTransform (dash colours quantized
+      per octave to fit one 8192-texel atlas), stars twinkle through eight
+      phase groups with one material each, and the star surface churns by
+      cross-fading 512x256 plasma frames baked in the background every 1.5 s
+      of scene time (held in Low Power Mode or at a serious thermal state).
+      The ringed world (#4192) shares CosmosSystem's constants, poses, eased
+      flight and tap hit test with Android (unit-tested); its planet and
+      ring shaders are evaluated on the CPU into a 1024x512 planet map and a
+      256x1024 ring map, re-baked off the main thread at up to 8 Hz while
+      the orbit or the camera moves; the star's halo turns and its limb and
+      corona resize as the camera flies. The Flow landscape quarter-turn is ported and rebuilt when the viewport
+      crosses square; captured in a macOS window, where only the brightest
+      light shows (the dim light is lost on macOS in Galaxy and Flow; cause
+      not yet traced). Remaining gaps: the flow nuclei do
+      not churn, the galaxy is built in one pass, the Settings sheet has no
+      "Settings" title (DemoChrome has no parameter for it), and the bloom is
+      added in display space with a baked filmic roll-off standing in for
+      Filament's tone map. Spacetime: Android shades the sheet per pixel
+      (cosmos_spacetime.mat), its hollow's shadow sampled from a horizon map
+      baked once on the CPU (512², CosmosSpacetime.horizonMap); iOS bakes the
+      same map (same march, same 512² over ±4, unit-tested within 1/255) and
+      reads it per fragment through a premultiplied overlay part of the sheet
+      mesh (UnlitMaterial, no tone map), so the hollow's shadow edge matches
+      Android's; the sphere and ring shadows, the ambient occlusion and the
+      spot stay per vertex, and iOS has no drag to orbit the Spacetime camera.
+      Known gap: the star reads paler in Spacetime on iOS, a flat disc with
+      no bloom halo round it, where Android's star keeps its glow over the
+      sheet; and the ringed world's rings stay translucent grey in Spacetime
+      where Android's read near-opaque white (ring peak luma 130 on iOS at
+      CosmosWorldLook.spacetimeRingGain 1.8, 120 at 1.45, 188 on Android, same
+      QA frame, #4256): the gain is rolled off by the CPU filmic and the
+      ring's opacity tops out at 0.62, so a larger gain cannot close it.
+  - id: custom-geometry
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt
+    ios: [custom-mesh, shape]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CustomMeshDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ShapeExtrudeDemo.swift
+    contract: >-
+      A procedural torus-knot ribbon built from raw vertices, rebuilt live
+      from Segments, Twist and Ripple sliders, with a wireframe toggle.
+    parity: diverges
+    evidence: >-
+      The knot matches since #4873 (CustomMeshDemo.swift:15-66,180: Segments,
+      Twist, Ripple, wireframe as unlit prisms because RealityKit has no line
+      mode); left: shape is still a second card (ShapeExtrudeDemo.swift) vs
+      Android CustomGeometryDemo.kt
+  - id: debug-overlay
+    androidStatus: Working
+    iosStatus: working
+    category: DEV_TOOLS
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/DebugOverlayDemo.kt
+    ios: [debug-overlay]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/DebugOverlayDemo.swift
+    contract: >-
+      Sphere-grid presets 1/10/100/500/1000; stress ramp to 1000 that reports
+      the node count where FPS first drops; glass HUD
+      FPS/frame/nodes/tris/sparkline; camera dollies to fit
+    parity: identical
+    evidence: >-
+      DebugOverlayDemo.swift:37-43 cap 1000 and presets as .kt:345,755; slow
+      threshold 55 fps held 3 samples (:272), studio IBL and fit pose (:149,166);
+      triangles exact from the shared mesh, not estimated (#4873)
+  - id: geometry
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt
+    ios: [geometry]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/AllShapesDemo.swift
+    contract: >-
+      Seven spinning SDK primitives (cube, sphere, cylinder, cone, torus,
+      capsule, plane) in the two brand tints on the stage, lit by a studio
+      IBL, full-bleed and fitted
+      to the band the chrome leaves free (2-3-2 block in portrait, one row in
+      landscape); chips over the scene show or hide each one in a fixed slot
+      without moving the camera; dock Animate and Recenter; Settings holds
+      Metallic and Roughness, live, plus Reset.
+    parity: diverges
+    evidence: >-
+      Shapes, finishes, chips, layouts, Animate/Recenter and Metallic/Roughness
+      match since #4873 (AllShapesDemo.swift:14,109,286); iOS adds a Wireframe
+      dock toggle (:54) that GeometryDemo.kt does not have
+  - id: lighting
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt
+    ios: [lighting]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/LightTypesDemo.swift
+    contract: >-
+      One Lighting card: the helmet with chrome and matte probe balls on a
+      floor; rigs Image (7 HDRs, sky, IBL rotation) | Studio (key angle,
+      intensity, colour, fill, rim) | Sun (hour, haze); exposure, auto-orbit,
+      reset.
+    parity: diverges
+    evidence: >-
+      Helmet, probe balls, slate floor, orbit dock and reset now match
+      (#4175); left: LightTypesDemo.swift:172 four of seven HDRs, :559-580
+      one control per rig, no exposure or IBL rotation. The 3 legacy cards
+      left in step 0; their ids open the matching rig. #4603 folded Android's
+      `lighting-lab` card in (IBL intensity, sky switch, reflection probe,
+      SSAO, fog, MSAA/FXAA, dithering under every rig) and dropped its row;
+      iOS folded LightingLabDemo.swift the same way: IBL intensity and sky
+      switch on the Image rig, the sunset reflection probe under every rig,
+      Sky and Reflections in the dock, `lighting-lab` and `reflection-probes`
+      aliased to `lighting`. No fog, SSAO, MSAA/FXAA or dithering: RealityView
+      on iOS exposes none, stated in the sheet
+  - id: lines-paths
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LinesPathsDemo.kt
+    ios: [lines-paths]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/LinesPathsDemo.swift
+    contract: >-
+      A tube route through control points: polyline, rounded or spline curve
+      chips, an animated marker leaving a trail over a dashed ground track, a
+      stroke slider in mm, Points and Animate in the dock.
+    parity: identical
+    evidence: >-
+      LinesPathsDemo.swift:13,200 same route constants, curves, marker, trail,
+      dashes and stroke slider as LinesPathsDemo.kt (#4873); the hero orbit
+      manipulator is SceneView autoRotate at the same pose (:30-32)
+  - id: materials
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/MaterialsDemo.kt
+    ios: [materials]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/MaterialsScene.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/MaterialsDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/OcclusionMaterialDemo.swift
+    contract: >-
+      Nine studio spheres (PBR, glass, clearcoat...) under a switchable HDR,
+      on one screen with Gallery (sweep, tap flies in) | Inspect (live PBR
+      sliders, compare split) | Occlusion modes.
+    parity: diverges
+    evidence: >-
+      Gallery wall matches since #4175 (nine procedural presets, sweep,
+      tap to focus) and an Occlusion mode (step 0); left: no Inspect mode
+      and no HDR switch,
+      a pale themed stage instead of Android's blurred grey studio
+      (MaterialsDemo.swift:106-110), crystal is transparency not
+      transmission (no RealityKit lobe, :29-31)
+  - id: model-viewer
+    androidStatus: Working
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ModelViewerDemo.kt
+    ios: [model-viewer]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/ModelViewerScene.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ModelViewerDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/MultiModelDemo.swift
+    contract: >-
+      One Models card: helmet on the stage, lit by Chinese Garden IBL with no
+      backdrop, camera fly-in; dock Models/Lighting/Animate/Recenter + View in
+      AR; Models sheet = 7 GLBs, Park scene (Multi), Surprise me (the
+      Gallery scene left in #4039)
+    parity: diverges
+    evidence: >-
+      Models Fox/Hovercar/Butterfly vs Sofa/Chair/Dish/Ranger
+      (ModelViewerDemo.swift:37-44 vs .kt:277-283); lands on outdoor_cloudy
+      sky (.swift:69,150); Park is a mode (MultiModelDemo, step 0), Gallery
+      left; Browse→ExploreTab (.swift:368); HD
+      poster capped at 400 pt (Theme.swift Stage.posterMaxWidth), Android's
+      spans the stage
+  - id: picking-collision
+    androidStatus: Working
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PickingAndCollisionDemo.kt
+    ios: [collision]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CollisionHitTestDemo.swift
+    contract: >-
+      5 alternating cubes/spheres; a tap ray-casts and lights a shape; a live
+      UI card in 3D (both faces) whose button really clicks and shows n/5 lit;
+      switch to hide the card
+    parity: diverges
+    evidence: >-
+      Shapes + tap-highlight match (CollisionHitTestDemo.swift:36-45,66-83);
+      no in-scene UI card (vs PickingAndCollisionDemo.kt:310-340). D3/D5 fixed
+      (.demoChrome+DemoHint :93-100); D7 code-only
+  - id: spatial-audio
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/SpatialAudioDemo.kt
+    ios: [spatial-audio]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/SpatialAudioDemo.swift
+    contract: >-
+      A looping bell on a sphere orbiting a drawn ring with pulsing wave
+      shells; a glass legend shows source, listener (you), live distance,
+      volume and a meter; Inverse | Linear falloff.
+    parity: identical
+    evidence: >-
+      SpatialAudioDemo.swift: same 0.32 m orbit, 0.10 m emitter, three
+      shells, 64-segment ring; gain from the source-to-camera distance via
+      SpatialAudioNode.updateGain, which turns RealityKit's own rolloff off
+      so the picked curve is the only distance law; legend + meter
+  - id: two-d-in-three-d
+    androidStatus: Working
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt
+    ios: [text, image, video, billboard]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/TextDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ImagePlaneDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/VideoTextureDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/BillboardDemo.swift
+    contract: >-
+      Two modes behind the mode pill. Inspect: tap a part of a procedural
+      rocket and a live Compose card (ViewNode) stands beside it, restyling
+      that part through four material swatches; Spin and Reset in the dock,
+      Always on top in the sheet. Media: a picture (ImageNode), a muted
+      looping video (VideoNode), a camera-facing badge (BillboardNode) and
+      TextNode captions naming each node; Play/Pause and Face camera in the
+      dock.
+    parity: diverges
+    evidence: >-
+      iOS keeps four separate cards (text/image/video/billboard) where
+      Android's Media mode is one scene, and has nothing for Inspect:
+      SceneViewSwift Nodes/ViewNode.swift is a white-plane placeholder
+      (#1035), so no live UI can ride a model there. Android
+      TwoDInThreeDDemo.kt (Inspect) and TwoDInThreeDMediaDemo.kt (Media)
+  - id: contact-shadow-preview
+    androidStatus: InReview
+    iosStatus: working
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ContactShadowPreviewDemo.kt
+    ios: [contact-shadow-preview]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ContactShadowPreviewDemo.swift
+    contract: >-
+      Two boxes side by side: the left bounces over a contact-shadow pool that
+      tightens as it lands, the right hovers with no shadow, for comparison.
+      A wall TV sits on its own pool, with a Floor / Wall / Table preset picker
+      and a one-line verdict on the stage; Shadows in the dock; contact
+      shadows, bounce motion and intensity (0-1.5x) in the sheet.
+    parity: diverges
+    evidence: >-
+      Same room, boxes, TV, camera eye, presets, labels, strings, dock and
+      reset. The pool is the SDK's ContactShadowNode (Android
+      ContactShadowNode parity: opacity mask baked from contact_shadow.mat's
+      falloff), not GroundingShadowComponent, which has no intensity and
+      cannot fall on a wall. Labels fade smoothly instead of
+      Android's show/hide; text is 3D geometry on a dark scrim. The camera
+      aims lower (target y 0.4, Android 0.75) so the grounded box's pool
+      clears the bottom option strip in portrait; the key light is 3 000 lux
+      so the floor is not blown out under RealityKit's tone mapping.
+  - id: camera-path
+    androidStatus: InReview
+    iosStatus: working
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraPathDemo.kt
+    ios: [camera-path]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/CameraPathDemo.swift
+    contract: >-
+      The Khronos Glam Velvet Sofa stands on a floor under a key and rim
+      light with a contact shadow, while the camera plays a 20 s looping
+      cinematic move framed from its bounds (low three-quarter, push in, crane
+      up, high pass behind); a glass timeline bar plays, pauses and scrubs the
+      move with an m:ss clock. No camera gestures: the path owns the camera.
+    parity: diverges
+    evidence: >-
+      Same 16 s orbit (18 deg elevation, 30 deg start, framed from the
+      subject's bounds), same glass play/pause + scrubber + m:ss clock bar,
+      same scrub-pauses-then-resumes rule and QA-mode first-key pause, all on
+      SceneViewSwift Camera/CameraPath.swift (CameraPosePath, CameraPathPlayer).
+      iOS swaps the animated fox for three still subjects (Helmet, Toy Car,
+      Lantern; Next subject in the dock) and adds Orbit / Travelling / Dolly
+      shot chips, the two extra shots being the travelling() and dolly()
+      presets Android's demo does not show.
+
+  # ─── stub (0) — an id in iOS's registry that falls to the placeholder ────
+  # Deliberately empty, and meant to stay that way. A `stub` row means the
+  # iOS catalogue lists a card that opens a "Coming soon" screen — a dead end
+  # in a showcase app, and the most visible defect it can ship. #3231 deleted
+  # all 21 of them; every id below moved to `android-only`, which is the
+  # honest bucket for "iOS has no screen for this". The status stays a legal
+  # value so a future id that
+  # must be *accepted* without having a screen has somewhere to go. (The
+  # value is legal, not enforced — see the header: no script checks this file.)
+
+  # ─── android-only (14) — iOS has no screen, and no catalogue entry ───────
+  # Not a 404: `SceneViewDemoApp.onOpenURL` forwards an unregistered id to
+  # `DemoDeepLinkRegistry.destination(for:)`, which answers with the honest
+  # `DeepLinkPlaceholder`. The cross-platform QR-code contract holds; what
+  # these ids no longer get is a Samples card that leads nowhere.
+  - id: ar-depth-of-field
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — depth-of-field post-process not ported (Phase 2 Wave B,
+      #2798). Its coming-soon Scene stub was deleted in #3231.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARDepthOfFieldDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Portrait focus (#4649): live AR with a real-size sneaker kept sharp
+      while the room blurs by its ARCore depth, like a camera's portrait
+      mode. Original | Portrait before/after switch; the focus follows the
+      sneaker, a tap on the room focuses there (focus ring), a tap on the
+      sneaker comes back; Blur and Focus distance sliders.
+    parity: missing
+    evidence: >-
+      No iOS scene; ARDepthOfFieldDemo.kt (PortraitFocus). LiDAR sceneDepth plus
+      ARView postProcess can do it (#3652)
+  - id: ar-geospatial-anchors
+    androidStatus: KnownIssue
+    iosStatus: android-only
+    reason: >-
+      Platform-locked: ARCore Geospatial terrain and rooftop anchors are a
+      Google-backend service with no ARKit equivalent — not a port target.
+      Android itself is KnownIssue. #2239 merged the former `ar-terrain` and
+      `ar-rooftop` rows into this one card (Terrain / Rooftop modes), and
+      samples step 0 added the Streetscape mode from `ar-scene-mesh`; all three
+      retired ids still resolve through DEMO_ID_ALIASES, and per this ledger's
+      own rule a retired id is DROPPED here rather than kept with a marker.
+      Their coming-soon Scene stubs, and the `ar-terrain-anchors` /
+      `ar-rooftop-anchors` rename aliases that pointed at them, were deleted in
+      #3231.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARGeospatialAnchorsDemo.kt
+    ios: [ar-scene-mesh]
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/ARSceneMeshDemo.swift
+    contract: >-
+      Terrain | Rooftop | Streetscape: resolve a lat/lng anchor against Google
+      terrain or building altitude, or show Streetscape building and terrain
+      geometry outdoors, coloured by class with a legend behind a switch (the
+      former `ar-scene-mesh` card, wave 1). Earth pose readout, Cloud-API-key
+      banner. iOS `ar-scene-mesh` is a LiDAR mesh screen, not this one.
+    parity: not-feasible-on-ios
+    evidence: >-
+      ARKit has no terrain/rooftop anchor: ARGeoAnchor covers Apple-mapped
+      cities only, with no building resolve. The only path is Google's
+      arcore-ios-sdk (unlinked, #2864).
+  - id: ar-image-stabilization
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      Platform-locked: ARCore's Electronic Image Stabilization (EIS) toggle has
+      no public ARKit equivalent — not a port target (#2798). Its Android-only
+      Scene stub was deleted in #3231.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARImageStabilizationDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Listed AR demo since #4649: an
+      auto-placed helmet; Turn stabilization on/off toggles ARCore EIS on the
+      camera feed to compare motion. The card says the difference is subtle.
+    parity: not-feasible-on-ios
+    evidence: >-
+      ARCore ImageStabilizationMode.EIS (ARFeatureComparison.kt:119-123);
+      ARKit exposes no video-stabilization control for its capture session
+  - id: ar-xr
+    androidStatus: ComingSoon
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — Android itself is ComingSoon (headset hand- and
+      face-tracking SDK work), and the Apple equivalent is visionOS-only.
+      Samples step 0 merged the former `ar-hand-tracking` and `ar-xr-face`
+      rows into this one card (Hands / Face modes); both retired ids resolve
+      through DEMO_ID_ALIASES. The card is listed on XR headsets only.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/ArXrFragment.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Hands | Face: Jetpack XR headset hand tracking as a joint-and-bone
+      skeleton, or face tracking as a dense mesh with named regions; on a
+      device without XR a static reference with a preview banner (ComingSoon).
+    parity: not-feasible-on-ios
+    evidence: >-
+      ArXrFragment.kt ComingSoon, modes ARHandTrackingDemo / ARXrFaceDemo;
+      listed only when isXrDevice (ListedDemos.kt). Apple 3D hand tracking and
+      wearer face tracking are visionOS-only; iPhone ARKit has neither
+  - id: ar-measure
+    androidStatus: InReview
+    iosStatus: android-only
+    reason: >-
+      Landed on Android only (#531). NOT platform-locked — ARKit raycasting
+      plus scene reconstruction covers every brick this demo needs, so an iOS
+      port is expected rather than excluded; iOS simply has no id reserved for
+      it yet. Porting it is tracked by the iOS-parity epic #894 / #2798.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARMeasureDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Centre target + Add point: chained points with world-anchored cm labels,
+      close the loop, bounding box, and the hit source (plane/depth/feature)
+      shown per point.
+    parity: missing
+    evidence: >-
+      No iOS scene; ARKit raycast + scene reconstruction cover it.
+      ARMeasureDemo.kt:108,479
+  - id: ar-ml-object-label
+    androidStatus: KnownIssue
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — Vision/CoreML object labeling not ported (Phase 3,
+      #2798). Its coming-soon Scene stub was deleted in #3231. Android marked
+      KnownIssue in samples step 0: labels are unreliable on device. Since
+      wave 1 (#4608) it has no Android catalogue card either: it stays
+      registered as Point & Ask's on-device fallback on phones without AICore
+      (#2648), reached only from Point & Ask's "unavailable" card.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARMLObjectLabelDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Detects real objects in the camera feed and pins a 3D billboard label
+      with the category name on each.
+    parity: missing
+  - id: ar-surfaces
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — added to Android after iOS stopped tracking the
+      catalog. Its coming-soon Scene stub was deleted in #3231. Was
+      ar-plane-renderer-v2 until #4307 made that renderer the only one.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARSurfacesDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Detected surfaces drawn by type: round dots on floors and tables,
+      upright dashes on walls, hollow rings on ceilings, slivers below a
+      minimum size skipped. Tap a floor to place a sofa; the surfaces fade,
+      the sofa stays movable (drag, twist, pinch, tap elsewhere), the
+      surfaces return during a drag, and the dock keeps Surfaces and Reset.
+    parity: missing
+    evidence: >-
+      No iOS scene. SceneViewSwift's PlaneVisualizer draws one look for every
+      ARPlaneAnchor; alignment and classification could drive the three
+      marks, and the fade-on-placement with an editable entity is not there.
+      ARSurfacesDemo.kt:180
+  - id: ar-raw-depth-point-cloud
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — raw depth point cloud not ported (Phase 2 Wave B,
+      #2798). Its coming-soon Scene stub was deleted in #3231.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRawDepthPointCloudDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      A screen-space point cloud of raw depth samples over the camera,
+      filtered by a confidence-threshold slider.
+    parity: missing
+    evidence: >-
+      No iOS scene; ARRawDepthPointCloudDemo.kt:222. sceneDepth.depthMap plus
+      confidenceMap cover it on LiDAR iPhones (#3652)
+  - id: ar-scene-semantics
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — scene semantics not ported (Phase 3, #2798). Its
+      coming-soon Scene stub was deleted in #3231.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARSceneSemanticsDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Outdoor per-pixel segmentation into 12 classes (sky, building, road...)
+      as a colour overlay with a Camera-to-Semantic slider and a live top-3
+      label HUD.
+    parity: not-feasible-on-ios
+    evidence: >-
+      ARSceneSemanticsDemo.kt:204,394. ARKit and Vision have no outdoor
+      per-pixel classifier, only LiDAR indoor mesh classes; would need a
+      bundled Core ML model (#3652)
+  - id: point-and-ask
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen — a port would use Apple's Foundation Models (#2648)
+      rather than Gemini Nano. Its coming-soon Scene stub was deleted in #3231.
+    category: UNDERSTAND
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAskDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Tap anything: the AR frame and a question go to an on-device model; the
+      streamed answer shows on screen and pins in world space; long-press
+      drops a prop; voice input.
+    parity: missing
+    evidence: >-
+      No iOS scene; PointAndAskDemo.kt:229-233. Apple Foundation Models on
+      device, no SDK surface yet (#3654, #2648)
+  - id: ar-splat-room
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen. Added to Android in #4023 as a stock splat capture;
+      since #4075 it stands the user's own Rerun recording on a table, which
+      the iOS Rerun demo does not offer yet.
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RoomDollhouseScreen.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      The newest room recorded in the 3D Scan demo (or the session picked from
+      its menu or at the end of its replay), ceiling cut away, auto-placed on
+      the first horizontal surface as a miniature at a model maker's scale
+      (about 1:12 for a bedroom, 35 cm longest side); drag, twist and pinch
+      (25-400 %), Real size / Miniature, Reset, and a 3D view without AR. No
+      recording kept: "Record your room", never a stock asset.
+    parity: missing
+    evidence: >-
+      The iOS Rerun demo records and replays sessions but has no View in AR
+      action; an iOS port reuses its replay layers under an anchor
+  - id: ar-pool
+    androidStatus: InReview
+    iosStatus: android-only
+    reason: >-
+      No iOS screen. Added to Android on 2026-10-14 with the occluder-mesh
+      seam (`ARCameraStream.isOccluderMeshEnabled`) it is built on; not
+      ported (#2798).
+    category: PLACE_AR
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARPoolDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      A real-size in-ground pool placed by the shared automatic-placement
+      flow and dug into the real ground: an invisible occlusion hull around
+      the liner keeps the camera's lawn on screen everywhere but the opening,
+      so the walls, Roman steps and floor show only through it, under a stone
+      coping. Transparent water with ripples, caustics, sky reflection and
+      depth tint; 6 x 3, 8 x 4 and 10 x 5 m presets, 1.2-1.5 m deep; white,
+      sand, light grey or blue liner; optional night mode: a transparent
+      black veil over the camera image darkens the garden, the pool's own
+      surfaces dim with it, and two underwater lamps light the water around
+      them. Drag and twist; pinch never resizes it (real size is locked).
+    parity: missing
+    evidence: >-
+      No iOS scene; ARPoolDemo.kt. RealityKit's OcclusionMaterial on a mesh
+      built from the same PoolGeometry hull is the iOS equivalent of the
+      occluder; the pool shell ports as a MeshResource
+  - id: finger-drawing
+    androidStatus: Working
+    iosStatus: android-only
+    reason: >-
+      No iOS screen yet. Added to Android first in #4082; the iOS counterpart
+      is tracked in #3907.
+    category: CREATE
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/FingerDrawingDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Draw with one finger: each stroke is a smooth round tube, thicker where
+      the finger is slow, on a plane through the stage centre facing the
+      camera; Orbit turns the stage and the next stroke lies on the new
+      plane. AR mode: strokes painted 35 cm in front of the phone and hung on
+      anchors. Colour (five), Thickness, Undo and Clear in the sheet.
+    parity: missing
+    evidence: >-
+      No iOS scene; FingerDrawingDemo.kt, FingerDrawingArDemo.kt,
+      internal/FingerDrawing.kt. MeshResource from a MeshDescriptor and an
+      AnchorEntity cover it (#3907)
+  - id: model-thumbnails
+    androidStatus: InReview
+    iosStatus: android-only
+    reason: >-
+      No iOS screen. Added to Android in #4822 with the experimental
+      `ModelSnapshot` / `rememberModelThumbnail` API it demonstrates; not
+      ported (#2798).
+    category: DEV_TOOLS
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ModelThumbnailsDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      A model library whose cards show thumbnails of 9 of the 10 bundled
+      GLBs (the night circuit, a quantized set, is left out on purpose), from
+      two angles, rendered off screen on the screen's engine one at a time,
+      framed whole on a transparent background; a model that cannot be
+      rendered shows an explicit failed cell.
+    parity: missing
+    evidence: >-
+      No iOS scene; ModelThumbnailsDemo.kt. RealityKit's offscreen
+      `RealityRenderer` (or an `ARView` snapshot) is the iOS equivalent
+
+# ─── iOS-only scenes, no Android row: 0 ─────────────────────────────
+# Keyed `iosId`, not `id`, so check-demo-id-parity.sh never reads them as
+# stale Android rows. Every iOS scene is listed in exactly one Android row's
+# `ios:` list above. Samples step 0 (2026-10-02) emptied this section:
+# `ar-lighting` became the Light mode of `ar-placement`, and
+# `placement-reticle-preview` was removed (its deep link lands on the
+# placeholder) — the reticle lives in AR Placement, on a real camera.
+iosOnly: []
+
+# ─── App shell, what a decision-maker sees before any demo: 6 ───────────
+# Same fields as the rows; `surface` names the screen, not a deep-link id.
+shell:
+  - surface: showcase
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/ui/home/HomeScreen.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Tabs/ShowcaseTab.swift
+      - samples/ios-demo/SceneViewDemo/Views/Home/HomeHero.swift
+      - samples/ios-demo/SceneViewDemo/Views/Home/HomeListRow.swift
+      - samples/ios-demo/SceneViewDemo/Views/Home/HomeFilter.swift
+    contract: >-
+      Header (search + What's new) that turns to frosted glass once the
+      list scrolls under it (surface 72 % / 78 % over a 24dp blur, API 31+),
+      2-page featured pager (FEATURED_PAGER_IDS: Models live, Cosmos), then
+      a list of picture cards: "Featured" as 2:1 banners dissolving downward
+      (FEATURED_IDS minus the pager's pages: AR placement, AR Rerun,
+      Materials; a demo is pushed once above the chips, pager then Featured
+      then the What's-new row, homeTopSections, #4304), the What's-new row
+      opening the What's-new sheet over the whole catalogue (never the
+      filter chip), Browse-online row, 5 chips (the selected chip toggles
+      back to All, Back clears the filter, a filtered list ends on "Show
+      all N samples", #4304), section headers, one card per demo (under
+      "All" a Featured banner is not listed again, HomeTopSections.catalogue;
+      a chip or a search lists every match) with its capture
+      over the leading half dissolving sideways into an ambient ground
+      taken from the picture (HomeAmbient, luminance 0.035 dark / 0.84
+      light), 20dp corners, 10dp apart, New/Updated chip on the title line,
+      one column on a phone
+    parity: diverges
+    evidence: >-
+      Featured order, 5 section chips and section headers match since #3907
+      (ShowcaseTab.swift, HomeCatalogue in HomeFilter.swift); Featured skips
+      ar-splat-room (#4075), which has no iOS screen. The grouped list
+      matches since home-rows-fused-ambient (HomeListRow.swift: fused rows
+      and Featured banners, HomeAmbient with Android's arithmetic and test
+      cases, Theme.swift row tokens equal to SceneViewTokens.Home, 340pt
+      iPad columns, Browse-online row under Featured), from the same
+      captures (12 imagesets shared with Android, tools/demo-previews/README.md).
+      The header turns to glass once scrolled (ShowcaseTab.swift
+      HeaderGround: iOS 26 Liquid Glass, ultraThinMaterial before) since
+      #4208. Since #4312, HomeTopSections in HomeFilter.swift assigns each
+      picture once, hero then Featured then fresh ids; All omits banner rows,
+      while a chip or search lists every match. On screen the order is
+      Android's: hero, What's-new row, Featured. The What's-new row opens
+      WhatsNewSheet over the Home as it stands (a chosen chip stays chosen;
+      the sheet waits for the release notes, Android's contentReady), every
+      selected filter chip toggles back to All, and a chip-filtered list ends
+      on "Show all N samples" (whole catalogue count, clears the chip, hidden
+      while searching as on Android; iOS also returns to the top of Home).
+      HomeFilterTests.swift mirrors Android's decision tests. Remaining
+      differences: a single Models HomeHero instead of the two-page pager
+      (Cosmos remains a banner); the What's-new row has no picture and retains
+      the total fresh count even when all fresh pictures appeared above;
+      Android Back handling has no iOS equivalent.
+  - surface: ar-view
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/ui/ArViewTab.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Tabs/ARTab.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/ARPlacementExperience.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/ARExperienceContainer.swift
+    contract: >-
+      Launcher (status line, Start AR Camera, 6 featured + 'All AR demos (N)')
+      -> shared auto-placement; dock Models·Reset·Settings; 6-model picker
+      sheet; SDK coaching; unsupported card
+    parity: diverges
+    evidence: >-
+      iOS picker = 2 models in a Menu inside Settings
+      ARPlacementExperience.swift:112,339, no dock items :134; launcher 5
+      cards, no All-AR grid ARTab.swift:102; Android ArViewTab.kt:345,619,747
+  - surface: explore
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/ui/explore/ExploreTabScreen.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Tabs/ExploreTab.swift
+      - samples/ios-demo/SceneViewDemo/Services/GallerySources.swift
+    contract: >-
+      From the Home Browse-online card (above the chips): featured stage,
+      expandable search, Trending rail, compact source filter
+      (Sketchfab/Icosa/Poly Haven), curated samples
+    parity: diverges
+    evidence: >-
+      Since the second home parity pass: the same hero stage (first
+      Trending model, source pill, title, View in 3D) above a Trending rail
+      that leaves it out, and the source picker is a segmented control (the
+      iOS counterpart of Android's connected button group). iOS keeps its
+      inline search field instead of the floating search pill.
+  - surface: about
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/ui/RootScreen.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Tabs/AboutTab.swift
+    contract: >-
+      Identity (mark, version, tagline), Support card (Open Collective, GitHub
+      Sponsors), groups More apps (each app's own store listing: Google Play
+      on Android, App Store on iOS — only apps live on that store) / Learn /
+      App (Send feedback, Release notes) / Legal (License, Credits), footer
+    parity: diverges
+    evidence: >-
+      iOS: 5 flat cards, no Learn / App / Legal groups, no Send feedback, no
+      Release notes; AboutTab.swift `aboutCards`; other tagline in `identity`;
+      Android RootScreen.kt:381-440.
+      More apps group on both: Android lists 3D AR Model Viewer and Will It
+      Fit (Google Play); iOS lists 3D AR Model Viewer only (`MoreApp.all`,
+      App Store id 6790808866) — Will It Fit has no App Store release, and an
+      iOS app does not link another store. On iOS the group sits under the
+      identity block, where Android has it under the support card;
+      no Support card on iOS by design: App Review rejected 4.48.0 under
+      guideline 3.1.1 (donation links outside In-App Purchase), #4197.
+      The identity mark is a 3D stage since #4215 (`AboutTab.swift`'s
+      `AboutMarkStage`: cube, two orbit rings, satellites, icon placeholder
+      crossfade once the lighting has landed; key light 6 000 lux over the
+      studio IBL at exponent 0.5, tuned against Android's capture). iOS is
+      ahead here: Android main still shows the flat icon sized by
+      `SceneViewTokens.About.markSize`.
+  - surface: demo-chrome
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/DemoScaffold.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Components/DemoScaffold.swift
+      - samples/ios-demo/SceneViewDemo/Views/Components/DemoSheet.swift
+    contract: >-
+      Every demo: glass back + identity pill, dock + Settings sheet (1/3 rest,
+      detent persisted per demo), umbrella mode selector, theme-independent
+      chrome over scene
+    parity: diverges
+    evidence: >-
+      9 iOS demos off the scaffold keep the system 'Close' bar
+      ShowcaseTab.swift:262; detent not persisted DemoScaffold.swift:532;
+      umbrella mode pill since step 0 (DemoModeHost.swift)
+  - surface: deep-links
+    category: SHELL
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/DeepLinkRouter.kt
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/DemoDeepLinkRegistry.swift
+      - samples/ios-demo/SceneViewDemo/DeepLinkRouter.swift
+    contract: >-
+      Every live id and every retired alias opens the matching screen; unknown
+      ids are ignored (Android returns null)
+    parity: diverges
+    evidence: >-
+      Android aliases DeepLinkRouter.kt:82-190; iOS legacyAliases
+      DemoDeepLinkRegistry.swift:71-104, removedIds fog :139; unregistered ids
+      -> DeepLinkPlaceholder :182

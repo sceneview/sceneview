@@ -1,0 +1,165 @@
+# Maestro flow — "Augmented Reality" iOS demo category — LAUNCH-ONLY smoke.
+#
+# Run a fast subset of the iOS device-QA harness:
+#   maestro test .maestro/ios/ar.yaml
+#
+# RealityKit AR (ARKit world tracking) cannot run on the iOS simulator — there
+# is no camera feed. So every AR id here is a LAUNCH-ONLY smoke (umbrella #1560
+# decision: iOS AR = launch-only): the flow asserts the AR demo screen mounts
+# without crashing and captures one screenshot. It does NOT scan a plane or
+# place a model. AR tracking behaviour is verified by the iOS QA session on a
+# physical device, not by this simulator harness.
+#
+# Two kinds of AR id reach this flow (see flows/ar-demo.yaml):
+#   - Ported AR demos — route to the real iOS AR demo view, which renders a
+#     `simulatorPlaceholder` on the simulator. That copy is the crash gate.
+#   - Unported AR ids — no iOS screen, and since #3231 no Samples card and no
+#     `allowedIds` entry either; the deep link falls through
+#     `SceneViewDemoApp.onOpenURL` to `DeepLinkPlaceholder`.
+#     flows/placeholder.yaml handles those, included here so the AR flow is
+#     the single place every AR deep-link id is smoked.
+#
+# Demo ids mirror Android `DemoRegistry.kt` ALL_DEMOS.
+#
+# Samples step 0 (2026-10-02): `ar-lighting` and `ar-pose` are modes of
+# `ar-placement`, `ar-record-playback` opens `ar-rerun` (its screen video is
+# the Record action of every demo's sheet).
+appId: io.github.sceneview.demo
+---
+# ── Ported AR demos (simulator placeholder text is the crash gate) ──────────
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-placement
+      DEMO_NAME: AR Placement
+      ASSERT_TEXT: "Requires an iPhone with ARKit."
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-orbital
+      DEMO_NAME: AR Orbital
+      ASSERT_TEXT: "AR requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-rerun
+      DEMO_NAME: AR Rerun Debug
+      ASSERT_TEXT: "ARKit is not available in the simulator."
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-image
+      DEMO_NAME: Image Tracking
+      ASSERT_TEXT: "AR requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-face
+      DEMO_NAME: Augmented Faces
+      ASSERT_TEXT: "AR requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-depth-occlusion
+      DEMO_NAME: Depth Occlusion
+      ASSERT_TEXT: "Requires LiDAR."
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-people-occlusion
+      DEMO_NAME: People Occlusion
+      ASSERT_TEXT: "Requires an A12 chip or later."
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-body-tracker
+      DEMO_NAME: Body Tracker
+      ASSERT_TEXT: "AR requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-scene-mesh
+      DEMO_NAME: Scene Mesh
+      ASSERT_TEXT: "AR requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-plane-node
+      DEMO_NAME: AR Plane Node
+      ASSERT_TEXT: "Plane detection requires a physical device"
+- runFlow:
+    file: flows/ar-demo.yaml
+    env:
+      DEMO_ID: ar-point-cloud
+      DEMO_NAME: AR Point Cloud
+      ASSERT_TEXT: "Feature-point detection requires a physical device"
+# ── Unported AR ids (no card, deep link → DeepLinkPlaceholder) ──────────────
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-cloud-anchor
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-eis
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-pose-placement
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-rooftop
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-streetscape
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-terrain
+# ── Newer Android AR ids (added after the 42-id widening, → placeholder) ────
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-image-stabilization
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-depth-of-field
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-fog
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-depth-collider
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-depth-visualization
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-raw-depth-point-cloud
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-scene-semantics
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-ml-object-label
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-collaborative
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-hand-tracking
+- runFlow:
+    file: flows/placeholder.yaml
+    env:
+      DEMO_ID: ar-xr-face

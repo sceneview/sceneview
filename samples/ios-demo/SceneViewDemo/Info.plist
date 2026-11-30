@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleName</key>
+	<string>SceneView</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleDisplayName</key>
+	<string>SceneView</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!--
+		Firebase (demo app only, never the SDK). Analytics without advertising: no IDFA
+		(FirebaseAnalyticsCore, no AdSupport), ad consent denied from the first event,
+		screens reported manually (screen_view). The APNs token is handed to FCM by
+		DemoAppDelegate, so the method-swizzling proxy is off. FCM auto-init is off: no
+		FCM token exists until the user grants the notification permission (PushCenter).
+
+		Collection is off until the user's answer (ConsentStore): Analytics, Crashlytics
+		and analytics storage all default to NO, and DemoAnalytics turns them on only
+		with the consent (in the EEA, UK and Switzerland) or without an opt-out
+		(elsewhere). FIREBASE_ANALYTICS_COLLECTION_ENABLED, never _DEACTIVATED: the
+		latter cannot be undone at runtime.
+	-->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE</key>
+	<false/>
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>SceneView uses the camera to place 3D objects in your real-world space using augmented reality.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>SceneView uses motion sensors to track your device orientation for augmented reality.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SceneView saves AR session recordings (videos) you capture to your Photos library so you can share or revisit them later.</string>
+	<key>UIRequiresFullScreen</key>
+	<false/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportsDocumentBrowser</key>
+	<false/>
+	<!--
+		Open a 3D file from Files, Mail, Messages or any share sheet.
+
+		`LSSupportsOpeningDocumentsInPlace` means the system hands over a
+		security-scoped URL to the original file instead of copying it into the
+		app's Inbox — so opening a 500 MB scan does not duplicate it, and the
+		document browser shows the app as a handler. `OpenedFileViewer` still
+		copies to a temp file before parsing (see its doc comment): the scoped
+		URL is only valid for the duration of the access, and a parse can outlive
+		it.
+	-->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<!--
+				The mesh formats SceneViewSwift parses itself. No system app on
+				iOS opens an STL or a 3MF, which is the whole point: Quick Look
+				reads USDZ and Reality only.
+			-->
+			<key>CFBundleTypeName</key>
+			<string>3D Mesh File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.standard-tesselated-geometry-format</string>
+				<string>public.geometry-definition-format</string>
+				<string>public.polygon-file-format</string>
+				<string>io.3mf.3mf</string>
+				<string>org.khronos.gltf</string>
+				<string>org.khronos.glb</string>
+			</array>
+		</dict>
+		<dict>
+			<!--
+				USD and Reality. `Alternate`, not `Default`: Quick Look is the
+				system handler for these and should stay the one a tap opens.
+			-->
+			<key>CFBundleTypeName</key>
+			<string>3D Scene</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.pixar.universal-scene-description-mobile</string>
+				<string>com.pixar.universal-scene-description</string>
+				<string>com.apple.reality</string>
+			</array>
+		</dict>
+		<dict>
+			<!--
+				A 3D scan of a room recorded with the Rerun demo: the app's own scan
+				file, and the Rerun recording it exports. Both open in the Rerun demo,
+				which keeps them as one of "Your sessions" (`RerunInbox`), not in the
+				3D viewer.
+			-->
+			<key>CFBundleTypeName</key>
+			<string>3D Scan</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.sceneview.scan</string>
+				<string>io.rerun.rrd</string>
+			</array>
+		</dict>
+	</array>
+	<!--
+		Imported, not exported: SceneView understands these formats, it does not
+		define them. `public.standard-tesselated-geometry-format`,
+		`public.geometry-definition-format` and `public.polygon-file-format` are
+		the identifiers Apple's own ModelIO uses for STL, OBJ and PLY; they have
+		no `UTType` constant in `UniformTypeIdentifiers`, so an app that wants to
+		be offered for those files has to declare them. In every case it is the
+		filename-extension tag below that actually routes a file, so a differing
+		identifier elsewhere in the system costs nothing. 3MF is declared just
+		below, exported rather than imported — nothing else on the system defines
+		it.
+	-->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.standard-tesselated-geometry-format</string>
+			<key>UTTypeDescription</key>
+			<string>STL 3D Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>stl</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/stl</string>
+					<string>application/sla</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.geometry-definition-format</string>
+			<key>UTTypeDescription</key>
+			<string>Wavefront OBJ 3D Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>obj</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/obj</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.polygon-file-format</string>
+			<key>UTTypeDescription</key>
+			<string>PLY 3D Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ply</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/x-ply</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<!-- glTF 2.0 (Khronos), JSON form. Opened by SceneViewSwift's own importer. -->
+			<key>UTTypeIdentifier</key>
+			<string>org.khronos.gltf</string>
+			<key>UTTypeDescription</key>
+			<string>glTF 3D Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>gltf</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/gltf+json</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<!-- Binary glTF 2.0 (Khronos). -->
+			<key>UTTypeIdentifier</key>
+			<string>org.khronos.glb</string>
+			<key>UTTypeDescription</key>
+			<string>glTF Binary 3D Model</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>glb</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/gltf-binary</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<!-- Rerun's recording format (rerun.io): the app writes and reads it, Rerun defines it. -->
+			<key>UTTypeIdentifier</key>
+			<string>io.rerun.rrd</string>
+			<key>UTTypeDescription</key>
+			<string>Rerun Recording</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>rrd</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<!--
+		Exported, not imported: no other party on this system declares 3MF at all — it
+		has no Apple identifier, and no stock app opens one. `io.3mf.3mf` is reverse-DNS
+		on the 3MF Consortium's domain (3mf.io), and this declaration is the one that
+		binds the `.3mf` extension and the `model/3mf` MIME type for the whole device.
+	-->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.3mf.3mf</string>
+			<key>UTTypeDescription</key>
+			<string>3D Manufacturing Format</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.3d-content</string>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>3mf</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>model/3mf</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<!--
+				SceneView's 3D scan (`RerunScanFile`): a stored zip of the recorder's
+				three files. Conforms to `public.data`, not `public.zip-archive`, so
+				Files opens it in the app instead of unpacking it.
+			-->
+			<key>UTTypeIdentifier</key>
+			<string>io.github.sceneview.scan</string>
+			<key>UTTypeDescription</key>
+			<string>SceneView 3D Scan</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>svscan</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.entertainment</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!--
+		Sketchfab API key — injected at build time from the
+		`SKETCHFAB_API_KEY` user-defined build setting (passed by CI via
+		`-DSKETCHFAB_API_KEY=...` or `SKETCHFAB_API_KEY="$SKETCHFAB_API_KEY"`
+		on the `xcodebuild archive` command line). When the setting is unset
+		(forks without the secret, contributors building locally without
+		the env var), `SketchfabConfig.apiKey` falls back to the legacy
+		`ProcessInfo` env var path. See
+		`samples/ios-demo/SceneViewDemo/Services/SketchfabConfig.swift`.
+	-->
+	<key>SketchfabAPIKey</key>
+	<string>$(SKETCHFAB_API_KEY)</string>
+	<!--
+		Deep-link entry: scan a QR code on sceneview.github.io / README /
+		docs and land directly on the matching demo screen. Custom scheme
+		mirrors the Android intent-filter (`AndroidManifest.xml`).
+		See .claude/plans/rerun-deeplinks-and-qr.md for the full plan and
+		the verified-Universal-Links follow-up that needs a TEAM_ID +
+		`apple-app-site-association` published on github.io.
+	-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.sceneview.demo</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sceneview</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

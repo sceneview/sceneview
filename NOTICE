@@ -1,0 +1,191 @@
+SceneView
+Copyright 2021-2026 The SceneView Authors
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. You may obtain a copy of the
+License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied.
+
+================================================================================
+Third-party code included in this repository
+================================================================================
+
+--------------------------------------------------------------------------------
+Filament  —  Google
+--------------------------------------------------------------------------------
+
+    Filament
+    Copyright 2015-2026 Google LLC
+    https://github.com/google/filament
+
+    Licensed under the Apache License, Version 2.0.
+
+SceneView renders through Filament on Android, Web and Desktop. Filament's
+prebuilt binaries are consumed as published by Google; no Filament source is
+vendored here.
+
+--------------------------------------------------------------------------------
+Sceneform SDK for Android and ARCore  —  Google
+--------------------------------------------------------------------------------
+
+    Sceneform SDK for Android
+    Copyright 2018 Google LLC
+    https://github.com/google-ar/sceneform-android-sdk
+
+    ARCore SDK for Android
+    Copyright 2017 Google LLC
+    https://github.com/google-ar/arcore-android-sdk
+
+    Licensed under the Apache License, Version 2.0.
+
+The collision and math classes of sceneview-core (io.github.sceneview.collision:
+Box, ChangeId, CollisionShape, Intersections, MathHelper, Matrix, Plane,
+Preconditions, Quaternion, Ray, RayHit, Sphere, TransformProvider, Vector3) and
+of sceneview (Collider, CollisionSystem) are derived from the Sceneform SDK for
+Android. They were translated to Kotlin and modified by the SceneView
+contributors.
+
+arsceneview/src/main/res/drawable-xxxhdpi/sceneview_fit_to_scan.png is adapted
+from the augmented_image_java sample of the ARCore SDK for Android.
+
+arsceneview/src/main/materials/shadow_receiver.mat is a port of ARCore Depth
+Lab's ShadowReceiverMeshShader (Copyright 2020 Google LLC, Apache License 2.0,
+https://github.com/googlesamples/arcore-depth-lab). PlaneDiscoveryGuide in
+arsceneview is a port of ARCore Elements' PlaneDiscoveryGuide (arcore-unity-sdk,
+Copyright 2018 Google LLC, Apache License 2.0). The class color palette of
+sceneview/src/main/materials/semantics_overlay.mat comes from the semantics_java
+sample of the ARCore SDK for Android (Copyright 2023 Google LLC, Apache License
+2.0).
+
+--------------------------------------------------------------------------------
+Depth Anything V2 Small  —  model weights (SceneViewDepthML, iOS)
+--------------------------------------------------------------------------------
+
+    Depth Anything V2 (Small)
+    Copyright 2024 Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang
+    Xu, Jiashi Feng, Hengshuang Zhao
+    https://github.com/DepthAnything/Depth-Anything-V2
+
+    Core ML conversion (DepthAnythingV2SmallF16INT8.mlpackage, default, and
+    DepthAnythingV2SmallF16.mlpackage) by Apple
+    https://huggingface.co/apple/coreml-depth-anything-v2-small
+    revision cfef6f6f2a70783dedc0bfae40cecbc2052285d3
+
+    Licensed under the Apache License, Version 2.0.
+
+The weights are NOT vendored in this repository nor in the SceneViewDepthML
+Swift package. DepthModelStore downloads them at runtime, only when the app
+asks for it, from the pinned revision above and checks every file against its
+SHA-256. Only the Small variant is supported: the Base and Large checkpoints of
+Depth Anything V2 are licensed CC-BY-NC-4.0 and must not be used.
+
+--------------------------------------------------------------------------------
+Earcut and Delaunator  —  triangulation (sceneview-core)
+--------------------------------------------------------------------------------
+
+Earcut.kt is a port of earcut-kotlin-multiplatform
+(https://github.com/Monkey-Maestro/earcut-kotlin-multiplatform),
+Copyright (c) 2020 urbanistic, MIT License, itself a port of mapbox/earcut
+(https://github.com/mapbox/earcut), Copyright (c) Mapbox, ISC License.
+
+Delaunator.kt is a port of Delaunator-Kt
+(https://github.com/ygdrasil-io/Delaunator-Kt), Copyright (c) 2020 Alexandre
+Mommers, MIT License, derived from delaunator-sharp
+(https://github.com/nol1fe/delaunator-sharp), Copyright (c) 2019 Patryk Grech,
+MIT License, and from mapbox/delaunator (https://github.com/mapbox/delaunator),
+Copyright (c) Mapbox, ISC License.
+
+--------------------------------------------------------------------------------
+twolinks  —  double pendulum (sceneview-core)
+--------------------------------------------------------------------------------
+
+DoublePendulum.kt is adapted from twolinks
+(https://github.com/radcli14/twolinks), Copyright (c) 2022 radcli14, MIT
+License.
+
+--------------------------------------------------------------------------------
+Hash without Sine  —  shader hash (android-demo, Matter)
+--------------------------------------------------------------------------------
+
+The steelHash function of samples/android-demo/src/main/materials/matter_steel.mat
+is hash11 from "Hash without Sine" (https://www.shadertoy.com/view/4djSRW),
+Copyright (c) 2014 David Hoskins, MIT License.
+
+The full MIT and ISC license texts are reproduced in the header of each file
+listed in the three sections above.
+
+--------------------------------------------------------------------------------
+Depth Anything V2 Small  —  depth model (arsceneview-depth-ml)
+--------------------------------------------------------------------------------
+
+    Depth Anything V2 (Small)
+    Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng,
+    Hengshuang Zhao — "Depth Anything V2" (NeurIPS 2024)
+    https://github.com/DepthAnything/Depth-Anything-V2
+    https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+
+    Licensed under the Apache License, Version 2.0.
+
+The arsceneview-depth-ml module runs the LiteRT conversion published at
+https://huggingface.co/litert-community/depth-anything-v2-small (revision
+178427e448dbf4da93b1e7b1b2abc103ad329bd6, file
+tflite/depth_anything_v2_small_wi8_afp32.tflite, Apache License 2.0). The model
+file is NOT included in this repository or in any SceneView artifact: the app
+downloads it on first use and checks its SHA-256. Only the Small variant is
+Apache-2.0; the Base, Large and Giant variants are CC-BY-NC-4.0 and must not be
+used with SceneView.
+
+--------------------------------------------------------------------------------
+Website fonts and icons  —  website-static/assets/
+--------------------------------------------------------------------------------
+
+The website self-hosts these fonts, under the SIL Open Font License 1.1:
+
+  - JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+    (https://github.com/JetBrains/JetBrainsMono), license in
+    fonts/jetbrains-mono/OFL.txt.
+  - Inter, Copyright 2020 The Inter Project Authors
+    (https://github.com/rsms/inter).
+  - Plus Jakarta Sans, Copyright 2020 The Plus Jakarta Sans Project Authors
+    (https://github.com/tokotype/PlusJakartaSans).
+
+The full OFL text is at https://openfontlicense.org. The fonts are served as
+downloaded from Google Fonts, without modification.
+
+Material Symbols Outlined, Copyright Google LLC, Apache License 2.0
+(https://github.com/google/material-design-icons): the icon font in
+fonts/material-symbols/ and the ms-* symbols of icons.svg, which reproduce the
+24 px drawings of the same icons.
+
+================================================================================
+
+3D models shipped with the samples, documentation and website are third-party
+works under their own licenses and are NOT covered by the Apache License above.
+They are credited individually in assets/CREDITS.md, which is generated from
+assets/catalog.json.
+
+================================================================================
+sceneview-mcp
+================================================================================
+
+The mcp/ directory (the sceneview-mcp npm package) is licensed under the MIT
+License, see mcp/LICENSE. Packages under mcp/packages/ that declare their own
+license (a LICENSE file or a package.json "license" field) are distributed under
+that license. Everything else in this repository, apart from the third-party
+works described above, is licensed under the Apache License 2.0.
+
+================================================================================
+Trademarks
+================================================================================
+
+SceneView is not affiliated with or endorsed by Google, Apple, the Khronos
+Group, or any brand shown in the sample 3D models. ARCore, Android, Filament and
+Google are trademarks of Google LLC. ARKit, RealityKit, iOS, macOS and visionOS
+are trademarks of Apple Inc. All other trademarks belong to their respective
+owners. The Apache License 2.0 grants no rights to use the SceneView name or
+logo (Section 6).

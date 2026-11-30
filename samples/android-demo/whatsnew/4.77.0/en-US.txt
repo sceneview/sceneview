@@ -1,0 +1,7 @@
+- Measure your space, rebuilt like your phone's Measure app: aim the ring, tap the big +, done.
+- A Recenter button wherever a 3D view can get lost.
+- Real furniture and products instead of sample props, in 3D and in AR.
+- Catch the flyers is now a cobalt butterfly garden.
+- Ask in AR hears your voice on Pixel, or lets you type.
+- Place a model: choose Floor, Wall or Quick place.
+- What's new shows previews and opens what you want to try.

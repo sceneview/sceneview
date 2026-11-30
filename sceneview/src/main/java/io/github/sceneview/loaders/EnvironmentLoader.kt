@@ -1,0 +1,698 @@
+package io.github.sceneview.loaders
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.RawRes
+import com.google.android.filament.Engine
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.Skybox
+import com.google.android.filament.Texture
+import com.google.android.filament.utils.HDRLoader
+import com.google.android.filament.utils.KTX1Loader
+import io.github.sceneview.environment.Environment
+import io.github.sceneview.environment.IBLPrefilter
+import io.github.sceneview.isValid
+import io.github.sceneview.logDeferredTeardown
+import io.github.sceneview.safeDestroyEnvironment
+import io.github.sceneview.safeDestroyTexture
+import io.github.sceneview.texture.use
+import io.github.sceneview.utils.loadFileBuffer
+import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.whenBackendIdle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.Buffer
+import java.nio.ByteBuffer
+
+/** `Texture.Builder.levels` value Filament clamps to the full mip chain, as HDRLoader does. */
+private const val ALL_MIP_LEVELS = 0xff
+private const val TAG = "EnvironmentLoader"
+
+/**
+ * Utility for decoding an HDR file or consuming KTX1 files and producing Filament textures, IBLs,
+ * and sky boxes.
+ *
+ * KTX is a simple container format that makes it easy to bundle miplevels and cubemap faces into a
+ * single file.
+ *
+ * Consuming the content of an HDR file produces a [Texture] object and generates a prefiltered
+ * indirect light cubemap. The specular filter is a GPU-based implementation of the specular
+ * probe pre-integration filter.
+ * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+ */
+class EnvironmentLoader(
+    val engine: Engine,
+    internal val context: Context,
+    private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+) {
+
+    val iblPrefilter = IBLPrefilter(engine)
+
+    private val environments = mutableListOf<Environment>()
+    private var isDestroyed = false
+
+    fun createEnvironment(
+        indirectLight: IndirectLight? = null,
+        skybox: Skybox? = null,
+        sphericalHarmonics: FloatArray? = null
+    ): Environment {
+        // Like the loaders below: a destroyed loader would never release what it lists, and the
+        // shared default engine keeps it on the GPU until the process ends (#5202).
+        check(!isDestroyed) { "This EnvironmentLoader was destroyed" }
+        return createEnvironment(indirectLight, skybox, sphericalHarmonics, emptyList())
+    }
+
+    private fun createEnvironment(
+        indirectLight: IndirectLight? = null,
+        skybox: Skybox? = null,
+        sphericalHarmonics: FloatArray? = null,
+        textures: List<Texture>,
+    ) = Environment(
+        indirectLight = indirectLight,
+        skybox = skybox,
+        sphericalHarmonics = sphericalHarmonics?.toList()
+    ).also {
+        it.ownTextures(textures)
+        environments += it
+    }
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * @param buffer The content of the HDR File.
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param indirectLightApply Builder hook applied AFTER the v4.1.0-balanced 10k default
+     * (see #1075). Use it to override the IBL intensity (e.g. bright outdoor HDRIs may want
+     * 30k+) or rotation without copying the buffer-loading boilerplate.
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    fun createHDREnvironment(
+        buffer: Buffer,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true
+    ): Environment? {
+        check(!isDestroyed) { "This EnvironmentLoader was destroyed" }
+        // HDRLoader decodes and uploads in a single JNI call, so this overload has to run its
+        // decode on the calling (main) thread. [loadHDREnvironment] decodes off it instead.
+        val equirect = HDRLoader.createTexture(
+            engine = engine,
+            buffer = buffer,
+            options = textureOptions
+        ) ?: return null
+        return prefilterHDREnvironment(
+            equirect = equirect,
+            indirectLightSpecularFilter = indirectLightSpecularFilter,
+            indirectLightApply = indirectLightApply,
+            createSkybox = createSkybox
+        )
+    }
+
+    /**
+     * Uploads an already decoded HDR [image] as an equirect texture, then prefilters it.
+     *
+     * Filament calls only — the decode already happened, off the main thread, in
+     * [loadHDREnvironment]. The texture matches `HDRLoader.createTexture`'s: full mip chain,
+     * mipmappable usage, [HDRLoader.Options.desiredFormat], mipmaps generated for the equirect-to-cubemap pass.
+     */
+    private fun createHDREnvironmentFromImage(
+        image: RgbeImage,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        textureOptions: HDRLoader.Options,
+        createSkybox: Boolean
+    ): Environment? {
+        val equirect = Texture.Builder()
+            .width(image.width)
+            .height(image.height)
+            .levels(ALL_MIP_LEVELS)
+            .sampler(Texture.Sampler.SAMPLER_2D)
+            .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+            .format(textureOptions.desiredFormat)
+            .build(engine)
+        equirect.setImage(
+            engine,
+            0,
+            Texture.PixelBufferDescriptor(image.pixels, Texture.Format.RGB, Texture.Type.FLOAT)
+        )
+        equirect.generateMipmaps(engine)
+        return prefilterHDREnvironment(
+            equirect = equirect,
+            indirectLightSpecularFilter = indirectLightSpecularFilter,
+            indirectLightApply = indirectLightApply,
+            createSkybox = createSkybox
+        )
+    }
+
+    /**
+     * Reads and decodes the HDR at [url] off the main thread, then builds the environment on
+     * Main — the shared body of [loadHDREnvironment] and the HDR `loadKTX1Environment(url)`.
+     *
+     * The Main build is skipped when the caller was cancelled or the engine destroyed while the
+     * decode ran (a composable that left in the meantime), and an environment built by a caller
+     * cancelled during the build is destroyed before the cancellation is rethrown — see
+     * [buildOnMainUnlessGone].
+     */
+    private suspend fun loadHDREnvironmentOffMain(
+        url: String,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        textureOptions: HDRLoader.Options,
+        createSkybox: Boolean
+    ): Environment? {
+        val buffer = context.loadFileBuffer(url) ?: return null
+        // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
+        // does not support falls back to HDRLoader, which decodes on Main with the upload.
+        val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
+        // Filament asserts on JNI thread mismatch — build on Main, mirroring
+        // MaterialLoader.loadMaterial / ModelLoader.loadModel.
+        return buildOnMainUnlessGone(
+            isEngineValid = { engine.isValid },
+            canBuild = { !isDestroyed },
+            destroy = ::destroyEnvironment,
+        ) {
+            if (image != null) {
+                createHDREnvironmentFromImage(
+                    image = image,
+                    indirectLightSpecularFilter = indirectLightSpecularFilter,
+                    indirectLightApply = indirectLightApply,
+                    textureOptions = textureOptions,
+                    createSkybox = createSkybox
+                )
+            } else {
+                createHDREnvironment(
+                    buffer = buffer,
+                    indirectLightSpecularFilter = indirectLightSpecularFilter,
+                    indirectLightApply = indirectLightApply,
+                    textureOptions = textureOptions,
+                    createSkybox = createSkybox
+                )
+            }
+        }
+    }
+
+    /**
+     * [RgbeDecoder.decode] on the calling dispatcher, checking for cancellation as it goes;
+     * `null` (so `HDRLoader` takes over) when the decoder cannot read the file.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun decodeRgbeOrNull(buffer: ByteBuffer): RgbeImage? {
+        val callerContext = currentCoroutineContext()
+        return try {
+            RgbeDecoder.decode(buffer) { callerContext.ensureActive() }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "RGBE decode failed, falling back to HDRLoader", error)
+            null
+        } catch (outOfMemory: OutOfMemoryError) {
+            Log.w(TAG, "RGBE decode out of memory, falling back to HDRLoader", outOfMemory)
+            null
+        }
+    }
+
+    /** Prefilters a 2D HDR [equirect] into an IBL (and skybox), consuming the equirect. */
+    private fun prefilterHDREnvironment(
+        equirect: Texture,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        createSkybox: Boolean
+    ): Environment {
+        // Since we directly destroy the texture we call the `use` function and so don't pass lifecycle
+        // to createTexture because it can be destroyed immediately.
+        val textureCubemap = equirect.use(engine) { hdrTexture ->
+            iblPrefilter.equirectangularToCubemap(equirect = hdrTexture)
+        }
+
+        val reflections = if (indirectLightSpecularFilter) {
+            iblPrefilter.specularFilter(textureCubemap).also {
+                if (!createSkybox) {
+                    engine.safeDestroyTexture(textureCubemap)
+                }
+            }
+        } else {
+            textureCubemap
+        }
+        val indirectLight = IndirectLight.Builder()
+            .reflections(reflections)
+            // Sensible default — Filament's hardcoded 30k drowns the v4.1.0 main+fill
+            // (10k+3k) in ambient. Set BEFORE `apply` so callers can override (#1075).
+            .intensity(io.github.sceneview.DEFAULT_IBL_INTENSITY)
+            .apply(indirectLightApply)
+            .build(engine)
+
+        val skybox = textureCubemap.takeIf { createSkybox }?.let {
+            Skybox.Builder()
+                .environment(it)
+                .build(engine)
+        }
+        return createEnvironment(
+            indirectLight = indirectLight,
+            skybox = skybox,
+            textures = buildList {
+                add(reflections)
+                if (createSkybox && textureCubemap !== reflections) add(textureCubemap)
+            },
+        )
+    }
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * @param assetFileLocation The HDR asset file location.
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param indirectLightApply Builder hook applied AFTER the v4.1.0-balanced 10k default
+     * (see #1075). Use it to override the IBL intensity (e.g. bright outdoor HDRIs may want
+     * 30k+) or rotation without copying the buffer-loading boilerplate.
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    fun createHDREnvironment(
+        assetFileLocation: String,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true,
+    ): Environment? = createHDREnvironment(
+        buffer = context.assets.readBuffer(assetFileLocation),
+        indirectLightSpecularFilter = indirectLightSpecularFilter,
+        indirectLightApply = indirectLightApply,
+        textureOptions = textureOptions,
+        createSkybox = createSkybox
+    )
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * @param rawResId The HDR File raw resource id.
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param indirectLightApply Builder hook applied AFTER the v4.1.0-balanced 10k default
+     * (see #1075). Use it to override the IBL intensity (e.g. bright outdoor HDRIs may want
+     * 30k+) or rotation without copying the buffer-loading boilerplate.
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    fun createHDREnvironment(
+        @RawRes rawResId: Int,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true,
+    ): Environment? = createHDREnvironment(
+        buffer = context.resources.readBuffer(rawResId),
+        indirectLightSpecularFilter = indirectLightSpecularFilter,
+        indirectLightApply = indirectLightApply,
+        textureOptions = textureOptions,
+        createSkybox = createSkybox
+    )
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * @param file The HDR File.
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param indirectLightApply Builder hook applied AFTER the v4.1.0-balanced 10k default
+     * (see #1075). Use it to override the IBL intensity (e.g. bright outdoor HDRIs may want
+     * 30k+) or rotation without copying the buffer-loading boilerplate.
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    fun createHDREnvironment(
+        file: File,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true,
+    ): Environment? = createHDREnvironment(
+        buffer = file.readBuffer(),
+        indirectLightSpecularFilter = indirectLightSpecularFilter,
+        indirectLightApply = indirectLightApply,
+        textureOptions = textureOptions,
+        createSkybox = createSkybox
+    )
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * Prefer this over the synchronous `createHDREnvironment` overloads from UI code: the file
+     * read and the RGBE decode run off the main thread, and only the Filament calls (texture
+     * upload, cubemap and specular prefilter) run on [Dispatchers.Main].
+     *
+     * @param url The HDR File url, or a relative asset file location (`environments/sky_2k.hdr`).
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param indirectLightApply Builder hook applied AFTER the v4.1.0-balanced 10k default
+     * (see #1075). Use it to override the IBL intensity (e.g. bright outdoor HDRIs may want
+     * 30k+) or rotation without copying the buffer-loading boilerplate.
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    suspend fun loadHDREnvironment(
+        url: String,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true,
+    ): Environment? = loadHDREnvironmentOffMain(
+        url = url,
+        indirectLightSpecularFilter = indirectLightSpecularFilter,
+        indirectLightApply = indirectLightApply,
+        textureOptions = textureOptions,
+        createSkybox = createSkybox
+    )
+
+    /**
+     * Utility for producing environment resources from precompiled cmgen generated KTX files.
+     *
+     * Consumes the content of KTX files and produces an [IndirectLight], SphericalHarmonics and a
+     * [Skybox]
+     *
+     * You can generate ktx ibl and skybox files using:
+     *
+     * `cmgen --deploy ./output --format=ktx --size=256 --extract-blur=0.1 environment.hdr`
+     *
+     * Documentation: [Filament - Bake environment map](https://github.com/google/filament/blob/main/web/docs/tutorial_redball.md#bake-environment-map)
+     *
+     * @param iblBuffer The content of the ibl KTX File.
+     * @param skyboxBuffer The content of the skybox KTX File.
+     *
+     * @return the generated environment indirect light, sphericalHarmonics and skybox from the ktxs.
+     */
+    fun createKTX1Environment(
+        iblBuffer: Buffer? = null,
+        skyboxBuffer: Buffer? = null
+    ): Environment {
+        check(!isDestroyed) { "This EnvironmentLoader was destroyed" }
+        val indirectLightBundle = iblBuffer?.let { KTX1Loader.createIndirectLight(engine, it) }
+        val skyboxBundle = skyboxBuffer?.let { KTX1Loader.createSkybox(engine, it) }
+        return createEnvironment(
+            // Apply the v4.1.0-balanced IBL intensity (#1075) so callers don't need to
+            // remember it; the KTX1Loader-built IBL otherwise inherits Filament's 30k
+            // default which dominates the 10k main + 3k fill light setup.
+            indirectLight = indirectLightBundle?.indirectLight
+                ?.also { ibl -> ibl.intensity = io.github.sceneview.DEFAULT_IBL_INTENSITY },
+            skybox = skyboxBundle?.skybox,
+            sphericalHarmonics = iblBuffer?.rewind()?.let { KTX1Loader.getSphericalHarmonics(it) },
+            textures = listOfNotNull(indirectLightBundle?.cubemap, skyboxBundle?.cubemap),
+        )
+    }
+
+    /**
+     * Utility for producing environment resources from precompiled cmgen generated KTX files.
+     *
+     * Consumes the content of KTX files and produces an [IndirectLight], SphericalHarmonics and a
+     * [Skybox]
+     *
+     * You can generate ktx ibl and skybox files using:
+     *
+     * `cmgen --deploy ./output --format=ktx --size=256 --extract-blur=0.1 environment.hdr`
+     *
+     * Documentation: [Filament - Bake environment map](https://github.com/google/filament/blob/main/web/docs/tutorial_redball.md#bake-environment-map)
+     *
+     * @param iblAssetFile The ibl KTX asset file location.
+     * @param skyboxAssetFile The skybox KTX asset file location.
+     *
+     * @return the generated environment indirect light, sphericalHarmonics and skybox from the ktxs.
+     */
+    fun createKTX1Environment(
+        iblAssetFile: String? = null,
+        skyboxAssetFile: String? = null
+    ): Environment = createKTX1Environment(
+        iblBuffer = iblAssetFile?.let { context.assets.readBuffer(it) },
+        skyboxBuffer = skyboxAssetFile?.let { context.assets.readBuffer(it) },
+    )
+
+    /**
+     * Utility for producing environment resources from precompiled cmgen generated KTX files.
+     *
+     * Consumes the content of KTX files and produces an [IndirectLight], SphericalHarmonics and a
+     * [Skybox]
+     *
+     * You can generate ktx ibl and skybox files using:
+     *
+     * `cmgen --deploy ./output --format=ktx --size=256 --extract-blur=0.1 environment.hdr`
+     *
+     * Documentation: [Filament - Bake environment map](https://github.com/google/filament/blob/main/web/docs/tutorial_redball.md#bake-environment-map)
+     *
+     * @param iblRawResId The ibl KTX file raw resource id.
+     * @param skyboxRawResId The skybox KTX file raw resource id.
+     *
+     * @return the generated environment indirect light, sphericalHarmonics and skybox from the ktxs.
+     */
+    fun createKTX1Environment(
+        iblRawResId: Int? = null,
+        skyboxRawResId: Int? = null
+    ): Environment = createKTX1Environment(
+        iblBuffer = iblRawResId?.let { context.resources.readBuffer(it) },
+        skyboxBuffer = skyboxRawResId?.let { context.resources.readBuffer(it) },
+    )
+
+    /**
+     * Utility for producing environment resources from precompiled cmgen generated KTX files.
+     *
+     * Consumes the content of KTX files and produces an [IndirectLight], SphericalHarmonics and a
+     * [Skybox]
+     *
+     * You can generate ktx ibl and skybox files using:
+     *
+     * `cmgen --deploy ./output --format=ktx --size=256 --extract-blur=0.1 environment.hdr`
+     *
+     * Documentation: [Filament - Bake environment map](https://github.com/google/filament/blob/main/web/docs/tutorial_redball.md#bake-environment-map)
+     *
+     * @param iblFile The ibl KTX File.
+     * @param skyboxFile The skybox KTX File.
+     *
+     * @return the generated environment indirect light, sphericalHarmonics and skybox from the ktxs.
+     */
+    fun createKTX1Environment(
+        iblFile: File? = null,
+        skyboxFile: File? = null
+    ): Environment = createKTX1Environment(
+        iblBuffer = iblFile?.let { it.readBuffer() },
+        skyboxBuffer = skyboxFile?.let { it.readBuffer() },
+    )
+
+    /**
+     * Utility for producing environment resources from precompiled cmgen generated KTX files.
+     *
+     * Consumes the content of KTX files and produces an [IndirectLight], SphericalHarmonics and a
+     * [Skybox]
+     *
+     * You can generate ktx ibl and skybox files using:
+     *
+     * `cmgen --deploy ./output --format=ktx --size=256 --extract-blur=0.1 environment.hdr`
+     *
+     * Documentation: [Filament - Bake environment map](https://github.com/google/filament/blob/main/web/docs/tutorial_redball.md#bake-environment-map)
+     *
+     * @param iblUrl The ibl KTX file url.
+     * @param skyboxUrl The skybox KTX file url.
+     *
+     * @return the generated environment indirect light, sphericalHarmonics and skybox from the ktxs.
+     */
+    suspend fun loadKTX1Environment(
+        iblUrl: String? = null,
+        skyboxUrl: String? = null
+    ): Environment {
+        // Load both buffers on the caller's (IO) dispatcher first, then build on Main —
+        // Filament asserts on JNI thread mismatch (same pattern as MaterialLoader.loadMaterial).
+        val iblBuffer = iblUrl?.let { context.loadFileBuffer(iblUrl) }
+        val skyboxBuffer = skyboxUrl?.let { context.loadFileBuffer(skyboxUrl) }
+        val environment = buildOnMainUnlessGone(
+            isEngineValid = { engine.isValid },
+            canBuild = { !isDestroyed },
+            destroy = ::destroyEnvironment,
+        ) {
+            createKTX1Environment(
+                iblBuffer = iblBuffer,
+                skyboxBuffer = skyboxBuffer
+            )
+        }
+        return checkNotNull(environment) {
+            "EnvironmentLoader or Engine destroyed while the KTX environment loaded"
+        }
+    }
+
+    /**
+     * Utility for decoding and producing environment resources from an HDR file.
+     *
+     * Consumes the content of an HDR file and produces an [IndirectLight] and a [Skybox].
+     *
+     * @param url The HDR File url.
+     * @param indirectLightSpecularFilter Generates a prefiltered indirect light cubemap.
+     * SpecularFilter is a GPU based implementation of the specular probe pre-integration filter.
+     * ** Launch the heavier computation. Expect 100-200ms on the GPU.**
+     * @param textureOptions texture loader options
+     * @param createSkybox Disable the skybox creation if you don't need it.
+     *
+     * @return the generated environment indirect light and skybox from the hdr.
+     *
+     * @see HDRLoader.createTexture
+     */
+    suspend fun loadKTX1Environment(
+        url: String,
+        indirectLightSpecularFilter: Boolean = true,
+        indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
+        createSkybox: Boolean = true,
+    ): Environment? = loadHDREnvironmentOffMain(
+        url = url,
+        indirectLightSpecularFilter = indirectLightSpecularFilter,
+        indirectLightApply = indirectLightApply,
+        textureOptions = textureOptions,
+        createSkybox = createSkybox
+    )
+
+    fun destroyEnvironment(environment: Environment) {
+        // Identity, not data-class equality: a `copy()` sharing these handles is a different
+        // owner record. An environment this loader never registered — `createEnvironment(loader)`
+        // builds one directly, and so can any caller — still has its handles destroyed here; the
+        // safe destroys make a second call for the same handles a no-op.
+        val environmentIndex = environments.indexOfFirst { it === environment }
+        if (environmentIndex != -1) environments.removeAt(environmentIndex)
+        // Light and skybox first, then the cubemaps they sample: one implementation, shared with
+        // every caller of `Engine.safeDestroyEnvironment`.
+        engine.safeDestroyEnvironment(environment)
+    }
+
+    /**
+     * Releases every [Environment] produced by this loader.
+     *
+     * Does **not** cancel the loader's coroutine scope — the loader stays usable and a
+     * subsequent `loadHDREnvironment`/`loadKTX1Environment` still launches correctly.
+     * Scope cancellation happens only in [destroy] (#933), so calling `clear()` to drop
+     * environments mid-life never leaves the loader with a dead scope.
+     */
+    fun clear() {
+        environments.toList().forEach { destroyEnvironment(it) }
+    }
+
+    /**
+     * Destroys this loader and cancels its coroutine scope.
+     *
+     * Cancelling the scope stops any in-flight `loadHDREnvironment`/`loadKTX1Environment`
+     * job so it cannot touch a destroyed [Engine] after disposal (#933). Wired to
+     * `rememberEnvironmentLoader`'s `DisposableEffect.onDispose`, so the scope never
+     * outlives the owning composition.
+     */
+    fun destroy() {
+        if (isDestroyed) return
+        isDestroyed = true
+        runCatching { coroutineScope.cancel() }
+        clear()
+
+        iblPrefilter.destroy()
+    }
+
+    /**
+     * [destroy] for a loader leaving the composition: the scope and the environments are released
+     * right away, the [iblPrefilter]'s GPU state once the engine's backend has drained what was
+     * already queued — without blocking the calling thread on that drain (#3885).
+     *
+     * The prefilter context's destructor destroys its own `Renderer`, and `FRenderer::terminate`
+     * waits for every queued backend command. A scene left right after it appeared still has its
+     * shader links and HDR prefilter passes queued: seconds on the main thread, an ANR. When the
+     * prefilter was never used, nothing is deferred; otherwise its release runs once the backend
+     * has caught up, one poll later on an idle backend. The engine's own teardown
+     * ([io.github.sceneview.safeDestroy]) runs a release still pending first.
+     */
+    internal fun destroyWhenBackendIdle() {
+        if (isDestroyed) return
+        isDestroyed = true
+        runCatching { coroutineScope.cancel() }
+        clear()
+
+        if (!iblPrefilter.hasGpuState) return
+        val startedAt = SystemClock.uptimeMillis()
+        engine.whenBackendIdle { deferred ->
+            iblPrefilter.destroy()
+            if (deferred) logDeferredTeardown("IBL prefilter", startedAt)
+        }
+    }
+}
+
+/**
+ * Runs [build] on [mainDispatcher] unless the caller is cancelled, its loader rejects [canBuild],
+ * or the engine is gone,
+ * and hands back what it built — the Main half of an off-main load (#4174).
+ *
+ * The build is not wrapped in `NonCancellable`: a composable that leaves while the decode runs
+ * cancels the load, and [build] never starts — it would otherwise create Filament objects (and the
+ * loader's lazy `IBLPrefilter` context) after the loader was destroyed, or throw on an engine
+ * destroyed in the same frame. [build] does not suspend, so once started it runs to completion;
+ * if the caller was cancelled meanwhile, `withContext` throws on return and what was built is
+ * destroyed — while the engine is still alive, since a dead engine already reclaimed it.
+ * [canBuild] is checked only before creation: a loader may leave while a caller in another scope
+ * reads the file, even though a shared engine remains alive. Orphan cleanup still checks the
+ * engine alone so rejecting new work cannot suppress a release.
+ */
+internal suspend fun <T : Any> buildOnMainUnlessGone(
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    isEngineValid: () -> Boolean,
+    canBuild: () -> Boolean = { true },
+    destroy: (T) -> Unit,
+    build: () -> T?,
+): T? {
+    var built: T? = null
+    try {
+        withContext(mainDispatcher) {
+            ensureActive()
+            if (canBuild() && isEngineValid()) built = build()
+        }
+    } catch (cancellation: CancellationException) {
+        built?.let { orphan ->
+            withContext(mainDispatcher + NonCancellable) { if (isEngineValid()) destroy(orphan) }
+        }
+        throw cancellation
+    }
+    return built
+}

@@ -1,0 +1,85 @@
+# Maestro flow — "Advanced" demo category (14 flow entries: 8 live demos +
+# retired-alias ids that pre-select tabs of the demos that absorbed them).
+#
+# Run a fast subset of the device-QA harness:
+#   maestro test .maestro/android/advanced.yaml
+#
+# Each demo is exercised by the reusable flows/demo.yaml subflow. Demo ids
+# mirror ALL_DEMOS in samples/android-demo .../DemoRegistry.kt.
+#
+# Samples step 0 (2026-10-02): `double-pendulum` (→ `rolling-balls`, Pendulum mode),
+# `secondary-camera` (→ `camera-gestures`, PiP mode) and `video-recording` (→ `cosmos`
+# with the shared Record action open) are retired ids now. Their legs are KEPT: each
+# proves its deep-link alias still opens the content it used to.
+appId: io.github.sceneview.demo.qa
+---
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: materials
+      DEMO_NAME: Materials
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: physics
+      DEMO_NAME: Physics
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: double-pendulum
+      DEMO_NAME: Double Pendulum
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: post-processing
+      DEMO_NAME: Post Processing
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: custom-mesh
+      DEMO_NAME: Custom Mesh
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: texture-streaming
+      DEMO_NAME: Texture Streaming
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: shape
+      DEMO_NAME: Shape
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: reflection-probes
+      DEMO_NAME: Reflection Probes
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: secondary-camera
+      DEMO_NAME: Secondary Camera
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: debug-overlay
+      DEMO_NAME: Debug Overlay
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: occlusion-material
+      DEMO_NAME: Occlusion Material
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: spatial-audio
+      DEMO_NAME: Spatial Audio
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: video-recording
+      DEMO_NAME: Video Recording
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: splat-preview
+      DEMO_NAME: Splat Preview

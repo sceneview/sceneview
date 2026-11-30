@@ -1,0 +1,94 @@
+name: Site Metrics Refresh
+
+# Weekly refresh of the GitHub star counter on the public website
+# (website-static/index.html — the data-metric="stars" anchor on the nav
+# GitHub link). Replaces a retired Claude scheduled routine that used to
+# update it by hand — this job spends zero AI quota.
+#
+# In scope: GitHub stars only. The "Public numbers" section is static wording
+# on purpose; contributors, releases and npm downloads are no longer published.
+#
+# WHY A PR INSTEAD OF A LITERAL DIRECT PUSH: `main` requires status checks
+# (branch protection, ci.yml job names) and GitHub only allows a direct push
+# once a commit SHA already carries passing required checks — a brand-new
+# commit never does. That's why every other automated main-commit in this
+# repo (release-fast.yml, tag-release.yml) goes through `gh pr create` +
+# `gh pr merge --squash --auto` rather than `git push origin main`; this
+# workflow follows the same proven pattern. It resolves fast here because
+# ci.yml's `changes` job triages a metrics-only diff in seconds: the build
+# legs report `skipped` (which branch protection grades as passing) and
+# "Path filter completed" reports green.
+on:
+  schedule:
+    # Monday 07:00 UTC, weekly.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: site-metrics
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-metrics:
+    name: Refresh community metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch GitHub star count
+        id: metrics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          API="https://api.github.com/repos/sceneview/sceneview"
+
+          # Stars: a direct field on the repo object.
+          STARS=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API" | jq -r '.stargazers_count')
+
+          echo "stars=$STARS" >> "$GITHUB_OUTPUT"
+          echo "Fetched: stars=$STARS"
+
+      - name: Update website-static/index.html
+        run: |
+          bash .claude/scripts/update-site-metrics.sh \
+            --stars "${{ steps.metrics.outputs.stars }}"
+
+      - name: Commit and open auto-merge PR if metrics changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet -- website-static/index.html; then
+            echo "No metric change this week — nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          BRANCH="chore/site-metrics-${{ github.run_id }}"
+          git checkout -b "$BRANCH"
+          git add website-static/index.html
+          # NEVER put `[skip ci]` in this subject. The required checks on
+          # `main` are ci.yml job names, and a skipped workflow run never
+          # reports them: the `--auto` merge below then waits forever on
+          # checks that cannot arrive. #3075 sat open for a day in exactly
+          # that state and had to be merged with admin rights. One fast triage
+          # run on a one-line docs diff is the price of the PR being able to
+          # merge at all.
+          git commit -m "chore(site): refresh community metrics" \
+            -m "Automated weekly refresh (site-metrics.yml) — GitHub star count from the GitHub API. Replaces the retired Claude scheduled routine; zero AI quota spent."
+          git push origin "$BRANCH"
+
+          gh pr create --title "chore(site): refresh community metrics" \
+            --body "Automated weekly community-metrics refresh (site-metrics.yml). Docs-only diff (website-static/index.html) — merges itself once the required checks report green." \
+            --base main --head "$BRANCH"
+          gh pr merge "$BRANCH" --squash --auto

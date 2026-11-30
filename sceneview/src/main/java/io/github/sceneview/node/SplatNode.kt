@@ -1,0 +1,550 @@
+package io.github.sceneview.node
+
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.MainThread
+import com.google.android.filament.Box
+import com.google.android.filament.EntityManager
+import com.google.android.filament.IndexBuffer
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
+import com.google.android.filament.Texture
+import com.google.android.filament.VertexBuffer
+import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.inverse
+import io.github.sceneview.EngineDestroyQueue
+import io.github.sceneview.Entity
+import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.isValid
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Position
+import io.github.sceneview.safeDestroyEntity
+import io.github.sceneview.safeDestroyIndexBuffer
+import io.github.sceneview.safeDestroyRenderable
+import io.github.sceneview.safeDestroyVertexBuffer
+import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.splat.SplatBuffers
+import io.github.sceneview.splat.SplatOrderUpload
+import io.github.sceneview.splat.SplatOrderUploads
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * A node that renders a 3D Gaussian Splatting ([SplatCloud]) scene — the radiance-field capture
+ * format produced by Scaniverse, Polycam, Luma, and every INRIA-style trainer (#2646).
+ *
+ * ### How it renders
+ *
+ * Each gaussian is drawn as a **hardware-instanced quad** using the dedicated `splat.filamat`
+ * material: the vertex shader fetches the splat's centre, colour, opacity, rotation and
+ * per-axis scale from square data textures, projects its 3D covariance to the screen and
+ * stretches the quad over the resulting **oriented ellipse** (the standard anisotropic 3DGS
+ * projection); the fragment applies the gaussian falloff with premultiplied-alpha blending
+ * (see [SplatBuffers] for the exact texel layout contract). Splat centres are therefore
+ * stored as **half-floats**: positional precision degrades with distance from the model
+ * origin (~1 cm at 16 m) — fine for object/room-scale captures; very large outdoor scans
+ * may show sub-splat wobble (a 32-bit position texture is a P2/#2646 option if P1c device
+ * validation shows it matters). Filament's Android Java API exposes no compute
+ * shaders (verified through 1.72.1), so correct alpha compositing relies on a
+ * **CPU painter's sort**:
+ *
+ * - **Oriented ellipses** — each splat covers exactly its projected gaussian (out to 3σ, less
+ *   for faint splats), so thin and flat gaussians stay thin and flat instead of rendering as
+ *   the round disc of their largest axis. Colours are pre-distorted by the exact inverse of
+ *   the View's default tone mapper (PBR Neutral, or Filmic in an AR view) and sRGB output, so
+ *   a capture displays with the colours it was trained on. A custom `view.colorGrading` is not
+ *   compensated.
+ * - **View-dependent sort** — the node re-sorts back-to-front on a background thread whenever
+ *   the camera has moved beyond a small threshold (relative to the cloud radius), then
+ *   re-uploads the draw-order texture (4 bytes per splat — the attribute textures never
+ *   change) on the main thread. Between re-sorts the order is stale by at most the camera
+ *   delta, so slow orbits stay visually correct. The camera is the one of the scene the node is
+ *   in (`SceneView` or `ARSceneView`), read every frame; pass a [cameraPositionProvider] only
+ *   to sort for a different viewpoint.
+ * - **Draw batching** — Filament clamps hardware instancing to 32767 instances per renderable
+ *   ([SplatBuffers.MAX_INSTANCES_PER_BATCH]), silently. Larger clouds are split into multiple renderable
+ *   batches under this single node, all sharing the same textures via each batch's
+ *   `instanceOffset` material parameter. With multiple batches, per-batch `blendOrder` keys
+ *   (global blend order) keep the batches compositing in texel order — which the sort keeps
+ *   globally back-to-front.
+ *
+ * ### Threading
+ *
+ * Construction performs Filament JNI calls (texture/buffer/renderable builders) and **must run
+ * on the main thread** — in Compose use the `SceneScope.SplatNode` composable /
+ * `rememberSplatCloud`. The depth sort runs on a background dispatcher; only the resulting
+ * draw-order `Texture.setImage` upload hops back to the main thread (mirroring
+ * `ModelLoader.loadModelAsync`'s contract).
+ *
+ * ```kotlin
+ * val cloud = rememberSplatCloud("splats/scan.spz") // null while loading
+ * SceneView {
+ *     cloud?.let { SplatNode(splatCloud = it) } // sorts against the scene camera
+ * }
+ * ```
+ *
+ * @param materialLoader Used to create the splat material instances (and to resolve their
+ *                       lifecycle on [destroy]).
+ * @param splatCloud     The gaussians to render (must be non-empty). The arrays are read
+ *                       (never written) by this node — also from the background sort thread,
+ *                       so callers must not mutate them while the node is alive.
+ * @param cameraPositionProvider Optional override, invoked on the frame loop, of the
+ *                       **world** position the painter's sort orders splats for (the node maps
+ *                       it into its own model space, so transformed/parented nodes sort
+ *                       correctly). `null` (the default) sorts for the camera of the scene the
+ *                       node is attached to; a detached node keeps its current order.
+ *
+ * @see SplatBuffers
+ * @see io.github.sceneview.loaders.MaterialLoader.createSplatInstance
+ */
+open class SplatNode(
+    val materialLoader: MaterialLoader,
+    val splatCloud: SplatCloud,
+    var cameraPositionProvider: (() -> Position)? = null
+) : Node(materialLoader.engine) {
+
+    init {
+        require(splatCloud.count > 0) { "splatCloud must contain at least one splat" }
+    }
+
+    /** Side of the four square per-splat textures. */
+    val textureSize = SplatBuffers.textureSize(splatCloud.count)
+
+    /** Contiguous instance ranges, one renderable batch each (Filament draws at most 32767 instances). */
+    val batches = SplatBuffers.batchRanges(splatCloud.count)
+
+    /** Per-splat `xyz = centre, w = 3σ of the largest axis` (static) — see [SplatBuffers]. */
+    val positionScaleTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA16F)
+
+    /** Per-splat `rgb = colour, a = straight opacity` (static) — see [SplatBuffers]. */
+    val colorOpacityTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA16F)
+
+    /** Per-splat rotation quaternion + per-axis scale, as half floats (static) — see [SplatBuffers]. */
+    val rotationScaleTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA32UI)
+
+    /** Per draw slot, the splat index drawn there — the painter's sort, re-uploaded on re-sort. */
+    val orderTexture: Texture = buildDataTexture(Texture.InternalFormat.R32UI)
+
+    /** One material instance per batch (distinct `instanceOffset`), created via [materialLoader]. */
+    val materialInstances: List<MaterialInstance> = batches.map { range ->
+        materialLoader.createSplatInstance(
+            positionScaleTexture = positionScaleTexture,
+            colorOpacityTexture = colorOpacityTexture,
+            rotationScaleTexture = rotationScaleTexture,
+            orderTexture = orderTexture,
+            textureSize = textureSize,
+            instanceOffset = range.first
+        )
+    }
+
+    /** Model-space culling AABB of the whole cloud (splat centres grown by 3σ of their largest axis). */
+    private val boundingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
+        Box(it[0], it[1], it[2], it[3], it[4], it[5])
+    }
+
+    /** Rough cloud radius — scales the camera-motion threshold that gates a re-sort. */
+    private val boundingRadius: Float =
+        max(boundingBox.halfExtent[0], max(boundingBox.halfExtent[1], boundingBox.halfExtent[2]))
+
+    private val quadVertexBuffer: VertexBuffer
+    private val quadIndexBuffer: IndexBuffer
+    private val batchEntities: List<Entity>
+
+    /** Instance count currently baked into each batch renderable (rebuilds are in place). */
+    private val batchBuiltCounts: IntArray = IntArray(batches.size) { batches[it].count() }
+
+    /** Instance count currently displayed per batch — `0` means hidden via layer mask. */
+    private val batchVisibleCounts: IntArray = IntArray(batches.size) { batches[it].count() }
+
+    private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var sortJob: Job? = null
+    private var lastSortCameraPosition: Position? = null
+    private val cameraPositionScratch = DoubleArray(3)
+
+    /** The sort's two arrays, reused: at most one sort is in flight ([sortJob]). */
+    private val sortKeys = LongArray(splatCloud.count)
+    private val sortOrder = IntArray(splatCloud.count)
+    private var isSplatDestroyed = false
+
+    /**
+     * Number of splats rendered, `0..splatCloud.count`. Defaults to the full cloud.
+     *
+     * Lowering it truncates the draw to the first N texels of the current (sorted) order —
+     * a cheap LOD / reveal-animation hook. Batches that become empty are hidden; partially
+     * visible batches are rebuilt in place with the reduced instance count (the entity —
+     * and therefore the scene registration — never changes). Main thread only.
+     */
+    var splatCount: Int = splatCloud.count
+        @MainThread set(value) {
+            val clamped = value.coerceIn(0, splatCloud.count)
+            if (field == clamped) return
+            field = clamped
+            showDrawSlots(min(clamped, sortedCount))
+        }
+
+    private val orderUploads = SplatOrderUploads(
+        upload = { value, onReleased -> uploadOrder(value, onReleased) },
+        onDeferredUpload = { requestRender() },
+        // A release can arrive after the engine went (imperative use): never upload on a dead one.
+        targetAlive = { !isSplatDestroyed && engine.isValid },
+    )
+    private val orderReleaseHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * Which splats are drawn: splat `i` is left out while `shownSplats[i]` is `false`; `null`
+     * (the default) draws them all. The array must hold one entry per splat of [splatCloud].
+     *
+     * Use it to hide part of a cloud that changes often (back faces, a clipping box, a selection)
+     * without building a new node — a new `SplatNode` re-packs and re-uploads every texture on
+     * the main thread. The filter is applied by the next back-to-front sort, off the main thread,
+     * so the change shows a frame or two later. Assign a new array to change it: the node does
+     * not see writes into the array it holds. [splatCount] still caps the splats drawn, counted
+     * among the shown ones. Main thread only.
+     */
+    var shownSplats: BooleanArray? = null
+        @MainThread set(value) {
+            if (field === value) return
+            require(value == null || value.size >= splatCloud.count) {
+                "shownSplats must hold one entry per splat: expected ${splatCloud.count}, was ${value?.size}"
+            }
+            field = value
+            // An order sorted under the previous filter and still waiting would draw the splats
+            // this filter hides: drop it, the re-sort below replaces it.
+            orderUploads.discardPending()
+            // The order uploaded at construction holds every splat: until a filtered sort lands,
+            // draw none rather than the hidden ones.
+            if (value != null && !hasSortLanded) {
+                sortedCount = 0
+                showDrawSlots(0)
+            }
+            // Re-sort on the next frame, whatever the camera did.
+            lastSortCameraPosition = null
+            requestRender()
+        }
+
+    /** Draw slots the last uploaded order fills: every splat, or the [shownSplats] ones. */
+    private var sortedCount: Int = splatCloud.count
+
+    /** Whether a background sort has uploaded its order yet. */
+    private var hasSortLanded = false
+
+    /**
+     * Draws the first [count] slots of the current order. Batches that become empty are hidden;
+     * partially filled batches are rebuilt in place with the reduced instance count (the entity —
+     * and therefore the scene registration — never changes).
+     */
+    @MainThread
+    private fun showDrawSlots(count: Int) {
+        batches.forEachIndexed { index, range ->
+            val visible = SplatBuffers.visibleInBatch(count, range)
+            if (visible == batchVisibleCounts[index]) return@forEachIndexed
+            val entity = batchEntities[index]
+            val renderableManager = engine.renderableManager
+            if (visible == 0) {
+                // Instanced draws need >= 1 instance — hide the whole batch instead.
+                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0x00)
+            } else {
+                if (visible != batchBuiltCounts[index]) {
+                    // Instance count is baked at build time (still no runtime setter in
+                    // Filament 1.72.1 — RenderableManager only exposes getInstanceCount) —
+                    // rebuild the renderable in place on the same entity. The
+                    // rebuild resets the layer mask, so re-assert visibility below.
+                    buildBatchRenderable(entity, index, visible)
+                    batchBuiltCounts[index] = visible
+                }
+                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0xff)
+            }
+            batchVisibleCounts[index] = visible
+        }
+    }
+
+    init {
+        // The attribute textures are written once, in cloud order; only the draw order changes
+        // afterwards. Initial order = as loaded; the first frame with a camera re-sorts.
+        val identityOrder = IntArray(splatCloud.count) { it }
+        uploadFloatTexture(
+            positionScaleTexture,
+            SplatBuffers.packPositionScale(splatCloud, identityOrder, textureSize)
+        )
+        uploadFloatTexture(
+            colorOpacityTexture,
+            SplatBuffers.packColorOpacity(splatCloud, identityOrder, textureSize)
+        )
+        rotationScaleTexture.setImage(
+            engine, 0,
+            Texture.PixelBufferDescriptor(
+                SplatBuffers.packRotationScale(splatCloud, identityOrder, textureSize),
+                Texture.Format.RGBA_INTEGER, Texture.Type.UINT
+            )
+        )
+        orderUploads.submit(
+            SplatOrderUpload(
+                SplatBuffers.packOrder(identityOrder, textureSize),
+                splatCloud.count,
+                isSorted = false,
+            )
+        )
+
+        // The shared unit quad ([-1, 1]^2 at z = 0) instanced once per splat.
+        quadVertexBuffer = VertexBuffer.Builder()
+            .bufferCount(1)
+            .vertexCount(4)
+            .attribute(
+                VertexBuffer.VertexAttribute.POSITION, 0,
+                VertexBuffer.AttributeType.FLOAT3, 0, 3 * Float.SIZE_BYTES
+            )
+            .build(engine)
+            .apply {
+                setBufferAt(
+                    engine, 0,
+                    floatBufferOf(
+                        -1f, -1f, 0f,
+                        1f, -1f, 0f,
+                        1f, 1f, 0f,
+                        -1f, 1f, 0f
+                    )
+                )
+            }
+        quadIndexBuffer = IndexBuffer.Builder()
+            .indexCount(6)
+            .bufferType(IndexBuffer.Builder.IndexType.USHORT)
+            .build(engine)
+            .apply {
+                setBuffer(
+                    engine,
+                    ByteBuffer.allocateDirect(6 * Short.SIZE_BYTES)
+                        .order(ByteOrder.nativeOrder())
+                        .asShortBuffer()
+                        .put(shortArrayOf(0, 1, 2, 0, 2, 3))
+                        .apply { rewind() }
+                )
+            }
+
+        // One renderable entity per batch, transform-parented to this node so the node's
+        // (world) transform drives every batch (the shader reads getWorldFromModelMatrix()).
+        batchEntities = batches.indices.map { index ->
+            EntityManager.get().create().also { entity ->
+                // null local transform = identity; parent = this node's transform component.
+                transformManager.create(entity, transformInstance)
+                buildBatchRenderable(entity, index, batches[index].count())
+            }
+        }
+    }
+
+    /**
+     * All Filament entities this node contributes to the scene: its own (transform-only)
+     * entity plus one renderable entity per instance batch.
+     */
+    override val sceneEntities get() = listOf(entity) + batchEntities
+
+    /**
+     * (Re)builds one batch renderable in place on [entity] with [instanceCount] instances.
+     *
+     * All batches share the unit quad geometry, the full-cloud [boundingBox] (instances are
+     * displaced in the vertex shader, so per-batch tight boxes would not survive re-sorts),
+     * and the four textures. With several batches, a global `blendOrder` keyed on the
+     * batch index keeps Filament compositing them in texel order — the painter's sort packs
+     * texels globally back-to-front, so batch 0 is always the farthest slice.
+     */
+    private fun buildBatchRenderable(entity: Entity, batchIndex: Int, instanceCount: Int) {
+        RenderableManager.Builder(1)
+            .boundingBox(boundingBox)
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, quadVertexBuffer, quadIndexBuffer)
+            .material(0, materialInstances[batchIndex])
+            .instances(instanceCount)
+            .culling(true)
+            .castShadows(false)
+            .receiveShadows(false)
+            .apply {
+                if (batches.size > 1) {
+                    blendOrder(0, batchIndex)
+                    globalBlendOrderEnabled(0, true)
+                }
+            }
+            .build(engine, entity)
+    }
+
+    init {
+        // A splat re-sort running in the background finishes by swapping the draw order, which is
+        // a change no transform setter reports: stay active until it lands. The sort finishes on
+        // its own thread and reports to nobody, so the scene asks on every tick (#3724).
+        addFrameActivityProvider { sortJob?.isActive == true }
+        // Whether a re-sort is owed depends on where the camera is, and a camera reports its moves
+        // to nobody — the scene's own, and even less a caller's [cameraPositionProvider]. So the
+        // question is asked on every rendered frame for as long as the node lives: one camera read
+        // and one comparison, which is what a frame with an unmoved camera costs here.
+        hasOwnFrameWork = true
+    }
+
+    /**
+     * Kept for binary compatibility, and does nothing of its own: the re-sort moved to
+     * `onOwnFrame` (#4451), so the scene no longer has to call this on every frame to reach it.
+     * `SceneFrameDispatch` relies on this body being `super` alone, and
+     * `LibraryOnFrameOverridesContractTest` fails the build the day it is not.
+     */
+    override fun onFrame(frameTimeNanos: Long) {
+        super.onFrame(frameTimeNanos)
+    }
+
+    override fun onOwnFrame(frameTimeNanos: Long) {
+        syncToneMapInverse()
+        maybeResort()
+    }
+
+    /** Whether the materials currently invert Filmic (an AR view) rather than PBR Neutral. */
+    private var invertsFilmic = false
+
+    /**
+     * Points the materials at the inverse of the tone mapper of the view this node is drawn in:
+     * Filmic for a [io.github.sceneview.createARView] view, PBR Neutral for every other one (the
+     * [io.github.sceneview.createView] default). One set lookup per frame; a parameter write only
+     * when the node moves between an AR and a non-AR view.
+     */
+    private fun syncToneMapInverse() {
+        if (isSplatDestroyed) return
+        val view = collisionSystem?.view ?: return
+        val filmic = view in io.github.sceneview.filmicViews
+        if (filmic == invertsFilmic) return
+        invertsFilmic = filmic
+        materialInstances.forEach { it.setParameter("inverseFilmic", filmic) }
+    }
+
+    /**
+     * Kicks a background re-sort when the camera has moved more than ~1% of the cloud radius
+     * since the last sorted position. At most one sort is in flight; a skipped frame simply
+     * retries on the next one.
+     */
+    private fun maybeResort() {
+        if (isSplatDestroyed || sortJob?.isActive == true) return
+        // Map the camera world position into this node's model space so parented/transformed
+        // nodes sort correctly (the splat positions are model-space).
+        val cameraWorld = sortCameraWorldPosition() ?: return
+        val local = inverse(worldTransform) * Float4(cameraWorld, 1f)
+        val cameraLocal = Position(local.x, local.y, local.z)
+        val last = lastSortCameraPosition
+        if (last != null) {
+            val dx = cameraLocal.x - last.x
+            val dy = cameraLocal.y - last.y
+            val dz = cameraLocal.z - last.z
+            val threshold = max(boundingRadius * 0.01f, 1e-5f)
+            if (dx * dx + dy * dy + dz * dz < threshold * threshold) return
+        }
+        lastSortCameraPosition = cameraLocal
+        val shown = shownSplats
+        sortJob = coroutineScope.launch {
+            val sorted = SplatBuffers.sortBackToFront(
+                splatCloud.positions, splatCloud.count,
+                cameraLocal.x, cameraLocal.y, cameraLocal.z,
+                sortKeys, sortOrder, shown
+            )
+            // A fresh buffer per sort: Filament owns an upload buffer asynchronously until the
+            // GPU copy completes, so re-using one would race. 4 bytes per splat.
+            val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
+            withContext(Dispatchers.Main) {
+                if (isSplatDestroyed) return@withContext
+                orderUploads.submit(SplatOrderUpload(packedOrder, sorted))
+            }
+        }
+    }
+
+    /**
+     * The world position the painter's sort orders splats for: [cameraPositionProvider] when set,
+     * else the camera of the view this node is rendered in. The scene hands every node it adds
+     * (children included) its [collisionSystem], whose view is the one on screen — also in AR,
+     * where that camera follows the device.
+     */
+    private fun sortCameraWorldPosition(): Position? {
+        cameraPositionProvider?.let { return it() }
+        val camera = collisionSystem?.view?.camera ?: return null
+        val p = camera.getPosition(cameraPositionScratch)
+        return Position(p[0].toFloat(), p[1].toFloat(), p[2].toFloat())
+    }
+
+    private fun buildDataTexture(format: Texture.InternalFormat): Texture = Texture.Builder()
+        .width(textureSize)
+        .height(textureSize)
+        .levels(1)
+        .sampler(Texture.Sampler.SAMPLER_2D)
+        .format(format)
+        .build(engine)
+
+    @MainThread
+    private fun uploadFloatTexture(texture: Texture, texels: FloatBuffer) {
+        // FLOAT32 pixel data into an RGBA16F texture: the backend converts on upload (GL ES 3
+        // accepts GL_FLOAT for RGBA16F), which keeps the packing pure-JVM testable and skips a
+        // manual half-float conversion.
+        texture.setImage(
+            engine, 0,
+            Texture.PixelBufferDescriptor(texels, Texture.Format.RGBA, Texture.Type.FLOAT)
+        )
+    }
+
+    @MainThread
+    private fun uploadOrder(value: SplatOrderUpload, onReleased: () -> Unit) {
+        orderTexture.setImage(
+            engine, 0,
+            Texture.PixelBufferDescriptor(
+                value.order, Texture.Format.R_INTEGER, Texture.Type.UINT
+            ).apply {
+                setCallback(orderReleaseHandler, Runnable { onReleased() })
+            }
+        )
+        if (value.isSorted) {
+            // The order first, then the slots it fills: a pending sort must not expose slots
+            // from its count while the texture still contains the previous order.
+            sortedCount = value.sortedCount
+            hasSortLanded = true
+            showDrawSlots(min(splatCount, sortedCount))
+        }
+    }
+
+    private fun floatBufferOf(vararg values: Float): FloatBuffer =
+        ByteBuffer.allocateDirect(values.size * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+            .put(values)
+            .apply { rewind() }
+
+    /**
+     * Destroys the batch renderables + entities, this node, the material instances (via
+     * [materialLoader]), the shared quad buffers, and frame-defers the four textures' destroy
+     * (textures still bound to a reclaiming MaterialInstance must outlive it by a few frames —
+     * the [EngineDestroyQueue] contract, see ImageNode / #874).
+     */
+    override fun destroy() {
+        // Re-entry guard: a second destroy() would re-enqueue the data textures
+        // on the EngineDestroyQueue (benign today, but future-proof it).
+        if (isSplatDestroyed) return
+        isSplatDestroyed = true
+        orderUploads.destroy()
+        hasOwnFrameWork = false
+        coroutineScope.cancel()
+        // Renderable components first (while entity ids are still valid), then the entities.
+        batchEntities.forEach { engine.safeDestroyRenderable(it) }
+        batchEntities.forEach { engine.safeDestroyEntity(it) }
+        super.destroy()
+        // Ids last, and only AFTER super.destroy(): the batch entities are part of
+        // [sceneEntities], which Node.destroy() removes from the scene. Recycling them any
+        // earlier could let Filament reissue an id that this very teardown then removes from
+        // the scene on the new owner's behalf. They are allocated here and referenced nowhere
+        // else, so this node is unambiguously their owner (#2859).
+        batchEntities.forEach { engine.safeRecycleEntity(it) }
+        materialInstances.forEach { materialLoader.destroyMaterialInstance(it) }
+        engine.safeDestroyVertexBuffer(quadVertexBuffer)
+        engine.safeDestroyIndexBuffer(quadIndexBuffer)
+        EngineDestroyQueue.of(engine).enqueueTexture(positionScaleTexture)
+        EngineDestroyQueue.of(engine).enqueueTexture(colorOpacityTexture)
+        EngineDestroyQueue.of(engine).enqueueTexture(rotationScaleTexture)
+        EngineDestroyQueue.of(engine).enqueueTexture(orderTexture)
+    }
+}

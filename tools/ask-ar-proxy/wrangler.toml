@@ -1,0 +1,19 @@
+name = "ask-ar-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-11-25"
+# Only the production workers.dev route answers: no per-version preview URLs.
+preview_urls = false
+
+[vars]
+ASK_CLIENT_TAG = "sceneview-ask-ar-v1"
+
+[[ratelimits]]
+name = "ASK_RATE_LIMITER"
+namespace_id = "735501"
+simple = { limit = 10, period = 60 }
+
+[[d1_databases]]
+binding = "ASK_BUDGET"
+database_name = "ask-ar-budget"
+# Production budget database (created 2026-11-29). Keep it: a new database resets the allowance.
+database_id = "e593eb4c-3484-4d38-a924-52da11b4c437"

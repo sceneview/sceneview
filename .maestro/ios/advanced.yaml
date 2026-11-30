@@ -1,0 +1,67 @@
+# Maestro flow — "Advanced" iOS demo category.
+#
+# Run a fast subset of the iOS device-QA harness:
+#   maestro test .maestro/ios/advanced.yaml
+#
+# Each demo is exercised by the reusable flows/demo.yaml subflow. The iOS
+# Advanced demos reachable via `sceneview://demo/<id>` are physics,
+# double-pendulum and custom-mesh; `shape` is a registered deep-link id that
+# routes to `GeometryDemo` (DemoDeepLinkRegistry maps `shape -> GeometryDemo`).
+#
+# Demo ids mirror Android `DemoRegistry.kt` ALL_DEMOS.
+appId: io.github.sceneview.demo
+---
+- runFlow:
+    file: flows/demo-settings.yaml
+    env:
+      DEMO_ID: physics
+      DEMO_NAME: Physics
+      ASSERT_TEXT: "Crash-test mesh"
+- runFlow:
+    file: flows/demo-settings.yaml
+    env:
+      DEMO_ID: double-pendulum
+      DEMO_NAME: Double Pendulum
+      ASSERT_TEXT: "Reset & drop"
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: custom-mesh
+      DEMO_NAME: Custom Mesh
+      ASSERT_TEXT: "MeshNode.fromVertices — positions, normals, indices"
+- runFlow:
+    file: flows/demo-settings.yaml
+    env:
+      DEMO_ID: shape
+      DEMO_NAME: Shape Extrude
+      ASSERT_TEXT: "Shape Preset"
+- runFlow:
+    file: flows/demo-settings.yaml
+    env:
+      # The retired Lighting Lab id (#4603): proves the old link lands on
+      # Lighting, whose sheet now carries the lab's reflection switch.
+      DEMO_ID: lighting-lab
+      DEMO_NAME: Lighting
+      ASSERT_TEXT: "Local reflections"
+- runFlow:
+    file: flows/demo-noassert.yaml
+    env:
+      DEMO_ID: materials
+      DEMO_NAME: PBR Materials
+- runFlow:
+    file: flows/demo-noassert.yaml
+    env:
+      DEMO_ID: spatial-audio
+      DEMO_NAME: Spatial Audio
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: occlusion-material
+      DEMO_NAME: Occlusion Material
+      ASSERT_TEXT: "Show occluder plane"
+- runFlow:
+    file: flows/demo.yaml
+    env:
+      DEMO_ID: debug-overlay
+      DEMO_NAME: Debug Overlay
+      ASSERT_TEXT: "FPS:"
