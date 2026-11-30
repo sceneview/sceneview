@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Track an image becomes Bring a picture to life.** Fill the screen with a poster, a book cover or a photo and tap Snap: three animated butterflies fly out of it and circle above it, sized to the picture. Snapped pictures are remembered on the phone, so the same book cover brings its butterflies back on the next visit; "Forget my pictures" clears them. The real-size armchair that stood on the printed target is gone.

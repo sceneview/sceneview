@@ -1,6 +1,15 @@
 package io.github.sceneview.demo.demos
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.material3.TextButton
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberModelInstance
+import java.io.File
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,7 +52,6 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.ImageSessionState
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
@@ -59,9 +67,7 @@ import io.github.sceneview.demo.ARCameraInitScrim
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.CatalogueProductPill
 import io.github.sceneview.demo.common.DemoStatusBanner
-import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.math.Position
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
@@ -96,9 +102,10 @@ import kotlinx.coroutines.withContext
  * YUV→ARGB conversion and ARCore feature extraction off the main thread, then re-applies the
  * session config on the main thread itself — the demo only has to call it from a coroutine.
  *
- * When ARCore detects a registered image, an `AugmentedImageNode` places a real-size
- * Rivet Aiden armchair on it. Put the reference print on the floor to preview the chair
- * in the room; the print size never stretches or shrinks the product.
+ * When ARCore detects a registered image, an `AugmentedImageNode` brings it to life: three
+ * animated butterflies leave the picture and circle above it, sized to the picture. Snapped
+ * pictures are kept in `filesDir` and registered again on the next visit, so a poster or a
+ * book cover keeps its butterflies from one day to the next.
  */
 @Composable
 fun ARImageDemo(onBack: () -> Unit) {
@@ -147,12 +154,32 @@ fun ARImageDemo(onBack: () -> Unit) {
     // is just progress.
     var captureTone by remember { mutableStateOf(DemoStatusTone.Progress) }
     var isCapturing by remember { mutableStateOf(false) }
+    // A capture message is news, not a state: it gives way after a few seconds, so the
+    // "It came to life" line it would otherwise hide can show.
+    LaunchedEffect(captureStatus, isCapturing) {
+        if (captureStatus == null || isCapturing) return@LaunchedEffect
+        kotlinx.coroutines.delay(CAPTURE_STATUS_MILLIS)
+        captureStatus = null
+    }
     // "What to scan" card is expanded by default so a first-time user immediately sees the
     // reference image to point the camera at; it collapses to a chip once detection succeeds.
     var showScanGuide by remember { mutableStateOf(false) }
 
-    // Keep the same 93 cm product scale as Quick place and the occlusion comparisons.
-    val subject = rememberBundledSubject(modelLoader, DemoMath.ARMCHAIR_ASSET, DemoMath.ARMCHAIR_SIZE_METRES)
+    // A picture comes to life: the cobalt butterflies of Catch the flyers leave it and circle
+    // above it (QA 29/11, Track Image: "je sais même pas quoi en faire"). They replace the
+    // real-size armchair, which stood on a poster as if the poster were the floor.
+    var seconds by remember { mutableStateOf(0f) }
+    var firstFrameNanos by remember { mutableStateOf(0L) }
+    // Pictures snapped here are kept on the device and tracked again on the next visit: point
+    // at the same book cover tomorrow and its butterflies come back.
+    val picturesDir = remember(context) { File(context.filesDir, LIVING_PICTURES_DIR) }
+    var savedPictures by remember { mutableStateOf<List<Bitmap>?>(null) }
+    var savedCount by remember { mutableStateOf(0) }
+    LaunchedEffect(picturesDir) {
+        val loaded = withContext(Dispatchers.IO) { loadLivingPictures(picturesDir) }
+        savedPictures = loaded
+        savedCount = loaded.size
+    }
 
     // Decode the reference image once per composition — ARCore calls sessionConfiguration on
     // every session reconfig, so decoding inside that lambda re-opens the asset + allocates a
@@ -206,7 +233,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Point your camera at this image",
+                            text = "Snap any picture",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -223,8 +250,10 @@ fun ARImageDemo(onBack: () -> Unit) {
                                 .padding(8.dp)
                         )
                         Text(
-                            text = "Display it on another screen or print it, " +
-                                "then aim the camera at it. Or capture your own image below.",
+                            text = "Fill the screen with a poster, a book cover or a photo and " +
+                                "tap Snap. Butterflies fly out of it, now and every time you " +
+                                "look at it again. No picture at hand? Show this code on " +
+                                "another screen.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 12.dp)
@@ -241,7 +270,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Show target image",
+                            text = if (savedCount > 0) "$savedCount picture(s) remembered" else "How it works",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
@@ -255,8 +284,6 @@ fun ARImageDemo(onBack: () -> Unit) {
             // flow. Grabs the live AR camera frame, registers it in the runtime database, and
             // ARCore starts tracking that scene with no pre-bundled database.
             //
-            // A bundled subject: the pill stays silent (no download to narrate).
-            if (arCoreAvailability == null) CatalogueProductPill(subject)
             // Status overlay
             AnimatedVisibility(
                 visible = true,
@@ -276,9 +303,10 @@ fun ARImageDemo(onBack: () -> Unit) {
                     captureStatus != null -> captureStatus!!
                     ForcedTrackingFailure.override != null ->
                         trackingHint ?: "Scanning for images…"
-                    imageCount > 0 -> "Tracking $imageCount image(s)"
-                    !isTracking -> trackingHint ?: "Scanning for images…"
-                    else -> "Looking for reference image…"
+                    imageCount > 0 -> "It came to life"
+                    !isTracking -> trackingHint ?: "Scanning for pictures…"
+                    savedCount > 0 -> "Look at a picture you snapped, or snap a new one"
+                    else -> "Fill the screen with a picture, then tap Snap"
                 }
                 // A reported tracking failure always asks the user to move the phone;
                 // plain scanning is a normal transient state.
@@ -316,9 +344,20 @@ fun ARImageDemo(onBack: () -> Unit) {
                     contentDescription = null
                 )
                 Text(
-                    text = "Capture this view",
+                    text = "Snap this picture",
                     modifier = Modifier.padding(start = 8.dp)
                 )
+            }
+            if (savedCount > 0) {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { picturesDir.deleteRecursively() }
+                        savedCount = 0
+                        savedPictures = emptyList()
+                        captureStatus = "Forgotten. They stop coming to life next time you open this demo"
+                        captureTone = DemoStatusTone.Guidance
+                    }
+                }) { Text("Forget my pictures") }
             }
         }
     ) {
@@ -364,11 +403,19 @@ fun ARImageDemo(onBack: () -> Unit) {
                     runtimeDatabase.bind(session)
                     registrationJob = scope.launch {
                         runtimeDatabase.addImage("reference", referenceBitmap, 0.15f)
+                        // The pictures snapped on earlier visits.
+                        val saved = savedPictures
+                            ?: withContext(Dispatchers.IO) { loadLivingPictures(picturesDir) }
+                        saved.forEachIndexed { index, bitmap ->
+                            runtimeDatabase.addImage("saved-$index", bitmap)
+                        }
                     }
                 },
                 onARCoreAvailability = { arCoreAvailability = it },
                 onSessionUpdated = { _: Session, frame: Frame ->
                     cameraReady = true
+                    if (firstFrameNanos == 0L) firstFrameNanos = frame.timestamp
+                    seconds = (frame.timestamp - firstFrameNanos) / 1_000_000_000f
                     if (captureRequested) {
                         captureRequested = false
                         // Acquire now, on the current frame (cheap), then convert off the main
@@ -400,12 +447,17 @@ fun ARImageDemo(onBack: () -> Unit) {
                                     name = "capture-${runtimeDatabase.size}",
                                     bitmap = photo
                                 )) {
-                                    is AddImageResult.Added ->
-                                        "Image added — point the camera back at this scene" to
+                                    is AddImageResult.Added -> {
+                                        withContext(Dispatchers.IO) {
+                                            saveLivingPicture(picturesDir, photo)
+                                        }
+                                        savedCount += 1
+                                        "Picture remembered: look at it again" to
                                             DemoStatusTone.Guidance
+                                    }
                                     is AddImageResult.LowQuality ->
-                                        ("Too few features — aim at a textured, " +
-                                            "high-contrast scene and retry") to
+                                        ("Not enough detail: fill the screen with a poster, " +
+                                            "a book cover or a photo") to
                                             DemoStatusTone.Guidance
                                     is AddImageResult.Error ->
                                         "Capture failed: ${result.cause.message}" to
@@ -430,6 +482,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                     // Drop stopped images so stale AugmentedImageNodes don't linger in the scene.
                     detectedImages.removeAll { it.trackingState == TrackingState.STOPPED }
                     imageCount = detectedImages.size
+                    if (imageCount > 0 && !isCapturing) captureStatus = null
                     // Once an image is recognised the user no longer needs the full guide —
                     // collapse it to a chip so it stops covering the AR content.
                     if (imageCount > 0) {
@@ -441,16 +494,32 @@ fun ARImageDemo(onBack: () -> Unit) {
                 }
             ) {
                 detectedImages.forEach { image ->
-                    // No image scale: it stretches X and Z by the print's size but not Y, which
-                    // flattens a real object. The armchair keeps its own real size instead.
                     AugmentedImageNode(augmentedImage = image) {
-                        subject.instance?.let { instance ->
-                            ModelNode(
-                                modelInstance = instance,
-                                scaleToUnits = subject.realSizeMetres,
-                                // Standing on the image: the bottom of its box on the image centre.
-                                centerOrigin = Position(y = -1f),
-                            )
+                        // The image's own frame: Y points out of the picture. The butterflies
+                        // circle just above it, scaled to the picture they come out of.
+                        val radius = (image.extentX.coerceIn(0.08f, 0.6f)) * 0.42f
+                        repeat(LIVING_PICTURE_FLYERS) { index ->
+                            key(image.index, index) {
+                                val instance = rememberModelInstance(modelLoader, LIVING_PICTURE_FLYER_ASSET)
+                                instance?.let {
+                                    val phase = seconds * (0.55f + index * 0.12f) + index * 2.1f
+                                    ModelNode(
+                                        modelInstance = it,
+                                        scaleToUnits = radius * 0.55f,
+                                        position = Position(
+                                            x = cos(phase) * radius,
+                                            y = radius * (0.35f + 0.25f * sin(phase * 1.7f)),
+                                            z = sin(phase) * radius,
+                                        ),
+                                        // Facing along its circle, with a little roll.
+                                        rotation = Rotation(
+                                            y = -Math.toDegrees(phase.toDouble()).toFloat(),
+                                            z = sin(seconds * 1.3f + index) * 10f,
+                                        ),
+                                        autoAnimate = true,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -463,4 +532,37 @@ fun ARImageDemo(onBack: () -> Unit) {
             )
         }
     }
+}
+
+/** How long a capture message stays before the live status line comes back. */
+private const val CAPTURE_STATUS_MILLIS = 4_000L
+
+/** Where snapped pictures are kept between visits, under `filesDir`. */
+private const val LIVING_PICTURES_DIR = "living_pictures"
+
+/** At most this many pictures are remembered; a new snap replaces the oldest. */
+private const val LIVING_PICTURES_MAX = 6
+
+/** Butterflies circling each living picture. */
+private const val LIVING_PICTURE_FLYERS = 3
+
+/** The animated CC0 butterfly of Catch the flyers. */
+private const val LIVING_PICTURE_FLYER_ASSET = "procedural/cobalt-butterfly.glb"
+
+/** The pictures snapped on earlier visits, oldest first. Blocking I/O. */
+internal fun loadLivingPictures(dir: File): List<Bitmap> =
+    dir.listFiles { file -> file.extension == "jpg" }.orEmpty()
+        .sortedBy { it.name }
+        .mapNotNull { BitmapFactory.decodeFile(it.path) }
+
+/** Keeps [bitmap] for the next visits, dropping the oldest past [LIVING_PICTURES_MAX]. Blocking I/O. */
+internal fun saveLivingPicture(dir: File, bitmap: Bitmap) {
+    dir.mkdirs()
+    File(dir, "${System.currentTimeMillis()}.jpg").outputStream().use {
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)
+    }
+    dir.listFiles { file -> file.extension == "jpg" }.orEmpty()
+        .sortedByDescending { it.name }
+        .drop(LIVING_PICTURES_MAX)
+        .forEach { it.delete() }
 }

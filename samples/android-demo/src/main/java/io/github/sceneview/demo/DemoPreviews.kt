@@ -44,6 +44,8 @@ object DemoPreviews {
     private val previews: Map<String, PreviewPair> = mapOf(
         // A real capture of the demo's galaxy, the same frame in both themes: space is black either way.
         "cosmos" to PreviewPair(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
+        // A real Pixel 4a capture (30/11): a finger-deep well in the memory foam, midnight studio either way.
+        "matter" to PreviewPair(R.drawable.preview_matter_light, R.drawable.preview_matter_dark),
         "animation-physics" to PreviewPair(R.drawable.preview_animation_physics_light, R.drawable.preview_animation_physics_dark),
         "rolling-balls" to PreviewPair(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
         "ar-body-tracker" to PreviewPair(R.drawable.preview_ar_body_tracker_light, R.drawable.preview_ar_body_tracker_dark),
@@ -58,7 +60,10 @@ object DemoPreviews {
         "ar-image" to PreviewPair(R.drawable.preview_ar_image_light, R.drawable.preview_ar_image_dark),
         "ar-image-stabilization" to PreviewPair(R.drawable.preview_ar_image_stabilization_light, R.drawable.preview_ar_image_stabilization_dark),
         "ar-measure" to PreviewPair(R.drawable.preview_ar_measure_light, R.drawable.preview_ar_measure_dark),
+        // Real Pixel 4a captures (30/11): the butterflies of the 4.77 garden, not the old helmet ring.
         "ar-orbital" to PreviewPair(R.drawable.preview_ar_orbital_light, R.drawable.preview_ar_orbital_dark),
+        // A real answer: a 2 m sofa placed and dimensioned by hand in the room.
+        "ask-ar" to PreviewPair(R.drawable.preview_ask_ar_light, R.drawable.preview_ask_ar_dark),
         "ar-people-occlusion" to PreviewPair(R.drawable.preview_ar_people_occlusion_light, R.drawable.preview_ar_people_occlusion_dark),
         "ar-placement" to PreviewPair(R.drawable.preview_ar_placement_light, R.drawable.preview_ar_placement_dark),
         "ar-plane-node" to PreviewPair(R.drawable.preview_ar_plane_node_light, R.drawable.preview_ar_plane_node_dark),

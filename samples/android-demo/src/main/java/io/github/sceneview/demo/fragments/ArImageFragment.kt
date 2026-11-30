@@ -19,7 +19,8 @@ object ArImageFragment : DemoFragment {
         icon = Icons.Filled.Image,
         order = 22,
         addedIn = "4.0.0",
-        tags = setOf("image tracking", "ar", "image", "tracking", "augmented-image", "marker"),
+        updatedIn = "4.78.0",
+        tags = setOf("image tracking", "ar", "image", "tracking", "augmented-image", "marker", "picture", "photo", "poster", "butterfly", "living picture"),
     )
 
     @Composable
