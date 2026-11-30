@@ -1197,7 +1197,7 @@ private fun StudioSection(
                                 val cellObj = subjectInstances[index]
                                 ModelNode(
                                     modelInstance = cellObj,
-                                    scaleToUnits = MaterialStudio.BALL_RADIUS * 2.20f,
+                                    scaleToUnits = MaterialStudio.OBJECT_UNITS,
                                     centerOrigin = Position(0f, 0f, 0f),
                                     position = positions[index],
                                     rotation = Rotation(y = subject.yawDegrees),
@@ -1259,8 +1259,10 @@ private fun StudioSection(
                     animationSpec = SceneViewTokens.Motion.fade(),
                     label = "galleryCaptionVisibility",
                 )
+                // Under the cell's lowest point: a bust stands [MaterialStudio.OBJECT_UNITS]
+                // tall, a little more than a ball's diameter.
                 val positions = if (!inspecting) MaterialStudio.wallPositions().map {
-                    Position(it.x, it.y - MaterialStudio.BALL_RADIUS, it.z)
+                    Position(it.x, it.y - MaterialStudio.OBJECT_UNITS / 2f, it.z)
                 } else if (compare) listOf(
                     Position(-MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
                     Position(MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
