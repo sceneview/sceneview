@@ -18,6 +18,7 @@ object SpatialAnswerFragment : DemoFragment {
         icon = Icons.Filled.ViewInAr,
         order = 23,
         addedIn = "4.70.0",
+        updatedIn = "4.77.0",
         tags = setOf("spatial", "dimensions", "assistant", "box", "ar"),
     )
 
