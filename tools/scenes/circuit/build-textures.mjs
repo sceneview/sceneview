@@ -51,11 +51,11 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 //                       along the track; drawn as a second, mirror-flat layer just above.
 {
   const N = 512, g1 = makeNoise(128, 128, 23), g2 = makeNoise(256, 256, 29), Hh = new Float32Array(N * N), nrm = Buffer.alloc(N * N * 3);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Hh[y * N + x] = g1(x / N, y / N) * 0.78 + g2(x / N, y / N) * 0.22;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Hh[y * N + x] = g1(x / N, y / N) * 0.6 + g2(x / N, y / N) * 0.4;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const hx = Hh[y * N + (x + 1) % N] - Hh[y * N + (x + N - 1) % N];
     const hy = Hh[((y + 1) % N) * N + x] - Hh[((y + N - 1) % N) * N + x];
-    let nx = -hx * 0.58, ny = -hy * 0.58, nz = 1;
+    let nx = -hx * 1.1, ny = -hy * 1.1, nz = 1;
     const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
     const i = (y * N + x) * 3;
     nrm[i] = Math.round((nx * 0.5 + 0.5) * 255); nrm[i + 1] = Math.round((ny * 0.5 + 0.5) * 255); nrm[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
@@ -65,9 +65,9 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
   const M = 256, damp = fbm(4, 7, 4, 5), patch = fbm(3, 24, 24, 9), orm = Buffer.alloc(M * M * 3), col = Buffer.alloc(M * M * 3);
   for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
     const u = x / M, v = y / M, i = (y * M + x) * 3, d = damp(u, v), q = patch(u, v);
-    const rough = 0.17 + d * 0.22 + q * 0.05;
+    const rough = 0.14 + d * 0.24 + q * 0.06;
     orm[i] = 255; orm[i + 1] = Math.round(rough * 255); orm[i + 2] = 0;
-    const c = 0.31 + q * 0.06 - (1 - d) * 0.04;                         // sRGB: the wetter, the darker
+    const c = 0.27 + q * 0.06 - (1 - d) * 0.05;                         // sRGB: the wetter, the darker
     col[i] = Math.round(c * 255); col[i + 1] = Math.round(c * 255); col[i + 2] = Math.round(Math.min(1, c * 1.05) * 255);
   }
   save('asphalt_orm.jpg', M, M, orm, ['-q:v', '3']);
@@ -175,23 +175,6 @@ save('tire_color.png', 8, 8, Buffer.alloc(8 * 8 * 3, 30), []);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) img[(y * W + x) * 4 + 3] = Math.round(255 * Math.pow(1 - y / (H - 1), 1.6));
   const raw = path.join(out, 'fade.rgba'); fs.writeFileSync(raw, img);
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W + 'x' + H, '-i', raw, path.join(out, 'fade.png')]);
-  fs.unlinkSync(raw);
-}
-// beam.png: 64 x 64 white, radially feathered across U (0 at silhouette edges, 1 at core)
-// and longitudinally along V (soft onset right after lamp, long haze fade ahead).
-{
-  const W = 64, H = 64, img = Buffer.alloc(W * H * 4, 255);
-  for (let y = 0; y < H; y++) {
-    const v = y / (H - 1);
-    const longFade = sstep(0.0, 0.10, v) * Math.pow(1 - v, 1.75);
-    for (let x = 0; x < W; x++) {
-      const u = (x + 0.5) / W;
-      const radial = Math.pow(Math.sin(Math.PI * u), 2.2);
-      img[(y * W + x) * 4 + 3] = Math.round(255 * radial * longFade);
-    }
-  }
-  const raw = path.join(out, 'beam.rgba'); fs.writeFileSync(raw, img);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W + 'x' + H, '-i', raw, path.join(out, 'beam.png')]);
   fs.unlinkSync(raw);
 }
 console.log(fs.readdirSync(out).map((f) => f + ' ' + fs.statSync(path.join(out, f)).size).join('\n'));

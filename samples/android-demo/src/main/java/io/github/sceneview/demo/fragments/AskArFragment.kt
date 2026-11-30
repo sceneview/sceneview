@@ -27,6 +27,7 @@ object AskArFragment : DemoFragment {
         icon = Icons.Filled.RecordVoiceOver,
         order = 24,
         addedIn = "4.75.0",
+        updatedIn = "4.77.0",
         status = DemoStatus.InReview,
         tags = setOf(
             "ask", "question", "answer", "voice", "speech", "mic", "handwriting", "writing",

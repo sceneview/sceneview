@@ -324,10 +324,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             // what someone who only dragged the camera away is asking for.
             recenterDockItem(demoState::recenter),
         ),
-        // No `bottomOverlayReservesScene`: the room runs under the title and the wall picker, and
-        // `contentPadding` (below) keeps the clock and the pairs in the area those leave free. An
-        // inset scene left a solid black band behind the title and the picker, a letterbox over a
-        // light room (#5378). Labels stay attached to their objects.
+        // Reserve the selector beneath the stage; labels stay attached to their objects.
+        bottomOverlayReservesScene = true,
         bottomOverlay = {
             WallShadowBeat(wallContext = wallContext, onWallContextChange = { wallContext = it })
         },
@@ -403,12 +401,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 )
                 // Back wall: an XY quad (normal +Z) — note the DIFFERENT size shape. `Plane` does
                 // not rotate its geometry to match `normal`, so a vertical quad is built in XY.
-                // 4 m tall: with the scene under the title band, the top of the frame reaches
-                // about 3 m up the wall from the home shot.
                 PlaneNode(
-                    size = Size(x = ROOM_WIDTH_METERS, y = 4f, z = 0f),
+                    size = Size(x = ROOM_WIDTH_METERS, y = 3f, z = 0f),
                     normal = Direction(z = 1f),
-                    position = Position(x = 0f, y = 2f, z = WALL_Z),
+                    position = Position(x = 0f, y = 1.5f, z = WALL_Z),
                     materialInstance = wallMaterial,
                 )
 
@@ -481,13 +477,13 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     listOf(
                         Position(
                             -STOOL_HALF_SPACING,
-                            hopHeight + CONTACT_GROUNDED_LABEL_LIFT_METERS,
+                            STOOL_HEIGHT_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to groundedLabel,
                         Position(
                             STOOL_HALF_SPACING,
-                            DemoMath.floatHoverY(bounceElapsedNanos) - STOOL_HEIGHT_METERS / 2f +
-                                CONTACT_FLOATING_LABEL_LIFT_METERS,
+                            DemoMath.floatHoverY(bounceElapsedNanos) + STOOL_HEIGHT_METERS / 2f +
+                                CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to noShadowLabel,
                     ).forEach { (position, label) ->
@@ -693,67 +689,53 @@ private const val MULTIPLIER_SIGN = '×'
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
 /**
- * The comparison subject: Nike Air Jordan 1 pair (makoto, CC-BY 4.0), normalized to +Z front,
- * base at y = 0, real size 30 cm — an iconic product whose grounded vs hovering contact shadow
- * reads at a glance.
+ * The comparison subject: an industrial metal stool with a wooden seat (Poly Haven, CC0), base at
+ * its origin — a real piece of furniture, the thing a furniture shop grounds on a floor. It
+ * replaced the antique ceramic vase, a vase set down for no reason (2026-11-29 asset bar).
  */
-internal const val CONTACT_STOOL_ASSET = "models/air_jordan_1.glb"
+internal const val CONTACT_STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
 
 /**
  * The wall subject: a modern station-style wall clock (Poly Haven, CC0), back at z = 0, facing +Z.
+ * It replaced the gilt-framed oil painting: a contemporary living-room wall, not a museum one.
  */
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
 /**
- * Real size of the Air Jordan 1 pair: 31.0 cm on its longest axis (`scaleToUnits`), 15.0 cm tall.
+ * The stool at its real size (Poly Haven's measurements of the scan): 47.3 cm on its longest
+ * side, which is its `scaleToUnits`, and 45.8 cm tall — a low workshop stool. It used to be
+ * drawn at 38 cm, 80 % of its size, next to a 60 cm clock: the room had no scale a viewer could
+ * trust (2026-11-29 review). The hop and hover of [DemoMath] are tuned for this height: the
+ * floating stool's base clears the landed stool's seat.
  */
-internal const val STOOL_SIZE_METERS = 0.310f
+internal const val STOOL_SIZE_METERS = 0.473f
 
-/** Real height of the sneaker pair, metres: collar top when standing on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.150f
+/** The stool's real height, metres: its seat top when it stands on the floor. */
+internal const val STOOL_HEIGHT_METERS = 0.458f
 
-/** Real footprint across, metres (longest horizontal dimension). */
-internal const val STOOL_FOOTPRINT_METERS = 0.310f
-
-/** Real depth of the pair, metres: heel to toe of the sneaker set forward, across both. */
-internal const val STOOL_DEPTH_METERS = 0.251f
+/** The stool's real footprint across, metres (its widest side seen from above). */
+internal const val STOOL_FOOTPRINT_METERS = 0.473f
 
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size stools, so each reads as its own object.
  */
-internal const val STOOL_HALF_SPACING = 0.28f
+internal const val STOOL_HALF_SPACING = 0.41f
 
-/** Z position of the comparison pair — pulled toward the camera, in front of the wall. */
-internal const val STOOLS_Z = 0.28f
+/** Z position of the comparison pair — pulled toward the camera, in front of the room. */
+internal const val STOOLS_Z = 0.35f
 
-/** Turns the sneakers' three-quarter profile to the camera so silhouette and sole contact read. */
-internal const val STOOL_FACING_DEGREES = 26f
-private val STOOL_FACING = io.github.sceneview.math.Rotation(y = STOOL_FACING_DEGREES)
+/** Turns the stools' three-quarter side to the camera, so the legs and the ring read. */
+private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 30f)
 
-/**
- * Height of the "Shadow" label's centre above the base of the grounded pair, metres.
- *
- * Not the pair's height plus a gap: turned three-quarters, the pair is 25 cm deep, and the camera
- * looks down on it at about 20°. The sneaker set back rises on screen above the collar of the one
- * in front, and a label centred over the pair, 7 cm above its top, sat on that far collar. The
- * lift is what keeps the label's bottom edge a clear degree above every top corner of the pair, at
- * every height of the hop, from the home shot — and still clear from the strip shot.
- */
-internal const val CONTACT_GROUNDED_LABEL_LIFT_METERS = 0.32f
-
-/**
- * Height of the "No shadow" label's centre above the base of the floating pair, metres. The pair
- * hovers near the camera's height, so its depth hardly rises on screen and it needs less lift
- * than the grounded one; more would put the label against the clock's pool on the wall behind.
- */
-internal const val CONTACT_FLOATING_LABEL_LIFT_METERS = 0.27f
+/** Clear height between the top of a stool and the middle of its label, metres. */
+internal const val CONTACT_LABEL_GAP_METERS = 0.12f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
-internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
+internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
 
 /** Z of the back wall, metres. The clock and its pool sit a centimetre or two in front of it. */
-internal const val WALL_Z = -1.55f
+internal const val WALL_Z = -2f
 
 /**
  * The clock: its outer diameter, both ways — the scan's real 32 cm (it used to be blown up to
@@ -795,7 +777,7 @@ private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
  * under its own stool. Only the grounded stool has a quad; the comparison depends on the twin's
  * floor staying bare.
  */
-internal const val SHADOW_QUAD_METERS = 0.46f
+internal const val SHADOW_QUAD_METERS = 0.9f
 
 /** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**
@@ -866,7 +848,7 @@ internal fun contactShadowLabelsVisible(eye: Position): Boolean =
         orbitYawDeviationDegrees(eye = eye, target = CONTACT_CAMERA_TARGET, referenceYawDegrees = 0f),
     ) > 0f
 
-internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.06f, z = 2.55f)
+internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
 
 /**
  * Camera orbit target — see the comment at its `rememberCameraManipulator` call site. Also the
@@ -874,7 +856,7 @@ internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.06f, z = 2.55f)
  * `0°` yaw in [CONTACT_CAMERA_EYE]/[CONTACT_CAMERA_TARGET]'s convention, which is why [contactShadowLabelsVisible]
  * passes `referenceYawDegrees = 0f`.
  */
-internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.72f, z = -0.35f)
+internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.75f, z = -0.5f)
 
 /** Where the home shot stands, what it looks at and through which lens. */
 internal class ContactShadowShot(val eye: Position, val target: Position, val focalLengthMm: Double)
@@ -910,7 +892,7 @@ internal fun contactShadowHomeShot(strip: Boolean): ContactShadowShot =
 internal const val AUTHORED_FOCAL_LENGTH_MM = 28.0
 
 /** How much further from its target the strip shot stands than the authored one. */
-private const val STRIP_CAMERA_PULL_BACK = 1.92f
+private const val STRIP_CAMERA_PULL_BACK = 1.8f
 
 /** The strip shot's lens: the pool's front edge just inside the bottom of the band. */
-private const val STRIP_FOCAL_LENGTH_MM = 72.0
+private const val STRIP_FOCAL_LENGTH_MM = 70.0

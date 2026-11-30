@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoFreshness
 import io.github.sceneview.demo.DemoPreviews
@@ -309,10 +308,6 @@ private fun FusedRow(
         onClick = onClick,
         shape = RoundedCornerShape(home.rowRadius),
         color = tint,
-        border = androidx.compose.foundation.BorderStroke(
-            width = 0.75.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
-        ),
         modifier = modifier
             .fillMaxWidth()
             // Title, subtitle and chips announce as one node.
@@ -363,10 +358,6 @@ private fun BannerRow(
         onClick = onClick,
         shape = RoundedCornerShape(home.rowRadius),
         color = tint,
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
-        ),
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},

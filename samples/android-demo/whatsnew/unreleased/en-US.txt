@@ -1,3 +1,6 @@
-Catch cobalt butterflies in a new pocket AR garden, with reachable targets, a one-hand catch button and a score to beat.
-Ask in AR has a new voice studio, instant typing and a clear retry countdown when live questions reach their limit.
-What's new now shows visual previews and opens the experiences you want to try.
+- Two tabs, 3D and AR: every demo lives in one place, search still finds them all.
+- Bring a picture to life: snap a poster or a book cover, butterflies fly out of it every time you look at it again.
+- Matter tells you what to try on each material.
+- Cosmos: Gravity is one tap away, with fewer controls over the star.
+- Rolling balls: a new gold ball, and the chips drop balls straight in.
+- Real previews for Matter, Ask in AR and Catch the flyers.

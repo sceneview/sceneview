@@ -254,6 +254,13 @@ fun HomeScreen(
      * nothing else.
      */
     buildVersion: String = BuildConfig.VERSION_NAME,
+    /**
+     * The ids this tab lists when nothing is searched: the 3D tab hands its own demos and
+     * leaves the AR ones to the AR tab, so no demo is filed in two tabs (QA 29/11: "Showcase,
+     * AR View, ça a pas de sens"). A search still covers every demo in [demos]: the field is
+     * the one place to find anything. `null` lists them all, as previews and snapshots do.
+     */
+    catalogueIds: Set<String>? = null,
 ) {
     val home = SceneViewTokens.Home
     val gridState = rememberLazyGridState()
@@ -274,10 +281,11 @@ fun HomeScreen(
         )
     }
     val byId = remember(demos) { demos.associateBy { it.id } }
-    val visible = remember(searchEntries, query) {
-        filterDemos(searchEntries, query).mapNotNull { byId[it.id] }
-    }
     val searching = query.isNotBlank()
+    val visible = remember(searchEntries, query, catalogueIds) {
+        filterDemos(searchEntries, query).mapNotNull { byId[it.id] }
+            .filter { searching || catalogueIds == null || it.id in catalogueIds }
+    }
     val currentOnSearchSettled by rememberUpdatedState(onSearchSettled)
     val currentVisibleCount by rememberUpdatedState(visible.size)
     LaunchedEffect(query) {
@@ -314,10 +322,11 @@ fun HomeScreen(
 
     // What each group above the chips draws, a demo at most once: the pager's pages, then
     // the "Featured" banners, then the "What's new" row's picture (#4304).
-    val top = remember(byId, fresh) {
+    val top = remember(byId, fresh, catalogueIds) {
+        val listed: (String) -> Boolean = { it in byId && (catalogueIds == null || it in catalogueIds) }
         homeTopSections(
-            pager = FEATURED_PAGER_IDS.filter { it in byId },
-            featured = FEATURED_IDS.filter { it in byId },
+            pager = FEATURED_PAGER_IDS.filter(listed),
+            featured = FEATURED_IDS.filter(listed),
             fresh = fresh.map { it.id },
         )
     }
@@ -542,15 +551,41 @@ fun HomeScreen(
                         )
                     }
                 }
-                // The "Featured" group: flagship showcases right below Hero & Support so they
-                // greet the user on the first fold without scrolling under What's new.
+                // "What's new": the one row that answers "what changed?" without a scroll
+                // through the catalogue (#3927). It counts the New / Updated cards and opens
+                // the sheet that lists them, over a catalogue left whole: selecting the
+                // filter chip from here read as "the app only has these samples" (#4304).
+                // Absent when every fresh demo is already pushed by the pager or a banner.
+                if (!searching && whatsNewLead != null) {
+                    item(key = WHATS_NEW_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                        WhatsNewRow(
+                            subtitle = pluralStringResource(
+                                R.plurals.home_whats_new_subtitle,
+                                fresh.size,
+                                fresh.size,
+                                freshnessWindowStart(buildVersion),
+                            ),
+                            leadDemoId = whatsNewLead,
+                            onClick = { whatsNewSheet.open() },
+                            modifier = Modifier
+                                .testTag(HomeTestTags.WHATS_NEW_ROW)
+                                .animateItem()
+                                .cascadeIn(cascade.delayFor(cascadeIndex++))
+                                .padding(top = home.groupGap - home.rowGap),
+                        )
+                    }
+                }
+                // The "Featured" group: what we want seen first, right under the hero and
+                // above the catalogue, so the flagship samples never wait for a scroll to
+                // the section they are filed in. Only the ones the pager does not show, and
+                // the whole catalogue below does not list them again (#4304); a search
+                // does, hence the distinct item key.
                 if (!searching && featuredShelf.isNotEmpty()) {
                     item(key = "section-featured", span = { GridItemSpan(maxLineSpan) }) {
                         SectionHeader(
                             title = stringResource(R.string.home_section_featured),
                             testTag = HomeTestTags.FEATURED_SECTION,
                             modifier = Modifier
-                                .padding(top = home.groupGap - home.rowGap)
                                 .animateItem()
                                 .cascadeIn(cascade.delayFor(cascadeIndex++)),
                         )
@@ -569,26 +604,6 @@ fun HomeScreen(
                                     .demoContainerTransform(demo.id, ContainerRole.Card),
                             )
                         }
-                    }
-                }
-                // "What's new": compact release summary cleanly placed below Featured (#3927).
-                if (!searching && whatsNewLead != null) {
-                    item(key = WHATS_NEW_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                        WhatsNewRow(
-                            subtitle = pluralStringResource(
-                                R.plurals.home_whats_new_subtitle,
-                                fresh.size,
-                                fresh.size,
-                                freshnessWindowStart(buildVersion),
-                            ),
-                            leadDemoId = whatsNewLead,
-                            onClick = { whatsNewSheet.open() },
-                            modifier = Modifier
-                                .testTag(HomeTestTags.WHATS_NEW_ROW)
-                                .animateItem()
-                                .cascadeIn(cascade.delayFor(cascadeIndex++))
-                                .padding(top = home.groupGap - home.rowGap),
-                        )
                     }
                 }
                 if (!searching) {

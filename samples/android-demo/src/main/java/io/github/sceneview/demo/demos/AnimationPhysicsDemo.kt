@@ -148,12 +148,12 @@ private data class AnimationModel(
 
 private val ANIMATION_MODELS = listOf(
     AnimationModel(
-        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3.glb", 0.35f,
-        ProductMotion.Subject.DRONE,
-        listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
+        R.string.demo_animation_physics_subject_fan, "models/dyson_hot_cool_fan.glb", 0.60f,
+        ProductMotion.Subject.FAN,
+        listOf(R.string.demo_animation_physics_sweep, R.string.demo_animation_physics_gentle),
     ),
     AnimationModel(
-        R.string.demo_animation_physics_subject_fan, "models/nasa_ingenuity.glb", 0.55f,
+        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
         ProductMotion.Subject.DRONE,
         listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
     ),
@@ -655,18 +655,12 @@ private fun AnimationSection(onBack: () -> Unit) {
         node?.emptyNodes?.filter { it.name == "Dyson_Fan_Mid" || it.name == "Dyson_Fan_Top" }
             ?.map { it to Transform(it.transform) }.orEmpty()
     }
-    // The four Mavic motor groups OR Ingenuity's two coaxial rotor hubs.
+    // The four motor groups in this content-addressed Mavic asset. Their children include
+    // both propeller blades; turning the group preserves the blades' separate authored pivots.
     val droneRotors = remember(node) {
-        val mavicMotors = listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
+        listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
             node?.renderableNodes?.firstOrNull { it.name == name }?.parent?.parent?.parent
                 ?.let { it to Transform(it.transform) }
-        }
-        mavicMotors.ifEmpty {
-            listOf("rotors_01", "rotors_02").mapNotNull { name ->
-                (node?.emptyNodes.orEmpty() + node?.renderableNodes.orEmpty())
-                    .firstOrNull { it.name == name }
-                    ?.let { it to Transform(it.transform) }
-            }
         }
     }
     val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->
@@ -686,14 +680,6 @@ private fun AnimationSection(onBack: () -> Unit) {
             }
         } else {
             animatedNode.rotation = Rotation(result.pitch, result.yaw, result.roll)
-            val animator = animatedNode.modelInstance.animator
-            if (animator.animationCount > 0) {
-                val clipDur = animator.getAnimationDuration(0)
-                if (clipDur > 0f) {
-                    animator.applyAnimation(0, clipTime % clipDur)
-                    animator.updateBoneMatrices()
-                }
-            }
             droneRotors.forEachIndexed { index, (rotor, rest) ->
                 val direction = if (index % 2 == 0) 1f else -1f
                 // The whole matrix, from the rest transform: a quaternion-only write on a glTF
@@ -712,10 +698,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     }
 
     DemoScaffold(
-        // No `bottomOverlayReservesScene`: this screen has no bottom overlay, so all it reserved
-        // was the band under the title and the clip card, which the scene left as a solid black
-        // bar behind them in light theme (#5378). The stage runs under the glass, as the Model
-        // Viewer's does, and the card floats over it.
+        bottomOverlayReservesScene = true,
         themedStage = true,
         title = stringResource(R.string.demo_animation_physics_title),
         onBack = onBack,

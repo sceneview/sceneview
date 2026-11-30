@@ -7,11 +7,10 @@
     <string name="demo_cosmos_subtitle">Watch a galaxy, a star and particle storms glow</string>
     <string name="demo_cosmos_loading">Lighting up the cosmos</string>
     <!-- The Star scene's two views, switched by the pill over the dock. -->
-    <string name="demo_cosmos_starlight">Starlight</string>
-    <string name="demo_cosmos_spacetime">Spacetime</string>
+    <string name="demo_cosmos_spacetime">Gravity</string>
     <!-- The dock's voyage item: a one-word caption, and the full phrase as its accessible name. -->
     <string name="demo_cosmos_autoplay">Autoplay</string>
     <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
     <string name="demo_cosmos_autoplay_pause">Pause autoplay</string>
-    <string name="demo_cosmos_spacetime_legend">Spacetime: every mass bends the fabric</string>
+    <string name="demo_cosmos_spacetime_legend">Gravity: every mass bends spacetime</string>
 </resources>

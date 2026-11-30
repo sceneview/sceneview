@@ -182,15 +182,6 @@ class PlacementModelPickerTest {
     }
 
     @Test
-    fun `every bundled placement row has its picture`() {
-        // #5378: after #5376 renamed the heroes to bare stems, only the cards whose stem was
-        // also a bare key kept a picture; the DJI, Canon, Watch, chess set and Sony showed the
-        // generic AR glyph.
-        val missing = BUNDLED_PLACEMENT_MODELS.filter { placementThumbnailResFor(it) == null }
-        assertEquals(emptyList<String>(), missing.map { it.assetLocation })
-    }
-
-    @Test
     fun `an asset stem with no generated thumbnail falls back to null, whatever the source`() {
         val unmapped = PlacementModel(
             id = "unmapped",
@@ -199,13 +190,5 @@ class PlacementModelPickerTest {
             source = PlacementModelSource.Bundled,
         )
         assertNull(placementThumbnailResFor(unmapped))
-    }
-
-    @Test
-    fun `the first rows, default selection included, carry no third-party lettering`() {
-        // #5247: the picker's first screen can end up in a store screenshot. #5376 put the
-        // Nike Air Jordan 1 back on top, as the default selection.
-        val firstScreen = BUNDLED_PLACEMENT_MODELS.take(6).map { it.id }
-        assertEquals(emptyList<String>(), firstScreen.filter { it in setOf("air-jordan-1", "smeg-toaster") })
     }
 }

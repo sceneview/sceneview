@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -64,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -286,11 +284,12 @@ fun FeelDemo(onBack: () -> Unit) {
     }
     // Wait for the actual lit scene before starting; reduced motion/QA dismiss it permanently.
     val simulation = remember { FeelSimulation(openingEnabled = true) }
-    val hint = remember(context) {
-        val prefs = context.getSharedPreferences(MATTER_PREFS, Context.MODE_PRIVATE)
+    // Every visit, until the first press of that visit (QA 29/11: "on comprend pas tout de suite
+    // ce qu'on doit faire"). Once per install, someone who skipped it on day one never saw it again.
+    val hint = remember {
         MatterHint(object : MatterHint.Store {
-            override val done get() = prefs.getBoolean(HINT_DONE, false)
-            override fun markDone() = prefs.edit { putBoolean(HINT_DONE, true) }
+            override val done get() = false
+            override fun markDone() = Unit
         })
     }
     val idle = remember { MatterIdle() }
@@ -711,8 +710,6 @@ fun FeelDemo(onBack: () -> Unit) {
 
 /** The landing wobble of gel and foam, after the incoming solid reaches its rest height. */
 private const val SETTLE_MILLIS = 700L
-private const val MATTER_PREFS = "matter"
-private const val HINT_DONE = "hint_done"
 
 /**
  * One line, once per install: ~300 dp at 100 % font scale, inside the 379 dp a 411 dp phone

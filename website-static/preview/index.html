@@ -1,2 +1,137 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page moved — SceneView</title><meta http-equiv="refresh" content="0;url=/playground.html"><link rel="canonical" href="https://sceneview.github.io/playground.html"><meta name="robots" content="noindex"><script>location.replace("/playground.html" + location.search + location.hash);</script></head><body><p>This page has moved. <a href="/playground.html">Continue to SceneView</a>.</p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
+       Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
+  <script src="/assets/analytics.js"></script>
+  <title>SceneView 3D Preview</title>
+  <meta name="description" content="Interactive 3D preview — powered by SceneView">
+  <meta name="robots" content="noindex, nofollow">
+  <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
+  <meta property="og:title" content="SceneView 3D Preview">
+  <meta property="og:description" content="Interactive 3D preview in the browser — rotate, zoom and inspect the model. Powered by SceneView.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SceneView 3D Preview">
+  <meta name="twitter:description" content="Interactive 3D preview in the browser — rotate, zoom and inspect the model. Powered by SceneView.">
+  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+  <script src="../js/filament/filament.js"></script>
+  <script src="../js/sceneview.js?v=4.76.0"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      min-height: 100vh;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      background: #1f2937;
+      border-bottom: 1px solid #374151;
+    }
+    .header a { color: #8ab4f8; text-decoration: none; font-weight: 600; }
+    .header .actions { display: flex; gap: 12px; }
+    .header .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      text-decoration: none;
+      font-weight: 500;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-share { background: #374151; color: #d1d5db; }
+    .viewer {
+      width: 100%;
+      height: calc(100vh - 56px);
+    }
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+    .empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: calc(100vh - 56px);
+      text-align: center;
+      color: #9ca3af; /* #6b7280 was 3.67:1 on #111827 */
+    }
+    .empty h2 { color: #8ab4f8; margin-bottom: 0.5rem; }
+    .empty code {
+      display: block;
+      background: #1f2937;
+      padding: 12px 20px;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #d1d5db;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <a href="/">SceneView</a>
+    <div class="actions" id="actions" style="display:none">
+      <button class="btn btn-share" id="share-btn" type="button">Share</button>
+    </div>
+  </div>
+
+  <div class="viewer" id="viewer-container">
+    <canvas id="viewer"></canvas>
+  </div>
+  <div class="empty" id="empty" style="display:none">
+    <div>
+      <h2>3D Preview</h2>
+      <p>Pass a model URL to preview it:</p>
+      <code>sceneview.github.io/preview?model=https://example.com/model.glb</code>
+    </div>
+  </div>
+
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var modelUrl = params.get('model');
+    var autoRotate = params.get('rotate') !== 'false';
+
+    var viewerContainer = document.getElementById('viewer-container');
+    var empty = document.getElementById('empty');
+    var actions = document.getElementById('actions');
+
+    if (modelUrl) {
+      actions.style.display = 'flex';
+      SceneView.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
+
+      document.getElementById('share-btn').addEventListener('click', function (e) {
+        if (navigator.share) {
+          navigator.share({ title: 'SceneView 3D Preview', url: window.location.href });
+        } else {
+          navigator.clipboard.writeText(window.location.href);
+          e.target.textContent = 'Link copied!';
+          setTimeout(function () { e.target.textContent = 'Share'; }, 2000);
+        }
+      });
+    } else {
+      viewerContainer.style.display = 'none';
+      empty.style.display = 'flex';
+    }
+  </script>
+</body>
+</html>

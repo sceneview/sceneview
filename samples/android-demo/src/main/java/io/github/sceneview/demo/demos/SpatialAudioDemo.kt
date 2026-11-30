@@ -52,14 +52,11 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
-import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import kotlin.math.PI
 import kotlin.math.cos
@@ -111,9 +108,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
 
     val engine = rememberEngine()
     val firstFrame = rememberFirstFrameState(engine)
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val boomboxInstance = rememberModelInstance(modelLoader, "models/boombox.glb")
 
     // Camera home. The binding constraint here is the *horizontal* field of
     // view on a portrait phone, and it is much tighter than it looks: the
@@ -222,7 +217,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
-            modelLoader = modelLoader,
             materialLoader = materialLoader,
             cameraNode = cameraNode,
             // The camera home, not `cameraNode.worldPosition`: that is the live eye, and keyed
@@ -308,7 +302,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 key(index) {
                     rememberUnlitMaterialInstance(
                         materialLoader,
-                        SceneViewColors.TintLight.copy(alpha = WAVE_ALPHA_MAX),
+                        SceneViewColors.TintSoft.copy(alpha = WAVE_ALPHA_MAX),
                     )
                 }
             }
@@ -316,7 +310,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 WAVE_PHASES.forEachIndexed { index, phase ->
                     val t = (waveProgress + phase) % 1f
                     waveMaterials[index].setColor(
-                        SceneViewColors.TintLight.copy(alpha = (1f - t) * WAVE_ALPHA_MAX)
+                        SceneViewColors.TintSoft.copy(alpha = (1f - t) * WAVE_ALPHA_MAX)
                     )
                 }
             }
@@ -330,16 +324,16 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 )
             }
 
-            // The emitter itself — retro stereo boombox pinned to the SpatialAudioNode's orbit.
-            boomboxInstance?.let { boombox ->
-                ModelNode(
-                    modelInstance = boombox,
-                    scaleToUnits = BOOMBOX_EMITTER_UNITS,
-                    centerOrigin = Position(0f, 0f, 0f),
-                    position = spherePosition,
-                    rotation = Rotation(y = -orbitAngleRad * (180f / PI.toFloat()) + 90f),
-                )
-            }
+            // The emitter itself — the one solid object in the scene, and the
+            // node the SpatialAudioNode below is pinned to.
+            val emitterMaterial = rememberMaterialInstance(
+                materialLoader, SceneViewColors.TintSoft
+            )
+            SphereNode(
+                radius = EMITTER_RADIUS,
+                materialInstance = emitterMaterial,
+                position = spherePosition,
+            )
 
             // Listener — Camera (the default). Declared explicitly here for
             // readability; semantically equivalent to omitting the line.
@@ -468,8 +462,8 @@ private enum class FalloffMode { Inverse, Linear }
  */
 private const val ORBIT_RADIUS = 0.32f
 
-/** Longest axis (m) of the orbiting boombox emitter. */
-private const val BOOMBOX_EMITTER_UNITS = 0.28f
+/** Radius (m) of the solid sphere the audio node is attached to. */
+private const val EMITTER_RADIUS = 0.10f
 
 /**
  * Geometry radius (m) of a wave shell — animated through `scale`, never here.

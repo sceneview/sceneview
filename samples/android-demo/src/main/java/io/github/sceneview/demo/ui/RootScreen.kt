@@ -30,7 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -127,6 +127,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
+import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
@@ -134,7 +135,7 @@ import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
 /**
- * Top-level UI scaffold. Hosts the three primary tabs (Showcase, AR View,
+ * Top-level UI scaffold. Hosts the three primary tabs (3D, AR,
  * About) under a single M3 [NavigationBar]. The Showcase tab — the home grid
  * in [HomeScreen] — is the landing experience; the online model gallery
  * ([ExploreTabScreen]) is reached from its closing "Browse online models"
@@ -182,7 +183,7 @@ fun RootScreen(
     // live AR session are the screens a bug is actually filed against.
     val reportScreenLabel = when {
         selectedTab == RootTab.Showcase && galleryOpen -> "Explore gallery"
-        selectedTab == RootTab.ArView && arSessionActive -> "AR View tab · session active"
+        selectedTab == RootTab.ArView && arSessionActive -> "AR tab · session active"
         else -> selectedTab.reportLabel
     }
     // Manual screen_view for the tab host: one Activity hosts every screen, so the automatic
@@ -339,52 +340,25 @@ fun RootScreen(
             // hiding it via Modifier.alpha or visibility would still steal ~90 px
             // from the live AR camera viewport (#2238).
             if (!arSessionActive) {
-                androidx.compose.foundation.layout.Column {
-                    androidx.compose.material3.HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                    ) {
-                        val navColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        RootTab.entries.forEach { tab ->
-                            val isSelected = selectedTab == tab
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { selectedTab = tab },
-                                colors = navColors,
-                                // The badge rides the Showcase tab so a list left
-                                // pending stays visible from every tab, not only
-                                // from the one that hosts its entry point.
-                                icon = {
-                                    if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
-                                        BadgedBox(badge = { Badge() }) {
-                                            Icon(tab.icon, contentDescription = null)
-                                        }
-                                    } else {
+                NavigationBar {
+                    RootTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            // The badge rides the Showcase tab so a list left
+                            // pending stays visible from every tab, not only
+                            // from the one that hosts its entry point.
+                            icon = {
+                                if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
+                                    BadgedBox(badge = { Badge() }) {
                                         Icon(tab.icon, contentDescription = null)
                                     }
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        fontWeight = if (isSelected) {
-                                            androidx.compose.ui.text.font.FontWeight.SemiBold
-                                        } else {
-                                            androidx.compose.ui.text.font.FontWeight.Medium
-                                        },
-                                    )
-                                },
-                            )
-                        }
+                                } else {
+                                    Icon(tab.icon, contentDescription = null)
+                                }
+                            },
+                            label = { Text(stringResource(tab.labelRes)) },
+                        )
                     }
                 }
             }
@@ -455,8 +429,15 @@ fun RootScreen(
                         TeamCard.onHome(consentAskedThisSession = Telemetry.consentAskedThisSession)
                     }
                     val teamCardContext = LocalContext.current
+                    val listedDemos = rememberListedDemos()
+                    // The 3D tab files the 3D demos, the AR tab the AR ones: a demo lives in
+                    // one tab, never two. The search field still finds every demo.
+                    val threeDIds = remember(listedDemos) {
+                        listedDemos.filterNot { it.isArDemo }.map { it.id }.toSet()
+                    }
                     HomeScreen(
-                        demos = rememberListedDemos(),
+                        demos = listedDemos,
+                        catalogueIds = threeDIds,
                         query = query,
                         onQueryChange = {
                             if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
@@ -520,8 +501,8 @@ enum class RootTab(
     /** `screen_view.screen_name` — shared with the iOS demo. */
     val analyticsName: String,
 ) {
-    Showcase(R.string.tab_showcase, Icons.Filled.GridView, "Showcase tab", "home"),
-    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR View tab", "ar_view"),
+    Showcase(R.string.tab_showcase, Icons.Filled._3dRotation, "3D tab", "home"),
+    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR tab", "ar_view"),
     About(R.string.tab_about, Icons.Filled.Info, "About tab", "about"),
 }
 

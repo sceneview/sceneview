@@ -489,30 +489,34 @@ internal object DemoMath {
     const val CONTACT_FLOAT_PERIOD_NANOS = 3_400_000_000L
 
     /**
-     * Rest height (metres, subject **centre**) of the floating twin.
+     * Rest height (metres, box **centre**) of the floating box.
      *
-     * The two subjects are 0.82 m apart along X and never intersect, so what this constant buys is
-     * a **vertical reading order on screen** in addition to their horizontal separation. The real
-     * geometry, with the demo's real-size Nike Air Jordan 1 pair (0.150 m tall, half-height
-     * 0.075 m) and 0.34 m hop peak:
+     * The two boxes are 0.82 m apart along X and never intersect, so what this constant buys is
+     * a **vertical reading order on screen**, not a physical gap. The real geometry, with the
+     * demo's real-size stool (0.458 m tall, half-height 0.229 m) and 0.34 m hop peak:
      *
      * | face | metres |
      * |---|---|
-     * | grounded subject top, at its landing pose | 0.150 |
-     * | grounded subject top, at the peak of the hop | 0.490 |
-     * | floating subject bottom, at the bottom of the bob | 0.615 |
-     * | floating subject top, at the bottom of the bob | 0.765 |
-     * | floating subject top, at the top of the bob | 0.865 |
+     * | grounded box top, at its landing pose | 0.458 |
+     * | grounded box top, at the peak of the hop | 0.798 |
+     * | floating box bottom, at the bottom of the bob | 0.461 |
+     * | floating box top, at the bottom of the bob | 0.919 |
+     * | floating box top, at the top of the bob | 1.019 |
      *
-     * Every phase keeps full face-to-face clearance: even at the peak of the hop, the floating
-     * subject's lowest bottom face (0.615 m) stays 0.125 m above the grounded subject's highest
-     * top face (0.490 m), so the silhouettes never overlap in screen-Y. Its lowest top face
-     * (0.765 m) sits 0.275 m above the hopping peak (0.490 m), and its highest top face (0.865 m)
-     * stays 0.275 m below the 32 cm wall clock (1.140 m). All four figures are pinned by the
+     * So there is **no face-to-face clearance over the hopping box**: at the peak of the hop the
+     * grounded box's top face is 0.337 m *above* the floating box's lowest bottom face — the two
+     * silhouettes overlap in screen-Y, and they are only told apart by their horizontal
+     * separation. Against the grounded box's *landing* pose the floating box clears it by 3 mm,
+     * the floor this constant may never sink below.
+     *
+     * What the constants *do* guarantee, and what carries the "aloft" reading at every phase, is
+     * a **top-face** ordering: the floating box's top face at its lowest (0.919 m) still sits
+     * 0.121 m above the grounded box's top face at its highest (0.798 m), so the floating box is
+     * never overtaken by its hopping twin. Its own top face stays 0.121 m below the 32 cm wall
+     * clock (1.019 m vs 1.14 m). All four figures are pinned by the
      * `floatHoverY stool bounds clear the landed stool and stay below the wall clock` test.
      *
-     * Kept at 0.74 m (matching `CONTACT_CAMERA_TARGET.y = 0.75 m`) after swapping from the 0.458 m
-     * workshop stool to the 0.150 m Air Jordan 1 pair.
+     * 0.74 m since the stool went to its real size (2026-11-29); it was 0.62 m for a 0.38 m box.
      */
     const val CONTACT_FLOAT_CENTER_Y_METERS = 0.74f
 

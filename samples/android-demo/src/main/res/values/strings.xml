@@ -17,7 +17,7 @@
 
     <!-- Navigation -->
     <string name="tab_about">About</string>
-    <string name="tab_ar_view">AR View</string>
+    <string name="tab_ar_view">AR</string>
 
     <!-- Explore screen -->
     <string name="explore_search_placeholder">Search 3D models on %1$s</string>
@@ -80,8 +80,8 @@
     <!-- AR screen -->
 
     <!-- AR launcher screen -->
-    <string name="ar_experiences_title">AR Experiences</string>
-    <string name="ar_experiences_tagline">Place models, scan faces, anchor to terrain.</string>
+    <string name="ar_experiences_title">Augmented reality</string>
+    <string name="ar_experiences_tagline">Put 3D in your room: place it, measure it, ask about it.</string>
     <string name="ar_status_ready">AR supported on this device.</string>
     <string name="ar_status_not_installed">AR works on this device — ARCore will install on first launch.</string>
     <string name="ar_status_apk_old">AR works on this device — an ARCore update is available.</string>
@@ -90,12 +90,9 @@
     <string name="ar_status_checking">Checking AR availability…</string>
     <string name="ar_cta_checking">Checking…</string>
     <string name="ar_cta_grant_camera">Grant Camera Access</string>
-    <string name="ar_cta_start_camera">Start AR Camera</string>
+    <string name="ar_cta_start_camera">Place a model in your room</string>
     <!-- Section header above the curated AR demo grid (#2231). -->
     <string name="ar_featured_section">Featured</string>
-    <!-- Section header above the full AR demo list. %d is the total AR demo count
-         (featured + remaining) so users see how much there is at a glance (#2231). -->
-    <string name="ar_all_demos_section">All AR demos (%d)</string>
     <string name="ar_pick_a_model">Pick a model</string>
     <!-- Canonical placement picker (PlacementModelPicker.kt) — shared by the AR View
          tab and the `ar-placement` demo (#2482). -->
@@ -121,16 +118,6 @@
     <string name="ar_permission_open_settings">Open settings</string>
 
     <!-- Featured AR demos on the AR launcher -->
-    <string name="featured_ar_placement_title">Place in AR</string>
-    <string name="featured_ar_placement_subtitle">Point at the floor and the model appears</string>
-    <string name="featured_ar_face_title">Augmented Faces</string>
-    <string name="featured_ar_face_subtitle">Face mesh tracking and overlays</string>
-    <string name="featured_ar_cloud_anchor_title">Cloud Anchors</string>
-    <string name="featured_ar_cloud_anchor_subtitle">Persistent multi-user anchors</string>
-    <string name="featured_ar_geospatial_title">Geospatial</string>
-    <string name="featured_ar_geospatial_subtitle">Anchors on the map, buildings and terrain as meshes</string>
-    <string name="featured_ar_depth_occlusion_title">Depth Occlusion</string>
-    <string name="featured_ar_depth_occlusion_subtitle">Real-world depth masks virtual objects</string>
 
     <!-- Samples screen -->
     <string name="samples_back">Back</string>

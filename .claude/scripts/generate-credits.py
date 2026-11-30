@@ -573,21 +573,13 @@ NON_CATALOG_BUNDLED = {
         "note": "On-device pose model bundle used by `ARBodyTrackerDemo`",
     },
     "night_circuit.glb": {
-        "name": "Night circuit (Ferrari F40 on a SceneView set)",
-        "author": "Black Snow; set by SceneView",
+        "name": "Night circuit (Khronos Car Concept on a SceneView set)",
+        "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView",
         "license": "CC-BY-4.0",
         "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "sourceUrl": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
-        "note": "The Ferrari F40 on the night circuit built by `tools/scenes/circuit/build.sh`, "
+        "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+        "note": "The Car Concept on the night circuit built by `tools/scenes/circuit/build.sh`, "
         "the android-demo home hero (#3948)",
-    },
-    "NightCircuit.glb": {
-        "name": "Night circuit (Ferrari F40 on a SceneView set)",
-        "author": "Black Snow; set by SceneView",
-        "license": "CC-BY-4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "sourceUrl": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
-        "note": "The Ferrari F40 on the night circuit built by `tools/scenes/circuit/build.sh`",
     },
     "circuit_ibl.ktx": {
         "name": "Night circuit environment",

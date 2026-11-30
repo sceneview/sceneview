@@ -12,18 +12,14 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -145,6 +141,9 @@ private enum class BallKind(
     Rubber(R.string.demo_rolling_balls_ball_rubber, 0.075f, 0.82f, 0.03f, 1f, TrayStage.RUBBER_COLORS.first()),
     Steel(R.string.demo_rolling_balls_ball_steel, 0.06f, 0.35f, 0.008f, 4f, TrayStage.STEEL_COLOR),
     Glass(R.string.demo_rolling_balls_ball_glass, 0.065f, 0.5f, 0.012f, 1.6f, TrayStage.GLASS_COLOR),
+    // Polished gold, for the fun of it (QA 29/11: "moderniser un peu les matériaux"): the heaviest
+    // ball on the board, a dull thud and a mirror finish that picks up the walnut frame.
+    Gold(R.string.demo_rolling_balls_ball_gold, 0.07f, 0.25f, 0.01f, 6f, TrayStage.GOLD_COLOR),
 }
 
 /**
@@ -486,7 +485,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
-        peekHeader = if (compactHeight) null else counts,
+        // The live count is a developer readout: it stays in the settings sheet, off the stage.
+        peekHeader = null,
         // The scene is full-frame under the chrome and these controls: the stage runs edge to
         // edge, and the board is framed in the band they leave free through `contentPadding` —
         // see the `scene` slot. Nothing here resizes the viewport.
@@ -511,24 +511,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 }
             }
             val actions: @Composable () -> Unit = {
-                // Fixed over-media palette (#3726): this row is theme-independent chrome, and
-                // a default `Button` resolved to the light/dark `colorScheme.primary`.
-                Button(
-                    onClick = { drop(selectedKind, 1, null) },
-                    modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SceneViewTokens.ArOverlay.accentProgress,
-                        contentColor = SceneViewTokens.ArOverlay.onAccentProgress,
-                    ),
-                ) {
-                    Icon(
-                        Icons.Filled.ArrowDownward,
-                        contentDescription = null,
-                        modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                    )
-                    Spacer(Modifier.width(SceneViewTokens.Space.xs))
-                    Text(stringResource(R.string.demo_rolling_balls_drop))
-                }
+                // No Drop button: a material chip drops a ball of that material, and a tap on
+                // the board drops one where the finger lands (QA 29/11, too many rows of controls).
                 GlassChip(
                     label = stringResource(R.string.demo_rolling_balls_tilt_drag),
                     selected = tiltEnabled,
@@ -750,6 +734,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                                     BallKind.Rubber -> board.rubber[ball.tint.mod(board.rubber.size)]
                                     BallKind.Steel -> board.steel
                                     BallKind.Glass -> board.glass
+                                    BallKind.Gold -> board.gold
                                 },
                                 position = ball.start,
                                 apply = {
@@ -820,10 +805,11 @@ private class BoardMaterials(
     val floor: MaterialInstance,
     val steel: MaterialInstance,
     val glass: MaterialInstance,
+    val gold: MaterialInstance,
     val rubber: List<MaterialInstance>,
 ) {
     val all: List<MaterialInstance>
-        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, floor, steel, glass) + rubber
+        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, floor, steel, glass, gold) + rubber
 }
 
 @Composable
@@ -876,6 +862,7 @@ private fun rememberBoardMaterials(materialLoader: MaterialLoader, floorColor: C
             // Recoloured in place when the theme flips — see the LaunchedEffect on `sky.floor`.
             floor = studio(floorColor, metallic = 0f, roughness = PHYSICS_STAGE_FLOOR_ROUGHNESS),
             steel = studio(TrayStage.STEEL_COLOR, metallic = 1f, roughness = TrayStage.STEEL_ROUGHNESS),
+            gold = studio(TrayStage.GOLD_COLOR, metallic = 1f, roughness = TrayStage.GOLD_ROUGHNESS),
             glass = materialLoader.createInstance(glass).apply {
                 setSrgbColor(TrayStage.GLASS_COLOR)
                 setParameter("roughness", TrayStage.GLASS_ROUGHNESS)
