@@ -191,7 +191,7 @@ footer{max-width:var(--max);margin:auto;padding:clamp(48px,6vw,88px) var(--gutte
 .footer-top .brand>span{display:block}
 .footer-top>a:last-child,.footer-links a{font-size:.9375rem;color:var(--muted);transition:color .2s}
 .footer-top>a:last-child:hover,.footer-links a:hover{color:var(--fg)}
-.footer-links{display:grid;grid-template-columns:repeat(3,minmax(0,auto));gap:24px 56px}
+.footer-links{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:24px 56px}
 .footer-links p{font-family:var(--mono);font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 4px}
 .footer-links div{display:flex;flex-direction:column;gap:8px}
 .footer-bottom{border-top:1px solid var(--line);padding-top:20px;display:flex;justify-content:space-between;gap:20px;font-family:var(--mono);font-size:.625rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

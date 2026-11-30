@@ -1,2 +1,31 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page moved — SceneView</title><meta http-equiv="refresh" content="0;url=/embed/"><link rel="canonical" href="https://sceneview.github.io/embed/"><meta name="robots" content="noindex"><script>location.replace("/embed/" + location.search + location.hash);</script></head><body><p>This page has moved. <a href="/embed/">Continue to SceneView</a>.</p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
+       Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
+  <script src="/assets/analytics.js"></script>
+  <title>SceneView 3D</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="../js/filament/filament.js"></script>
+  <script src="../js/sceneview.js?v=4.76.0"></script>
+  <style>
+    * { margin: 0; padding: 0; }
+    body { background: transparent; overflow: hidden; }
+    canvas { width: 100vw !important; height: 100vh !important; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="viewer"></canvas>
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    var model = params.get('model');
+    if (model && /^https?:\/\/.+\.(glb|gltf|usdz)(\?.*)?$/i.test(model)) {
+      SceneView.modelViewer('viewer', model);
+    }
+  </script>
+</body>
+</html>

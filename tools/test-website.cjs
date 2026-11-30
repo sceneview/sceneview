@@ -47,16 +47,33 @@ test('the production evidence survives without JavaScript and remains dated', ()
   assert.match(production, /November 17, 2026/);
 });
 
-test('old viewer and showcase URLs redirect and preserve model queries and hashes', () => {
-  for (const file of ['view.html', 'web.html', 'geometry-demo.html', 'scene-lab.html', 'platforms-showcase.html', 'open/index.html', 'preview/index.html', 'rerun/index.html', 'showcase.html', 'use-cases.html', 'companies.html']) {
+test('the demo and reference pages are real pages again, reachable from the current site', () => {
+  // #5335 had turned these into redirects; the app, the MCP and shared links still open
+  // /open?demo=, /view?url= and /rerun/?url=, and the demos had no equivalent elsewhere.
+  const restored = ['view.html', 'web.html', 'geometry-demo.html', 'scene-lab.html', 'platforms-showcase.html',
+    'open/index.html', 'preview/index.html', 'rerun/index.html', 'showcase.html', 'use-cases.html',
+    'companies.html', 'ai-3d.html'];
+  for (const file of restored) {
     const html = read(file);
-    const destination = /(?:showcase.html|use-cases.html|companies.html)/.test(file) && file !== 'platforms-showcase.html' ? '/production.html' : '/playground.html';
-    assert.ok(html.includes('content="0;url=' + destination + '"'), file);
-    assert.ok(html.includes('href="https://sceneview.github.io' + destination + '"'), file);
-    const context = { location: { search: '?url=https%3A%2F%2Fexample.com%2Fm.glb', hash: '#model', replace(value) { this.value = value; } } };
-    runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
-    assert.equal(context.location.value, destination + context.location.search + context.location.hash, file);
+    assert.doesNotMatch(html, /http-equiv="refresh"/, file);
+    assert.ok(html.length > 5000, file);
   }
+  // The pages with the old header lead to the five current entries, nothing retired.
+  for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
+    const nav = read(file).match(/<div class="nav__links" id="navLinks">([\s\S]*?)<button/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+  }
+  // Every main page's footer links the demos, so none of them is an orphan.
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
+    const footer = read(file).match(/<footer>([\s\S]*?)<\/footer>/)[1];
+    for (const href of ['/showcase.html', '/view.html', '/geometry-demo.html', '/rerun/', '/scene-lab.html', '/web.html', '/ai-3d.html', '/companies.html', '/use-cases.html', '/platforms-showcase.html']) {
+      assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
+    }
+  }
+  // The viewers read the link they were opened with.
+  assert.match(read('view.html'), /searchParams|URLSearchParams/);
+  assert.match(read('rerun/index.html'), /URLSearchParams/);
+  assert.match(read('open/index.html'), /URLSearchParams|location\.search/);
 });
 
 test('sponsor destinations are Open Collective first and GitHub Sponsors second', () => {
