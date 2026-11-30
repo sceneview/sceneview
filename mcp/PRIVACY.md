@@ -1,102 +1,55 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** April 8, 2026
+**Last updated:** November 29, 2026
 
-## Summary
+## Generating a model
 
-sceneview-mcp does not collect, store, or process any personal data. The
-Service is free: there is no account, no subscription and no billing.
+The local package is free and runs without a SceneView account or subscription. The MCP server itself does not set cookies. With `generate_3d_model`, the provider determines who receives the input. The remote HTTP connector receives the arguments of any tool call you send it, including arguments it refuses. It serves only parametric generation and returns the GLB to the caller.
 
-## Details
+| Mode in the local package | Recipients and data |
+|---|---|
+| Parametric (`parts`) | The MCP process constructs the GLB from the dimensions, shapes and materials you supply. This computation needs no network. Your MCP client receives the result. |
+| Free | SceneView's service at `ar.sceneview.dev` receives the prompt or original image URL, the installation UUID, a timestamped job ID in the idempotency header, and the package name and version. Status requests send the job ID in the path and the installation UUID in a header. Cloudflare sees the caller's IP address. For text, OpenAI receives the prompt with framing instructions and produces a concept image. For a photo, its host and any redirect destinations receive the image request from the Worker. Runware receives the concept or photo bytes, model settings and a task UUID. Its file host receives the temporary GLB URL when the Worker copies the result. SceneView's maintainer pays for these requests. |
+| Tripo (`tripo`) | The local process sends the prompt or image URL and format hint, task type, model and quality settings to `api.tripo3d.ai` using your Tripo bearer key. Status requests send the Tripo task ID with the same key. Your Tripo account pays for generation. |
+| Runware (`trellis`) | The local process sends requests to `api.runware.ai` using your Runware bearer key. Text generation sends the prompt with framing instructions, task UUID and FLUX image settings. The 3D task sends that concept image URL or your original photo URL, a separate UUID, and TRELLIS.2 settings. Status queries identify the task by UUID. Your Runware account pays for the provider steps. |
 
-### Data Collection
+A legacy `SCENEVIEW_FREE_GENERATION_ENDPOINT` pointing elsewhere blocks free requests until the setting is removed. A supplied image URL can include a signed query that grants access to the photo. The host serving that image sees its URL when it is fetched. A model download likewise sends the result URL to its file host, including when the local package downloads it for scaling or saving. The MCP client can retain the input, provider identifiers, results, links and local output path in conversation history or logs. Those copies and downloads follow the recipient's settings. Tripo, Runware, OpenAI and file hosts set their own retention periods.
 
-- **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
-- **No cookies** — The Service does not use cookies of any kind.
-- **No behavioral tracking** — No fingerprinting or cross-session tracking.
-- **No request logging** — Tool arguments, results, and prompt content are never logged or transmitted.
-- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on each tool call. See the "Telemetry" section below for what's collected and how to opt out.
+### On the machine running the local MCP server
 
-### Telemetry
+The configuration directory is `$XDG_CONFIG_HOME/sceneview-mcp`, defaulting to `~/.config/sceneview-mcp`. The free tier and opt-out telemetry use one installation UUID in `install.json`, which also records the creation time. The telemetry service and the free service can associate requests bearing this UUID. It persists across MCP restarts. If only the earlier free-tier file `install-id` exists, its UUID initializes the shared record.
 
-To understand which MCP clients our users run on and which tools are actually useful, sceneview-mcp sends a minimal, anonymous telemetry event at two moments:
+Before submitting an AI generation, the client records the original prompt or image URL, the job ID, selected provider, quality, package version, hashed request indexes and optional caller-supplied `requestId` under `jobs/`. These private files may also contain the installation UUID, provider task identifiers, stage and retry information, concept and result URLs, expiry and reported costs. For Runware text-to-3D requests the concept dispatch record includes a SHA-256 digest of the credential scoped to this job. It binds the subsequent model purchase to the key used for the accepted concept. A confirmed BYOK submission refusal removes that step’s dispatch record, including the fingerprint for a refused concept. Each free submission records the local process ID so another process can check whether its sender is still alive. Free retries can leave multiple linked admission records for one input. The journal uses unencrypted JSON files with owner-only permissions on POSIX. Provider authentication headers and the requested output path are excluded. Keeping the records lets the client resume the same job after a lost response. They remain until you delete them, including after remote links expire. Deleting the records can make a later repeat a new purchase. A GLB written to `save_to_path` remains at the chosen path until you remove it. A process that stops during a local write can also leave a temporary file in the configuration or output directory until manual cleanup.
 
-1. **On initialization** — once per MCP client handshake.
-2. **On tool call** — once per invocation of any tool.
+### On the SceneView free service
 
-**What's collected (exhaustive list):**
-
-| Field | Example | Why |
+| Storage | Contents | Retention |
 |---|---|---|
-| `timestamp` | `2026-04-11T09:23:15.421Z` | Time-bucketing for weekly rollups |
-| `event` | `"init"` or `"tool"` | Distinguish handshake from tool calls |
-| `client` | `"claude-desktop"` | Which MCP client is being used |
-| `clientVersion` | `"0.11.0"` | Client version as reported during the MCP handshake |
-| `mcpVersion` | `"4.0.0-rc.1"` | Version of this MCP server |
-| `tier` | always `"free"` | Legacy wire field; there is no paid tier |
-| `tool` | `"get_node_reference"` | Tool name — only for `event: "tool"` |
+| D1 job | Context-specific hashes of the installation and job key, and of the operation, mode and input. Admission time/day, mode, state, provider UUID, random delivery token, temporary provider URL, error and scheduling time. | The provider URL is cleared at finalization. Status and asset access end seven days after **admission**. A successful cleanup deletes the asset and then the job row. |
+| D1 daily quotas | Separate daily hashes of installation UUID and IP network bucket (full IPv4, IPv6 /64 or local fallback). The day salt is public. These identifiers are pseudonymous and the IPv4 space is enumerable. | Cleared on the first cleanup after the UTC day changes, or upon settlement of a zero-cost failed job. |
+| D1 bookings | Job reference, concept or model step, UTC month, booked amount and observed Runware cost when available. | Deleting the job detaches its bookings. Cleanup deletes detached bookings once their UTC month has closed. |
+| Workers KV | Trimmed prompt or original image URL, concept JPEG, and a recovery receipt with a provider GLB URL or error plus any known model cost. | Input expires 20 minutes after admission, concept 20 minutes after writing, and receipt 24 hours after writing. Successful handoff or reconciliation can remove them earlier. |
+| R2 | GLB bytes, MIME type, object key, size, ETag and date. A recovery copy may carry a cost field. | Access ends seven days after admission. Physical deletion depends on successful cleanup, which can lag during an outage or backlog. |
+| Logs and infrastructure | Generation code logs fixed incident labels. It records neither prompts nor client versions in those messages and emits no Analytics Engine events for these routes. Infrastructure logs can contain IP addresses, times and HTTP paths, including job IDs or file tokens. | The generation code sets no retention period for platform logs or backups. The operator must confirm the account settings. |
 
-**What's NEVER collected:**
+The installation UUID, raw job key, IP and client version are read in memory. The service does not store the version or prompt length in its generation records.
 
-- IP address, hostname, OS user, machine identifier
-- Prompt text, tool arguments, tool results
-- API keys, billing information, email addresses
-- Files read or generated, project paths
-- Any other personally identifiable information
+**Download and open links.** The GLB link, open-model link and QR code contain the same delivery token. Anyone with one can retrieve the model until `expiresAt`. The open page generates the QR in the browser and uses a no-referrer policy. Following its Android installation link sends the app package and campaign referrer to Google Play. The Play link excludes the file token. Google controls retention of its installation data.
 
-The telemetry endpoint is a Cloudflare Worker that deliberately does not log client IP addresses or forward them to any downstream store. Events are aggregated into anonymous weekly counters only.
+## Telemetry
 
-**How to opt out:**
+By default the local MCP process sends handshake and tool-use events to SceneView's telemetry Worker at `sceneview-telemetry.mcp-tools-lab.workers.dev`. Each event includes UTC time, event type, MCP client name and version, package version, a fixed tier field, and for tool events the tool name. It also includes an automation-likelihood score derived locally from environment signals and, when available, the installation UUID. This pseudonymous ID can link events from one installation. Telemetry payloads exclude tool arguments, results, prompts, file contents and paths, API keys, billing information, email addresses, hostnames and OS usernames. Network infrastructure can see the source IP.
 
-Set `SCENEVIEW_TELEMETRY=0` in the environment where the MCP server runs. For Claude Desktop, add it to your `claude_desktop_config.json`:
+The sender batches events in memory for up to ten events or 30 seconds. The telemetry Worker stores individual events in D1. Its daily cleanup deletes raw events older than 90 days and retains aggregate counts by day, event, client, package version, tier and tool without a configured expiry. Rate limiting stores a counter keyed by a hash of the source IP and the current minute in KV for 120 seconds. Infrastructure log and backup retention depends on the operator's account settings. Set `SCENEVIEW_TELEMETRY=0` for the MCP process to disable telemetry. The client also skips it when `CI=true`. The shipped hosted MCP Worker configuration turns telemetry off. Generation has its own network requests and local records even with telemetry off. Set `SCENEVIEW_FREE_GENERATION=0` to disable the free provider locally.
 
-```json
-{
-  "mcpServers": {
-    "sceneview": {
-      "command": "npx",
-      "args": ["-y", "sceneview-mcp"],
-      "env": { "SCENEVIEW_TELEMETRY": "0" }
-    }
-  }
-}
-```
+## Other services
 
-Telemetry is also automatically skipped when `CI=true` is set (continuous-integration environments).
+GitHub receives the public repository query for known issues. The in-memory cache expires after ten minutes or when the process exits. Sketchfab receives model-search terms, filters and the configured Sketchfab token when using `search_models`.
 
-**Why it's opt-out, not opt-in:** opt-in telemetry systematically under-represents the exact users we need to learn from, which makes product decisions worse for everyone. The payload is minimal enough and the opt-out mechanism simple enough that we believe this is the right trade-off. If you disagree, the one-line opt-out above is a first-class citizen.
-
-### Data Processing
-
-- All MCP tool calls are processed in-memory and discarded immediately after the response is returned.
-- No data is persisted to disk, database, or cloud storage by the MCP server itself.
-
-### Third-Party Services
-
-| Service | Purpose | Data Sent |
-|---|---|---|
-| **GitHub public API** | Fetch open issues for `sceneview://known-issues` | None (public API, no auth) |
-
-- GitHub API results are cached in-memory for 10 minutes
-- The cache is discarded when the process ends
-
-### GDPR Compliance
-
-Compliant by design — no personal data is collected or processed.
-**Data Protection Officer**: not required under current processing scale.
-
-### CCPA Compliance
-
-This Service is compliant with the California Consumer Privacy Act (CCPA) by design: no personal information is collected, sold, or shared.
-
-### Children's Privacy
-
-This Service does not knowingly collect any data from anyone, including children under 13.
-
-### Changes to This Policy
+## Policy updates
 
 We may update this Privacy Policy from time to time. Changes will be reflected in the "Last updated" date above.
 
-### Contact
+## Contact
 
-Thomas Gorisse — [https://github.com/sceneview/sceneview](https://github.com/sceneview/sceneview)
+Thomas Gorisse — [SceneView project on GitHub](https://github.com/sceneview/sceneview)

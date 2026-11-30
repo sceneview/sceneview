@@ -6,7 +6,6 @@ import { normalizeGlbScale, parseTargetSize } from "./generate-model-output.js";
 import { buildParametricGlb } from "./generate-model-parametric.js";
 import { runGenerate3dModel } from "./generate-model-tool.js";
 import { dimensionsOf, measureGlb, parseGlb } from "./glb.js";
-import { dispatchTool } from "./tools/handler.js";
 
 /** Bounding-box size of a GLB, in metres. */
 function sizeOf(glb: Uint8Array) {
@@ -24,22 +23,19 @@ function cubeGlb(): Uint8Array {
 }
 
 let dir: string;
-let savedTripo: string | undefined;
-let savedRunware: string | undefined;
-
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "sv-gen-"));
-  savedTripo = process.env.TRIPO_API_KEY;
-  savedRunware = process.env.RUNWARE_API_KEY;
-  delete process.env.TRIPO_API_KEY;
-  delete process.env.RUNWARE_API_KEY;
+  vi.stubEnv("XDG_CONFIG_HOME", dir);
+  vi.stubEnv("TRIPO_API_KEY", "");
+  vi.stubEnv("RUNWARE_API_KEY", "");
+  vi.stubEnv("SCENEVIEW_FREE_GENERATION", "1");
+  vi.stubEnv("SCENEVIEW_FREE_GENERATION_ENDPOINT", "");
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
-  if (savedTripo !== undefined) process.env.TRIPO_API_KEY = savedTripo;
-  if (savedRunware !== undefined) process.env.RUNWARE_API_KEY = savedRunware;
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("scale normalisation", () => {
@@ -188,12 +184,7 @@ describe("generate_3d_model — provider output is downloaded, scaled and saved"
           },
         })
       )
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        headers: new Headers({ "content-length": String(providerGlb.length) }),
-        arrayBuffer: async () => providerGlb.slice().buffer,
-      } as unknown as Response);
+      .mockResolvedValueOnce(new Response(providerGlb.slice().buffer));
     vi.stubGlobal("fetch", fetchMock);
 
     const target = path.join(dir, "chair.glb");
@@ -214,11 +205,228 @@ describe("generate_3d_model — provider output is downloaded, scaled and saved"
   });
 });
 
-describe("dispatch wiring", () => {
-  it("routes parametric calls through dispatchTool with the disclaimer", async () => {
-    const r = await dispatchTool("generate_3d_model", CUBE);
-    expect(r.isError).toBeUndefined();
-    expect(r.content[0].text).toContain("Generated code suggestion");
-    expect(r.structuredContent).toHaveProperty("glbBase64");
+describe("recovering AI requests through the MCP tool", () => {
+  it.each([
+    {},
+    { provider: "tripo" },
+    { provider: "trellis" },
+    { provider: "free" },
+    { jobId: "mf-0000000000000-00000000-0000-4000-8000-000000000000" },
+  ])("rejects hosted AI calls with both host keys configured (%j)", async (args) => {
+    vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+    vi.stubEnv("RUNWARE_API_KEY", "test-runware");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const ctx of [
+      { extras: { surface: "remote" } },
+      { extras: { surface: "remote-stdio" } },
+      { userId: "user" },
+      { apiKeyId: "id" },
+    ]) {
+      const r = await runGenerate3dModel({ prompt: "a chair", ...args }, ctx);
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toContain("only available in the local package");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns the paid model URL and jobId on a body failure, and saves on retry without another POST", async () => {
+    vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+    const modelUrl = "https://files.example/chair.glb";
+    const ready = () =>
+      Response.json({ code: 0, data: { status: "success", output: { model: modelUrl } } });
+    const http = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ code: 0, data: { task_id: "paid-chair" } }))
+      .mockResolvedValueOnce(ready())
+      .mockResolvedValueOnce(
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.error(new Error("interrupted body"));
+            },
+          })
+        )
+      )
+      .mockResolvedValueOnce(ready())
+      .mockResolvedValueOnce(new Response(cubeGlb().slice().buffer));
+    vi.stubGlobal("fetch", http);
+    const save_to_path = path.join(dir, "model.glb");
+    const first = await runGenerate3dModel({ prompt: "a chair", save_to_path });
+    expect(first.isError).toBe(true);
+    expect(first.structuredContent).toMatchObject({
+      modelUrl,
+      taskId: "paid-chair",
+      jobId: expect.any(String),
+    });
+    expect(first.content[0].text).toContain(modelUrl);
+    const recovered = await runGenerate3dModel({
+      jobId: first.structuredContent?.jobId,
+      save_to_path,
+    });
+    expect(recovered.isError).toBeUndefined();
+    expect(readFileSync(save_to_path)).toEqual(Buffer.from(cubeGlb()));
+    expect(http.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
+  it("recovers the same free job from the original input even after keys or output options change", async () => {
+    const http = vi.fn<typeof fetch>(async (_url, init) =>
+      Response.json(
+        {
+          ok: true,
+          jobId: new Headers(init?.headers).get("Idempotency-Key"),
+          expiresAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
+          pollAfterMs: 60_000,
+        },
+        { status: 202 }
+      )
+    );
+    vi.stubGlobal("fetch", http);
+    const first = await runGenerate3dModel({ prompt: "a chair" });
+    expect(first.structuredContent).toMatchObject({
+      status: "pending",
+      mode: "free",
+      jobId: expect.any(String),
+    });
+    expect(first.content[0].text).toContain("60 seconds");
+    vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+    const retry = await runGenerate3dModel({ prompt: "a chair", targetSize: { heightMeters: 1 } });
+    const explicit = await runGenerate3dModel({
+      provider: "free",
+      prompt: "  a chair ",
+      quality: "hd",
+    });
+    for (const result of [retry, explicit]) {
+      expect(result.structuredContent?.jobId).toBe(first.structuredContent?.jobId);
+    }
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["lost submission", "terminal failure", "delivered", "unrecoverable pending"])(
+    "explains how to order another model after %s",
+    async (scenario) => {
+      vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+      vi.stubEnv("RUNWARE_API_KEY", "test-runware");
+      const provider = scenario === "unrecoverable pending" ? "trellis" : "tripo";
+      const http = vi.fn<typeof fetch>();
+      if (scenario === "lost submission") http.mockRejectedValue(new Error("lost"));
+      else if (provider === "trellis")
+        http.mockResolvedValue(Response.json({ errors: [{ code: "taskNotFound" }] }));
+      else {
+        http
+          .mockResolvedValueOnce(Response.json({ code: 0, data: { task_id: "task" } }))
+          .mockImplementation(async () =>
+            Response.json({
+              code: 0,
+              data:
+                scenario === "delivered"
+                  ? { status: "success", output: { model: "https://cdn.example/model.glb" } }
+                  : { status: "failed" },
+            })
+          );
+      }
+      vi.stubGlobal("fetch", http);
+      const args = { provider, prompt: "a chair" };
+      await runGenerate3dModel(args);
+      const again = await runGenerate3dModel(args);
+      expect(again.content[0].text).toContain("original input");
+      expect(again.content[0].text).toContain("new requestId");
+      expect(again.content[0].text).toContain("another charge on your provider account");
+    }
+  );
+
+  it("explains free result expiry without spending another allowance", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const now = Date.now();
+      const expiresAt = new Date(now + 7 * 86_400_000).toISOString();
+      const modelUrl =
+        "https://ar.sceneview.dev/v4/mcp/generate/d80fd952-4618-4d7d-98ca-8fd7f568b91b.glb";
+      const http = vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(async (_, init) =>
+          Response.json(
+            {
+              ok: true,
+              jobId: new Headers(init?.headers).get("Idempotency-Key"),
+              expiresAt,
+              pollAfterMs: 1,
+            },
+            { status: 202 }
+          )
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            ok: true,
+            status: "succeeded",
+            expiresAt,
+            modelUrl,
+            viewInArUrl: `https://ar.sceneview.dev/open?url=${encodeURIComponent(modelUrl)}&utm_source=sceneview_mcp`,
+          })
+        );
+      vi.stubGlobal("fetch", http);
+      const input = { provider: "free", prompt: "a chair" };
+      await runGenerate3dModel(input);
+      vi.setSystemTime(now + 10);
+      expect((await runGenerate3dModel(input)).structuredContent?.status).toBe("succeeded");
+      vi.setSystemTime(Date.parse(expiresAt));
+      const result = await runGenerate3dModel(input);
+      expect(result.content[0].text).toMatch(/expired.*new requestId.*free allowance.*maintainer/s);
+      expect(http).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps explicit orders idempotent and refuses changed input for an existing requestId", async () => {
+    vi.stubEnv("TRIPO_API_KEY", "test-tripo");
+    const http = vi.fn<typeof fetch>(async (_url, init) =>
+      Response.json(
+        init?.method === "POST"
+          ? { code: 0, data: { task_id: "paid" } }
+          : { code: 0, data: { status: "running" } }
+      )
+    );
+    vi.stubGlobal("fetch", http);
+    const first = await runGenerate3dModel({ prompt: "a chair", requestId: "order-one" });
+    const retry = await runGenerate3dModel({
+      provider: "tripo",
+      prompt: "a chair",
+      requestId: "order-one",
+    });
+    expect(retry.structuredContent?.jobId).toBe(first.structuredContent?.jobId);
+    const conflict = await runGenerate3dModel({ prompt: "a lamp", requestId: "order-one" });
+    expect(conflict.isError).toBe(true);
+    expect(conflict.content[0].text).toContain("another generation input");
+    const other = await runGenerate3dModel({ prompt: "a chair", requestId: "order-two" });
+    expect(other.structuredContent?.jobId).not.toBe(first.structuredContent?.jobId);
+    expect(http.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+  });
+
+  it("refuses a legacy endpoint override before sending input or an existing job credential", async () => {
+    const http = vi.fn<typeof fetch>().mockRejectedValue(new Error("Lost admission response"));
+    vi.stubGlobal("fetch", http);
+    const first = await runGenerate3dModel({ provider: "free", prompt: "a chair" });
+    expect(first.structuredContent?.jobId).toBeDefined();
+    vi.stubEnv("SCENEVIEW_FREE_GENERATION_ENDPOINT", "https://custom.example/generate");
+    for (const args of [
+      { provider: "free", prompt: "a lamp" },
+      { jobId: first.structuredContent?.jobId },
+    ]) {
+      const result = await runGenerate3dModel(args);
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain("SCENEVIEW_FREE_GENERATION_ENDPOINT");
+    }
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails before any request if local recovery storage is unavailable", async () => {
+    const file = path.join(dir, "config-file");
+    writeFileSync(file, "");
+    vi.stubEnv("XDG_CONFIG_HOME", file);
+    const http = vi.fn();
+    vi.stubGlobal("fetch", http);
+    expect((await runGenerate3dModel({ prompt: "a chair", provider: "free" })).isError).toBe(true);
+    expect(http).not.toHaveBeenCalled();
   });
 });
