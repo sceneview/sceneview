@@ -377,7 +377,7 @@
       case 'garage':
         // Glazed concrete garage with clear-coat 1975 Porsche 911 Turbo + deep baked under-chassis shadow
         return mobile
-          ? { room: 'garage', place: 'car', look: [16.30, 0.56, -0.15], angle: 0.34, radius: 7.5, lift: 0.14, fov: 36, sx: 0, sy: 0.24, minAspect: 0.90 }
+          ? { room: 'garage', place: 'car', look: [16.30, 0.38, 0.20], angle: 0.34, radius: 6.6, lift: 0.14, fov: 38, sx: 0, sy: 0.10, minAspect: 0.98 }
           : { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.2, lift: 0.13, fov: 26, ...side(0.46, 0.34), minAspect: 1.18 };
       case 'courtyard':
         // Sunlit paved courtyard in full daylight with Mongoose Tyax MTB & hard solar shadow
@@ -387,7 +387,7 @@
       case 'cutaway':
         // Full-house 3/4 architectural isometric cutaway: bottom-docked bar on desktop and 50vh window on mobile
         return mobile
-          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -1.08, radius: 23.5, lift: 0.54, fov: 34, sx: 0, sy: 0.42, minAspect: 1.25, cutaway: true }
+          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -1.08, radius: 24.0, lift: 0.56, fov: 34, sx: 0, sy: 0.42, minAspect: 1.52, cutaway: true }
           : landscape
             ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 46.0, lift: 0.46, fov: 26, sx: 0.36, sy: 0, minAspect: 1.45, cutaway: true }
             : { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 49.5, lift: 0.46, fov: 26, sx: 0, sy: 0.21, minAspect: 1.45, cutaway: true };
@@ -692,7 +692,7 @@
     // Park both loops cleanly once camera, parallax and gestures have settled!
     if ((camMoving || pointerMoving || gesturesActive) && !document.hidden && journeyInView) {
       frameHandle = requestAnimationFrame(tick);
-    } else if (hudFps && hudFps.textContent === '--') {
+    } else if (hudFps) {
       hudFps.textContent = '0';
     }
   }
