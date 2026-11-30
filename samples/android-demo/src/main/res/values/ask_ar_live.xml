@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="demo_ask_ar_live_unavailable" translatable="false">Live answer interrupted. Try another question.</string>
-    <string name="demo_ask_ar_live_budget">Live answers are used up for today. Here is the offline answer.</string>
-</resources>
