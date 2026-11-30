@@ -2202,6 +2202,8 @@ Signature:
                                              // shadow receiver is ever live on a plane (#2657)
     playbackDataset: File? = null,
     sessionConfiguration: ((Session, Config) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null, // pass rememberSceneRecorder().surfaceMirrorer
+                                               // to record camera + virtual content
     coachingBottomClearance: Dp = 16.dp,     // gap kept under the coaching card — raise it by the
                                              // height of your own bottom bar so the card is not
                                              // hidden behind it (#3735)
