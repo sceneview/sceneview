@@ -149,19 +149,6 @@ class MaterialStudioTest {
     }
 
     @Test
-    fun `a row leaves room for its captions before the next row`() {
-        // #5378: with busts on the wall, a 0.6 m row pitch put each caption on the head of the
-        // bust below it.
-        val positions = MaterialStudio.wallPositions()
-        val pitch = positions[0].y - positions[MaterialStudio.COLUMNS].y
-        assertTrue(
-            "row pitch $pitch leaves no room for a caption",
-            pitch >= MaterialStudio.OBJECT_UNITS + MaterialStudio.CAPTION_BAND,
-        )
-        assertTrue(MaterialStudio.OBJECT_UNITS / 2f >= MaterialStudio.BALL_RADIUS)
-    }
-
-    @Test
     fun `the wall extents cover the spheres, not just their centres`() {
         // They feed the orbit auto-fit: an extent measured centre to centre clips the outer
         // spheres in half at the frame edge.

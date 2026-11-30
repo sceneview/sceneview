@@ -154,13 +154,19 @@ data class PlacementModel(
  * sizes below are their own bounding boxes, so the read-out says "Actual size". The old GLBs
  * stay in the APK — `SampleAssets` fallbacks and other demos still load them.
  *
- * **Lettering and logos stay out of the first screen (#5247).** The picker is the demo's own
- * screen, so its first rows may end up in a store screenshot. Every Model Viewer model needs a
- * row here for "View in AR" at real size ([PlacementCatalogueCoverageTest]), so the Nike Air
- * Jordan 1 (its swoosh) and the SMEG toaster (its lettering) stay, below the fold; the first row
- * is the default selection, so it is never one of them.
+ * **No third-party trademark (#5247).** The picker is the demo's own screen, so it may end up in
+ * a store screenshot, and stores reject third-party marks there. The SMEG toaster (its lettering)
+ * and the Nike Air Jordan 1 (its swoosh) left it; both stay in the Model Viewer's catalogue,
+ * where the user picks them.
  */
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
+    PlacementModel(
+        id = "air-jordan-1",
+        displayName = "Nike Air Jordan 1",
+        assetLocation = "models/air_jordan_1.glb",
+        realWorldSizeMeters = 0.310f,
+        sizeIsMeasured = true,
+    ),
     PlacementModel(
         id = "porsche-911",
         displayName = "Porsche 911 Turbo (1975)",
@@ -211,13 +217,6 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         sizeIsMeasured = true,
     ),
     PlacementModel(
-        id = "air-jordan-1",
-        displayName = "Nike Air Jordan 1",
-        assetLocation = "models/air_jordan_1.glb",
-        realWorldSizeMeters = 0.310f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
         id = "nintendo-switch-oled",
         displayName = "Nintendo Switch OLED",
         assetLocation = "models/nintendo_switch_oled.glb",
@@ -257,6 +256,13 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         displayName = "SMEG toaster",
         assetLocation = "models/smeg_toaster.glb",
         realWorldSizeMeters = 0.310f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "perseverance-rover",
+        displayName = "NASA Perseverance Rover",
+        assetLocation = "models/perseverance_rover.glb",
+        realWorldSizeMeters = 3.108f,
         sizeIsMeasured = true,
     ),
     PlacementModel(
@@ -330,31 +336,17 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         sizeIsMeasured = true,
     ),
     PlacementModel(
-        id = "bell-x1",
-        displayName = "Bell X-1 (1947)",
-        assetLocation = "models/bell_x1.glb",
-        realWorldSizeMeters = 10.410f,
+        id = "desktop-3d-printer",
+        displayName = "Desktop 3D printer",
+        assetLocation = "models/desktop_3d_printer.glb",
+        realWorldSizeMeters = 0.480f,
         sizeIsMeasured = true,
     ),
     PlacementModel(
-        id = "triceratops-skeleton",
-        displayName = "Triceratops skeleton",
-        assetLocation = "models/triceratops_skeleton.glb",
-        realWorldSizeMeters = 5.880f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "mech-drone",
-        displayName = "Mech drone (sci-fi)",
-        assetLocation = "models/mech_drone.glb",
-        realWorldSizeMeters = 0.600f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "perseverance-rover",
-        displayName = "Perseverance Mars Rover",
-        assetLocation = "models/perseverance_rover.glb",
-        realWorldSizeMeters = 3.110f,
+        id = "nasa-apollo-lm",
+        displayName = "Apollo 11 Lunar Module",
+        assetLocation = "models/nasa_apollo_lm.glb",
+        realWorldSizeMeters = 1.800f,
         sizeIsMeasured = true,
     ),
     PlacementModel(
@@ -362,6 +354,13 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         displayName = "Ingenuity Mars Helicopter",
         assetLocation = "models/nasa_ingenuity.glb",
         realWorldSizeMeters = 1.200f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "nasa-jwst",
+        displayName = "James Webb Space Telescope",
+        assetLocation = "models/nasa_jwst.glb",
+        realWorldSizeMeters = 2.100f,
         sizeIsMeasured = true,
     ),
 )
@@ -585,11 +584,7 @@ fun PlacementModelPickerSheet(
 internal fun placementThumbnailResFor(model: PlacementModel): Int? =
     model.assetLocation
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
-        ?.substringAfterLast('/')?.substringBeforeLast('.')
-        // A catalogue product bundled byte for byte from the HD pack keeps its card render under
-        // the pack's `hd_` key, as the Model Viewer looks it up (`thumbnailStem`): #5376 renamed
-        // the hero files to bare stems, and the DJI, Canon, Watch, Sony… cards lost their picture.
-        ?.let { stem -> ModelThumbnails.resourceFor(stem) ?: ModelThumbnails.resourceFor("hd_$stem") }
+        ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
 
 @Composable
 internal fun PlacementModelCard(

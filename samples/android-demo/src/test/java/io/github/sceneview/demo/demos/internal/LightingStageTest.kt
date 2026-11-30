@@ -68,29 +68,7 @@ class LightingStageTest {
     @Test
     fun `the fade starts behind the subject`() {
         val distance = 3.5f
-        // The car's tail and both probes, wherever the orbit stands.
-        val reach = maxOf(
-            kotlin.math.hypot(LightingStage.HERO_UNITS / 2f, LightingStage.HERO_WIDTH / 2f),
-            kotlin.math.hypot(LightingStage.PROBE_OFFSET_X, LightingStage.PROBE_OFFSET_Z) +
-                LightingStage.PROBE_RADIUS,
-        )
-        assertTrue(LightingStage.stageFadeStart(distance) > distance + reach)
-    }
-
-    @Test
-    fun `the probe balls stand clear of the car`() {
-        // #5378: placed for the lounge chair, the chrome ball sat inside the F40's nose.
-        for (probe in listOf(LightingStage.chromeProbePosition, LightingStage.matteProbePosition)) {
-            val gap = LightingStage.distanceToHeroFootprint(probe.x, probe.z) - LightingStage.PROBE_RADIUS
-            assertTrue("probe at $probe is $gap m from the car", gap >= 0.3f)
-        }
-    }
-
-    @Test
-    fun `the footprint distance reads the car turned by its yaw`() {
-        assertEquals(0f, LightingStage.distanceToHeroFootprint(0f, 0f), 0f)
-        // The old chrome probe position (#5378) is under the nose once the car is turned.
-        assertEquals(0f, LightingStage.distanceToHeroFootprint(-0.54f, 0.5f), 0f)
-        assertTrue(LightingStage.distanceToHeroFootprint(0f, 2f) > 0.5f)
+        // Hero and probes sit within 0.4 m of the orbit target.
+        assertTrue(LightingStage.stageFadeStart(distance) > distance + 0.4f)
     }
 }

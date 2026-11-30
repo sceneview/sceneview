@@ -90,8 +90,8 @@
     {
       "path": "samples/android-demo/src/main/assets/environments/circuit_ibl.ktx",
       "scope": "android",
-      "sha256": "666a765d7f430e53c1547357a0ff24746f4e38fb1e1f503ce75a5ecf6578b67c",
-      "size": 2095488,
+      "sha256": "d9366d1d9240806bf045126588b5910a8a53ce272e8643147eec2612fc4540ea",
+      "size": 2095484,
       "source": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
       "license": "Apache-2.0",
       "author": "SceneView project"
@@ -223,15 +223,6 @@
       "author": "Kuutti Siitonen (modelling & texturing), Yann Kervran (rigging)"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/bell_x1.glb",
-      "scope": "android",
-      "sha256": "a50343f44dc9167a9f35e7f72ac56d0a6e32b06fe98796e0aa11917397116aa8",
-      "size": 1837660,
-      "source": "http://n2t.net/ark:/65665/nv99a205dd3-3969-43d2-971c-d3d3e6c6b1f2",
-      "license": "CC0-1.0",
-      "author": "Smithsonian National Air and Space Museum"
-    },
-    {
       "path": "samples/android-demo/src/main/assets/models/boombox.glb",
       "scope": "android",
       "sha256": "d400a0cf278670ece1e5d6fe99eb0799dee5278cd12a8970d34750013c1f7002",
@@ -266,6 +257,15 @@
       "source": "https://polyhaven.com/a/chess_set",
       "license": "CC0-1.0",
       "author": "Riley Queen"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/desktop_3d_printer.glb",
+      "scope": "android",
+      "sha256": "7ce53d1dff26099fcc2a3082a9dce364637c5bbcb4c1fccf4fe2946103a434be",
+      "size": 301352,
+      "source": "https://sketchfab.com/3d-models/3d-printer-0e825a8d48b14bee883a131fe029d4fc",
+      "license": "CC-BY-4.0",
+      "author": "Gregsterius"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/dji_mavic_3.glb",
@@ -403,15 +403,6 @@
       "author": "Rico Cilliers"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/mech_drone.glb",
-      "scope": "android",
-      "sha256": "42301ddf17e5401e357a9742b6350d3d8a53a024e45476117c44a31b79b3b6a1",
-      "size": 4708024,
-      "source": "https://sketchfab.com/3d-models/mech-drone-8d06874aac5246c59edb4adbe3606e0e",
-      "license": "CC-BY-4.0",
-      "author": "Willy Decarpentrie"
-    },
-    {
       "path": "samples/android-demo/src/main/assets/models/moto_helmet_v2.glb",
       "scope": "android",
       "sha256": "ea4612976f74423ae7ddfa4d584ba29f62e64a7363f4baaee7d63dfdf02d8be4",
@@ -419,6 +410,15 @@
       "source": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
       "license": "CC-BY-4.0",
       "author": "sayedgamal655"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/nasa_apollo_lm.glb",
+      "scope": "android",
+      "sha256": "4ae97b88f3ce6c844f233b6a5aa208630e6b61c4d53e875c642b8371b10aa696",
+      "size": 592444,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/nasa_ingenuity.glb",
@@ -430,10 +430,19 @@
       "author": "NASA/JPL-Caltech"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/nasa_jwst.glb",
+      "scope": "android",
+      "sha256": "5db2f353cc8299d233554c665ed277f885f030f49ae5f65ec2172924c31ff8a7",
+      "size": 759120,
+      "source": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A)",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "author": "NASA/GSFC"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/night_circuit.glb",
       "scope": "android",
-      "sha256": "f97ac1ef6fb4f03f7c67391a3b33d671c7c5c5ecc8ca256cc34d00027f2c48d8",
-      "size": 2233516,
+      "sha256": "53c0b0803edebc6791e78508f25d70f16e35d696f0a879d82af137d4b2050fe1",
+      "size": 2313728,
       "source": "https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70",
       "license": "CC-BY-4.0",
       "author": "Black Snow; set by SceneView"
@@ -540,8 +549,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/porsche_911.glb",
       "scope": "android",
-      "sha256": "ab34fd3cdb27112b8c8a795441890819464beffec7c2872dcbca3b35b6f6546e",
-      "size": 3840932,
+      "sha256": "8e1427cf3818688e28acfb9cecb473ed3721944f03e39ff94fd5928438451e1a",
+      "size": 4116460,
       "source": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
       "license": "CC-BY-4.0",
       "author": "Karol Miklas"
@@ -608,15 +617,6 @@
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/triceratops_skeleton.glb",
-      "scope": "android",
-      "sha256": "ad14ea5c76240bce80cd9fa6935470eb7dfcc0cf42493aa86ccc3f8ae09779ba",
-      "size": 1386036,
-      "source": "http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b",
-      "license": "CC0-1.0",
-      "author": "Smithsonian National Museum of Natural History"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/vespa_et3.glb",
@@ -1089,8 +1089,8 @@
     {
       "path": "samples/web-demo/site/models/porsche_911.glb",
       "scope": "web-demo",
-      "sha256": "ab34fd3cdb27112b8c8a795441890819464beffec7c2872dcbca3b35b6f6546e",
-      "size": 3840932,
+      "sha256": "8e1427cf3818688e28acfb9cecb473ed3721944f03e39ff94fd5928438451e1a",
+      "size": 4116460,
       "source": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
       "license": "CC-BY-4.0",
       "author": "Karol Miklas"
@@ -1836,8 +1836,8 @@
     {
       "path": "website-static/models/platforms/porsche_911.glb",
       "scope": "web",
-      "sha256": "ab34fd3cdb27112b8c8a795441890819464beffec7c2872dcbca3b35b6f6546e",
-      "size": 3840932,
+      "sha256": "8e1427cf3818688e28acfb9cecb473ed3721944f03e39ff94fd5928438451e1a",
+      "size": 4116460,
       "source": "https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e",
       "license": "CC-BY-4.0",
       "author": "Karol Miklas"

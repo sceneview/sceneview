@@ -324,10 +324,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             // what someone who only dragged the camera away is asking for.
             recenterDockItem(demoState::recenter),
         ),
-        // No `bottomOverlayReservesScene`: the room runs under the title and the wall picker, and
-        // `contentPadding` (below) keeps the clock and the pairs in the area those leave free. An
-        // inset scene left a solid black band behind the title and the picker, a letterbox over a
-        // light room (#5378). Labels stay attached to their objects.
+        // Reserve the selector beneath the stage; labels stay attached to their objects.
+        bottomOverlayReservesScene = true,
         bottomOverlay = {
             WallShadowBeat(wallContext = wallContext, onWallContextChange = { wallContext = it })
         },
@@ -403,12 +401,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 )
                 // Back wall: an XY quad (normal +Z) — note the DIFFERENT size shape. `Plane` does
                 // not rotate its geometry to match `normal`, so a vertical quad is built in XY.
-                // 4 m tall: with the scene under the title band, the top of the frame reaches
-                // about 3 m up the wall from the home shot.
                 PlaneNode(
-                    size = Size(x = ROOM_WIDTH_METERS, y = 4f, z = 0f),
+                    size = Size(x = ROOM_WIDTH_METERS, y = 3f, z = 0f),
                     normal = Direction(z = 1f),
-                    position = Position(x = 0f, y = 2f, z = WALL_Z),
+                    position = Position(x = 0f, y = 1.5f, z = WALL_Z),
                     materialInstance = wallMaterial,
                 )
 
@@ -481,13 +477,13 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     listOf(
                         Position(
                             -STOOL_HALF_SPACING,
-                            hopHeight + CONTACT_GROUNDED_LABEL_LIFT_METERS,
+                            STOOL_HEIGHT_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to groundedLabel,
                         Position(
                             STOOL_HALF_SPACING,
-                            DemoMath.floatHoverY(bounceElapsedNanos) - STOOL_HEIGHT_METERS / 2f +
-                                CONTACT_FLOATING_LABEL_LIFT_METERS,
+                            DemoMath.floatHoverY(bounceElapsedNanos) + STOOL_HEIGHT_METERS / 2f +
+                                CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to noShadowLabel,
                     ).forEach { (position, label) ->
@@ -715,9 +711,6 @@ internal const val STOOL_HEIGHT_METERS = 0.150f
 /** Real footprint across, metres (longest horizontal dimension). */
 internal const val STOOL_FOOTPRINT_METERS = 0.310f
 
-/** Real depth of the pair, metres: heel to toe of the sneaker set forward, across both. */
-internal const val STOOL_DEPTH_METERS = 0.251f
-
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size stools, so each reads as its own object.
@@ -728,26 +721,10 @@ internal const val STOOL_HALF_SPACING = 0.28f
 internal const val STOOLS_Z = 0.28f
 
 /** Turns the sneakers' three-quarter profile to the camera so silhouette and sole contact read. */
-internal const val STOOL_FACING_DEGREES = 26f
-private val STOOL_FACING = io.github.sceneview.math.Rotation(y = STOOL_FACING_DEGREES)
+private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 26f)
 
-/**
- * Height of the "Shadow" label's centre above the base of the grounded pair, metres.
- *
- * Not the pair's height plus a gap: turned three-quarters, the pair is 25 cm deep, and the camera
- * looks down on it at about 20°. The sneaker set back rises on screen above the collar of the one
- * in front, and a label centred over the pair, 7 cm above its top, sat on that far collar. The
- * lift is what keeps the label's bottom edge a clear degree above every top corner of the pair, at
- * every height of the hop, from the home shot — and still clear from the strip shot.
- */
-internal const val CONTACT_GROUNDED_LABEL_LIFT_METERS = 0.32f
-
-/**
- * Height of the "No shadow" label's centre above the base of the floating pair, metres. The pair
- * hovers near the camera's height, so its depth hardly rises on screen and it needs less lift
- * than the grounded one; more would put the label against the clock's pool on the wall behind.
- */
-internal const val CONTACT_FLOATING_LABEL_LIFT_METERS = 0.27f
+/** Clear height between the top of a sneaker and the middle of its label, metres. */
+internal const val CONTACT_LABEL_GAP_METERS = 0.07f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
 internal const val CONTACT_LABEL_HEIGHT_METERS = 0.09f
