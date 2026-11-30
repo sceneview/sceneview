@@ -712,7 +712,10 @@ private fun AnimationSection(onBack: () -> Unit) {
     }
 
     DemoScaffold(
-        bottomOverlayReservesScene = true,
+        // No `bottomOverlayReservesScene`: this screen has no bottom overlay, so all it reserved
+        // was the band under the title and the clip card, which the scene left as a solid black
+        // bar behind them in light theme (#5378). The stage runs under the glass, as the Model
+        // Viewer's does, and the card floats over it.
         themedStage = true,
         title = stringResource(R.string.demo_animation_physics_title),
         onBack = onBack,

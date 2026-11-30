@@ -324,8 +324,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             // what someone who only dragged the camera away is asking for.
             recenterDockItem(demoState::recenter),
         ),
-        // Reserve the selector beneath the stage; labels stay attached to their objects.
-        bottomOverlayReservesScene = true,
+        // No `bottomOverlayReservesScene`: the room runs under the title and the wall picker, and
+        // `contentPadding` (below) keeps the clock and the pairs in the area those leave free. An
+        // inset scene left a solid black band behind the title and the picker, a letterbox over a
+        // light room (#5378). Labels stay attached to their objects.
         bottomOverlay = {
             WallShadowBeat(wallContext = wallContext, onWallContextChange = { wallContext = it })
         },
@@ -401,10 +403,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 )
                 // Back wall: an XY quad (normal +Z) — note the DIFFERENT size shape. `Plane` does
                 // not rotate its geometry to match `normal`, so a vertical quad is built in XY.
+                // 4 m tall: with the scene under the title band, the top of the frame reaches
+                // about 3 m up the wall from the home shot.
                 PlaneNode(
-                    size = Size(x = ROOM_WIDTH_METERS, y = 3f, z = 0f),
+                    size = Size(x = ROOM_WIDTH_METERS, y = 4f, z = 0f),
                     normal = Direction(z = 1f),
-                    position = Position(x = 0f, y = 1.5f, z = WALL_Z),
+                    position = Position(x = 0f, y = 2f, z = WALL_Z),
                     materialInstance = wallMaterial,
                 )
 
