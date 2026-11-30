@@ -20,6 +20,30 @@
   },
   "models": [
     {
+      "id": "cobalt_butterfly",
+      "shippedAs": ["cobalt-butterfly-license.txt"],
+      "name": "Cobalt butterfly",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py",
+      "author": "SceneView contributors",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "procedural/cobalt-butterfly.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "butterfly",
+        "animated",
+        "procedural",
+        "cobalt"
+      ],
+      "_comment": "Original geometry, texture and animation; rebuilt with Python standard library only. Dedicated to CC0-1.0."
+    },
+    {
       "id": "game_boy_classic",
       "name": "Game Boy Classic",
       "source": "sketchfab",
@@ -3365,12 +3389,13 @@
       "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
       "source": "sketchfab",
       "sourceId": "93efd164d3374295a8ac04c36e329429",
-      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched.",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched. The homepage copy (peugeot_2008_homepage_meshopt.glb) also replaces the licence-plate image (a slogan plate carrying a watermark) with a blank plate, simplifies the interior and underbody meshes (268 k to 135 k triangles; body, glass, chrome and trim untouched, original normals kept) and is meshopt-compressed.",
       "sourceUrl": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "author": "David_Holiday",
       "license": "CC-BY-4.0",
       "shippedAs": [
-        "peugeot_2008.glb"
+        "peugeot_2008.glb",
+        "peugeot_2008_homepage_meshopt.glb"
       ],
       "formats": {},
       "tags": [
@@ -4539,6 +4564,300 @@
         "frame",
         "decor",
         "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_metal_stool_02",
+      "name": "Industrial metal stool",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Metal Stool 02\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 60, 2.5 MB).",
+      "source": "polyhaven",
+      "sourceId": "metal_stool_02",
+      "sourceUrl": "https://polyhaven.com/a/metal_stool_02",
+      "author": "Ulan Cabanilla",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_metal_stool_02.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "stool",
+        "furniture",
+        "metal",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_wall_clock",
+      "name": "Wall clock (dial lettering painted out)",
+      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82). The maker lettering on the dial is painted out (CC0 allows it): no mark on a demo screen (#5247).",
+      "source": "polyhaven",
+      "sourceId": "wall_clock",
+      "sourceUrl": "https://polyhaven.com/a/wall_clock",
+      "author": "PierreB3D",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_wall_clock.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "clock",
+        "decor",
+        "wall",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_mid_century_lounge_chair",
+      "name": "Mid-century lounge chair",
+      "_comment": "Android demo, Camera paths (the product film), Model Viewer default and Model thumbnails: Poly Haven \"Mid-Century Lounge Chair\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "mid_century_lounge_chair",
+      "sourceUrl": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "author": "Kuutti Siitonen",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_mid_century_lounge_chair.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "chair",
+        "furniture",
+        "leather",
+        "plywood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_modern_arm_chair_01",
+      "name": "Modern leather armchair",
+      "_comment": "Android demo, Lighting (the hero), Model Viewer and Model thumbnails: Poly Haven \"Modern Arm Chair 01\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
+      "source": "polyhaven",
+      "sourceId": "modern_arm_chair_01",
+      "sourceUrl": "https://polyhaven.com/a/modern_arm_chair_01",
+      "author": "Vibrant Nordic",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_modern_arm_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "leather",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_green_chair_01",
+      "name": "Green velvet armchair",
+      "_comment": "Android demo, Lighting (the hero) and Model Viewer: Poly Haven \"Green Chair 01\" at 2k, packed from its glTF into one GLB (geometry and JPEG textures untouched, 1.9 MB). Green velvet over carved dark wood: two materials that answer a light change two different ways.",
+      "source": "polyhaven",
+      "sourceId": "GreenChair_01",
+      "sourceUrl": "https://polyhaven.com/a/GreenChair_01",
+      "author": "Kirill Sannikov",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_green_chair_01.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "armchair",
+        "furniture",
+        "velvet",
+        "wood",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "marble_bust",
+      "name": "Marble bust (Roman portrait)",
+      "_comment": "Android demo (Materials default hero and Museum showcase): Poly Haven marble_bust_01 (1k), Draco-compressed and normalized to 0.48 m grounded height.",
+      "source": "polyhaven",
+      "sourceId": "marble_bust_01",
+      "sourceUrl": "https://polyhaven.com/a/marble_bust_01",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "marble_bust.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "museum",
+        "sculpture",
+        "marble",
+        "materials",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "leica_m3",
+      "name": "Rangefinder camera (Leica M3)",
+      "_comment": "Android demo (AR Depth of Field, Secondary Camera, and Photography showcase): Poly Haven Camera_01 (1k), Draco-compressed and normalized to 0.24 m grounded span.",
+      "source": "polyhaven",
+      "sourceId": "Camera_01",
+      "sourceUrl": "https://polyhaven.com/a/Camera_01",
+      "author": "Rajil Jose Macatangay",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "leica_m3.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "camera",
+        "photography",
+        "brass",
+        "glass",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "boombox",
+      "name": "Retro stereo boombox",
+      "_comment": "Android demo (Spatial Audio 3D emitter and Tech showcase): Poly Haven boombox (1k), Draco-compressed and normalized to 0.56 m grounded width.",
+      "source": "polyhaven",
+      "sourceId": "boombox",
+      "sourceUrl": "https://polyhaven.com/a/boombox",
+      "author": "Thomas Paul Mouilleron",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "boombox.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "audio",
+        "music",
+        "retro",
+        "electronics",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "architect_lamp",
+      "name": "Orange architect desk lamp",
+      "_comment": "Android demo (Design and Lighting showcase): Poly Haven desk_lamp_arm_01 (1k), Draco-compressed and normalized to 0.58 m grounded height.",
+      "source": "polyhaven",
+      "sourceId": "desk_lamp_arm_01",
+      "sourceUrl": "https://polyhaven.com/a/desk_lamp_arm_01",
+      "author": "Kuutti Siitonen (modelling & texturing), Yann Kervran (rigging)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "architect_lamp.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "lamp",
+        "design",
+        "lighting",
+        "furniture",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_apollo_lm",
+      "name": "Apollo 11 Lunar Module",
+      "_comment": "Android demo (Space showcase): NASA 3D Resources Apollo Lunar Module, Draco-compressed and normalized to 1.80 m grounded showcase scale.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module",
+      "author": "NASA",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_apollo_lm.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "apollo",
+        "museum"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_ingenuity",
+      "name": "Ingenuity Mars Helicopter",
+      "_comment": "Android demo (Animation Physics and Space showcase): NASA 3D Resources Ingenuity Mars Helicopter, Draco-compressed and normalized to real 1.20 m rotor span.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Ingenuity%20Mars%20Helicopter",
+      "author": "NASA/JPL-Caltech",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_ingenuity.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "mars",
+        "drone",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "nasa_jwst",
+      "name": "James Webb Space Telescope",
+      "_comment": "Android demo (Space showcase): NASA 3D Resources JWST (A), simplified to <85k triangles, Draco-compressed and normalized to 2.10 m grounded showcase span.",
+      "source": "nasa",
+      "sourceUrl": "https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/James%20Webb%20Space%20Telescope%20(A)",
+      "author": "NASA/GSFC",
+      "license": "NASA Media Usage Guidelines (no endorsement implied; insignia removed)",
+      "shippedAs": [
+        "nasa_jwst.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "space",
+        "nasa",
+        "telescope",
+        "museum"
       ],
       "usedIn": [
         "android-demo"

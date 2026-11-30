@@ -35,6 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.SceneView
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
@@ -49,11 +52,14 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.sample.rememberMaterialInstance
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import kotlin.math.PI
 import kotlin.math.cos
@@ -105,7 +111,9 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
 
     val engine = rememberEngine()
     val firstFrame = rememberFirstFrameState(engine)
+    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
+    val boomboxInstance = rememberModelInstance(modelLoader, "models/boombox.glb")
 
     // Camera home. The binding constraint here is the *horizontal* field of
     // view on a portrait phone, and it is much tighter than it looks: the
@@ -118,9 +126,10 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     // frame all the way round.
     val cameraNode = rememberCameraNode(engine) {
         focalLength = 16.0
-        position = Position(0f, 0.55f, 1.9f)
+        position = SPATIAL_AUDIO_CAMERA_HOME
         lookAt(Position(0f, 0f, 0f))
     }
+    val recenter = rememberCameraRecenter()
 
     val audioSource = rememberAudioSource("audio/bell.wav")
 
@@ -172,6 +181,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_spatial_audio_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
+        dock = listOf(recenterDockItem(recenter)),
         topOverlay = {
             SpatialAudioLegend(
                 distanceMeters = listenerDistanceMeters,
@@ -212,11 +222,17 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
+            modelLoader = modelLoader,
             materialLoader = materialLoader,
             cameraNode = cameraNode,
-            // The default manipulator starts from `cameraNode` without being keyed on its live
-            // position: passing `cameraNode.worldPosition` here would rebuild it on every
-            // recomposition once the user has orbited.
+            // The camera home, not `cameraNode.worldPosition`: that is the live eye, and keyed
+            // on it the manipulator would be rebuilt on every recomposition once the user has
+            // orbited. Recenter rebuilds it at the home; `SceneView` glides back there.
+            cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = SPATIAL_AUDIO_CAMERA_HOME,
+                targetPosition = Position(0f, 0f, 0f),
+                key = recenter.generation,
+            ),
             onFrame = { nanos ->
                 firstFrame.onFrame(nanos)
                 // Drive the audio listener pose from the camera every frame —
@@ -292,7 +308,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 key(index) {
                     rememberUnlitMaterialInstance(
                         materialLoader,
-                        SceneViewColors.TintSoft.copy(alpha = WAVE_ALPHA_MAX),
+                        SceneViewColors.TintLight.copy(alpha = WAVE_ALPHA_MAX),
                     )
                 }
             }
@@ -300,7 +316,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 WAVE_PHASES.forEachIndexed { index, phase ->
                     val t = (waveProgress + phase) % 1f
                     waveMaterials[index].setColor(
-                        SceneViewColors.TintSoft.copy(alpha = (1f - t) * WAVE_ALPHA_MAX)
+                        SceneViewColors.TintLight.copy(alpha = (1f - t) * WAVE_ALPHA_MAX)
                     )
                 }
             }
@@ -314,16 +330,16 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 )
             }
 
-            // The emitter itself — the one solid object in the scene, and the
-            // node the SpatialAudioNode below is pinned to.
-            val emitterMaterial = rememberMaterialInstance(
-                materialLoader, SceneViewColors.TintSoft
-            )
-            SphereNode(
-                radius = EMITTER_RADIUS,
-                materialInstance = emitterMaterial,
-                position = spherePosition,
-            )
+            // The emitter itself — retro stereo boombox pinned to the SpatialAudioNode's orbit.
+            boomboxInstance?.let { boombox ->
+                ModelNode(
+                    modelInstance = boombox,
+                    scaleToUnits = BOOMBOX_EMITTER_UNITS,
+                    centerOrigin = Position(0f, 0f, 0f),
+                    position = spherePosition,
+                    rotation = Rotation(y = -orbitAngleRad * (180f / PI.toFloat()) + 90f),
+                )
+            }
 
             // Listener — Camera (the default). Declared explicitly here for
             // readability; semantically equivalent to omitting the line.
@@ -452,8 +468,8 @@ private enum class FalloffMode { Inverse, Linear }
  */
 private const val ORBIT_RADIUS = 0.32f
 
-/** Radius (m) of the solid sphere the audio node is attached to. */
-private const val EMITTER_RADIUS = 0.10f
+/** Longest axis (m) of the orbiting boombox emitter. */
+private const val BOOMBOX_EMITTER_UNITS = 0.28f
 
 /**
  * Geometry radius (m) of a wave shell — animated through `scale`, never here.
@@ -492,3 +508,6 @@ private val LEGEND_MAX_WIDTH = 320.dp
 private val LEGEND_SWATCH_SIZE = 12.dp
 private val LEGEND_METER_HEIGHT = 4.dp
 private const val LEGEND_TRACK_ALPHA = 0.32f
+
+/** Where the camera — the listener — starts, 1.9 m out and a little above the orbit plane. */
+private val SPATIAL_AUDIO_CAMERA_HOME = Position(0f, 0.55f, 1.9f)

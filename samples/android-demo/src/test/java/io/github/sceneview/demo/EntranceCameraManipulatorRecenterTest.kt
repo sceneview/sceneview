@@ -57,6 +57,9 @@ class EntranceCameraManipulatorRecenterTest {
         val manipulator = orbitedManipulator({ eye }, { progress })
         manipulator.beginRecenterFlight()
         eye = restingEye
+        // The caller's effect resets the progress, then flies it back to 1.
+        progress = 0f
+        manipulator.getTransform()
 
         progress = 1f
         assertPositionEquals(restingEye, manipulator.getTransform().position)
@@ -78,5 +81,89 @@ class EntranceCameraManipulatorRecenterTest {
             z = orbitedEye.z + (restingEye.z - orbitedEye.z) * 0.4f,
         )
         assertPositionEquals(expected, mid)
+    }
+
+    @Test
+    fun `before the caller resets the progress the camera holds the pose the user left`() {
+        var eye = orbitedEye
+        var progress = 1f
+        val manipulator = orbitedManipulator({ eye }, { progress })
+
+        manipulator.beginRecenterFlight()
+        eye = restingEye
+        // The frames between the tap and the effect that resets the progress still read the last
+        // flight's 1: they used to draw the resting pose, then the flight jumped back out.
+        assertPositionEquals(orbitedEye, manipulator.getTransform().position)
+        assertPositionEquals(orbitedEye, manipulator.getTransform().position)
+
+        progress = 0f
+        assertPositionEquals(orbitedEye, manipulator.getTransform().position)
+        progress = 0.5f
+        val half = manipulator.getTransform().position
+        assertEquals((orbitedEye.x + restingEye.x) / 2f, half.x, 1e-4f)
+    }
+
+    @Test
+    fun `recenter while the model loads holds the pose until a flight starts`() {
+        var eye = orbitedEye
+        var progress = 1f
+        val manipulator = orbitedManipulator({ eye }, { progress })
+
+        // No bounds yet: the caller starts no flight, so the progress never moves.
+        manipulator.beginRecenterFlight()
+        eye = restingEye
+        repeat(10) { assertPositionEquals(orbitedEye, manipulator.getTransform().position) }
+    }
+
+    @Test
+    fun `recenter mid-entrance holds until the progress is reset`() {
+        var eye = restingEye
+        var progress = 0.5f
+        val manipulator = orbitedManipulator({ eye }, { progress })
+        val shown = manipulator.getTransform().position
+
+        manipulator.beginRecenterFlight()
+        // The entrance flight is still running a frame or two before it is cancelled.
+        progress = 0.6f
+        assertPositionEquals(shown, manipulator.getTransform().position)
+        progress = 0f
+        assertPositionEquals(shown, manipulator.getTransform().position)
+        progress = 1f
+        assertPositionEquals(restingEye, manipulator.getTransform().position)
+    }
+
+    @Test
+    fun `recenter at rest from zero holds until the flight leaves zero`() {
+        var eye = orbitedEye
+        var progress = 0f
+        val manipulator = orbitedManipulator({ eye }, { progress })
+        val shown = manipulator.getTransform().position
+
+        manipulator.beginRecenterFlight()
+        eye = restingEye
+        assertPositionEquals(shown, manipulator.getTransform().position)
+        progress = 1f
+        assertPositionEquals(restingEye, manipulator.getTransform().position)
+    }
+
+    @Test
+    fun `without the hold - QA mode - recenter lands on the resting pose at once`() {
+        var eye = orbitedEye
+        val manipulator = orbitedManipulator({ eye }, { 1f })
+
+        manipulator.beginRecenterFlight(holdUntilFlight = false)
+        eye = restingEye
+        assertPositionEquals(restingEye, manipulator.getTransform().position)
+    }
+
+    @Test
+    fun `a new model drops the hold`() {
+        var eye = orbitedEye
+        val manipulator = orbitedManipulator({ eye }, { 1f })
+
+        manipulator.beginRecenterFlight()
+        manipulator.startOver()
+        eye = restingEye
+        assertPositionEquals(restingEye, manipulator.getTransform().position)
     }
 }

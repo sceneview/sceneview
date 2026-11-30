@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParser
@@ -130,7 +132,9 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // open: the camera starts on the scan. A manipulator swapped in after a frame was shown
     // glides to its pose (the library's swap continuity), and the scan then appeared mid-move.
     val framing = scan?.framing
-    val cameraManipulator = remember(framing) {
+    // Recenter builds the orbit again at the file's framing; `SceneView` glides to it.
+    val recenter = rememberCameraRecenter()
+    val cameraManipulator = remember(framing, recenter.generation) {
         createDefaultCameraManipulator(
             eyePosition = framing?.cameraPosition ?: DEFAULT_CAMERA_POSITION,
             targetPosition = framing?.target ?: Position(0f),
@@ -163,6 +167,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
             )
         },
         onResetSettings = { drawnPoints = totalPoints },
+        dock = listOf(recenterDockItem(recenter)),
         controls = {
             SplatPreviewControls(
                 drawnPoints = drawnPoints,

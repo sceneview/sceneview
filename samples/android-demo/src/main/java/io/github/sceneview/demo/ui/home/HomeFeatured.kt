@@ -307,6 +307,7 @@ private fun FeaturedCard(
                     shape = RoundedCornerShape(SceneViewTokens.Radius.full),
                     color = colors.heroPillBackground,
                     contentColor = colors.heroPillText,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                 ) {
                     // Label then arrow (#4622): a bare "Open" over the live stage read as a
                     // caption. The arrow is decorative — the page is one merged button node.

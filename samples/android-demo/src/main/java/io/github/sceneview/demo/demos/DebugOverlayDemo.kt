@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
@@ -211,7 +213,10 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     }
     val cameraNode = rememberCameraNode(engine)
     val elevation = Math.toRadians(ORBIT_ELEVATION_DEGREES.toDouble())
+    val recenter = rememberCameraRecenter()
     val cameraManipulator = rememberHeroOrbitCameraManipulator(
+        recenterGeneration = recenter.generation,
+        requestRender = renderInvalidator::requestRender,
         trigger = touring,
         radius = targetDistance * cos(elevation).toFloat(),
         yHeight = targetDistance * sin(elevation).toFloat(),
@@ -263,6 +268,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
             Button(
                     onClick = {

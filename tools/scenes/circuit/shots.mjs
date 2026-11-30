@@ -1,7 +1,8 @@
 // node shots.mjs <w> <h> <outDir> <name=query>... — one browser, one PNG per query (scene.html), then a contact sheet
-import { chromium } from 'playwright-core'; import { execFileSync } from 'node:child_process'; import path from 'node:path';
+import { chromium } from 'playwright-core'; import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const [w, h, outDir, ...items] = process.argv.slice(2);
-const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const chromeMac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const browser = await chromium.launch({ headless: true, ...(fs.existsSync(chromeMac) ? { executablePath: chromeMac } : {}), args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: +w, height: +h } })).newPage();
 const errors = []; page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); }); page.on('pageerror', e => errors.push(e.message));
 const files = [];
