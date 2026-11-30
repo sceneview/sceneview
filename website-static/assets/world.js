@@ -377,7 +377,7 @@
       case 'garage':
         // Glazed concrete garage with clear-coat 1975 Porsche 911 Turbo + deep baked under-chassis shadow
         return mobile
-          ? { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.7, lift: 0.17, fov: 26, sx: 0, sy: 0.34, minAspect: 0.95 }
+          ? { room: 'garage', place: 'car', look: [16.30, 0.66, -0.15], angle: 0.34, radius: 9.6, lift: 0.17, fov: 26, sx: 0, sy: 0.34, minAspect: 1.05 }
           : { room: 'garage', place: 'car', look: [16.45, 0.66, -0.15], angle: 0.34, radius: 8.2, lift: 0.13, fov: 26, ...side(0.46, 0.34), minAspect: 1.18 };
       case 'courtyard':
         // Sunlit paved courtyard in full daylight with Mongoose Tyax MTB & hard solar shadow
@@ -387,7 +387,7 @@
       case 'cutaway':
         // Full-house 3/4 architectural isometric cutaway: bottom-docked bar on desktop and 50vh window on mobile
         return mobile
-          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -0.58, radius: 29.5, lift: 0.48, fov: 32, sx: 0, sy: 0.40, minAspect: 1.85, cutaway: true }
+          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -1.08, radius: 23.5, lift: 0.54, fov: 34, sx: 0, sy: 0.42, minAspect: 1.25, cutaway: true }
           : landscape
             ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 46.0, lift: 0.46, fov: 26, sx: 0.36, sy: 0, minAspect: 1.45, cutaway: true }
             : { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 49.5, lift: 0.46, fov: 26, sx: 0, sy: 0.21, minAspect: 1.45, cutaway: true };
@@ -433,7 +433,7 @@
 
   /* ---------- outdoor HDRI plates & IBL (strictly outdoor / cutaway backdrop) ---------- */
   function resolvePlace(g) {
-    if (g.room === 'cutaway' && gesture.nightMode) return { key: 'rooftop', intensity: 16000, label: 'Night cutaway · MCP live' };
+    if (g.room === 'cutaway' && gesture.nightMode) return { key: 'rooftop', intensity: 16000, label: 'Night cutaway' };
     if (g.place === 'car') {
       const p = PLACES[carPlace] || PLACES.rooftop;
       return { key: carPlace, intensity: p.intensity, label: p.name };
@@ -684,16 +684,16 @@
 
     if (!fpsClock) fpsClock = now;
     frames++;
-    if (now - fpsClock > 600) {
-      if (hudFps && frames >= 8) hudFps.textContent = String(Math.round(frames * 1000 / (now - fpsClock)));
+    if (now - fpsClock >= 400 && frames >= 4) {
+      if (hudFps) hudFps.textContent = String(Math.round(frames * 1000 / (now - fpsClock)));
       frames = 0; fpsClock = now;
-    } else if (hudFps && hudFps.textContent === '--') {
-      hudFps.textContent = '60';
     }
 
     // Park both loops cleanly once camera, parallax and gestures have settled!
     if ((camMoving || pointerMoving || gesturesActive) && !document.hidden && journeyInView) {
       frameHandle = requestAnimationFrame(tick);
+    } else if (hudFps && hudFps.textContent === '--') {
+      hudFps.textContent = '0';
     }
   }
 
@@ -876,7 +876,7 @@
       });
     }
 
-    // Ch.6 Cutaway: Day <-> Night global relight + live MCP move_node() call
+    // Ch.6 Cutaway: Day <-> Night global relight + local MCP move_node() preview
     const nightBtn = document.querySelector('[data-gesture=cutaway-night]');
     if (nightBtn) {
       nightBtn.disabled = false;
@@ -897,8 +897,8 @@
         mcpBtn.setAttribute('aria-pressed', String(gesture.mcpMoved));
         if (mcpOut) {
           mcpOut.textContent = gesture.mcpMoved
-            ? 'MCP → move_node("armchair", { x: -1.55, z: 1.12, yRot: 22 }) ✓'
-            : 'MCP → move_node("armchair", { x: -2.05, z: 0.85, yRot: 36 }) ✓';
+            ? 'Preview · move_node("armchair", { x: -1.55, z: 1.12, yRot: 22 })'
+            : 'Preview · move_node("armchair", { x: -2.05, z: 0.85, yRot: 36 })';
         }
         wake();
       });

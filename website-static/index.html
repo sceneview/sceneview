@@ -106,7 +106,7 @@
 <canvas id="world-canvas" tabindex="-1" role="img" aria-label="Live 3D house rendered by SceneView with Filament.js. One continuous camera moves through six connected rooms: a loft living room with a Rivet sofa, armchair and arc lamp; a travertine kitchen island with a KitchenAid stand mixer and SMEG toaster; an oak entryway with Air Jordan 1 sneakers and a 55x40x20 cm cabin suitcase; a glazed concrete garage with a clear-coat 1975 Porsche 911 Turbo; a sunlit cobblestone courtyard with a Mongoose Tyax mountain bike; and an isometric cutaway of the entire house."></canvas>
 <div class="veil" aria-hidden="true"></div>
 <div class="hud-pill" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Daylight loft</span></div></div>
-<noscript><style>.world-poster{display:block!important}.hud-pill,.relight,.gesture-row,.paint-row{display:none!important}.universes{display:none!important}</style><p class="noscript-note">The live 3D house needs JavaScript and WebGL2. A still of the living room is shown instead; every word of this page is here as text.</p></noscript>
+<noscript><style>.world-poster{display:block!important}.hud-pill,.relight,.gesture-row,.paint-row{display:none!important}.universes{display:none!important}.home .masthead nav{display:flex;position:static;flex-wrap:wrap;gap:6px 12px}</style><p class="noscript-note">The live 3D house needs JavaScript and WebGL2. A still of the living room is shown instead; every word of this page is here as text.</p></noscript>
 <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
@@ -232,11 +232,11 @@
 <p class="eyebrow"><b>06</b> Full house cutaway <span>AI, MCP &amp; Multi-platform</span></p>
 <h2>One 3D engine. <em>Every screen. AI-ready.</em></h2></div>
 <div class="cutaway-body">
-<p>The roof lifts to reveal the entire continuous house running in a single Filament engine—under 4.5 MB before first paint. Relight from daylight to night or trigger a live MCP scene call.</p>
-<div class="gesture-row" role="group" aria-label="Cutaway and MCP controls">
+<p>The roof lifts to reveal the entire continuous house running in a single Filament engine—under 4.5 MB before first paint. Relight from daylight to night or preview the <code>move_node()</code> transform exposed by our MCP server.</p>
+<div class="gesture-row" role="group" aria-label="Cutaway lighting and MCP preview controls">
 <button type="button" class="pill-btn" data-gesture="cutaway-night" aria-pressed="false" disabled>Lighting: Daylight</button>
-<button type="button" class="pill-btn" data-gesture="mcp-move" aria-pressed="false" disabled>Run MCP move_node()</button></div>
-<p class="mcp-echo" data-mcp-status aria-live="polite">MCP ready · <code>npx -y sceneview-mcp</code></p></div></div>
+<button type="button" class="pill-btn" data-gesture="mcp-move" aria-pressed="false" disabled>Preview MCP move_node()</button></div>
+<p class="mcp-echo" data-mcp-status aria-live="polite">Preview · <code>npx -y sceneview-mcp</code></p></div></div>
 </section>
 
 <section class="chapter reality-chapter" data-cam="reality" data-cam-at="early" data-side="none">
