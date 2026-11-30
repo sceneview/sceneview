@@ -148,12 +148,12 @@ private data class AnimationModel(
 
 private val ANIMATION_MODELS = listOf(
     AnimationModel(
-        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
-        ProductMotion.Subject.DRONE,
-        listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
+        R.string.demo_animation_physics_subject_fan, "models/dyson_hot_cool_fan.glb", 0.60f,
+        ProductMotion.Subject.FAN,
+        listOf(R.string.demo_animation_physics_sweep, R.string.demo_animation_physics_gentle),
     ),
     AnimationModel(
-        R.string.demo_animation_physics_subject_fan, "models/nasa_ingenuity.glb", 0.55f,
+        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
         ProductMotion.Subject.DRONE,
         listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
     ),
@@ -655,18 +655,12 @@ private fun AnimationSection(onBack: () -> Unit) {
         node?.emptyNodes?.filter { it.name == "Dyson_Fan_Mid" || it.name == "Dyson_Fan_Top" }
             ?.map { it to Transform(it.transform) }.orEmpty()
     }
-    // The four Mavic motor groups OR Ingenuity's two coaxial rotor hubs.
+    // The four motor groups in this content-addressed Mavic asset. Their children include
+    // both propeller blades; turning the group preserves the blades' separate authored pivots.
     val droneRotors = remember(node) {
-        val mavicMotors = listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
+        listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
             node?.renderableNodes?.firstOrNull { it.name == name }?.parent?.parent?.parent
                 ?.let { it to Transform(it.transform) }
-        }
-        mavicMotors.ifEmpty {
-            listOf("rotors_01", "rotors_02").mapNotNull { name ->
-                (node?.emptyNodes.orEmpty() + node?.renderableNodes.orEmpty())
-                    .firstOrNull { it.name == name }
-                    ?.let { it to Transform(it.transform) }
-            }
         }
     }
     val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->

@@ -113,22 +113,6 @@ object ModelThumbnails {
         "hd_canon_at1" to R.drawable.model_thumb_hd_canon_at1,
         "hd_citroen_h_van" to R.drawable.model_thumb_hd_citroen_h_van,
         "hd_mech_drone" to R.drawable.model_thumb_hd_mech_drone,
-        "hd_marble_bust" to R.drawable.model_thumb_hd_marble_bust,
-        "marble_bust" to R.drawable.model_thumb_hd_marble_bust,
-        "hd_leica_m3" to R.drawable.model_thumb_hd_leica_m3,
-        "leica_m3" to R.drawable.model_thumb_hd_leica_m3,
-        "hd_boombox" to R.drawable.model_thumb_hd_boombox,
-        "boombox" to R.drawable.model_thumb_hd_boombox,
-        "hd_architect_lamp" to R.drawable.model_thumb_hd_architect_lamp,
-        "architect_lamp" to R.drawable.model_thumb_hd_architect_lamp,
-        "desktop_3d_printer" to R.drawable.model_thumb_hd_desktop_3d_printer,
-        "fangyi_bronze" to R.drawable.model_thumb_hd_fangyi_bronze,
-        "hd_nasa_apollo_lm" to R.drawable.model_thumb_hd_nasa_apollo_lm,
-        "nasa_apollo_lm" to R.drawable.model_thumb_hd_nasa_apollo_lm,
-        "hd_nasa_ingenuity" to R.drawable.model_thumb_hd_nasa_ingenuity,
-        "nasa_ingenuity" to R.drawable.model_thumb_hd_nasa_ingenuity,
-        "hd_nasa_jwst" to R.drawable.model_thumb_hd_nasa_jwst,
-        "nasa_jwst" to R.drawable.model_thumb_hd_nasa_jwst,
     )
     fun resourceFor(assetName: String): Int? = resources[assetName]
 }

@@ -6,19 +6,19 @@ export const TRACK = { half: 7.5, zMin: -170, zMax: 170 };
 
 // Emissive materials: colour (linear) and strength (1 = display white, > 1 blooms).
 export const EMIT = {
-  flood: { color: [1.0, 0.94, 0.84], strength: 22 },
-  led: { color: [0.85, 0.91, 1.0], strength: 3.2 },
-  ledWarm: { color: [1.0, 0.68, 0.34], strength: 4.5 },
+  flood: { color: [1.0, 0.95, 0.86], strength: 26 },
+  led: { color: [0.55, 0.82, 1.0], strength: 5 },
+  ledWarm: { color: [1.0, 0.72, 0.4], strength: 4 },
   startRed: { color: [1.0, 0.03, 0.015], strength: 22 },
-  city: { color: [1.0, 0.7, 0.42], strength: 5 },
-  cityCool: { color: [0.6, 0.8, 1.0], strength: 4.5 },
+  city: { color: [1.0, 0.7, 0.42], strength: 6 },
+  cityCool: { color: [0.6, 0.8, 1.0], strength: 6 },
   beacon: { color: [1.0, 0.05, 0.02], strength: 12 },
   // Textured: `tex` is the emissive image, `color` its average (what the environment map uses).
-  garage: { tex: 'garage.jpg', color: [0.22, 0.14, 0.08], strength: 0.48 },
-  seats: { tex: 'stand.png', color: [0.06, 0.06, 0.08], strength: 0.22 },
-  window: { tex: 'windows.jpg', color: [0.22, 0.16, 0.1], strength: 0.62 },
-  board: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 0.9 },
-  banner: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 1.1 }
+  garage: { tex: 'garage.jpg', color: [0.3, 0.2, 0.11], strength: 0.85 },
+  seats: { tex: 'stand.png', color: [0.08, 0.08, 0.1], strength: 0.3 },
+  window: { tex: 'windows.jpg', color: [0.3, 0.23, 0.15], strength: 1.5 },
+  board: { tex: 'board.png', color: [0.1, 0.2, 0.42], strength: 2.6 },
+  banner: { tex: 'board.png', color: [0.1, 0.2, 0.42], strength: 3.2 }
 };
 // The five columns of the start gantry are five materials, so the page can light them one
 // after the other (setMaterial('Light startRed0'…)): same look as the shared entry.
@@ -87,9 +87,9 @@ export function buildSet() {
   // ── Left: pit wall carrying LED boards, a catch fence, then the pit building ──
   const wx = -(H + 3.9);
   box('concrete', [wx, 0.55, 0], [0.4, 1.1, 340]);
-  // LED perimeter boards on the track face of the wall: understated paddock rhythm (every 18 m).
-  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.36, 0], { uv: [0, 0, 18, 1] });
-  panel('ledWarm', [wx + 0.21, 1.04, 0], [0, 0, -170], [0, 0.018, 0]);  // subtle warm amber rail reflection on wet asphalt
+  // LED perimeter boards on the track face of the wall: one 7.2 m artwork, repeated.
+  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.4, 0], { uv: [0, 0, 46, 1] });
+  panel('led', [wx + 0.21, 1.06, 0], [0, 0, -170], [0, 0.025, 0]);      // faces +X (the track)
   for (let i = -34; i <= 34; i++) box('truss', [wx, 1.95, i * 5], [0.07, 1.7, 0.07]);   // fence posts
   box('truss', [wx, 2.8, 0], [0.06, 0.06, 340]);
   box('truss', [wx, 2.0, 0], [0.04, 0.04, 340]);
@@ -106,8 +106,8 @@ export function buildSet() {
     panel('window', [bx + 0.04, 7.6, z], [0, 0, -3.0], [0, 1.15, 0], { uv: [w / 4, 0, (w + 1) / 4, 1] });
   }
   box('truss', [bx + 0.2, 4.05, -10], [0.7, 0.9, 226]);                 // fascia over the garage doors
-  panel('banner', [bx + 0.56, 4.05, -10], [0, 0, -108], [0, 0.28, 0], { uv: [0, 0, 10, 1] });
-  panel('led', [bx + 0.5, 3.56, -10], [0, 0, -113], [0, 0.022, 0]);     // crisp architectural light line under the fascia
+  panel('banner', [bx + 0.56, 4.05, -10], [0, 0, -108], [0, 0.3, 0], { uv: [0, 0, 36, 1] });
+  panel('led', [bx + 0.5, 3.56, -10], [0, 0, -113], [0, 0.03, 0]);      // light line under the fascia
   box('truss', [bx + 0.1, 9.0, -10], [0.4, 0.5, 226]);                  // balcony rail over the glazing
   panel('ledWarm', [bx - 0.0 + 1.02, 10.95, -10], [0, 0, -116], [0, 0.06, 0]); // roof-edge light line
 

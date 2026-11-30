@@ -78,9 +78,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * The night circuit: one GLB — the Ferrari F40 Rosso Corsa on a wet start grid, with its stands,
- * pits, gantry, skyline, rain and headlight cones — built by `tools/scenes/circuit/` and shared
- * with the website.
+ * The night circuit: one GLB — the Khronos Car Concept on a wet start grid, with its stands,
+ * pits, gantry, skyline, rain and headlight cones — built by the website's
+ * `tools/scenes/circuit/` and shared with it.
  */
 internal const val HOME_HERO_MODEL: String = "models/night_circuit.glb"
 
@@ -305,8 +305,8 @@ private object NightSet {
     val headlightColor = colorOf(r = 0.72f, g = 0.85f, b = 1f)
     const val HEADLIGHT_LUMENS = 1e7f
     const val HEADLIGHT_X = 0.72f
-    const val HEADLIGHT_Y = 0.56f
-    const val HEADLIGHT_Z = 2.18f
+    const val HEADLIGHT_Y = 0.66f
+    const val HEADLIGHT_Z = 2.35f
     const val HEADLIGHT_TOE = 0.06f
     const val HEADLIGHT_DIP = -0.16f
     const val HEADLIGHT_FALLOFF = 36f

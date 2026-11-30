@@ -375,11 +375,11 @@ private const val MAX_BLUR = 6f
 internal const val FOCUS_RING_HOLD_MS = 600
 internal const val FOCUS_RING_FADE_MS = 400
 
-/** Rangefinder camera with glass lens (Poly Haven Camera_01, CC0). */
-private const val SUBJECT_ASSET = "models/leica_m3.glb"
+/** Dyson Hot+Cool desktop fan (Mr. Max, CC-BY 4.0). */
+private const val SUBJECT_ASSET = "models/dyson_hot_cool_fan.glb"
 
-/** Real tabletop span of the camera and strap (m). */
-private const val SUBJECT_SIZE_METRES = 0.24f
+/** The desktop fan's height: a desktop fan. */
+private const val SUBJECT_SIZE_METRES = 0.60f
 
 /** The catalogue's three-quarter turn (the Model Viewer's `CATALOGUE_FRONT_YAW`). */
 private const val SUBJECT_YAW_DEGREES = -30f
