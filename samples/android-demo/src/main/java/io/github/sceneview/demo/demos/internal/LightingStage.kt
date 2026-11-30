@@ -59,6 +59,12 @@ object LightingStage {
     private const val HERO_HEIGHT: Float = 0.375f
 
     /**
+     * Scaled width (m) of the F40, mirrors included (2.11 m of 4.53 m -> 0.675 m at
+     * [HERO_UNITS]). With [HERO_UNITS] it is the footprint the probe balls keep clear of.
+     */
+    const val HERO_WIDTH: Float = 0.675f
+
+    /**
      * The hero's contact-shadow footprint for the Image rig, world units: the F40's body
      * (2.11 x 4.53 m with its mirrors, 0.32 scale at [HERO_UNITS]) less the mirrors, and the soft
      * edge. The Image rig casts no shadow of its own: without this pool the car floated on the
@@ -144,11 +150,38 @@ object LightingStage {
     /** Radius of each photographic probe ball. */
     const val PROBE_RADIUS: Float = 0.085f
 
-    /** How far to either side of the hero the probe balls stand. */
-    const val PROBE_OFFSET_X: Float = 0.54f
+    /**
+     * How far to either side of the hero the probe balls stand.
+     *
+     * The probes were placed for the lounge chair, a 0.8 m subject; at 0.54 m the chrome ball
+     * stood against the F40's nose and the grey one in front of its door (#5378). The car,
+     * [HERO_UNITS] long and turned by [HERO_YAW_DEGREES], reaches 0.64 m to either side of the
+     * stage centre, and 0.80 m across the screen from the QA yaw: at 1 m both balls stand
+     * clear of it on screen from the home yaw to 45° of orbit, with 0.43 m of floor between
+     * each ball and the car.
+     */
+    const val PROBE_OFFSET_X: Float = 1.0f
 
-    /** Probes are pulled forward of the hero so the camera never hides one behind it. */
-    const val PROBE_OFFSET_Z: Float = 0.50f
+    /**
+     * The chrome ball stands this far forward, beside the nose, and the grey one as far back,
+     * beside the tail: the pair is symmetric about the car's centre, as the car's own nose and
+     * tail are, so neither ball hides behind the body from the home or the QA yaw.
+     */
+    const val PROBE_OFFSET_Z: Float = 0.25f
+
+    /**
+     * Distance on the floor between a point and the hero's footprint — the [HERO_UNITS] by
+     * [HERO_WIDTH] rectangle turned by [HERO_YAW_DEGREES] about the stage centre. `0` inside it.
+     */
+    fun distanceToHeroFootprint(x: Float, z: Float): Float {
+        // Into the car's own frame (nose on +Z), undoing the yaw `Rotation(y = …)` applies.
+        val yaw = HERO_YAW_DEGREES.toRadians()
+        val localX = x * cos(yaw) - z * sin(yaw)
+        val localZ = x * sin(yaw) + z * cos(yaw)
+        val dx = (kotlin.math.abs(localX) - HERO_WIDTH / 2f).coerceAtLeast(0f)
+        val dz = (kotlin.math.abs(localZ) - HERO_UNITS / 2f).coerceAtLeast(0f)
+        return kotlin.math.sqrt(dx * dx + dz * dz)
+    }
 
     /** The chrome ball — mirrors the environment. Stage left. */
     val chromeProbePosition: Position
@@ -156,7 +189,7 @@ object LightingStage {
 
     /** The matte grey ball — reads the key light's direction and softness. Stage right. */
     val matteProbePosition: Position
-        get() = Position(PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, PROBE_OFFSET_Z)
+        get() = Position(PROBE_OFFSET_X, FLOOR_TOP + PROBE_RADIUS, -PROBE_OFFSET_Z)
 
     /** Marker sphere drawn at each analytic light so the user can see where a light *is*. */
     const val MARKER_RADIUS: Float = 0.045f
@@ -188,7 +221,7 @@ object LightingStage {
      * `rememberHeroOrbitCameraManipulator` takes a **horizontal** radius and a height, so the
      * elevation it actually flies at is `atan(height / radius)` — a fixed height therefore means
      * a different angle on every viewport. The stage frames on its widest axis (hero plus both
-     * probes, 1 m across), which on a portrait phone puts the camera around 3.5 m out; the 0.42 m
+     * probes, 2.2 m across since #5378), which on a portrait phone puts the camera several metres out; the 0.42 m
      * height this used to hardcode was 7° there, not the 20° declared above, and on-device QA on
      * 2026-09-08 caught the result: a 4 m floor seen edge-on, filling the lower half of the frame
      * as a black wall with the helmet cut in two by its far edge.
@@ -471,10 +504,10 @@ object LightingStage {
     // ── Stage fade ───────────────────────────────────────────────────────────────────────────
 
     /**
-     * How far behind the orbit target the fade begins. The helmet and both probes sit within
-     * 0.4 m of the target, so they are never fogged; the floor under and just behind them is.
+     * How far behind the orbit target the fade begins. The car's tail and both probes sit within
+     * 1.1 m of the target, so they are never fogged; the floor under and just behind them is.
      */
-    const val STAGE_FADE_START_BEHIND_TARGET: Float = 0.6f
+    const val STAGE_FADE_START_BEHIND_TARGET: Float = 1.2f
 
     /** Opacity the fade has reached by the time a ray could first meet the floor's edge. */
     const val STAGE_FADE_OPACITY_AT_EDGE: Float = 0.995f

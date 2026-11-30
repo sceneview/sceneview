@@ -6,19 +6,19 @@ export const TRACK = { half: 7.5, zMin: -170, zMax: 170 };
 
 // Emissive materials: colour (linear) and strength (1 = display white, > 1 blooms).
 export const EMIT = {
-  flood: { color: [1.0, 0.94, 0.84], strength: 22 },
-  led: { color: [0.85, 0.91, 1.0], strength: 3.2 },
-  ledWarm: { color: [1.0, 0.68, 0.34], strength: 4.5 },
+  flood: { color: [1.0, 0.94, 0.84], strength: 26 },
+  led: { color: [0.85, 0.91, 1.0], strength: 4.2 },
+  ledWarm: { color: [1.0, 0.68, 0.34], strength: 3.4 },
   startRed: { color: [1.0, 0.03, 0.015], strength: 22 },
-  city: { color: [1.0, 0.7, 0.42], strength: 5 },
-  cityCool: { color: [0.6, 0.8, 1.0], strength: 4.5 },
+  city: { color: [1.0, 0.7, 0.42], strength: 5.5 },
+  cityCool: { color: [0.6, 0.8, 1.0], strength: 5 },
   beacon: { color: [1.0, 0.05, 0.02], strength: 12 },
   // Textured: `tex` is the emissive image, `color` its average (what the environment map uses).
-  garage: { tex: 'garage.jpg', color: [0.22, 0.14, 0.08], strength: 0.48 },
-  seats: { tex: 'stand.png', color: [0.06, 0.06, 0.08], strength: 0.22 },
-  window: { tex: 'windows.jpg', color: [0.22, 0.16, 0.1], strength: 0.62 },
-  board: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 0.9 },
-  banner: { tex: 'board.png', color: [0.08, 0.09, 0.11], strength: 1.1 }
+  garage: { tex: 'garage.jpg', color: [0.30, 0.21, 0.12], strength: 0.92 },
+  seats: { tex: 'stand.png', color: [0.08, 0.08, 0.10], strength: 0.28 },
+  window: { tex: 'windows.jpg', color: [0.30, 0.23, 0.15], strength: 1.15 },
+  board: { tex: 'board.png', color: [0.11, 0.12, 0.15], strength: 1.75 },
+  banner: { tex: 'board.png', color: [0.11, 0.12, 0.15], strength: 2.00 }
 };
 // The five columns of the start gantry are five materials, so the page can light them one
 // after the other (setMaterial('Light startRed0'…)): same look as the shared entry.
@@ -26,11 +26,11 @@ for (let i = 0; i < 5; i++) EMIT['startRed' + i] = EMIT.startRed;
 
 // Opaque materials: [r, g, b] linear, roughness, metallic.
 export const MAT = {
-  paint: { color: [0.62, 0.62, 0.6], rough: 0.3, metal: 0 },
-  kerbRed: { color: [0.5, 0.012, 0.012], rough: 0.28, metal: 0 },
-  kerbWhite: { color: [0.6, 0.6, 0.58], rough: 0.28, metal: 0 },
-  runoff: { color: [0.012, 0.014, 0.016], rough: 0.55, metal: 0 },
-  concrete: { color: [0.11, 0.115, 0.12], rough: 0.7, metal: 0 },
+  paint: { color: [0.84, 0.84, 0.82], rough: 0.27, metal: 0 },
+  kerbRed: { color: [0.64, 0.015, 0.015], rough: 0.27, metal: 0 },
+  kerbWhite: { color: [0.78, 0.78, 0.76], rough: 0.27, metal: 0 },
+  runoff: { color: [0.020, 0.023, 0.027], rough: 0.52, metal: 0 },
+  concrete: { color: [0.17, 0.175, 0.185], rough: 0.68, metal: 0 },
   steel: { color: [0.32, 0.33, 0.35], rough: 0.32, metal: 1 },
   truss: { color: [0.02, 0.022, 0.026], rough: 0.45, metal: 0.8 },
   building: { color: [0.012, 0.014, 0.018], rough: 0.5, metal: 0 },
@@ -87,8 +87,8 @@ export function buildSet() {
   // ── Left: pit wall carrying LED boards, a catch fence, then the pit building ──
   const wx = -(H + 3.9);
   box('concrete', [wx, 0.55, 0], [0.4, 1.1, 340]);
-  // LED perimeter boards on the track face of the wall: understated paddock rhythm (every 18 m).
-  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.36, 0], { uv: [0, 0, 18, 1] });
+  // LED perimeter boards on the track face of the wall: phase-aligned so SCENEVIEW reads in full on both sides of the car.
+  panel('board', [wx + 0.21, 0.56, 0], [0, 0, -165.6], [0, 0.36, 0], { uv: [0.58, 0, 18.58, 1] });
   panel('ledWarm', [wx + 0.21, 1.04, 0], [0, 0, -170], [0, 0.018, 0]);  // subtle warm amber rail reflection on wet asphalt
   for (let i = -34; i <= 34; i++) box('truss', [wx, 1.95, i * 5], [0.07, 1.7, 0.07]);   // fence posts
   box('truss', [wx, 2.8, 0], [0.06, 0.06, 340]);
@@ -192,16 +192,16 @@ export function buildSet() {
 export function sky(dx, dy, dz) {
   const el = Math.max(0, dy);
   const t = Math.pow(1 - el, 3.2);                       // 1 at the horizon, 0 at the zenith
-  const zen = [0.006, 0.012, 0.034], hor = [0.03, 0.06, 0.13];
+  const zen = [0.008, 0.015, 0.042], hor = [0.045, 0.088, 0.18];
   const c = [zen[0] + (hor[0] - zen[0]) * t, zen[1] + (hor[1] - zen[1]) * t, zen[2] + (hor[2] - zen[2]) * t];
   // Dusk: a warm band low on the horizon, centred behind the car (-Z).
   const az = Math.atan2(dx, -dz);                        // 0 toward -Z
   const band = Math.exp(-(az * az) / (2 * 0.75 * 0.75)) * Math.exp(-el / 0.085);
-  c[0] += 0.78 * band; c[1] += 0.25 * band; c[2] += 0.05 * band;
+  c[0] += 0.96 * band; c[1] += 0.34 * band; c[2] += 0.09 * band;
   const band2 = Math.exp(-(az * az) / (2 * 1.5 * 1.5)) * Math.exp(-el / 0.28);
-  c[0] += 0.07 * band2; c[1] += 0.035 * band2; c[2] += 0.06 * band2;
+  c[0] += 0.09 * band2; c[1] += 0.045 * band2; c[2] += 0.08 * band2;
   // Light haze over the venue.
-  const haze = Math.exp(-el / 0.05) * 0.035;
+  const haze = Math.exp(-el / 0.05) * 0.045;
   c[0] += haze; c[1] += haze * 0.95; c[2] += haze * 0.9;
   return c;
 }

@@ -164,7 +164,7 @@ import kotlin.math.sin
  * the environment's IBL finishes prefiltering.
  *
  * - **Gallery** — the nine materials at once, under a slow camera *sweep* rather than an
- *   orbit. Tap a sphere and the camera flies onto it, then hands over to *Inspect*;
+ *   orbit. Tap a bust and the camera flies onto it, then hands over to *Inspect*;
  *   leaving Inspect flies back out to the wall (#3609).
  * - **Inspect** — one of them, large, with its parameters on live sliders. *Compare* splits
  *   the stage so the material you were looking at a moment ago stays on screen next to the
@@ -1197,7 +1197,7 @@ private fun StudioSection(
                                 val cellObj = subjectInstances[index]
                                 ModelNode(
                                     modelInstance = cellObj,
-                                    scaleToUnits = MaterialStudio.BALL_RADIUS * 2.20f,
+                                    scaleToUnits = MaterialStudio.OBJECT_UNITS,
                                     centerOrigin = Position(0f, 0f, 0f),
                                     position = positions[index],
                                     rotation = Rotation(y = subject.yawDegrees),
@@ -1259,8 +1259,10 @@ private fun StudioSection(
                     animationSpec = SceneViewTokens.Motion.fade(),
                     label = "galleryCaptionVisibility",
                 )
+                // Under the cell's lowest point: a bust stands [MaterialStudio.OBJECT_UNITS]
+                // tall, a little more than a ball's diameter.
                 val positions = if (!inspecting) MaterialStudio.wallPositions().map {
-                    Position(it.x, it.y - MaterialStudio.BALL_RADIUS, it.z)
+                    Position(it.x, it.y - MaterialStudio.OBJECT_UNITS / 2f, it.z)
                 } else if (compare) listOf(
                     Position(-MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
                     Position(MaterialStudio.COMPARE_OFFSET, -MaterialStudio.COMPARE_RADIUS, 0f),
