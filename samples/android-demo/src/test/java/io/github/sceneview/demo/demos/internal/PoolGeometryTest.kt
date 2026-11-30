@@ -267,6 +267,14 @@ class PoolGeometryTest {
         }
     }
 
+    @Test
+    fun `surface area and water volume match the pool dimensions`() {
+        val family = PoolPreset.FAMILY.spec
+        assertEquals(32f, family.surfaceAreaM2, EPS)
+        // Average depth = 1.35 m minus 0.15 m waterline drop = 1.20 m -> 32 * 1.20 = 38.4 m³.
+        assertEquals(38.4f, family.waterVolumeM3, EPS)
+    }
+
     private fun allMeshes(spec: PoolSpec) =
         listOf(PoolGeometry.liner(spec), PoolGeometry.water(spec), PoolGeometry.coping(spec), PoolGeometry.hull(spec))
 
