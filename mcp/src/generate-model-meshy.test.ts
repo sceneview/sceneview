@@ -191,6 +191,101 @@ describe("generateWithMeshy", () => {
     expect(error.message).toContain("image has no object");
   });
 
+  it("keeps the paid preview task in the error when the refine task fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(res({ result: "preview-1" }))
+        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED", consumed_credits: 5 }))
+        .mockResolvedValueOnce(res({ result: "refine-1" }))
+        .mockResolvedValueOnce(
+          res({ id: "refine-1", status: "FAILED", task_error: { message: "texturing failed" } })
+        )
+    );
+    const result = await generateWithMeshy({
+      apiKey: "k",
+      prompt: "a cup",
+      quality: "fast",
+      pollIntervalMs: 0,
+    });
+    const error = result as GenerateModelError;
+    expect(error.code).toBe("task_failed");
+    expect(error.message).toContain("texturing failed");
+    expect(error.message).toContain("preview task preview-1");
+    expect(error.message).toContain("5 Meshy credits consumed");
+    expect(error.message).toContain(`${TEXT_URL}/preview-1`);
+  });
+
+  it("keeps the paid preview task in every other error after the preview", async () => {
+    const afterPreview = () =>
+      vi
+        .fn()
+        .mockResolvedValueOnce(res({ result: "preview-1" }))
+        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED", consumed_credits: 5 }));
+    const run = (timeoutMs?: number) =>
+      generateWithMeshy({
+        apiKey: "k",
+        prompt: "a cup",
+        quality: "fast",
+        pollIntervalMs: 0,
+        timeoutMs,
+      });
+
+    // The refine task is refused (out of credits).
+    vi.stubGlobal(
+      "fetch",
+      afterPreview().mockResolvedValueOnce(res({ message: "No credits" }, 402))
+    );
+    const refused = (await run()) as GenerateModelError;
+    expect(refused.code).toBe("unauthorized");
+    expect(refused.message).toContain("preview task preview-1 (5 Meshy credits consumed)");
+
+    // The refine task runs past the deadline.
+    vi.stubGlobal(
+      "fetch",
+      afterPreview()
+        .mockResolvedValueOnce(res({ result: "refine-1" }))
+        .mockImplementation(async () =>
+          res({ id: "refine-1", status: "IN_PROGRESS", progress: 40 })
+        )
+    );
+    const late = (await run(5)) as GenerateModelError;
+    expect(late.code).toBe("timeout");
+    expect(late.message).toContain("preview task preview-1 (5 Meshy credits consumed)");
+
+    // The refine task succeeds without a GLB; the preview reported no credits.
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(res({ result: "preview-1" }))
+        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED" }))
+        .mockResolvedValueOnce(res({ result: "refine-1" }))
+        .mockResolvedValueOnce(res({ id: "refine-1", status: "SUCCEEDED", model_urls: {} }))
+    );
+    const noGlb = (await run()) as GenerateModelError;
+    expect(noGlb.code).toBe("bad_response");
+    expect(noGlb.message).toContain("preview task preview-1 (credits already consumed)");
+  });
+
+  it("does not mention a preview when the preview itself fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(res({ result: "preview-1" }))
+        .mockResolvedValueOnce(res({ id: "preview-1", status: "FAILED" }))
+    );
+    const result = await generateWithMeshy({
+      apiKey: "k",
+      prompt: "a cup",
+      quality: "fast",
+      pollIntervalMs: 0,
+    });
+    expect((result as GenerateModelError).message).not.toContain("preview mesh was generated");
+  });
+
   it("maps HTTP 401 to unauthorized and 402 to an out-of-credits message", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res({ message: "Invalid API key" }, 401)));
     const r401 = await generateWithMeshy({ apiKey: "k", prompt: "a cup", quality: "fast" });
@@ -313,6 +408,31 @@ describe("generateModel — Meshy routing", () => {
   it("lists Meshy in the no-key guidance", async () => {
     const result = await generateModel({ prompt: "a robot" });
     expect((result as GenerateModelError).message).toContain("MESHY_API_KEY");
+  });
+
+  it("names each provider's own variable when no provider is chosen", async () => {
+    const result = await generateModel({ prompt: "a robot" });
+    const message = (result as GenerateModelError).message;
+    expect(message).toContain("RUNWARE_API_KEY for a Runware key");
+    expect(message).toContain("TRIPO_API_KEY for a Tripo key");
+    expect(message).toContain("MESHY_API_KEY for a Meshy key");
+    // No single provider's variable is singled out as the one to set.
+    expect(message).not.toMatch(/Set the \w+_API_KEY environment variable/);
+    expect(message).not.toMatch(/"env": \{ "(RUNWARE|TRIPO|MESHY)_API_KEY": /);
+  });
+
+  it("names only the requested provider's variable", async () => {
+    for (const [provider, env, others] of [
+      ["tripo", "TRIPO_API_KEY", ["RUNWARE_API_KEY", "MESHY_API_KEY"]],
+      ["trellis", "RUNWARE_API_KEY", ["TRIPO_API_KEY", "MESHY_API_KEY"]],
+      ["meshy", "MESHY_API_KEY", ["TRIPO_API_KEY", "RUNWARE_API_KEY"]],
+    ] as const) {
+      const result = await generateModel({ prompt: "a robot", provider });
+      const message = (result as GenerateModelError).message;
+      expect(message).toContain(`Set the ${env} environment variable`);
+      expect(message).toContain(`"env": { "${env}": "YOUR_KEY_HERE" }`);
+      for (const other of others) expect(message).not.toContain(other);
+    }
   });
 });
 

@@ -232,6 +232,18 @@ async function waitFor(
 }
 
 /**
+ * Appended to every error raised after a text→3D preview succeeded: the
+ * preview task is already paid for, and its untextured mesh stays retrievable.
+ */
+function previewNotice(previewTaskId: string, credits: number | undefined): string {
+  const paid =
+    typeof credits === "number"
+      ? `${credits} Meshy credit${credits === 1 ? "" : "s"} consumed`
+      : "credits already consumed";
+  return `The preview mesh was generated before this error — Meshy preview task ${previewTaskId} (${paid}). Its untextured GLB is still available: GET ${MESHY_API_BASE}${MESHY_TEXT_TO_3D_PATH}/${previewTaskId} with your key, or open the task at https://www.meshy.ai.`;
+}
+
+/**
  * Generate a GLB with Meshy. Inputs are already validated by
  * `generateModel`; exactly one of `prompt` / `imageUrl` is set.
  */
@@ -291,8 +303,15 @@ export async function generateWithMeshy(options: {
   let taskId = first.taskId;
   let finalTask = firstDone.task;
   if (text) {
+    // The preview is finished and paid for from here on: every later error
+    // names it, so the mesh can still be retrieved from Meshy.
+    const previewCredits = firstDone.task.consumed_credits;
+    const afterPreview = (error: GenerateModelError): GenerateModelError => ({
+      ...error,
+      message: `${error.message}\n\n${previewNotice(first.taskId, previewCredits)}`,
+    });
     const refine = await submit(options.apiKey, path, buildMeshyRefineBody(first.taskId));
-    if (!refine.ok) return refine;
+    if (!refine.ok) return afterPreview(refine);
     const refineDone = await waitFor(
       options.apiKey,
       path,
@@ -301,10 +320,15 @@ export async function generateWithMeshy(options: {
       timeoutMs,
       pollIntervalMs
     );
-    if (!refineDone.ok) return refineDone;
+    if (!refineDone.ok) return afterPreview(refineDone);
     addCredits(refineDone.task);
     taskId = refine.taskId;
     finalTask = refineDone.task;
+    if (typeof finalTask.model_urls?.glb !== "string" || !finalTask.model_urls.glb) {
+      return afterPreview(
+        fail("bad_response", `Meshy task ${taskId} succeeded but returned no GLB URL.`)
+      );
+    }
   }
 
   const modelUrl = finalTask.model_urls?.glb;

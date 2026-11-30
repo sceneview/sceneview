@@ -198,7 +198,9 @@ function missingKeyError(provider?: GenerateProvider): GenerateModelError {
       ? "TRIPO_API_KEY"
       : provider === "meshy"
         ? "MESHY_API_KEY"
-        : "RUNWARE_API_KEY";
+        : provider === "trellis"
+          ? "RUNWARE_API_KEY"
+          : undefined;
   const intro =
     provider === "tripo"
       ? [
@@ -227,12 +229,20 @@ function missingKeyError(provider?: GenerateProvider): GenerateModelError {
               "",
               "1. Create a key with any of these providers",
             ];
+  // With no provider chosen yet, name each provider's own variable: a key only
+  // works in the variable of the provider that issued it.
+  const setStep = envName
+    ? `2. Set the ${envName} environment variable in your MCP client config:`
+    : "2. Set that provider's own environment variable in your MCP client config — RUNWARE_API_KEY for a Runware key, TRIPO_API_KEY for a Tripo key, MESHY_API_KEY for a Meshy key (a key only works in its own provider's variable):";
+  const envLine = envName
+    ? `         "env": { "${envName}": "YOUR_KEY_HERE" }`
+    : '         "env": { "<RUNWARE_API_KEY | TRIPO_API_KEY | MESHY_API_KEY>": "YOUR_KEY_HERE" }';
   return {
     ok: false,
     code: "missing_key",
     message: [
       ...intro,
-      `2. Set the ${envName} environment variable in your MCP client config:`,
+      setStep,
       "",
       "   Claude Desktop / Cursor / Windsurf:",
       "   {",
@@ -240,7 +250,7 @@ function missingKeyError(provider?: GenerateProvider): GenerateModelError {
       '       "sceneview": {',
       '         "command": "npx",',
       '         "args": ["-y", "sceneview-mcp"],',
-      `         "env": { "${envName}": "YOUR_KEY_HERE" }`,
+      envLine,
       "       }",
       "     }",
       "   }",
