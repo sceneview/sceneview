@@ -31,7 +31,7 @@ object ArCloudAnchorFragment : DemoFragment {
         icon = Icons.Filled.CloudCircle,
         order = 43,
         addedIn = "4.0.0",
-        updatedIn = "4.56.0",
+        updatedIn = "4.79.0",
         tags = setOf(
             "cloud anchors",
             "ar", "cloud-anchor", "multi-user", "persistence", "arcore",

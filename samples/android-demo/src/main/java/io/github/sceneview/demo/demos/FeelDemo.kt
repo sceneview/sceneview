@@ -307,10 +307,6 @@ fun FeelDemo(onBack: () -> Unit) {
             override fun markDone() = Unit
         })
     }
-    // Session-scoped guidance: every fresh visit shows the gesture cue until the user presses
-    // or triggers a drop test, so returning users are never stranded on a silent stage.
-    var interactedThisVisit by remember { mutableStateOf(false) }
-    var stageRevealed by remember { mutableStateOf(false) }
     val idle = remember { MatterIdle() }
     val haptics = remember(touchView) { FeelHapticPlayer(touchView) }
     val touch = remember(simulation, view, haptics, stage, touchView) {
@@ -478,9 +474,7 @@ fun FeelDemo(onBack: () -> Unit) {
         simulation.advance(now, startOpening = firstFrame.sceneReady.value && focused && motion)
             ?.let(haptics::play)
         val isInteracting = simulation.active != null || simulation.isPulsing
-        if (isInteracting) interactedThisVisit = true
         val readyForHint = firstFrame.sceneReady.value && simulation.opening.finished
-        if (readyForHint) stageRevealed = true
         hint.update(stageReady = readyForHint, pressed = isInteracting)
         // Only the opening mark needs a mapped shadow. Re-rendering the dense, deformed
         // slab into a shadow atlas doubled its vertex work during every press and orbit.
@@ -692,8 +686,7 @@ fun FeelDemo(onBack: () -> Unit) {
                         }
                     }
                     // Not the enclosing Column's scoped overload: this Box overlays the stage.
-                    val showCoaching = (hint.visible || (stageRevealed && !interactedThisVisit)) && !DemoSettings.qaMode
-                    androidx.compose.animation.AnimatedVisibility(showCoaching,
+                    androidx.compose.animation.AnimatedVisibility(hint.visible,
                         Modifier.align(Alignment.BottomCenter).padding(SceneViewTokens.Space.md),
                         enter = if (motion) fadeIn(SceneViewTokens.Motion.fade()) else EnterTransition.None,
                         exit = if (motion) fadeOut(SceneViewTokens.Motion.fade()) else ExitTransition.None) {
@@ -727,7 +720,6 @@ fun FeelDemo(onBack: () -> Unit) {
                 }
                 val triggerPulse: () -> Unit = {
                     if (firstFrame.sceneReady.value) {
-                        interactedThisVisit = true
                         touch.cancel()
                         simulation.triggerPulse(switch.selected, SystemClock.uptimeMillis())
                             ?.let(haptics::play)

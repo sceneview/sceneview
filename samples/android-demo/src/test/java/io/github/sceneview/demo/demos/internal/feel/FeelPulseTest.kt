@@ -34,7 +34,7 @@ class FeelPulseTest {
     fun `pulse on rigid material fires click haptic and ripple without holding`() {
         val sim = FeelSimulation(openingEnabled = false)
         val effect = sim.triggerPulse(FeelMaterial.BrushedSteel, now = 2_000L)
-        assertEquals(FeelPrimitive.Click, effect?.primitive)
+        assertEquals(FeelPrimitive.Click, effect?.pulses?.single()?.kind)
         assertFalse(sim.isPulsing)
         assertEquals(2_000L, sim.contactMillis[FeelMaterial.BrushedSteel.ordinal])
     }
