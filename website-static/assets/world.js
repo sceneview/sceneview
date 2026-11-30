@@ -387,7 +387,7 @@
       case 'cutaway':
         // Full-house 3/4 architectural isometric cutaway: bottom-docked bar on desktop and 50vh window on mobile
         return mobile
-          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.45, -0.20], angle: -1.08, radius: 24.0, lift: 0.56, fov: 34, sx: 0, sy: 0.42, minAspect: 1.52, cutaway: true }
+          ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [10.4, 0.45, -0.20], angle: -1.08, radius: 24.5, lift: 0.56, fov: 34, sx: 0, sy: 0.42, minAspect: 1.68, cutaway: true }
           : landscape
             ? { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 46.0, lift: 0.46, fov: 26, sx: 0.36, sy: 0, minAspect: 1.45, cutaway: true }
             : { room: 'cutaway', place: 'studio', intensity: 34000, look: [12.0, 0.50, -0.20], angle: -0.28, radius: 49.5, lift: 0.46, fov: 26, sx: 0, sy: 0.21, minAspect: 1.45, cutaway: true };
@@ -609,7 +609,7 @@
     frameHandle = requestAnimationFrame(tick);
   }
   function resume() { wake(); }
-  function pause() { if (frameHandle) cancelAnimationFrame(frameHandle); frameHandle = 0; }
+  function pause() { if (frameHandle) cancelAnimationFrame(frameHandle); frameHandle = 0; if (hudFps) hudFps.textContent = '0'; }
   document.addEventListener('visibilitychange', () => (document.hidden ? pause() : wake()));
   if ('IntersectionObserver' in window) {
     const inView = new Set();
