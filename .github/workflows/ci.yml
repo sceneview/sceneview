@@ -770,6 +770,18 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # Robolectric resolves its 100+ MB instrumented Android jars at test
+      # runtime, outside Gradle's dependency cache. Hosted runs otherwise hit
+      # Maven Central for them every time and intermittently fail with HTTP 429
+      # (PRs #5384 / #5387). PRs restore the main-written cache but never save.
+      - name: Restore Robolectric runtime jars
+        id: robolectric-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-unit-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Unit tests
         # Plain `testDebugUnitTest` — the PR pass/fail signal, no coverage
         # instrumentation.
@@ -815,6 +827,13 @@ jobs:
             :samples:android-demo:testDebugUnitTest \
             :samples:android-demo:testReleaseUnitTest \
             --stacktrace
+
+      - name: Save Robolectric runtime jars
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.robolectric-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-unit-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Upload unit test reports
         if: failure()
@@ -996,6 +1015,17 @@ jobs:
           # JDK 17 runs it.
           java-version: "17"
 
+      # This job also runs Robolectric (SDK 28/34) for the plugin's Android
+      # Kotlin tests. Keep a separate key from `unit-test` so parallel main
+      # jobs cannot race to populate one immutable Actions cache entry.
+      - name: Restore Flutter Robolectric runtime jars
+        id: flutter-robolectric-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.41.6"
@@ -1116,6 +1146,13 @@ jobs:
             echo "::error::testDebugUnitTest reported success with $RAN tests executed — the suite is empty or its results moved."
             exit 1
           fi
+
+      - name: Save Flutter Robolectric runtime jars
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.flutter-robolectric-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
   # ── KMP core (iOS-only native targets) ──────────────────────────────────
   # `web-desktop` already compiles the JS KMP targets and `build` consumes
