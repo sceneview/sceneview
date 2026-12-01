@@ -284,8 +284,8 @@ fun RootScreen(
     val tabEnterSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
-                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_FADE_OUT_MILLIS,
-                delayMillis = TAB_FADE_OUT_MILLIS,
+                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_ENTER_DELAY_MILLIS,
+                delayMillis = TAB_ENTER_DELAY_MILLIS,
                 easing = SceneViewTokens.Ease.expressive,
             )
         } else {
@@ -482,6 +482,15 @@ fun RootScreen(
  * shared with the container transform so the two never drift apart.
  */
 private const val TAB_FADE_OUT_MILLIS = SceneViewTokens.Motion.fadeThroughOutMillis
+
+/**
+ * When the incoming tab starts fading in: halfway through the outgoing fade, not after it.
+ * Back to back, both halves sat near zero alpha for ~85 ms (measured frame by frame) and the
+ * light window ground flashed between a light tab and the Showcase's dark hero. Overlapping
+ * the low-alpha tails keeps a drawn frame on screen; neither tab is ever seen at full opacity
+ * through the other.
+ */
+private const val TAB_ENTER_DELAY_MILLIS = TAB_FADE_OUT_MILLIS / 2
 
 /** Scale a fading tab starts from / ends at — a hint of depth, never a zoom. */
 private const val TAB_FADE_THROUGH_SCALE = 0.96f
