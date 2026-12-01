@@ -88,6 +88,7 @@
     <string name="ar_status_unsupported">Live AR is not supported on this device, but you can still explore the AR demos below to see how the SDK is used.</string>
     <string name="ar_status_unknown_error">Couldn\'t check AR availability. Try one of the demos below to see how the SDK is used.</string>
     <string name="ar_status_checking">Checking AR availability…</string>
+    <string name="ar_check_again">Check again</string>
     <string name="ar_cta_checking">Checking…</string>
     <string name="ar_cta_grant_camera">Grant Camera Access</string>
     <string name="ar_cta_start_camera">Place a model in your room</string>
