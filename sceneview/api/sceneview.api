@@ -128,6 +128,10 @@ public final class io/github/sceneview/Compat2xKt {
 	public static final fun rememberNodes (Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/runtime/snapshots/SnapshotStateList;
 }
 
+public final class io/github/sceneview/CompositionResourceKt {
+	public static final fun runOnMainThread (Lkotlin/jvm/functions/Function0;)V
+}
+
 public final class io/github/sceneview/DefaultCameraNode : io/github/sceneview/node/CameraNode {
 	public static final field $stable I
 	public static final field Companion Lio/github/sceneview/DefaultCameraNode$Companion;
