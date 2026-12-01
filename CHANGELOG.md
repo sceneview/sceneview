@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## v4.78.0 — 2026-11-30
+
+### Changed
+
+- **Demo app: two tabs that say what they hold, 3D and AR.** Showcase and AR View listed the same AR demos twice. The 3D tab now files the 3D demos and the AR tab the AR ones, under the same section headers (Place in AR, Understand the World, Developer Tools); search still finds every demo. The AR tab opens on "Place a model in your room" and features Measure, Catch the flyers, Ask in AR and 3D Scan.
+- Demo, Cosmos: Gravity, the Star scene's spacetime view, is now a segment of the scene switch (Galaxy | Star | Gravity | Burst | Flow) instead of a pill of its own over it, so the star no longer sits on four layers of controls; the Voyage toggle left Settings, where it repeated the dock's Autoplay.
+- **Demo app: Track an image becomes Bring a picture to life.** Fill the screen with a poster, a book cover or a photo and tap Snap: three animated butterflies fly out of it and circle above it, sized to the picture. Snapped pictures are remembered on the phone, so the same book cover brings its butterflies back on the next visit; "Forget my pictures" clears them. The real-size armchair that stood on the printed target is gone.
+- **Demo app: Matter says what to try.** The "press and hold" hint shows on every visit until your first press, not once per install, and each material says what to do with it: lift your finger off the foam to see your fingerprint, let go of the gel fast to watch it wobble, press the marble as hard as you like.
+- **Demo app: real pictures on three cards.** Catch the flyers shows its butterflies instead of the old helmet ring, Ask in AR shows a real answer (a 2 m sofa dimensioned by hand in the room) instead of an icon, and Matter shows a fingertip well in its memory foam.
+- **Demo app: Rolling balls gets a gold ball and a lighter screen.** A polished gold ball joins rubber, steel and glass, the heaviest on the board. The stage loses its developer count (it stays in Settings) and the Drop button, since tapping a material or the board already drops a ball.
+
+### Fixed
+
+- Bring back the website's demo and reference pages that #5335 had turned into redirects: the 3D viewer (`/view?url=`), the AR session viewer (`/rerun/?url=`), the app link landing (`/open?demo=`), the preview, SceneView Web, Geometry, the scene loading lab, the demo showcase, platforms, 3D scan use cases, SceneView for companies and AI + 3D. Their headers lead to the current five pages, and every main page's footer links them.
+
 ## v4.77.0 — 2026-11-30
 
 ### Added

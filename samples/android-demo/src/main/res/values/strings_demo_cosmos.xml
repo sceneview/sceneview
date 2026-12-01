@@ -13,4 +13,7 @@
     <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
     <string name="demo_cosmos_autoplay_pause">Pause autoplay</string>
     <string name="demo_cosmos_spacetime_legend">Gravity: every mass bends spacetime</string>
+    <string name="demo_cosmos_speed_label">Time warp: %1$s</string>
+    <string name="demo_cosmos_recenter">Recenter</string>
+    <string name="demo_cosmos_recenter_label">Recenter camera on subject</string>
 </resources>

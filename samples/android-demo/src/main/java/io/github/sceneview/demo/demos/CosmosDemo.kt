@@ -18,6 +18,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -183,6 +185,7 @@ fun CosmosDemo(onBack: () -> Unit) {
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
     var voyageCaption by remember { mutableStateOf<String?>(null) }
     var animating by remember { mutableStateOf(true) }
+    var timeScale by remember { mutableStateOf(CosmosTimeScale.Normal) }
     var bloom by remember { mutableFloatStateOf(DEFAULT_BLOOM) }
     val motionEnabled = LocalMotionEnabled.current
 
@@ -415,10 +418,10 @@ fun CosmosDemo(onBack: () -> Unit) {
             voyageOn = true
             voyage.resumeNow()
             animating = true
+            timeScale = CosmosTimeScale.Normal
             bloom = DEFAULT_BLOOM
         },
-        // The dock holds the voyage, labelled, and Settings — never a scene (#4601): a scene one
-        // slot from Settings opened the sheet on a near miss, and the sheet faded the bar out.
+        // The dock holds Autoplay, Time Warp, Recenter, and Settings.
         dock = listOf(
             if (CosmosChrome.autoplayPlaying(voyageOn, voyageCaption)) {
                 DockItem(
@@ -445,6 +448,27 @@ fun CosmosDemo(onBack: () -> Unit) {
                     caption = stringResource(R.string.demo_cosmos_autoplay),
                 )
             },
+            DockItem(
+                icon = Icons.Outlined.Speed,
+                label = stringResource(R.string.demo_cosmos_speed_label, timeScale.label),
+                caption = timeScale.label,
+                selected = timeScale != CosmosTimeScale.Normal,
+                onClick = { timeScale = timeScale.next },
+            ),
+            DockItem(
+                icon = Icons.Outlined.CenterFocusWeak,
+                label = stringResource(R.string.demo_cosmos_recenter_label),
+                caption = stringResource(R.string.demo_cosmos_recenter),
+                onClick = {
+                    flight.start()
+                    voyage.resetDrag()
+                    spacetimeView[0] = 0f
+                    spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
+                    if (focus != CosmosFocus.System) {
+                        focus = CosmosFocus.System
+                    }
+                },
+            ),
         ),
         // Over the dock: the scene switch, Spacetime one segment of it. The scaffold measures
         // the band; nothing here places it.
@@ -538,7 +562,12 @@ fun CosmosDemo(onBack: () -> Unit) {
                 val current = scene
                 // The clock waits for the loading cover to lift: the voyage's opening shot would
                 // otherwise play out under it.
-                clock.advance(nanos, current, running = animating && !frozen && firstFrame.rendered.value)
+                clock.advance(
+                    nanos = nanos,
+                    current = current,
+                    running = animating && !frozen && firstFrame.rendered.value,
+                    speed = timeScale.multiplier,
+                )
                 val inSpacetime = spacetime && current == CosmosScene.Star
                 val time = when {
                     !frozen -> clock.sceneTime
@@ -1061,6 +1090,15 @@ private fun StagedMesh.upload(engine: Engine): GpuMesh {
     return GpuMesh(vertexBuffer, indexBuffer, box)
 }
 
+private enum class CosmosTimeScale(val label: String, val multiplier: Float) {
+    Slow("0.25×", 0.25f),
+    Normal("1×", 1f),
+    Fast("2.5×", 2.5f),
+    ;
+
+    val next: CosmosTimeScale get() = entries[(ordinal + 1) % entries.size]
+}
+
 /** Seconds since the current scene came on screen, advanced only while animating. */
 private class CosmosClock {
     var sceneTime = 0f
@@ -1071,14 +1109,14 @@ private class CosmosClock {
     private var lastNanos = 0L
     private var scene: CosmosScene? = null
 
-    fun advance(nanos: Long, current: CosmosScene, running: Boolean) {
+    fun advance(nanos: Long, current: CosmosScene, running: Boolean, speed: Float = 1f) {
         if (scene != current) {
             if (scene != null) switched = true
             scene = current
             sceneTime = 0f
         } else if (running && lastNanos != 0L) {
             // Clamp a long hitch (backgrounding, a GC) so the scene does not jump ahead.
-            sceneTime += ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
+            sceneTime += ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f) * speed
         }
         lastNanos = nanos
     }

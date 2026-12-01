@@ -25,18 +25,29 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.Chair
+import androidx.compose.material.icons.outlined.EventSeat
+import androidx.compose.material.icons.outlined.Light
+import androidx.compose.material.icons.outlined.Weekend
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import io.github.sceneview.node.ContactShadowContext
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -63,14 +74,12 @@ import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.themedStageChrome
@@ -83,6 +92,8 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.model
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -98,11 +109,62 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 
 /**
- * Two independently orbitable views of one shared space, backed by two real sessions.
- * A single LoopbackHub joins Alice and Bob; rememberCollaborativeSession constructs each
- * CollaborativeSession and owns start/stop in a DisposableEffect, including transport cleanup.
- * Each view renders only its own session's received state. Replace loopback with a network
- * transport and establish a shared spatial anchor to extend this example to two devices.
+ * Real PBR furniture allow-list for the collaborative living-room co-design session.
+ * Peer-supplied `modelKey` values resolve strictly through this enum, never raw asset paths.
+ */
+internal enum class CollaborativePiece(
+    val key: String,
+    @StringRes val labelRes: Int,
+    val icon: ImageVector,
+    val assetPath: String,
+    val extentMeters: Float,
+    val shadowFootprint: Float,
+) {
+    Sofa(
+        key = "sofa",
+        labelRes = R.string.demo_ar_collaborative_sofa,
+        icon = Icons.Outlined.Weekend,
+        assetPath = "models/rivet_sloane_sofa.glb",
+        extentMeters = 0.86f,
+        shadowFootprint = 1.05f,
+    ),
+    Armchair(
+        key = "armchair",
+        labelRes = R.string.demo_ar_collaborative_armchair,
+        icon = Icons.Outlined.Chair,
+        assetPath = "models/rivet_aiden_armchair.glb",
+        extentMeters = 0.42f,
+        shadowFootprint = 0.58f,
+    ),
+    FloorLamp(
+        key = "lamp",
+        labelRes = R.string.demo_ar_collaborative_lamp,
+        icon = Icons.Outlined.Light,
+        assetPath = "models/rivet_arc_floor_lamp.glb",
+        extentMeters = 0.78f,
+        shadowFootprint = 0.44f,
+    ),
+    Stool(
+        key = "stool",
+        labelRes = R.string.demo_ar_collaborative_stool,
+        icon = Icons.Outlined.EventSeat,
+        assetPath = "models/polyhaven_metal_stool_02.glb",
+        extentMeters = 0.26f,
+        shadowFootprint = 0.36f,
+    ),
+    ;
+
+    companion object {
+        fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * Two independently orbitable views of one shared living room, backed by two real sessions.
+ * A single LoopbackHub joins Designer (Alice) and Client (Bob); rememberCollaborativeSession
+ * constructs each CollaborativeSession and owns start/stop in a DisposableEffect. Each view
+ * renders only its own session's received state, using real PBR furniture models instead of
+ * test primitives.
  */
 @Composable
 fun ARCollaborativeDemo(onBack: () -> Unit) {
@@ -121,7 +183,37 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
     // Each viewer's own objects, oldest first, and how many it has placed so far.
     val ownKeys = remember(alice, bob) { List(2) { ArrayDeque<String>() } }
     val placedCount = remember(alice, bob) { IntArray(2) }
-    var shape by remember { mutableStateOf("cube") }
+    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Armchair) }
+
+    fun seedLivingRoom() {
+        ownKeys[0].forEach { alice.removeNode(it) }
+        ownKeys[0].clear()
+        ownKeys[1].forEach { bob.removeNode(it) }
+        ownKeys[1].clear()
+        val sofaKey = "alice-${placedCount[0]++}"
+        alice.placeNode(
+            nodeKey = sofaKey,
+            modelKey = CollaborativePiece.Sofa.key,
+            translation = floatArrayOf(-0.22f, 0f, -0.34f),
+            quaternion = yawQuaternion(18f),
+        )
+        ownKeys[0].addLast(sofaKey)
+        val chairKey = "bob-${placedCount[1]++}"
+        bob.placeNode(
+            nodeKey = chairKey,
+            modelKey = CollaborativePiece.Armchair.key,
+            translation = floatArrayOf(0.42f, 0f, 0.24f),
+            quaternion = yawQuaternion(-140f),
+        )
+        ownKeys[1].addLast(chairKey)
+    }
+
+    LaunchedEffect(alice, bob) {
+        if (alice.placedNodes.isEmpty() && bob.placedNodes.isEmpty()) {
+            seedLivingRoom()
+        }
+    }
+
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materials = rememberMaterialLoader(engine)
@@ -132,26 +224,35 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
     val bothReady = remember {
         derivedStateOf { firstFrames.all { it.rendered.value && it.sceneReady.value } }
     }
+    val syncedCount = maxOf(alice.placedNodes.size, bob.placedNodes.size)
     DemoScaffold(
         title = title, onBack = onBack, themedStage = true,
         firstFrameRendered = bothRendered, sceneReady = bothReady,
         // The HDR both views are lit by is held on the first view's state.
         contentIssue = firstFrames[0].contentIssue,
-        peekHeader = if (alice.placedNodes.isEmpty() && bob.placedNodes.isEmpty()) {
+        peekHeader = if (syncedCount == 0) {
             stringResource(R.string.demo_ar_collaborative_hint)
-        } else null,
-        dock = listOf(
-            DockItem(Icons.Default.ViewInAr, stringResource(R.string.demo_ar_collaborative_cube),
-                onClick = { shape = "cube" }, selected = shape == "cube"),
-            DockItem(Icons.Default.Circle, stringResource(R.string.demo_ar_collaborative_sphere),
-                onClick = { shape = "sphere" }, selected = shape == "sphere"),
-            DockItem(Icons.Default.Storage, stringResource(R.string.demo_ar_collaborative_cylinder),
-                onClick = { shape = "cylinder" }, selected = shape == "cylinder"),
-        ),
+        } else {
+            stringResource(R.string.demo_ar_collaborative_synced, syncedCount)
+        },
+        dock = CollaborativePiece.entries.map { piece ->
+            val label = stringResource(piece.labelRes)
+            DockItem(
+                icon = piece.icon,
+                label = label,
+                caption = label,
+                onClick = { selectedPiece = piece },
+                selected = selectedPiece == piece,
+            )
+        },
         controls = {
             Text(stringResource(R.string.demo_ar_collaborative_local), style = SceneViewTokens.Type.body)
             Spacer(Modifier.height(SceneViewTokens.Space.sm))
             Text(stringResource(R.string.demo_ar_collaborative_devices), style = SceneViewTokens.Type.body)
+            Spacer(Modifier.height(SceneViewTokens.Space.md))
+            OutlinedButton(onClick = ::seedLivingRoom) {
+                Text(stringResource(R.string.demo_ar_collaborative_reset))
+            }
         },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -190,12 +291,13 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
                     val session = if (index == 0) alice else bob
                     val peerId = if (index == 0) "alice" else "bob"
                     val keys = ownKeys[index]
-                    // One key per object. No AR anchor: the stage origin IS shared-anchor space.
+                    // Face the new piece gently towards the centre of the living room.
+                    val yawDeg = Math.toDegrees(atan2(-point.x.toDouble(), -point.z.toDouble())).toFloat()
                     val nodeKey = "$peerId-${placedCount[index]++}"
                     session.placeNode(
-                        nodeKey = nodeKey, modelKey = shape,
-                        translation = floatArrayOf(point.x, OBJECT_SIZE / 2f, point.z),
-                        quaternion = floatArrayOf(0f, 0f, 0f, 1f),
+                        nodeKey = nodeKey, modelKey = selectedPiece.key,
+                        translation = floatArrayOf(point.x, 0f, point.z),
+                        quaternion = yawQuaternion(yawDeg),
                     )
                     keys.addLast(nodeKey)
                     // The fifth object takes the place of this viewer's oldest, for everyone.
@@ -249,6 +351,27 @@ private fun SharedSpacePane(
     val floor = rememberMaterialInstance(materials, floorColor, metallic = 0f, roughness = 0.7f)
     val aliceMaterial = rememberMaterialInstance(materials, peerColor(0, dark))
     val bobMaterial = rememberMaterialInstance(materials, peerColor(1, dark))
+    // Each pane loads one GPU model per furniture type. Its pool covers the four local and four
+    // remote pieces that can coexist; every ModelNode receives a distinct resource-sharing
+    // instance instead of uploading the same GLB again for every placement.
+    val modelInstances = Array<List<ModelInstance>>(CollaborativePiece.entries.size) { emptyList() }
+    for (piece in CollaborativePiece.entries) {
+        modelInstances[piece.ordinal] = rememberCollaborativeInstances(modelLoader, piece)
+    }
+    // Keep an instance attached to the same collaborative node while older pieces are removed.
+    val instanceSlots = remember { Array(CollaborativePiece.entries.size) { mutableMapOf<String, Int>() } }
+    for (piece in CollaborativePiece.entries) {
+        val activeKeys = session.placedNodes
+            .filter { it.modelKey == piece.key }
+            .mapTo(mutableSetOf()) { it.nodeKey }
+        val slots = instanceSlots[piece.ordinal]
+        slots.keys.retainAll(activeKeys)
+        for (nodeKey in activeKeys) {
+            slots.getOrPut(nodeKey) {
+                (0 until MAX_SHARED_OBJECTS).first { candidate -> candidate !in slots.values }
+            }
+        }
+    }
     // A low orbit and a wide lens: the viewer across the floor is inside the frame from the start.
     // Side by side the chrome leaves each view a strip: a lower orbit and a longer lens fill it.
     val home = remember(index, wide) {
@@ -316,20 +439,37 @@ private fun SharedSpacePane(
             }
             session.placedNodes.forEach { placed ->
                 val material = materialOf(placed.ownerPeerId)
-                if (material != null) key(placed.nodeKey, placed.modelKey) {
+                val piece = CollaborativePiece.fromKey(placed.modelKey)
+                if (material != null && piece != null) key(placed.nodeKey, placed.modelKey) {
+                    val slot = instanceSlots[piece.ordinal][placed.nodeKey]
+                    val instance = slot?.let(modelInstances[piece.ordinal]::getOrNull)
                     val t = placed.translation
                     val q = placed.quaternion
                     val s = placed.scale
-                    Node(position = Position(t[0], t[1], t[2]),
+                    Node(
+                        position = Position(t[0], t[1], t[2]),
                         rotation = Quaternion(q[0], q[1], q[2], q[3]).toEulerAngles(),
-                        scale = Scale(s[0], s[1], s[2])) {
-                        // Peer-supplied model keys are an allow-list, never asset paths.
-                        when (placed.modelKey) {
-                            "cube" -> CubeNode(size = Size(OBJECT_SIZE), materialInstance = material)
-                            "sphere" -> SphereNode(radius = OBJECT_SIZE / 2f, materialInstance = material)
-                            "cylinder" -> CylinderNode(radius = OBJECT_SIZE / 2f,
-                                height = OBJECT_SIZE, materialInstance = material)
-                            else -> Unit
+                        scale = Scale(s[0], s[1], s[2]),
+                    ) {
+                        // Subtle owner halo on the floor so both viewers immediately see who placed what.
+                        CylinderNode(
+                            radius = piece.shadowFootprint * 0.42f,
+                            height = 0.004f,
+                            sideCount = 48,
+                            position = Position(y = 0.002f),
+                            materialInstance = material,
+                        )
+                        ContactShadow(
+                            size = Size(piece.shadowFootprint, 0f, piece.shadowFootprint),
+                            context = ContactShadowContext.Floor,
+                        )
+                        if (instance != null) {
+                            ModelNode(
+                                modelInstance = instance,
+                                scaleToUnits = piece.extentMeters,
+                                centerOrigin = Position(0f, -1f, 0f),
+                                autoAnimate = false,
+                            )
                         }
                     }
                 }
@@ -368,6 +508,26 @@ private fun SharedSpacePane(
     }
 }
 
+/** One GLB load and [MAX_SHARED_OBJECTS] resource-sharing instances for a furniture type. */
+@Composable
+private fun rememberCollaborativeInstances(
+    modelLoader: ModelLoader,
+    piece: CollaborativePiece,
+): List<ModelInstance> {
+    val instances = produceState(
+        initialValue = emptyList<ModelInstance>(),
+        key1 = modelLoader,
+        key2 = piece,
+    ) {
+        value = modelLoader.loadInstancedModel(piece.assetPath, MAX_SHARED_OBJECTS)
+    }.value
+    DisposableEffect(instances) {
+        val model = instances.firstOrNull()?.model
+        onDispose { model?.let(modelLoader::destroyModel) }
+    }
+    return instances
+}
+
 @Composable
 private fun PeerTag(
     name: String, color: Color, session: CollaborativeSession, peerId: String, modifier: Modifier,
@@ -381,30 +541,47 @@ private fun PeerTag(
                 pulse.animateTo(0f, SceneViewTokens.Motion.fade())
             }
     }
-    GlassPill(modifier.border(SceneViewTokens.Layout.selectedOutlineWidth,
-        LocalStageChrome.current.accent.copy(alpha = pulse.value),
-        RoundedCornerShape(SceneViewTokens.Radius.full))) {
+    GlassPill(
+        modifier
+            .background(Color(0xCC121419), RoundedCornerShape(SceneViewTokens.Radius.full))
+            .border(
+                width = if (pulse.value > 0.05f) SceneViewTokens.Layout.selectedOutlineWidth else 1.dp,
+                color = if (pulse.value > 0.05f) color.copy(alpha = pulse.value.coerceAtLeast(0.45f)) else Color(0x5CFFFFFF),
+                shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+            ),
+    ) {
         Box(Modifier.size(SceneViewTokens.Space.sm).background(color, CircleShape))
         Spacer(Modifier.width(SceneViewTokens.Space.sm))
-        Text(name, style = SceneViewTokens.Type.caption, color = LocalStageChrome.current.onGlass)
+        Text(
+            name,
+            style = SceneViewTokens.Type.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+        )
     }
 }
 
 /**
- * A viewer's colour, for its objects, its cone and its tag. `primary` and `accent` sink into the
- * dark stage, where the pair is their dark-scheme counterparts, `tint-light` and `tint-soft`.
+ * Distinct, purple-free studio colours for Designer (Cobalt) and Client (Warm Copper), legible
+ * in both light and dark modes on the floor ring, camera cone and smoked-glass peer tag.
  */
-private fun peerColor(index: Int, dark: Boolean): Color =
-    SceneViewColors.Ramp4[if (dark) index + 2 else index]
+private fun peerColor(index: Int, dark: Boolean): Color = when (index) {
+    0 -> if (dark) Color(0xFF6EA8FF) else Color(0xFF005BC1)
+    else -> if (dark) Color(0xFFE5A978) else Color(0xFFC2592B)
+}
+
+private fun yawQuaternion(degrees: Float): FloatArray {
+    val halfRad = Math.toRadians(degrees.toDouble()) * 0.5
+    return floatArrayOf(0f, sin(halfRad).toFloat(), 0f, cos(halfRad).toFloat())
+}
 
 private const val OBJECTS_PER_PEER = 4
+private const val MAX_SHARED_OBJECTS = OBJECTS_PER_PEER * 2
 private const val POSE_COMPONENTS = 7
-private const val OBJECT_SIZE = 0.28f
-private const val FLOOR_RADIUS = 1.2f
+private const val FLOOR_RADIUS = 1.45f
 private const val FLOOR_SIDES = 72
-private const val MARKER_RADIUS = 0.2f
-private const val MARKER_HEIGHT = 0.5f
-private const val ORBIT_HEIGHT = 1f
-private const val STRIP_ORBIT_HEIGHT = 0.6f
-private const val WIDE_FOCAL_LENGTH_MM = 20.0
+private const val MARKER_RADIUS = 0.16f
+private const val MARKER_HEIGHT = 0.42f
+private const val ORBIT_HEIGHT = 1.15f
+private const val STRIP_ORBIT_HEIGHT = 0.72f
+private const val WIDE_FOCAL_LENGTH_MM = 22.0
 private const val STRIP_FOCAL_LENGTH_MM = 45.0

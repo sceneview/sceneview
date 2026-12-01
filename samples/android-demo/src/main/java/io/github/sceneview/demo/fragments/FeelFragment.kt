@@ -19,7 +19,7 @@ object FeelFragment : DemoFragment {
         icon = Icons.Filled.TouchApp,
         order = 15,
         addedIn = "4.70.0",
-        updatedIn = "4.78.0",
+        updatedIn = "4.79.0",
         status = DemoStatus.InReview,
         tags = setOf("haptics", "touch", "pressure", "material", "foam", "gel", "velvet", "leather", "marble", "steel", "spring", "studio", "firmness", "stiffness", "recovery", "matter"),
     )

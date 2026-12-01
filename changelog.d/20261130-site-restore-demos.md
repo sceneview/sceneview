@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- Bring back the website's demo and reference pages that #5335 had turned into redirects: the 3D viewer (`/view?url=`), the AR session viewer (`/rerun/?url=`), the app link landing (`/open?demo=`), the preview, SceneView Web, Geometry, the scene loading lab, the demo showcase, platforms, 3D scan use cases, SceneView for companies and AI + 3D. Their headers lead to the current five pages, and every main page's footer links them.

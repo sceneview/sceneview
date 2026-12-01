@@ -44,7 +44,7 @@ object RollingBallsFragment : DemoFragment {
         icon = Icons.Filled.Workspaces,
         order = 17,
         addedIn = "4.48.0",
-        updatedIn = "4.78.0",
+        updatedIn = "4.79.0",
         tags = setOf(
             "physics", "rigid-body", "collision", "simulation", "tilt", "balls",
             "pendulum", "chaos", "kmp", "ar", "depth", "depth-collider",
