@@ -20,6 +20,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -54,6 +57,26 @@ class RememberSceneLifecycleTest {
     }
 
     @Test
+    fun `cancelling off the main thread releases on the main thread`() = runTest {
+        val recomposer = Recomposer(backgroundScope.coroutineContext)
+        val composition = PausableComposition(NoNodes(), recomposer)
+        val pending = composition.setPausableContent { rememberScene(engine) }
+        try {
+            assertTrue(pending.resume { false })
+            assertEquals(1, recording.created.size)
+            thread { pending.cancel() }.join()
+            // Filament is main-thread only: nothing is destroyed until the main looper runs.
+            assertTrue(recording.destroyed.isEmpty())
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(recording.created, recording.destroyed)
+            assertEquals(listOf(Looper.getMainLooper().thread), recording.destroyThreads)
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
+    }
+
+    @Test
     fun `closing an applied composition releases the created scene once`() = runTest {
         val recomposer = Recomposer(backgroundScope.coroutineContext)
         val composition = Composition(NoNodes(), recomposer)
@@ -72,6 +95,7 @@ class RememberSceneLifecycleTest {
     class RecordingEngine : ShadowFilamentEngine() {
         val created = mutableListOf<Scene>()
         val destroyed = mutableListOf<Scene>()
+        val destroyThreads = mutableListOf<Thread>()
 
         @Implementation
         fun createScene(): Scene = Scene.wrap(created.size + 1L).also { created += it }
@@ -79,6 +103,7 @@ class RememberSceneLifecycleTest {
         @Implementation
         fun destroyScene(scene: Scene) {
             destroyed += scene
+            destroyThreads += Thread.currentThread()
         }
     }
 
