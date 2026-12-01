@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -195,8 +197,10 @@ fun ArViewTabContent(
         mutableStateOf(ArCoreAvailabilityMemory.lastVerdict)
     }
     val activity = remember(context) { context as? Activity }
+    // Bumped by "Check again" when the lookup failed or timed out: runs the check once more.
+    var availabilityCheck by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(activity) {
+    LaunchedEffect(activity, availabilityCheck) {
         if (activity == null) {
             arCoreAvailability = ArCoreApk.Availability.UNKNOWN_ERROR
             return@LaunchedEffect
@@ -245,6 +249,10 @@ fun ArViewTabContent(
             onOpenSettings = camera.openSettings,
             onStartArSession = { sessionStarted = true },
             onArDemoClick = onDemoClick,
+            onCheckAgain = {
+                arCoreAvailability = ArCoreApk.Availability.UNKNOWN_CHECKING
+                availabilityCheck++
+            },
         )
         return
     }
@@ -383,6 +391,7 @@ internal fun ArLauncherScreen(
     onOpenSettings: () -> Unit,
     onStartArSession: () -> Unit,
     onArDemoClick: (String) -> Unit,
+    onCheckAgain: () -> Unit = {},
 ) {
     val isChecking = availability == null ||
         availability == ArCoreApk.Availability.UNKNOWN_CHECKING
@@ -418,7 +427,11 @@ internal fun ArLauncherScreen(
     // the first place ("try anyway" sounded helpful but landed users back
     // in the SIGABRT). UNSUPPORTED also hides the button entirely below.
     val ctaEnabled = !isChecking && arSupported
-    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
+    // A failed or timed-out lookup is not an answer: instead of a greyed camera button that
+    // leads nowhere (QA video, 01/12/2026), the launcher offers to check again.
+    val checkFailed = availability == ArCoreApk.Availability.UNKNOWN_ERROR ||
+        availability == ArCoreApk.Availability.UNKNOWN_TIMED_OUT
+    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE && !checkFailed
 
     // Featured grid — the curator's pick (FEATURED_AR_IDS). Each card is the Home's own
     // `DemoMediaCard`: the demo's preview picture with its caption on frosted glass, not a
@@ -567,6 +580,17 @@ internal fun ArLauncherScreen(
                     )
                 }
 
+                if (checkFailed) {
+                    OutlinedButton(
+                        onClick = onCheckAgain,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                    ) {
+                        Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 if (showCta) {
                     if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
                         Text(
