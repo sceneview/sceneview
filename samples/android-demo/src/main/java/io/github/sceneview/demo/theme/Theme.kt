@@ -142,13 +142,14 @@ private val AtelierLightColors = lightColorScheme(
     inversePrimary = Signature.SceneView.accent,
     secondary = Signature.SceneView.accentText,
     onSecondary = Color.White,
-    // #1346D1 on #DDE4FF is 5.88:1 (WCAG AA); the tint stays an indicator, not a blue slab.
+    // Ink on the cobalt tint (#1B1A17 on #DDE4FF, 13.7:1): container bodies (the Support card)
+    // read as text, not as a paragraph of signature blue. The tint stays an indicator.
     secondaryContainer = Color(0xFFDDE4FF),
-    onSecondaryContainer = Signature.SceneView.accentText,
+    onSecondaryContainer = Atelier.Ink,
     tertiary = Signature.SceneView.accent,
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFDDE4FF),
-    onTertiaryContainer = Signature.SceneView.accentText,
+    onTertiaryContainer = Atelier.Ink,
     error = md_theme_light_error,
     onError = md_theme_light_onError,
     errorContainer = md_theme_light_errorContainer,
