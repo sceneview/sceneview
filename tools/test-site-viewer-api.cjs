@@ -177,7 +177,8 @@ test('resize refits the observed canvas at its real size, including a tall mobil
     f.canvas.clientWidth=width; f.canvas.clientHeight=height; f.resize();
     const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
     const expected=f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},width/height);
-    assert.equal(orbit.radius,expected.radius);
+    // The playground frames the dragon at 0.74x of the envelope fit (#5405).
+    assert.equal(orbit.radius,expected.radius*0.74);
     assert.deepEqual(orbit.target,expected.target);
   }
 });
@@ -234,7 +235,7 @@ test('page creates the real API with supported options and reaches loaded after 
 test('preset clicks call real environment API; latest wins and failures retain the active preset',async()=>{
   const f=await fixture();
   const studio=f.presets[1].emit('click'),circuit=f.presets[2].emit('click');
-  assert.deepEqual(f.calls.filter(c=>c[0]==='loadEnvironment').map(c=>c.slice(1)),[['/environments/studio_showroom_dark_ibl.ktx',32000],['/environments/circuit_ibl.ktx',32000]]);
+  assert.deepEqual(f.calls.filter(c=>c[0]==='loadEnvironment').map(c=>c.slice(1)),[['/environments/studio_showroom_dark_ibl.ktx',46000],['/environments/circuit_ibl.ktx',46000]]);
   f.envRequests[1].resolve();await circuit;
   f.envRequests[0].resolve();await studio;
   assert.equal(f.stage.dataset.environment,'circuit');
