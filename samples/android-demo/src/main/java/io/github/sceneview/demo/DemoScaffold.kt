@@ -85,6 +85,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -101,12 +102,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -1436,8 +1439,18 @@ fun DemoScaffold(
             // Removing the host pauses Material's timeout. Drop a message after ten seconds
             // behind any SDK or corner card: permission/availability cards can stay forever,
             // and an old reset or capture action is no longer useful when they finally leave.
-            val snackbarDeferred = sdkOverlayCount > 0 || sceneBottomCards.values.any { it.deferSnackbar }
+            // Only a message that arrives under a card waits: one already on screen keeps its
+            // host and its own timer (#5135), so flapping coaching cannot blink it.
             val pendingSnackbar = snackbarHostState.currentSnackbarData
+            var snackbarOnScreen by remember {
+                mutableStateOf<SnackbarData?>(null, referentialEqualityPolicy())
+            }
+            val snackbarDeferred = demoSnackbarDeferred(
+                cardUp = sdkOverlayCount > 0 || sceneBottomCards.values.any { it.deferSnackbar },
+                current = pendingSnackbar,
+                onScreen = snackbarOnScreen,
+            )
+            if (!snackbarDeferred) SideEffect { snackbarOnScreen = pendingSnackbar }
             LaunchedEffect(snackbarDeferred, pendingSnackbar) {
                 if (snackbarDeferred && pendingSnackbar != null) {
                     delay(SNACKBAR_DEFERRAL_TIMEOUT_MS)
@@ -1475,8 +1488,9 @@ fun DemoScaffold(
 
 /**
  * The scaffold's snackbar: over the whole window and above the settings sheet in z-order,
- * so nothing a demo or the sheet draws can cover it (#4019). The caller defers this host
- * while SDK or corner scene cards are present, so its full width cannot cross their column.
+ * so nothing a demo or the sheet draws can cover it (#4019). The caller defers this host for
+ * a message that arrives while SDK or corner scene cards are present, so its full width cannot
+ * cross their column; a message already on screen keeps it ([demoSnackbarDeferred]).
  *
  * At rest it floats `space-md` above whatever is highest at the bottom of the scene: the
  * card a demo anchors over its scene ([reportsDemoSceneBottomCard]), the demo's bottom stack
@@ -1593,6 +1607,22 @@ internal fun demoBottomStackGone(
     sheetShown: Boolean,
     sheetSettled: Boolean,
 ): Boolean = hidden || (sheetRequested && sheetShown && sheetSettled)
+
+/**
+ * Whether the scaffold holds its snackbar host back, given whether an SDK or corner scene
+ * card is up ([cardUp]), the message the host state holds ([current]) and the one last shown
+ * with the host present ([onScreen]), compared by identity.
+ *
+ * A card defers a message that arrives while it is up. It never takes the host from a message
+ * already on screen: removing the host cut that message with no exit animation and showed it
+ * again with a full timer once the card left, so coaching that flaps made it blink and TalkBack
+ * repeat it (#5135). It finishes its own timer beside the card instead. No debounce of the card
+ * leaving is added on top: the SDK keeps a coaching card reported through its exit fade and
+ * lets it re-enter only on a steady signal, and a message a card has released is on screen
+ * from then on, so the next flap cannot cut it either.
+ */
+internal fun demoSnackbarDeferred(cardUp: Boolean, current: SnackbarData?, onScreen: SnackbarData?): Boolean =
+    cardUp && (current == null || current !== onScreen)
 
 private const val SNACKBAR_DEFERRAL_TIMEOUT_MS = 10_000L
 
