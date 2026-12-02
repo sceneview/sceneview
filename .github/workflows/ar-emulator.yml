@@ -63,8 +63,8 @@ jobs:
       matrix:
         # API 34+ x86_64 images number the cameras 1 and 10 (no id 0), which
         # ARCore cannot open, the same topology as the arm64 images (#2754).
-        # API 33 replays too, but its image reports no Depth API, so the
-        # placement demos that need it stop at "not available".
+        # API 33 replays too, but ar-depth-occlusion found no plane there in
+        # two runs; API 30 passed every run.
         # swiftshader_indirect: stable harness verdicts, no visible pixels.
         # guest: the camera feed and the models render (visual proof), slower.
         api: [30]

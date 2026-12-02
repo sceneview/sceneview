@@ -269,7 +269,7 @@ replayed through the demos. Measured on 2026-12-02 (runs 46845574157, 4684806046
 | Image | Cameras | Result |
 |---|---|---|
 | API 30 x86_64 | 0, 1 | `replayed` on all 4 demos: frames, a plane, anchors. `ar-depth-occlusion` places its armchair |
-| API 33 x86_64 | 0, 1 | replays, but the image reports no Depth API: depth demos stop at "not available" |
+| API 33 x86_64 | 0, 1 | replays: 3/4 `replayed`, `ar-depth-occlusion` found no plane in two runs |
 | API 34 x86_64 | 1, 10 | 0 frames: no camera 0 (same topology as the arm64 images, #2754) |
 
 Three settings make it work, and each one fails silently without the others:
