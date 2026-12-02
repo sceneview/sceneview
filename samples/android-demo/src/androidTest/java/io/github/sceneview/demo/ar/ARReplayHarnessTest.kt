@@ -7,7 +7,9 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.sceneview.ar.replay.ARReplayCheck
 import io.github.sceneview.ar.replay.ARReplayCheckResult
 import io.github.sceneview.ar.replay.ARReplayMetrics
@@ -113,6 +115,10 @@ class ARReplayHarnessTest {
         // test class, wiping any prior `pm grant`. Without CAMERA the AR demos
         // block at the permission prompt instead of mounting the ARSceneView.
         device.executeShellCommand("pm grant $demoPackage android.permission.CAMERA")
+        // ar-geospatial-anchors asks for location first: without these it sat behind the
+        // system dialog and replayed 0 frames (run 46887600248).
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_FINE_LOCATION")
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_COARSE_LOCATION")
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
     }
@@ -189,6 +195,9 @@ class ARReplayHarnessTest {
     private fun replayDemo(item: ReplayItem): DemoResult {
         val previousProbe = DemoSettings.arReplayProbe
         launchDemo(item.demoId, item.recording.file.absolutePath)
+        ENTRY_TAPS[item.demoId]?.let { label ->
+            device.wait(Until.findObject(By.text(label)), ENTRY_TAP_WAIT_MILLIS)?.click()
+        }
         val probe = awaitNewProbe(previousProbe)
         val checks = checksFor(item.demoId)
 
@@ -504,6 +513,14 @@ class ARReplayHarnessTest {
          * poses): nothing replays until the user acts, so they are graded on surviving.
          */
         val NO_SESSION_ON_ENTRY = setOf("ar-placement", "ar-splat-room", "ar-xr")
+
+        /**
+         * Demos that open on a 3D preview and start AR from one button: the harness taps it, as
+         * a user would, so the replay reaches the AR screen (spatial-answer replayed 0 frames
+         * without it, run 46887600248).
+         */
+        val ENTRY_TAPS = mapOf("spatial-answer" to "View in your space")
+        private const val ENTRY_TAP_WAIT_MILLIS = 15_000L
 
         private val BASE = setOf(ARReplayCheck.REPLAYED, ARReplayCheck.SCENE_BRIGHTNESS)
         private val PLANES = BASE + ARReplayCheck.PLANE
