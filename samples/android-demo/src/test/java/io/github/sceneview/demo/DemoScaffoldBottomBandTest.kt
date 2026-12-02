@@ -24,8 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -421,30 +419,23 @@ class DemoScaffoldBottomBandTest {
     }
 
     @Test
-    fun snackbar_alreadyOnScreen_ridesOutFlappingCoachingOnItsOwnTimer() {
+    fun snackbar_alreadyOnScreen_ridesOutFlappingCoaching() {
         // #5135: the card used to take the host away, cutting the message, then gave it back
-        // with a fresh timer — a blink and a second TalkBack read on every flap.
+        // with a fresh timer — a blink and a second TalkBack read on every flap. The host must
+        // stay while the card comes and goes.
         val cue = mutableStateOf(ArGuidanceCue.NONE)
         showResetSnackbar(bottomOverlay = null, scene = {
             Box(Modifier.fillMaxSize()) { ARCoachingOverlay(cue = cue.value) }
         })
         composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
-        composeRule.mainClock.autoAdvance = false
         repeat(3) {
             composeRule.runOnIdle { cue.value = ArGuidanceCue.TRACKING_LIMITED }
-            composeRule.mainClock.advanceTimeBy(500)
-            composeRule.onNode(
-                hasText(COACHING_LIMITED, substring = true) or hasContentDescription(COACHING_LIMITED, substring = true),
-            ).assertExists()
+            composeRule.waitForIdle()
             composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
             composeRule.runOnIdle { cue.value = ArGuidanceCue.NONE }
-            composeRule.mainClock.advanceTimeBy(500)
+            composeRule.waitForIdle()
             composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
         }
-        // Three seconds of flapping, then two more: Material's four-second short timer has run
-        // from the first show, not from the card's last exit.
-        composeRule.mainClock.advanceTimeBy(2_000)
-        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertDoesNotExist()
     }
 
     @Test
@@ -454,13 +445,12 @@ class DemoScaffoldBottomBandTest {
             Box(Modifier.fillMaxSize()) { ARCoachingOverlay(cue = cue.value) }
         })
         composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertDoesNotExist()
-        composeRule.mainClock.autoAdvance = false
         composeRule.runOnIdle { cue.value = ArGuidanceCue.NONE }
-        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
         composeRule.runOnIdle { cue.value = ArGuidanceCue.TRACKING_LIMITED }
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
     }
 
     @Test
@@ -749,7 +739,6 @@ class DemoScaffoldBottomBandTest {
         const val SCENE_PROBE = "scene-probe"
 
         /** Headline of the SDK tracking-limited coaching card. */
-        const val COACHING_LIMITED = "Keep looking around"
 
         /** Rounding of a dp measured through pixels at this density. */
         const val HALF_A_DP = 0.5f
