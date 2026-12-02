@@ -470,7 +470,9 @@ jobs:
   ar-replay:
     name: AR replay
     needs: changes
-    if: inputs.force-all || needs.changes.outputs.ar == 'true'
+    if: >-
+      (inputs.force-all || needs.changes.outputs.ar == 'true')
+      && !contains(github.event.pull_request.labels.*.name, 'skip-ar-bench')
     uses: ./.github/workflows/ar-emulator.yml
     with:
       gpus: '["guest"]'
@@ -479,12 +481,21 @@ jobs:
   # real "not concerned" instead of a check that never reports, and a PR that
   # does gets the replay's own result. `!cancelled()` for the reason given at
   # `changes-verdict`.
+  #
+  # Escape hatch for an emergency: the `skip-ar-bench` label. The labels are
+  # read live from the API, so adding the label and re-running this one job is
+  # enough. The skip is written in the job summary and as a warning.
+  # An infrastructure failure inside the replay is already a warning, not a
+  # red (ar-emulator.yml retries once, then reports "not measured").
   ar-replay-verdict:
     name: AR replay on the emulator
     needs: [changes, ar-replay]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Require the AR replay when an AR path changed
         env:
@@ -492,6 +503,9 @@ jobs:
           AR: ${{ needs.changes.outputs.ar }}
           FORCE: ${{ inputs.force-all }}
           REPLAY: ${{ needs.ar-replay.result }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$CHANGES" != "success" ]; then
@@ -500,6 +514,12 @@ jobs:
           fi
           if [ "$AR" != "true" ] && [ "$FORCE" != "true" ]; then
             echo "No AR path changed: the AR replay is not concerned."
+            exit 0
+          fi
+          if [ -n "$PR" ] && gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx skip-ar-bench; then
+            msg="AR bench skipped by the skip-ar-bench label on PR #$PR. Nothing was replayed for this change."
+            echo "::warning::$msg"
+            echo "### ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if [ "$REPLAY" = "success" ]; then

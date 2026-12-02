@@ -16,7 +16,10 @@ from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:  # CI runners have pip but not always Pillow.
-    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user", "pillow"], check=False)
+    # Ubuntu 24.04's system Python is "externally managed" (PEP 668): a plain --user install is
+    # refused there, which left the first CI run without a board.
+    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--user",
+                    "--break-system-packages", "pillow"], check=False)
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError:

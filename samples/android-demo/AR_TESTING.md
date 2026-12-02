@@ -295,7 +295,7 @@ tab first: the debug build extracts its bundled clip into `files/ar-recordings/`
 `ar-emulator.yml` replays **every AR demo** (`.claude/scripts/ar-demo-ids.py` reads them
 from `DemoRegistry.kt`, so a new AR demo joins without a CI edit), in five parallel shards.
 Each demo is graded on its own checks (`ARReplayHarnessTest.CHECKS`), then keeps replaying
-10 s (`AR_FINAL_HOLD_MS`) and its last image goes into the shard's `contact-sheet.png`,
+25 s (`AR_FINAL_HOLD_MS`) and its last image goes into the shard's `contact-sheet.png`,
 labelled with the verdict. Look at the board, not only the table: counters can report an
 anchored model over an empty room (ARMV#447).
 

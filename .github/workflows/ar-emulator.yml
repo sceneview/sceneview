@@ -131,7 +131,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # An infrastructure failure (AVD that never boots, camera or ARCore not
+      # ready, APK install, lost adb connection) is not an AR verdict: the
+      # replay is retried once, and if it fails the same way again the shard
+      # reports "not measured" (a warning), never red. Only a real AR verdict
+      # (crashed, failed check, nothing replayed on a ready emulator) is red.
+      # ar-emulator-ci.sh writes which one it was to ar-emulator-out/verdict.txt.
       - name: Emulator + ARCore replay
+        id: run1
+        continue-on-error: true
         uses: ReactiveCircus/android-emulator-runner@v2
         env:
           APK_DIR: apks
@@ -151,13 +159,56 @@ jobs:
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
           disable-animations: true
           script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ matrix.plan.demos }}"
+      - name: Outcome of the first attempt
+        id: kind1
+        run: |
+          kind=$(cat ar-emulator-out/verdict.txt 2>/dev/null || echo infra)
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "first attempt: $kind"
+          if [ "$kind" = infra ]; then mv ar-emulator-out ar-emulator-out-attempt1 2>/dev/null || true; fi
+      - name: Emulator + ARCore replay (retry after an infrastructure failure)
+        id: run2
+        if: steps.kind1.outputs.kind == 'infra'
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          APK_DIR: apks
+          AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
+          # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
+          # first guest shard; every demo's last image is on its shard's board.
+          # Under swiftshader_indirect a model-only failure is `skipped` with its reason.
+          AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
+          AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
+          # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ matrix.plan.demos }}"
+      - name: AR verdict
+        run: |
+          kind=$(cat ar-emulator-out/verdict.txt 2>/dev/null || echo infra)
+          case "$kind" in
+            pass) echo "AR replay: pass" ;;
+            fail) echo "::error::AR replay failed a real check — see the job summary and contact-sheet.png"; exit 1 ;;
+            *)
+              msg="AR bench not measured: infrastructure failure twice (emulator, camera, ARCore or adb). Not an AR verdict; the weekly run re-checks."
+              echo "::warning::$msg"
+              echo "### $msg" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
       - name: Upload captures, video and verdict
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ar-emulator-api${{ matrix.api }}-${{ matrix.gpu }}-shard${{ strategy.job-index }}
           retention-days: 14
-          path: ar-emulator-out/
+          path: |
+            ar-emulator-out/
+            ar-emulator-out-attempt1/
           if-no-files-found: ignore
 
   # The reusable bench, called the way ARMV or Will It Fit call it, so it is
