@@ -279,6 +279,52 @@ class CollaborativeSessionTest {
     }
 
     @Test
+    fun `re-hosting the same caller anchor keeps it attached`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        val anchor = Any()
+        var releaseCount = 0
+        var destroyCount = 0
+
+        assertTrue(
+            alice.testOnlyHostSharedAnchor(
+                anchorIdentity = anchor,
+                onRelease = { releaseCount++ },
+                onDestroy = { destroyCount++ },
+            ),
+        )
+        assertFalse(
+            alice.testOnlyHostSharedAnchor(
+                anchorIdentity = anchor,
+                onRelease = { releaseCount++ },
+                onDestroy = { destroyCount++ },
+            ),
+        )
+
+        assertEquals(0, releaseCount)
+        assertEquals(0, destroyCount)
+    }
+
+    @Test
+    fun `resolve replacement destroys the previous session-owned node`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        var oldDestroyCount = 0
+
+        alice.testOnlyResolveSharedAnchor(
+            anchorIdentity = Any(),
+            onDestroy = { oldDestroyCount++ },
+        )
+        alice.testOnlyResolveSharedAnchor(
+            anchorIdentity = Any(),
+        )
+
+        assertEquals(1, oldDestroyCount)
+    }
+
+    @Test
     fun `restart preserves observed counters per node key`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
         val probe = WireProbe(hub)
@@ -313,6 +359,27 @@ class CollaborativeSessionTest {
         }
         assertEquals(61_002L, counters["kept"])
         assertEquals(1_000L, counters["fresh"])
+    }
+
+    @Test
+    fun `restart clock high-water cache is capped`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+
+        repeat(CollaborativeState.MAX_NODES + 1) { index ->
+            alice.testOnlyReceive(
+                "bob",
+                CollaborativeWireFormat.remove(
+                    "bob",
+                    "unknown-$index",
+                    logicalClock = 1_000L + index,
+                ),
+            )
+        }
+        advanceUntilIdle()
+
+        assertEquals(CollaborativeState.MAX_NODES, alice.testOnlyNodeClockHighWaterSize)
     }
 
     @Test
