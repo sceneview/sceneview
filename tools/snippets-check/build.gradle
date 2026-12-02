@@ -1,11 +1,11 @@
 // :snippets-check — compile-only guard for the AI-first doc snippets (#2759).
 //
-// This module has NO hand-written sources. Its single source set is GENERATED
-// by `tools/extract-doc-snippets.js` from the ```kotlin blocks of `llms.txt`,
+// Its generated source set comes from the ```kotlin blocks of `llms.txt`,
 // `README.md`, the Android quickstart and `agents/sceneview/references/*.md`.
-// Compiling it proves the documented snippets still match the real API: a
-// rename that breaks documented code is a deterministic CI red instead of a
-// silently-lying doc.
+// A second, hand-written source set keeps representative cold LLM answers compiling
+// against the deprecated 2.x compatibility layer. Compiling both proves that documented
+// and commonly generated snippets still match the real API: a rename that breaks either
+// is a deterministic CI red instead of silently-lying guidance.
 //
 // Never published, never shipped — deliberately excluded from apiCheck,
 // coverage, and the release artifacts. Run locally with:
@@ -42,6 +42,7 @@ android {
     sourceSets {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
+            kotlin.srcDirs += "src/llm2x/kotlin"
         }
     }
 }
@@ -79,6 +80,7 @@ dependencies {
     api libs.androidx.compose.foundation
     api libs.androidx.compose.material3
     api libs.androidx.activity.compose
+    api libs.androidx.core.ktx
     api libs.androidx.lifecycle.runtime.compose
     api libs.kotlin.coroutines.core
     api libs.kotlin.coroutines.android
