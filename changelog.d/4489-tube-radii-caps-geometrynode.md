@@ -1,0 +1,3 @@
+<!-- category: Added -->
+- **Android tubes and custom geometry ([#4489](https://github.com/sceneview/sceneview/issues/4489)).** `Tube` / `TubeNode` support per-point radii, round caps and reserved point capacity with live draw ranges. `caps` remains a deprecated alias. The new `SceneScope.GeometryNode` borrows caller-owned geometry and materials, follows buffer replacements and refreshes bounds after every update. JVM tests assert buffer identity while appending within capacity.
+- **Demo app: Finger Drawing uses TubeNode.** Both 3D and AR strokes use the SDK's radii, round caps and capacity support, replacing the sample's custom mesh and buffer lifecycle.

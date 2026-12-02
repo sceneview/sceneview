@@ -30,6 +30,7 @@ import io.github.sceneview.geometries.Capsule
 import io.github.sceneview.geometries.Cone
 import io.github.sceneview.geometries.Cube
 import io.github.sceneview.geometries.Cylinder
+import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.geometries.Sphere
 import io.github.sceneview.geometries.Torus
@@ -56,6 +57,7 @@ import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.node.ContactShadowNode as ContactShadowNodeImpl
 import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.CylinderNode as CylinderNodeImpl
+import io.github.sceneview.node.GeometryNode as GeometryNodeImpl
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
 import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
@@ -1970,6 +1972,59 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         points, radius, radialSegments, closed, Tube.legacyCapStyle(caps),
         null, 0, materialInstance, position, rotation, scale, apply, content,
     )
+
+    // ── GeometryNode ──────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Draws caller-built [geometry], merging its submeshes under one [materialInstance].
+     *
+     * Borrows everything handed to it: leaving composition destroys only the node, never the
+     * geometry, its buffers or the material. The caller releases those resources after all
+     * their users have left composition (for example, with `engine.safeDestroyGeometry`).
+     * Unlike the owning imperative [GeometryNodeImpl], this composable can leave and re-enter
+     * composition with the same geometry.
+     *
+     * Every `geometry.update(...)` rebinds the live index range, buffers and bounding box,
+     * including updates made outside recomposition and updates that replace the buffers.
+     * Culling and shadows therefore follow a growing mesh. Build and update on the main thread.
+     * Changing the geometry object recreates the node; changing the material updates it in place.
+     *
+     * @param apply Additional configuration, applied once when this node is created.
+     * @param content Optional child nodes.
+     */
+    @Composable
+    fun GeometryNode(
+        geometry: Geometry,
+        materialInstance: MaterialInstance? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: GeometryNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null,
+    ) {
+        val node = remember(engine, geometry) {
+            object : GeometryNodeImpl(engine, geometry, materialInstance) {
+                override val ownsGeometry: Boolean get() = false
+            }.apply(apply)
+        }
+        val previousMaterial = remember(node) { mutableStateOf(materialInstance) }
+        SideEffect {
+            if (materialInstance != null && materialInstance != previousMaterial.value) {
+                node.setMaterialInstanceAt(0, materialInstance)
+                previousMaterial.value = materialInstance
+            }
+        }
+        DisposableEffect(node, position.x, position.y, position.z) {
+            node.position = position; onDispose {}
+        }
+        DisposableEffect(node, rotation.x, rotation.y, rotation.z) {
+            node.rotation = rotation; onDispose {}
+        }
+        DisposableEffect(node, scale.x, scale.y, scale.z) {
+            node.scale = scale; onDispose {}
+        }
+        NodeLifecycle(node, content)
+    }
 
     // ── MeshNode ──────────────────────────────────────────────────────────────────────────────────
 

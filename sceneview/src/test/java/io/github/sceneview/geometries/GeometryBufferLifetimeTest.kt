@@ -44,6 +44,34 @@ class GeometryBufferLifetimeTest {
     }
 
     @Test
+    fun `a borrowed geometry survives its last node and can be used again`() {
+        val borrower = FakeNode()
+        lifetime.attach(borrower)
+        assertFalse(lifetime.detach(borrower, current, ownsBuffers = false, release))
+        assertFalse(lifetime.isDestroyed)
+        assertTrue(released.isEmpty())
+
+        lifetime.attach(borrower)
+        lifetime.rebind(release)
+        assertEquals(current, borrower.boundTo)
+        lifetime.detach(borrower, current, ownsBuffers = false, release)
+        assertTrue("The external owner can release after the last borrower", lifetime.destroy(current, release))
+        assertEquals(listOf(current), released)
+    }
+
+    @Test
+    fun `an owner leaving before a borrower releases only after the borrower detaches`() {
+        val owner = FakeNode()
+        val borrower = FakeNode()
+        lifetime.attach(owner)
+        lifetime.attach(borrower)
+        assertFalse(lifetime.detach(owner, current, ownsBuffers = true, release))
+        assertTrue(released.isEmpty())
+        assertTrue(lifetime.detach(borrower, current, ownsBuffers = false, release))
+        assertEquals(listOf(current), released)
+    }
+
+    @Test
     fun `destroy is a no-op while a node is still bound`() {
         val node = FakeNode()
         lifetime.attach(node)

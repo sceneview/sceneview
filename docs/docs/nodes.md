@@ -47,6 +47,8 @@ Artifact versions: `io.github.sceneview:sceneview:4.76.0` and `io.github.scenevi
 - [PlaneNode](#planenode) — quad / plane
 - [LineNode](#linenode) — line segment
 - [PathNode](#pathnode) — polyline
+- [Tube / TubeNode](#tube-tubenode) — visible strokes, per-point radii and round caps
+- [GeometryNode](#geometrynode) — caller-built geometry with live bounds
 - [MeshNode](#meshnode) — custom triangle mesh
 
 **Content nodes**
@@ -715,6 +717,73 @@ PathNode(
 
 ---
 
+## Tube / TubeNode
+
+Android's `TubeNode` sweeps a real triangle mesh along at least two `points`. Use it for visible
+strokes and routes; `LineNode` and `PathNode` rasterize at one device pixel.
+
+```kotlin
+// Inside SceneView { } or ARSceneView { }; materialInstance is caller-owned.
+TubeNode(
+    points = listOf(Position(0f, 0f, 0f), Position(0.2f, 0.1f, 0f), Position(0.4f, 0f, 0f)),
+    radii = listOf(0.01f, 0.025f, 0.01f),
+    capStyle = Tube.CapStyle.Round,
+    capacity = 256,
+    materialInstance = paint,
+)
+```
+
+Import `io.github.sceneview.geometries.Tube` and `io.github.sceneview.math.Position`.
+`radii: List<Float>?` must have exactly one non-negative radius per point; `null` uses the
+uniform `radius` (default `0.02f` metres). `capStyle` is `None`, `Flat` (default) or `Round`
+(hemispheres); closed tubes ignore caps. `caps: Boolean` remains a deprecated alias for
+`None` / `Flat`. `radialSegments` defaults to 8 and must be at least 3.
+
+`capacity = 0` allocates exactly the point count. A positive capacity reserves at least that
+many points. Appending within it reuses both GPU buffers and draws only the live index range;
+exceeding it grows to at least twice the previous capacity. Reserved buffers never shrink.
+Bounds follow every update, including in-place updates, so culling stays correct.
+
+The imperative geometry uses the same options:
+`Tube.Builder().points(points).radii(radii).capStyle(Tube.CapStyle.Round).capacity(256).build(engine)`;
+call `tube.update(engine, points = nextPoints, radii = nextRadii)` to grow it. Build and update
+on the main thread. `TubeNode` creates and owns its geometry, and borrows its material.
+These additions target Android; they do not change the web or retained Apple APIs.
+
+---
+
+## GeometryNode
+
+Android's `SceneScope.GeometryNode` draws a caller-built `Geometry` with one material across
+all its submeshes. It follows `geometry.update(...)` automatically: the buffers, live index
+ranges, bounding box and derived collider are rebound after every update, including buffer
+replacements and updates made outside recomposition. Culling and shadows remain available.
+It accepts `position`, `rotation`, `scale`, `apply` and child `content`, like other nodes.
+
+**Ownership:** the composable owns only its node. It borrows the geometry, its buffers and
+the material. Removing or replacing it never destroys those resources. The caller releases
+them after their last user has left composition. The imperative class
+`io.github.sceneview.node.GeometryNode` retains its existing geometry ownership.
+
+```kotlin
+// Inside SceneView { }. Imports: androidx.compose.runtime.*,
+// io.github.sceneview.geometries.Tube, io.github.sceneview.safeDestroyGeometry.
+val tube = remember(engine) {
+    Tube.Builder().points(points).radii(radii)
+        .capStyle(Tube.CapStyle.Round).capacity(256).build(engine)
+}
+// Declare cleanup before the borrowing node so the node is disposed first.
+DisposableEffect(tube) { onDispose { engine.safeDestroyGeometry(tube) } }
+SideEffect { tube.update(engine, points = points, radii = radii) }
+GeometryNode(geometry = tube, materialInstance = paint)
+```
+
+`points` and `radii` above are matching immutable lists supplied by state; `paint` is a
+caller-managed `MaterialInstance`. Build, update and destroy on the main thread. Several
+GeometryNode composables can share a geometry; one update refreshes all of them.
+
+---
+
 ## MeshNode
 
 Arbitrary mesh from Filament vertex / index buffers. Use this when none of the procedural helpers fit — e.g. generating marching-cubes output. Build the buffers with `Geometry.Builder` from plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records.
@@ -739,12 +808,14 @@ MeshNode(
 )
 ```
 
-`MeshNode` keeps the buffers it was given. When the vertex count changes at runtime there is no `GeometryNode` composable: use the imperative class `io.github.sceneview.node.GeometryNode(engine, geometry, materialInstances)`, which owns the `Geometry` and follows `updateGeometry(vertices, indices)` rebuilds. Attach it under a composable parent with `Node(apply = { addChildNode(geometryNode) })` and destroy it yourself (`geometryNode.destroy()` in a `DisposableEffect`).
+`MeshNode` keeps the buffers and initial bounding box it was given. Use the borrowing
+`GeometryNode(geometry = geometry, materialInstance = myMaterial)` composable when geometry
+changes: it follows updated bounds and buffer replacements automatically.
 
 **When to use MeshNode vs CubeNode / SphereNode:**
 
 - Static primitives → use the dedicated procedural nodes. They update efficiently when params change.
-- Procedural shapes you generate at runtime → `MeshNode` + your own buffers.
+- Procedural shapes you generate at runtime → `GeometryNode` + your own geometry.
 - Imported GLTF content → **never** `MeshNode`. Use `ModelNode` with `rememberModelInstance`, which handles skinning, animations, PBR materials, and texture loading for you.
 
 ---
@@ -1251,6 +1322,7 @@ its buffers. Changing tessellation (`SphereNode(stacks, slices)`, `CylinderNode(
 `CapsuleNode(capStacks, sideSlices)`), growing `PathNode(points)` or `TubeNode(points)`,
 or adding `ShapeNode(color)` rebuilds buffers when their counts or attribute layout change.
 The library rebinds every node sharing the geometry and updates primitive ranges and bounds.
+`TubeNode(capacity = ...)` reuses its buffers while the live point count fits the reservation.
 Drive these parameters directly from state; no `key` or node recreation is needed.
 
 ---
@@ -1268,7 +1340,7 @@ if (showCube) {
 Destruction releases:
 
 - Filament entities and renderables
-- Geometry buffers
+- Geometry buffers created by the node (caller-supplied GeometryNode geometry is borrowed)
 - Default material instances (if `materialInstance = null`)
 - ViewNode: `SurfaceTexture`, `Surface`, `FrameLayout`
 

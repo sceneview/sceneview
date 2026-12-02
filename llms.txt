@@ -1668,9 +1668,10 @@ rings so the seam has no crease.
 )
 ```
 
-Changing `points` or `radius` **without changing the point count** re-uploads into the buffers the
-tube already owns, so animating a path frame by frame is affordable. Changing the count rebuilds
-them — keep sample counts constant across curve types if you switch shapes at runtime.
+Changing `points`, `radius` or `radii` re-uploads into the existing buffers while the point count
+fits a reserved capacity. With the default exact allocation, changing the point count rebuilds
+them. `radii` must contain exactly one non-negative value per point, or be `null` for a uniform
+radius. Build and update on the main thread. These Tube additions are Android APIs.
 
 `caps: Boolean` still compiles as a deprecated alias (`true` = `Flat`, `false` = `None`).
 
@@ -1710,8 +1711,64 @@ below): a rebuild asked for while the previous upload is still with Filament wai
 until it goes out `vertexBuffer`, `indexBuffer`, `primitivesOffsets` and `boundingBox` keep
 describing the buffers still on screen — `vertices` and `primitivesIndices` are already the new
 ones. A `Geometry` passed to several `GeometryNode`s is shared: one `geometry.update(...)`
-updates them all, and it is destroyed with the last node bound to it. An update with no vertex, or
+updates them all. The imperative GeometryNode class owns its geometry; the composable below
+borrows it and leaves destruction to the caller. An update with no vertex, or
 a path with fewer than 2 points, throws `IllegalArgumentException`.
+
+### Tube — imperative geometry
+
+`Tube.Builder().points(points).radii(radii).capStyle(Tube.CapStyle.Round).capacity(256).build(engine)`
+creates the same geometry as TubeNode. Append with
+`tube.update(engine, points = nextPoints, radii = nextRadii)`: both GPU buffers retain their identity
+within capacity, and only the live index prefix is drawn. `radii = null` selects `radius` instead.
+`caps(Boolean)` remains a deprecated builder alias for `capStyle(None / Flat)`. Changing
+`radialSegments`, `closed` or `capStyle` can change topology and allocate new buffers.
+
+### GeometryNode — caller-built geometry (Android composable)
+
+```kotlin
+@Composable fun GeometryNode(
+    geometry: Geometry,
+    materialInstance: MaterialInstance? = null,
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    apply: io.github.sceneview.node.GeometryNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
+)
+```
+
+Declare this inside `SceneView { }` or `ARSceneView { }`, with no node import. It draws all
+submeshes under one material. Every `geometry.update(...)` pushes the current buffers, live
+index range, `geometry.boundingBox` and derived collider to every bound node, including in-place
+updates outside recomposition. Buffer replacements are followed automatically. Passing another
+geometry recreates the node; material and transform changes update it in place.
+
+**Ownership:** the composable owns only its node. It borrows everything handed to it: geometry,
+vertex/index buffers and material. Removing or replacing the node never destroys them. Release
+them after their last user has left composition. This differs from the imperative GeometryNode
+class, which retains its existing geometry ownership. TubeNode builds and owns its own geometry.
+
+```kotlin
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import io.github.sceneview.geometries.Tube
+import io.github.sceneview.safeDestroyGeometry
+
+// Inside SceneView { }; points/radii are matching state lists, paint is caller-managed.
+val tube = remember(engine) {
+    Tube.Builder().points(points).radii(radii)
+        .capStyle(Tube.CapStyle.Round).capacity(256).build(engine)
+}
+// Cleanup before the borrowing node: it is disposed after the node.
+DisposableEffect(tube) { onDispose { engine.safeDestroyGeometry(tube) } }
+SideEffect { tube.update(engine, points = points, radii = radii) }
+GeometryNode(geometry = tube, materialInstance = paint)
+```
+
+All construction, updates and destruction above run on the main thread. Use TubeNode directly
+when you only need a tube; use GeometryNode for a caller-managed or shared Geometry.
 
 ### MeshNode — custom geometry
 ```kotlin
@@ -1755,7 +1812,9 @@ SceneView(...) {
 ```
 Vertices are pure data and can be generated on any thread; `Geometry.Builder.build` / `Geometry.update` are Filament JNI calls and must run on the **main thread**. `Geometry.update` is safe to call every frame, even while no frame is being presented, whether or not the update changes the vertex or index count: a geometry keeps one upload in flight — a rewrite of its buffers or a rebuild of them — and only the latest state set while Filament has not consumed it (the raw `VertexBuffer.setVertices` / `IndexBuffer.setIndices` extensions have no such bound). The upload in flight is not recalled, so after two updates before a frame, that frame may show the first and the next one the latest. To change vertices and indices together, pass both to one `update(engine, vertices, primitivesIndices)` — they are uploaded together; `setVertices` then `setPrimitivesIndices` are two updates and can show one frame of new vertices on old indices. The lists are copied during the call, so a `MutableList` can be reused afterwards. Pass `PrimitiveType.LINES` with an edge index list to draw the same vertices as a wireframe. Full worked example: `CustomGeometryDemo.kt` (a runtime-generated torus knot with live segment / twist / ripple controls).
 
-When the topology changes at runtime, hand the `Geometry` to a `GeometryNode` instead of lending its buffers to a `MeshNode`: the node owns it, follows every `geometry.update(...)` — buffer rebuilds included — and destroys it for you.
+When geometry changes at runtime, prefer the GeometryNode composable above: it follows every
+update and borrows the caller's resources. The **imperative class** is also available and owns
+the geometry it is handed, destroying it with the last owning node:
 ```kotlin
 val material = materialLoader.createColorInstance(Color.Red)
 val sphere = Sphere.Builder().stacks(8).slices(8).build(engine)   // one submesh per stack

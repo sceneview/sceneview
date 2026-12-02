@@ -74,6 +74,12 @@ open class Geometry internal constructor(
 
     internal fun detach(consumer: Consumer) = lifetime.detach(consumer)
 
+    internal fun detach(consumer: Consumer, engine: Engine, ownsBuffers: Boolean) {
+        if (lifetime.detach(consumer, vertexBuffer to indexBuffer, ownsBuffers) { engine.release(it) }) {
+            uploads.discardPending()
+        }
+    }
+
     /**
      * Releases the buffers, immediately, unless a node is still bound to this geometry — in which
      * case this is a no-op and the last node to go releases them. Main-thread only.
@@ -255,10 +261,12 @@ open class Geometry internal constructor(
     val indices: List<Int>
         get() = primitivesIndices.flatten()
 
-    /** What [vertexBuffer] and [indexBuffer] were sized for; a state that differs rebuilds them. */
-    private var bufferLayout = GeometryBufferLayout.of(this.vertices, this.primitivesIndices)
+    /** Allocation and reuse are shared with the JVM fake-buffer tests. */
+    private val allocation = GeometryBufferAllocation(
+        GeometryBufferLayout.of(this.vertices, this.primitivesIndices), vertexBuffer to indexBuffer
+    )
 
-    /** Counts [rebuildBuffers] calls, so [update] knows one ran inside its own submission. */
+    /** Counts buffer replacements, so [update] knows one ran inside its own submission. */
     private var rebuildCount = 0
 
     /**
@@ -386,9 +394,9 @@ open class Geometry internal constructor(
         streams.primitivesIndices?.let { this.primitivesIndices = it }
 
         val fitsBuffers =
-            GeometryBufferLayout.of(this.vertices, this.primitivesIndices) == bufferLayout
+            GeometryBufferLayout.of(this.vertices, this.primitivesIndices) == allocation.layout
         // Fits: these describe the buffers already bound, so they follow now even if the upload
-        // waits. Does not fit: they wait for the buffers they describe — see [rebuildBuffers].
+        // waits. Does not fit: they wait for the buffers they describe — see [issueUpload].
         if (fitsBuffers) describeBuffers()
         val rebuildsBefore = rebuildCount
         uploads.submit(GeometryUpload(engine, streams))
@@ -420,38 +428,39 @@ open class Geometry internal constructor(
      */
     private fun issueUpload(upload: GeometryUpload, onReleased: () -> Unit) {
         val layout = GeometryBufferLayout.of(vertices, primitivesIndices)
-        if (layout == bufferLayout) {
-            upload.issue(vertexBuffer, indexBuffer, onReleased)
-        } else {
-            rebuildBuffers(upload.engine, layout, onReleased)
-        }
+        allocation.update(
+            layout = layout,
+            upload = { (vertices, indices) -> upload.issue(vertices, indices, onReleased) },
+            allocate = { buildUpdatedBuffers(upload.engine, layout, onReleased) },
+            onReplaced = { previous, current ->
+                // Consumers can still draw from the previous buffers until every rebind succeeds.
+                lifetime.retire(previous)
+                vertexBuffer = current.first
+                indexBuffer = current.second
+                rebuildCount++
+                describeBuffers()
+                rebindConsumers(upload.engine)
+            },
+        )
     }
 
     /**
-     * Replaces both buffers with ones sized for the current state, and re-points every node.
+     * Allocates and uploads replacement buffers; [issueUpload] publishes them to every node.
      *
      * Gated like an in-place upload: a geometry that changes size on every update while Filament
      * consumes nothing would otherwise pin a new set of buffers per call (#4365).
      */
-    private fun rebuildBuffers(
+    private fun buildUpdatedBuffers(
         engine: Engine,
         layout: GeometryBufferLayout,
         onReleased: () -> Unit
-    ) {
+    ): Pair<VertexBuffer, IndexBuffer> {
         val countdown = ReleaseCountdown(layout.streamCount, onReleased)
         val released = Runnable { countdown.release() }
-        val (newVertexBuffer, newIndexBuffer) = Builder(primitiveType)
+        return Builder(primitiveType)
             .vertices(vertices)
             .primitivesIndices(primitivesIndices)
             .buildBuffers(engine, releaseThreadHandler(), released)
-        // Retired, not destroyed: consumers reference them until rebindConsumers succeeds.
-        lifetime.retire(vertexBuffer to indexBuffer)
-        vertexBuffer = newVertexBuffer
-        indexBuffer = newIndexBuffer
-        bufferLayout = layout
-        rebuildCount++
-        describeBuffers()
-        rebindConsumers(engine)
     }
 }
 

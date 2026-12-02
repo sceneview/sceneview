@@ -356,7 +356,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 },
             ) {
                 PaintLights()
-                DrawingMeshes(drawing, paints, renderInvalidator::requestRender)
+                DrawingMeshes(drawing, paints)
                 // The scene renders on demand: a stroke that was undone or wiped has no
                 // mesh left to ask for the frame that shows it gone.
                 SideEffect { renderInvalidator.requestRender() }
@@ -468,13 +468,12 @@ internal fun SceneScope.PaintLights() {
 internal fun SceneScope.DrawingMeshes(
     drawing: Drawing,
     paints: List<MaterialInstance>,
-    requestRender: () -> Unit,
 ) {
     drawing.strokes.forEach { stroke ->
-        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender) }
+        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex]) }
     }
     drawing.active?.let { stroke ->
-        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex], requestRender) }
+        key(stroke.id) { StrokeMesh(stroke, paints[stroke.colorIndex]) }
     }
 }
 
@@ -488,8 +487,8 @@ internal fun SceneScope.DrawingMeshes(
  * [TubeNode] supplies the per-point radii, hemispherical caps and capacity-backed in-place
  * growth that this demo used to implement as a custom mesh.
  *
- * [requestRender] is for an on-demand scene, which has to be told that the buffers changed;
- * an AR scene renders every camera frame and leaves it out.
+ * TubeNode follows the geometry's bounds and requests a frame after each update, including
+ * in an on-demand scene. No raw-buffer lifecycle or per-stroke invalidator is needed here.
  *
  * Shadow casting and receiving stay disabled to preserve the former unbounded `MeshNode` look.
  */
@@ -497,27 +496,20 @@ internal fun SceneScope.DrawingMeshes(
 internal fun SceneScope.StrokeMesh(
     stroke: Stroke,
     materialInstance: MaterialInstance,
-    requestRender: () -> Unit = {},
 ) {
-    val line = remember(stroke) {
-        FingerDrawing.line(stroke).let { points ->
-            if (points.size == 1) listOf(points.single(), points.single()) else points
-        }
-    }
-    val capacity = FingerDrawing.capacityFor(line.size)
+    val line = remember(stroke) { FingerDrawing.line(stroke) }
     TubeNode(
         points = line.map { it.position },
         radii = line.map { it.radius },
         radialSegments = FingerDrawing.RADIAL_SEGMENTS,
         capStyle = Tube.CapStyle.Round,
-        capacity = capacity,
+        capacity = FingerDrawing.capacityFor(line.size),
         materialInstance = materialInstance,
         apply = {
             isShadowCaster = false
             isShadowReceiver = false
         },
     )
-    SideEffect(requestRender)
 }
 
 /**

@@ -564,8 +564,9 @@ fun Engine.safeDestroyLight(@FilamentEntity entity: Entity) =
  * Destroys [geometry]'s vertex and index buffers, right away — no rendered frame is needed.
  *
  * A no-op while a node is still bound to [geometry] (`GeometryNode`, or any
- * `RenderableNode.setGeometry`): the last of those nodes to be destroyed releases the buffers
- * itself, so a geometry shared between nodes is freed once and never under a live renderable.
+ * `RenderableNode.setGeometry`). Owning imperative nodes release their geometry on destruction;
+ * the `SceneScope.GeometryNode` composable borrows it, so the caller must release it after all
+ * borrowing nodes have detached. A geometry is never freed under a live renderable.
  * Idempotent.
  *
  * A raw renderable that was lent the buffers (`MeshNode(vertexBuffer = geometry.vertexBuffer, …)`)

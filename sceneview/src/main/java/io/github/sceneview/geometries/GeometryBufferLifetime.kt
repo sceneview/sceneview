@@ -20,6 +20,7 @@ package io.github.sceneview.geometries
 internal class GeometryBufferLifetime<B> {
     private val consumers = LinkedHashSet<Geometry.Consumer>()
     private val retired = ArrayList<B>()
+    private var ownerReleased = false
 
     var isDestroyed = false
         private set
@@ -34,6 +35,22 @@ internal class GeometryBufferLifetime<B> {
 
     fun detach(consumer: Geometry.Consumer) {
         consumers -= consumer
+    }
+
+    /**
+     * A borrower only detaches. An owner also requests destruction once no consumer remains.
+     * Remember that request if an owner leaves before a borrower, so the owner's buffers are
+     * eventually released without making an entirely borrowed geometry node-owned.
+     */
+    fun detach(
+        consumer: Geometry.Consumer,
+        current: B,
+        ownsBuffers: Boolean,
+        release: (B) -> Unit,
+    ): Boolean {
+        detach(consumer)
+        ownerReleased = ownerReleased || ownsBuffers
+        return ownerReleased && destroy(current, release)
     }
 
     /** Lets every consumer veto a primitive layout before any buffer is touched. */

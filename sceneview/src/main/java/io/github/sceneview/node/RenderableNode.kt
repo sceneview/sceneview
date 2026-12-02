@@ -13,7 +13,6 @@ import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.setGeometry
 import io.github.sceneview.geometries.mergedForPrimitiveCount
 import io.github.sceneview.geometries.geometry
-import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.math.toVector3Box
 import io.github.sceneview.bumpRenderableGeneration
 import io.github.sceneview.matchToneMapInverse
@@ -36,6 +35,8 @@ open class RenderableNode(
 ) : Node(engine, entity), RenderableComponent {
 
     private var boundGeometry: Geometry? = null
+    /** Composables receiving caller-built geometry borrow it for their node's lifetime. */
+    internal open val ownsGeometry: Boolean get() = true
     private var mergeGeometryPrimitives = false
     private var replayGeometryBuilder: RenderableManager.Builder.() -> Unit = {}
     // Every setLayerMask call folded into one (select, value) pair, replayed on a rebuild. Bits
@@ -86,8 +87,7 @@ open class RenderableNode(
             throw failure
         }
         if (previous !== geometry) {
-            previous?.detach(geometryConsumer)
-            previous?.let { engine.safeDestroyGeometry(it) }
+            previous?.detach(geometryConsumer, engine, ownsGeometry)
         }
     }
 
@@ -380,8 +380,7 @@ open class RenderableNode(
         // destroy.
         if (!preserveModelComponents) engine.safeDestroyRenderable(entity)
         boundGeometry?.let {
-            it.detach(geometryConsumer)
-            engine.safeDestroyGeometry(it)
+            it.detach(geometryConsumer, engine, ownsGeometry)
         }
         boundGeometry = null
         // Then tear down owned MaterialInstances if the constructor opted in (#1123).

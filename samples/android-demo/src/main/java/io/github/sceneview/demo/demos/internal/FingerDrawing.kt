@@ -366,8 +366,13 @@ internal object FingerDrawing {
     fun capacityFor(centerlineCount: Int): Int =
         CAPACITY_STEPS.firstOrNull { it >= centerlineCount } ?: centerlineCount
 
-    /** The resampled centreline and radii that `TubeNode` sweeps for [stroke]. */
+    /**
+     * The centreline and radii for `TubeNode`. A dot supplies two coincident points: the tube's
+     * two round caps then form a sphere, using the same geometry and lifecycle as a stroke.
+     */
     fun line(stroke: Stroke): List<StrokePoint> =
-        centerline(stroke.points, stroke.spacing, stroke.leadIn, stroke.leadOut)
+        centerline(stroke.points, stroke.spacing, stroke.leadIn, stroke.leadOut).let { line ->
+            if (line.size == 1) listOf(line.single(), line.single()) else line
+        }
 
 }

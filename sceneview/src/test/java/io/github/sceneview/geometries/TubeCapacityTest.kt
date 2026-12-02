@@ -7,12 +7,102 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
 class TubeCapacityTest {
     private val points = List(8) { Position(it.toFloat(), 0f, 0f) }
+
+    @Test
+    fun `vertex and index counts cover per-point radii and every cap style`() {
+        for (count in listOf(2, 3, 8)) for (segments in listOf(3, 8, 12)) {
+            for (closed in listOf(false, true)) for (style in Tube.CapStyle.entries) {
+                val path = points.take(count)
+                for (radii in listOf(null, List(count) { 0.05f + it * 0.02f })) {
+                    val vertices = Tube.getVertices(
+                        path, radialSegments = segments, closed = closed,
+                        capStyle = style, radii = radii,
+                    )
+                    val indices = Tube.getIndices(count, segments, closed, style).single()
+                    val capVertices = if (closed) 0 else when (style) {
+                        Tube.CapStyle.None -> 0
+                        Tube.CapStyle.Flat -> 2 * (segments + 2)
+                        Tube.CapStyle.Round -> 2 * (Tube.roundCapRings(segments) + 1) * (segments + 1)
+                    }
+                    val capIndices = if (closed) 0 else when (style) {
+                        Tube.CapStyle.None -> 0
+                        Tube.CapStyle.Flat -> 2 * segments * 3
+                        Tube.CapStyle.Round -> 2 * Tube.roundCapRings(segments) * segments * 6
+                    }
+                    assertEquals((count + if (closed) 1 else 0) * (segments + 1) + capVertices, vertices.size)
+                    assertEquals((if (closed) count else count - 1) * segments * 6 + capIndices, indices.size)
+                    assertTrue(indices.all { it in vertices.indices })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `short and long radii lists are rejected with every cap style`() {
+        for (style in Tube.CapStyle.entries) for (closed in listOf(false, true)) {
+            for (size in listOf(0, points.size - 1, points.size + 1)) {
+                val error = assertThrows(IllegalArgumentException::class.java) {
+                    Tube.getVertices(points, closed = closed, capStyle = style, radii = List(size) { 0.1f })
+                }
+                assertEquals("Tube radii must match points", error.message)
+            }
+        }
+    }
+
+    @Test
+    fun `appending within capacity reuses both GPU buffer identities through production allocator`() {
+        for (style in Tube.CapStyle.entries) for (closed in listOf(false, true)) {
+            val capacity = points.size
+            fun layout(count: Int, reserved: Int) = GeometryBufferLayout.of(
+                Tube.getVertices(
+                    points.take(count), closed = closed, capStyle = style,
+                    radii = List(count) { 0.1f + it * 0.01f }, capacity = reserved,
+                ),
+                Tube.getIndices(count, closed = closed, capStyle = style, capacity = reserved),
+            )
+            val original = Any() to Any() // Fake vertex / index GPU handles, without Filament JNI.
+            val allocation = GeometryBufferAllocation(layout(2, capacity), original)
+            var allocations = 0
+            var uploads = 0
+            for (count in (2..capacity) + (capacity downTo 2)) {
+                allocation.update(
+                    layout(count, capacity),
+                    upload = { buffers ->
+                        assertSame(original.first, buffers.first)
+                        assertSame(original.second, buffers.second)
+                        uploads++
+                    },
+                    allocate = { allocations++; Any() to Any() },
+                    onReplaced = { _, _ -> error("An append under capacity replaced buffers") },
+                )
+                assertSame(original.first, allocation.buffers.first)
+                assertSame(original.second, allocation.buffers.second)
+            }
+            assertEquals(0, allocations)
+            assertEquals(2 * (capacity - 1), uploads)
+            // Reserving more than the old capacity must really take the allocation branch.
+            allocation.update(
+                layout(capacity, capacity * 2),
+                upload = { error("Larger capacity cannot fit the original buffers") },
+                allocate = { allocations++; Any() to Any() },
+                onReplaced = { previous, current ->
+                    assertSame(original, previous)
+                    assertNotSame(previous.first, current.first)
+                    assertNotSame(previous.second, current.second)
+                },
+            )
+            assertEquals(1, allocations)
+        }
+    }
 
     @Test
     fun `legacy overloads equal new flat and none overloads`() {

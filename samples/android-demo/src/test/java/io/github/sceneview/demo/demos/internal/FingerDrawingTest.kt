@@ -448,6 +448,16 @@ class FingerDrawingTest {
         }
     }
 
+    @Test
+    fun `a dot supplies the two coincident endpoints required by Tube`() {
+        val point = Position(1f, 2f, 3f)
+        val stroke = Drawing().penDown(point, radius = 0.02f, colorIndex = 0, spacing = spacing).active!!
+        assertEquals(
+            listOf(StrokePoint(point, 0.02f), StrokePoint(point, 0.02f)),
+            FingerDrawing.line(stroke),
+        )
+    }
+
 
     @Test
     fun `capacity grows in steps and always holds the stroke`() {
