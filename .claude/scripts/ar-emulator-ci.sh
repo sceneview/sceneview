@@ -78,6 +78,22 @@ for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
   adb pull "$f" "$OUT/" >/dev/null 2>&1 || true
 done
 
+# 5b. Rendering controls. The harness grades each demo at its first plane and
+# measures coverage from projected bounds, not pixels, so the screenshots alone
+# say whether Filament actually drew the camera feed and the model.
+PKG=io.github.sceneview.demo.qa
+ACT="$PKG/io.github.sceneview.demo.MainActivity"
+CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
+mkdir -p "$OUT/controls"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
+sleep 25; adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -n "$ACT" --es demo ar-depth-occlusion --es ar_playback_file "$CLIP" >/dev/null 2>&1
+sleep 20; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-20s.png"
+sleep 25; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-45s.png"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+
 # 6. Verdict: the job is only green on a real replay.
 SUM="$OUT/ar-qa-summary.json"
 if [[ ! -f "$SUM" ]]; then

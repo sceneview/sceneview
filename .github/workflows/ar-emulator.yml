@@ -51,14 +51,17 @@ jobs:
             samples/android-demo/build/outputs/apk/androidTest/debug/android-demo-debug-androidTest.apk
 
   replay:
-    name: Replay (API ${{ matrix.api }})
+    name: Replay (API ${{ matrix.api }}, ${{ matrix.gpu }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 33, 34]
+        # API 34+ x86_64 images number the cameras 1 and 10 (no id 0), which
+        # ARCore cannot open, the same topology as the arm64 images (#2754).
+        api: [30, 33]
+        gpu: [swiftshader_indirect, guest]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,20 +81,20 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         env:
           APK_DIR: apks
-          AR_MATRIX_LABEL: api-${{ matrix.api }}
+          AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
           disable-animations: true
           script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ inputs.demos || 'ar-pool,ar-measure,ar-depth-occlusion,ar-plane-node' }}"
       - name: Upload captures, video and verdict
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ar-emulator-api${{ matrix.api }}
+          name: ar-emulator-api${{ matrix.api }}-${{ matrix.gpu }}
           retention-days: 14
           path: ar-emulator-out/
           if-no-files-found: ignore
