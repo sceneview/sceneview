@@ -16,7 +16,7 @@
 .world.is-live #world-canvas{opacity:1}
 .veil{position:absolute;inset:0;z-index:2;background:var(--bg);opacity:var(--veil,0);pointer-events:none}
 /* The poster is the first set as the live camera frames it: on screen at once, it fades
- * when the canvas has drawn, and stays (whole, never cropped on a phone) without WebGL2. */
+ * when the canvas has drawn, and stays visible without WebGL2. */
 .world-poster{position:absolute;inset:0;z-index:1;display:block;transition:opacity .8s var(--ease)}
 .world-poster img{width:100%;height:100%;object-fit:cover;display:block}
 .world.is-live .world-poster{opacity:0}
@@ -225,7 +225,7 @@ main{position:relative}
 .home .hero-card{width:100%;background:var(--surface);backdrop-filter:none;animation:none}
 .home .world{position:relative;min-width:0;width:100%;height:520px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .home .plates,.home #world-canvas{position:absolute;inset:0;width:100%;height:100%}
-.home .world-poster img{object-fit:contain}
+.home .world-poster img{object-fit:cover}
 .home .veil,.home .shade,.home .plates:before{display:none}
 .home .chapter:not(.hero){min-height:0;padding-top:48px;padding-bottom:48px}
 .home .stop{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px}
@@ -236,7 +236,7 @@ main{position:relative}
 .home .beat .beat-line{font-size:var(--site-h2);padding:24px}
 .home .hero-meta,.home .credit,.home .hero-credit,.home .universes [role=tab],.home .hud{font-family:var(--font-sans);text-transform:none;letter-spacing:0}
 .home .relight,.home .hud{display:none}
-.home .reality-grid img{display:block;width:100%;height:auto;object-fit:contain}
+.home .reality-media img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;background:var(--surface)}
 @media(max-width:820px){
  .home .hero,.home .stop{display:flex;flex-direction:column;gap:24px}
  .home .hero{padding-top:24px}
@@ -257,3 +257,13 @@ main{position:relative}
 @media(max-width:820px){.home .universes .dot,.home .universes .long{display:none}.home .hero-card{padding:20px}.home .universes [role=tab]{padding:10px 4px}}
 
 .home .credit,.home .hero-credit{font-size:.75rem;letter-spacing:0}
+
+/* Reset the old canvas-overlay widths and grid placement in normal mobile flow. */
+@media(max-width:820px){
+ .home .stop{align-items:stretch}
+ .home .stop>*,.home .beat>*{width:100%;min-width:0;max-width:none;grid-row:auto}
+ .home .reality-head,.home .reality-media{display:grid;grid-template-columns:minmax(0,1fr)}
+ .home .reality-media .media{grid-column:1;margin:0;width:100%;min-width:0}
+ .home .media figcaption{display:block;max-width:none;width:100%}
+ .home .media figcaption b{display:inline;margin-right:10px}
+}

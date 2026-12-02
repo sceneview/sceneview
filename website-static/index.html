@@ -89,8 +89,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/posters/living.webp" as="image" media="(min-width: 821px)" fetchpriority="high">
-<link rel="preload" href="/assets/home/scene/poster-living-portrait.webp" as="image" media="(max-width: 820px)" fetchpriority="high">
+<link rel="preload" href="/assets/posters/living.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 <link rel="stylesheet" href="/assets/home.css">
 <script src="/assets/v2.js" defer></script>
@@ -152,7 +151,7 @@
 <!-- /universes -->
 <p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Set 01 · Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p></div>
 <div class="world" data-side="left">
-<div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><source media="(max-width: 820px)" srcset="/assets/home/scene/poster-living-portrait.webp"><img src="/assets/posters/living.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
+<div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><img src="/assets/posters/living.webp" alt="" width="1600" height="1000" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
 <canvas id="world-canvas" tabindex="-1" role="img" aria-label="Living room rendered with SceneView. Drag to orbit."></canvas>
 <div class="veil" aria-hidden="true"></div></div>
 </section>
@@ -195,7 +194,7 @@
 </section>
 
 <section class="chapter stop web-chapter" data-cam="web" data-side="right">
-<img class="chapter-poster" src="/assets/posters/studio.webp" alt="Air Jordan 1 in the product studio" width="256" height="256" loading="lazy" decoding="async">
+<img class="chapter-poster" src="/assets/posters/studio.webp" alt="Air Jordan 1 in the product studio" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>03</b> Web <span>Retail</span></p>
 <h2>A product page that <em>turns.</em></h2>
@@ -209,13 +208,13 @@
 </section>
 
 <section class="chapter stop beat" data-cam="macro" data-side="right">
-<img class="chapter-poster" src="/assets/posters/camera.webp" alt="Canon AT-1 camera rendered with SceneView" width="256" height="256" loading="lazy" decoding="async">
+<img class="chapter-poster" src="/assets/posters/camera.webp" alt="Canon AT-1 camera rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <p class="beat-line">Close enough <em>to read the lens.</em></p>
 <p class="credit">Set 03 · Retail · <a href="/credits.html">Air Jordan 1, makoto, CC BY 4.0 · Canon AT-1, AleixoAlonso, CC BY 4.0 · Studio Small 08, Sergej Majboroda, CC0</a></p>
 </section>
 
 <section class="chapter stop kitchen-chapter" data-cam="kitchen" data-side="left">
-<img class="chapter-poster" src="/assets/posters/kitchen.webp" alt="KitchenAid mixer rendered with SceneView" width="256" height="256" loading="lazy" decoding="async">
+<img class="chapter-poster" src="/assets/posters/kitchen.webp" alt="KitchenAid mixer rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>04</b> ARCore <span>Kitchen</span></p>
 <h2>Will it fit <em>on the&nbsp;table?</em></h2>
@@ -230,12 +229,12 @@
 <p>A browser tab cannot open your camera here, so these are real captures: rooms scanned with the SceneView demo app on a Pixel 9, then drawn again by SceneView in a browser.</p></div>
 <div class="reality-media">
 <figure class="media media-tall">
-<img class="theme-dark-only" src="/assets/demos/scan-terrace-dark.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="lazy" decoding="async">
-<img class="theme-light-only" src="/assets/demos/scan-terrace-light.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="lazy" decoding="async">
+<img class="theme-dark-only" src="/assets/demos/scan-terrace-dark.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
+<img class="theme-light-only" src="/assets/demos/scan-terrace-light.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
 <figcaption><b>Scan</b> A terrace captured with the demo app on a Pixel 9.</figcaption></figure>
 <figure class="media media-wide">
-<img class="theme-dark-only" src="/assets/demos/scan-kitchen-dark.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="lazy" decoding="async">
-<img class="theme-light-only" src="/assets/demos/scan-kitchen-light.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="lazy" decoding="async">
+<img class="theme-dark-only" src="/assets/demos/scan-kitchen-dark.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
+<img class="theme-light-only" src="/assets/demos/scan-kitchen-light.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
 <figcaption><b>Scan</b> A kitchen, cut open like a dollhouse and re-rendered by SceneView on the web.</figcaption></figure></div>
 </section>
 
