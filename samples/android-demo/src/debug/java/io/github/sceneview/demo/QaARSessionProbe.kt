@@ -1,3 +1,7 @@
+// ARSessionUpdateFailureProbe is @RestrictTo(LIBRARY_GROUP): the SceneView QA seam, shared on
+// purpose with this debug-only demo code, which lives in the samples group.
+@file:Suppress("RestrictedApi")
+
 package io.github.sceneview.demo
 
 import android.content.Intent
