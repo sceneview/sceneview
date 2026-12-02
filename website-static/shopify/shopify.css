@@ -191,7 +191,7 @@
 [data-brand="shopify"] .workflow-list h3 { font-size: 1.4rem; margin-bottom: 12px; }
 [data-brand="shopify"] .workflow-list p { margin-bottom: 0; }
 [data-brand="shopify"] .pricing .section-heading p:last-child { max-width: 76ch; }
-[data-brand="shopify"] .pricing-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 36px 0 24px; }
+[data-brand="shopify"] .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 36px 0 24px; }
 [data-brand="shopify"] .plan {
   min-width: 0;
   padding: 26px 22px;
