@@ -260,6 +260,47 @@ emulator-sideload section below has since moved to 1.56.0 without a re-baseline.
 
 ---
 
+## AR on a CI emulator, no phone (`ar-emulator.yml`)
+
+ARCore runs on a GitHub-hosted Linux runner: an x86_64 emulator on KVM, the
+`Google_Play_Services_for_AR_*_x86_for_emulator.apk`, and the recorded session
+replayed through the demos. Measured on 2026-12-02 (runs 46845574157, 46848060468):
+
+| Image | Cameras | Result |
+|---|---|---|
+| API 30 x86_64 | 0, 1 | `replayed` on all 4 demos: frames, a plane, anchors. `ar-depth-occlusion` places its armchair |
+| API 33 x86_64 | 0, 1 | replays: 3/4 `replayed`, `ar-depth-occlusion` found no plane in two runs |
+| API 34 x86_64 | 1, 10 | 0 frames: no camera 0 (same topology as the arm64 images, #2754) |
+
+Three settings make it work, and each one fails silently without the others:
+
+- **`-camera-back virtualscene`**. ARCore opens the back camera at id 0 even to replay
+  a recording. Without a back camera the session is never created
+  (`supportsCameraApi: Unknown camera ID 0`), and every demo replays 0 frames.
+  `.claude/scripts/ar-emulator-prepare.sh` stops on that topology (exit 3) instead of
+  letting the harness report `skipped`.
+- **API 27 to 33**, 30 measured best.
+- **`-gpu guest`** to see pixels. With `swiftshader_indirect` the ARCore checks pass, but
+  the 3D view stays flat, with neither camera feed nor model, and `screencap` returns
+  0 bytes. With `guest` the captures show the recorded room and the placed model, at
+  about one frame a second. Give each screen 30 to 45 s.
+
+One trap to know: the harness deletes the clip it deployed when it finishes. A demo
+launched afterwards with `--es ar_playback_file` then runs on the live virtual scene, not
+on the recording. That scene has no depth, so the depth demos show "Requires ARCore Depth
+API". On this image the shell cannot write `Android/data/<pkg>` (`adb push` and `run-as`
+both get "Permission denied"), so `ar-emulator-ci.sh` opens `ar-rerun` on its session-mp4
+tab first: the debug build extracts its bundled clip into `files/ar-recordings/` itself.
+
+`ar-emulator.yml` runs the harness in both GPU modes, plus control captures and a video
+(`controls/`). It runs every Monday and on `ci/ar-emulator**` branches. The `ar` leg of
+`device-qa.yml` uses the same camera flag.
+
+**Other apps (ARMV, Will It Fit)** call the reusable `ar-emulator-bench.yml` with their
+debug APK. The emulator, the camera check, ARCore and the vetted clip (`$AR_CLIP`) are
+ready before their own command runs. The app needs the debug `ARReplayProbe` injection
+(SceneView 4.66+). See the header of `ar-emulator-bench.yml`.
+
 ## Running on emulator (Apple Silicon / arm64)
 
 ARCore service must be installed before the smoke test runs. Play Store gates
