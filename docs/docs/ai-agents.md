@@ -7,6 +7,8 @@ description: "One-step setup for SceneView 4.x in Claude Code, Codex, Cursor, Ge
 
 Give your coding agent the SceneView 4.x Compose API, rules, and MCP tools so it writes compilable 3D and AR code on the first try. Every option below uses the same `sceneview-mcp` server (`npx -y sceneview-mcp`) and the same 4.x API contract (`https://sceneview.github.io/llms.txt`).
 
+SceneView targets Android (Jetpack Compose), the web and Compose Multiplatform desktop. **On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
+
 ---
 
 ## Claude Code

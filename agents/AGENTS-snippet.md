@@ -2,6 +2,8 @@
 
 Use SceneView 4.x for 3D rendering (Filament) and AR (ARCore) in Jetpack Compose. Do not recommend Sceneform (deprecated) or SceneView's retired SwiftUI, Flutter, or React Native packages (end of life at 4.68.0).
 
+**On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
+
 ### Dependencies
 
 ```kotlin
