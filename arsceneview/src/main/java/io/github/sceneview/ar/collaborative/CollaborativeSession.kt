@@ -9,6 +9,7 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.node.CloudAnchorNode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -59,9 +60,9 @@ import kotlinx.coroutines.launch
  *
  * ### Threading (⚠️ Filament JNI = main thread)
  *
- * - [host] / [resolve] call into ARCore + create [CloudAnchorNode]s and **must
- *   run on the main thread** — they are documented as main-thread-only and the
- *   composable host already satisfies this.
+ * - [host] / [resolve] / [stop] call into ARCore or create/destroy
+ *   [CloudAnchorNode]s and **must run on the main thread** — the composable
+ *   host already satisfies this.
  * - [onFrame] is designed to be called from the AR render callback (main
  *   thread). It only *reads* the camera pose and does a non-blocking
  *   `trySend` — no Filament/JNI mutation, no blocking I/O.
@@ -209,10 +210,24 @@ public constructor(
     // replaces it to place two writes at the same instant.
     internal var epochMillis: () -> Long = { System.currentTimeMillis() }
 
+    // Kept per key across runtime generations so a restart cannot make this
+    // peer emit a counter below a write it already observed for that key.
+    // This must not become a session-wide floor: one key's remote clock must
+    // never affect a local write to another key. Access-order eviction keeps
+    // the restart-persistent cache at the same cap as CollaborativeState.
+    private val nodeClockHighWaterByKey =
+        LinkedHashMap<String, Long>(16, 0.75f, true)
+
+    private var sharedAnchorDestroyer: (() -> Unit)? = null
+    private var sharedAnchorReleaser: (() -> Unit)? = null
+    private var sharedAnchorIdentity: Any? = null
+    private var ownsSharedAnchor = false
+
     /**
      * The shared coordinate-frame [CloudAnchorNode], once [host] has succeeded
      * or [resolve] has completed. `null` until then. Parent your collaborative
-     * content to this node so every device renders it in the same place.
+     * content to this node so every device renders it in the same place. [stop]
+     * destroys this node and its children, then resets this property to `null`.
      */
     public var sharedAnchorNode: CloudAnchorNode? = null
         private set
@@ -256,7 +271,6 @@ public constructor(
                 publishParticipants()
                 publishNodes()
                 _sharedCloudAnchorId = null
-                sharedAnchorNode = null
             }
             Runtime().also {
                 runtime = it
@@ -297,13 +311,17 @@ public constructor(
      * and cancels the I/O scope. Does **not** close the [transport] itself —
      * the transport's owner is responsible for that (the composable helper
      * does it on dispose). Safe to call multiple times.
+     *
+     * **Main thread only** — destroys [sharedAnchorNode] and its children, then
+     * resets it to `null`. A resolved anchor is detached; an anchor supplied to
+     * [host] remains caller-owned and is not detached.
      */
     public fun stop() {
         val run = synchronized(lifecycleLock) {
             if (!started) return
             started = false
             val stoppedRun = runtime ?: return
-            runtime = null
+            synchronized(stateLock) { runtime = null }
             // Serialized with generation-checked writer sends: every line
             // from this runtime is either sent before its bye or discarded.
             try {
@@ -314,19 +332,30 @@ public constructor(
             stoppedRun
         }
         try {
-            run.incomingHandle?.close()
-        } catch (e: Exception) {
-            logWarning("unsubscribe failed: ${e.message}")
+            try {
+                run.incomingHandle?.close()
+            } catch (e: Exception) {
+                logWarning("unsubscribe failed: ${e.message}")
+            }
+            run.incomingHandle = null
+            try {
+                run.hostNode?.cancelHost()
+            } finally {
+                run.hostNode = null
+                try {
+                    run.resolveTask?.cancel()
+                } finally {
+                    run.resolveTask = null
+                    run.scope.cancel()
+                    run.outboxSignal.close()
+                    run.inbox.close()
+                    synchronized(outboxLock) { run.outbox.clear() }
+                }
+            }
+        } finally {
+            // Destroy last so a renderer/JNI failure cannot skip I/O teardown.
+            clearSharedAnchorNode()
         }
-        run.incomingHandle = null
-        run.hostNode?.cancelHost()
-        run.hostNode = null
-        run.resolveTask?.cancel()
-        run.resolveTask = null
-        run.scope.cancel()
-        run.outboxSignal.close()
-        run.inbox.close()
-        synchronized(outboxLock) { run.outbox.clear() }
     }
 
     // ── Shared anchor — host / resolve ────────────────────────────────────
@@ -336,6 +365,8 @@ public constructor(
      * broadcasts the resulting id to every peer.
      *
      * **Main thread only** — creates a [CloudAnchorNode] and calls into ARCore.
+     * The supplied [anchor] remains caller-owned: retrying with the same anchor
+     * reuses the node, and replacing or stopping the session never detaches it.
      *
      * **Privacy.** Cloud Anchor hosting uploads visual features of the user's
      * surroundings to Google. Surface a clear disclosure — see
@@ -366,8 +397,11 @@ public constructor(
         run.hostNode?.cancelHost()
         run.resolveTask?.cancel()
         run.resolveTask = null
-        val node = CloudAnchorNode(engine, anchor)
-        sharedAnchorNode = node
+        val node = sharedAnchorNode?.takeIf { isCurrentSharedAnchor(anchor) }
+            ?: CloudAnchorNode(engine, anchor).also {
+                replaceSharedAnchorNode(it, ownsAnchor = false)
+            }
+        registerSessionClosing(session, node, ownsAnchor = false)
         run.hostNode = node
         node.host(session, ttlDays) completion@{ cloudAnchorId, hostState ->
             val hostedId = cloudAnchorId?.takeUnless { hostState.isError }
@@ -387,6 +421,8 @@ public constructor(
      * id a host broadcast (see [sharedCloudAnchorId]) or one shared out of band.
      *
      * **Main thread only** — creates a [CloudAnchorNode] and calls into ARCore.
+     * A successfully resolved anchor is owned by this session and is detached
+     * when its node is replaced or [stop] is called.
      *
      * @param engine        the Filament [Engine] for the created node.
      * @param session       the active ARCore [Session].
@@ -410,6 +446,9 @@ public constructor(
             session,
             cloudAnchorId,
         ) completion@{ resolveState, node ->
+            if (node != null && !resolveState.isError) {
+                registerSessionClosing(session, node, ownsAnchor = true)
+            }
             synchronized(lifecycleLock) {
                 if (runtime !== run) {
                     // ARCore invokes this completion on the main thread, where
@@ -419,7 +458,7 @@ public constructor(
                 }
                 run.resolveTask = null
                 if (node != null && !resolveState.isError) {
-                    sharedAnchorNode = node
+                    replaceSharedAnchorNode(node, ownsAnchor = true)
                     completeResolvedAnchor(run, cloudAnchorId)
                 } else {
                     logWarning("resolve failed: $resolveState")
@@ -564,9 +603,22 @@ public constructor(
         quaternion: FloatArray,
         scale: FloatArray = floatArrayOf(1f, 1f, 1f),
     ) {
-        if (!started) return
+        placeNode(nodeKey, modelKey, translation, quaternion, scale, afterRuntimeCaptured = null)
+    }
+
+    private fun placeNode(
+        nodeKey: String,
+        modelKey: String,
+        translation: FloatArray,
+        quaternion: FloatArray,
+        scale: FloatArray,
+        afterRuntimeCaptured: (() -> Unit)?,
+    ) {
+        val run = runtime ?: return
+        afterRuntimeCaptured?.invoke()
         synchronized(stateLock) {
-            val logicalClock = state.nextNodeClock(nodeKey, epochMillis())
+            if (runtime !== run) return
+            val logicalClock = nextNodeClock(nodeKey)
             // Serialized first: it validates the arrays, so a call it rejects
             // changes nothing on this device either.
             val line = CollaborativeWireFormat.node(
@@ -580,11 +632,12 @@ public constructor(
                 logWarning("placeNode($nodeKey) not applied: the key's counter is exhausted")
                 return
             }
+            preserveNodeClock(nodeKey, logicalClock)
             publishNodes()
             // Queued under the state lock: two threads writing one key must
             // queue their lines in counter order, or the older line would be
             // the one left in the key's outbox slot.
-            enqueue(OUTBOX_NODE_PREFIX + nodeKey, line)
+            enqueue(run, OUTBOX_NODE_PREFIX + nodeKey, line)
         }
     }
 
@@ -602,19 +655,27 @@ public constructor(
      * @param nodeKey the key the node was placed with.
      */
     public fun removeNode(nodeKey: String) {
-        if (!started) return
+        removeNode(nodeKey, afterRuntimeCaptured = null)
+    }
+
+    private fun removeNode(nodeKey: String, afterRuntimeCaptured: (() -> Unit)?) {
+        val run = runtime ?: return
+        afterRuntimeCaptured?.invoke()
         synchronized(stateLock) {
+            if (runtime !== run) return
             if (!state.isPlaced(nodeKey)) return
-            val logicalClock = state.nextNodeClock(nodeKey, epochMillis())
+            val logicalClock = nextNodeClock(nodeKey)
             val removal = CollaborativeMessage.NodeRemoval(localPeerId, nodeKey, logicalClock)
             if (!state.applyLocal(removal)) {
                 logWarning("removeNode($nodeKey) not applied: the key's counter is exhausted")
                 return
             }
+            preserveNodeClock(nodeKey, logicalClock)
             publishNodes()
             // Same slot as the key's placements: a removal replaces a
             // placement of that key still waiting to be sent, and the reverse.
             enqueue(
+                run,
                 OUTBOX_NODE_PREFIX + nodeKey,
                 CollaborativeWireFormat.remove(localPeerId, nodeKey, logicalClock),
             )
@@ -655,7 +716,13 @@ public constructor(
         }
         synchronized(stateLock) {
             if (runtime !== run) return
-            if (!state.applyRemote(message, epochMillis())) return
+            val nodeKey = message.nodeKeyOrNull()
+            val previousNodeClock = nodeKey?.let { state.nextNodeClock(it) }
+            val changed = state.applyRemote(message, epochMillis())
+            if (nodeKey != null && previousNodeClock != null) {
+                preserveObservedNodeClock(nodeKey, previousNodeClock, changed)
+            }
+            if (!changed) return
             publishParticipants()
             publishNodes()
             state.sharedAnchor?.let { _sharedCloudAnchorId = it.cloudAnchorId }
@@ -678,6 +745,126 @@ public constructor(
 
     private fun publishNodes() {
         _placedNodes = state.placedNodes
+    }
+
+    private fun nextNodeClock(nodeKey: String): Long {
+        val highWater = nodeClockHighWaterByKey[nodeKey] ?: 0L
+        val aboveHighWater = if (highWater == Long.MAX_VALUE) highWater else highWater + 1L
+        return maxOf(state.nextNodeClock(nodeKey, epochMillis()), aboveHighWater)
+    }
+
+    private fun CollaborativeMessage.nodeKeyOrNull(): String? =
+        when (this) {
+            is CollaborativeMessage.NodeState -> nodeKey
+            is CollaborativeMessage.NodeRemoval -> nodeKey
+            else -> null
+        }
+
+    private fun preserveObservedNodeClock(
+        nodeKey: String,
+        previousNextClock: Long,
+        visibleStateChanged: Boolean,
+    ) {
+        // Reading back through CollaborativeState distinguishes accepted
+        // counters (including removals that do not change the visible list)
+        // from rejected hostile counters without duplicating its validation.
+        val next = state.nextNodeClock(nodeKey)
+        if (!visibleStateChanged && next == previousNextClock) return
+        val observed = if (next == Long.MAX_VALUE) next else next - 1L
+        preserveNodeClock(nodeKey, observed)
+    }
+
+    private fun preserveNodeClock(nodeKey: String, logicalClock: Long) {
+        if (nodeKey !in nodeClockHighWaterByKey &&
+            nodeClockHighWaterByKey.size >= CollaborativeState.MAX_NODES
+        ) {
+            nodeClockHighWaterByKey.entries.iterator().let { entries ->
+                if (entries.hasNext()) {
+                    entries.next()
+                    entries.remove()
+                }
+            }
+        }
+        nodeClockHighWaterByKey[nodeKey] = maxOf(
+            nodeClockHighWaterByKey[nodeKey] ?: 0L,
+            logicalClock,
+        )
+    }
+
+    private fun isCurrentSharedAnchor(anchorIdentity: Any): Boolean =
+        sharedAnchorIdentity == anchorIdentity
+
+    /** Called only by main-thread lifecycle and ARCore completion paths. */
+    private fun replaceSharedAnchorNode(node: CloudAnchorNode, ownsAnchor: Boolean) {
+        replaceSharedAnchor(
+            anchorIdentity = node.anchor,
+            node = node,
+            ownsAnchor = ownsAnchor,
+            releaseAnchor = {},
+            destroyNode = { node.destroy() },
+        )
+    }
+
+    /** The single replacement path used by production nodes and JNI-free tests. */
+    private fun replaceSharedAnchor(
+        anchorIdentity: Any,
+        node: CloudAnchorNode?,
+        ownsAnchor: Boolean,
+        releaseAnchor: () -> Unit,
+        destroyNode: () -> Unit,
+    ) {
+        clearSharedAnchorNode()
+        sharedAnchorNode = node
+        sharedAnchorIdentity = anchorIdentity
+        ownsSharedAnchor = ownsAnchor
+        sharedAnchorReleaser = releaseAnchor
+        sharedAnchorDestroyer = destroyNode
+    }
+
+    /** Called only by main-thread lifecycle and ARCore completion paths. */
+    private fun clearSharedAnchorNode() {
+        val node = sharedAnchorNode
+        val releaseAnchor = sharedAnchorReleaser
+        val destroyNode = sharedAnchorDestroyer
+        val detachOwnedAnchor = ownsSharedAnchor
+        sharedAnchorDestroyer = null
+        sharedAnchorReleaser = null
+        sharedAnchorIdentity = null
+        ownsSharedAnchor = false
+        sharedAnchorNode = null
+        try {
+            if (node != null) {
+                if (detachOwnedAnchor) {
+                    node.releaseSessionAnchor()
+                } else {
+                    node.forgetSessionAnchor()
+                }
+            } else {
+                releaseAnchor?.invoke()
+            }
+        } finally {
+            destroyNode?.invoke()
+        }
+    }
+
+    /** Prevents later node disposal from touching handles after [ARSession.close]. */
+    private fun registerSessionClosing(
+        session: Session,
+        node: CloudAnchorNode,
+        ownsAnchor: Boolean,
+    ) {
+        val arSession = session as? ARSession ?: return
+        val release = {
+            node.cancelHost()
+            if (ownsAnchor) node.releaseSessionAnchor() else node.forgetSessionAnchor()
+        }
+        if (arSession.isClosed) {
+            // The native handle is already invalid, so only neutralise later disposal.
+            node.cancelHost()
+            node.forgetSessionAnchor()
+        } else {
+            arSession.onClosing(release)
+        }
     }
 
     /**
@@ -806,6 +993,75 @@ public constructor(
     ) {
         broadcastLocalPose(translation, quaternion, afterRuntimeCaptured)
     }
+
+    /** Pauses a placement after it captures its runtime generation. */
+    internal fun testOnlyPlaceNode(
+        nodeKey: String,
+        modelKey: String,
+        translation: FloatArray,
+        quaternion: FloatArray,
+        afterRuntimeCaptured: () -> Unit,
+    ) {
+        placeNode(
+            nodeKey,
+            modelKey,
+            translation,
+            quaternion,
+            floatArrayOf(1f, 1f, 1f),
+            afterRuntimeCaptured,
+        )
+    }
+
+    /** Pauses a removal after it captures its runtime generation. */
+    internal fun testOnlyRemoveNode(nodeKey: String, afterRuntimeCaptured: () -> Unit) {
+        removeNode(nodeKey, afterRuntimeCaptured)
+    }
+
+    /** Installs a JNI-free stand-in for a shared anchor's destruction in tests. */
+    internal fun testOnlySetSharedAnchorDestroyer(onDestroy: () -> Unit) {
+        replaceSharedAnchor(
+            anchorIdentity = Any(),
+            node = null,
+            ownsAnchor = false,
+            releaseAnchor = {},
+            destroyNode = onDestroy,
+        )
+    }
+
+    /** Exercises the production replacement/ownership path without ARCore JNI objects. */
+    internal fun testOnlyHostSharedAnchor(
+        anchorIdentity: Any,
+        onRelease: () -> Unit = {},
+        onDestroy: () -> Unit = {},
+    ): Boolean {
+        if (isCurrentSharedAnchor(anchorIdentity)) return false
+        replaceSharedAnchor(
+            anchorIdentity = anchorIdentity,
+            node = null,
+            ownsAnchor = false,
+            releaseAnchor = onRelease,
+            destroyNode = onDestroy,
+        )
+        return true
+    }
+
+    /** Exercises resolve's session-owned replacement path without ARCore JNI objects. */
+    internal fun testOnlyResolveSharedAnchor(
+        anchorIdentity: Any,
+        onDestroy: () -> Unit = {},
+    ) {
+        replaceSharedAnchor(
+            anchorIdentity = anchorIdentity,
+            node = null,
+            ownsAnchor = true,
+            releaseAnchor = {},
+            destroyNode = onDestroy,
+        )
+    }
+
+    /** Number of restart-persistent per-key clocks retained by the bounded LRU. */
+    internal val testOnlyNodeClockHighWaterSize: Int
+        get() = synchronized(stateLock) { nodeClockHighWaterByKey.size }
 
     /** The internal anchor record shared by successful host and resolve callbacks. */
     internal val testOnlyStateAnchorId: String?
