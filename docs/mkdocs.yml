@@ -160,8 +160,8 @@ extra:
       link: https://www.npmjs.com/package/sceneview-mcp
       name: SceneView MCP on npm
   generator: false
-  version:
-    provider: mike
+  # No `version: provider: mike`: the docs are deployed as one version, so
+  # Material's selector only fetched a /versions.json that never existed (404 on every page).
 
 hooks:
   - hooks/markdown_pages.py

@@ -6,7 +6,7 @@
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.78.0")
+    implementation("io.github.sceneview:sceneview:4.79.0")
 }
 ```
 

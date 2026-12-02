@@ -454,6 +454,16 @@ internal object NightCues {
     val SCREENS = Triple(0.9f, 0.9f, 16)
     val FLOOD = Triple(1.2f, 0.5f, 17)
 
+    /**
+     * Film time at which every A0 group has finished powering up (the warm LED's 1.6 s ramp
+     * from 0.2 s ends last). The live stage starts here, not at 0: it takes over from
+     * [HomeHeroStill], which shows the venue lit, so starting dark read as the hero going
+     * empty — for 1.8 s on a phone, for seconds on a slow GPU where each frame advances the
+     * film by at most [HeroClock.MAX_FRAME_SECONDS] (QA video, 01/12/2026).
+     */
+    val IGNITED = listOf(GARAGE, WINDOWS, LED_WARM, CITY, SEATS, LED, SCREENS, FLOOD)
+        .maxOf { it.first + it.second }
+
     /** A0b — the car wakes: two hazard blinks, then the headlights fade in. */
     const val WAKE = 0.5f
     const val WAKE_BLINK_PERIOD = 0.45f

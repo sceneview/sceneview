@@ -31,4 +31,19 @@ class DimensionMarksGeometryTest {
         val right = 0.3f
         assertTrue(g.depthTagX(right, right - 0.1f, halfTag) - halfTag >= right)
     }
+
+    @Test
+    fun `the width tag stays out of the box whichever way it turns to the camera`() {
+        for (depth in listOf(0.4f, 0.95f, 2.0f)) for (labelScale in listOf(1f, 2.5f)) {
+            val boxFront = depth / 2f
+            val front = boxFront + g.OFFSET
+            val tagHalf = g.TAG_WIDTH * labelScale / 2f
+            val centre = g.widthTagZ(front, tagHalf)
+            // A tag facing a camera at yaw θ spans centre ± tagHalf·sinθ on Z; θ = 90° is the worst.
+            for (deg in 0..90 step 15) {
+                val back = centre - tagHalf * kotlin.math.sin(Math.toRadians(deg.toDouble())).toFloat()
+                assertTrue("depth $depth scale $labelScale yaw $deg", back > boxFront)
+            }
+        }
+    }
 }

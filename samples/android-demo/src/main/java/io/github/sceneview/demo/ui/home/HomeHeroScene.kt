@@ -119,7 +119,7 @@ private const val HERO_IBL = "environments/circuit_ibl.ktx"
  * **Cold start.** Nothing here composes before Compose has presented the app's first frame
  * (`withFrameNanos` gate). `StartupMarker` `first_model_frame` / `model_textured_frame` are
  * logged from presented frames, as `tools/measure-demo-cold-start.sh` expects. The film's
- * clock starts on the textured frame, so the venue powers up on a scene that is all there.
+ * clock starts on the textured frame, past the power-up: the still it replaces is lit.
  *
  * **Tiers.** [HeroTier.forDevice] picks the top rung, the bottom one on a low-RAM device,
  * or the rung this install already settled on; [HeroFrameBudget] steps down a rung within
@@ -537,14 +537,15 @@ private fun HomeHeroStage(
                             drawn[0] = true
                             latestOnDrawn()
                         }
-                        if (filmStart[0] == null) filmStart[0] = clock.seconds
+                        // Lit from the first textured frame: the still it replaces is lit too.
+                        if (filmStart[0] == null) filmStart[0] = clock.seconds - NightCues.IGNITED
                     }
                 }
                 val before = clock.seconds
                 val seconds = clock.frame(nanos, moving)
                 tilt.update((seconds - before).toFloat())
-                // The film starts on the first textured frame: the venue powers up on a set
-                // that is all there.
+                // The film starts on the first textured frame, past the venue's power-up
+                // ([NightCues.IGNITED]): the still that covered the load shows it lit.
                 val film = (seconds - (filmStart[0] ?: seconds)).toFloat()
 
                 // The camera eases after the scroll rather than jumping with it; QA mode and

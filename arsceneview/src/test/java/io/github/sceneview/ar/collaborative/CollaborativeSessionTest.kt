@@ -259,6 +259,179 @@ class CollaborativeSessionTest {
     }
 
     @Test
+    fun `restart destroys the previous shared anchor on the lifecycle thread`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        val lifecycleThread = Thread.currentThread()
+        var destroyCount = 0
+        var destroyedOn: Thread? = null
+        alice.testOnlySetSharedAnchorDestroyer {
+            destroyCount++
+            destroyedOn = Thread.currentThread()
+        }
+
+        alice.stop()
+        alice.start()
+
+        assertEquals(1, destroyCount)
+        assertEquals(lifecycleThread, destroyedOn)
+    }
+
+    @Test
+    fun `re-hosting the same caller anchor keeps it attached`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        val anchor = Any()
+        var releaseCount = 0
+        var destroyCount = 0
+
+        assertTrue(
+            alice.testOnlyHostSharedAnchor(
+                anchorIdentity = anchor,
+                onRelease = { releaseCount++ },
+                onDestroy = { destroyCount++ },
+            ),
+        )
+        assertFalse(
+            alice.testOnlyHostSharedAnchor(
+                anchorIdentity = anchor,
+                onRelease = { releaseCount++ },
+                onDestroy = { destroyCount++ },
+            ),
+        )
+
+        assertEquals(0, releaseCount)
+        assertEquals(0, destroyCount)
+    }
+
+    @Test
+    fun `resolve replacement destroys the previous session-owned node`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        var oldDestroyCount = 0
+
+        alice.testOnlyResolveSharedAnchor(
+            anchorIdentity = Any(),
+            onDestroy = { oldDestroyCount++ },
+        )
+        alice.testOnlyResolveSharedAnchor(
+            anchorIdentity = Any(),
+        )
+
+        assertEquals(1, oldDestroyCount)
+    }
+
+    @Test
+    fun `restart preserves observed counters per node key`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val probe = WireProbe(hub)
+        val alice = session(hub.join("alice"), "Alice", now = { 1_000L })
+        alice.start()
+
+        alice.testOnlyReceive(
+            "bob",
+            CollaborativeWireFormat.node(
+                "bob", "kept", "lamp", at(2f), identity, unit, logicalClock = 61_000L,
+            ),
+        )
+        alice.testOnlyReceive(
+            "bob",
+            CollaborativeWireFormat.node(
+                "bob", "unrelated", "lamp", at(4f), identity, unit, logicalClock = 81_000L,
+            ),
+        )
+        advanceUntilIdle()
+        alice.placeNode("kept", "chair", at(1f), identity)
+        advanceUntilIdle()
+
+        alice.stop()
+        alice.start()
+        alice.placeNode("kept", "sofa", at(3f), identity)
+        alice.placeNode("fresh", "table", at(5f), identity)
+        advanceUntilIdle()
+
+        val counters = probe.nodeLines().associate {
+            val node = CollaborativeWireFormat.parse(it) as CollaborativeMessage.NodeState
+            node.nodeKey to node.logicalClock
+        }
+        assertEquals(61_002L, counters["kept"])
+        assertEquals(1_000L, counters["fresh"])
+    }
+
+    @Test
+    fun `restart clock high-water cache is capped`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+
+        repeat(CollaborativeState.MAX_NODES + 1) { index ->
+            alice.testOnlyReceive(
+                "bob",
+                CollaborativeWireFormat.remove(
+                    "bob",
+                    "unknown-$index",
+                    logicalClock = 1_000L + index,
+                ),
+            )
+        }
+        advanceUntilIdle()
+
+        assertEquals(CollaborativeState.MAX_NODES, alice.testOnlyNodeClockHighWaterSize)
+    }
+
+    @Test
+    fun `node mutations captured before restart cannot change the new runtime`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val probe = WireProbe(hub)
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        advanceUntilIdle()
+
+        val placementCaptured = CountDownLatch(1)
+        val resumePlacement = CountDownLatch(1)
+        val stalePlacement = Thread {
+            alice.testOnlyPlaceNode("stale", "chair", at(1f), identity) {
+                placementCaptured.countDown()
+                check(resumePlacement.await(5, TimeUnit.SECONDS))
+            }
+        }
+        stalePlacement.start()
+        assertTrue(placementCaptured.await(5, TimeUnit.SECONDS))
+        alice.stop()
+        alice.start()
+        resumePlacement.countDown()
+        stalePlacement.join(5_000L)
+        assertFalse(stalePlacement.isAlive)
+        assertTrue(alice.placedNodes.isEmpty())
+
+        alice.placeNode("fresh", "lamp", at(2f), identity)
+        val removalCaptured = CountDownLatch(1)
+        val resumeRemoval = CountDownLatch(1)
+        val staleRemoval = Thread {
+            alice.testOnlyRemoveNode("fresh") {
+                removalCaptured.countDown()
+                check(resumeRemoval.await(5, TimeUnit.SECONDS))
+            }
+        }
+        staleRemoval.start()
+        assertTrue(removalCaptured.await(5, TimeUnit.SECONDS))
+        alice.stop()
+        alice.start()
+        alice.placeNode("fresh", "sofa", at(3f), identity)
+        resumeRemoval.countDown()
+        staleRemoval.join(5_000L)
+        assertFalse(staleRemoval.isAlive)
+        advanceUntilIdle()
+
+        assertEquals("sofa", alice.placedNodes.single().modelKey)
+        assertTrue(probe.nodeLines().none { "\"node\":\"stale\"" in it })
+        assertTrue(probe.nodeLines().none { "\"type\":\"remove\"" in it })
+    }
+
+    @Test
     fun `a writer from a stopped runtime cannot send an anchor after restart`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
         val probe = WireProbe(hub)
