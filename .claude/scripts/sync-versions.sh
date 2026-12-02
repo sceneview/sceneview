@@ -650,6 +650,13 @@ WEBSITE_INDEX="$REPO_ROOT/website-static/index.html"
 if [ -f "$WEBSITE_INDEX" ]; then
     V=$(grep 'softwareVersion' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
     add_check "website-static/index.html (softwareVersion)" "$V"
+    # SoftwareSourceCode JSON-LD `"version"` and the hero eyebrow
+    # `SceneView X.Y` — both sat at 4.76 through the 4.77 and 4.78 releases
+    # because nothing checked them.
+    V=$(grep -E '^  "version": "[0-9]+\.[0-9]+\.[0-9]+"' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (JSON-LD SoftwareSourceCode version)" "$V"
+    V=$(grep -oE '<p class="eyebrow">SceneView [0-9]+\.[0-9]+\.[0-9]+ ' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (hero eyebrow SceneView X.Y.Z)" "$V"
 fi
 
 # Guard (#2562): a version string must NEVER appear inside SVG path data.
@@ -1546,6 +1553,12 @@ if changed:
                 echo -e "  Fixed: website-static/index.html (softwareVersion / CDN pin $OLD_V -> $SOURCE_VERSION)"
             fi
         done
+    fi
+
+    # JSON-LD SoftwareSourceCode `"version"` and the hero eyebrow, each by
+    # its own anchored line shape (never a blanket sweep, see above).
+    if [ -f "$WEBSITE_INDEX" ]; then
+        _sed_inplace "s|^  \"version\": \"[0-9]*\.[0-9]*\.[0-9]*\",|  \"version\": \"$SOURCE_VERSION\",|; s|<p class=\"eyebrow\">SceneView [0-9]*\.[0-9]*\.[0-9]* |<p class=\"eyebrow\">SceneView $SOURCE_VERSION |" "$WEBSITE_INDEX"
     fi
 
     # The Apple install panel is retained for existing users at its last release.
