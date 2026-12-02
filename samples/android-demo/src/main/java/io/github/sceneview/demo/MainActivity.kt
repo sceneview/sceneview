@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity() {
         DemoSettings.arPendingPlaybackFile = intent?.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
         DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
+        DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
         // Optional camera-to-model distance (zoom level). Maestro has no pinch gesture, so
         // the device-QA flows drive 3D zoom by deep link instead (#1571). Same dual-ingress
         // policy: the `camera_distance` QA extra (any Bundle type — Float from `adb --ef`,
@@ -264,9 +265,9 @@ class MainActivity : ComponentActivity() {
                 // The only writer of the status-bar icon appearance: screens request light
                 // icons, this applies the result (#3984).
                 ProvideStatusBarIcons {
-                    // Replay QA (debug, `--es ar_playback_file`): one probe for every ARSceneView
-                    // of every demo. Null, so no effect at all, for a normal launch.
-                    CompositionLocalProvider(LocalARSessionProbe provides DemoSettings.arReplayProbe) {
+                    // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
+                    // Null, so no effect at all, for a normal launch.
+                    CompositionLocalProvider(LocalARSessionProbe provides DemoSettings.arSessionProbe) {
                         SceneViewDemoApp(activity = this)
                     }
                 }
@@ -298,6 +299,7 @@ class MainActivity : ComponentActivity() {
         DemoSettings.arPendingPlaybackFile = intent.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
         DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
+        DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
         applyLaunch(intent)
