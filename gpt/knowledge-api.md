@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.78.0)
+  Source of truth: /llms.txt  (SceneView 4.79.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.78.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -69,7 +69,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.78.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.79.0` (CI builds every
 Kotlin block of this file). Put the `.glb` under `src/main/assets/models/`.
 
 **A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
@@ -2033,6 +2033,8 @@ Signature:
                                              // shadow receiver is ever live on a plane (#2657)
     playbackDataset: File? = null,
     sessionConfiguration: ((Session, Config) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null, // pass rememberSceneRecorder().surfaceMirrorer
+                                               // to record camera + virtual content
     coachingBottomClearance: Dp = 16.dp,     // gap kept under the coaching card — raise it by the
                                              // height of your own bottom bar so the card is not
                                              // hidden behind it (#3735)
@@ -3760,8 +3762,8 @@ fun MultiplayerARScreen() {
 
 - **Wire format** — `CollaborativeWireFormat`: JSON-lines (`hello` / `anchor` / `pose` / `node` / `remove` / `bye`), pure Kotlin, zero new runtime deps, fully unit-tested. A `node` line ends with a `clock` counter and a `remove` line carries one. Peers on 4.53.0 and older interoperate both ways: they ignore `clock`, drop `remove` lines as an unknown type, and their `node` lines, which have no `clock`, are applied in arrival order. All transforms are in the shared anchor's local space so they are comparable across devices.
 - **Conflict policy** — a node key holds one `PlacedNode`, the last write to that key, and "last" is the same on every current-version device: each `placeNode` / `removeNode` carries a per-key counter, set above every counter the writer has seen for that key and never below its wall clock in milliseconds, and equal counters are settled by the greater peer id. A remote counter more than 24 hours ahead of both the receiver's clock and the current key version is rejected, so an untrusted `Long.MAX_VALUE` cannot lock the key. Two peers writing the *same* key at the same moment end on the same node whatever order the lines arrive in. `placeNode` on an existing key moves that node, including one a peer placed. `removeNode(nodeKey)` removes a node on every peer, whoever placed it: a placement written before the removal and delivered after it does not bring the node back, and a later `placeNode` places it again. Tombstones remain capped at `MAX_NODES`; evicted removals advance a constant-space `(counter, peer id)` high-water mark that blocks older late placements, at the cost of rejecting a genuinely old first placement for a different key after heavy removal churn (a current wall-clock write succeeds). Stale poses are dropped by epoch.
-- **Join and restart lifecycle** — a peer joining late sees only writes made after it joined; existing anchors and nodes are not replayed, unchanged from earlier releases. Full late-join synchronisation is tracked in [#4435](https://github.com/sceneview/sceneview/issues/4435). `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session.
-- **Threading** — `host`/`resolve` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
+- **Join and restart lifecycle** — a peer joining late sees only writes made after it joined; existing anchors and nodes are not replayed, unchanged from earlier releases. Full late-join synchronisation is tracked in [#4435](https://github.com/sceneview/sceneview/issues/4435). `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session. `stop()` destroys the shared anchor node and its children and resets `sharedAnchorNode` to `null`; resolved anchors are detached, while anchors supplied to `host()` remain caller-owned.
+- **Threading** — `host`/`resolve`/`stop` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
 - **Privacy** — the shared anchor is an ARCore Cloud Anchor; the same disclosure requirement as `CloudAnchorNode.host` applies (feature points uploaded to Google).
 
 - **Production transport — `NearbyCollaborativeTransport`** (`io.github.sceneview.ar.collaborative`). A real peer-to-peer `CollaborativeTransport` backed by Google's Nearby Connections API — offline, same-room, no backend, no API keys. Uses the `P2P_CLUSTER` strategy (every device advertises *and* discovers, so N peers form one mesh) and frames messages as the same JSON-lines wire format. `LoopbackCollaborativeTransport` stays the unit-test / single-device transport; this is the cross-device one. Play Services Nearby is a `compileOnly` dependency of `arsceneview` (same pattern as `androidx.xr.arcore`) — an app that uses this class adds `implementation("com.google.android.gms:play-services-nearby:19.3.0")` itself, and must request the nearby-device runtime permissions (`NearbyCollaborativeTransport.REQUIRED_PERMISSIONS_API_31_PLUS` / `REQUIRED_PERMISSIONS_PRE_API_31`) before `start()`.
@@ -5904,7 +5906,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.78.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.79.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6109,7 +6111,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (Kotlin/JS + Filament.js)
 
-Package: `sceneview-web` v4.78.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.79.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 

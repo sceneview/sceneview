@@ -12,7 +12,7 @@
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.78.0")
+    implementation("io.github.sceneview:arsceneview:4.79.0")
 }
 ```
 

@@ -1,2 +1,0 @@
-<!-- category: Tests -->
-- AR runs on a CI emulator, with no phone. ARCore replays a recorded session on a GitHub-hosted x86_64 emulator (API 30, `-camera-back virtualscene`), with planes and anchors. With `-gpu guest`, the captures show the camera feed and the placed model. Other apps can call the reusable `ar-emulator-bench.yml` workflow. The device-QA `ar` leg had no back camera and replayed 0 frames on every demo; it now has one.
