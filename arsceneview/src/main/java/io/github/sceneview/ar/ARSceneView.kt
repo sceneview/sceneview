@@ -105,6 +105,7 @@ import io.github.sceneview.ar.node.PointCloudNode
 import io.github.sceneview.ar.node.PoseNode
 import io.github.sceneview.ar.node.TrackableNode
 import io.github.sceneview.ar.replay.LocalARSessionProbe
+import io.github.sceneview.ar.replay.beforeARSessionUpdate
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.PlaneRendererBase
 import io.github.sceneview.ar.scene.SceneUnderstanding
@@ -1896,7 +1897,9 @@ fun ARSceneView(
                     // AR frame update — feed ARCore data into camera, lights, planes.
                     arCore.session?.let { session ->
                         try {
-                            arCore.updateSessionOrNull()?.let { frame ->
+                            arCore.updateSessionOrNull {
+                                beforeARSessionUpdate(sessionProbeRef.get())
+                            }?.let { frame ->
                                 hasNewArFrame =
                                     lastArFrameTimestamp.getAndSet(frame.timestamp) != frame.timestamp
                                 val trackingFailureReason = readTrackingFailureReason(

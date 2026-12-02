@@ -26,6 +26,18 @@ All run on `connectedDebugAndroidTest` (real device / hardware-accelerated emula
 SwiftShader CI crashes on Filament pixel readback). Diff images on failure dump to
 `/sdcard/Android/data/io.github.sceneview.demo.qa/files/render-test-output/` for review.
 
+### Force a fatal ARCore session failure
+
+In the debug demo, fail the active AR session once after 60 updated frames with
+
+```bash
+adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity \
+  -d 'sceneview://demo/finger-drawing?tab=ar' --ei qa_fatal_after_frames 60
+```
+
+The SDK closes the session and shows **Couldn't start AR**; tap **Try again** and the
+replacement session keeps running normally because the fault is consumed.
+
 ## Autonomous AR replay harness (#1565)
 
 `ARReplayHarnessTest` gives **breadth**: it replays a recorded ARCore session through

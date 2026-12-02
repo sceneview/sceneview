@@ -186,6 +186,9 @@ object DemoSettings {
      */
     var arReplayProbe: io.github.sceneview.ar.replay.ARReplayProbe? by mutableStateOf(null)
 
+    /** Root AR probe for this launch: replay alone, or a debug-only QA wrapper around it. */
+    var arSessionProbe: io.github.sceneview.ar.replay.ARSessionProbe? by mutableStateOf(null)
+
     /**
      * Monotonic count of ARCore session frames the AR Record & Playback demo has
      * consumed since the current [io.github.sceneview.ar.ARSceneView] mounted.
