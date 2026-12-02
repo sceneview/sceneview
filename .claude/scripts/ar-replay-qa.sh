@@ -324,6 +324,9 @@ fi
 EXTRA_ARGS=()
 [[ -n "$DEMOS" ]] && EXTRA_ARGS+=(-e ar_demos "$DEMOS")
 [[ "$HIDE_MODELS" -eq 1 ]] && EXTRA_ARGS+=(-e ar_hide_models true)
+# AR_FINAL_HOLD_MS: each demo keeps replaying that long after grading, then its last image is
+# saved as ar-replay/<key>-final.png (the image that shows whether the model is really drawn).
+[[ -n "${AR_FINAL_HOLD_MS:-}" ]] && EXTRA_ARGS+=(-e ar_final_hold_ms "$AR_FINAL_HOLD_MS")
 
 echo "[ar-replay-qa] running ARReplayHarnessTest in $SHARD_COUNT shard(s)…"
 shard=0

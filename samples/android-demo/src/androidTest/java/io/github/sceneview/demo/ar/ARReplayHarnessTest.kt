@@ -7,7 +7,9 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.sceneview.ar.replay.ARReplayCheck
 import io.github.sceneview.ar.replay.ARReplayCheckResult
 import io.github.sceneview.ar.replay.ARReplayMetrics
@@ -82,7 +84,11 @@ import java.io.File
  * - `crashed`: the process died.
  *
  * A downscaled screenshot of each demo, taken at grading time, is saved to
- * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye.
+ * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye. With
+ * `-e ar_final_hold_ms <ms>` (CI passes it), the demo keeps replaying that long after grading
+ * and its last image is saved as `<key>-final.png`: the counters can say "anchored, one model"
+ * while nothing is drawn (an anchor lost right after placement, a model off screen), and only
+ * the last image shows the model in the room.
  */
 @RunWith(AndroidJUnit4::class)
 class ARReplayHarnessTest {
@@ -95,6 +101,9 @@ class ARReplayHarnessTest {
     private var shardCount: Int = 1
     private var demoFilter: Set<String>? = null
     private var hideModels: Boolean = false
+
+    /** `-e ar_final_hold_ms`: how long a demo keeps replaying after grading before its last image. */
+    private var finalHoldMillis: Long = 0L
     private var corpusDir: String = DEFAULT_CORPUS_DIR
 
     @Before
@@ -106,6 +115,10 @@ class ARReplayHarnessTest {
         // test class, wiping any prior `pm grant`. Without CAMERA the AR demos
         // block at the permission prompt instead of mounting the ARSceneView.
         device.executeShellCommand("pm grant $demoPackage android.permission.CAMERA")
+        // ar-geospatial-anchors asks for location first: without these it sat behind the
+        // system dialog and replayed 0 frames (run 46887600248).
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_FINE_LOCATION")
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_COARSE_LOCATION")
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
     }
@@ -182,6 +195,9 @@ class ARReplayHarnessTest {
     private fun replayDemo(item: ReplayItem): DemoResult {
         val previousProbe = DemoSettings.arReplayProbe
         launchDemo(item.demoId, item.recording.file.absolutePath)
+        ENTRY_TAPS[item.demoId]?.let { label ->
+            device.wait(Until.findObject(By.text(label)), ENTRY_TAP_WAIT_MILLIS)?.click()
+        }
         val probe = awaitNewProbe(previousProbe)
         val checks = checksFor(item.demoId)
 
@@ -222,7 +238,30 @@ class ARReplayHarnessTest {
             VERDICT_ALIVE -> REASON_NO_SESSION
             else -> null
         }
-        return DemoResult(item, verdict, observation, results, reason)
+        val final = if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) {
+            captureFinalImage(item.key, probe)
+        } else {
+            null
+        }
+        return DemoResult(item, verdict, observation, results, reason, final)
+    }
+
+    /** Lets the demo run [finalHoldMillis] more, then saves its last image as `<key>-final.png`. */
+    private fun captureFinalImage(key: String, probe: ARReplayProbe?): ARReplayObservation? {
+        val end = SystemClock.uptimeMillis() + finalHoldMillis
+        while (SystemClock.uptimeMillis() < end && isDemoProcessAlive()) SystemClock.sleep(POLL_MILLIS)
+        if (!isDemoProcessAlive()) return null
+        // Observed with the image, so the board can say whether a missing model is a lost anchor
+        // (as ARMV#447) or a model that tracks but does not draw.
+        val final = probe?.observe()
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: return final
+        val w = FINAL_SHOT_WIDTH
+        val h = (full.height.toFloat() / full.width * w).toInt().coerceAtLeast(1)
+        val shot = Bitmap.createScaledBitmap(full, w, h, true)
+        full.recycle()
+        saveScreenshot("$key-final", shot)
+        return final
     }
 
     /** Every frame-count-independent signal a check waits for has arrived. */
@@ -328,6 +367,7 @@ class ARReplayHarnessTest {
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
             ?.takeIf { it.isNotEmpty() }
         hideModels = arguments.getString("ar_hide_models") == "true"
+        finalHoldMillis = arguments.getString("ar_final_hold_ms")?.toLongOrNull()?.coerceIn(0L, 60_000L) ?: 0L
         corpusDir = arguments.getString("ar_corpus_dir")?.takeIf { it.isNotBlank() } ?: DEFAULT_CORPUS_DIR
     }
 
@@ -339,6 +379,8 @@ class ARReplayHarnessTest {
         val observation: ARReplayObservation,
         val checks: List<ARReplayCheckResult>,
         val reason: String? = null,
+        /** The probe again when the last image is taken: did the anchor and the model last? */
+        val final: ARReplayObservation? = null,
     ) {
         val key: String get() = item.key
     }
@@ -384,6 +426,16 @@ class ARReplayHarnessTest {
                 .put("metrics", metrics)
                 .put("checks", checks)
             if (r.reason != null) obj.put("reason", r.reason)
+            r.final?.let { f ->
+                obj.put(
+                    "final",
+                    JSONObject()
+                        .put("frames", f.frames)
+                        .put("trackedAnchors", f.trackedAnchors)
+                        .put("visibleModels", f.visibleModels)
+                        .put("coverage", f.coverage?.fraction?.toDouble() ?: JSONObject.NULL),
+                )
+            }
             demos.put(obj)
         }
         // Save the screenshot of the demo just graded next to the summary.
@@ -462,6 +514,7 @@ class ARReplayHarnessTest {
         /** Cap on waiting for the app to take the launch intent (see [awaitNewProbe]). */
         const val PROBE_WAIT_MILLIS = 120_000L
         const val SHOT_WIDTH = 360
+        const val FINAL_SHOT_WIDTH = 540
         const val MIN_REPLAYED_FRAMES = 5
 
         const val VERDICT_REPLAYED = "replayed"
@@ -482,6 +535,14 @@ class ARReplayHarnessTest {
          */
         val NO_SESSION_ON_ENTRY = setOf("ar-placement", "ar-splat-room", "ar-xr")
 
+        /**
+         * Demos that open on a 3D preview and start AR from one button: the harness taps it, as
+         * a user would, so the replay reaches the AR screen (spatial-answer replayed 0 frames
+         * without it, run 46887600248).
+         */
+        val ENTRY_TAPS = mapOf("spatial-answer" to "View in your space")
+        private const val ENTRY_TAP_WAIT_MILLIS = 15_000L
+
         private val BASE = setOf(ARReplayCheck.REPLAYED, ARReplayCheck.SCENE_BRIGHTNESS)
         private val PLANES = BASE + ARReplayCheck.PLANE
         private val PLACEMENT = PLANES + setOf(
@@ -496,9 +557,11 @@ class ARReplayHarnessTest {
          */
         val CHECKS: Map<String, Set<ARReplayCheck>> = buildMap {
             listOf(
-                "ar-cloud-anchor", "ar-depth-occlusion",
-                "ar-people-occlusion", "ar-image-stabilization",
+                "ar-depth-occlusion", "ar-people-occlusion", "ar-image-stabilization",
             ).forEach { put(it, PLACEMENT) }
+            // Hosting needs ARCORE_API_KEY, which CI builds do not carry: the demo shows "Cloud
+            // Anchors not configured" and places nothing (run 46887600248). Graded on the plane.
+            put("ar-cloud-anchor", PLANES)
             // The pool is procedural geometry anchored on the plane, not a ModelNode: model
             // coverage cannot see it, so it is graded on the anchor it places.
             put("ar-pool", PLANES + ARReplayCheck.ANCHOR)

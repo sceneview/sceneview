@@ -20,8 +20,13 @@ APK="$APK_DIR/android-demo-debug.apk"
 [[ -s "$AR_CLIP" ]] || fail "AR_CLIP is missing or empty: $AR_CLIP"
 log "apk $(basename "$APK"), clip $(wc -c < "$AR_CLIP" | tr -d ' ') bytes"
 
-timeout 300 adb install -r -d "$APK" | tail -1
 PKG=io.github.sceneview.demo.qa
+# Uninstall first: every CI run signs with a fresh debug key, so `install -r` over an older build
+# fails on the signature, and a piped `| tail -1` hid it: the old app was the one tested (ARMV,
+# 02/12). A failed install is infrastructure, not an AR verdict.
+timeout 60 adb uninstall "$PKG" >/dev/null 2>&1 || true
+out=$(timeout 300 adb install -t "$APK" 2>&1 | tail -1); log "install: $out"
+if [[ "$out" != *Success* ]]; then echo infra > "$AR_OUT/verdict.txt"; fail "install failed: $out"; fi
 ACT="$PKG/io.github.sceneview.demo.MainActivity"
 CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
 timeout 30 adb shell pm grant "$PKG" android.permission.CAMERA

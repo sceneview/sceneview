@@ -16,14 +16,27 @@
 #
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
 # Env:   AR_REQUIRE_REPLAYED (default 1) — exit 1 unless at least one demo is
-#        `replayed` with a tracked plane and an anchor (and none crashed or
-#        failed, and no shard was lost).
+#        `replayed` (real frames, every check of its set passed), none crashed
+#        or failed, and no harness shard was lost. Each demo is graded on its own
+#        checks (ARReplayHarnessTest.CHECKS: plane, anchor, model coverage and
+#        brightness for the placement demos).
+#        AR_FINAL_HOLD_MS (default 25000) — each demo keeps replaying this long
+#        after grading; its last image goes into contact-sheet.png.
 #        AR_CONTROLS (default 1) — the visual control captures; 0 in a GPU mode
 #        that draws no visible pixels.
 #        AR_MODEL_CHECKS_ADVISORY — read by ar-replay-qa.sh (model-only
 #        failures become `skipped` with their reason).
 #        APK_DIR — directory holding android-demo-debug.apk and
 #        android-demo-debug-androidTest.apk.
+#
+# <out>/verdict.txt says which kind of outcome this was, for the workflow:
+#   pass  — a real replay, every demo green;
+#   fail  — a real AR verdict: a demo crashed or failed a check (no plane, no
+#           anchor, model absent or dark), or no demo replayed although the
+#           emulator's camera and ARCore were proven ready;
+#   infra — the bench never got to grade: emulator or camera not ready, APK
+#           install failed, the harness left no summary or lost a shard. The
+#           workflow retries once, then reports "not measured", never red.
 
 set -uo pipefail
 
@@ -32,6 +45,8 @@ DEMOS="${2:?demo ids}"
 APK_DIR="${APK_DIR:-apks}"
 REQUIRE="${AR_REQUIRE_REPLAYED:-1}"
 mkdir -p "$OUT"
+verdict() { echo "$1" > "$OUT/verdict.txt"; }
+verdict infra
 
 log() { echo "[ar-emulator-ci] $*"; }
 summary() { [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "$*" >> "$GITHUB_STEP_SUMMARY"; echo "$*"; }
@@ -42,8 +57,12 @@ GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 -E 'GLES:' || true
 log "renderer: $GL"
 
 # 3. The demo + test APKs (never installDebug: install the prebuilt files).
-adb install -r -d "$APK_DIR/android-demo-debug.apk" || { log "demo APK install failed"; exit 2; }
-adb install -r -d "$APK_DIR/android-demo-debug-androidTest.apk" || { log "test APK install failed"; exit 2; }
+# Uninstall first: a build signed with another debug key fails `install -r` (each CI run has its
+# own key); on a fresh AVD this is a no-op, on a reused one it avoids testing the old app.
+adb uninstall io.github.sceneview.demo.qa >/dev/null 2>&1 || true
+adb uninstall io.github.sceneview.demo.qa.test >/dev/null 2>&1 || true
+adb install -r -d "$APK_DIR/android-demo-debug.apk" || { log "demo APK install failed (infra)"; exit 2; }
+adb install -r -d "$APK_DIR/android-demo-debug-androidTest.apk" || { log "test APK install failed (infra)"; exit 2; }
 
 # 4. Film the run (screenrecord stops at 180 s; restart it in a loop).
 adb shell 'rm -f /sdcard/ar-run-*.mp4' >/dev/null 2>&1 || true
@@ -58,6 +77,9 @@ REC_PID=$!
 
 # 5. The harness.
 set +e
+# 25 s: at about one frame a second the placed model shows 30-45 s after launch (run
+# 46887600248: with 10 s the last images had the room but not yet the armchair or the pool).
+AR_FINAL_HOLD_MS="${AR_FINAL_HOLD_MS:-25000}" \
 AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
   timeout 1500 bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
@@ -80,19 +102,27 @@ python3 - "$SUM" "$REQUIRE" "$RC" <<'PY'
 import json, os, sys
 path, require, rc = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
 d = json.load(open(path))
-rows = ["| Demo | Verdict | Frames | First plane | Anchors | Models |", "|---|---|---|---|---|---|"]
-good = 0
+rows = ["| Demo | Verdict | Checks | Frames | First plane | Anchors | Models | Coverage |",
+        "|---|---|---|---|---|---|---|---|"]
+good = anchored = 0
 for e in d.get("demos", []):
     m = e.get("metrics") or {}
-    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {e.get('replayedFrames')} | "
-                f"{m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | {m.get('visibleModels')} |")
-    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0 \
-            and m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
+    checks = e.get("checks") or []
+    shown = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower() for c in checks)
+    cov = m.get("coverage")
+    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
+                f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "
+                f"{m.get('visibleModels')} | {'' if cov is None else f'{cov:.0%}'} |")
+    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0:
         good += 1
+        if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
+            anchored += 1
 text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
                   f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
-                  f"failed={d.get('failed')} total={d.get('total')} · **replayed with plane + anchor: {good}**",
-                  "", *rows])
+                  f"failed={d.get('failed')} total={d.get('total')} · **replayed: {good}** "
+                  f"(with plane + anchor: {anchored})",
+                  "", *rows, "",
+                  "The last image of every demo is in this job's artifact, `contact-sheet.png`."])
 print(text)
 s = os.environ.get("GITHUB_STEP_SUMMARY")
 if s:
@@ -100,12 +130,22 @@ if s:
 crashed = sum(e.get("verdict") == "crashed" for e in d.get("demos", []))
 failed = sum(e.get("verdict") == "failed" for e in d.get("demos", []))
 lost = d.get("missingShards") or []
-if crashed or failed or lost:
-    print(f"red: crashed={crashed} failed={failed} missing shards={lost}")
-    sys.exit(1)
-sys.exit(0 if (good > 0 or not require) else 1)
+out = os.path.dirname(path)
+def kind(k):
+    open(os.path.join(out, "verdict.txt"), "w").write(k + "\n")
+if crashed or failed:
+    print(f"red: crashed={crashed} failed={failed}")
+    kind("fail"); sys.exit(1)
+if lost:
+    print(f"not measured: harness shards lost {lost} (adb connection severed)")
+    kind("infra"); sys.exit(1)
+if good > 0 or not require:
+    kind("pass"); sys.exit(0)
+print("red: no demo replayed, although the camera and ARCore were ready")
+kind("fail"); sys.exit(1)
 PY
 VERDICT_RC=$?
+python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} - last image of each demo" || true
 fi
 
 # Every screencap, screenrecord and pull below is bounded: on
