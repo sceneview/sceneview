@@ -1,0 +1,97 @@
+name: AR on the emulator
+
+# ARCore session replay on a GitHub-hosted x86_64 emulator (KVM), graded by
+# ARReplayHarnessTest. The goal is an AR test bench that needs no phone: the
+# job is green only when ARCore really replayed the recorded session (frames,
+# a tracked plane and an anchor), never on `skipped`.
+#
+# Google's emulator recipe (developers.google.com/ar/develop/java/emulator):
+# x86/x86_64 image, API 27+, back camera `virtualscene`, and the
+# `Google_Play_Services_for_AR_*_x86_for_emulator.apk`. device-qa.yml's `ar`
+# leg booted its AVD without a back camera, so ARCore 1.57 failed session
+# creation on "Unknown camera ID 0" and every demo replayed 0 frames.
+
+on:
+  push:
+    branches: ['ci/ar-emulator**']
+  workflow_dispatch:
+    inputs:
+      demos:
+        description: Demo ids to replay (comma-separated)
+        default: ar-pool,ar-measure,ar-depth-occlusion,ar-plane-node
+
+concurrency:
+  group: ar-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build demo + harness APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch binary assets (android)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - name: Assemble
+        run: ./gradlew :samples:android-demo:assembleDebug :samples:android-demo:assembleDebugAndroidTest --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-emulator-apks
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            samples/android-demo/build/outputs/apk/debug/android-demo-debug.apk
+            samples/android-demo/build/outputs/apk/androidTest/debug/android-demo-debug-androidTest.apk
+
+  replay:
+    name: Replay (API ${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33, 34]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .claude
+      - uses: actions/download-artifact@v7
+        with:
+          name: ar-emulator-apks
+          path: apks-raw
+      - name: Flatten APKs
+        run: mkdir -p apks && find apks-raw -name '*.apk' -exec cp {} apks/ \; && ls -l apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator + ARCore replay
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          APK_DIR: apks
+          AR_MATRIX_LABEL: api-${{ matrix.api }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ inputs.demos || 'ar-pool,ar-measure,ar-depth-occlusion,ar-plane-node' }}"
+      - name: Upload captures, video and verdict
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ar-emulator-api${{ matrix.api }}
+          retention-days: 14
+          path: ar-emulator-out/
+          if-no-files-found: ignore
