@@ -1,7 +1,9 @@
 // :snippets-check — compile-only guard for the AI-first doc snippets (#2759).
 //
 // Its generated source set comes from the ```kotlin blocks of `llms.txt`,
-// `README.md`, the Android quickstart and `agents/sceneview/references/*.md`.
+// `README.md`, the Android quickstart, `agents/sceneview/SKILL.md`,
+// `agents/sceneview/references/*.md`, `agents/cursor/sceneview.mdc`, and
+// `agents/AGENTS-snippet.md`.
 // A second, hand-written source set keeps representative cold LLM answers compiling
 // against the deprecated 2.x compatibility layer. Compiling both proves that documented
 // and commonly generated snippets still match the real API: a rename that breaks either
@@ -65,9 +67,12 @@ tasks.register('generateDocSnippets', Exec) {
         "$rootDir/llms.txt",
         "$rootDir/README.md",
         "$rootDir/docs/docs/quickstart.md",
+        "$rootDir/agents/sceneview/SKILL.md",
         "$rootDir/agents/sceneview/references/cheatsheet.md",
         "$rootDir/agents/sceneview/references/migration.md",
         "$rootDir/agents/sceneview/references/recipes.md",
+        "$rootDir/agents/cursor/sceneview.mdc",
+        "$rootDir/agents/AGENTS-snippet.md",
         "$rootDir/tools/extract-doc-snippets.js",
     )
     outputs.dir("$buildDir/generated/snippets")
