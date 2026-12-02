@@ -285,10 +285,10 @@ Three settings make it work, and each one fails silently without the others:
   0 bytes. With `guest` the captures show the recorded room and the placed model, at
   about one frame a second. Give each screen 30 to 45 s.
 
-One flake to know: ARCore on the emulator does not answer `isDepthModeSupported()` the
-same way on every session start. The same image and GPU placed the armchair in one run
-and showed "Requires ARCore Depth API" in the next. The control captures relaunch a demo
-that reports a missing capability, up to three times.
+One trap to know: the harness deletes the clip it deployed when it finishes. A demo
+launched afterwards with `--es ar_playback_file` then runs on the live virtual scene, not
+on the recording. That scene has no depth, so the depth demos show "Requires ARCore Depth
+API". `ar-emulator-ci.sh` pushes the clip again before its control captures.
 
 `ar-emulator.yml` runs the harness in both GPU modes, plus control captures and a video
 (`controls/`). It runs every Monday and on `ci/ar-emulator**` branches. The `ar` leg of

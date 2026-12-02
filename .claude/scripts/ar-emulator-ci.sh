@@ -80,9 +80,13 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
 sleep 25; timeout 20 adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
-# ARCore on the emulator answers isDepthModeSupported() differently from one
-# session start to the next (measured 02/12: armchair placed in one run, "Requires
-# ARCore Depth API" in the next, same image and GPU). Relaunch up to 3 times.
+# The harness deletes the clip it deployed when it finishes, so push it again
+# from the repository: without it the demo runs on the live virtual scene, which
+# has no depth (a control without its clip shows "Requires ARCore Depth API").
+SRC_CLIP="samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4"
+timeout 30 adb shell mkdir -p "$(dirname "$CLIP")" >/dev/null 2>&1
+timeout 120 adb push "$SRC_CLIP" "$CLIP" >/dev/null 2>&1 || log "could not push $SRC_CLIP"
+timeout 15 adb shell ls -l "$CLIP" | sed 's/^/[ar-emulator-ci] control clip: /'
 control() { # <demo> <seconds before the second capture>
   local demo="$1" late="$2" try
   for try in 1 2 3; do
@@ -94,7 +98,7 @@ control() { # <demo> <seconds before the second capture>
     sleep 20; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
     timeout 30 adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
     if timeout 15 adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
-      log "control $demo: capability reported missing (try $try), relaunching"
+      log "control $demo: capability reported missing (try $try): is the clip on the device? relaunching"
       timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
       continue
     fi
