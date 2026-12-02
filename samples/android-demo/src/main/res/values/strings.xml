@@ -411,7 +411,7 @@
     <string name="spatial_back_to_card">Back to 3D answer</string>
     <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
     <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
-    <string name="spatial_ar_note">Real scale · 1 metre in the payload = 1 metre in AR. Compare visually; placement depends on surface tracking.</string>
+    <string name="spatial_ar_note">Real scale · 1 metre here is 1 metre in your room. Compare visually; placement depends on surface tracking.</string>
     <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
     <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
     <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>

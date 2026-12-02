@@ -12,6 +12,6 @@
     <!-- Live status over the camera (#4649): what the occlusion is doing right now. -->
     <string name="ar_people_status_off">Occlusion off: the armchair draws over everyone</string>
     <string name="ar_people_status_starting">Starting people detection…</string>
-    <string name="ar_people_status_searching">No person in view. Ask someone to step in front of the armchair. Works best outdoors</string>
+    <string name="ar_people_status_searching">No person in view. Ask someone to step in front of the armchair</string>
     <string name="ar_people_status_detected">Person detected: they hide the armchair where they stand in front of it</string>
 </resources>

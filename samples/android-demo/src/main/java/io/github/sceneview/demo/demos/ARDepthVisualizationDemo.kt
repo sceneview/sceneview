@@ -9,7 +9,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -327,11 +330,30 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                     contentColor = Color.White,
                     shape = MaterialTheme.shapes.small
                 ) {
-                    Text(
-                        text = "Near (~0.3 m) ──── Far (~5 m)",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("Near (~0.3 m)", style = MaterialTheme.typography.labelMedium)
+                            Text("Far (~5 m)", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(0f, 1f / 3f, 2f / 3f, 1f).map {
+                                            Color(DepthVisualization.falseColorArgb(it))
+                                        },
+                                    ),
+                                    shape = RoundedCornerShape(3.dp),
+                                ),
+                        )
+                    }
                 }
             }
 

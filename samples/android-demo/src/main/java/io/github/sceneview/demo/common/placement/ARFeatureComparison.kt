@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -178,8 +179,12 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         },
         topOverlay = {
             if (supported && feature == PlacementFeature.DEPTH) {
-                DemoStatusCard(DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
-                    DepthOcclusionCopy.stateConsequence(control.enabled))
+                DemoStatusCard(
+                    text = DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
+                        DepthOcclusionCopy.stateConsequence(control.enabled),
+                    tone = DemoStatusTone.Guidance,
+                    icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                )
             }
             val peopleLive = feature == PlacementFeature.PEOPLE && cameraReady && !cameraFailed
             if (supported && peopleLive) {

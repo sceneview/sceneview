@@ -362,6 +362,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                         // query, no Image acquire/close lifecycle. Drives the HUD.
                         val snapshot = SemanticLabel.values()
                             .map { LabelFraction(it, frame.semanticLabelFraction(it)) }
+                            .filter { (it.fraction * 100).toInt() > 0 }
                             .sortedByDescending { it.fraction }
                             .take(3)
                         topLabels = snapshot
@@ -656,7 +657,7 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
                 .height(8.dp)
                 .width((80f * clampedFraction).dp)
                 .background(
-                    color = Color(0xFF4FC3F7),
+                    color = Color(SemanticsOverlay.PALETTE_ARGB[label.ordinal]),
                     shape = RoundedCornerShape(4.dp)
                 )
         )
