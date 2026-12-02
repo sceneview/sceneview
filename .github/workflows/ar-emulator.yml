@@ -89,6 +89,8 @@ jobs:
         env:
           APK_DIR: apks
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}
+          # Visual controls only where pixels render (guest).
+          AR_CONTROLS: ${{ matrix.gpu == 'guest' && '1' || '0' }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis

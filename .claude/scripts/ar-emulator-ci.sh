@@ -45,7 +45,7 @@ adb shell 'rm -f /sdcard/ar-run-*.mp4' >/dev/null 2>&1 || true
 (
   i=0
   while :; do
-    adb shell screenrecord --bit-rate 4000000 --time-limit 170 "/sdcard/ar-run-$i.mp4" >/dev/null 2>&1 || break
+    timeout 190 adb shell screenrecord --bit-rate 4000000 --time-limit 170 "/sdcard/ar-run-$i.mp4" >/dev/null 2>&1 || break
     i=$((i + 1))
   done
 ) &
@@ -58,24 +58,27 @@ AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" A
 RC=$?
 
 kill "$REC_PID" >/dev/null 2>&1
-adb shell pkill -INT screenrecord >/dev/null 2>&1 || true
+timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1 || true
 sleep 3
 for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
-  adb pull "$f" "$OUT/" >/dev/null 2>&1 || true
+  timeout 60 adb pull "$f" "$OUT/" >/dev/null 2>&1 || true
 done
 
+# Every adb call below is bounded: on swiftshader_indirect, screencap and
+# screenrecord can block forever (run 46850604710 hung 40 min after a PASS).
 # 5b. Rendering controls. The harness grades each demo at its first plane and
 # measures coverage from projected bounds, not pixels, so these captures are
 # the visual proof. Measured on 02/12: with `-gpu guest` (API 30) the 45 s
 # capture shows the recorded room and the placed armchair; with
 # `swiftshader_indirect` the 3D view stays flat and screencap returns 0 bytes.
+if [[ "${AR_CONTROLS:-1}" == "1" ]]; then
 PKG=io.github.sceneview.demo.qa
 ACT="$PKG/io.github.sceneview.demo.MainActivity"
 CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
 mkdir -p "$OUT/controls"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
-sleep 25; adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
+sleep 25; timeout 20 adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 # ARCore on the emulator answers isDepthModeSupported() differently from one
 # session start to the next (measured 02/12: armchair placed in one run, "Requires
@@ -86,19 +89,19 @@ control() { # <demo> <seconds before the second capture>
     adb shell am force-stop "$PKG" >/dev/null 2>&1
     adb logcat -c >/dev/null 2>&1
     adb shell am start -n "$ACT" --es demo "$demo" --es ar_playback_file "$CLIP" >/dev/null 2>&1
-    adb shell screenrecord --bit-rate 4000000 --time-limit $((20 + late + 5)) "/sdcard/ar-control-$demo.mp4" >/dev/null 2>&1 &
+    timeout $((20 + late + 20)) adb shell screenrecord --bit-rate 4000000 --time-limit $((20 + late + 5)) "/sdcard/ar-control-$demo.mp4" >/dev/null 2>&1 &
     local rec=$!
-    sleep 20; adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
-    adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
-    if adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
+    sleep 20; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
+    timeout 30 adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
+    if timeout 15 adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
       log "control $demo: capability reported missing (try $try), relaunching"
-      adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
+      timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
       continue
     fi
-    sleep "$late"; adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
+    sleep "$late"; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
     wait "$rec" 2>/dev/null; sleep 2
-    adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
-    adb logcat -d -s ARReplay:I > "$OUT/controls/$demo-ARReplay.txt" 2>/dev/null || true
+    timeout 60 adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
+    timeout 20 adb logcat -d -s ARReplay:I > "$OUT/controls/$demo-ARReplay.txt" 2>/dev/null || true
     log "control $demo: captured (try $try)"
     break
   done
@@ -106,6 +109,9 @@ control() { # <demo> <seconds before the second capture>
 }
 control ar-depth-occlusion 25
 control ar-pool 25
+else
+  log "controls skipped (AR_CONTROLS=0: this GPU mode draws no visible pixels)"
+fi
 
 # 6. Verdict: the job is only green on a real replay.
 SUM="$OUT/ar-qa-summary.json"
