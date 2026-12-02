@@ -69,8 +69,8 @@ nav[aria-label="Main navigation"] a[aria-current]:before{content:'';position:abs
 .page-intro{max-width:var(--max);margin:auto;padding:clamp(64px,9vw,140px) var(--gutter) clamp(48px,6vw,96px);position:relative}
 .page-intro h1{max-width:13ch}
 .page-intro p:not(.eyebrow){font-size:clamp(1.0625rem,1.3vw,1.25rem);color:var(--fg);max-width:40ch;margin-left:auto;margin-right:8%}
-.page-intro.compact{padding-bottom:40px}
-.page-intro.compact h1{font-size:clamp(2.8rem,6.4vw,6.4rem);max-width:none}
+.page-intro.compact{padding-top:clamp(28px,3.5vw,56px);padding-bottom:clamp(20px,2.2vw,32px)}
+.page-intro.compact h1{font-size:clamp(2.4rem,4.4vw,4.4rem);max-width:none}
 .page-intro.compact p:not(.eyebrow){margin-left:0}
 .compose-section,.docs-links,.sponsor-work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,120px);align-items:start}
 .compose-section>*,.playground-layout>*,.docs-links>*{min-width:0}
