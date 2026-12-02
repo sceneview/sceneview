@@ -77,15 +77,35 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
 sleep 25; adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
-adb shell am start -n "$ACT" --es demo ar-depth-occlusion --es ar_playback_file "$CLIP" >/dev/null 2>&1
-adb shell screenrecord --bit-rate 4000000 --time-limit 60 /sdcard/ar-control.mp4 >/dev/null 2>&1 &
-CTRL_REC=$!
-sleep 20; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-20s.png"
-sleep 25; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-45s.png"
-wait "$CTRL_REC" 2>/dev/null; sleep 2
-adb pull /sdcard/ar-control.mp4 "$OUT/controls/ar-depth-occlusion.mp4" >/dev/null 2>&1 || true
-adb logcat -d -s ARReplay:I > "$OUT/controls/ar-depth-occlusion-ARReplay.txt" 2>/dev/null || true
-adb shell am force-stop "$PKG" >/dev/null 2>&1
+# ARCore on the emulator answers isDepthModeSupported() differently from one
+# session start to the next (measured 02/12: armchair placed in one run, "Requires
+# ARCore Depth API" in the next, same image and GPU). Relaunch up to 3 times.
+control() { # <demo> <seconds before the second capture>
+  local demo="$1" late="$2" try
+  for try in 1 2 3; do
+    adb shell am force-stop "$PKG" >/dev/null 2>&1
+    adb logcat -c >/dev/null 2>&1
+    adb shell am start -n "$ACT" --es demo "$demo" --es ar_playback_file "$CLIP" >/dev/null 2>&1
+    adb shell screenrecord --bit-rate 4000000 --time-limit $((20 + late + 5)) "/sdcard/ar-control-$demo.mp4" >/dev/null 2>&1 &
+    local rec=$!
+    sleep 20; adb exec-out screencap -p > "$OUT/controls/$demo-20s.png"
+    adb shell uiautomator dump /sdcard/ar-control-ui.xml >/dev/null 2>&1
+    if adb shell cat /sdcard/ar-control-ui.xml 2>/dev/null | grep -q "available on this device"; then
+      log "control $demo: capability reported missing (try $try), relaunching"
+      adb shell pkill -INT screenrecord >/dev/null 2>&1; wait "$rec" 2>/dev/null
+      continue
+    fi
+    sleep "$late"; adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
+    wait "$rec" 2>/dev/null; sleep 2
+    adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
+    adb logcat -d -s ARReplay:I > "$OUT/controls/$demo-ARReplay.txt" 2>/dev/null || true
+    log "control $demo: captured (try $try)"
+    break
+  done
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+}
+control ar-depth-occlusion 25
+control ar-pool 25
 
 # 6. Verdict: the job is only green on a real replay.
 SUM="$OUT/ar-qa-summary.json"
