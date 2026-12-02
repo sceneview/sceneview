@@ -46,9 +46,9 @@ git history (`b1dc1dc59`), so the backdrop does not change.
 `prompts.json`, `heroes.json` and `store.json`, and of the two AR occlusion cards below. The
 earlier `damaged_helmet.webp` and the stylised `hero.webp` are deleted, so nothing can be
 generated from either again. On Android only the AR occlusion items are still generated from
-it; the other helmet items feed iOS imagesets, which are not regenerated (iOS is end of life).
-The unused `preview_hero_model_viewer.webp` still shows the Damaged Helmet: no page draws it
-and release builds shrink unused resources.
+it; the other helmet items fed iOS imagesets, which are not regenerated (iOS is end of life).
+The unused hero `preview_hero_model_viewer` (Android WebP and iOS imageset), which still
+showed the Damaged Helmet and which no page drew, was removed by #4951.
 
 ### Cards cropped from real captures (#3836)
 
@@ -206,37 +206,17 @@ b1dc1dc59:samples/android-demo/src/main/res/drawable-nodpi/<name>.webp`, decoded
 
 The iOS demo reads the same art from `samples/ios-demo/SceneViewDemo/Assets.xcassets/
 preview_<scene_id>.imageset/` — one universal JPEG per appearance (`preview_<id>.jpg` for
-light, `preview_<id>_dark.jpg` for dark; no 1x/2x/3x scales), 800×640 like the Android cards,
-plus the dark-only `preview_hero_model_viewer.jpg` at 1600×1000. `--format jpg` writes the
-same crop of the same raw as a JPEG (q85) instead of a WebP, so an iOS imageset is one
-`gen.py` run plus a rename. iOS scene ids do not all match Android demo ids — the table is
-the mapping, and it is the only place it is written down:
+light, `preview_<id>_dark.jpg` for dark; no 1x/2x/3x scales), 800×640 like the Android cards.
+`DemoItem.previewImageName` is the only lookup: `preview_` + the scene's `@sceneId` with
+hyphens turned into underscores, so an imageset whose name matches no `@sceneId` is never
+drawn. `--format jpg` writes the same crop of the same raw as a JPEG (q85) instead of a WebP,
+so a generated iOS card is one `gen.py` run plus a rename.
 
-| Imageset | Files | `gen.py` item | Notes |
-|---|---|---|---|
-| `preview_hero_model_viewer` | `preview_hero_model_viewer.jpg` (1600×1000, dark only) | `heroes.json` → `model-viewer`, `--kind hero` | Also the `BrowseOnlineModelsCard` artwork. |
-| `preview_model_viewer` | `preview_model_viewer.jpg`, `_dark.jpg` | `prompts.json` → `model-viewer` | Same scene as the Android card. |
-| `preview_dynamic_sky` | `preview_dynamic_sky.jpg`, `_dark.jpg` | `prompts.json` → `lighting-lab` | iOS `dynamic-sky` is Android's Lighting Lab Sky tab (`DemoDeepLinkRegistry`), so it takes the Lighting Lab card. |
-| `preview_materials` | `preview_materials.jpg`, `_dark.jpg` | `prompts.json` → `materials` | Same scene as the Android card. |
-| `preview_fog` | `preview_fog.jpg`, `_dark.jpg` | `prompts.json` → `fog` | iOS still lists `fog` as its own card (`FogScene.swift`); Android folded it into Lighting Lab in #3464, so `fog` is an iOS-only item and nothing under `drawable-nodpi/` consumes it. |
-
-```bash
-GEMINI_ENV_FILE=~/path/to/env-with-GEMINI_API_KEY python3 tools/demo-previews/gen.py \
-  tools/demo-previews/prompts.json /tmp/ios --refs tools/demo-previews/refs --format jpg \
-  --only model-viewer,materials,lighting-lab,fog
-GEMINI_ENV_FILE=~/path/to/env-with-GEMINI_API_KEY python3 tools/demo-previews/gen.py \
-  tools/demo-previews/heroes.json /tmp/ios --kind hero --refs tools/demo-previews/refs --format jpg
-X=samples/ios-demo/SceneViewDemo/Assets.xcassets
-cp /tmp/ios/jpg/preview_model_viewer_light.jpg  $X/preview_model_viewer.imageset/preview_model_viewer.jpg
-cp /tmp/ios/jpg/preview_model_viewer_dark.jpg   $X/preview_model_viewer.imageset/preview_model_viewer_dark.jpg
-cp /tmp/ios/jpg/preview_lighting_lab_light.jpg  $X/preview_dynamic_sky.imageset/preview_dynamic_sky.jpg
-cp /tmp/ios/jpg/preview_lighting_lab_dark.jpg   $X/preview_dynamic_sky.imageset/preview_dynamic_sky_dark.jpg
-cp /tmp/ios/jpg/preview_materials_light.jpg     $X/preview_materials.imageset/preview_materials.jpg
-cp /tmp/ios/jpg/preview_materials_dark.jpg      $X/preview_materials.imageset/preview_materials_dark.jpg
-cp /tmp/ios/jpg/preview_fog_light.jpg           $X/preview_fog.imageset/preview_fog.jpg
-cp /tmp/ios/jpg/preview_fog_dark.jpg            $X/preview_fog.imageset/preview_fog_dark.jpg
-cp /tmp/ios/jpg/preview_hero_model_viewer.jpg   $X/preview_hero_model_viewer.imageset/
-```
+The `gen.py` imagesets this section used to list are gone or superseded:
+`preview_model_viewer` is a simulator capture (see "iOS cards re-captured for #4951" below),
+`preview_materials` carries the Android card, and `preview_hero_model_viewer`,
+`preview_dynamic_sky` (`dynamic-sky` is an alias of `lighting` since #4277) and `preview_fog`
+(no `fog` scene) no longer exist. All but `preview_fog` showed the Damaged Helmet.
 
 The iOS cards of demos Android also lists are copies of the Android cards (see "Cards shared
 with Android" below). The other iOS imagesets were
