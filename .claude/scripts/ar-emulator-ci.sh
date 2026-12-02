@@ -80,16 +80,16 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
 sleep 25; timeout 20 adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
-# The harness deletes the clip it deployed when it finishes, so push it again
-# from the repository: without it the demo runs on the live virtual scene, which
-# has no depth (a control without its clip shows "Requires ARCore Depth API").
-SRC_CLIP="samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4"
-# Android 11+ keeps the shell out of Android/data/<pkg>: push to /data/local/tmp,
-# then copy as the (debuggable) app itself.
-[[ -f "$SRC_CLIP" ]] || log "clip missing from the checkout: $SRC_CLIP"
-timeout 120 adb push "$SRC_CLIP" /data/local/tmp/ar-clip.mp4 2>&1 | tail -1 | sed 's/^/[ar-emulator-ci] push: /'
-timeout 60 adb shell "run-as $PKG sh -c 'mkdir -p $(dirname "$CLIP") && cp /data/local/tmp/ar-clip.mp4 $CLIP'" 2>&1 | sed 's/^/[ar-emulator-ci] run-as: /'
-timeout 15 adb shell ls -l "$CLIP" 2>&1 | sed 's/^/[ar-emulator-ci] control clip: /'
+# The harness deletes the clip it deployed when it finishes; without it a demo
+# runs on the live virtual scene, which has no depth (a control without its clip
+# shows "Requires ARCore Depth API"). Neither `adb push` nor `run-as` can write
+# Android/data/<pkg> on this image (measured: "Permission denied"), so the app
+# writes it itself: the session-mp4 tab of ar-rerun extracts the clip bundled in
+# the debug build into files/ar-recordings/ (extractBundledRecordings, #934).
+timeout 10 adb shell ls -ld "/sdcard/Android/data/$PKG" "/sdcard/Android/data/$PKG/files" 2>&1 | sed 's/^/[ar-emulator-ci] shell view: /'
+adb shell am start -n "$ACT" --es demo ar-rerun --es tab 1 >/dev/null 2>&1
+sleep 20
+adb shell am force-stop "$PKG" >/dev/null 2>&1
 control() { # <demo> <seconds before the second capture>
   local demo="$1" late="$2" try
   for try in 1 2 3; do

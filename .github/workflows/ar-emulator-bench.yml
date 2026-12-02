@@ -25,11 +25,12 @@ name: AR emulator bench (reusable)
 # show the recorded room and the placed model. Rendering is slow (about one
 # frame a second): give each screen 30-45 s and grade from the ARReplay log.
 #
-# Pushing the clip: on API 30 the shell cannot write Android/data/<pkg>
-# (`adb push` there fails with "could not push"). Push to /data/local/tmp, then
-# copy it as the debuggable app:
-#   adb push "$AR_CLIP" /data/local/tmp/ar.mp4
-#   adb shell "run-as $PKG sh -c 'mkdir -p $DIR && cp /data/local/tmp/ar.mp4 $DIR/'"
+# Getting the clip to the app: on this API 30 image neither `adb push` nor
+# `run-as` can write Android/data/<pkg> ("Permission denied", measured 02/12),
+# so a script that pushes AR_CLIP there (as on a phone) finds no clip. Let the
+# debug build copy the clip itself: ship it in the debug assets and extract it
+# into getExternalFilesDir() on launch, as SceneView's demo does
+# (extractBundledRecordings), or copy it from an instrumentation test.
 
 on:
   workflow_call:

@@ -288,7 +288,9 @@ Three settings make it work, and each one fails silently without the others:
 One trap to know: the harness deletes the clip it deployed when it finishes. A demo
 launched afterwards with `--es ar_playback_file` then runs on the live virtual scene, not
 on the recording. That scene has no depth, so the depth demos show "Requires ARCore Depth
-API". `ar-emulator-ci.sh` pushes the clip again before its control captures.
+API". On this image the shell cannot write `Android/data/<pkg>` (`adb push` and `run-as`
+both get "Permission denied"), so `ar-emulator-ci.sh` opens `ar-rerun` on its session-mp4
+tab first: the debug build extracts its bundled clip into `files/ar-recordings/` itself.
 
 `ar-emulator.yml` runs the harness in both GPU modes, plus control captures and a video
 (`controls/`). It runs every Monday and on `ci/ar-emulator**` branches. The `ar` leg of
