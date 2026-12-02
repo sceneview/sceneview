@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/dimension-marks-proof.yml
+      - samples/android-demo/src/debug/java/io/github/sceneview/demo/DimensionMarksQaActivity.kt
+      - sceneview/src/main/java/io/github/sceneview/DimensionMarks.kt
   workflow_dispatch:
 
 permissions:

@@ -79,7 +79,7 @@ class DimensionMarksQaActivity : ComponentActivity() {
 
     private companion object {
         const val EXTRA_YAW = "yaw"
-        const val DISTANCE = 3.4
+        const val DISTANCE = 6.0
         val BOX_COLOUR = androidx.compose.ui.graphics.Color(0xFFB4532A)
     }
 }
