@@ -84,9 +84,12 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1
 # from the repository: without it the demo runs on the live virtual scene, which
 # has no depth (a control without its clip shows "Requires ARCore Depth API").
 SRC_CLIP="samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4"
-timeout 30 adb shell mkdir -p "$(dirname "$CLIP")" >/dev/null 2>&1
-timeout 120 adb push "$SRC_CLIP" "$CLIP" >/dev/null 2>&1 || log "could not push $SRC_CLIP"
-timeout 15 adb shell ls -l "$CLIP" | sed 's/^/[ar-emulator-ci] control clip: /'
+# Android 11+ keeps the shell out of Android/data/<pkg>: push to /data/local/tmp,
+# then copy as the (debuggable) app itself.
+[[ -f "$SRC_CLIP" ]] || log "clip missing from the checkout: $SRC_CLIP"
+timeout 120 adb push "$SRC_CLIP" /data/local/tmp/ar-clip.mp4 2>&1 | tail -1 | sed 's/^/[ar-emulator-ci] push: /'
+timeout 60 adb shell "run-as $PKG sh -c 'mkdir -p $(dirname "$CLIP") && cp /data/local/tmp/ar-clip.mp4 $CLIP'" 2>&1 | sed 's/^/[ar-emulator-ci] run-as: /'
+timeout 15 adb shell ls -l "$CLIP" 2>&1 | sed 's/^/[ar-emulator-ci] control clip: /'
 control() { # <demo> <seconds before the second capture>
   local demo="$1" late="$2" try
   for try in 1 2 3; do
