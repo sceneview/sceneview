@@ -738,8 +738,6 @@ class DemoScaffoldBottomBandTest {
         const val OVERLAY_PROBE = "bottom-overlay-probe"
         const val SCENE_PROBE = "scene-probe"
 
-        /** Headline of the SDK tracking-limited coaching card. */
-
         /** Rounding of a dp measured through pixels at this density. */
         const val HALF_A_DP = 0.5f
 
