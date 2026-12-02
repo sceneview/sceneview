@@ -514,6 +514,7 @@ jobs:
           fi
           if [ "$AR" != "true" ] && [ "$FORCE" != "true" ]; then
             echo "No AR path changed: the AR replay is not concerned."
+            echo "### AR replay: not concerned (no AR path changed), passed without replaying" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if [ -n "$PR" ] && gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx skip-ar-bench; then
