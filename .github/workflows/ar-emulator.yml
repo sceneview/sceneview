@@ -126,6 +126,13 @@ jobs:
           path: apks-raw
       - name: Flatten APKs
         run: mkdir -p apks && find apks-raw -name '*.apk' -exec cp {} apks/ \; && ls -l apks
+      # Pillow for contact-sheet.png: the runner's system Python refuses pip installs (PEP 668),
+      # so the board was missing on the first runs.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Pillow for the contact sheet
+        run: python3 -m pip install --quiet pillow
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

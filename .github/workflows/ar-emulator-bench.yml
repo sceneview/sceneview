@@ -36,6 +36,14 @@ name: AR emulator bench (reusable)
 # it in the debug assets and extract it on launch, as SceneView's demo does
 # (extractBundledRecordings). API 29 lets `adb push` write there, but its
 # system_server ran out of memory mid-run (16 MB heap limit): not recommended.
+#
+# Verdict (pass / fail / infra). A failure before `command` starts (emulator,
+# KVM, ARCore sideload) is infra: the job retries once on a fresh emulator,
+# then reports "not measured" as a warning, never red. Once `command` runs,
+# its exit code decides, unless it writes `$AR_OUT/verdict.txt` (pass, fail or
+# infra) itself, e.g. infra when its `adb install` fails. Install with
+# `adb uninstall` first: every CI run signs with a fresh debug key, so
+# `install -r` over an older build fails, and a piped install hides it.
 
 on:
   workflow_call:
@@ -96,28 +104,77 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Emulator, ARCore, then the caller's command
+        id: run1
+        continue-on-error: true
         uses: ReactiveCircus/android-emulator-runner@v2
-        env:
+        env: &bench-env
           APK_DIR: ${{ github.workspace }}/ar-bench-apks
           AR_CLIP: ${{ github.workspace }}/.sceneview-bench/samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4
           AR_OUT: ${{ github.workspace }}/ar-bench-out
           BENCH_COMMAND: ${{ inputs.command }}
           # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
           GITHUB_TOKEN: ${{ github.token }}
-        with:
+        with: &bench-emulator
           api-level: ${{ inputs.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu ${{ inputs.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
           disable-animations: true
-          # One line: the action runs each script line in its own `sh -c`.
-          script: mkdir -p "$AR_OUT" && bash .sceneview-bench/.claude/scripts/ar-emulator-prepare.sh "$AR_OUT" && bash -c "$BENCH_COMMAND"
+          # One line: the action runs each script line in its own `sh -c`. `.command-started`
+          # marks that the emulator, ARCore and the prepare step were ready: without it the
+          # failure is the infrastructure's, never the app's.
+          script: mkdir -p "$AR_OUT" && bash .sceneview-bench/.claude/scripts/ar-emulator-prepare.sh "$AR_OUT" && touch "$AR_OUT/.command-started" && bash -c "$BENCH_COMMAND"
+      - name: Outcome of the first attempt
+        id: kind1
+        env:
+          OUTCOME: ${{ steps.run1.outcome }}
+        run: &bench-classify |
+          # pass | fail | infra. The caller's command may write $AR_OUT/verdict.txt itself (an
+          # install that failed is infra, for example); otherwise its exit code decides, once
+          # the emulator, ARCore and the prepare step were ready.
+          if [ -s ar-bench-out/verdict.txt ]; then kind=$(tr -d '[:space:]' < ar-bench-out/verdict.txt)
+          elif [ ! -f ar-bench-out/.command-started ]; then kind=infra
+          elif [ "$OUTCOME" = success ]; then kind=pass
+          else kind=fail; fi
+          case "$kind" in pass|fail|infra) ;; *) kind=fail ;; esac
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "attempt outcome: $OUTCOME, verdict: $kind"
+      - name: Keep the first attempt's captures
+        if: steps.kind1.outputs.kind == 'infra'
+        run: mv ar-bench-out ar-bench-out-attempt1 2>/dev/null || true
+      - name: Emulator, ARCore, then the caller's command (retry after an infrastructure failure)
+        id: run2
+        if: steps.kind1.outputs.kind == 'infra'
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env: *bench-env
+        with: *bench-emulator
+      - name: Outcome of the retry
+        id: kind2
+        if: steps.kind1.outputs.kind == 'infra'
+        env:
+          OUTCOME: ${{ steps.run2.outcome }}
+        run: *bench-classify
+      - name: AR verdict
+        env:
+          KIND: ${{ steps.kind2.outputs.kind || steps.kind1.outputs.kind }}
+        run: |
+          case "$KIND" in
+            pass) echo "AR bench: pass" ;;
+            fail) echo "::error::AR bench failed a real check: see the job log and the captures artifact"; exit 1 ;;
+            *)
+              msg="AR bench not measured: infrastructure failure twice (emulator, KVM, ARCore, adb or install). Not an AR verdict."
+              echo "::warning::$msg"
+              echo "### $msg" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
       - name: Upload captures and logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact-name }}-${{ github.run_attempt }}
           retention-days: 14
-          path: ar-bench-out/
+          path: |
+            ar-bench-out/
+            ar-bench-out-attempt1/
           if-no-files-found: ignore

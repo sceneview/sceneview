@@ -57,6 +57,10 @@ GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 -E 'GLES:' || true
 log "renderer: $GL"
 
 # 3. The demo + test APKs (never installDebug: install the prebuilt files).
+# Uninstall first: a build signed with another debug key fails `install -r` (each CI run has its
+# own key); on a fresh AVD this is a no-op, on a reused one it avoids testing the old app.
+adb uninstall io.github.sceneview.demo.qa >/dev/null 2>&1 || true
+adb uninstall io.github.sceneview.demo.qa.test >/dev/null 2>&1 || true
 adb install -r -d "$APK_DIR/android-demo-debug.apk" || { log "demo APK install failed (infra)"; exit 2; }
 adb install -r -d "$APK_DIR/android-demo-debug-androidTest.apk" || { log "test APK install failed (infra)"; exit 2; }
 
@@ -141,7 +145,7 @@ print("red: no demo replayed, although the camera and ARCore were ready")
 kind("fail"); sys.exit(1)
 PY
 VERDICT_RC=$?
-python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} — last image of each demo" || true
+python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} - last image of each demo" || true
 fi
 
 # Every screencap, screenrecord and pull below is bounded: on

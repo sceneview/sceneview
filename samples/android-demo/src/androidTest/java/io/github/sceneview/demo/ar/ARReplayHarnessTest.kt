@@ -238,21 +238,30 @@ class ARReplayHarnessTest {
             VERDICT_ALIVE -> REASON_NO_SESSION
             else -> null
         }
-        if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) captureFinalImage(item.key)
-        return DemoResult(item, verdict, observation, results, reason)
+        val final = if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) {
+            captureFinalImage(item.key, probe)
+        } else {
+            null
+        }
+        return DemoResult(item, verdict, observation, results, reason, final)
     }
 
     /** Lets the demo run [finalHoldMillis] more, then saves its last image as `<key>-final.png`. */
-    private fun captureFinalImage(key: String) {
+    private fun captureFinalImage(key: String, probe: ARReplayProbe?): ARReplayObservation? {
         val end = SystemClock.uptimeMillis() + finalHoldMillis
         while (SystemClock.uptimeMillis() < end && isDemoProcessAlive()) SystemClock.sleep(POLL_MILLIS)
-        if (!isDemoProcessAlive()) return
-        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        if (!isDemoProcessAlive()) return null
+        // Observed with the image, so the board can say whether a missing model is a lost anchor
+        // (as ARMV#447) or a model that tracks but does not draw.
+        val final = probe?.observe()
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: return final
         val w = FINAL_SHOT_WIDTH
         val h = (full.height.toFloat() / full.width * w).toInt().coerceAtLeast(1)
         val shot = Bitmap.createScaledBitmap(full, w, h, true)
         full.recycle()
         saveScreenshot("$key-final", shot)
+        return final
     }
 
     /** Every frame-count-independent signal a check waits for has arrived. */
@@ -370,6 +379,8 @@ class ARReplayHarnessTest {
         val observation: ARReplayObservation,
         val checks: List<ARReplayCheckResult>,
         val reason: String? = null,
+        /** The probe again when the last image is taken: did the anchor and the model last? */
+        val final: ARReplayObservation? = null,
     ) {
         val key: String get() = item.key
     }
@@ -415,6 +426,16 @@ class ARReplayHarnessTest {
                 .put("metrics", metrics)
                 .put("checks", checks)
             if (r.reason != null) obj.put("reason", r.reason)
+            r.final?.let { f ->
+                obj.put(
+                    "final",
+                    JSONObject()
+                        .put("frames", f.frames)
+                        .put("trackedAnchors", f.trackedAnchors)
+                        .put("visibleModels", f.visibleModels)
+                        .put("coverage", f.coverage?.fraction?.toDouble() ?: JSONObject.NULL),
+                )
+            }
             demos.put(obj)
         }
         // Save the screenshot of the demo just graded next to the summary.

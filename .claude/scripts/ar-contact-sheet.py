@@ -42,12 +42,17 @@ def main() -> None:
         if not shot.is_file():
             shot = out / "ar-replay" / f"{safe}.png"
         failed = [c.get("check") for c in demo.get("checks", []) if not c.get("passed")]
-        tiles.append((key, demo.get("verdict", "?"), failed, shot if shot.is_file() else None))
+        last = demo.get("final")
+        # What the probe saw with the last image: a lost anchor (ARMV#447) or a model that
+        # tracks but does not draw read differently on the board.
+        last_txt = (f"last: anchors {last.get('trackedAnchors')}, models {last.get('visibleModels')}"
+                    if last else "")
+        tiles.append((key, demo.get("verdict", "?"), failed, last_txt, shot if shot.is_file() else None))
     if not tiles:
         print("ar-contact-sheet: no demo in the summary")
         return
 
-    tile_w, tile_h, label_h, cols = 270, 585, 46, min(6, len(tiles))
+    tile_w, tile_h, label_h, cols = 270, 585, 62, min(6, len(tiles))
     rows = (len(tiles) + cols - 1) // cols
     head = 40 if title else 0
     board = Image.new("RGB", (cols * tile_w, head + rows * (tile_h + label_h)), (13, 17, 23))
@@ -55,7 +60,7 @@ def main() -> None:
     font = ImageFont.load_default()
     if title:
         draw.text((10, 12), title, fill=(230, 237, 243), font=font)
-    for n, (key, verdict, failed, shot) in enumerate(tiles):
+    for n, (key, verdict, failed, last_txt, shot) in enumerate(tiles):
         x, y = (n % cols) * tile_w, head + (n // cols) * (tile_h + label_h)
         if shot:
             img = Image.open(shot).convert("RGB")
@@ -68,6 +73,8 @@ def main() -> None:
         draw.text((x + 8, y + tile_h + 5), key, fill=(255, 255, 255), font=font)
         draw.text((x + 8, y + tile_h + 22), verdict + (" — " + ", ".join(failed) if failed else ""),
                   fill=(255, 255, 255), font=font)
+        if last_txt:
+            draw.text((x + 8, y + tile_h + 39), last_txt, fill=(255, 255, 255), font=font)
     board.save(out / "contact-sheet.png")
     print(f"ar-contact-sheet: {len(tiles)} demos -> {out / 'contact-sheet.png'}")
 
