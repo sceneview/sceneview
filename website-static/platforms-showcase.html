@@ -43,8 +43,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="stylesheet" href="styles.css">
-    <script src="js/filament/filament.js"></script>
-    <script src="js/sceneview.js?v=4.79.0"></script>
+    <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
+    <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
     <style>
         /* ===== PAGE LAYOUT ===== */
         .platforms-page {
@@ -104,7 +104,7 @@
             font-size: 0.8rem;
             font-weight: 600;
             letter-spacing: 0.08em;
-            text-transform: uppercase;
+            text-transform:none;
             background: rgba(255, 255, 255, 0.15);
             padding: 8px 20px;
             border-radius: 9999px;
@@ -155,7 +155,7 @@
         .platforms-hero__stat-label {
             font-size: 0.75rem;
             font-weight: 600;
-            text-transform: uppercase;
+            text-transform:none;
             letter-spacing: 0.1em;
             opacity: 0.7;
         }
@@ -302,7 +302,7 @@
         .platform-card__badge {
             font-size: 0.65rem;
             font-weight: 700;
-            text-transform: uppercase;
+            text-transform:none;
             letter-spacing: 0.08em;
             padding: 4px 12px;
             border-radius: 9999px;
@@ -444,7 +444,7 @@
         .architecture-diagram__layer-label {
             font-size: 0.7rem;
             font-weight: 700;
-            text-transform: uppercase;
+            text-transform:none;
             letter-spacing: 0.1em;
             color: var(--color-on-surface-variant);
             margin-bottom: 8px;
@@ -460,7 +460,7 @@
         .architecture-diagram__layer-desc {
             font-size: 0.85rem;
             color: var(--color-on-surface-variant);
-            font-family: var(--font-mono);
+            font-family:var(--font-sans, Inter, system-ui, sans-serif);
         }
 
         .architecture-diagram__branches {
@@ -519,7 +519,7 @@
             text-align: left;
             font-weight: 700;
             font-size: 0.75rem;
-            text-transform: uppercase;
+            text-transform:none;
             letter-spacing: 0.08em;
             color: var(--color-on-surface-variant);
             padding: 16px 20px;
@@ -705,59 +705,21 @@
         }
     </style>
   <link href="assets/fonts/fonts.css" rel="stylesheet">
-</head>
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
 <div class="platforms-page">
 
   <!-- ===== NAVIGATION ===== -->
-  <nav class="nav" id="nav">
-    <div class="nav__container">
-      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
-          <defs>
-            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
-            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
-            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
-          </defs>
-          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
-          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
-          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
-          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>SceneView SDK</span>
-      </a>
-
-      <div class="nav__links" id="navLinks">
-        <a href="/" class="nav__link">Home</a>
-        <a href="/playground.html" class="nav__link">Playground</a>
-        <a href="/docs.html" class="nav__link">Docs</a>
-        <a href="/production.html" class="nav__link">Production</a>
-        <a href="/sponsors.html" class="nav__link">Sponsors</a>
-        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="nav__actions">
-        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-        </a>
-        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
 
   <main>
   <!-- ===== HERO ===== -->
@@ -1236,50 +1198,28 @@
   </main>
 
   <!-- ===== FOOTER ===== -->
-  <footer class="footer">
-    <div class="footer__container">
-      <div class="footer__grid">
-        <div class="footer__brand-col">
-          <div class="footer__brand-name">SceneView SDK</div>
-          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
-          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Documentation</h4>
-          <ul class="footer__col-list">
-            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
-            <li><a href="/showcase.html">Showcase</a></li>
-            <li><a href="/view.html">3D Viewer</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Community</h4>
-          <ul class="footer__col-list">
-            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
-            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Legal</h4>
-          <ul class="footer__col-list">
-            <li><a href="/privacy.html">Privacy</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
-            <li><a href="/credits.html">3D asset credits</a></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </footer>
+  <footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
+<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
+
+<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
+<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
 </div>
 
 <script>
-    SceneView.modelViewer('sv-viewer-1', 'models/platforms/ToyCar.glb');
-    SceneView.modelViewer('sv-viewer-2', 'models/platforms/SunglassesKhronos.glb');
-    SceneView.modelViewer('sv-viewer-3', 'models/platforms/MosquitoInAmber.glb');
-    SceneView.modelViewer('sv-viewer-4', 'models/platforms/CarConcept.glb');
-    SceneView.modelViewer('sv-viewer-5', 'models/platforms/GameBoyClassic.glb');
+    SVSceneGate.modelViewer('sv-viewer-1', 'models/platforms/ToyCar.glb');
+    SVSceneGate.modelViewer('sv-viewer-2', 'models/platforms/SunglassesKhronos.glb');
+    SVSceneGate.modelViewer('sv-viewer-3', 'models/platforms/MosquitoInAmber.glb');
+    SVSceneGate.modelViewer('sv-viewer-4', 'models/platforms/CarConcept.glb');
+    SVSceneGate.modelViewer('sv-viewer-5', 'models/platforms/GameBoyClassic.glb');
 </script>
 <script src="script.js"></script>
 </body>

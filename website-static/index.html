@@ -89,26 +89,18 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/fonts/mona-sans/mona-sans-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/instrument-serif/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/home/scene/poster-living.webp" as="image" media="(min-width: 761px)" fetchpriority="high">
-<link rel="preload" href="/assets/home/scene/poster-living-portrait.webp" as="image" media="(max-width: 760px)" fetchpriority="high">
+<link rel="preload" href="/assets/posters/living.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 <link rel="stylesheet" href="/assets/home.css">
 <script src="/assets/v2.js" defer></script>
-<script src="/js/filament/filament.js" defer></script>
-<script src="/js/sceneview.js?v=4.79.0" defer></script>
-<script src="/assets/world.js" defer></script></head>
+
+
+</head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
-<div class="world" data-side="left">
-<div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><source media="(max-width: 760px)" srcset="/assets/home/scene/poster-living-portrait.webp"><img src="/assets/home/scene/poster-living.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
-<canvas id="world-canvas" tabindex="-1" role="img" aria-label="Live 3D scene rendered by SceneView with Filament.js. As the page scrolls, the camera flies through five sets: a living room with a Rivet sofa, armchair and arc lamp; a Peugeot 2008 on a rooftop car park; Air Jordan 1 sneakers and a Canon AT-1 camera in a product studio; a KitchenAid mixer and a SMEG toaster on a desk; a Vespa ET3 on a seafront at dusk."></canvas>
-<div class="veil" aria-hidden="true"></div></div>
-<noscript><style>.world-poster{display:block!important}.hud,.relight{display:none!important}.universes{display:none!important}</style><p class="noscript-note">The live 3D scene needs JavaScript and WebGL2. A still of the first set is shown instead; every word of this page is here as text.</p></noscript>
 <header class="masthead">
 <div class="nav-shell">
-<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<a class="brand" href="/" aria-current="page" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
 <nav aria-label="Main navigation">
 <a href="/" aria-current="page">Home</a>
 <a href="/playground.html">Playground</a>
@@ -158,9 +150,14 @@
 <p class="hero-meta"><span>Shopify</span><span>iOS Quick Look</span><span>Android WebXR</span></p></div>
 <!-- /universes -->
 <p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Set 01 · Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p></div>
+<div class="world" data-side="left">
+<div class="plates" aria-hidden="true"><div class="plate is-front"></div><div class="plate"></div><picture class="world-poster"><img src="/assets/posters/living.webp" alt="" width="1600" height="1000" decoding="async" fetchpriority="high"></picture><div class="shade shade-l"></div><div class="shade shade-r"></div><div class="shade shade-b"></div></div>
+<canvas id="world-canvas" tabindex="-1" role="img" aria-label="Living room rendered with SceneView. Drag to orbit."></canvas>
+<div class="veil" aria-hidden="true"></div></div>
 </section>
 
 <section class="chapter stop compose-chapter" data-cam="compose" data-side="left">
+<img class="chapter-poster" src="/assets/posters/armchair.webp" alt="Rivet armchair rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>01</b> Compose <span>Online furniture</span></p>
 <h2>An armchair is <em>just</em> a&nbsp;composable.</h2>
@@ -169,6 +166,7 @@
 </section>
 
 <section class="chapter stop light-chapter" data-cam="light" data-side="left">
+<img class="chapter-poster" src="/assets/posters/car.webp" alt="Peugeot 2008 rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-grid">
 <div class="chapter-copy">
 <p class="eyebrow"><b>02</b> Filament <span>Automotive</span></p>
@@ -190,11 +188,13 @@
 </section>
 
 <section class="chapter stop beat" data-cam="paint" data-side="right">
+<img class="chapter-poster" src="/assets/posters/car.webp" alt="Peugeot 2008 paint and reflections" width="1200" height="960" loading="lazy" decoding="async">
 <p class="beat-line">Walk <em>round it.</em></p>
 <p class="beat-note">Drag on a phone, scroll here: the same orbit camera, the same paint.</p>
 </section>
 
 <section class="chapter stop web-chapter" data-cam="web" data-side="right">
+<img class="chapter-poster" src="/assets/posters/studio.webp" alt="Air Jordan 1 in the product studio" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>03</b> Web <span>Retail</span></p>
 <h2>A product page that <em>turns.</em></h2>
@@ -208,11 +208,13 @@
 </section>
 
 <section class="chapter stop beat" data-cam="macro" data-side="right">
+<img class="chapter-poster" src="/assets/posters/camera.webp" alt="Canon AT-1 camera rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <p class="beat-line">Close enough <em>to read the lens.</em></p>
 <p class="credit">Set 03 · Retail · <a href="/credits.html">Air Jordan 1, makoto, CC BY 4.0 · Canon AT-1, AleixoAlonso, CC BY 4.0 · Studio Small 08, Sergej Majboroda, CC0</a></p>
 </section>
 
 <section class="chapter stop kitchen-chapter" data-cam="kitchen" data-side="left">
+<img class="chapter-poster" src="/assets/posters/kitchen.webp" alt="KitchenAid mixer rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>04</b> ARCore <span>Kitchen</span></p>
 <h2>Will it fit <em>on the&nbsp;table?</em></h2>
@@ -227,21 +229,23 @@
 <p>A browser tab cannot open your camera here, so these are real captures: rooms scanned with the SceneView demo app on a Pixel 9, then drawn again by SceneView in a browser.</p></div>
 <div class="reality-media">
 <figure class="media media-tall">
-<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-terrace-dark.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-dark.mp4" type="video/mp4"></video>
-<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-terrace-light.webp" aria-label="A scanned terrace, slowly orbiting"><source src="/assets/demos/scan-terrace-light.mp4" type="video/mp4"></video>
+<img class="theme-dark-only" src="/assets/demos/scan-terrace-dark.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
+<img class="theme-light-only" src="/assets/demos/scan-terrace-light.webp" alt="A scanned terrace, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
 <figcaption><b>Scan</b> A terrace captured with the demo app on a Pixel 9.</figcaption></figure>
 <figure class="media media-wide">
-<video class="theme-dark-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-kitchen-dark.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-dark.mp4" type="video/mp4"></video>
-<video class="theme-light-only" data-autoplay muted loop playsinline preload="none" poster="/assets/demos/scan-kitchen-light.webp" aria-label="A scanned kitchen, cut open like a dollhouse, slowly orbiting"><source src="/assets/demos/scan-kitchen-light.mp4" type="video/mp4"></video>
+<img class="theme-dark-only" src="/assets/demos/scan-kitchen-dark.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
+<img class="theme-light-only" src="/assets/demos/scan-kitchen-light.webp" alt="A scanned kitchen, cut open like a dollhouse, slowly orbiting" width="864" height="1080" loading="eager" decoding="async">
 <figcaption><b>Scan</b> A kitchen, cut open like a dollhouse and re-rendered by SceneView on the web.</figcaption></figure></div>
 </section>
 
 <section class="chapter stop beat" data-cam="everywhere" data-side="right">
+<img class="chapter-poster" src="/assets/posters/street.webp" alt="Vespa ET3 rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <p class="beat-line">Same scene, <em>any street.</em></p>
 <p class="beat-note">Cars, bikes and scooters a buyer can walk round, lit by the place they will live in.</p>
 </section>
 
 <section class="chapter stop lineage-chapter" data-cam="lineage" data-side="left">
+<img class="chapter-poster" src="/assets/posters/street.webp" alt="Vespa ET3 rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-copy">
 <p class="eyebrow"><b>05</b> Lineage</p>
 <h2>Sceneform stopped. <em>The scene didn’t.</em></h2>
@@ -348,7 +352,7 @@
 </section>
 </div>
 </main>
-<footer>
+<footer class="site-footer">
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">

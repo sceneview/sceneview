@@ -26,8 +26,8 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
   <!-- SceneView.js — Filament PBR renderer -->
-  <script src="../js/filament/filament.js"></script>
-  <script src="../js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="../js/filament/filament.js"></script>
+  <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
   <script src="/assets/hero-fit.js"></script>
 
   <style>
@@ -159,7 +159,7 @@
 
     .footer.hidden { display: none; }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
   <div id="viewer-container">
     <div class="loading-overlay" id="loading">
@@ -239,7 +239,7 @@
         return;
       }
 
-      SceneView.modelViewer('viewer', modelUrl, { autoRotate: autorotate })
+      SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autorotate })
         .then(async function (viewer) {
           var observer;
           window.addEventListener('pagehide', function () { observer?.disconnect(); viewer.dispose(); }, { once: true });

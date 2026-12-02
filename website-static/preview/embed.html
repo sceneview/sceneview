@@ -10,21 +10,21 @@
   <title>SceneView 3D</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <script src="../js/filament/filament.js"></script>
-  <script src="../js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="../js/filament/filament.js"></script>
+  <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
   <style>
     * { margin: 0; padding: 0; }
     body { background: transparent; overflow: hidden; }
     canvas { width: 100vw !important; height: 100vh !important; display: block; }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
   <canvas id="viewer"></canvas>
   <script>
     var params = new URLSearchParams(window.location.search);
     var model = params.get('model');
     if (model && /^https?:\/\/.+\.(glb|gltf|usdz)(\?.*)?$/i.test(model)) {
-      SceneView.modelViewer('viewer', model);
+      SVSceneGate.modelViewer('viewer', model);
     }
   </script>
 </body>

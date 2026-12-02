@@ -224,7 +224,7 @@
     #viewer-status[hidden] { display: none; }
     #viewer-status .spinner { margin: 0; border-color: rgba(249, 248, 255, 0.25); border-top-color: #f9f8ff; }
     .file-name {
-      font-family: ui-monospace, 'JetBrains Mono', monospace;
+      font-family:var(--font-sans, Inter, system-ui, sans-serif);
       font-size: 12px;
       word-break: break-all;
     }
@@ -271,7 +271,7 @@
       background: rgba(220, 38, 38, 0.15);
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
   <main>
     <a class="brand" href="https://sceneview.github.io/">
@@ -603,7 +603,8 @@
       });
     }
 
-    function loadViewerScripts() {
+    async function loadViewerScripts() {
+      await SVSceneGate.wait("viewer-canvas");
       if (!viewerScriptsPromise) {
         viewerScriptsPromise = VIEWER_SCRIPTS.reduce(
           (chain, src) => chain.then(() => loadScript(src)),

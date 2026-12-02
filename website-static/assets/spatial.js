@@ -110,6 +110,7 @@
       iblUrl: '/environments/neutral_ibl.ktx', iblIntensity: IBL_INTENSITY,
       lightIntensity: 90000, renderMode: 'onDemand', initTimeoutMs: 20000
     });
+    viewer.setPixelRatio(1.5);
     await load(sharedURL || dragonURL);
     stage.dataset.relightLoaded = 'neutral';
     presets.forEach(button => {

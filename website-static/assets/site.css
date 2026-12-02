@@ -1,3 +1,6 @@
+@import url('/assets/fonts/fonts.css');
+@import url('/assets/tokens.css');
+@import url('/assets/chrome.css');
 /* SceneView site — the home page, on Material 3.
  * Depends on tokens.css (colour roles, type scale, shape, motion). Mobile first:
  * base rules target a 360–412 px phone (compact window), then medium (600) and
@@ -378,7 +381,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   position: absolute; bottom: 10px; left: 10px;
   padding: 4px 9px; border-radius: 999px;
   background: rgba(7, 16, 28, .86); border: 1px solid rgba(56, 189, 248, .55);
-  font: 600 .65rem/1.2 var(--font-mono); color: #7DD3FC; letter-spacing: .04em;
+  font: 600 .65rem/1.2 var(--font-sans); color: #7DD3FC; letter-spacing: .04em;
 }
 .hero-stage-shell[data-wireframe="true"] .hero-wireframe-grid { opacity: 1; }
 .hero-stage-shell[data-wireframe="true"] .hero__stage .stage__canvas,
@@ -474,7 +477,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
 }
 .hero-relight__label {
-  font: 600 .6875rem/1.2 var(--font-sans); letter-spacing: .07em; text-transform: uppercase;
+  font: 600 .6875rem/1.2 var(--font-sans); letter-spacing: .07em; text-transform:none;
   color: var(--md-sys-color-on-surface-variant);
 }
 .hero-relight__toggles { display: flex; align-items: center; gap: 6px; }
@@ -538,13 +541,13 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 .hero-relight__code-lang {
-  font: 500 .6875rem/1 var(--font-mono); color: var(--md-sys-color-on-surface-variant);
+  font: 500 .6875rem/1 var(--font-sans); color: var(--md-sys-color-on-surface-variant);
 }
 .hero-relight__copy { width: 34px; height: 34px; }
 .hero-relight__copy svg { width: 16px; height: 16px; }
 .hero-relight__pre {
   margin: 0; padding: 9px 12px; overflow-x: auto;
-  font: 400 .72rem/1.55 var(--font-mono); color: var(--md-sys-color-on-surface);
+  font: 400 .72rem/1.55 var(--font-sans); color: var(--md-sys-color-on-surface);
 }
 .hero-relight__pre code { display: block; white-space: pre; font-size: inherit; }
 .hero-relight__pre .cl { min-height: 1.5em; padding-left: 0; text-indent: 0; white-space: pre; }
@@ -569,7 +572,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   display: flex; align-items: center; gap: 4px; margin-top: 12px; min-height: 56px; padding: 4px 4px 4px 16px;
   border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-high);
   border: 1px solid var(--md-sys-color-outline-variant);
-  font: 400 .8125rem/1.5 var(--font-mono); color: var(--md-sys-color-on-surface);
+  font: 400 .8125rem/1.5 var(--font-sans); color: var(--md-sys-color-on-surface);
 }
 .cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: inherit; }
 .cmd .pfx, .cmd .dim { color: var(--md-sys-color-on-surface-variant); }
@@ -931,7 +934,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
 .cl .nb { white-space: pre; }   /* an argument stays whole when its line wraps */
 .cl .tok { text-indent: 0; }
 .codecard__hint { margin: 0; padding: 0 24px 16px; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
-.codecard__hint b { color: var(--syn-num); font-family: var(--font-mono); font-weight: 500; }
+.codecard__hint b { color: var(--syn-num); font-family:var(--font-sans, Inter, system-ui, sans-serif); font-weight: 500; }
 .codecard__foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 12px 4px 24px; border-top: 1px solid var(--md-sys-color-outline-variant); }
 .codecard__link { display: inline-flex; align-items: center; height: 40px; margin-block: 4px; padding: 0 12px; border-radius: var(--md-sys-shape-corner-full); color: var(--md-sys-color-primary); font: var(--md-sys-typescale-label-large); }
 @media (max-width: 519px) {
@@ -1104,7 +1107,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }
 .trust-wall__label {
-  margin: 0; font: 600 .72rem/1.3 var(--font-sans); letter-spacing: .07em; text-transform: uppercase;
+  margin: 0; font: 600 .72rem/1.3 var(--font-sans); letter-spacing: .07em; text-transform:none;
   color: var(--md-sys-color-on-surface-variant);
 }
 /* "Used in": one wall of official logos, each sized by its width and height
@@ -1126,7 +1129,7 @@ code, pre { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
 }
 .prod-strip__eyebrow {
-  font: 600 .72rem/1.3 var(--font-sans); letter-spacing: .07em; text-transform: uppercase;
+  font: 600 .72rem/1.3 var(--font-sans); letter-spacing: .07em; text-transform:none;
   color: var(--md-sys-color-on-surface-variant);
 }
 .prod-strip__targets { display: flex; flex-wrap: wrap; gap: 6px; }

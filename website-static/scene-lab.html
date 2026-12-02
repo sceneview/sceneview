@@ -154,7 +154,7 @@
     td.out { color: var(--text-3); }
     .table { overflow-x: auto; }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
   <header class="bar">
     <h1>Scene loading lab</h1>
@@ -209,8 +209,8 @@
       if (img.complete) painted(); else img.addEventListener('load', painted, { once: true });
     })();
   </script>
-  <script src="/js/filament/filament.js" defer></script>
-  <script src="/js/sceneview.js" defer></script>
+  <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
+  <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
   <script>
   (function () {
     var params = new URLSearchParams(location.search);
@@ -328,7 +328,7 @@
       };
     }
 
-    window.addEventListener('DOMContentLoaded', function () {
+    window.addEventListener('DOMContentLoaded', function () { SVSceneGate.run('stage', function () {
       var tier = SceneView.deviceTier({ tier: forced });
       lab.device = tier;
       SceneView.create('stage', {
@@ -369,7 +369,7 @@
       var poll = setInterval(function () {
         if (window.__posterAt) { lab.posterAt = window.__posterAt; set('t-poster', int(window.__posterAt)); clearInterval(poll); }
       }, 50);
-    });
+    }); });
   })();
   </script>
 </body>
