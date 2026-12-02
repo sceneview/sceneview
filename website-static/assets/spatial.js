@@ -16,6 +16,8 @@
   const credit = stage.querySelector('[data-model-credit]');
   const dragonCredit = { text: credit.textContent, href: credit.href };
   const dragonURL = '/web-demo/models/animated_dragon.glb';
+  // The playground dragon read too dark on the neutral studio (01/12 QA): a brighter IBL there only.
+  const IBL_INTENSITY = stage.dataset.viewer === 'playground' ? 46000 : 32000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let viewer, bounds, dragonBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
   let resizeObserver, preparedURL, environmentGeneration = 0;
@@ -33,7 +35,7 @@
     const isHero = stage.dataset.viewer === 'hero';
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
-    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius;
+    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
     viewer.setCameraOrbit({ ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) });
     viewer.setOrbitLimits({ minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius });
   }
@@ -105,7 +107,7 @@
     dragonBounds = await response.json();
     viewer = await SceneView.create(canvas, {
       transparent: true, fov: 32, autoRotate: !paused,
-      iblUrl: '/environments/neutral_ibl.ktx', iblIntensity: 32000,
+      iblUrl: '/environments/neutral_ibl.ktx', iblIntensity: IBL_INTENSITY,
       lightIntensity: 90000, renderMode: 'onDemand', initTimeoutMs: 20000
     });
     await load(sharedURL || dragonURL);
@@ -117,7 +119,7 @@
         delete stage.dataset.relightLoaded;
         relightStatus.textContent = `Loading ${button.textContent} lighting…`;
         try {
-          await viewer.loadEnvironment(button.dataset.ibl, 32000);
+          await viewer.loadEnvironment(button.dataset.ibl, IBL_INTENSITY);
           if (disposed || request !== environmentGeneration) return;
           stage.dataset.environment = button.dataset.environment;
           stage.dataset.relightLoaded = button.dataset.environment;
