@@ -13,14 +13,14 @@ SceneView targets Android (Jetpack Compose), the web and Compose Multiplatform d
 
 ## Claude Code
 
-Install the SceneView plugin from the marketplace (includes the Android and web skills plus `sceneview-mcp`):
+Install the SceneView plugin from the marketplace (the Android and web skills; the plugin starts no server):
 
 ```text
 /plugin marketplace add sceneview/claude-marketplace
 /plugin install sceneview@sceneview
 ```
 
-Or register the MCP server alone from your terminal:
+Then add the MCP server for live tools such as `validate_code` and the samples:
 
 ```bash
 claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp

@@ -66,9 +66,10 @@ cases and the owner gestures for the submission portal live in
 
 ## Claude Code plugin
 
-The same three skills ship in the `sceneview` plugin of the
+The Android and web skills ship in the `sceneview` plugin of the
 [`sceneview/claude-marketplace`](https://github.com/sceneview/claude-marketplace)
-repository, together with the MCP server:
+repository. The plugin carries skills only and starts no server; add the MCP
+server separately (`claude mcp add sceneview -- npx -y sceneview-mcp`):
 
 ```
 /plugin marketplace add sceneview/claude-marketplace
