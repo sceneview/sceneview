@@ -97,6 +97,7 @@ nav:
   - Features:
     - Why SceneView: showcase.md
     - Use Cases: use-cases.md
+    - Use with AI Coding Agents: ai-agents.md
     - AI-Assisted Development: ai-development.md
     - Use SceneView with AI Assistants: ai-context.md
     - vs. Alternatives: comparison.md
