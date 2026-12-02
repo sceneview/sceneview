@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch(e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
+  <script src="/assets/analytics.js"></script>
+  <script src="/assets/support.js" defer></script>
+  <title>AI 3D Model &amp; AR Viewer App for Android — 3D AR Viewer</title>
+  <meta name="description" content="Create 3D models from photos, drawings, or text with AI, view GLB, STL, OBJ, PLY, 3MF, and glTF files, and place them in AR on Android. AI creation uses paid credits after a first trial.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sceneview.github.io/ai-3d-ar-app-android.html">
+  <meta property="og:title" content="AI 3D Model &amp; AR Viewer App for Android — 3D AR Viewer">
+  <meta property="og:description" content="Create 3D models from photos, drawings, or text with AI, view GLB, STL, OBJ, PLY, 3MF, and glTF files, and place them in AR on Android. AI creation uses paid credits after a first trial.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sceneview.github.io/ai-3d-ar-app-android.html">
+  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="AI 3D Model &amp; AR Viewer App for Android — 3D AR Viewer">
+  <meta name="twitter:description" content="Create 3D models from photos, drawings, or text with AI, view GLB, STL, OBJ, PLY, 3MF, and glTF files, and place them in AR on Android. AI creation uses paid credits after a first trial.">
+  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="theme-color" content="#005bc1">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .app-page { padding-top: var(--nav-height); color: var(--color-on-surface); }
+    .app-wrap { max-width: 920px; margin: 0 auto; padding: 0 var(--container-padding); }
+    .app-hero { padding: 72px 0 48px; }
+    .app-eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 12px; }
+    .app-hero h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 20px; max-width: 22ch; }
+    .app-lead { font-size: 1.125rem; line-height: 1.65; color: var(--color-on-surface-variant); max-width: 66ch; }
+    .app-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .app-btn { display: inline-flex; align-items: center; padding: 14px 26px; border-radius: 9999px; font-weight: 700; font-size: 1rem; text-decoration: none; border: 2px solid var(--color-outline-variant); color: var(--color-primary); transition: transform var(--duration-short) var(--ease-spring); }
+    .app-btn:hover { transform: scale(1.02); }
+    .app-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
+    .app-section { padding: 40px 0; border-top: 1px solid var(--color-outline-variant); }
+    .app-section h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .app-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+    .app-steps li { counter-increment: step; display: grid; grid-template-columns: 36px 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 14px; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); }
+    .app-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9999px; font-weight: 800; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+    .app-steps h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+    .app-steps p, .app-list li, .app-faq p, .app-sdk p { color: var(--color-on-surface-variant); line-height: 1.65; }
+    .app-list { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+    .app-list strong { color: var(--color-on-surface); }
+    .app-list a { color: var(--color-primary); }
+    .app-faq { display: grid; gap: 12px; }
+    .app-faq details { border: 1px solid var(--color-outline-variant); border-radius: 12px; background: var(--color-surface-container-lowest); padding: 16px 20px; }
+    .app-faq summary { font-weight: 700; cursor: pointer; line-height: 1.45; }
+    .app-faq details p { margin-top: 10px; }
+    .app-sdk { padding: 24px; border-radius: 16px; background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant); }
+    .app-sdk h2 { font-size: 1.25rem; margin-bottom: 8px; }
+    .app-sdk a { color: var(--color-primary); font-weight: 600; }
+    .app-cta { padding: 48px 0 72px; border-top: 1px solid var(--color-outline-variant); }
+    .app-cta p { color: var(--color-on-surface-variant); max-width: 60ch; line-height: 1.6; }
+    @media (max-width: 600px) { .app-hero { padding: 48px 0 32px; } .app-btn { width: 100%; justify-content: center; } }
+  </style>
+  <link href="assets/fonts/fonts.css" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "3D AR Viewer: AI Model Maker",
+    "operatingSystem": "Android",
+    "applicationCategory": "MultimediaApplication",
+    "description": "Android app to open GLB, STL, OBJ, PLY, 3MF, and glTF 3D files, create 3D models from photos, drawings, or text using AI, place models on your floor in AR, record photos and videos, and export as GLB, OBJ, or STL. AI creation uses paid credits bought in the app, after a first trial creation.",
+    "url": "https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera",
+    "publisher": {
+      "@type": "Organization",
+      "name": "SceneView",
+      "url": "https://sceneview.github.io/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does AI 3D model generation work in 3D AR Viewer: AI Model Maker?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can create a 3D model from a photo of an object, a pet, or a drawing, or from a text description. For text to 3D, describe your idea: the app first creates an image that you can refine, then Make it 3D turns that image into a 3D model. The generator offers Quick, Standard, and Alive options, where Alive creates animated models. Results and processing times vary."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How much does 3D AR Viewer cost?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "AI creation uses paid credits. Your first 3D creation is a free trial; after that, each AI image and 3D model is paid from credits you buy in the app, and the price is shown before you create. Opening and viewing your own 3D files does not use credits."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which 3D file formats can the app open and export?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The app opens GLB, STL, OBJ, PLY, 3MF, and glTF files with embedded data from your file manager, email, or chat via Open with or Share. For an OBJ with textures, open a ZIP containing the OBJ and its related files. You can export models as GLB, OBJ, or STL."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need to sign in or stay online to use the app?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No sign-in is needed to open and view 3D files. Creating models with AI and browsing the catalog require an internet connection."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I place animated models and record videos in AR?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. On an AR-compatible device, you can place creations, catalog models, or your own files on your floor, move and recenter them, and take photos or record videos. Models with supported animations keep moving in AR. In the studio viewer, you can also use Clip to record a camera move around a model, or arrange several models in a scene and export a video."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I preview models for 3D printing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. You can open STL or 3MF files to inspect their shape in 3D before preparing a print, and export models as GLB, OBJ, or STL. Displayed dimensions depend on the model's scale and may be estimated, so check scale and printability in your printing software."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- ===== NAVIGATION ===== -->
+  <nav class="nav" id="nav">
+    <div class="nav__container">
+      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+          <defs>
+            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
+            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
+            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
+          </defs>
+          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
+          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
+          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
+          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>SceneView SDK</span>
+      </a>
+
+      <div class="nav__links" id="navLinks">
+        <a href="/" class="nav__link">Home</a>
+        <a href="/playground.html" class="nav__link">Playground</a>
+        <a href="/docs.html" class="nav__link">Docs</a>
+        <a href="/production.html" class="nav__link">Production</a>
+        <a href="/sponsors.html" class="nav__link">Sponsors</a>
+        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="nav__actions">
+        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+        </a>
+        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="app-page">
+    <div class="app-wrap">
+
+      <!-- ===== HERO ===== -->
+      <section class="app-hero">
+        <p class="app-eyebrow">Android app &middot; 3D Viewer &amp; AI Model Maker</p>
+        <h1>Create AI 3D models and view them in AR on Android</h1>
+        <p class="app-lead">3D AR Viewer: AI Model Maker is an Android app that opens GLB, STL, OBJ, PLY, 3MF, and glTF files in a 3D viewer, places models on your floor in augmented reality, and creates 3D models from a photo, a drawing, or text using AI. You can record AR photos and studio clips, keep files in a searchable Library, and export models as GLB, OBJ, or STL. No sign-in is needed to open and view files. AI creation runs on paid credits bought in the app, with a first creation as a free trial.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&referrer=utm_source%3Dsceneview.dev%26utm_medium%3Dgeo%26utm_campaign%3Dai-3d-ar-app-android" target="_blank" rel="noopener">Get 3D AR Viewer on Google Play</a>
+        </div>
+      </section>
+
+      <!-- ===== HOW IT WORKS ===== -->
+      <section class="app-section" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="app-steps">
+          <li>
+            <div>
+              <h3>Open a 3D file or start from a photo, drawing, or text</h3>
+              <p>Open GLB, STL, OBJ, PLY, 3MF, or glTF files with embedded data from your file manager, email, or chat using Open with or Share (for an OBJ with textures, open a ZIP containing the OBJ and its related files). Or pick a photo of an object, a pet, or a drawing to generate a model.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Refine text prompts and choose a generation option</h3>
+              <p>For text to 3D, describe your idea: the app first generates an image that you can refine before tapping Make it 3D. Choose Quick, Standard, or Alive (which creates animated models).</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Inspect in 3D or place in your room with AR</h3>
+              <p>Rotate models and zoom in on details in the 3D viewer, or place creations, catalog models, and your own files on your floor in AR, move them, and recenter them. Models with supported animations keep moving in AR.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Record, organize, and export</h3>
+              <p>Take photos and record videos in AR, use Clip in the studio viewer to record a camera move around a model, or arrange several models in a scene and export a video. Save models in your Library, mark favorites, share files, or export as GLB, OBJ, or STL.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ===== WHAT YOU NEED ===== -->
+      <section class="app-section" aria-labelledby="need-title">
+        <h2 id="need-title">What you need</h2>
+        <ul class="app-list">
+          <li><strong>An Android device:</strong> Available on Google Play (<code>com.gorisse.thomas.arcamera</code>). No sign-in is required to open and view 3D files.</li>
+          <li><strong>An AR-compatible device for room placement:</strong> Placing models on your floor in augmented reality requires a compatible device. Displayed dimensions depend on the model's scale and may be estimated; a room preview is not a measurement guarantee.</li>
+          <li><strong>Credits for AI creation:</strong> AI creation uses paid credits. Your first 3D creation is a free trial; after that, each AI image and 3D model is paid from credits you buy in the app, and the price is shown before you create. Opening and viewing your own 3D files does not use credits.</li>
+          <li><strong>Internet connection for AI generation and catalog:</strong> Creating 3D models with AI and browsing catalog models require an internet connection. Generation results and processing times vary.</li>
+          <li><strong>External slicing software for 3D printing:</strong> Open STL or 3MF files to inspect shapes in 3D and export models as GLB, OBJ, or STL, then verify scale and printability in your printing software. Privacy policy: <a href="https://thomasgorisse.github.io/arcamera/privacy/" target="_blank" rel="noopener">thomasgorisse.github.io/arcamera/privacy/</a>.</li>
+        </ul>
+      </section>
+
+      <!-- ===== FAQ ===== -->
+      <section class="app-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <div class="app-faq">
+          <details open>
+            <summary>How does AI 3D model generation work in 3D AR Viewer: AI Model Maker?</summary>
+            <p>You can create a 3D model from a photo of an object, a pet, or a drawing, or from a text description. For text to 3D, describe your idea: the app first creates an image that you can refine, then Make it 3D turns that image into a 3D model. The generator offers Quick, Standard, and Alive options, where Alive creates animated models. Results and processing times vary.</p>
+          </details>
+          <details>
+            <summary>How much does 3D AR Viewer cost?</summary>
+            <p>AI creation uses paid credits. Your first 3D creation is a free trial; after that, each AI image and 3D model is paid from credits you buy in the app, and the price is shown before you create. Opening and viewing your own 3D files does not use credits.</p>
+          </details>
+          <details>
+            <summary>Which 3D file formats can the app open and export?</summary>
+            <p>The app opens GLB, STL, OBJ, PLY, 3MF, and glTF files with embedded data from your file manager, email, or chat via Open with or Share. For an OBJ with textures, open a ZIP containing the OBJ and its related files. You can export models as GLB, OBJ, or STL.</p>
+          </details>
+          <details>
+            <summary>Do I need to sign in or stay online to use the app?</summary>
+            <p>No sign-in is needed to open and view 3D files. Creating models with AI and browsing the catalog require an internet connection.</p>
+          </details>
+          <details>
+            <summary>Can I place animated models and record videos in AR?</summary>
+            <p>Yes. On an AR-compatible device, you can place creations, catalog models, or your own files on your floor, move and recenter them, and take photos or record videos. Models with supported animations keep moving in AR. In the studio viewer, you can also use Clip to record a camera move around a model, or arrange several models in a scene and export a video.</p>
+          </details>
+          <details>
+            <summary>Can I preview models for 3D printing?</summary>
+            <p>Yes. You can open STL or 3MF files to inspect their shape in 3D before preparing a print, and export models as GLB, OBJ, or STL. Displayed dimensions depend on the model's scale and may be estimated, so check scale and printability in your printing software.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===== BUILT WITH SCENEVIEW ===== -->
+      <section class="app-section" aria-labelledby="sdk-title">
+        <div class="app-sdk">
+          <h2 id="sdk-title">Built with SceneView</h2>
+          <p>3D AR Viewer: AI Model Maker is built with SceneView, the open-source 3D and AR SDK (Apache 2.0). Developers who want to add 3D model rendering or augmented reality to their own Android apps can start with the <a href="/docs.html">SceneView SDK documentation</a>.</p>
+        </div>
+      </section>
+
+      <!-- ===== CTA ===== -->
+      <section class="app-cta" aria-labelledby="cta-title">
+        <h2 id="cta-title">Try 3D AR Viewer on Android</h2>
+        <p>Open GLB, STL, and OBJ files, generate 3D models from photos, drawings, or text, and place them in your room with AR.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&referrer=utm_source%3Dsceneview.dev%26utm_medium%3Dgeo%26utm_campaign%3Dai-3d-ar-app-android" target="_blank" rel="noopener">Install on Google Play</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="footer__container">
+      <div class="footer__grid">
+        <div class="footer__brand-col">
+          <div class="footer__brand-name">SceneView SDK</div>
+          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
+          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Documentation</h4>
+          <ul class="footer__col-list">
+            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
+            <li><a href="/showcase.html">Showcase</a></li>
+            <li><a href="/view.html">3D Viewer</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Community</h4>
+          <ul class="footer__col-list">
+            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
+            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
+            <li><a href="/companies.html">For companies</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Legal</h4>
+          <ul class="footer__col-list">
+            <li><a href="/privacy.html">Privacy</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
+            <li><a href="/credits.html">3D asset credits</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

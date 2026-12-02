@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch(e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
+  <script src="/assets/analytics.js"></script>
+  <script src="/assets/support.js" defer></script>
+  <title>Check If Furniture Fits Through Doors &amp; Stairs — Will It Fit</title>
+  <meta name="description" content="Check whether a sofa or appliance fits through your door, stairs, lift, hallway corner, and car boot on Android with Will It Fit. Free, offline, no ads.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sceneview.github.io/furniture-fit-stairs-doors.html">
+  <meta property="og:title" content="Check If Furniture Fits Through Doors &amp; Stairs — Will It Fit">
+  <meta property="og:description" content="Check whether a sofa or appliance fits through your door, stairs, lift, hallway corner, and car boot on Android with Will It Fit. Free, offline, no ads.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sceneview.github.io/furniture-fit-stairs-doors.html">
+  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Check If Furniture Fits Through Doors &amp; Stairs — Will It Fit">
+  <meta name="twitter:description" content="Check whether a sofa or appliance fits through your door, stairs, lift, hallway corner, and car boot on Android with Will It Fit. Free, offline, no ads.">
+  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="theme-color" content="#005bc1">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .app-page { padding-top: var(--nav-height); color: var(--color-on-surface); }
+    .app-wrap { max-width: 920px; margin: 0 auto; padding: 0 var(--container-padding); }
+    .app-hero { padding: 72px 0 48px; }
+    .app-eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 12px; }
+    .app-hero h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 20px; max-width: 22ch; }
+    .app-lead { font-size: 1.125rem; line-height: 1.65; color: var(--color-on-surface-variant); max-width: 66ch; }
+    .app-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .app-btn { display: inline-flex; align-items: center; padding: 14px 26px; border-radius: 9999px; font-weight: 700; font-size: 1rem; text-decoration: none; border: 2px solid var(--color-outline-variant); color: var(--color-primary); transition: transform var(--duration-short) var(--ease-spring); }
+    .app-btn:hover { transform: scale(1.02); }
+    .app-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
+    .app-section { padding: 40px 0; border-top: 1px solid var(--color-outline-variant); }
+    .app-section h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .app-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+    .app-steps li { counter-increment: step; display: grid; grid-template-columns: 36px 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 14px; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); }
+    .app-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9999px; font-weight: 800; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+    .app-steps h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+    .app-steps p, .app-list li, .app-faq p, .app-sdk p { color: var(--color-on-surface-variant); line-height: 1.65; }
+    .app-list { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+    .app-list strong { color: var(--color-on-surface); }
+    .app-faq { display: grid; gap: 12px; }
+    .app-faq details { border: 1px solid var(--color-outline-variant); border-radius: 12px; background: var(--color-surface-container-lowest); padding: 16px 20px; }
+    .app-faq summary { font-weight: 700; cursor: pointer; line-height: 1.45; }
+    .app-faq details p { margin-top: 10px; }
+    .app-sdk { padding: 24px; border-radius: 16px; background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant); }
+    .app-sdk h2 { font-size: 1.25rem; margin-bottom: 8px; }
+    .app-sdk a { color: var(--color-primary); font-weight: 600; }
+    .app-cta { padding: 48px 0 72px; border-top: 1px solid var(--color-outline-variant); }
+    .app-cta p { color: var(--color-on-surface-variant); max-width: 60ch; line-height: 1.6; }
+    @media (max-width: 600px) { .app-hero { padding: 48px 0 32px; } .app-btn { width: 100%; justify-content: center; } }
+  </style>
+  <link href="assets/fonts/fonts.css" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Will It Fit: Furniture & Ruler",
+    "operatingSystem": "Android",
+    "applicationCategory": "UtilitiesApplication",
+    "description": "Free, offline Android app with no ads and no account that checks whether furniture fits through your door, stairs, lift, hallway corner, and car boot, with 3D clearance views, an optional AR tape measure, and real-size AR room placement.",
+    "url": "https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit",
+    "publisher": {
+      "@type": "Organization",
+      "name": "SceneView",
+      "url": "https://sceneview.github.io/"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Which passages and spaces can Will It Fit check?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Will It Fit checks five spaces in the order you carry an item: doors (clear width and height inside the frame), stairs (width, headroom, steps, and a quarter landing), lifts (door opening and cabin interior), hallways (widths before and after a right-angle turn and ceiling height, carried level), and car boots (opening and usable interior length, width, and height for straight loading)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Will It Fit cover spiral stairs or diagonal tilting through a door?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Spiral stairs are not covered, and the door check compares six orientations for a straight passage without diagonal tilting. Allow extra room for your hands and for maneuvering."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does sharing a furniture listing work, and is my data sent online?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "From your browser or a shopping app, share a furniture listing or a selection of its sizes to Will It Fit. The app reads width, depth, and height from the text you share directly on your phone and checks every space on the way in. Nothing is sent anywhere, and the app works offline."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need an AR-compatible phone to use Will It Fit?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. The 3D room and every fit check work on phones without AR support. A compatible phone and Google Play Services for AR are only needed for the AR tape measure and real-size AR room placement."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How accurate is the AR tape measure?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "AR is a preview, and the AR tape can be a few centimeters off. A well-lit floor with visible texture helps placement, and for any tight fit you should confirm both the passage and the seller's measurements (including frames, feet, and handles) with a physical tape measure."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Will It Fit free, and does it require an account?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Will It Fit: Furniture & Ruler is free, with no ads and no account, and it works offline."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- ===== NAVIGATION ===== -->
+  <nav class="nav" id="nav">
+    <div class="nav__container">
+      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+          <defs>
+            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
+            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
+            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
+          </defs>
+          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
+          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
+          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
+          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>SceneView SDK</span>
+      </a>
+
+      <div class="nav__links" id="navLinks">
+        <a href="/" class="nav__link">Home</a>
+        <a href="/playground.html" class="nav__link">Playground</a>
+        <a href="/docs.html" class="nav__link">Docs</a>
+        <a href="/production.html" class="nav__link">Production</a>
+        <a href="/sponsors.html" class="nav__link">Sponsors</a>
+        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="nav__actions">
+        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+        </a>
+        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="app-page">
+    <div class="app-wrap">
+
+      <!-- ===== HERO ===== -->
+      <section class="app-hero">
+        <p class="app-eyebrow">Android app &middot; Furniture Fit &amp; AR Ruler</p>
+        <h1>Check if furniture fits through your doors, stairs, and hallway</h1>
+        <p class="app-lead">Will It Fit: Furniture &amp; Ruler is a free, offline Android app that checks whether a sofa, appliance, or other item gets through your door, stairs, lift, hallway corner, and car boot. Share a furniture listing from your browser or a shopping app—or enter dimensions in centimeters or inches—to see the first blocking spot in 3D, how much room is left, and the carrying orientation. Every check and the 3D room view work without AR hardware, with an optional AR tape measure and real-size AR preview on supported phones.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview.dev%26utm_medium%3Dgeo%26utm_campaign%3Dfurniture-fit-stairs-doors" target="_blank" rel="noopener">Get Will It Fit on Google Play</a>
+        </div>
+      </section>
+
+      <!-- ===== HOW IT WORKS ===== -->
+      <section class="app-section" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="app-steps">
+          <li>
+            <div>
+              <h3>Share a listing or enter dimensions</h3>
+              <p>From your browser or a shopping app, share a furniture listing or a selection of its sizes to Will It Fit. The app reads width, depth, and height on your phone (nothing is sent anywhere). You can also start from typical sizes—sofas, beds for 140 or 160 cm mattresses, wardrobe, fridge, washer, TVs, bike, stroller—or type your own in centimeters or inches.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Enter your home passages once</h3>
+              <p>Save your door, hallway, stairs, lift, and car boot sizes once in My Home. Until you enter your own measurements, typical sizes are used and marked as such. On AR-capable phones, tap the floor at the foot of each door post (or any two points) with the AR tape and apply the distance directly.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Check the path in carry order</h3>
+              <p>The app checks door, stairs, lift, hallway, and car boot in the order you carry the item. It names the first spot that blocks it and by how much, or tells you it gets in and where clearance is tight.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Inspect in 3D or place in your room with AR</h3>
+              <p>Tap once to see the blocking spot and carrying orientation in 3D, view a simple model of your object with dimension lines in a 3D room, or point your phone at the floor to place it at real size in AR, move it, and turn it.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Save for moving day or share the answer</h3>
+              <p>Keep objects under the listing's name to see what gets in and what does not for moving day, or send a check as a picture with its verdict and sizes plus a link that reopens the same check in the app.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ===== WHAT YOU NEED ===== -->
+      <section class="app-section" aria-labelledby="need-title">
+        <h2 id="need-title">What you need</h2>
+        <ul class="app-list">
+          <li><strong>An Android phone (free, offline, no ads, no account):</strong> Available on Google Play (<code>com.gorisse.thomas.willitfit</code>). The app works offline and parses shared listing text locally on your phone.</li>
+          <li><strong>No AR required for checks or 3D view:</strong> The 3D room and every clearance check (door, hallway, stairs, lift, car boot) work on phones without AR support.</li>
+          <li><strong>AR support (optional):</strong> Measuring with the AR tape and placing objects in your room require an AR-compatible phone and Google Play Services for AR. A well-lit floor with visible texture helps placement.</li>
+          <li><strong>Scope and measurement checks:</strong> The door check compares six orientations for a straight passage without diagonal tilting. Stairs cover width, headroom, steps, and a quarter landing; spiral stairs are not covered. Car boot checks assume straight loading. Typical sizes are a starting point—verify the seller's numbers (including frames, feet, and handles), allow room for hands and maneuvering, and confirm tight fits with a physical tape measure since the AR tape can be a few centimeters off.</li>
+        </ul>
+      </section>
+
+      <!-- ===== FAQ ===== -->
+      <section class="app-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <div class="app-faq">
+          <details open>
+            <summary>Which passages and spaces can Will It Fit check?</summary>
+            <p>Will It Fit checks five spaces in the order you carry an item: doors (clear width and height inside the frame), stairs (width, headroom, steps, and a quarter landing), lifts (door opening and cabin interior), hallways (widths before and after a right-angle turn and ceiling height, carried level), and car boots (opening and usable interior length, width, and height for straight loading).</p>
+          </details>
+          <details>
+            <summary>Does Will It Fit cover spiral stairs or diagonal tilting through a door?</summary>
+            <p>No. Spiral stairs are not covered, and the door check compares six orientations for a straight passage without diagonal tilting. Allow extra room for your hands and for maneuvering.</p>
+          </details>
+          <details>
+            <summary>How does sharing a furniture listing work, and is my data sent online?</summary>
+            <p>From your browser or a shopping app, share a furniture listing or a selection of its sizes to Will It Fit. The app reads width, depth, and height from the text you share directly on your phone and checks every space on the way in. Nothing is sent anywhere, and the app works offline.</p>
+          </details>
+          <details>
+            <summary>Do I need an AR-compatible phone to use Will It Fit?</summary>
+            <p>No. The 3D room and every fit check work on phones without AR support. A compatible phone and Google Play Services for AR are only needed for the AR tape measure and real-size AR room placement.</p>
+          </details>
+          <details>
+            <summary>How accurate is the AR tape measure?</summary>
+            <p>AR is a preview, and the AR tape can be a few centimeters off. A well-lit floor with visible texture helps placement, and for any tight fit you should confirm both the passage and the seller's measurements (including frames, feet, and handles) with a physical tape measure.</p>
+          </details>
+          <details>
+            <summary>Is Will It Fit free, and does it require an account?</summary>
+            <p>Yes. Will It Fit: Furniture &amp; Ruler is free, with no ads and no account, and it works offline.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===== BUILT WITH SCENEVIEW ===== -->
+      <section class="app-section" aria-labelledby="sdk-title">
+        <div class="app-sdk">
+          <h2 id="sdk-title">Built with SceneView</h2>
+          <p>Will It Fit: Furniture &amp; Ruler is built with SceneView, the open-source 3D and AR SDK (Apache 2.0). If you are a developer building a 3D or augmented reality app on Android, see the <a href="/docs.html">SceneView SDK documentation</a>.</p>
+        </div>
+      </section>
+
+      <!-- ===== CTA ===== -->
+      <section class="app-cta" aria-labelledby="cta-title">
+        <h2 id="cta-title">Check your furniture before buying or moving</h2>
+        <p>Free, offline, with no ads and no account. Measure your home once and check doors, stairs, lift, hallway, and car boot at once.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview.dev%26utm_medium%3Dgeo%26utm_campaign%3Dfurniture-fit-stairs-doors" target="_blank" rel="noopener">Install on Google Play</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="footer__container">
+      <div class="footer__grid">
+        <div class="footer__brand-col">
+          <div class="footer__brand-name">SceneView SDK</div>
+          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
+          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Documentation</h4>
+          <ul class="footer__col-list">
+            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
+            <li><a href="/showcase.html">Showcase</a></li>
+            <li><a href="/view.html">3D Viewer</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Community</h4>
+          <ul class="footer__col-list">
+            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
+            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
+            <li><a href="/companies.html">For companies</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Legal</h4>
+          <ul class="footer__col-list">
+            <li><a href="/privacy.html">Privacy</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
+            <li><a href="/credits.html">3D asset credits</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

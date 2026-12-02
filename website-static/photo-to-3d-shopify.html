@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch(e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
+  <script src="/assets/analytics.js"></script>
+  <script src="/assets/support.js" defer></script>
+  <title>Photo to 3D Model for Shopify — SceneView: Photo to 3D &amp; AR</title>
+  <meta name="description" content="Turn a single Shopify product photo into a 1:1 scale 3D model and AR preview for Android Chrome WebXR and iOS Quick Look with SceneView Shopify 3D.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://sceneview.github.io/photo-to-3d-shopify.html">
+  <meta property="og:title" content="Photo to 3D Model for Shopify — SceneView: Photo to 3D &amp; AR">
+  <meta property="og:description" content="Turn a single Shopify product photo into a 1:1 scale 3D model and AR preview for Android Chrome WebXR and iOS Quick Look with SceneView Shopify 3D.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sceneview.github.io/photo-to-3d-shopify.html">
+  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Photo to 3D Model for Shopify — SceneView: Photo to 3D &amp; AR">
+  <meta name="twitter:description" content="Turn a single Shopify product photo into a 1:1 scale 3D model and AR preview for Android Chrome WebXR and iOS Quick Look with SceneView Shopify 3D.">
+  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="theme-color" content="#005bc1">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .app-page { padding-top: var(--nav-height); color: var(--color-on-surface); }
+    .app-wrap { max-width: 920px; margin: 0 auto; padding: 0 var(--container-padding); }
+    .app-hero { padding: 72px 0 48px; }
+    .app-eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 12px; }
+    .app-hero h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 20px; max-width: 22ch; }
+    .app-lead { font-size: 1.125rem; line-height: 1.65; color: var(--color-on-surface-variant); max-width: 66ch; }
+    .app-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .app-btn { display: inline-flex; align-items: center; padding: 14px 26px; border-radius: 9999px; font-weight: 700; font-size: 1rem; text-decoration: none; border: 2px solid var(--color-outline-variant); color: var(--color-primary); transition: transform var(--duration-short) var(--ease-spring); }
+    .app-btn:hover { transform: scale(1.02); }
+    .app-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
+    .app-section { padding: 40px 0; border-top: 1px solid var(--color-outline-variant); }
+    .app-section h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .app-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
+    .app-steps li { counter-increment: step; display: grid; grid-template-columns: 36px 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 14px; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); }
+    .app-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9999px; font-weight: 800; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+    .app-steps h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+    .app-steps p, .app-list li, .app-faq p, .app-sdk p { color: var(--color-on-surface-variant); line-height: 1.65; }
+    .app-list { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+    .app-list strong { color: var(--color-on-surface); }
+    .app-faq { display: grid; gap: 12px; }
+    .app-faq details { border: 1px solid var(--color-outline-variant); border-radius: 12px; background: var(--color-surface-container-lowest); padding: 16px 20px; }
+    .app-faq summary { font-weight: 700; cursor: pointer; line-height: 1.45; }
+    .app-faq details p { margin-top: 10px; }
+    .app-sdk { padding: 24px; border-radius: 16px; background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant); }
+    .app-sdk h2 { font-size: 1.25rem; margin-bottom: 8px; }
+    .app-sdk a { color: var(--color-primary); font-weight: 600; }
+    .app-cta { padding: 48px 0 72px; border-top: 1px solid var(--color-outline-variant); }
+    .app-cta p { color: var(--color-on-surface-variant); max-width: 60ch; line-height: 1.6; }
+    @media (max-width: 600px) { .app-hero { padding: 48px 0 32px; } .app-btn { width: 100%; justify-content: center; } }
+  </style>
+  <link href="assets/fonts/fonts.css" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SceneView: Photo to 3D & AR",
+    "operatingSystem": "Web (Shopify), Android, iOS",
+    "applicationCategory": "BusinessApplication",
+    "description": "Shopify app that turns a single product photo into a 1:1 scale textured 3D model published as native Shopify 3D media, and includes a free Online Store 2.0 theme block restoring Android Chrome WebXR AR alongside iOS Quick Look.",
+    "url": "https://sceneview.github.io/shopify",
+    "publisher": {
+      "@type": "Organization",
+      "name": "SceneView",
+      "url": "https://sceneview.github.io/"
+    },
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "Android AR fix",
+        "price": "0",
+        "priceCurrency": "USD",
+        "description": "Free Online Store 2.0 Android and iOS AR theme block for existing native Shopify 3D models, with no product limit and no generation."
+      },
+      {
+        "@type": "Offer",
+        "name": "SceneView plan",
+        "price": "49",
+        "priceCurrency": "USD",
+        "description": "Recurring Shopify charge every 30 days after a 7-day free trial. Includes up to 10 products with a live generated model, 10 free discards per billing period, and the Android and iOS AR theme block."
+      },
+      {
+        "@type": "Offer",
+        "name": "Pack of 5",
+        "price": "19",
+        "priceCurrency": "USD",
+        "description": "One-time purchase of 5 Photo-to-3D generation credits. Credits carry over while subscribed to the SceneView plan."
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do you turn a Shopify product photo into a 3D model without a 3D studio?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "With SceneView: Photo to 3D & AR, you choose a single photo already on your Shopify product, enter its measured height or width, review the generated model and material checks, and publish it directly as native Shopify 3D media. No 3D artist, photoshoot, or coding is required. You provide the real measurement; the generated shape is an AI approximation."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does the app work on both Android and iOS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, on compatible devices and browsers. The free Online Store 2.0 app block restores Android Chrome WebXR AR for existing and newly generated native Shopify 3D models after Google Scene Viewer's suspension, and supports iOS Quick Look. Native gallery rendering depends on your theme's 3D media support."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which types of products work best for photo-to-3D generation?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Start with one solid, matte object on a plain background. Glass, chrome, shiny surfaces, open handles, and very thin parts can produce poor results, so review the shape and materials carefully before publishing."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens if a generated 3D model is wrong?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Nothing goes live until you approve and publish it. After inspecting a model and its material checks, you can discard the result: up to 10 discards per billing period return their credit, and the app warns you before a discard uses one. Failed generations also return their credit."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does billing work, and what happens to published models if I cancel?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The Android AR fix for existing native Shopify 3D models is free ($0, no card, no product limit). For the version in Shopify App Store review, the SceneView plan is $49 USD every 30 days after a 7-day free trial (up to 10 products with a live generated model), and a Pack of 5 generation credits is $19 USD one-time. All billing goes through Shopify. You can cancel from the Plan page, and published models stay on your products as native Shopify media."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- ===== NAVIGATION ===== -->
+  <nav class="nav" id="nav">
+    <div class="nav__container">
+      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+          <defs>
+            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
+            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
+            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
+          </defs>
+          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
+          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
+          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
+          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>SceneView SDK</span>
+      </a>
+
+      <div class="nav__links" id="navLinks">
+        <a href="/" class="nav__link">Home</a>
+        <a href="/playground.html" class="nav__link">Playground</a>
+        <a href="/docs.html" class="nav__link">Docs</a>
+        <a href="/production.html" class="nav__link">Production</a>
+        <a href="/sponsors.html" class="nav__link">Sponsors</a>
+        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="nav__actions">
+        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+        </a>
+        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="app-page">
+    <div class="app-wrap">
+
+      <!-- ===== HERO ===== -->
+      <section class="app-hero">
+        <p class="app-eyebrow">Shopify app &middot; Photo to 3D &amp; AR</p>
+        <h1>Turn a product photo into a 3D model for Shopify</h1>
+        <p class="app-lead">SceneView: Photo to 3D &amp; AR is a Shopify app that turns a single product photo already on your product page into a textured 3D model and 1:1 scale AR preview, without a 3D studio or custom code. It publishes directly to native Shopify 3D media and includes a free Online Store 2.0 theme block that restores Android Chrome WebXR AR alongside iOS Quick Look for existing native Shopify 3D models. The app is currently in Shopify App Store review.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">View SceneView for Shopify</a>
+        </div>
+      </section>
+
+      <!-- ===== HOW IT WORKS ===== -->
+      <section class="app-section" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="app-steps">
+          <li>
+            <div>
+              <h3>Pick a product photo</h3>
+              <p>Choose one photo already on your Shopify product to generate an interactive, textured 3D model directly inside Shopify.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Set the real size</h3>
+              <p>Enter the exact measured height or width of your product so shoppers preview true 1:1 scale in their room.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Review material checks and approve</h3>
+              <p>Inspect the generated shape and material checks before anything goes live. Approve models that look right or discard results you do not want to publish.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Publish to native Shopify 3D media</h3>
+              <p>Publish directly to native Shopify 3D media with zero code, and add the SceneView 3D &amp; AR block in your theme editor so shoppers can open AR on Android Chrome (WebXR) and iOS (Quick Look).</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ===== WHAT YOU NEED ===== -->
+      <section class="app-section" aria-labelledby="need-title">
+        <h2 id="need-title">What you need</h2>
+        <ul class="app-list">
+          <li><strong>A Shopify store with an Online Store 2.0 theme:</strong> Add the SceneView 3D &amp; AR block in a theme that supports app blocks. Native product gallery rendering depends on your theme's 3D media support.</li>
+          <li><strong>Existing product photos or native 3D models:</strong> Photo-to-3D works best with one solid, matte object on a plain background. Glass, chrome, shiny surfaces, open handles, and very thin parts can produce poor results.</li>
+          <li><strong>Compatible devices for shoppers viewing in AR:</strong> Android Chrome with WebXR AR support, or iOS with Quick Look. AR requires a supported device and browser.</li>
+          <li><strong>Plan and billing (Shopify App Store review version):</strong> The Android AR fix theme block for existing native Shopify 3D models is free ($0, no card, no product limit, no generation). Photo-to-3D generation requires the SceneView plan ($49 USD every 30 days after a 7-day free trial, up to 10 products with a live generated model, 10 free discards per billing period), with optional Pack of 5 generation credits ($19 USD one-time, carrying over while subscribed).</li>
+        </ul>
+      </section>
+
+      <!-- ===== FAQ ===== -->
+      <section class="app-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <div class="app-faq">
+          <details open>
+            <summary>How do you turn a Shopify product photo into a 3D model without a 3D studio?</summary>
+            <p>With SceneView: Photo to 3D &amp; AR, you choose a single photo already on your Shopify product, enter its measured height or width, review the generated model and material checks, and publish it directly as native Shopify 3D media. No 3D artist, photoshoot, or coding is required. You provide the real measurement; the generated shape is an AI approximation.</p>
+          </details>
+          <details>
+            <summary>Does the app work on both Android and iOS?</summary>
+            <p>Yes, on compatible devices and browsers. The free Online Store 2.0 app block restores Android Chrome WebXR AR for existing and newly generated native Shopify 3D models after Google Scene Viewer's suspension, and supports iOS Quick Look. Native gallery rendering depends on your theme's 3D media support.</p>
+          </details>
+          <details>
+            <summary>Which types of products work best for photo-to-3D generation?</summary>
+            <p>Start with one solid, matte object on a plain background. Glass, chrome, shiny surfaces, open handles, and very thin parts can produce poor results, so review the shape and materials carefully before publishing.</p>
+          </details>
+          <details>
+            <summary>What happens if a generated 3D model is wrong?</summary>
+            <p>Nothing goes live until you approve and publish it. After inspecting a model and its material checks, you can discard the result: up to 10 discards per billing period return their credit, and the app warns you before a discard uses one. Failed generations also return their credit.</p>
+          </details>
+          <details>
+            <summary>How does billing work, and what happens to published models if I cancel?</summary>
+            <p>The Android AR fix for existing native Shopify 3D models is free ($0, no card, no product limit). For the version in Shopify App Store review, the SceneView plan is $49 USD every 30 days after a 7-day free trial (up to 10 products with a live generated model), and a Pack of 5 generation credits is $19 USD one-time. All billing goes through Shopify. You can cancel from the Plan page, and published models stay on your products as native Shopify media.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===== BUILT WITH SCENEVIEW ===== -->
+      <section class="app-section" aria-labelledby="sdk-title">
+        <div class="app-sdk">
+          <h2 id="sdk-title">Built with SceneView</h2>
+          <p>SceneView: Photo to 3D &amp; AR is built by the team behind SceneView, an open-source 3D and AR SDK (Apache 2.0). If you are a developer building your own 3D viewer or augmented reality app, read the <a href="/docs.html">SceneView SDK documentation</a>.</p>
+        </div>
+      </section>
+
+      <!-- ===== CTA ===== -->
+      <section class="app-cta" aria-labelledby="cta-title">
+        <h2 id="cta-title">Add 3D and AR to your Shopify store</h2>
+        <p>Start with the free Online Store 2.0 Android &amp; iOS AR block for existing Shopify 3D models, or generate new 3D models from your product photos.</p>
+        <div class="app-actions">
+          <a class="app-btn app-btn--primary" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">Go to SceneView for Shopify</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="footer__container">
+      <div class="footer__grid">
+        <div class="footer__brand-col">
+          <div class="footer__brand-name">SceneView SDK</div>
+          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
+          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Documentation</h4>
+          <ul class="footer__col-list">
+            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
+            <li><a href="/showcase.html">Showcase</a></li>
+            <li><a href="/view.html">3D Viewer</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Community</h4>
+          <ul class="footer__col-list">
+            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
+            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
+            <li><a href="/companies.html">For companies</a></li>
+          </ul>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__col-title">Legal</h4>
+          <ul class="footer__col-list">
+            <li><a href="/privacy.html">Privacy</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
+            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
+            <li><a href="/credits.html">3D asset credits</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
