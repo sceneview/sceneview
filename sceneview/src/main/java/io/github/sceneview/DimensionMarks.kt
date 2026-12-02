@@ -145,7 +145,10 @@ fun SceneScope.DimensionMarks(
         text = format(metres), fontSize = g.FONT_SIZE, textColor = fg, backgroundColor = bg,
         widthMeters = lw, heightMeters = lh, scale = s, cameraPositionProvider = facing, apply = tag,
     )
-    TagSlot(clearance, half, Position(0f, half + 0.03f, front + 0.02f)) { Tag(labels.x) }
+    // In front of the width line by half a tag, like the depth tag beside its line: the tag turns
+    // to face the camera, and seen from the side its half-width swung into the box, which cut
+    // the figure (a 246 cm sofa in Will It Fit).
+    TagSlot(clearance, half, Position(0f, half + 0.03f, g.widthTagZ(front, lw * labelScale / 2f))) { Tag(labels.x) }
     // Outside the depth line by half a tag, so the object never hides it, and outside the height
     // line too when [heightOffset] moves it out: the post ran up through the depth tag (#5272).
     TagSlot(clearance, half, Position(g.depthTagX(right, hx, lw * labelScale / 2f), half + 0.03f, 0f), Rotation(y = 90f)) {
@@ -189,6 +192,13 @@ internal object DimensionMarksGeometry {
      */
     fun depthTagX(right: Float, heightX: Float, tagHalfWidth: Float): Float =
         maxOf(right, heightX) + DEPTH_TAG_GAP + tagHalfWidth
+
+    /**
+     * Centre of the width tag on Z: [DEPTH_TAG_GAP] plus the tag's half-width [tagHalfWidth] in
+     * front of the width line at [front]. The tag faces the camera, so from any side angle its
+     * horizontal edge reaches at most [tagHalfWidth] back towards the box and stays out of it.
+     */
+    fun widthTagZ(front: Float, tagHalfWidth: Float): Float = front + DEPTH_TAG_GAP + tagHalfWidth
 
     /**
      * Whether a tag spanning [bottom] to [top] on screen (-1 at the bottom edge, 1 at the top)
