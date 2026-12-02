@@ -24,6 +24,12 @@ name: AR emulator bench (reusable)
 # app's placement logic; with the default `-gpu guest` the screenshots also
 # show the recorded room and the placed model. Rendering is slow (about one
 # frame a second): give each screen 30-45 s and grade from the ARReplay log.
+#
+# Pushing the clip: on API 30 the shell cannot write Android/data/<pkg>
+# (`adb push` there fails with "could not push"). Push to /data/local/tmp, then
+# copy it as the debuggable app:
+#   adb push "$AR_CLIP" /data/local/tmp/ar.mp4
+#   adb shell "run-as $PKG sh -c 'mkdir -p $DIR && cp /data/local/tmp/ar.mp4 $DIR/'"
 
 on:
   workflow_call:
