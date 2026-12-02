@@ -57,7 +57,8 @@ SceneView in [a public talk](https://speakerdeck.com/jeromecha/mobile-dev-japan-
 **AI-first** means one thing here: any assistant — Gemini / Antigravity, Cursor, GitHub Copilot,
 Codex, or Claude Code — reading [`llms.txt`](./llms.txt), [`AGENTS.md`](./AGENTS.md), or
 [the MCP server](./mcp/) (`npx -y sceneview-mcp`) writes SceneView code that works on the first
-try. When it doesn't, the API or the doc gets fixed.
+try. When it doesn't, the API or the doc gets fixed. Setup for each tool:
+[Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/).
 
 Using SceneView? You can [support it on Open Collective](https://opencollective.com/sceneview) or through [GitHub Sponsors](https://github.com/sponsors/sceneview).
 
