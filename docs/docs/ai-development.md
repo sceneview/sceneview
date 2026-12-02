@@ -68,9 +68,8 @@ project-scoped file named by the documentation (local and user scopes live in
 ```
 
 Verify with `claude mcp list` — `sceneview` should show `✔ Connected`. There is
-also a plugin carrying the same three skills as the Codex plugin — `sceneview`
-(Compose), `sceneview-ios` (retained SwiftUI reference, end of life at 4.68.0) and `sceneview-web` (Filament.js / WebXR) —
-together with the MCP server: `/plugin marketplace add sceneview/claude-marketplace`,
+also a plugin carrying two skills — `sceneview` (Compose) and `sceneview-web`
+(Filament.js / WebXR) — with no server (add the MCP server as above): `/plugin marketplace add sceneview/claude-marketplace`,
 then `/plugin install sceneview@sceneview`.
 References: [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)
 and [code.claude.com/docs/en/plugin-marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)
