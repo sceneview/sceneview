@@ -16,7 +16,12 @@
 #
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
 # Env:   AR_REQUIRE_REPLAYED (default 1) — exit 1 unless at least one demo is
-#        `replayed` with a tracked plane and an anchor.
+#        `replayed` with a tracked plane and an anchor (and none crashed or
+#        failed, and no shard was lost).
+#        AR_CONTROLS (default 1) — the visual control captures; 0 in a GPU mode
+#        that draws no visible pixels.
+#        AR_MODEL_CHECKS_ADVISORY — read by ar-replay-qa.sh (model-only
+#        failures become `skipped` with their reason).
 #        APK_DIR — directory holding android-demo-debug.apk and
 #        android-demo-debug-androidTest.apk.
 
@@ -54,7 +59,7 @@ REC_PID=$!
 # 5. The harness.
 set +e
 AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
-  bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
+  timeout 1500 bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
 
 kill "$REC_PID" >/dev/null 2>&1
@@ -64,12 +69,51 @@ for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
   timeout 60 adb pull "$f" "$OUT/" >/dev/null 2>&1 || true
 done
 
-# Every adb call below is bounded: on swiftshader_indirect, screencap and
-# screenrecord can block forever (run 46850604710 hung 40 min after a PASS).
-# 5b. Rendering controls. The harness grades each demo at its first plane and
+# 6. Verdict: the job is only green on a real replay.
+# Computed before the controls, so a control that hangs cannot hide it.
+SUM="$OUT/ar-qa-summary.json"
+VERDICT_RC=1
+if [[ ! -f "$SUM" ]]; then
+  summary "### AR emulator: no verdict (harness rc=$RC)"
+else
+python3 - "$SUM" "$REQUIRE" "$RC" <<'PY'
+import json, os, sys
+path, require, rc = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
+d = json.load(open(path))
+rows = ["| Demo | Verdict | Frames | First plane | Anchors | Models |", "|---|---|---|---|---|---|"]
+good = 0
+for e in d.get("demos", []):
+    m = e.get("metrics") or {}
+    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {e.get('replayedFrames')} | "
+                f"{m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | {m.get('visibleModels')} |")
+    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0 \
+            and m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
+        good += 1
+text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
+                  f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
+                  f"failed={d.get('failed')} total={d.get('total')} · **replayed with plane + anchor: {good}**",
+                  "", *rows])
+print(text)
+s = os.environ.get("GITHUB_STEP_SUMMARY")
+if s:
+    open(s, "a").write(text + "\n")
+crashed = sum(e.get("verdict") == "crashed" for e in d.get("demos", []))
+failed = sum(e.get("verdict") == "failed" for e in d.get("demos", []))
+lost = d.get("missingShards") or []
+if crashed or failed or lost:
+    print(f"red: crashed={crashed} failed={failed} missing shards={lost}")
+    sys.exit(1)
+sys.exit(0 if (good > 0 or not require) else 1)
+PY
+VERDICT_RC=$?
+fi
+
+# Every screencap, screenrecord and pull below is bounded: on
+# swiftshader_indirect they can block forever (run 46850604710 hung 40 min after a PASS).
+# 7. Rendering controls. The harness grades each demo at its first plane and
 # measures coverage from projected bounds, not pixels, so these captures are
-# the visual proof. Measured on 02/12: with `-gpu guest` (API 30) the 45 s
-# capture shows the recorded room and the placed armchair; with
+# the visual proof. Measured on 2026-12-02: with `-gpu guest` (API 30) the 45 s
+# capture shows the recorded room and the placed model; with
 # `swiftshader_indirect` the 3D view stays flat and screencap returns 0 bytes.
 if [[ "${AR_CONTROLS:-1}" == "1" ]]; then
 PKG=io.github.sceneview.demo.qa
@@ -108,7 +152,7 @@ control() { # <demo> <seconds before the second capture>
     sleep "$late"; timeout 20 adb exec-out screencap -p > "$OUT/controls/$demo-$((20 + late))s.png"
     wait "$rec" 2>/dev/null; sleep 2
     timeout 60 adb pull "/sdcard/ar-control-$demo.mp4" "$OUT/controls/$demo.mp4" >/dev/null 2>&1 || true
-    timeout 20 adb logcat -d -s ARReplay:I > "$OUT/controls/$demo-ARReplay.txt" 2>/dev/null || true
+    [[ -s "$OUT/controls/$demo-$((20 + late))s.png" ]] || log "control $demo: the late capture is EMPTY (0 bytes)"
     log "control $demo: captured (try $try)"
     break
   done
@@ -120,46 +164,4 @@ else
   log "controls skipped (AR_CONTROLS=0: this GPU mode draws no visible pixels)"
 fi
 
-# 6. Verdict: the job is only green on a real replay.
-SUM="$OUT/ar-qa-summary.json"
-if [[ ! -f "$SUM" ]]; then
-  summary "### AR emulator: no verdict (harness rc=$RC)"
-  exit 1
-fi
-python3 - "$SUM" "$REQUIRE" "$RC" <<'PY'
-import json, os, sys
-path, require, rc = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
-d = json.load(open(path))
-# swiftshader_indirect (AR_CONTROLS=0) draws no visible pixels and loads models
-# late, so a model check failing there says nothing about the product. Such a
-# demo is reported `skipped` with its reason; every other failure stays `failed`.
-# The guest GPU leg grades everything.
-MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_BRIGHTNESS"}
-if os.environ.get("AR_CONTROLS", "1") == "0":
-    for e in d.get("demos", []):
-        failing = {c.get("check") for c in e.get("checks", []) if not c.get("passed")}
-        if e.get("verdict") == "failed" and failing and failing <= MODEL_CHECKS:
-            e["verdict"] = "skipped"
-            e["reason"] = "model checks need a GPU mode that renders (guest); ARCore checks passed"
-    d["failed"] = sum(e.get("verdict") == "failed" for e in d.get("demos", []))
-    d["skipped"] = sum(e.get("verdict") == "skipped" for e in d.get("demos", []))
-    json.dump(d, open(path, "w"), indent=2)
-rows = ["| Demo | Verdict | Frames | First plane | Anchors | Models |", "|---|---|---|---|---|---|"]
-good = 0
-for e in d.get("demos", []):
-    m = e.get("metrics") or {}
-    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {e.get('replayedFrames')} | "
-                f"{m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | {m.get('visibleModels')} |")
-    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0 \
-            and m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
-        good += 1
-text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
-                  f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
-                  f"failed={d.get('failed')} total={d.get('total')} · **replayed with plane + anchor: {good}**",
-                  "", *rows])
-print(text)
-s = os.environ.get("GITHUB_STEP_SUMMARY")
-if s:
-    open(s, "a").write(text + "\n")
-sys.exit(0 if (good > 0 or not require) else 1)
-PY
+exit $VERDICT_RC

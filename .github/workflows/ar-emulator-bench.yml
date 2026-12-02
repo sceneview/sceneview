@@ -9,7 +9,7 @@ name: AR emulator bench (reusable)
 #     uses: sceneview/sceneview/.github/workflows/ar-emulator-bench.yml@main
 #     with:
 #       apk-artifact: app-debug-apk
-#       command: APK="$(ls $APK_DIR/*.apk | head -1)" CLIP="$AR_CLIP" SORTIE="$AR_OUT" bash tools/qa/ar-replay.sh
+#       command: bash tools/qa/ar-emulator.sh
 #
 # What it provides before running `command` (from the caller's checkout):
 #   - an x86_64 API 30 emulator on KVM, back camera `virtualscene` (ARCore
@@ -17,20 +17,25 @@ name: AR emulator bench (reusable)
 #   - Google Play Services for AR for the emulator, installed;
 #   - env APK_DIR (the downloaded artifact), AR_CLIP (SceneView's vetted
 #     Pixel 9 recording, an ARCore dataset .mp4), AR_OUT (uploaded afterwards).
+# `.claude/scripts/ar-emulator-bench-smoke.sh` is a working `command`, run on
+# every ar-emulator.yml run.
 #
-# The app replays AR_CLIP when its debug build provides an ARReplayProbe
+# The app replays a clip when its debug build provides an ARReplayProbe
 # (`LocalARSessionProbe`, SceneView 4.66+). What the bench proves: ARCore
 # tracking on recorded frames (frames advance, a plane, an anchor) and the
 # app's placement logic; with the default `-gpu guest` the screenshots also
 # show the recorded room and the placed model. Rendering is slow (about one
-# frame a second): give each screen 30-45 s and grade from the ARReplay log.
+# frame a second): give each screen 30-45 s. SceneView logs nothing by itself:
+# to grade from logcat, have the debug build log its probe's `observe()` once
+# a second (Will It Fit's ReplayVerdictLog does, under the `ARReplay` tag).
 #
 # Getting the clip to the app: on this API 30 image neither `adb push` nor
-# `run-as` can write Android/data/<pkg> ("Permission denied", measured 02/12),
-# so a script that pushes AR_CLIP there (as on a phone) finds no clip. Let the
-# debug build copy the clip itself: ship it in the debug assets and extract it
-# into getExternalFilesDir() on launch, as SceneView's demo does
-# (extractBundledRecordings), or copy it from an instrumentation test.
+# `run-as` can write Android/data/<pkg> ("Permission denied", measured
+# 2026-12-02), so a script that pushes the clip there (as on a phone) finds
+# none. The debug build has to copy it into getExternalFilesDir() itself: ship
+# it in the debug assets and extract it on launch, as SceneView's demo does
+# (extractBundledRecordings). API 29 lets `adb push` write there, but its
+# system_server ran out of memory mid-run (16 MB heap limit): not recommended.
 
 on:
   workflow_call:
@@ -52,12 +57,16 @@ on:
         type: string
         default: guest
       sceneview-ref:
-        description: Ref of sceneview/sceneview providing the bench scripts and the clip
+        description: Ref of sceneview/sceneview providing the bench scripts and the clip (keep it equal to the ref in `uses:` when you pin one)
         type: string
         default: main
       timeout-minutes:
         type: number
         default: 40
+      artifact-name:
+        description: Name of the uploaded captures artifact (unique per call when the bench runs in a matrix)
+        type: string
+        default: ar-emulator-bench
 
 permissions:
   contents: read
@@ -93,6 +102,8 @@ jobs:
           AR_CLIP: ${{ github.workspace }}/.sceneview-bench/samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4
           AR_OUT: ${{ github.workspace }}/ar-bench-out
           BENCH_COMMAND: ${{ inputs.command }}
+          # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           api-level: ${{ inputs.api-level }}
           target: google_apis
@@ -106,7 +117,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ar-emulator-bench-${{ github.run_attempt }}
+          name: ${{ inputs.artifact-name }}-${{ github.run_attempt }}
           retention-days: 14
           path: ar-bench-out/
           if-no-files-found: ignore

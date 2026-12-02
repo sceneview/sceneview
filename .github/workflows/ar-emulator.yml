@@ -91,8 +91,12 @@ jobs:
         env:
           APK_DIR: apks
           AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}
-          # Visual controls only where pixels render (guest).
+          # Visual controls only where pixels render (guest). Under
+          # swiftshader_indirect a model-only failure is `skipped` with its reason.
           AR_CONTROLS: ${{ matrix.gpu == 'guest' && '1' || '0' }}
+          AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
+          # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -109,3 +113,15 @@ jobs:
           retention-days: 14
           path: ar-emulator-out/
           if-no-files-found: ignore
+
+  # The reusable bench, called the way ARMV or Will It Fit call it, so it is
+  # proven end to end on every run of this workflow.
+  bench-smoke:
+    name: Reusable bench (smoke)
+    needs: build
+    uses: ./.github/workflows/ar-emulator-bench.yml
+    with:
+      apk-artifact: ar-emulator-apks
+      artifact-name: ar-emulator-bench-smoke
+      sceneview-ref: ${{ github.sha }}
+      command: bash .claude/scripts/ar-emulator-bench-smoke.sh
