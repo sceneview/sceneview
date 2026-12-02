@@ -71,7 +71,7 @@ def main() -> None:
         draw.rectangle([x + 3, y + tile_h, x + tile_w - 3, y + tile_h + label_h - 4],
                        fill=COLOURS.get(verdict, (88, 96, 105)))
         draw.text((x + 8, y + tile_h + 5), key, fill=(255, 255, 255), font=font)
-        draw.text((x + 8, y + tile_h + 22), verdict + (" — " + ", ".join(failed) if failed else ""),
+        draw.text((x + 8, y + tile_h + 22), verdict + (" - " + ", ".join(failed) if failed else ""),
                   fill=(255, 255, 255), font=font)
         if last_txt:
             draw.text((x + 8, y + tile_h + 39), last_txt, fill=(255, 255, 255), font=font)
