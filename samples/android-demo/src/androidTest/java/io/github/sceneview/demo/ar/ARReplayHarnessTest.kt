@@ -82,7 +82,11 @@ import java.io.File
  * - `crashed`: the process died.
  *
  * A downscaled screenshot of each demo, taken at grading time, is saved to
- * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye.
+ * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye. With
+ * `-e ar_final_hold_ms <ms>` (CI passes it), the demo keeps replaying that long after grading
+ * and its last image is saved as `<key>-final.png`: the counters can say "anchored, one model"
+ * while nothing is drawn (an anchor lost right after placement, a model off screen), and only
+ * the last image shows the model in the room.
  */
 @RunWith(AndroidJUnit4::class)
 class ARReplayHarnessTest {
@@ -95,6 +99,9 @@ class ARReplayHarnessTest {
     private var shardCount: Int = 1
     private var demoFilter: Set<String>? = null
     private var hideModels: Boolean = false
+
+    /** `-e ar_final_hold_ms`: how long a demo keeps replaying after grading before its last image. */
+    private var finalHoldMillis: Long = 0L
     private var corpusDir: String = DEFAULT_CORPUS_DIR
 
     @Before
@@ -222,7 +229,21 @@ class ARReplayHarnessTest {
             VERDICT_ALIVE -> REASON_NO_SESSION
             else -> null
         }
+        if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) captureFinalImage(item.key)
         return DemoResult(item, verdict, observation, results, reason)
+    }
+
+    /** Lets the demo run [finalHoldMillis] more, then saves its last image as `<key>-final.png`. */
+    private fun captureFinalImage(key: String) {
+        val end = SystemClock.uptimeMillis() + finalHoldMillis
+        while (SystemClock.uptimeMillis() < end && isDemoProcessAlive()) SystemClock.sleep(POLL_MILLIS)
+        if (!isDemoProcessAlive()) return
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        val w = FINAL_SHOT_WIDTH
+        val h = (full.height.toFloat() / full.width * w).toInt().coerceAtLeast(1)
+        val shot = Bitmap.createScaledBitmap(full, w, h, true)
+        full.recycle()
+        saveScreenshot("$key-final", shot)
     }
 
     /** Every frame-count-independent signal a check waits for has arrived. */
@@ -328,6 +349,7 @@ class ARReplayHarnessTest {
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
             ?.takeIf { it.isNotEmpty() }
         hideModels = arguments.getString("ar_hide_models") == "true"
+        finalHoldMillis = arguments.getString("ar_final_hold_ms")?.toLongOrNull()?.coerceIn(0L, 60_000L) ?: 0L
         corpusDir = arguments.getString("ar_corpus_dir")?.takeIf { it.isNotBlank() } ?: DEFAULT_CORPUS_DIR
     }
 
@@ -462,6 +484,7 @@ class ARReplayHarnessTest {
         /** Cap on waiting for the app to take the launch intent (see [awaitNewProbe]). */
         const val PROBE_WAIT_MILLIS = 120_000L
         const val SHOT_WIDTH = 360
+        const val FINAL_SHOT_WIDTH = 540
         const val MIN_REPLAYED_FRAMES = 5
 
         const val VERDICT_REPLAYED = "replayed"

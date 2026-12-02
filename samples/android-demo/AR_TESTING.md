@@ -292,9 +292,21 @@ API". On this image the shell cannot write `Android/data/<pkg>` (`adb push` and 
 both get "Permission denied"), so `ar-emulator-ci.sh` opens `ar-rerun` on its session-mp4
 tab first: the debug build extracts its bundled clip into `files/ar-recordings/` itself.
 
-`ar-emulator.yml` runs the harness in both GPU modes, plus control captures and a video
-(`controls/`). It runs every Monday and on `ci/ar-emulator**` branches. The `ar` leg of
-`device-qa.yml` uses the same camera flag.
+`ar-emulator.yml` replays **every AR demo** (`.claude/scripts/ar-demo-ids.py` reads them
+from `DemoRegistry.kt`, so a new AR demo joins without a CI edit), in five parallel shards.
+Each demo is graded on its own checks (`ARReplayHarnessTest.CHECKS`), then keeps replaying
+10 s (`AR_FINAL_HOLD_MS`) and its last image goes into the shard's `contact-sheet.png`,
+labelled with the verdict. Look at the board, not only the table: counters can report an
+anchored model over an empty room (ARMV#447).
+
+- **On PRs**: `ci.yml` calls it, `-gpu guest` only (the mode that draws pixels), when a PR
+  touches `arsceneview/`, an AR demo or fragment, the debug replay wiring, the harness or
+  its scripts, or the version catalog. The required check is **AR replay on the emulator**;
+  it passes on its own for a PR that touches none of those paths.
+- **Every Monday**: both GPU modes, plus control captures and a video (`controls/`).
+- **By hand**: `gh workflow run ar-emulator.yml -f demos=ar-pool,ar-measure`.
+
+The `ar` leg of `device-qa.yml` uses the same camera flag.
 
 **Other apps (ARMV, Will It Fit)** call the reusable `ar-emulator-bench.yml` with their
 debug APK. The emulator, the camera check, ARCore and the vetted clip (`$AR_CLIP`) are

@@ -16,8 +16,12 @@
 #
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
 # Env:   AR_REQUIRE_REPLAYED (default 1) — exit 1 unless at least one demo is
-#        `replayed` with a tracked plane and an anchor (and none crashed or
-#        failed, and no shard was lost).
+#        `replayed` (real frames, every check of its set passed), none crashed
+#        or failed, and no harness shard was lost. Each demo is graded on its own
+#        checks (ARReplayHarnessTest.CHECKS: plane, anchor, model coverage and
+#        brightness for the placement demos).
+#        AR_FINAL_HOLD_MS (default 10000) — each demo keeps replaying this long
+#        after grading; its last image goes into contact-sheet.png.
 #        AR_CONTROLS (default 1) — the visual control captures; 0 in a GPU mode
 #        that draws no visible pixels.
 #        AR_MODEL_CHECKS_ADVISORY — read by ar-replay-qa.sh (model-only
@@ -58,6 +62,7 @@ REC_PID=$!
 
 # 5. The harness.
 set +e
+AR_FINAL_HOLD_MS="${AR_FINAL_HOLD_MS:-10000}" \
 AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
   timeout 1500 bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
@@ -80,19 +85,27 @@ python3 - "$SUM" "$REQUIRE" "$RC" <<'PY'
 import json, os, sys
 path, require, rc = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
 d = json.load(open(path))
-rows = ["| Demo | Verdict | Frames | First plane | Anchors | Models |", "|---|---|---|---|---|---|"]
-good = 0
+rows = ["| Demo | Verdict | Checks | Frames | First plane | Anchors | Models | Coverage |",
+        "|---|---|---|---|---|---|---|---|"]
+good = anchored = 0
 for e in d.get("demos", []):
     m = e.get("metrics") or {}
-    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {e.get('replayedFrames')} | "
-                f"{m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | {m.get('visibleModels')} |")
-    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0 \
-            and m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
+    checks = e.get("checks") or []
+    shown = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower() for c in checks)
+    cov = m.get("coverage")
+    rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
+                f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "
+                f"{m.get('visibleModels')} | {'' if cov is None else f'{cov:.0%}'} |")
+    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0:
         good += 1
+        if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
+            anchored += 1
 text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
                   f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
-                  f"failed={d.get('failed')} total={d.get('total')} · **replayed with plane + anchor: {good}**",
-                  "", *rows])
+                  f"failed={d.get('failed')} total={d.get('total')} · **replayed: {good}** "
+                  f"(with plane + anchor: {anchored})",
+                  "", *rows, "",
+                  "The last image of every demo is in this job's artifact, `contact-sheet.png`."])
 print(text)
 s = os.environ.get("GITHUB_STEP_SUMMARY")
 if s:
@@ -106,6 +119,7 @@ if crashed or failed or lost:
 sys.exit(0 if (good > 0 or not require) else 1)
 PY
 VERDICT_RC=$?
+python3 .claude/scripts/ar-contact-sheet.py "$OUT" "AR replay ${AR_MATRIX_LABEL:-} — last image of each demo" || true
 fi
 
 # Every screencap, screenrecord and pull below is bounded: on
