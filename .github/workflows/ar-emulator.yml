@@ -14,6 +14,9 @@ name: AR on the emulator
 on:
   push:
     branches: ['ci/ar-emulator**']
+  # Weekly: the bench must stay green on the current ARCore and emulator.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
     inputs:
       demos:
@@ -60,7 +63,11 @@ jobs:
       matrix:
         # API 34+ x86_64 images number the cameras 1 and 10 (no id 0), which
         # ARCore cannot open, the same topology as the arm64 images (#2754).
-        api: [30, 33]
+        # API 33 replays too, but its image reports no Depth API, so the
+        # placement demos that need it stop at "not available".
+        # swiftshader_indirect: stable harness verdicts, no visible pixels.
+        # guest: the camera feed and the models render (visual proof), slower.
+        api: [30]
         gpu: [swiftshader_indirect, guest]
     steps:
       - uses: actions/checkout@v7

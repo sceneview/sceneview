@@ -31,24 +31,10 @@ mkdir -p "$OUT"
 log() { echo "[ar-emulator-ci] $*"; }
 summary() { [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "$*" >> "$GITHUB_STEP_SUMMARY"; echo "$*"; }
 
-timeout 180 adb wait-for-device || { log "emulator never came online"; exit 2; }
-for _ in $(seq 1 90); do
-  [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n')" == "1" ]] && break
-  sleep 2
-done
-
-# 1. Camera topology. ARCore needs a back camera at id 0.
-adb shell dumpsys media.camera > "$OUT/camera-dumpsys.txt" 2>&1 || true
-adb shell getprop > "$OUT/getprop.txt" 2>&1 || true
-CAMS="$(grep -oE 'Device [0-9]+ is open|== Camera HAL device [^ ]+|Camera ID: [0-9]+' "$OUT/camera-dumpsys.txt" | sort -u | tr '\n' ' ')"
-NUM="$(grep -m1 -oE 'Number of camera devices: [0-9]+' "$OUT/camera-dumpsys.txt" || true)"
-log "camera HAL: ${NUM:-?} — $CAMS"
+# 1-2. Boot, camera id 0 check, ARCore for the emulator.
+bash .claude/scripts/ar-emulator-prepare.sh "$OUT" || { rc=$?; summary "### AR emulator: not ready (prepare rc=$rc, see camera-dumpsys.txt)"; exit 1; }
 GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 -E 'GLES:' || true)"
 log "renderer: $GL"
-
-# 2. ARCore for emulator (x86).
-bash .claude/scripts/sideload-arcore.sh || log "ARCore sideload failed"
-adb shell dumpsys package com.google.ar.core | grep -m2 -E 'versionName|versionCode' | sed 's/^ */[ar-emulator-ci] arcore /'
 
 # 3. The demo + test APKs (never installDebug: install the prebuilt files).
 adb install -r -d "$APK_DIR/android-demo-debug.apk" || { log "demo APK install failed"; exit 2; }
@@ -67,7 +53,7 @@ REC_PID=$!
 
 # 5. The harness.
 set +e
-AR_SHARD_COUNT="${AR_SHARD_COUNT:-1}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
+AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
   bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
 
@@ -79,8 +65,10 @@ for f in $(adb shell 'ls /sdcard/ar-run-*.mp4 2>/dev/null' | tr -d '\r'); do
 done
 
 # 5b. Rendering controls. The harness grades each demo at its first plane and
-# measures coverage from projected bounds, not pixels, so the screenshots alone
-# say whether Filament actually drew the camera feed and the model.
+# measures coverage from projected bounds, not pixels, so these captures are
+# the visual proof. Measured on 02/12: with `-gpu guest` (API 30) the 45 s
+# capture shows the recorded room and the placed armchair; with
+# `swiftshader_indirect` the 3D view stays flat and screencap returns 0 bytes.
 PKG=io.github.sceneview.demo.qa
 ACT="$PKG/io.github.sceneview.demo.MainActivity"
 CLIP="/storage/emulated/0/Android/data/$PKG/files/ar-recordings/bundled-pixel9-sample.mp4"
@@ -90,8 +78,13 @@ adb shell am start -n "$ACT" --es demo model-viewer >/dev/null 2>&1
 sleep 25; adb exec-out screencap -p > "$OUT/controls/3d-model-viewer-25s.png"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell am start -n "$ACT" --es demo ar-depth-occlusion --es ar_playback_file "$CLIP" >/dev/null 2>&1
+adb shell screenrecord --bit-rate 4000000 --time-limit 60 /sdcard/ar-control.mp4 >/dev/null 2>&1 &
+CTRL_REC=$!
 sleep 20; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-20s.png"
 sleep 25; adb exec-out screencap -p > "$OUT/controls/ar-depth-occlusion-45s.png"
+wait "$CTRL_REC" 2>/dev/null; sleep 2
+adb pull /sdcard/ar-control.mp4 "$OUT/controls/ar-depth-occlusion.mp4" >/dev/null 2>&1 || true
+adb logcat -d -s ARReplay:I > "$OUT/controls/ar-depth-occlusion-ARReplay.txt" 2>/dev/null || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 
 # 6. Verdict: the job is only green on a real replay.

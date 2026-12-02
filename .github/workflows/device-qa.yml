@@ -509,7 +509,15 @@ jobs:
           # pre-installed Google apps, one contributor to the severed
           # `am instrument` connection the AR leg now shards around (#2643). The
           # ubuntu-latest runner has ~16 GB, so a 6 GB guest is safe.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 6144
+          #
+          # -camera-back virtualscene: ARCore opens the back camera at id 0,
+          # even to replay a recording. Without it this AVD exposed only camera
+          # 1, ARCore failed session creation ("Unknown camera ID 0"), and every
+          # demo replayed 0 frames: 24/24 `skipped` behind a green job until
+          # 02/12/2026. Measured with it (ar-emulator.yml): API 30 x86_64
+          # replays, with planes and anchors. Keep api-level <= 33: the API 34+
+          # x86_64 images number their cameras 1 and 10 (#2754).
+          emulator-options: -no-window -gpu swiftshader_indirect -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
           disable-animations: true
           # NOTE: ReactiveCircus/android-emulator-runner runs each LINE of this
           # `script:` as a separate `sh -c` invocation — env vars do NOT persist

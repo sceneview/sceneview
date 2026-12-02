@@ -1,0 +1,105 @@
+name: AR emulator bench (reusable)
+
+# The AR test bench without a phone, for any app built on SceneView (ARMV,
+# Will It Fit…). A caller job builds its debug APK, uploads it as an artifact,
+# then calls this workflow:
+#
+#   ar:
+#     needs: build
+#     uses: sceneview/sceneview/.github/workflows/ar-emulator-bench.yml@main
+#     with:
+#       apk-artifact: app-debug-apk
+#       command: APK="$(ls $APK_DIR/*.apk | head -1)" CLIP="$AR_CLIP" SORTIE="$AR_OUT" bash tools/qa/ar-replay.sh
+#
+# What it provides before running `command` (from the caller's checkout):
+#   - an x86_64 API 30 emulator on KVM, back camera `virtualscene` (ARCore
+#     needs camera id 0, even for a recorded-session replay);
+#   - Google Play Services for AR for the emulator, installed;
+#   - env APK_DIR (the downloaded artifact), AR_CLIP (SceneView's vetted
+#     Pixel 9 recording, an ARCore dataset .mp4), AR_OUT (uploaded afterwards).
+#
+# The app replays AR_CLIP when its debug build provides an ARReplayProbe
+# (`LocalARSessionProbe`, SceneView 4.66+). What the bench proves: ARCore
+# tracking on recorded frames (frames advance, a plane, an anchor) and the
+# app's placement logic; with the default `-gpu guest` the screenshots also
+# show the recorded room and the placed model. Rendering is slow (about one
+# frame a second): give each screen 30-45 s and grade from the ARReplay log.
+
+on:
+  workflow_call:
+    inputs:
+      apk-artifact:
+        description: Artifact (from the calling run) holding the debug APK(s)
+        type: string
+        required: true
+      command:
+        description: Shell command run from the caller's checkout once the emulator and ARCore are ready
+        type: string
+        required: true
+      api-level:
+        description: Android API of the x86_64 image (27..33; 34+ has no camera 0; 30 measured best)
+        type: number
+        default: 30
+      gpu:
+        description: Emulator -gpu mode (guest renders the camera feed and models; swiftshader_indirect does not)
+        type: string
+        default: guest
+      sceneview-ref:
+        description: Ref of sceneview/sceneview providing the bench scripts and the clip
+        type: string
+        default: main
+      timeout-minutes:
+        type: number
+        default: 40
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: AR replay on the emulator (API ${{ inputs.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sceneview/sceneview
+          ref: ${{ inputs.sceneview-ref }}
+          path: .sceneview-bench
+          sparse-checkout: |
+            .claude/scripts
+            samples/android-demo/src/debug/assets/ar-recordings
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.apk-artifact }}
+          path: ar-bench-apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator, ARCore, then the caller's command
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          APK_DIR: ${{ github.workspace }}/ar-bench-apks
+          AR_CLIP: ${{ github.workspace }}/.sceneview-bench/samples/android-demo/src/debug/assets/ar-recordings/bundled-pixel9-sample.mp4
+          AR_OUT: ${{ github.workspace }}/ar-bench-out
+          BENCH_COMMAND: ${{ inputs.command }}
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu ${{ inputs.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          # One line: the action runs each script line in its own `sh -c`.
+          script: mkdir -p "$AR_OUT" && bash .sceneview-bench/.claude/scripts/ar-emulator-prepare.sh "$AR_OUT" && bash -c "$BENCH_COMMAND"
+      - name: Upload captures and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ar-emulator-bench-${{ github.run_attempt }}
+          retention-days: 14
+          path: ar-bench-out/
+          if-no-files-found: ignore
