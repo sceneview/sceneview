@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+## v4.79.0 — 2026-12-02
+
+### Added
+
+- **Record `PlacementScene` AR sessions** by passing a `SceneRecorder` surface mirrorer to capture the camera feed and placed virtual content together.
+
+### Changed
+
+- Cache Robolectric runtime jars in hosted CI so transient Maven Central rate limits no longer fail unit-test jobs.
+- Matter adds a Drop test, millimetre depth gauge, and material specifications.
+- AR Pool switches between a 1:10 tabletop and 1:1 garden view with m²/m³ measurements.
+- Collaborative co-design now uses real PBR furniture, while Cosmos adds time warp and recenter controls.
+- Rolling Balls adds brushed brass, studio colours, wood finishes, and a five-ball burst.
+- Restored the glTF geometry contract checker/normalizer, Blender studio preview renderer, Neon Sketchfab ingestion helper, and a generic KTX2/meshopt asset pass that were removed with visual revert #5381; the rejected visuals remain reverted.
+- Demo: new "Atelier" look — ink primary actions on paper, a warm ink dark mode, cobalt kept for indicators, Newsreader display titles and Inter for UI text (downloadable fonts with system fallbacks).
+- Demo app: the launcher icon keeps its cube on a SceneView cobalt (`#1346D1`) background, in light and dark, so it no longer fades into a light home screen. Adaptive, monochrome, legacy and Play Store icons updated together.
+- sceneview.dev playground: a shorter header puts the 3D stage on the first screen at 1440×900 (it started at 570 px, now 360 px), and the dragon is framed closer and lit brighter.
+
+### Fixed
+
+- Demo: when the ARCore availability lookup fails or times out, the AR tab offers "Check again" instead of a greyed camera button that led nowhere.
+- Demo: the Showcase hero no longer goes dark when the live 3D stage takes over from its still. The film now starts past the venue's power-up, so the lit still hands over to a lit scene (seconds of an empty hero on slow GPUs).
+- Demo: switching from AR View to Showcase no longer flashes the light window background for ~85 ms; the incoming tab starts fading in halfway through the outgoing fade.
+- **MCP validator accepts default SceneView engines.** Engine-less `SceneView` and `ARSceneView` calls no longer produce an incorrect validation error.
+- `DimensionMarks`: the width tag stands in front of its line by half a tag, like the depth tag beside its own, so a tag turned to a camera off to the side no longer swings into the box and gets cut (a 246 cm sofa in Will It Fit).
+- sceneview.dev: the home page shows the current release again (it was stuck on 4.76), `/demos/` redirects to the playground instead of a 404, and the docs no longer request a missing `/versions.json` on every page. The release version check now covers both home-page version strings.
+- Android now releases scenes and other Filament resources when Compose abandons a composition before it appears on screen. This prevents abandoned scenes from accumulating on a shared engine. ([#5307](https://github.com/sceneview/sceneview/issues/5307))
+- Fixed #5313, #5314, and #5316: collaborative-session restarts no longer leak shared anchors, forget per-node counters, or accept stale node mutations.
+- `CollaborativeSession.stop()` is main-thread-only and releases the shared anchor node and its children.
+
+### Tests
+
+- AR runs on a CI emulator, with no phone. ARCore replays a recorded session on a GitHub-hosted x86_64 emulator (API 30, `-camera-back virtualscene`), with planes and anchors. With `-gpu guest`, the captures show the camera feed and the placed model. Other apps can call the reusable `ar-emulator-bench.yml` workflow. The device-QA `ar` leg had no back camera and replayed 0 frames on every demo; it now has one.
+- The Android demo's debug build can force one fatal ARCore session update after a chosen frame count (`--ei qa_fatal_after_frames N`), so QA can verify the session-failure card and its **Try again** path (#5220).
+
+### Docs
+
+- README: Arte (Arte: 3D Art Gallery Studio) added to "Used in", confirmed by the team.
+
 ## v4.78.0 — 2026-11-30
 
 ### Changed
