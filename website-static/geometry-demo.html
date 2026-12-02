@@ -271,7 +271,7 @@
   }
   .controls .ai-label {
     color: var(--gd-ink-soft); font-size: 11px; font-weight: 600;
-    letter-spacing: 0.04em; text-transform: uppercase;
+    letter-spacing: 0.04em; text-transform:none;
   }
   /* `/go/codex` says this in visible text and refuses to auto-redirect,
      because `codex://` is an application scheme and a browser with no handler
@@ -344,7 +344,7 @@
     .presets { top: 100px; right: 12px; }
   }
 </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
 
 <div id="loading">
@@ -396,6 +396,7 @@
 <div class="badge">Powered by <a href="https://sceneview.github.io" target="_blank">SceneView</a> — Procedural 3D Geometry</div>
 
 <script>
+SVSceneGate.run('c', () => {
 // SceneView Geometry Renderer — procedural 3D shapes with PBR shading
 // Zero dependencies, pure WebGL2, embeddable anywhere a single HTML file runs
 
@@ -1235,7 +1236,7 @@ canvas.addEventListener('touchmove', e => {
 // ── Render loop ──────────────────────────────────────────────────────────────
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   canvas.width = canvas.clientWidth * dpr;
   canvas.height = canvas.clientHeight * dpr;
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1245,8 +1246,22 @@ window.addEventListener('resize', resize);
 
 let loadingHidden = false;
 
+let frameHandle = 0, onScreen = true;
+function resume() {
+  if (!frameHandle && onScreen && !document.hidden) frameHandle = requestAnimationFrame(render);
+}
+function suspend() {cancelAnimationFrame(frameHandle); frameHandle = 0;}
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+const visibility = new IntersectionObserver(entries => {
+  onScreen = entries[0].isIntersecting; onScreen ? resume() : suspend();
+});
+visibility.observe(canvas);
+window.addEventListener('pagehide', suspend);
+window.addEventListener('pageshow', resume);
 function render(time) {
-  requestAnimationFrame(render);
+  frameHandle = 0;
+  if (document.hidden || !onScreen) return;
+  frameHandle = requestAnimationFrame(render);
   const t = time * 0.001;
 
   const smoothing = 0.08;
@@ -1323,7 +1338,8 @@ function render(time) {
   }
 }
 
-requestAnimationFrame(render);
+resume();
+});
 </script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+/* A mobile scene is a still frame with an explicit activation control. */
+.scene-pending{position:relative!important;min-height:240px;background-color:var(--surface,#18202a);background-image:var(--scene-poster,none);background-position:center;background-repeat:no-repeat;background-size:contain}
+.scene-pending>canvas{visibility:hidden!important}
+.scene-pending :is(.loading,.loader,.demo-loading,.viewer-loading,#loading,#vp-loading,.stage-status,#status){display:none!important}
+.scene-activate{position:absolute!important;z-index:20!important;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 24px!important;border:1px solid var(--line,#8892a0)!important;border-radius:12px;background:var(--bg,#111820)!important;color:var(--fg,#fff)!important;font:600 16px/1.5 'Inter',system-ui,sans-serif!important;white-space:nowrap;cursor:pointer}
+.scene-activate:focus-visible{outline:3px solid var(--accent,#79aaff);outline-offset:3px}

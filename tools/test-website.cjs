@@ -60,12 +60,12 @@ test('the demo and reference pages are real pages again, reachable from the curr
   }
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
-    const nav = read(file).match(/<div class="nav__links" id="navLinks">([\s\S]*?)<button/)[1];
+    const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
   }
   // Every main page's footer links the demos, so none of them is an orphan.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
-    const footer = read(file).match(/<footer>([\s\S]*?)<\/footer>/)[1];
+    const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
     for (const href of ['/showcase.html', '/view.html', '/geometry-demo.html', '/rerun/', '/scene-lab.html', '/web.html', '/ai-3d.html', '/companies.html', '/use-cases.html', '/platforms-showcase.html']) {
       assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
@@ -292,3 +292,78 @@ for (const registered of [true, false]) {
     assert.deepEqual(f.calls, ['destroy', 'lose', 'restore']);
   });
 }
+
+test('home fetches no rendering scripts for mobile, coarse pointer, reduced motion or save-data', async () => {
+  const boot = read('assets/v2.js');
+  for (const criterion of ['max-width: 820px', 'pointer: coarse', 'prefers-reduced-motion: reduce', 'saveData', 'desktop']) {
+    const requests = [];
+    const document = {
+      documentElement: {dataset: {}}, getElementById: () => null,
+      querySelectorAll: () => [], querySelector: selector => selector === '.world' ? {} : null,
+      createElement: () => ({}), head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
+    };
+    runInNewContext(boot, {document, navigator: {connection: {saveData: criterion === 'saveData'}},
+      matchMedia: query => ({matches: criterion !== 'desktop' && query.includes(criterion)})});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(requests, criterion === 'desktop' ? ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0', '/assets/world.js'] : [], criterion);
+  }
+  assert.doesNotMatch(home, /<script\b[^>]*\bsrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+});
+
+test('mobile scene consent is per canvas and dependencies load once after the first gesture', async () => {
+  const requests = [], started = [], window = {};
+  function canvas() {
+    const classes = new Set(), children = [];
+    return {parentElement: {classList: {add: name => classes.add(name), remove: name => classes.delete(name)},
+      append: control => children.push(control), children}};
+  }
+  const a = canvas(), b = canvas();
+  const document = {
+    querySelectorAll: () => ['/js/filament/filament.js','/js/sceneview.js'].map(src => ({dataset: {sceneSrc: src}})),
+    createElement: () => ({addEventListener(type, callback) {this[type] = callback;}, remove() {}}),
+    head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
+  };
+  runInNewContext(read('assets/scene-gate.js'), {window, document, navigator: {}, matchMedia: () => ({matches: true})});
+  const first = window.SVSceneGate.run(a, () => started.push('a'));
+  const second = window.SVSceneGate.run(b, () => started.push('b'));
+  assert.deepEqual(requests, []);
+  assert.deepEqual(started, []);
+  assert.equal(a.parentElement.children[0].textContent, 'Voir en 3D');
+  a.parentElement.children[0].click(); await first;
+  assert.deepEqual(requests, ['/js/filament/filament.js','/js/sceneview.js']);
+  assert.deepEqual(started, ['a']);
+  b.parentElement.children[0].click(); await second;
+  assert.equal(requests.length, 2);
+  assert.deepEqual(started, ['a','b']);
+});
+
+test('both site generations share static chrome and every home poster fits the byte budget', () => {
+  const {statSync, readdirSync} = require('node:fs');
+  const pages = ['index.html','docs.html','playground.html','production.html','sponsors.html','teams.html','404.html','view.html','web.html','companies.html'];
+  const footer = home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0];
+  for (const file of pages) {
+    const html = read(file);
+    assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
+  }
+  for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
+  for (const stylesheet of ['assets/v2.css','assets/site.css','styles.css']) {
+    assert.match(read(stylesheet), /@import url\('\/assets\/tokens.css'\)/);
+    assert.match(read(stylesheet), /@import url\('\/assets\/chrome.css'\)/);
+  }
+});
+
+test('demo dependency placeholders and resource hints cannot fetch the renderer before consent', () => {
+  for (const file of ['web.html','ai-3d.html','platforms-showcase.html','scene-lab.html','embed/index.html','preview/index.html','preview/embed.html']) {
+    const html = read(file);
+    assert.doesNotMatch(html, /<link\b[^>]*(?:preload|prefetch)[^>]*(?:filament|sceneview\.js)/, file);
+    const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => m[1]);
+    for (const attributes of scripts.filter(s => /filament|sceneview\.js/.test(s))) {
+      assert.match(attributes, /type="text\/plain"/, file);
+      assert.match(attributes, /data-scene-src=/, file);
+      assert.doesNotMatch(attributes, /(?:^|\s)src=/, file);
+    }
+  }
+  for (const file of ['view.html','open/index.html']) assert.match(read(file), /async function loadViewerScripts\(\) \{\s*await SVSceneGate.wait\(/, file);
+});

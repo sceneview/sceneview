@@ -87,8 +87,9 @@ test('gallery files, quick controls and attribution match manifest/catalogue', (
   for (const option of options) {
     const url=option['data-src'];
     const source=url.startsWith('/web-demo/') ? 'samples/web-demo/site'+url.slice('/web-demo'.length) : root+url;
-    assert.ok(fs.existsSync(source), source);
-    if (source.endsWith('.glb')) assert.equal(fs.readFileSync(source).subarray(0,4).toString(), 'glTF', source);
+    const physicalSource = path.join(process.env.SITE_ASSET_ROOT || '.', source);
+    assert.ok(fs.existsSync(physicalSource), physicalSource);
+    if (source.endsWith('.glb')) assert.equal(fs.readFileSync(physicalSource).subarray(0,4).toString(), 'glTF', source);
     assert.match(read('playground.html'), new RegExp(`data-model="${option.value}"`));
     const entry=manifest.find(e=>e.path===source) || catalogue.find(e=>e.id===path.basename(url,'.glb'));
     if (entry?.license.startsWith('CC-BY')) {
@@ -154,7 +155,7 @@ async function fixture() {
   const calls=[],envRequests=[],pageEvents={};
   let modelFailure=false;
   const viewer=Object.create(sdk.Viewer.prototype);
-  for (const method of ['setCameraOrbit','setOrbitLimits','setAutoRotate','stopAnimation','playAnimation','requestRender','dispose']) viewer[method]=(...args)=>{calls.push([method,...args]);return viewer;};
+  for (const method of ['setPixelRatio','setCameraOrbit','setOrbitLimits','setAutoRotate','stopAnimation','playAnimation','requestRender','dispose']) viewer[method]=(...args)=>{calls.push([method,...args]);return viewer;};
   viewer._assetBox=()=>({min:[-1,-1,-1],max:[1,1,1]});
   viewer._animator={getAnimationCount:()=>1,getAnimationName:()=> 'Flying'};
   viewer.loadModel=async url=>{calls.push(['loadModel',url]);if(modelFailure)throw new Error('HTTP 404');return viewer;};

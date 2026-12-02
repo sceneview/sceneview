@@ -26,8 +26,8 @@
   <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
-  <script src="../js/filament/filament.js"></script>
-  <script src="../js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="../js/filament/filament.js"></script>
+  <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
 
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -86,7 +86,7 @@
       color: #d1d5db;
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
 <body>
   <div class="header">
     <a href="/">SceneView</a>
@@ -117,7 +117,7 @@
 
     if (modelUrl) {
       actions.style.display = 'flex';
-      SceneView.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
+      SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
 
       document.getElementById('share-btn').addEventListener('click', function (e) {
         if (navigator.share) {
