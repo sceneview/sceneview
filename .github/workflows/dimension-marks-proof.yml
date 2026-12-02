@@ -1,0 +1,68 @@
+# TEMPORARY — visual proof for the DimensionMarks width-tag fix, removed before merge.
+# Renders DimensionMarksQaActivity on a KVM emulator with the `guest` GPU (the only CI GPU
+# mode that draws real pixels) at several yaws, in light and dark, and uploads the captures.
+name: DimensionMarks proof (temporary)
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dimension-marks-proof.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch binary assets (android)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - name: Assemble the debug demo
+        run: ./gradlew :samples:android-demo:assembleDebug --console=plain
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture script
+        run: |
+          cat > shots.sh <<'EOF'
+          set -u
+          mkdir -p shots
+          adb install -r -t samples/android-demo/build/outputs/apk/debug/android-demo-debug.apk
+          PKG=io.github.sceneview.demo.qa
+          for mode in no yes; do
+            adb shell cmd uimode night "$mode"
+            for yaw in 0 30 55 80; do
+              adb shell am start -S -n "$PKG/io.github.sceneview.demo.DimensionMarksQaActivity" --ef yaw "$yaw"
+              sleep 25
+              name="yaw${yaw}-$([ "$mode" = yes ] && echo dark || echo light).png"
+              adb exec-out screencap -p > "shots/$name"
+              ls -l "shots/$name"
+            done
+          done
+          adb logcat -d > shots/logcat.txt || true
+          EOF
+      - name: Emulator captures
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: bash shots.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dimension-marks-shots
+          retention-days: 14
+          path: shots/
+          if-no-files-found: error
