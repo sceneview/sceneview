@@ -38,6 +38,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 
 ## Working with an AI assistant
 
+- [Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
 - [Use SceneView with AI assistants](https://sceneview.github.io/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
 - [AI-assisted development](https://sceneview.github.io/docs/ai-development/): the prompts and workflows that produce code which compiles
 - [Open a 3D model by link](https://sceneview.github.io/view): to show a user a model without writing code, link to `https://sceneview.github.io/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
@@ -64,6 +65,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 - [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
 - [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
 - Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
+- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.github.io/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.github.io/furniture-fit-stairs-doors.html)
 
 ---
 
