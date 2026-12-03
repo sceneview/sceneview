@@ -38,7 +38,9 @@ def on_post_page(output, page, config, **kwargs):
         body = f"# {title}\n\n{body}"
     target.write_text(body, encoding="utf-8")
     link = f'<link rel="describedby" type="text/markdown" href="{config["site_url"].rstrip("/")}/{relative}">'
-    home = (Path(__file__).resolve().parents[2] / "website-static/index.html").read_text(encoding="utf-8")
+    # tools/prepare-site.py resolves the star count into website-static/ before this build.
+    home_file = Path(__file__).resolve().parents[2] / "website-static/index.html"
+    home = home_file.read_text(encoding="utf-8") if home_file.exists() else ""
     stars = re.search(r'<span data-github-stars>([0-9.]+k?)</span>', home)
     if stars:
         output = output.replace('<span data-github-stars></span>', '<span data-github-stars>' + stars[1] + '</span>')
