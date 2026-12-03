@@ -1,0 +1,66 @@
+name: UX video tours (audit)
+
+# Films the UX audit tours of the Android demo on an emulator and uploads the
+# videos and screenshots. Audit branch only (qa/ux-video-tours): never merged,
+# run by hand. The tours live in .github/qa-tours (copied from profile-private).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch binary assets (android)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - name: Assemble the debug demo
+        run: ./gradlew :samples:android-demo:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ux-tour-apk
+          path: samples/android-demo/build/outputs/apk/debug/*.apk
+          retention-days: 3
+
+  tour:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        tour: [accueil, demos]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: ux-tour-apk
+          path: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator, then the filmed tour
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: false
+          script: bash .github/qa-tours/run-tour.sh ${{ matrix.tour }} ux-tour-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ux-tour-${{ matrix.tour }}
+          path: ux-tour-out
+          retention-days: 7
