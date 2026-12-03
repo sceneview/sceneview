@@ -819,7 +819,8 @@ jobs:
       # the Android source graph without separate library analyses.
       - name: Lint
         if: inputs.force-all || needs.changes.outputs.android == 'true'
-        run: ./gradlew :samples:android-demo:lintDebug --stacktrace
+        # Rerun only on a Maven Central HTTP 429 (job 144324229215, 03/12).
+        run: bash .github/scripts/retry-on-429.sh ./gradlew :samples:android-demo:lintDebug --stacktrace
 
       # detekt is applied to every Kotlin Android/KMP subproject in
       # build.gradle with a hand-tuned config (buildSrc/config/detekt/detekt.yml).

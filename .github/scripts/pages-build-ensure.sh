@@ -51,13 +51,17 @@ fi
 BODY="$(mktemp)"
 trap 'rm -f "$BODY"' EXIT
 
-# api <curl args…> → prints the HTTP status, body in $BODY.
+# api <curl args…> → prints the HTTP status, body in $BODY. A transfer that
+# fails, even after a 200 status line (timeout or reset mid-body), prints 000:
+# a truncated body is never handed to jq.
 api() {
-  curl -sS --max-time 30 -o "$BODY" -w '%{http_code}' \
+  local code
+  code="$(curl -sS --max-time 30 -o "$BODY" -w '%{http_code}' \
     -H "Accept: application/vnd.github+json" \
     -H "Authorization: Bearer $PAGES_TOKEN" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
-    "$@" || true
+    "$@")" || code=000
+  printf '%s' "$code"
 }
 
 # ISO 8601 UTC → epoch seconds (GNU date on runners, BSD date on macOS).
@@ -87,6 +91,7 @@ requests=0
 skip_url=""            # a build of TARGET already judged errored or hung
 waited=0               # seconds of readable polls without a usable build
 unreadable=0           # seconds of polls where the builds endpoint failed
+seen_url=""; seen_at=0 # first time this script saw a build (age fallback)
 
 while :; do
   need_request=0
@@ -133,9 +138,13 @@ while :; do
         need_request=1
         ;;
       *)
+        now="$(date +%s)"
+        if [ "$url" != "$seen_url" ]; then seen_url="$url"; seen_at="$now"; fi
         start=""
         [ -n "$created" ] && start="$(epoch "$created")"
-        age=$(( $(date +%s) - ${start:-$(date +%s)} ))
+        # created_at missing or unparseable: age from when this script first
+        # saw the build, so a hung build is still flagged.
+        age=$(( now - ${start:-$seen_at} ))
         if [ "$age" -ge "$BUILD_LIMIT" ]; then
           echo "::warning::Pages build of $TARGET still '$status' ${age}s after it was created."
           skip_url="$url"

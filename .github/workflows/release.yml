@@ -347,7 +347,10 @@ jobs:
   # Same check as docs.yml's `pages-build` job: wait for the build of the
   # deployed commit, request one only when none starts or it errored or hung,
   # 3 requests at most, red if the API docs still did not reach the site.
-  # Its own job so the wait never holds `sceneview-github-io-deploy`.
+  # Its own job so the wait never holds `sceneview-github-io-deploy`. It does
+  # keep the workflow-level `release` group 3-9 min longer (up to 50 min if
+  # GitHub's build hangs), so a release pushed meanwhile queues behind it;
+  # accepted: releases are hours apart, and the publishers already finished.
   api-docs-pages-build:
     name: Pages built the API docs
     needs: publish-api-docs

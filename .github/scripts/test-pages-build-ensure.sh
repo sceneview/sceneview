@@ -30,7 +30,8 @@ EOF
 #   …/pages/builds/latest → next line of $STUB_DIR/latest (last line repeats)
 #   -X POST …/pages/builds → next line of $STUB_DIR/post, counted in posts
 # A `latest` line is "url commit status [created_epoch]", "none" (404) or
-# "down" (HTTP 500).
+# "down" (HTTP 500) or "trunc" (status 200, then the transfer dies mid-body,
+# curl exit 28).
 cat > "$WORK/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 out=""; method=GET; url=""
@@ -59,6 +60,7 @@ case "$method $url" in
     set -- $(next latest)
     if [ "$1" = none ]; then echo '{}' > "$out"; printf 404
     elif [ "$1" = down ]; then echo '{}' > "$out"; printf 500
+    elif [ "$1" = trunc ]; then printf '{"url":"b1","com' > "$out"; printf 200; exit 28
     else printf '{"url":"%s","commit":"%s","status":"%s","created_at":"%s"}' "$1" "$2" "$3" "${4:-}" > "$out"; printf 200; fi ;;
   *) echo '{}' > "$out"; printf 500 ;;
 esac
@@ -98,6 +100,9 @@ pages_case hung-build 0 1 "T" "$(for _ in $(seq 40); do printf 'b1 T building 10
 pages_case late-healthy-build-not-superseded 0 0 "T" "$(for _ in $(seq 5); do printf 'b0 OLD built\\n'; done)$(for _ in $(seq 33); do printf 'b1 T building 1100\\n'; done)b1 T built"
 # An unreadable builds endpoint is not "no build": never POST over it.
 pages_case endpoint-down-no-post 0 0 "T" "down"
+pages_case truncated-body-then-built 0 0 "T" "trunc\ntrunc\nb1 T built"
+# No created_at: the age runs from when the script first saw the build.
+pages_case hung-build-without-created-at 0 1 "T" "$(for _ in $(seq 40); do printf 'b1 T building\\n'; done)b2 T built"
 pages_case endpoint-blip-then-built 0 0 "T" "down\ndown\nb1 T building\nb1 T built"
 pages_case always-errored 1 3 "T" "b1 T errored\nb1 T errored\nb2 T errored\nb3 T errored\nb4 T errored"
 pages_case newer-deploy-takes-over 0 0 "T\nT\nNEWER" "b1 T building"
