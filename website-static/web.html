@@ -47,7 +47,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView Web — 3D for the Web">
 
-  <link rel="preload" href="styles.css" as="style">
+  
 
   <!-- Filament.js v1.72.1 WASM engine (required by SceneView Web) — version pinned by
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
@@ -58,722 +58,9 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
+  
 
-  <style>
-    /* ===== PAGE-SPECIFIC: SceneView Web ===== */
-
-    /* Hero */
-    .web-hero {
-      padding-top: calc(var(--nav-height) + 64px);
-      padding-bottom: 96px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .web-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(0,91,193,0.1) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    [data-theme="dark"] .web-hero::before {
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(141,179,255,0.08) 0%, transparent 70%);
-    }
-
-    .web-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-hero__badge {
-      display: inline-block;
-      padding: 6px 16px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform:none;
-      letter-spacing: 0.1em;
-      color: var(--color-primary);
-      background: rgba(0, 91, 193, 0.08);
-      border-radius: 9999px;
-      margin-bottom: 24px;
-    }
-
-    [data-theme="dark"] .web-hero__badge {
-      background: rgba(121, 192, 255, 0.1);
-    }
-
-    .web-hero__title {
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 16px;
-    }
-
-    .web-hero__subtitle {
-      font-size: clamp(1.1rem, 2.5vw, 1.35rem);
-      color: var(--color-on-surface-variant);
-      max-width: 640px;
-      margin: 0 auto 40px;
-      line-height: 1.7;
-    }
-
-    .web-hero__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      justify-content: center;
-      margin-bottom: 48px;
-    }
-
-    .web-hero__btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 1rem;
-      padding: 14px 28px;
-      border-radius: 12px;
-      transition: transform var(--duration-short) var(--ease-spring), box-shadow var(--duration-short);
-    }
-
-    .web-hero__btn:active {
-      transform: scale(0.95);
-    }
-
-    .web-hero__btn--primary {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-    }
-
-    .web-hero__btn--primary:hover {
-      transform: scale(1.03);
-      box-shadow: var(--shadow-xl);
-    }
-
-    .web-hero__btn--outline {
-      border: 2px solid var(--color-outline-variant);
-      color: var(--color-on-surface);
-    }
-
-    .web-hero__btn--outline:hover {
-      border-color: var(--color-primary);
-      color: var(--color-primary);
-    }
-
-    .web-hero__btn .material-symbols-outlined {
-      font-size: 20px;
-    }
-
-    /* Hero code snippet */
-    .web-hero__code {
-      background: #0f172a;
-      border-radius: 12px;
-      padding: 24px 32px;
-      font-family: var(--font-mono);
-      font-size: clamp(0.78rem, 1.5vw, 0.9rem);
-      line-height: 1.8;
-      color: rgba(203, 213, 225, 1);
-      box-shadow: var(--shadow-xl);
-      max-width: 680px;
-      margin: 0 auto;
-      overflow-x: auto;
-      text-align: left;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    /* 0.6 alpha put the comment at 2.96:1 on the code surface. */
-    .web-hero__code .syn-comment { color: rgba(148, 163, 184, 0.9); }
-    .web-hero__code .syn-string { color: #4ade80; }
-    .web-hero__code .syn-fn { color: #60a5fa; }
-    .web-hero__code .syn-tag { color: #f472b6; }
-
-    /* Live demo section */
-    .web-demo {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-demo__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-demo__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .web-demo__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-demo__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-demo__canvas-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      max-width: 720px;
-      margin: 0 auto;
-      border-radius: 16px;
-      overflow: hidden;
-      background: #0d1117;
-      box-shadow: var(--shadow-xl);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .web-demo__canvas-wrap canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-    }
-
-    .web-demo__canvas-wrap canvas:active { cursor: grabbing; }
-
-    .web-demo__loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0d1117;
-      z-index: 10;
-      transition: opacity 0.5s;
-    }
-
-    .web-demo__loading.hidden { opacity: 0; pointer-events: none; }
-
-    .web-demo__spinner {
-      width: 36px;
-      height: 36px;
-      border: 3px solid rgba(121, 192, 255, 0.2);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      animation: web-spin 0.8s linear infinite;
-    }
-
-    @keyframes web-spin { to { transform: rotate(360deg); } }
-
-    .web-demo__badge {
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 5px 14px;
-      border-radius: 9999px;
-      background: rgba(121, 192, 255, 0.12);
-      border: 1px solid rgba(121, 192, 255, 0.25);
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 0.75rem;
-      font-weight: 600;
-      backdrop-filter: blur(8px);
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    .web-demo__hint {
-      text-align: center;
-      font-size: 0.875rem;
-      color: var(--color-on-surface-variant);
-      margin-top: 16px;
-    }
-
-    /* Comparison section */
-    .web-compare {
-      padding: 96px 0;
-    }
-
-    .web-compare__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-compare__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-compare__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-compare__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-      max-width: 600px;
-      margin: 0 auto;
-    }
-
-    /* Same pattern as .comparison__wrapper on the home page: this table has a
-       min-content width of ~530px, so with no scroll container it widened the whole
-       page at 390px instead of scrolling on its own. */
-    .web-compare__wrapper {
-      overflow-x: auto;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .web-compare__table {
-      width: 100%;
-      max-width: 900px;
-      margin: 0 auto;
-      border-collapse: collapse;
-      font-size: 0.9375rem;
-    }
-
-    .web-compare__table th,
-    .web-compare__table td {
-      padding: 16px 20px;
-      text-align: left;
-      border-bottom: 1px solid var(--color-outline);
-    }
-
-    .web-compare__table thead th {
-      font-weight: 700;
-      font-size: 0.75rem;
-      text-transform:none;
-      letter-spacing: 0.08em;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-compare__table tbody td:first-child {
-      font-weight: 600;
-    }
-
-    .web-compare__table .web-compare__highlight {
-      color: var(--color-primary);
-      font-weight: 700;
-    }
-
-    .web-compare__table .web-compare__dim {
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Features grid */
-    .web-features {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-features__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-features__header {
-      margin-bottom: 64px;
-    }
-
-    .web-features__title {
-      font-size: clamp(1.875rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-features__accent-bar {
-      height: 6px;
-      width: 96px;
-      background: var(--color-primary);
-      border-radius: 9999px;
-    }
-
-    .web-features__grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-    }
-
-    .web-feature-card {
-      background: var(--color-surface-container-lowest);
-      padding: 32px;
-      border-radius: 12px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring);
-    }
-
-    .web-feature-card:hover {
-      transform: translateY(-4px);
-    }
-
-    .web-feature-card__icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
-    }
-
-    .web-feature-card__icon .material-symbols-outlined {
-      font-size: 24px;
-    }
-
-    .web-feature-card__icon--primary {
-      background: var(--color-primary-container);
-      color: var(--color-primary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--primary {
-      background: rgba(0, 91, 193, 0.2);
-      color: var(--color-primary);
-    }
-
-    .web-feature-card__icon--secondary {
-      background: var(--color-secondary-container);
-      color: var(--color-secondary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--secondary {
-      background: rgba(0, 94, 184, 0.2);
-      color: var(--color-secondary);
-    }
-
-    .web-feature-card__icon--tertiary {
-      background: var(--color-tertiary-container);
-      color: var(--color-tertiary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--tertiary {
-      background: rgba(100, 70, 205, 0.2);
-      color: var(--color-tertiary);
-    }
-
-    .web-feature-card__title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-      letter-spacing: -0.01em;
-    }
-
-    .web-feature-card__text {
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      font-size: 0.9375rem;
-    }
-
-    /* Install section */
-    .web-install {
-      padding: 96px 0;
-    }
-
-    .web-install__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-install__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .web-install__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-install__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-install__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-
-    .web-install-card {
-      /* A grid item's automatic minimum size is its content's min-content width, and the
-         `white-space: pre` CDN line inside .web-install-card__code has no wrap point — so
-         the card forced the track to 810px and the whole page to scroll sideways at 390px.
-         min-width: 0 lets the track shrink; the code block then scrolls on its own, which
-         is what its overflow-x: auto was always for. */
-      min-width: 0;
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 16px;
-      padding: 32px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring);
-    }
-
-    .web-install-card:hover {
-      transform: translateY(-2px);
-    }
-
-    .web-install-card__label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform:none;
-      letter-spacing: 0.08em;
-      color: var(--color-primary);
-      margin-bottom: 12px;
-    }
-
-    .web-install-card__code {
-      background: #0f172a;
-      color: rgba(203, 213, 225, 1);
-      padding: 16px 20px;
-      border-radius: 8px;
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 0.8125rem;
-      line-height: 1.7;
-      overflow-x: auto;
-      white-space: pre;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    /* API reference */
-    .web-api {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-api__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-api__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-api__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-api__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-api__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-
-    .web-api-card {
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 16px;
-      padding: 32px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring),
-                  box-shadow var(--duration-medium) var(--ease-expressive);
-    }
-
-    .web-api-card:hover {
-      box-shadow: 0 16px 40px rgba(30, 50, 86, 0.1);
-      transform: translateY(-4px);
-    }
-
-    [data-theme="dark"] .web-api-card:hover {
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .web-api-card__name {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--color-primary);
-      margin-bottom: 4px;
-    }
-
-    .web-api-card__sig {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 0.78rem;
-      color: var(--color-on-surface-variant);
-      margin-bottom: 12px;
-    }
-
-    .web-api-card__desc {
-      font-size: 0.9375rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-    }
-
-    .web-api-card__desc code {
-      font-family: var(--font-mono);
-      font-size: 0.85em;
-      background: rgba(0, 91, 193, 0.06);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--color-primary);
-    }
-
-    [data-theme="dark"] .web-api-card__desc code {
-      background: rgba(121, 192, 255, 0.08);
-    }
-
-    /* Browser compatibility */
-    .web-compat {
-      padding: 96px 0;
-    }
-
-    .web-compat__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-compat__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-compat__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-compat__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-compat__grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 24px;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .web-compat-card {
-      text-align: center;
-      padding: 32px 16px;
-      background: var(--color-surface-container-lowest);
-      border-radius: 16px;
-      box-shadow: var(--shadow-card);
-    }
-
-    .web-compat-card__icon {
-      font-size: 2.5rem;
-      margin-bottom: 12px;
-    }
-
-    .web-compat-card__name {
-      font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 4px;
-    }
-
-    .web-compat-card__status {
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-
-    .web-compat-card__status--supported {
-      color: var(--color-status-stable);
-    }
-
-    .web-compat-card__status--partial {
-      color: var(--color-status-alpha);
-    }
-
-    /* Powered by badge */
-    .web-powered {
-      padding: 48px 0;
-      text-align: center;
-    }
-
-    .web-powered__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-powered__inner {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.9375rem;
-      color: var(--color-on-surface-variant);
-      font-weight: 500;
-    }
-
-    .web-powered__tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      background: rgba(0, 91, 193, 0.08);
-      color: var(--color-primary);
-      font-size: 0.8125rem;
-      font-weight: 700;
-    }
-
-    [data-theme="dark"] .web-powered__tag {
-      background: rgba(121, 192, 255, 0.1);
-    }
-
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 1024px) {
-      .web-features__grid { grid-template-columns: repeat(2, 1fr); }
-      .web-compat__grid { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    @media (max-width: 768px) {
-      .web-hero { padding-top: calc(var(--nav-height) + 32px); padding-bottom: 64px; }
-      .web-demo, .web-compare, .web-features, .web-install, .web-api, .web-compat { padding: 64px 0; }
-      .web-features__grid { grid-template-columns: 1fr; }
-      .web-install__grid { grid-template-columns: 1fr; }
-      .web-api__grid { grid-template-columns: 1fr; }
-      .web-compat__grid { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    @media (max-width: 600px) {
-      .web-hero__actions { flex-direction: column; align-items: center; }
-      .web-hero__btn { width: 100%; justify-content: center; }
-      .web-compat__grid { grid-template-columns: 1fr; }
-    }
-
-    @media (max-width: 480px) {
-      .web-hero__title { font-size: 2.25rem; }
-      .web-demo, .web-compare, .web-features, .web-install, .web-api, .web-compat { padding: 48px 0; }
-    }
-  </style>
+  
 
   <script type="application/ld+json">
   {
@@ -796,8 +83,10 @@
     "programmingLanguage": "JavaScript"
   }
   </script>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
+  
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/web.css">
+</head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
@@ -814,26 +103,26 @@
 
   <main>
   <!-- ===== HERO ===== -->
-  <section class="web-hero">
+  <section class="web-hero page-intro">
     <div class="web-hero__container">
       <span class="web-hero__badge">Kotlin/JS + Filament.js WASM</span>
       <h1 class="web-hero__title">One Line 3D for the Web</h1>
-      <p class="web-hero__subtitle">
+      <p class="web-hero__subtitle lead">
         The lightest way to add interactive 3D models to any website.
         One script tag. One function call. Powered by the same Filament engine as Android SceneView.
       </p>
 
-      <div class="web-hero__actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary">
-          <span class="material-symbols-outlined">download</span>
+      <div class="web-hero__actions actions">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button">
+          <span class="material-symbols-outlined" data-icon="download">download</span>
           Get started
         </a>
-        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">code</span>
+        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline button" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" data-icon="code">code</span>
           GitHub
         </a>
-        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">package_2</span>
+        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline button" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" data-icon="package_2">package_2</span>
           npm
         </a>
       </div>
@@ -851,7 +140,7 @@
     <div class="web-demo__container">
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
-        <p class="web-demo__subtitle">
+        <p class="web-demo__subtitle lead">
           The Khronos Toy Car rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
@@ -862,7 +151,7 @@
         </div>
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge">
-          <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;">bolt</span>
+          <span class="material-symbols-outlined" style="font-size: 14px; vertical-align: middle;" data-icon="bolt">bolt</span>
           Filament.js WASM
         </div>
       </div>
@@ -875,7 +164,7 @@
     <div class="web-compare__container">
       <div class="web-compare__header">
         <h2 class="web-compare__title">Why SceneView Web?</h2>
-        <p class="web-compare__subtitle">
+        <p class="web-compare__subtitle lead">
           Production-quality rendering at a fraction of the bundle size.
           The same Filament engine that powers Android SceneView.
         </p>
@@ -955,9 +244,9 @@
       </div>
 
       <div class="web-features__grid">
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--primary">
-            <span class="material-symbols-outlined">bolt</span>
+            <span class="material-symbols-outlined" data-icon="bolt">bolt</span>
           </div>
           <h3 class="web-feature-card__title">Filament.js WASM</h3>
           <p class="web-feature-card__text">
@@ -966,9 +255,9 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--secondary">
-            <span class="material-symbols-outlined">code</span>
+            <span class="material-symbols-outlined" data-icon="code">code</span>
           </div>
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
@@ -977,9 +266,9 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--tertiary">
-            <span class="material-symbols-outlined">deployed_code</span>
+            <span class="material-symbols-outlined" data-icon="deployed_code">deployed_code</span>
           </div>
           <h3 class="web-feature-card__title">One function call</h3>
           <p class="web-feature-card__text">
@@ -988,9 +277,9 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--primary">
-            <span class="material-symbols-outlined">view_in_ar</span>
+            <span class="material-symbols-outlined" data-icon="view_in_ar">view_in_ar</span>
           </div>
           <h3 class="web-feature-card__title">WebXR ready</h3>
           <p class="web-feature-card__text">
@@ -999,9 +288,9 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--secondary">
-            <span class="material-symbols-outlined">speed</span>
+            <span class="material-symbols-outlined" data-icon="speed">speed</span>
           </div>
           <h3 class="web-feature-card__title">~70 KB gzipped</h3>
           <p class="web-feature-card__text">
@@ -1010,9 +299,9 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
+        <div class="web-feature-card reveal app-card">
           <div class="web-feature-card__icon web-feature-card__icon--tertiary">
-            <span class="material-symbols-outlined">palette</span>
+            <span class="material-symbols-outlined" data-icon="palette">palette</span>
           </div>
           <h3 class="web-feature-card__title">PBR materials</h3>
           <p class="web-feature-card__text">
@@ -1029,7 +318,7 @@
     <div class="web-install__container">
       <div class="web-install__header">
         <h2 class="web-install__title">Install</h2>
-        <p class="web-install__subtitle">Pick whatever fits your stack.</p>
+        <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
       </div>
 
       <div class="web-install__grid">
@@ -1067,7 +356,7 @@
     <div class="web-api__container">
       <div class="web-api__header">
         <h2 class="web-api__title">API reference</h2>
-        <p class="web-api__subtitle">A compact surface that covers model loading, primitives, lights, animation and AR.</p>
+        <p class="web-api__subtitle lead">A compact surface that covers model loading, primitives, lights, animation and AR.</p>
       </div>
 
       <div class="web-api__grid">
@@ -1250,7 +539,7 @@
     <div class="web-compat__container">
       <div class="web-compat__header">
         <h2 class="web-compat__title">Browser compatibility</h2>
-        <p class="web-compat__subtitle">
+        <p class="web-compat__subtitle lead">
           SceneView Web requires WebGL2 and WebAssembly support.
         </p>
       </div>
@@ -1258,7 +547,7 @@
       <div class="web-compat__grid">
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-primary);">public</span>
+            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Chrome</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -1266,7 +555,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-secondary);">public</span>
+            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Firefox</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -1274,7 +563,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-tertiary);">public</span>
+            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Edge</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -1282,7 +571,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-on-surface-variant);">public</span>
+            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--muted);" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Safari</div>
           <div class="web-compat-card__status web-compat-card__status--partial">WebGL2 (15.2+)</div>
@@ -1297,7 +586,7 @@
       <div class="web-powered__inner">
         Powered by
         <span class="web-powered__tag">
-          <span class="material-symbols-outlined" style="font-size:16px;">bolt</span>
+          <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="bolt">bolt</span>
           Filament.js WASM
         </span>
         &mdash; the same engine behind Android SceneView

@@ -52,404 +52,17 @@
   }
   </script>
 
-  <link rel="preload" href="styles.css" as="style">
+  
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
+  
 
-  <style>
-    /* ===== SHOWCASE PAGE STYLES ===== */
-
-    /* Hero */
-    .sc-hero {
-      position: relative;
-      padding: calc(var(--nav-height) + 80px) 0 80px;
-      text-align: center;
-      overflow: hidden;
-    }
-
-    .sc-hero::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: radial-gradient(ellipse 80% 50% at 50% 30%, rgba(0, 91, 193, 0.08) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    [data-theme="dark"] .sc-hero::before {
-      background: radial-gradient(ellipse 80% 50% at 50% 30%, rgba(13, 65, 157, 0.18) 0%, transparent 70%);
-    }
-
-    .sc-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .sc-hero__title {
-      font-size: clamp(2.5rem, 6vw, 3.75rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-      background: var(--gradient-hero);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 16px;
-    }
-
-    .sc-hero__sub {
-      font-size: clamp(1.05rem, 2.5vw, 1.25rem);
-      color: var(--color-on-surface-variant);
-      max-width: 600px;
-      margin: 0 auto;
-      line-height: 1.7;
-    }
-
-    /* Sections */
-    .sc-section {
-      padding: 80px 0;
-    }
-
-    .sc-section--alt {
-      background: var(--color-surface-dim);
-    }
-
-    .sc-container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .sc-section__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .sc-section__title {
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--color-on-surface);
-      margin-bottom: 8px;
-    }
-
-    .sc-section__sub {
-      font-size: 1.05rem;
-      color: var(--color-on-surface-variant);
-      max-width: 560px;
-      margin: 0 auto;
-      line-height: 1.7;
-    }
-
-    .sc-testers {
-      max-width: 640px;
-      margin: 32px auto 0;
-      padding: 24px;
-      border: 1px solid var(--color-outline);
-      border-radius: 24px;
-      background: var(--color-surface-container-lowest);
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-    }
-
-    .sc-testers h3 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--color-on-surface);
-      margin-bottom: 8px;
-    }
-
-    .sc-testers a {
-      color: var(--color-primary);
-    }
-
-    /* ===== APP CARDS (Sample Apps) ===== */
-    .sc-apps-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 24px;
-    }
-
-    .sc-app-card {
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline);
-      border-radius: 24px;
-      overflow: hidden;
-      transition: transform var(--duration-short) var(--ease-spring),
-                  box-shadow var(--duration-short);
-    }
-
-    .sc-app-card:hover {
-      transform: translateY(-4px);
-      box-shadow: var(--shadow-xl);
-    }
-
-    .sc-app-card__visual {
-      aspect-ratio: 16 / 10;
-      background: var(--color-surface-container);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .sc-app-card__body {
-      padding: 24px;
-    }
-
-    .sc-app-card__top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-
-    .sc-app-card__name {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--color-on-surface);
-    }
-
-    .sc-app-card__github {
-      color: var(--color-on-surface-variant);
-      transition: color var(--duration-short);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      font-weight: 500;
-    }
-
-    .sc-app-card__github:hover {
-      color: var(--color-primary);
-    }
-
-    .sc-app-card__desc {
-      font-size: 0.9rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.6;
-      margin-bottom: 16px;
-    }
-
-    .sc-app-card__actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    /* Store badges */
-    .sc-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 16px;
-      border-radius: 10px;
-      background: #000;
-      color: #fff;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-decoration: none;
-      transition: transform var(--duration-short) var(--ease-spring),
-                  opacity var(--duration-short);
-      line-height: 1.2;
-    }
-
-    .sc-badge:hover {
-      transform: scale(1.05);
-      opacity: 0.9;
-    }
-
-    .sc-badge__text-top {
-      font-size: 0.55rem;
-      font-weight: 400;
-      display: block;
-      opacity: 0.85;
-    }
-
-    .sc-badge__text-bottom {
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: block;
-    }
-
-    .sc-badge--browser {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-    }
-
-    /* ===== TRY IT LIVE CARDS ===== */
-    .sc-live-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 24px;
-    }
-
-    .sc-live-card {
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline);
-      border-radius: 24px;
-      overflow: hidden;
-      text-decoration: none;
-      transition: transform var(--duration-short) var(--ease-spring),
-                  box-shadow var(--duration-short);
-    }
-
-    .sc-live-card:hover {
-      transform: translateY(-4px);
-      box-shadow: var(--shadow-xl);
-    }
-
-    .sc-live-card__visual {
-      aspect-ratio: 16 / 9;
-      background: var(--color-surface-container);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 32px;
-      position: relative;
-    }
-
-    .sc-live-card__body {
-      padding: 24px;
-    }
-
-    .sc-live-card__name {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--color-on-surface);
-      margin-bottom: 6px;
-    }
-
-    .sc-live-card__desc {
-      font-size: 0.9rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.6;
-      margin-bottom: 12px;
-    }
-
-    .sc-live-card__link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--color-primary);
-    }
-
-    .sc-live-card__link svg {
-      transition: transform var(--duration-short) var(--ease-spring);
-    }
-
-    .sc-live-card:hover .sc-live-card__link svg {
-      transform: translateX(4px);
-    }
-
-    /* ===== PLATFORM GALLERY ===== */
-    .sc-platforms-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 20px;
-    }
-
-    .sc-platform-card {
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline);
-      border-radius: 20px;
-      padding: 24px 20px;
-      text-align: center;
-      transition: transform var(--duration-short) var(--ease-spring),
-                  box-shadow var(--duration-short);
-    }
-
-    .sc-platform-card:hover {
-      transform: translateY(-4px);
-      box-shadow: var(--shadow-card);
-    }
-
-    .sc-platform-card__device {
-      width: 100%;
-      height: 120px;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .sc-platform-card__name {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--color-on-surface);
-      margin-bottom: 4px;
-    }
-
-    .sc-platform-card__info {
-      font-size: 0.75rem;
-      color: var(--color-on-surface-variant);
-      margin-bottom: 10px;
-      line-height: 1.5;
-    }
-
-    .sc-status {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 9999px;
-      font-size: 0.65rem;
-      font-weight: 700;
-      text-transform:none;
-      letter-spacing: 0.06em;
-    }
-
-    .sc-status--stable { background: rgba(22,163,74,0.12); color: var(--color-status-stable); }
-    .sc-status--alpha { background: rgba(124,58,237,0.12); color: var(--color-status-alpha); }
-    .sc-status--soon { background: rgba(76,95,133,0.12); color: var(--color-status-soon); }
-    .sc-status--placeholder { background: rgba(76,95,133,0.08); color: var(--color-status-soon); }
-
-    /* ===== SVG DEVICE MOCKUPS ===== */
-    .sc-device-svg {
-      max-height: 100%;
-      max-width: 100%;
-    }
-
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 1024px) {
-      .sc-platforms-grid {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-
-    @media (max-width: 768px) {
-      .sc-apps-grid,
-      .sc-live-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .sc-platforms-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .sc-hero {
-        padding-top: calc(var(--nav-height) + 48px);
-        padding-bottom: 48px;
-      }
-
-      .sc-section {
-        padding: 56px 0;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .sc-platforms-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
+  
+  
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/showcase.css">
+</head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
@@ -467,7 +80,7 @@
   <main>
 
   <!-- ===== HERO ===== -->
-  <section class="sc-hero">
+  <section class="sc-hero page-intro">
     <div class="sc-hero__container">
       <h1 class="sc-hero__title">See SceneView in Action</h1>
       <p class="sc-hero__sub">Interactive demos, downloadable sample apps, and a web demo that runs in your browser. Explore 3D and AR across every platform SceneView supports. SwiftUI, Flutter and React Native are end of life at 4.68.0.</p>
@@ -475,7 +88,7 @@
   </section>
 
   <!-- ===== SAMPLE APPS ===== -->
-  <section class="sc-section">
+  <section class="sc-section section">
     <div class="sc-container">
       <div class="sc-section__header">
         <h2 class="sc-section__title">Sample Apps</h2>
@@ -486,10 +99,10 @@
         </div>
       </div>
 
-      <div class="sc-apps-grid">
+      <div class="sc-apps-grid app-grid">
 
         <!-- Android Demo -->
-        <div class="sc-app-card">
+        <div class="sc-app-card app-card">
           <div class="sc-app-card__visual">
             <!-- Android phone SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 220 400" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -540,7 +153,7 @@
               </a>
             </div>
             <p class="sc-app-card__desc">Material 3 app with more than 40 interactive 3D and AR demos. Jetpack Compose + Filament.</p>
-            <div class="sc-app-card__actions">
+            <div class="sc-app-card__actions actions">
               <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo" class="sc-badge" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.199l2.302 1.33-2.302 1.33-1.957-1.957 1.957-1.957zM5.864 3.465l10.937 6.333-2.302 2.302-8.635-8.635z"/></svg>
                 <div>
@@ -553,7 +166,7 @@
         </div>
 
         <!-- iOS Demo -->
-        <div class="sc-app-card">
+        <div class="sc-app-card app-card">
           <div class="sc-app-card__visual">
             <!-- iPhone SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 220 400" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -598,7 +211,7 @@
               </a>
             </div>
             <p class="sc-app-card__desc">End of life at 4.69.7; no new builds. SwiftUI app with 3 tabs &mdash; Showcase, AR View and About &mdash; and 35 interactive demos. Powered by RealityKit.</p>
-            <div class="sc-app-card__actions">
+            <div class="sc-app-card__actions actions">
               <a href="https://apps.apple.com/us/app/sceneview/id6761329763" class="sc-badge" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
                 <div>
@@ -611,7 +224,7 @@
         </div>
 
         <!-- Web Demo -->
-        <div class="sc-app-card">
+        <div class="sc-app-card app-card">
           <div class="sc-app-card__visual">
             <!-- Browser SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 360 240" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -656,7 +269,7 @@
               </a>
             </div>
             <p class="sc-app-card__desc">Browser-based 3D viewer with Filament.js (WebAssembly). Supports WebXR for AR and VR experiences right in the browser.</p>
-            <div class="sc-app-card__actions">
+            <div class="sc-app-card__actions actions">
               <a href="https://sceneview.github.io/web.html" class="sc-badge sc-badge--browser" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                 <div>
@@ -669,7 +282,7 @@
         </div>
 
         <!-- Android TV Demo -->
-        <div class="sc-app-card">
+        <div class="sc-app-card app-card">
           <div class="sc-app-card__visual">
             <!-- TV SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 360 240" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -702,8 +315,8 @@
               </a>
             </div>
             <p class="sc-app-card__desc">Optimized for big screens with D-pad navigation, model cycling, and auto-rotation. Built with Compose TV + Filament.</p>
-            <div class="sc-app-card__actions">
-              <span style="font-size: 0.8rem; color: var(--color-on-surface-variant); font-weight: 500;">Sideload from source</span>
+            <div class="sc-app-card__actions actions">
+              <span style="font-size: 0.8rem; color: var(--muted); font-weight: 500;">Sideload from source</span>
             </div>
           </div>
         </div>
@@ -713,14 +326,14 @@
   </section>
 
   <!-- ===== TRY IT LIVE ===== -->
-  <section class="sc-section sc-section--alt">
+  <section class="sc-section sc-section--alt section">
     <div class="sc-container">
       <div class="sc-section__header">
         <h2 class="sc-section__title">Try it Live</h2>
         <p class="sc-section__sub">No install needed. Experiment with 3D and procedural geometry directly in your browser.</p>
       </div>
 
-      <div class="sc-live-grid">
+      <div class="sc-live-grid app-grid">
 
         <!-- Web demo -->
         <a href="/web-demo/" class="sc-live-card">
@@ -810,7 +423,7 @@
   </section>
 
   <!-- ===== PLATFORM GALLERY ===== -->
-  <section class="sc-section">
+  <section class="sc-section section">
     <div class="sc-container">
       <div class="sc-section__header">
         <h2 class="sc-section__title">Platform Gallery</h2>

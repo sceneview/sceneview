@@ -42,186 +42,12 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ===== PRIVACY PAGE ===== */
-    .privacy-page {
-      padding-top: var(--nav-height);
-    }
-
-    /* Hero */
-    .privacy-hero {
-      padding: 80px 0 48px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .privacy-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(0,91,193,0.08) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    [data-theme="dark"] .privacy-hero::before {
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(141,179,255,0.06) 0%, transparent 70%);
-    }
-
-    .privacy-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .privacy-hero__title {
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 12px;
-    }
-
-    .privacy-hero__updated {
-      font-size: 0.9rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Content */
-    .privacy-content {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 48px var(--container-padding) 80px;
-    }
-
-    .privacy-content__summary {
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--color-on-surface);
-      background: var(--color-surface-container-low);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 12px;
-      padding: 20px 24px;
-      margin-bottom: 48px;
-      line-height: 1.6;
-    }
-
-    .privacy-content h2 {
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-top: 40px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--color-outline-variant);
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content h2:first-of-type {
-      margin-top: 0;
-    }
-
-    .privacy-content h3 {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-top: 24px;
-      margin-bottom: 8px;
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content p {
-      font-size: 0.95rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      margin-bottom: 12px;
-    }
-
-    .privacy-content ul {
-      padding-left: 24px;
-      margin-bottom: 16px;
-      list-style: disc;
-    }
-
-    .privacy-content li {
-      font-size: 0.95rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      margin-bottom: 8px;
-    }
-
-    .privacy-content table {
-      border-collapse: collapse;
-      width: 100%;
-      margin: 16px 0;
-      font-size: 0.9rem;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--color-outline-variant);
-    }
-
-    .privacy-content th,
-    .privacy-content td {
-      padding: 12px 16px;
-      text-align: left;
-      color: var(--color-on-surface-variant);
-      border-bottom: 1px solid var(--color-outline-variant);
-    }
-
-    .privacy-content th {
-      background: var(--color-surface-container-low);
-      font-weight: 600;
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content tr:last-child td {
-      border-bottom: none;
-    }
-
-    .privacy-content a {
-      color: var(--color-primary);
-      transition: opacity var(--duration-short);
-    }
-
-    .privacy-content a:hover {
-      text-decoration: underline;
-      opacity: 0.85;
-    }
-
-    .privacy-content code {
-      font-family: var(--font-mono);
-      font-size: 0.875em;
-      padding: 0.1em 0.35em;
-      border-radius: 4px;
-      background: var(--color-surface-container-low);
-      color: var(--color-on-surface);
-      overflow-wrap: anywhere;
-    }
-
-    .privacy-content p code {
-      white-space: nowrap;
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .privacy-hero { padding: 48px 0 32px; }
-      .privacy-content { padding: 32px var(--container-padding) 64px; }
-    }
-
-    @media (max-width: 480px) {
-      .privacy-hero { padding: 32px 0 24px; }
-      .privacy-content { padding: 24px var(--container-padding) 48px; }
-      .privacy-content table { font-size: 0.8rem; }
-      .privacy-content th,
-      .privacy-content td { padding: 8px 10px; }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
+  
+  
+  
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/privacy.css">
+</head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
@@ -239,7 +65,7 @@
   <main class="privacy-page">
 
     <!-- ===== HERO ===== -->
-    <section class="privacy-hero">
+    <section class="privacy-hero page-intro">
       <div class="privacy-hero__container">
         <h1 class="privacy-hero__title reveal">Privacy Policy</h1>
         <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app and this website</strong> &mdash; Last updated: November 26, 2026</p>

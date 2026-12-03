@@ -42,670 +42,14 @@
     <meta property="og:locale" content="en_US">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <link rel="stylesheet" href="styles.css">
+    
     <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
     <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
-    <style>
-        /* ===== PAGE LAYOUT ===== */
-        .platforms-page {
-            padding-top: var(--nav-height);
-        }
-
-        /* ===== HERO ===== */
-        .platforms-hero {
-            position: relative;
-            background: var(--gradient-hero);
-            color: #ffffff;
-            overflow: hidden;
-            padding: 96px var(--container-padding) 80px;
-            text-align: center;
-        }
-
-        .platforms-hero__glow {
-            position: absolute;
-            inset: 0;
-            opacity: 0.2;
-            pointer-events: none;
-        }
-
-        .platforms-hero__glow--left {
-            position: absolute;
-            top: -20%;
-            left: 20%;
-            width: 400px;
-            height: 400px;
-            background: #ffffff;
-            border-radius: 50%;
-            filter: blur(120px);
-        }
-
-        .platforms-hero__glow--right {
-            position: absolute;
-            bottom: -20%;
-            right: 20%;
-            width: 500px;
-            height: 500px;
-            background: var(--color-tertiary);
-            border-radius: 50%;
-            filter: blur(150px);
-        }
-
-        .platforms-hero__container {
-            position: relative;
-            z-index: 10;
-            max-width: var(--container-max);
-            margin: 0 auto;
-        }
-
-        .platforms-hero__badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            letter-spacing: 0.08em;
-            text-transform:none;
-            background: rgba(255, 255, 255, 0.15);
-            padding: 8px 20px;
-            border-radius: 9999px;
-            margin-bottom: 24px;
-            backdrop-filter: blur(8px);
-        }
-
-        .platforms-hero__badge .material-symbols-outlined {
-            font-size: 18px;
-        }
-
-        .platforms-hero__title {
-            font-size: clamp(2.5rem, 6vw, 4.5rem);
-            font-weight: 800;
-            letter-spacing: -0.04em;
-            line-height: 1.1;
-            margin-bottom: 20px;
-        }
-
-        .platforms-hero__description {
-            font-size: clamp(1rem, 2vw, 1.25rem);
-            opacity: 0.9;
-            line-height: 1.7;
-            max-width: 640px;
-            margin: 0 auto 40px;
-        }
-
-        .platforms-hero__stats {
-            display: flex;
-            justify-content: center;
-            gap: 48px;
-            flex-wrap: wrap;
-        }
-
-        .platforms-hero__stat {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .platforms-hero__stat-number {
-            font-size: 2rem;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-        }
-
-        .platforms-hero__stat-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform:none;
-            letter-spacing: 0.1em;
-            opacity: 0.7;
-        }
-
-        /* ===== PLATFORM CARDS SECTION ===== */
-        .platforms-section {
-            max-width: var(--container-max);
-            margin: 0 auto;
-            padding: 80px var(--container-padding);
-        }
-
-        .platforms-section__header {
-            text-align: center;
-            margin-bottom: 56px;
-        }
-
-        .platforms-section__title {
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            color: var(--color-on-surface);
-            margin-bottom: 12px;
-        }
-
-        .platforms-section__subtitle {
-            font-size: 1.1rem;
-            color: var(--color-on-surface-variant);
-            max-width: 560px;
-            margin: 0 auto;
-        }
-
-        /* ===== PLATFORM GRID ===== */
-        .platforms-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 24px;
-        }
-
-        /* ===== PLATFORM CARD ===== */
-        .platform-card {
-            background: var(--color-surface-container-lowest);
-            border: 1px solid var(--color-outline-variant);
-            border-radius: 20px;
-            padding: 32px 28px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            transition: transform var(--duration-medium) var(--ease-spring),
-                        box-shadow var(--duration-medium) var(--ease-expressive);
-        }
-
-        .platform-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-xl);
-        }
-
-        .platform-card--featured {
-            grid-column: span 2;
-        }
-
-        .platform-card__header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .platform-card__icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .platform-card__icon--android {
-            background: rgba(120, 194, 87, 0.12);
-            color: #78C257;
-        }
-
-        .platform-card__icon--ios {
-            background: rgba(153, 153, 153, 0.12);
-            color: var(--color-on-surface-variant);
-        }
-
-        .platform-card__icon--macos {
-            background: rgba(100, 70, 205, 0.12);
-            color: var(--color-tertiary);
-        }
-
-        .platform-card__icon--visionos {
-            background: rgba(100, 70, 205, 0.12);
-            color: var(--color-tertiary);
-        }
-
-        .platform-card__icon--web {
-            background: rgba(0, 91, 193, 0.12);
-            color: var(--color-primary);
-        }
-
-        .platform-card__icon--desktop {
-            background: rgba(76, 95, 133, 0.12);
-            color: var(--color-on-surface-variant);
-        }
-
-        .platform-card__icon--tv {
-            background: rgba(120, 194, 87, 0.12);
-            color: #78C257;
-        }
-
-        .platform-card__icon--flutter {
-            background: rgba(2, 119, 189, 0.12);
-            color: #0277BD;
-        }
-
-        .platform-card__icon--react-native {
-            background: rgba(97, 218, 251, 0.12);
-            color: #61DAFB;
-        }
-
-        .platform-card__icon .material-symbols-outlined {
-            font-size: 28px;
-        }
-
-        .platform-card__info {
-            flex: 1;
-        }
-
-        .platform-card__name {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: var(--color-on-surface);
-            letter-spacing: -0.02em;
-        }
-
-        .platform-card__renderer {
-            font-size: 0.8rem;
-            color: var(--color-on-surface-variant);
-            font-weight: 500;
-        }
-
-        /* ===== STATUS BADGES ===== */
-        .platform-card__badge {
-            font-size: 0.65rem;
-            font-weight: 700;
-            text-transform:none;
-            letter-spacing: 0.08em;
-            padding: 4px 12px;
-            border-radius: 9999px;
-            white-space: nowrap;
-        }
-
-        .platform-card__badge--stable {
-            background: rgba(22, 163, 74, 0.12);
-            color: var(--color-status-stable);
-        }
-
-        .platform-card__badge--alpha {
-            background: rgba(124, 58, 237, 0.12);
-            color: var(--color-status-alpha);
-        }
-
-        .platform-card__badge--beta {
-            background: rgba(37, 99, 235, 0.12);
-            color: var(--color-status-beta);
-        }
-
-        .platform-card__badge--planned {
-            background: rgba(76, 95, 133, 0.12);
-            color: var(--color-status-soon);
-        }
-
-        .platform-card__description {
-            font-size: 0.9rem;
-            color: var(--color-on-surface-variant);
-            line-height: 1.6;
-        }
-
-        .platform-card__code {
-            background: var(--color-surface-container);
-            border: 1px solid var(--color-outline-variant);
-            border-radius: 12px;
-            padding: 16px 20px;
-            overflow-x: auto;
-        }
-
-        .platform-card__code pre {
-            margin: 0;
-            font-family: var(--font-mono);
-            font-size: 0.8rem;
-            line-height: 1.6;
-            color: var(--color-on-surface);
-        }
-
-        .platform-card__code .code-keyword {
-            color: var(--color-tertiary);
-        }
-
-        .platform-card__code .code-string {
-            color: var(--color-status-stable);
-        }
-
-        /* Opacity took the muted token to 2.99:1 on the code panel (#3689). */
-        .platform-card__code .code-comment {
-            color: var(--color-on-surface-variant);
-            font-style: italic;
-        }
-
-        .platform-card__code .code-function {
-            color: var(--color-primary);
-        }
-
-        [data-theme="dark"] .platform-card__code {
-            background: var(--color-surface-container-lowest);
-        }
-
-        /* ===== 3D VIEWER CARD ===== */
-        .platform-card__viewer {
-            border-radius: 12px;
-            overflow: hidden;
-            background: linear-gradient(180deg, #1a1a2e 0%, #0d0d1a 100%);
-            aspect-ratio: 16/10;
-            position: relative;
-        }
-
-        .platform-card__viewer canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        /* ===== ARCHITECTURE SECTION ===== */
-        .architecture-section {
-            background: var(--color-surface-container-low);
-            padding: 80px var(--container-padding);
-        }
-
-        .architecture-section__container {
-            max-width: var(--container-max);
-            margin: 0 auto;
-        }
-
-        .architecture-section__header {
-            text-align: center;
-            margin-bottom: 56px;
-        }
-
-        .architecture-section__title {
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            color: var(--color-on-surface);
-            margin-bottom: 12px;
-        }
-
-        .architecture-section__subtitle {
-            font-size: 1.1rem;
-            color: var(--color-on-surface-variant);
-            max-width: 600px;
-            margin: 0 auto;
-        }
-
-        /* ===== ARCHITECTURE DIAGRAM ===== */
-        .architecture-diagram {
-            max-width: 900px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
-
-        .architecture-diagram__layer {
-            background: var(--color-surface-container-lowest);
-            border: 1px solid var(--color-outline-variant);
-            border-radius: 16px;
-            padding: 24px 28px;
-            text-align: center;
-        }
-
-        .architecture-diagram__layer--core {
-            border-color: var(--color-primary);
-            border-width: 2px;
-        }
-
-        .architecture-diagram__layer-label {
-            font-size: 0.7rem;
-            font-weight: 700;
-            text-transform:none;
-            letter-spacing: 0.1em;
-            color: var(--color-on-surface-variant);
-            margin-bottom: 8px;
-        }
-
-        .architecture-diagram__layer-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--color-on-surface);
-            margin-bottom: 4px;
-        }
-
-        .architecture-diagram__layer-desc {
-            font-size: 0.85rem;
-            color: var(--color-on-surface-variant);
-            font-family:var(--font-sans, Inter, system-ui, sans-serif);
-        }
-
-        .architecture-diagram__branches {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-        }
-
-        .architecture-diagram__connector {
-            display: flex;
-            justify-content: center;
-            color: var(--color-outline);
-        }
-
-        .architecture-diagram__connector .material-symbols-outlined {
-            font-size: 32px;
-        }
-
-        /* ===== COMPARISON TABLE ===== */
-        .comparison-section {
-            max-width: var(--container-max);
-            margin: 0 auto;
-            padding: 80px var(--container-padding);
-        }
-
-        .comparison-section__header {
-            text-align: center;
-            margin-bottom: 56px;
-        }
-
-        .comparison-section__title {
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            color: var(--color-on-surface);
-            margin-bottom: 12px;
-        }
-
-        .comparison-section__subtitle {
-            font-size: 1.1rem;
-            color: var(--color-on-surface-variant);
-        }
-
-        .comparison-table {
-            width: 100%;
-            overflow-x: auto;
-        }
-
-        .comparison-table table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.9rem;
-        }
-
-        .comparison-table th {
-            text-align: left;
-            font-weight: 700;
-            font-size: 0.75rem;
-            text-transform:none;
-            letter-spacing: 0.08em;
-            color: var(--color-on-surface-variant);
-            padding: 16px 20px;
-            border-bottom: 2px solid var(--color-outline-variant);
-            white-space: nowrap;
-        }
-
-        .comparison-table td {
-            padding: 16px 20px;
-            color: var(--color-on-surface);
-            border-bottom: 1px solid var(--color-outline-variant);
-            vertical-align: middle;
-        }
-
-        .comparison-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        .comparison-table__platform {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 600;
-        }
-
-        .comparison-table__platform .material-symbols-outlined {
-            font-size: 20px;
-            color: var(--color-primary);
-        }
-
-        .comparison-table__check {
-            color: var(--color-status-stable);
-        }
-
-        /* A "not supported" mark, so it carries meaning: --color-outline, not the divider
-           token (2.03:1) (#3689). */
-        .comparison-table__dash {
-            color: var(--color-outline);
-        }
-
-        /* ===== CTA SECTION ===== */
-        .platforms-cta {
-            background: var(--gradient-hero);
-            color: #ffffff;
-            padding: 80px var(--container-padding);
-            text-align: center;
-        }
-
-        .platforms-cta__container {
-            max-width: 640px;
-            margin: 0 auto;
-        }
-
-        .platforms-cta__title {
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            margin-bottom: 16px;
-        }
-
-        .platforms-cta__description {
-            font-size: 1.1rem;
-            opacity: 0.9;
-            margin-bottom: 32px;
-        }
-
-        .platforms-cta__actions {
-            display: flex;
-            justify-content: center;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-
-        .platforms-cta__btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-weight: 700;
-            font-size: 1rem;
-            padding: 14px 28px;
-            border-radius: 9999px;
-            transition: transform var(--duration-short) var(--ease-spring),
-                        box-shadow var(--duration-short);
-        }
-
-        .platforms-cta__btn:active {
-            transform: scale(0.95);
-        }
-
-        .platforms-cta__btn--primary {
-            background: var(--color-surface-container-lowest);
-            color: var(--color-primary);
-            box-shadow: var(--shadow-xl);
-        }
-
-        [data-theme="dark"] .platforms-cta__btn--primary {
-            background: #ffffff;
-            color: #005bc1;
-        }
-
-        .platforms-cta__btn--primary:hover {
-            transform: scale(1.05);
-        }
-
-        .platforms-cta__btn--outline {
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            color: #ffffff;
-        }
-
-        .platforms-cta__btn--outline:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        /* ===== RESPONSIVE ===== */
-        @media (max-width: 1024px) {
-            .platforms-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-
-            .platform-card--featured {
-                grid-column: span 2;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .platforms-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .platform-card--featured {
-                grid-column: span 1;
-            }
-
-            .architecture-diagram__branches {
-                grid-template-columns: 1fr;
-            }
-
-            .platforms-hero__stats {
-                gap: 32px;
-            }
-
-            .platforms-hero {
-                padding: 72px var(--container-padding) 56px;
-            }
-
-            .platforms-section,
-            .comparison-section {
-                padding: 56px var(--container-padding);
-            }
-        }
-
-        @media (max-width: 600px) {
-            .platforms-hero__stats {
-                gap: 24px;
-            }
-
-            .platforms-hero__stat-number {
-                font-size: 1.5rem;
-            }
-
-            .platform-card {
-                padding: 24px 20px;
-            }
-
-            .nav__links {
-                display: none;
-            }
-
-            .nav__hamburger--mobile {
-                display: flex;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .comparison-table {
-                font-size: 0.8rem;
-            }
-
-            .comparison-table th,
-            .comparison-table td {
-                padding: 12px 14px;
-            }
-        }
-    </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
+    
+  
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/platforms-showcase.css">
+</head>
 <body>
 <div class="platforms-page">
 
@@ -723,14 +67,14 @@
 
   <main>
   <!-- ===== HERO ===== -->
-  <section class="platforms-hero">
+  <section class="platforms-hero page-intro">
     <div class="platforms-hero__glow">
       <div class="platforms-hero__glow--left"></div>
       <div class="platforms-hero__glow--right"></div>
     </div>
     <div class="platforms-hero__container reveal">
       <div class="platforms-hero__badge">
-        <span class="material-symbols-outlined">devices</span>
+        <span class="material-symbols-outlined" data-icon="devices">devices</span>
         Platform Showcase
       </div>
       <h1 class="platforms-hero__title">Maintained and Retired Platforms</h1>
@@ -753,10 +97,10 @@
   </section>
 
   <!-- ===== PLATFORM CARDS ===== -->
-  <section class="platforms-section">
+  <section class="platforms-section section">
     <div class="platforms-section__header reveal">
       <h2 class="platforms-section__title">Supported Platforms</h2>
-      <p class="platforms-section__subtitle">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.</p>
+      <p class="platforms-section__subtitle lead">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.</p>
     </div>
 
     <div class="platforms-grid">
@@ -984,11 +328,11 @@
   </section>
 
   <!-- ===== ARCHITECTURE ===== -->
-  <section class="architecture-section">
+  <section class="architecture-section section">
     <div class="architecture-section__container">
       <div class="architecture-section__header reveal">
         <h2 class="architecture-section__title">Architecture</h2>
-        <p class="architecture-section__subtitle">Shared logic in Kotlin Multiplatform, native renderer per platform. No compromise on performance.</p>
+        <p class="architecture-section__subtitle lead">Shared logic in Kotlin Multiplatform, native renderer per platform. No compromise on performance.</p>
       </div>
 
       <div class="architecture-diagram reveal">
@@ -999,7 +343,7 @@
         </div>
 
         <div class="architecture-diagram__connector">
-          <span class="material-symbols-outlined">arrow_downward</span>
+          <span class="material-symbols-outlined" data-icon="arrow_downward">arrow_downward</span>
         </div>
 
         <div class="architecture-diagram__branches">
@@ -1016,7 +360,7 @@
         </div>
 
         <div class="architecture-diagram__connector">
-          <span class="material-symbols-outlined">arrow_downward</span>
+          <span class="material-symbols-outlined" data-icon="arrow_downward">arrow_downward</span>
         </div>
 
         <div class="architecture-diagram__branches">
@@ -1036,10 +380,10 @@
   </section>
 
   <!-- ===== COMPARISON TABLE ===== -->
-  <section class="comparison-section">
+  <section class="comparison-section section">
     <div class="comparison-section__header reveal">
       <h2 class="comparison-section__title">Feature Comparison</h2>
-      <p class="comparison-section__subtitle">What each platform supports today</p>
+      <p class="comparison-section__subtitle lead">What each platform supports today</p>
     </div>
 
     <div class="comparison-table reveal">
@@ -1063,8 +407,8 @@
               </div>
             </td>
             <td>Filament</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--stable">Stable</span></td>
             <td>Jetpack Compose</td>
           </tr>
@@ -1076,8 +420,8 @@
               </div>
             </td>
             <td>RealityKit</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
             <td>SwiftUI</td>
           </tr>
@@ -1089,8 +433,8 @@
               </div>
             </td>
             <td>RealityKit</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__dash material-symbols-outlined">remove</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__dash material-symbols-outlined" data-icon="remove">remove</span></td>
             <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
             <td>SwiftUI</td>
           </tr>
@@ -1102,8 +446,8 @@
               </div>
             </td>
             <td>RealityKit</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
             <td>SwiftUI</td>
           </tr>
@@ -1115,8 +459,8 @@
               </div>
             </td>
             <td>Filament.js</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
             <td>Kotlin/JS</td>
           </tr>
@@ -1128,8 +472,8 @@
               </div>
             </td>
             <td>Filament</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__dash material-symbols-outlined">remove</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__dash material-symbols-outlined" data-icon="remove">remove</span></td>
             <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
             <td>Compose Desktop</td>
           </tr>
@@ -1141,8 +485,8 @@
               </div>
             </td>
             <td>Filament</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__dash material-symbols-outlined">remove</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__dash material-symbols-outlined" data-icon="remove">remove</span></td>
             <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
             <td>Compose TV</td>
           </tr>
@@ -1154,8 +498,8 @@
               </div>
             </td>
             <td>Native</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
             <td>PlatformView</td>
           </tr>
@@ -1167,8 +511,8 @@
               </div>
             </td>
             <td>Native</td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
-            <td><span class="comparison-table__check material-symbols-outlined">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
+            <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
             <td>Fabric</td>
           </tr>
@@ -1182,13 +526,13 @@
     <div class="platforms-cta__container reveal">
       <h2 class="platforms-cta__title">Start Building Today</h2>
       <p class="platforms-cta__description">Add 3D to Android, web and Compose Multiplatform desktop apps in minutes.</p>
-      <div class="platforms-cta__actions">
-        <a href="/docs.html" class="platforms-cta__btn platforms-cta__btn--primary" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">menu_book</span>
+      <div class="platforms-cta__actions actions">
+        <a href="/docs.html" class="platforms-cta__btn platforms-cta__btn--primary button" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
           Documentation
         </a>
-        <a href="https://github.com/sceneview/sceneview" class="platforms-cta__btn platforms-cta__btn--outline" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">code</span>
+        <a href="https://github.com/sceneview/sceneview" class="platforms-cta__btn platforms-cta__btn--outline button" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" data-icon="code">code</span>
           View on GitHub
         </a>
       </div>

@@ -29,76 +29,22 @@
   <script type="text/plain" data-scene-src="../js/filament/filament.js"></script>
   <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
 
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: #111827;
-      color: #f9fafb;
-      min-height: 100vh;
-    }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 24px;
-      background: #1f2937;
-      border-bottom: 1px solid #374151;
-    }
-    .header a { color: #8ab4f8; text-decoration: none; font-weight: 600; }
-    .header .actions { display: flex; gap: 12px; }
-    .header .btn {
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      text-decoration: none;
-      font-weight: 500;
-      border: none;
-      cursor: pointer;
-    }
-    .btn-share { background: #374151; color: #d1d5db; }
-    .viewer {
-      width: 100%;
-      height: calc(100vh - 56px);
-    }
-    canvas {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-    .empty {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: calc(100vh - 56px);
-      text-align: center;
-      color: #9ca3af; /* #6b7280 was 3.67:1 on #111827 */
-    }
-    .empty h2 { color: #8ab4f8; margin-bottom: 0.5rem; }
-    .empty code {
-      display: block;
-      background: #1f2937;
-      padding: 12px 20px;
-      border-radius: 8px;
-      margin-top: 1rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.85rem;
-      color: #d1d5db;
-    }
-  </style>
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
+  
+<link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/preview.css">
+</head>
 <body>
   <div class="header">
     <a href="/">SceneView</a>
-    <div class="actions" id="actions" style="display:none">
-      <button class="btn btn-share" id="share-btn" type="button">Share</button>
+    <div class="actions" id="actions" style="display: none;">
+      <button class="btn btn-share button" id="share-btn" type="button">Share</button>
     </div>
   </div>
 
   <div class="viewer" id="viewer-container">
     <canvas id="viewer"></canvas>
   </div>
-  <div class="empty" id="empty" style="display:none">
+  <div class="empty" id="empty" style="display: none;">
     <div>
       <h2>3D Preview</h2>
       <p>Pass a model URL to preview it:</p>

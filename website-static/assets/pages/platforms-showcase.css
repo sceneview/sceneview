@@ -1,0 +1,323 @@
+/* Page layout; typography and colour roles come from v2.css. */
+.platforms-page {
+padding-top: var(--header-h);
+}
+.platforms-hero {
+position: relative; background: var(--line); color: var(--fg); overflow: hidden; padding: 96px var(--gutter) 80px; text-align: left;
+}
+.platforms-hero__glow {
+position: absolute; inset: 0; opacity: 0.2; pointer-events: none;
+}
+.platforms-hero__glow--left {
+position: absolute; top: -20%; left: 20%; width: 400px; height: 400px; background: var(--surface); border-radius: 0; filter: blur(120px);
+}
+.platforms-hero__glow--right {
+position: absolute; bottom: -20%; right: 20%; width: 500px; height: 500px; background: var(--accent); border-radius: 0; filter: blur(150px);
+}
+.platforms-hero__container {
+position: relative; z-index: 10; max-width: var(--max); margin: 0 auto;
+}
+.platforms-hero__badge {
+display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: none; background: var(--surface); padding: 8px 20px; border-radius: 0; margin-bottom: 24px;
+}
+.platforms-hero__badge .material-symbols-outlined {
+font-size: 18px;
+}
+.platforms-hero__title {
+margin-bottom: 20px;
+}
+.platforms-hero__description {
+font-size: clamp(1rem, 2vw, 1.25rem); opacity: 0.9; line-height: 1.7; max-width: 640px; margin: 0 auto 40px;
+}
+.platforms-hero__stats {
+display: flex; justify-content: center; gap: 48px; flex-wrap: wrap;
+}
+.platforms-hero__stat {
+display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.platforms-hero__stat-number {
+font-size: 2rem; font-weight: 800; letter-spacing: -0.03em;
+}
+.platforms-hero__stat-label {
+font-size: 0.75rem; font-weight: 600; text-transform: none; letter-spacing: 0.1em; opacity: 0.7;
+}
+.platforms-section {
+max-width: var(--max); margin: 0 auto; padding: 80px var(--gutter);
+}
+.platforms-section__header {
+text-align: left; margin-bottom: 56px;
+}
+.platforms-section__title {
+margin-bottom: 12px;
+}
+.platforms-section__subtitle {
+max-width: 560px; margin: 0 auto;
+}
+.platforms-grid {
+display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+}
+.platform-card {
+background: var(--surface); border: 1px solid var(--line); border-radius: 0; padding: 32px 28px; display: flex; flex-direction: column; gap: 16px; transition: transform var(--d-base) var(--ease),
+                        box-shadow var(--d-base) var(--ease);
+}
+.platform-card:hover {
+transform: translateY(-4px);
+}
+.platform-card--featured {
+grid-column: span 2;
+}
+.platform-card__header {
+display: flex; align-items: center; gap: 12px;
+}
+.platform-card__icon {
+width: 48px; height: 48px; border-radius: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.platform-card__icon--android {
+background: var(--surface); color: var(--fg);
+}
+.platform-card__icon--ios {
+background: var(--surface); color: var(--muted);
+}
+.platform-card__icon--macos {
+background: var(--surface); color: var(--accent);
+}
+.platform-card__icon--visionos {
+background: var(--surface); color: var(--accent);
+}
+.platform-card__icon--web {
+background: var(--surface); color: var(--accent);
+}
+.platform-card__icon--desktop {
+background: var(--surface); color: var(--muted);
+}
+.platform-card__icon--tv {
+background: var(--surface); color: var(--fg);
+}
+.platform-card__icon--flutter {
+background: var(--surface); color: var(--fg);
+}
+.platform-card__icon--react-native {
+background: var(--surface); color: var(--fg);
+}
+.platform-card__icon .material-symbols-outlined {
+font-size: 28px;
+}
+.platform-card__info {
+flex: 1;
+}
+.platform-card__name {
+font-size: 1.15rem; font-weight: 700; color: var(--fg); letter-spacing: -0.02em;
+}
+.platform-card__renderer {
+font-size: 0.8rem; color: var(--muted); font-weight: 500;
+}
+.platform-card__badge {
+font-size: 0.65rem; font-weight: 700; text-transform: none; letter-spacing: 0.08em; padding: 4px 12px; border-radius: 0; white-space: nowrap;
+}
+.platform-card__badge--stable {
+background: var(--surface); color: var(--line);
+}
+.platform-card__badge--alpha {
+background: var(--surface); color: var(--line);
+}
+.platform-card__badge--beta {
+background: var(--surface); color: var(--line);
+}
+.platform-card__badge--planned {
+background: var(--surface); color: var(--line);
+}
+.platform-card__description {
+font-size: 0.9rem; color: var(--muted); line-height: 1.6;
+}
+.platform-card__code {
+background: var(--surface); border: 1px solid var(--line); border-radius: 0; padding: 16px 20px; overflow-x: auto;
+}
+.platform-card__code pre {
+margin: 0; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.6; color: var(--fg);
+}
+.platform-card__code .code-keyword {
+color: var(--accent);
+}
+.platform-card__code .code-string {
+color: var(--line);
+}
+.platform-card__code .code-comment {
+color: var(--muted); font-style: italic;
+}
+.platform-card__code .code-function {
+color: var(--accent);
+}
+[data-theme="dark"] .platform-card__code {
+background: var(--surface);
+}
+.platform-card__viewer {
+border-radius: 0; overflow: hidden; background: var(--surface); aspect-ratio: 16/10; position: relative;
+}
+.platform-card__viewer canvas {
+width: 100%; height: 100%; display: block;
+}
+.architecture-section {
+background: var(--surface); padding: 80px var(--gutter);
+}
+.architecture-section__container {
+max-width: var(--max); margin: 0 auto;
+}
+.architecture-section__header {
+text-align: left; margin-bottom: 56px;
+}
+.architecture-section__title {
+margin-bottom: 12px;
+}
+.architecture-section__subtitle {
+max-width: 600px; margin: 0 auto;
+}
+.architecture-diagram {
+max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;
+}
+.architecture-diagram__layer {
+background: var(--surface); border: 1px solid var(--line); border-radius: 0; padding: 24px 28px; text-align: left;
+}
+.architecture-diagram__layer--core {
+border-color: var(--accent); border-width: 2px;
+}
+.architecture-diagram__layer-label {
+font-size: 0.7rem; font-weight: 700; text-transform: none; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px;
+}
+.architecture-diagram__layer-title {
+margin-bottom: 4px;
+}
+.architecture-diagram__layer-desc {
+font-size: 0.85rem; color: var(--muted); font-family: var(--font-sans);
+}
+.architecture-diagram__branches {
+display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+}
+.architecture-diagram__connector {
+display: flex; justify-content: center; color: var(--line);
+}
+.architecture-diagram__connector .material-symbols-outlined {
+font-size: 32px;
+}
+.comparison-section {
+max-width: var(--max); margin: 0 auto; padding: 80px var(--gutter);
+}
+.comparison-section__header {
+text-align: left; margin-bottom: 56px;
+}
+.comparison-section__title {
+margin-bottom: 12px;
+}
+.comparison-table {
+width: 100%; overflow-x: auto;
+}
+.comparison-table table {
+width: 100%; border-collapse: collapse; font-size: 0.9rem;
+}
+.comparison-table th {
+text-align: left; font-weight: 700; font-size: 0.75rem; text-transform: none; letter-spacing: 0.08em; color: var(--muted); padding: 16px 20px; border-bottom: 2px solid var(--line); white-space: nowrap;
+}
+.comparison-table td {
+padding: 16px 20px; color: var(--fg); border-bottom: 1px solid var(--line); vertical-align: middle;
+}
+.comparison-table tr:last-child td {
+border-bottom: none;
+}
+.comparison-table__platform {
+display: flex; align-items: center; gap: 10px; font-weight: 600;
+}
+.comparison-table__platform .material-symbols-outlined {
+font-size: 20px; color: var(--accent);
+}
+.comparison-table__check {
+color: var(--line);
+}
+.comparison-table__dash {
+color: var(--line);
+}
+.platforms-cta {
+background: var(--line); color: var(--fg); padding: 80px var(--gutter); text-align: left;
+}
+.platforms-cta__container {
+max-width: 640px; margin: 0 auto;
+}
+.platforms-cta__title {
+margin-bottom: 16px;
+}
+.platforms-cta__description {
+font-size: 1.1rem; opacity: 0.9; margin-bottom: 32px;
+}
+.platforms-cta__actions {
+display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;
+}
+.platforms-cta__btn {
+display: inline-flex; align-items: center; gap: 8px; padding: 14px 28px; border-radius: 0; transition: transform var(--d-base) var(--ease),
+                        box-shadow var(--d-base);
+}
+.platforms-cta__btn:active {
+transform: scale(0.95);
+}
+.platforms-cta__btn--primary:hover {
+transform: scale(1.05);
+}
+.platforms-cta__btn--outline {
+border: 2px solid var(--line);
+}
+@media (max-width: 1024px) {
+.platforms-grid {
+grid-template-columns: repeat(2, 1fr);
+}
+.platform-card--featured {
+grid-column: span 2;
+}
+
+}
+@media (max-width: 768px) {
+.platforms-grid {
+grid-template-columns: 1fr;
+}
+.platform-card--featured {
+grid-column: span 1;
+}
+.architecture-diagram__branches {
+grid-template-columns: 1fr;
+}
+.platforms-hero__stats {
+gap: 32px;
+}
+.platforms-hero {
+padding: 72px var(--gutter) 56px;
+}
+.platforms-section,
+            .comparison-section {
+padding: 56px var(--gutter);
+}
+
+}
+@media (max-width: 600px) {
+.platforms-hero__stats {
+gap: 24px;
+}
+.platforms-hero__stat-number {
+font-size: 1.5rem;
+}
+.platform-card {
+padding: 24px 20px;
+}
+.nav__links {
+display: none;
+}
+.nav__hamburger--mobile {
+display: flex;
+}
+
+}
+@media (max-width: 480px) {
+.comparison-table {
+font-size: 0.8rem;
+}
+.comparison-table th,
+            .comparison-table td {
+padding: 12px 14px;
+}
+
+}

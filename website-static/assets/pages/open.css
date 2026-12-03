@@ -1,0 +1,115 @@
+/* Page layout; typography and colour roles come from v2.css. */
+* {
+box-sizing: border-box;
+}
+html, body {
+margin: 0; padding: 0; min-height: 100%; font-family: var(--font-sans); background: var(--surface); color: var(--fg);
+}
+body {
+display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; min-height: 100vh;
+}
+main {
+max-width: 480px; width: 100%; text-align: left;
+}
+.brand {
+display: inline-flex; align-items: center; gap: 12px; margin-bottom: 24px; text-decoration: none; color: var(--fg);
+}
+.brand-mark {
+width: 40px; height: 40px; background: var(--line); border-radius: 0; display: flex; align-items: center; justify-content: center; color: var(--fg); font-weight: 700; font-size: 18px; letter-spacing: -0.5px;
+}
+.brand-text {
+font-size: 18px; font-weight: 600;
+}
+h1 {
+font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; margin: 0 0 12px; letter-spacing: -0.02em;
+}
+p {
+margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.55;
+}
+.spatial-card {
+padding: 24px; margin-bottom: 24px; border-radius: 0; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.spatial-card h2 {
+margin: 0 0 12px; font-size: 24px;
+}
+.demo-name {
+display: inline-block; background: var(--surface); padding: 6px 14px; border-radius: 0; font-size: 13px; font-weight: 600; margin-bottom: 24px; color: var(--accent);
+}
+.spinner {
+width: 36px; height: 36px; margin: 0 auto 16px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 0; animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+to {
+transform: rotate(360deg);
+}
+
+}
+.actions {
+display: flex; flex-direction: column; gap: 10px; margin-top: 24px;
+}
+.btn {
+display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 0; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-family: var(--font-sans); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.btn-primary {
+background: var(--accent); color: var(--bg); border-color: var(--accent);
+}
+.btn-primary:hover {
+background: var(--muted);
+}
+.qr-section {
+margin-top: 32px; padding: 24px; background: var(--surface); border-radius: 0;
+}
+.qr-section h2 {
+margin: 0 0 8px; font-size: 16px; font-weight: 600;
+}
+#qr {
+display: flex; justify-content: center; margin: 16px auto; padding: 12px; background: var(--surface); border-radius: 0; width: fit-content;
+}
+#qr svg, #qr img {
+width: 200px; height: 200px; display: block;
+}
+.qr-hint {
+font-size: 12px; color: var(--muted); margin: 0;
+}
+#viewer-stage {
+position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 60vh; border-radius: 0; overflow: hidden; background: var(--bg); border: 1px solid var(--line); margin-bottom: 16px;
+}
+#viewer-canvas {
+width: 100%; height: 100%; display: block;
+}
+#viewer-status {
+position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; color: var(--fg); background: var(--bg); font-size: 13px; text-align: left;
+}
+#viewer-status[hidden] {
+display: none;
+}
+#viewer-status .spinner {
+margin: 0; border-color: var(--line); border-top-color: #f9f8ff;
+}
+.file-name {
+font-family: var(--font-sans); font-size: 12px; word-break: break-all;
+}
+#drop-hint {
+margin-top: 8px; font-size: 13px; color: var(--muted);
+}
+#drop-overlay {
+position: fixed; inset: 12px; display: none; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: 0; background: var(--surface); color: var(--accent); font-size: 15px; font-weight: 600; z-index: 10; pointer-events: none;
+}
+#drop-overlay.show {
+display: flex;
+}
+.platform-detected {
+display: none;
+}
+.platform-detected.show {
+display: block;
+}
+code.url {
+font-family: var(--font-mono); font-size: 12px; background: var(--surface); padding: 2px 8px; border-radius: 0; word-break: break-all;
+}
+.err {
+color: var(--fg); background: var(--surface); padding: 12px; border-radius: 0; font-size: 13px;
+}
+[data-theme="dark"] .err {
+color: var(--fg); background: var(--surface);
+}

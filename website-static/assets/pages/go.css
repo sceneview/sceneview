@@ -1,0 +1,115 @@
+/* Page layout; typography and colour roles come from v2.css. */
+*, *::before, *::after {
+margin: 0; padding: 0; box-sizing: border-box;
+}
+:root {
+color-scheme: dark light;
+}
+body {
+font-family: var(--font-sans); background: var(--bg); color: var(--fg); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-x: hidden;
+}
+body::before {
+content: ''; position: fixed; top: -40%; left: 50%; transform: translateX(-50%); width: 800px; height: 800px; background: var(--surface); pointer-events: none; z-index: 0;
+}
+.page {
+position: relative; z-index: 1; text-align: left; padding: 2rem; max-width: 560px; width: 100%;
+}
+.logo {
+display: inline-flex; align-items: center; gap: 12px; margin-bottom: 8px;
+}
+.logo svg {
+flex-shrink: 0;
+}
+.logo-text {
+font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; background: var(--surface);
+}
+.tagline {
+color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem;
+}
+.status {
+display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 0; background: var(--surface); color: var(--fg); font-size: 0.85rem; font-weight: 600; margin-bottom: 1.5rem; animation: pulse-glow 2s ease-in-out infinite;
+}
+.status .dot {
+width: 8px; height: 8px; border-radius: 0; background: var(--line); animation: blink 1.5s ease-in-out infinite;
+}
+@keyframes blink {
+0%, 100% {
+opacity: 1;
+}
+50% {
+opacity: 0.4;
+}
+
+}
+.cta {
+display: inline-flex; align-items: center; gap: 10px; padding: 16px 36px; border-radius: 0; font-size: 1.05rem; font-weight: 700; text-decoration: none; color: var(--fg); background: var(--surface); transition: transform 0.2s cubic-bezier(0.2,0,0,1), box-shadow 0.2s; margin-bottom: 0.5rem;
+}
+.cta:hover {
+transform: translateY(-2px);
+}
+.cta svg {
+flex-shrink: 0;
+}
+.redirect-note {
+color: var(--line); font-size: 0.8rem; margin-top: 8px; margin-bottom: 1.5rem; opacity: 0; transition: opacity 0.3s;
+}
+.redirect-note.visible {
+opacity: 1;
+}
+.divider {
+display: flex; align-items: center; gap: 16px; margin: 1.5rem 0; color: var(--muted); font-size: 0.8rem; font-weight: 500; text-transform: none; letter-spacing: 0.05em;
+}
+.divider::before, .divider::after {
+content: ''; flex: 1; height: 1px; background: var(--surface);
+}
+.platforms {
+display: grid; gap: 10px;
+}
+.platform-link {
+display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 0; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: var(--fg); transition: all 0.2s cubic-bezier(0.2,0,0,1);
+}
+.platform-link:hover {
+background: var(--surface); border-color: var(--fg); transform: translateX(4px);
+}
+.platform-link svg {
+flex-shrink: 0; width: 24px; height: 24px; opacity: 0.7;
+}
+.platform-link:hover svg {
+opacity: 1;
+}
+.platform-info {
+text-align: left; flex: 1;
+}
+.platform-name {
+font-weight: 600; font-size: 0.95rem;
+}
+.platform-desc {
+font-size: 0.78rem; color: var(--muted); margin-top: 2px;
+}
+.platform-arrow {
+color: var(--muted); transition: color 0.2s;
+}
+.platform-link:hover .platform-arrow {
+color: var(--fg);
+}
+.quick-links {
+margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+}
+.quick-link {
+padding: 6px 14px; border-radius: 0; font-size: 0.78rem; font-weight: 500; color: var(--muted); text-decoration: none; background: var(--surface); border: 1px solid var(--line); transition: all 0.2s;
+}
+.quick-link:hover {
+color: var(--fg); border-color: var(--fg); background: var(--surface);
+}
+.hidden {
+display: none;
+}
+@media (max-width: 480px) {
+.logo-text {
+font-size: 1.5rem;
+}
+.cta {
+padding: 14px 28px; font-size: 0.95rem;
+}
+
+}

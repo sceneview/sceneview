@@ -40,238 +40,10 @@
   <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
-  <style>
-    :root {
-      --color-primary: #005bc1;
-      --color-primary-dim: #0050aa;
-      --color-tertiary: #6446cd;
-      --color-on-surface: #1e3256;
-      --color-on-surface-variant: #4c5f85;
-      --color-on-primary: #f9f8ff;
-      --color-surface: #f9f9ff;
-      --color-surface-container: #e9edff;
-      --color-outline-variant: #9fb2dd;
-      --gradient-hero: linear-gradient(135deg, #005bc1 0%, #6446cd 100%);
-      --shadow-card: 0 12px 32px rgba(30, 50, 86, 0.08);
-      --color-stage: #0b0f16;
-      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
-    }
-    [data-theme="dark"] {
-      --color-primary: #79c0ff;
-      --color-primary-dim: #58a6ff;
-      --color-tertiary: #d2a8ff;
-      --color-on-surface: #f0f6fc;
-      --color-on-surface-variant: #c9d1d9;
-      --color-on-primary: #001d3d;
-      --color-surface: #0d1117;
-      --color-surface-container: #21262d;
-      --color-outline-variant: #484f58;
-      --color-stage: #0b0f16;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0;
-      min-height: 100%;
-      font-family: var(--font-body);
-      background: var(--color-surface);
-      color: var(--color-on-surface);
-    }
-    body {
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 24px;
-      min-height: 100vh;
-    }
-    main {
-      max-width: 480px;
-      width: 100%;
-      text-align: center;
-    }
-    .brand {
-      display: inline-flex; align-items: center; gap: 12px;
-      margin-bottom: 24px;
-      text-decoration: none;
-      color: var(--color-on-surface);
-    }
-    .brand-mark {
-      width: 40px; height: 40px;
-      background: var(--gradient-hero);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: white; font-weight: 700; font-size: 18px;
-      letter-spacing: -0.5px;
-    }
-    .brand-text { font-size: 18px; font-weight: 600; }
-    h1 {
-      font-size: clamp(1.5rem, 5vw, 2rem);
-      font-weight: 700;
-      margin: 0 0 12px;
-      letter-spacing: -0.02em;
-    }
-    p {
-      margin: 0 0 16px;
-      color: var(--color-on-surface-variant);
-      font-size: 15px;
-      line-height: 1.55;
-    }
-    .spatial-card {
-      padding: 24px;
-      margin-bottom: 24px;
-      border-radius: 16px;
-      background: var(--color-surface-container);
-      border: 1px solid var(--color-outline-variant);
-      overflow-wrap: anywhere;
-    }
-    .spatial-card h2 { margin: 0 0 12px; font-size: 24px; }
-    .demo-name {
-      display: inline-block;
-      background: var(--color-surface-container);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 24px;
-      color: var(--color-primary);
-    }
-    .spinner {
-      width: 36px; height: 36px;
-      margin: 0 auto 16px;
-      border: 3px solid var(--color-outline-variant);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      animation: spin 800ms linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .actions {
-      display: flex; flex-direction: column; gap: 10px;
-      margin-top: 24px;
-    }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 10px;
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container);
-      color: var(--color-on-surface);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      border-color: var(--color-primary);
-    }
-    .btn-primary:hover { background: var(--color-primary-dim); }
-    .qr-section {
-      margin-top: 32px;
-      padding: 24px;
-      background: var(--color-surface-container);
-      border-radius: 16px;
-      box-shadow: var(--shadow-card);
-    }
-    .qr-section h2 {
-      margin: 0 0 8px;
-      font-size: 16px;
-      font-weight: 600;
-    }
-    #qr {
-      display: flex;
-      justify-content: center;
-      margin: 16px auto;
-      padding: 12px;
-      background: white;
-      border-radius: 12px;
-      width: fit-content;
-    }
-    #qr svg, #qr img { width: 200px; height: 200px; display: block; }
-    .qr-hint {
-      font-size: 12px;
-      color: var(--color-on-surface-variant);
-      margin: 0;
-    }
-    /* ── Model viewer (#3482) ────────────────────────────────────────────
-       A `?url=` model, or one dropped on the page, is rendered right here
-       rather than sent to the app: a .3mf out of ChatGPT has nowhere else to
-       go on the web. The stage colour is DESIGN.md `stage-background`
-       (#0B0F16) — identical in both themes, like every other SceneView
-       model stage. */
-    #viewer-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      max-height: 60vh;
-      border-radius: 16px;
-      overflow: hidden;
-      background: var(--color-stage);
-      border: 1px solid var(--color-outline-variant);
-      margin-bottom: 16px;
-    }
-    #viewer-canvas { width: 100%; height: 100%; display: block; }
-    #viewer-status {
-      position: absolute; inset: 0;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      gap: 12px; padding: 24px;
-      color: #f9f8ff;
-      background: var(--color-stage);
-      font-size: 13px;
-      text-align: center;
-    }
-    #viewer-status[hidden] { display: none; }
-    #viewer-status .spinner { margin: 0; border-color: rgba(249, 248, 255, 0.25); border-top-color: #f9f8ff; }
-    .file-name {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 12px;
-      word-break: break-all;
-    }
-    /* Drop target. The overlay only appears while a file is over the page, so
-       the interstitial keeps its own layout when nothing is being dragged. */
-    #drop-hint {
-      margin-top: 8px;
-      font-size: 13px;
-      color: var(--color-on-surface-variant);
-    }
-    #drop-overlay {
-      position: fixed; inset: 12px;
-      display: none;
-      align-items: center; justify-content: center;
-      border: 2px dashed var(--color-primary);
-      border-radius: 16px;
-      background: var(--color-surface-container);
-      color: var(--color-primary);
-      font-size: 15px; font-weight: 600;
-      z-index: 10;
-      pointer-events: none;
-    }
-    #drop-overlay.show { display: flex; }
-
-    .platform-detected { display: none; }
-    .platform-detected.show { display: block; }
-    code.url {
-      font-family: ui-monospace, 'JetBrains Mono', monospace;
-      font-size: 12px;
-      background: var(--color-surface-container);
-      padding: 2px 8px;
-      border-radius: 4px;
-      word-break: break-all;
-    }
-    .err {
-      color: #dc2626;
-      background: rgba(220, 38, 38, 0.1);
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-    [data-theme="dark"] .err {
-      color: #fca5a5;
-      background: rgba(220, 38, 38, 0.15);
-    }
-  </style>
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
+  
+<link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/open.css">
+</head>
 <body>
   <main>
     <a class="brand" href="https://sceneview.github.io/">
@@ -297,22 +69,22 @@
       <h1 id="mobile-title">Open in SceneView Demo</h1>
       <p>If the app didn't open automatically, install it and try again.</p>
       <div class="actions">
-        <a id="btn-retry" class="btn btn-primary" href="#">Try opening the app again</a>
-        <a id="btn-store" class="btn" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
-        <a class="btn" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
+        <a id="btn-retry" class="btn btn-primary button" href="#">Try opening the app again</a>
+        <a id="btn-store" class="btn button" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
+        <a class="btn button" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
       </div>
     </div>
 
     <div id="content-desktop" class="platform-detected">
       <h1 id="desktop-title">Scan with your phone</h1>
       <p>This page opens a SceneView demo on your phone. Scan the QR code with your iPhone or Android device:</p>
-      <div class="qr-section">
+      <div class="qr-section section">
         <h2 id="qr-demo-name">SceneView demo</h2>
         <div id="qr"></div>
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
 
@@ -327,7 +99,7 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
 
@@ -342,7 +114,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn btn-primary button" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
   </main>

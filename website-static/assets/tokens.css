@@ -57,8 +57,8 @@
   --md-sys-color-on-warning-container: #301400;
 
   /* ── Type (system font, M3 type scale) ─────────────────── */
-  --md-ref-typeface-plain: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --md-ref-typeface-code: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --md-ref-typeface-plain: "Inter", system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-code: "JetBrains Mono", ui-monospace, monospace;
   --font-sans: var(--md-ref-typeface-plain);
   --font-mono: var(--md-ref-typeface-code);
   /* font shorthand per role: weight size/line-height */

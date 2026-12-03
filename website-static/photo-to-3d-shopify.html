@@ -42,39 +42,9 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    .app-page { padding-top: var(--nav-height); color: var(--color-on-surface); }
-    .app-wrap { max-width: 920px; margin: 0 auto; padding: 0 var(--container-padding); }
-    .app-hero { padding: 72px 0 48px; }
-    .app-eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform:none; color: var(--color-primary); margin-bottom: 12px; }
-    .app-hero h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 20px; max-width: 22ch; }
-    .app-lead { font-size: 1.125rem; line-height: 1.65; color: var(--color-on-surface-variant); max-width: 66ch; }
-    .app-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-    .app-btn { display: inline-flex; align-items: center; padding: 14px 26px; border-radius: 9999px; font-weight: 700; font-size: 1rem; text-decoration: none; border: 2px solid var(--color-outline-variant); color: var(--color-primary); transition: transform var(--duration-short) var(--ease-spring); }
-    .app-btn:hover { transform: scale(1.02); }
-    .app-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
-    .app-section { padding: 40px 0; border-top: 1px solid var(--color-outline-variant); }
-    .app-section h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 18px; }
-    .app-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step; }
-    .app-steps li { counter-increment: step; display: grid; grid-template-columns: 36px 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 14px; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); }
-    .app-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9999px; font-weight: 800; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
-    .app-steps h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
-    .app-steps p, .app-list li, .app-faq p, .app-sdk p { color: var(--color-on-surface-variant); line-height: 1.65; }
-    .app-list { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
-    .app-list strong { color: var(--color-on-surface); }
-    .app-faq { display: grid; gap: 12px; }
-    .app-faq details { border: 1px solid var(--color-outline-variant); border-radius: 12px; background: var(--color-surface-container-lowest); padding: 16px 20px; }
-    .app-faq summary { font-weight: 700; cursor: pointer; line-height: 1.45; }
-    .app-faq details p { margin-top: 10px; }
-    .app-sdk { padding: 24px; border-radius: 16px; background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant); }
-    .app-sdk h2 { font-size: 1.25rem; margin-bottom: 8px; }
-    .app-sdk a { color: var(--color-primary); font-weight: 600; }
-    .app-cta { padding: 48px 0 72px; border-top: 1px solid var(--color-outline-variant); }
-    .app-cta p { color: var(--color-on-surface-variant); max-width: 60ch; line-height: 1.6; }
-    @media (max-width: 600px) { .app-hero { padding: 48px 0 32px; } .app-btn { width: 100%; justify-content: center; } }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
+  
+  
+  
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -162,7 +132,9 @@
     ]
   }
   </script>
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/photo-to-3d-shopify.css">
+</head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
@@ -181,19 +153,19 @@
     <div class="app-wrap">
 
       <!-- ===== HERO ===== -->
-      <section class="app-hero">
-        <p class="app-eyebrow">Shopify app &middot; Photo to 3D &amp; AR</p>
+      <section class="app-hero page-intro">
+        <p class="app-eyebrow eyebrow">Shopify app &middot; Photo to 3D &amp; AR</p>
         <h1>Turn a product photo into a 3D model for Shopify</h1>
-        <p class="app-lead">SceneView: Photo to 3D &amp; AR is a Shopify app that turns a single product photo already on your product page into a textured 3D model and 1:1 scale AR preview, without a 3D studio or custom code. It publishes directly to native Shopify 3D media and includes a free Online Store 2.0 theme block that restores Android Chrome WebXR AR alongside iOS Quick Look for existing native Shopify 3D models. The app is currently in Shopify App Store review.</p>
-        <div class="app-actions">
-          <a class="app-btn app-btn--primary" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">View SceneView for Shopify</a>
+        <p class="app-lead lead">SceneView: Photo to 3D &amp; AR is a Shopify app that turns a single product photo already on your product page into a textured 3D model and 1:1 scale AR preview, without a 3D studio or custom code. It publishes directly to native Shopify 3D media and includes a free Online Store 2.0 theme block that restores Android Chrome WebXR AR alongside iOS Quick Look for existing native Shopify 3D models. The app is currently in Shopify App Store review.</p>
+        <div class="app-actions actions">
+          <a class="app-btn app-btn--primary button" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">View SceneView for Shopify</a>
         </div>
       </section>
 
       <!-- ===== HOW IT WORKS ===== -->
-      <section class="app-section" aria-labelledby="how-title">
+      <section class="app-section section" aria-labelledby="how-title">
         <h2 id="how-title">How it works</h2>
-        <ol class="app-steps">
+        <ol class="app-steps step-list">
           <li>
             <div>
               <h3>Pick a product photo</h3>
@@ -222,7 +194,7 @@
       </section>
 
       <!-- ===== WHAT YOU NEED ===== -->
-      <section class="app-section" aria-labelledby="need-title">
+      <section class="app-section section" aria-labelledby="need-title">
         <h2 id="need-title">What you need</h2>
         <ul class="app-list">
           <li><strong>A Shopify store with an Online Store 2.0 theme:</strong> Add the SceneView 3D &amp; AR block in a theme that supports app blocks. Native product gallery rendering depends on your theme's 3D media support.</li>
@@ -233,9 +205,9 @@
       </section>
 
       <!-- ===== FAQ ===== -->
-      <section class="app-section" aria-labelledby="faq-title">
+      <section class="app-section section" aria-labelledby="faq-title">
         <h2 id="faq-title">Frequently asked questions</h2>
-        <div class="app-faq">
+        <div class="app-faq faq-list">
           <details open>
             <summary>How do you turn a Shopify product photo into a 3D model without a 3D studio?</summary>
             <p>With SceneView: Photo to 3D &amp; AR, you choose a single photo already on your Shopify product, enter its measured height or width, review the generated model and material checks, and publish it directly as native Shopify 3D media. No 3D artist, photoshoot, or coding is required. You provide the real measurement; the generated shape is an AI approximation.</p>
@@ -260,7 +232,7 @@
       </section>
 
       <!-- ===== BUILT WITH SCENEVIEW ===== -->
-      <section class="app-section" aria-labelledby="sdk-title">
+      <section class="app-section section" aria-labelledby="sdk-title">
         <div class="app-sdk">
           <h2 id="sdk-title">Built with SceneView</h2>
           <p>SceneView: Photo to 3D &amp; AR is built by the team behind SceneView, an open-source 3D and AR SDK (Apache 2.0). If you are a developer building your own 3D viewer or augmented reality app, read the <a href="/docs.html">SceneView SDK documentation</a>.</p>
@@ -268,11 +240,11 @@
       </section>
 
       <!-- ===== CTA ===== -->
-      <section class="app-cta" aria-labelledby="cta-title">
+      <section class="app-cta section" aria-labelledby="cta-title">
         <h2 id="cta-title">Add 3D and AR to your Shopify store</h2>
         <p>Start with the free Online Store 2.0 Android &amp; iOS AR block for existing Shopify 3D models, or generate new 3D models from your product photos.</p>
-        <div class="app-actions">
-          <a class="app-btn app-btn--primary" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">Go to SceneView for Shopify</a>
+        <div class="app-actions actions">
+          <a class="app-btn app-btn--primary button" href="/shopify?utm_source=sceneview.dev&utm_medium=geo&utm_campaign=photo-to-3d-shopify">Go to SceneView for Shopify</a>
         </div>
       </section>
 

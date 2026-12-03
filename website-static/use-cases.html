@@ -42,557 +42,12 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ===== USE CASES PAGE ===== */
-    .uc-page {
-      /* Spacing, radius and type steps from DESIGN.md. styles.css ships the colour tokens
-         only, so the page names the other steps once here and uses nothing else. */
-      --uc-space-xs: 4px;
-      --uc-space-sm: 8px;
-      --uc-space-md: 16px;
-      --uc-space-lg: 24px;
-      --uc-space-xl: 32px;
-      --uc-space-2xl: 48px;
-      --uc-space-3xl: 64px;
-      --uc-space-4xl: 96px;
-      --uc-radius-xs: 8px;
-      --uc-radius-sm: 12px;
-      --uc-radius-md: 16px;
-      --uc-radius-lg: 24px;
-      --uc-radius-full: 9999px;
-      --uc-text-hero: clamp(2.5rem, 6vw, 4rem);
-      --uc-text-section: clamp(1.75rem, 4vw, 2.5rem);
-      --uc-text-card-title: 1.125rem;
-      --uc-text-body: 1rem;
-      --uc-text-small: 0.9rem;
-      --uc-text-xs: 0.85rem;
-      --uc-measure: 1120px;
-      --uc-shot-width: 340px;
-      --uc-shot-width-wide: 448px;
-      --uc-dot: 8px;
-
-      padding-top: var(--nav-height);
-      color: var(--color-on-surface);
-    }
-
-    .uc-wrap {
-      max-width: var(--uc-measure);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-      position: relative;
-    }
-
-    /* Hero */
-    .uc-hero {
-      position: relative;
-      overflow: hidden;
-      padding: var(--uc-space-4xl) 0 var(--uc-space-3xl);
-    }
-
-    .uc-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, color-mix(in srgb, var(--color-primary) 9%, transparent) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    .uc-hero__eyebrow {
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform:none;
-      color: var(--color-primary);
-      margin-bottom: var(--uc-space-md);
-    }
-
-    .uc-hero__title {
-      font-size: var(--uc-text-hero);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      max-width: 18ch;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: var(--uc-space-lg);
-    }
-
-    .uc-hero__lead {
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-index {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--uc-space-md);
-      margin-top: var(--uc-space-2xl);
-    }
-
-    .uc-index__item {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uc-space-sm);
-      padding: var(--uc-space-lg);
-      border-radius: var(--uc-radius-md);
-      background: var(--color-surface-container-lowest);
-      box-shadow: var(--shadow-card);
-      color: inherit;
-      text-decoration: none;
-      transition: transform var(--duration-short) var(--ease-expressive);
-    }
-
-    .uc-index__item:hover {
-      transform: translateY(calc(-1 * var(--uc-space-xs)));
-    }
-
-    .uc-index__num {
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-      color: var(--color-primary);
-    }
-
-    .uc-index__title {
-      font-size: var(--uc-text-card-title);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      line-height: 1.3;
-    }
-
-    .uc-index__who {
-      font-size: var(--uc-text-small);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* One use case */
-    .uc-case {
-      padding: var(--uc-space-3xl) 0;
-      border-top: 1px solid var(--color-outline-variant);
-      scroll-margin-top: var(--nav-height);
-    }
-
-    .uc-case__head {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--uc-space-md);
-      margin-bottom: var(--uc-space-xl);
-    }
-
-    .uc-case__num {
-      flex: none;
-      display: grid;
-      place-items: center;
-      width: var(--uc-space-2xl);
-      height: var(--uc-space-2xl);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-card-title);
-      font-weight: 800;
-      color: var(--color-primary);
-      background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-    }
-
-    .uc-case__title {
-      font-size: var(--uc-text-section);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-    }
-
-    .uc-case__who {
-      margin-top: var(--uc-space-sm);
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-case__top {
-      display: grid;
-      grid-template-columns: minmax(0, var(--uc-shot-width)) minmax(0, 1fr);
-      gap: var(--uc-space-2xl);
-      align-items: start;
-    }
-
-    .uc-case__top--wide {
-      grid-template-columns: minmax(0, var(--uc-shot-width-wide)) minmax(0, 1fr);
-    }
-
-    .uc-case__side {
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    /* Picture */
-    .uc-shot {
-      margin: 0;
-    }
-
-    .uc-shot__frame {
-      border-radius: var(--uc-radius-md);
-      overflow: hidden;
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container-low);
-      box-shadow: var(--shadow-card);
-    }
-
-    .uc-shot__img {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    .uc-shot__img--dark,
-    [data-theme="dark"] .uc-shot__img--light {
-      display: none;
-    }
-
-    [data-theme="dark"] .uc-shot__img--dark {
-      display: block;
-    }
-
-    .uc-shot figcaption {
-      margin-top: var(--uc-space-sm);
-      font-size: var(--uc-text-xs);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Text column */
-    .uc-facts {
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    .uc-status {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--uc-space-sm);
-    }
-
-    .uc-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--uc-space-sm);
-      padding: var(--uc-space-xs) var(--uc-space-md);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-    }
-
-    .uc-pill::before {
-      content: '';
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-radius: var(--uc-radius-full);
-      background: currentColor;
-    }
-
-    .uc-pill--live {
-      color: var(--color-status-stable);
-      background: color-mix(in srgb, var(--color-status-stable) 12%, transparent);
-    }
-
-    .uc-pill--soon {
-      color: var(--color-status-soon);
-      background: color-mix(in srgb, var(--color-status-soon) 14%, transparent);
-    }
-
-    .uc-block__title {
-      font-size: var(--uc-text-card-title);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-bottom: var(--uc-space-sm);
-    }
-
-    .uc-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: var(--uc-space-sm);
-    }
-
-    .uc-list li {
-      position: relative;
-      padding-left: var(--uc-space-lg);
-      font-size: var(--uc-text-body);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-list li::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0.6em;
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-radius: var(--uc-radius-full);
-      background: var(--color-primary);
-    }
-
-    .uc-list--limits li::before {
-      background: var(--color-outline-variant);
-    }
-
-    .uc-page strong {
-      color: var(--color-on-surface);
-      font-weight: 600;
-    }
-
-    .uc-page :not(pre) > code {
-      font-family: var(--font-mono);
-      font-size: 0.875em;
-      padding: 0 var(--uc-space-xs);
-      border-radius: var(--uc-radius-xs);
-      background: var(--color-surface-container);
-      color: var(--color-on-surface);
-      overflow-wrap: anywhere;
-    }
-
-    .uc-page a:not(.uc-index__item):not(.uc-btn) {
-      color: var(--color-primary);
-      text-decoration: underline;
-      text-underline-offset: var(--uc-space-xs);
-    }
-
-    .uc-coming {
-      padding: var(--uc-space-md) var(--uc-space-lg);
-      border-radius: var(--uc-radius-md);
-      border: 1px dashed var(--color-outline-variant);
-      background: var(--color-surface-container-low);
-      display: grid;
-      gap: var(--uc-space-sm);
-      justify-items: start;
-    }
-
-    .uc-coming p {
-      font-size: var(--uc-text-small);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Code */
-    .uc-code {
-      margin-top: var(--uc-space-2xl);
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    .uc-code__intro {
-      font-size: var(--uc-text-body);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 72ch;
-    }
-
-    .uc-code .code-card {
-      min-width: 0;
-    }
-
-    .uc-code .code-card__body pre {
-      font-size: var(--uc-text-xs);
-      line-height: 1.65;
-    }
-
-    .uc-syn-comment {
-      opacity: 0.6;
-    }
-
-    /* The SwiftUI version, folded so the page stays readable */
-    .uc-fold {
-      min-width: 0;
-      border-radius: var(--uc-radius-md);
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container-lowest);
-    }
-
-    .uc-fold > summary {
-      display: flex;
-      align-items: center;
-      gap: var(--uc-space-md);
-      padding: var(--uc-space-md) var(--uc-space-lg);
-      cursor: pointer;
-      list-style: none;
-      font-size: var(--uc-text-body);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-fold > summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .uc-fold > summary::after {
-      content: '';
-      flex: none;
-      margin-left: auto;
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-right: 2px solid var(--color-primary);
-      border-bottom: 2px solid var(--color-primary);
-      transform: rotate(45deg);
-      transition: transform var(--duration-short) var(--ease-expressive);
-    }
-
-    .uc-fold[open] > summary::after {
-      transform: rotate(225deg);
-    }
-
-    .uc-fold__logo {
-      flex: none;
-      width: var(--uc-space-md);
-      height: var(--uc-space-md);
-      object-fit: contain;
-    }
-
-    .uc-fold .code-card {
-      margin: 0 var(--uc-space-md) var(--uc-space-md);
-    }
-
-    .uc-sources {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uc-space-sm) var(--uc-space-lg);
-      font-size: var(--uc-text-small);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-sources__label {
-      font-weight: 700;
-      color: var(--color-on-surface);
-    }
-
-    /* Try it */
-    .uc-try {
-      padding: var(--uc-space-3xl) 0 var(--uc-space-4xl);
-      border-top: 1px solid var(--color-outline-variant);
-    }
-
-    .uc-try__title {
-      font-size: var(--uc-text-section);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      margin-bottom: var(--uc-space-md);
-    }
-
-    .uc-try__text {
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-try__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uc-space-md);
-      margin-top: var(--uc-space-xl);
-    }
-
-    .uc-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: var(--uc-space-md) var(--uc-space-xl);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-body);
-      font-weight: 700;
-      text-decoration: none;
-      color: var(--color-primary);
-      border: 2px solid var(--color-outline-variant);
-      transition: transform var(--duration-short) var(--ease-spring);
-    }
-
-    .uc-btn:hover {
-      transform: scale(1.03);
-    }
-
-    .uc-btn--primary {
-      background: var(--color-primary);
-      border-color: var(--color-primary);
-      color: var(--color-surface);
-    }
-
-    .uc-try__note {
-      margin-top: var(--uc-space-xl);
-      font-size: var(--uc-text-xs);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 72ch;
-    }
-
-    @media (max-width: 1024px) {
-      .uc-index {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 768px) {
-      .uc-hero {
-        padding: var(--uc-space-3xl) 0 var(--uc-space-2xl);
-      }
-
-      .uc-case {
-        padding: var(--uc-space-2xl) 0;
-      }
-
-      .uc-case__top,
-      .uc-case__top--wide {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--uc-space-xl);
-      }
-
-      .uc-shot {
-        max-width: var(--uc-shot-width);
-      }
-
-      .uc-case__top--wide .uc-shot {
-        max-width: var(--uc-shot-width-wide);
-      }
-
-      .uc-fold > summary {
-        padding: var(--uc-space-md);
-      }
-
-      .uc-fold .code-card {
-        margin: 0 var(--uc-space-sm) var(--uc-space-sm);
-      }
-
-      .uc-code .code-card__header {
-        padding: var(--uc-space-md);
-      }
-
-      .uc-code .code-card__body {
-        padding: var(--uc-space-md);
-      }
-    }
-
-    @media (max-width: 480px) {
-      .uc-case__head {
-        flex-direction: column;
-        gap: var(--uc-space-sm);
-      }
-
-      .uc-btn {
-        width: 100%;
-        justify-content: center;
-      }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
+  
+  
+  
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/pages/use-cases.css">
+</head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
@@ -610,11 +65,11 @@
   <main class="uc-page">
 
     <!-- ===== HERO ===== -->
-    <section class="uc-hero">
+    <section class="uc-hero page-intro">
       <div class="uc-wrap">
-        <p class="uc-hero__eyebrow">3D Scan &middot; use cases</p>
+        <p class="uc-hero__eyebrow eyebrow">3D Scan &middot; use cases</p>
         <h1 class="uc-hero__title">Three things a 3D scan of a room is good for</h1>
-        <p class="uc-hero__lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
+        <p class="uc-hero__lead lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
 
         <nav class="uc-index" aria-label="Use cases on this page">
           <a class="uc-index__item" href="#remember-the-room">
@@ -639,7 +94,7 @@
     <div class="uc-wrap">
 
       <!-- ===== 1. REMEMBER THE ROOM ===== -->
-      <article class="uc-case" id="remember-the-room">
+      <article class="uc-case section" id="remember-the-room">
         <header class="uc-case__head">
           <span class="uc-case__num" aria-hidden="true">1</span>
           <div>
@@ -657,7 +112,7 @@
             <figcaption>The Android demo replaying the recording that ships with it: a real room, walked with a phone. Drag to look around, slide the timeline to go back to any moment.</figcaption>
           </figure>
 
-          <div class="uc-facts">
+          <div class="uc-facts fact-grid">
             <div class="uc-status">
               <span class="uc-pill uc-pill--live">Works today</span>
             </div>
@@ -777,7 +232,7 @@
       </article>
 
       <!-- ===== 2. FLOOR AREA ===== -->
-      <article class="uc-case" id="floor-area">
+      <article class="uc-case section" id="floor-area">
         <header class="uc-case__head">
           <span class="uc-case__num" aria-hidden="true">2</span>
           <div>
@@ -801,7 +256,7 @@
           </div>
           </div>
 
-          <div class="uc-facts">
+          <div class="uc-facts fact-grid">
             <div class="uc-status">
               <span class="uc-pill uc-pill--live">Works today, as an estimate</span>
             </div>
@@ -946,7 +401,7 @@
       </article>
 
       <!-- ===== 3. ROOM OUTLINE ===== -->
-      <article class="uc-case" id="room-outline">
+      <article class="uc-case section" id="room-outline">
         <header class="uc-case__head">
           <span class="uc-case__num" aria-hidden="true">3</span>
           <div>
@@ -964,7 +419,7 @@
             <figcaption>The same replay in the demo's Map view, the floor seen from above: the thin line is the outline of the floor the scan found, the two labels are its lengths.</figcaption>
           </figure>
 
-          <div class="uc-facts">
+          <div class="uc-facts fact-grid">
             <div class="uc-status">
               <span class="uc-pill uc-pill--live">On screen today</span>
               <span class="uc-pill uc-pill--soon">No plan file</span>
@@ -1076,9 +531,9 @@
       <section class="uc-try">
         <h2 class="uc-try__title">Try it on your phone</h2>
         <p class="uc-try__text">The scan and its replay are in the SceneView demo app, under <strong>3D Scan</strong>. It comes with a recorded room, so you can look around before scanning your own.</p>
-        <div class="uc-try__actions">
-          <a class="uc-btn uc-btn--primary" href="/open/?demo=ar-rerun" target="_blank" rel="noopener">Open it in the demo app</a>
-          <a class="uc-btn" href="/rerun/">Replay a session in the browser</a>
+        <div class="uc-try__actions actions">
+          <a class="uc-btn uc-btn--primary button" href="/open/?demo=ar-rerun" target="_blank" rel="noopener">Open it in the demo app</a>
+          <a class="uc-btn button" href="/rerun/">Replay a session in the browser</a>
         </div>
         <p class="uc-try__note">Pictures on this page are crops of one screen, in its 3D view and its Map view: the Android demo replaying the recording bundled with the app, a real room walked with a phone. The Kotlin on this page is the same code as the recipes in <a href="https://github.com/sceneview/sceneview/blob/main/llms.txt" target="_blank" rel="noopener">llms.txt</a>, which the project's checks compile against the library.</p>
       </section>
