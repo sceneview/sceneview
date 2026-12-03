@@ -33,10 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.ui.ExpandableColumn
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
@@ -101,7 +99,6 @@ fun WhatsNewCard(
                 Text(
                     text = stringResource(R.string.whats_new_title),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -110,7 +107,6 @@ fun WhatsNewCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
-                    lineHeight = 16.sp,
                 )
             }
             VersionPill(version = latest.version)
@@ -128,7 +124,6 @@ private fun VersionPill(version: String) {
         Text(
             text = stringResource(R.string.whats_new_release_version, version),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
@@ -168,7 +163,6 @@ fun WhatsNewSheet(
             Text(
                 text = stringResource(R.string.whats_new_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -181,7 +175,6 @@ fun WhatsNewSheet(
                 Text(
                     text = stringResource(R.string.whats_new_in_review_header),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 inReviewDemos.forEach { demo ->
@@ -212,7 +205,6 @@ private fun ReleaseSection(
             Text(
                 text = stringResource(R.string.whats_new_release_version, release.version),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -259,7 +251,6 @@ private fun CategoryGroup(
         Text(
             text = stringResource(categoryLabelRes(category)),
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
             color = accent,
             modifier = Modifier.padding(top = 4.dp),
         )

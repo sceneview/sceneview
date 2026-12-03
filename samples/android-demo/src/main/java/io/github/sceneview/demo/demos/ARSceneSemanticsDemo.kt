@@ -646,7 +646,7 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
     ) {
         Text(
             text = label.name.padEnd(10),
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+            style = MaterialTheme.typography.labelMedium,
             color = Color.White
         )
         // Inline progress bar — width proportional to fraction. Drawn as a Box so we don't
@@ -663,7 +663,7 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
         )
         Text(
             text = "${(clampedFraction * 100).toInt()} %",
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+            style = SceneViewTokens.Type.figure.copy(fontFamily = FontFamily.Monospace),
             color = Color.White
         )
     }

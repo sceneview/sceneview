@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import com.google.ar.core.Config
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
@@ -101,7 +100,7 @@ fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
                 is SpatialResult.Success -> {
                     key(current.spec) { SpatialAnswer(current.spec, Modifier.fillMaxWidth()) }
                     if (expanded) {
-                        Text(SpatialPayload.encode(current.spec), fontFamily = FontFamily.Monospace,
+                        Text(SpatialPayload.encode(current.spec),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.sources.GalleryModel
@@ -88,7 +87,6 @@ fun FeaturedModelCard(
                     text = stringResource(R.string.explore_filter_animated),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onTertiary,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
@@ -102,7 +100,6 @@ fun FeaturedModelCard(
             Text(
                 text = model.name,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = androidx.compose.ui.graphics.Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

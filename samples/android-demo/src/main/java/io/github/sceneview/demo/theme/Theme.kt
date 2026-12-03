@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
  * SceneView Demo Theme — Material 3 Expressive
  *
  * Color system from the SceneView design system (source: #005bc1).
- * Typography: M3 Expressive scale with Inter-weight equivalents.
+ * Typography: the generated eight-style scale in the platform face.
  * Shapes: M3 Expressive with DESIGN.md radius tokens (8/12/16/24/28dp).
  * Motion: Expressive spring animations.
  *
@@ -221,7 +221,6 @@ fun SceneViewDemoTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val atelierFonts = rememberAtelierFonts()
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
@@ -233,11 +232,11 @@ fun SceneViewDemoTheme(
 
     CompositionLocalProvider(
         LocalSignature provides Signature.SceneView,
-        LocalAtelierMono provides atelierFonts.mono,
+        LocalAtelierMono provides AtelierMono,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            typography = if (USE_ATELIER) atelierTypography(atelierFonts) else SceneViewTypography,
+            typography = SceneViewTypography,
             shapes = SceneViewShapes,
             motionScheme = MotionScheme.expressive(),
             content = content,

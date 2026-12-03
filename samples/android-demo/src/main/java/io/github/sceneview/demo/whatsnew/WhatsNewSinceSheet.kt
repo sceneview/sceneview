@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
@@ -89,7 +88,6 @@ fun WhatsNewSinceSheet(
                 Text(
                     text = stringResource(R.string.whats_new_since_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -189,7 +187,7 @@ fun WhatsNewSinceSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.whats_new_since_mark_seen),
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(18.dp),
                     )
@@ -225,7 +223,6 @@ private fun SectionHeader(section: WhatsNewSection) {
                     ?.let { stringResource(R.string.whats_new_release_version, it) }
                     ?: stringResource(R.string.whats_new_since_unreleased),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             section.date?.let {
@@ -245,7 +242,6 @@ private fun CategoryLabel(category: WhatsNewCategory) {
     Text(
         text = stringResource(categoryLabel(category)),
         style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
         color = categoryAccentColor(category),
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
     )

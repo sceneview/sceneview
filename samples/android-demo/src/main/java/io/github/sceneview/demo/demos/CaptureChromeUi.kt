@@ -149,8 +149,8 @@ internal const val SCAN_NOTE_TAG = "scan_capture_note"
 /** A line the chrome says: the state, a blocker's cause, the current step. */
 internal val ScanLineStyle: TextStyle = SceneViewTokens.Type.card
 
-/** A line under it, as large but lighter: the way out of a blocker, the next step, the counts. */
-internal val ScanDetailStyle: TextStyle = SceneViewTokens.Type.card.copy(fontWeight = FontWeight.Normal)
+/** A body line under it: the way out of a blocker, the next step, the counts. */
+internal val ScanDetailStyle: TextStyle = SceneViewTokens.Type.body
 
 /** Behind a blocker: the most solid fill the overlays have, for the most critical line. */
 internal val ScanBannerFill: Color = ArOverlay.scrimLight

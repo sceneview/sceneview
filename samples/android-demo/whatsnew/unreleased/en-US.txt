@@ -1,0 +1,1 @@
+Consistent text across every screen, using the Android system font and one shared set of sizes. No font downloads needed.

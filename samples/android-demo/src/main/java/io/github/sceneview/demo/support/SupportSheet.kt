@@ -337,6 +337,8 @@ private fun SupportTierTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val priceStyle = SceneViewTokens.Type.figure
+    val minPriceSize = MaterialTheme.typography.labelSmall.fontSize
     Surface(
         modifier = modifier.selectable(
             selected = selected,
@@ -367,12 +369,14 @@ private fun SupportTierTile(
             )
             Text(
                 offer.price,
-                style = MaterialTheme.typography.labelLarge,
+                style = priceStyle,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(
-                    minFontSize = 10.sp,
-                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    minFontSize = minPriceSize,
+                    maxFontSize = priceStyle.fontSize,
+                    // Select only micro or figure, without intermediate sizes.
+                    stepSize = (priceStyle.fontSize.value - minPriceSize.value).sp,
                 ),
             )
             Text(stringResource(offer.tier.labelRes), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)

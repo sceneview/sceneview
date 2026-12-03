@@ -958,7 +958,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                                 }
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -1731,8 +1730,7 @@ private fun AnchoredAnswerCard(question: String, text: String, streaming: Boolea
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = question,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = onScrim.copy(alpha = 0.80f),
                 )
                 Spacer(Modifier.height(6.dp))
@@ -1802,8 +1800,7 @@ private fun AskFailureCard(
                         failure.messageRes
                     }
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (persistent) FontWeight.SemiBold else FontWeight.Normal,
+                style = if (persistent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }

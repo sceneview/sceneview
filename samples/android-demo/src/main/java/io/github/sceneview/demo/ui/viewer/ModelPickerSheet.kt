@@ -34,7 +34,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -257,7 +256,6 @@ private fun PickerSectionHeader(@StringRes text: Int, top: Dp) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = top, bottom = SceneViewTokens.Space.sm),
     )
@@ -339,7 +337,6 @@ private fun PickerCard(
                     Text(
                         subtitle,
                         style = SceneViewTokens.Type.caption,
-                        fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

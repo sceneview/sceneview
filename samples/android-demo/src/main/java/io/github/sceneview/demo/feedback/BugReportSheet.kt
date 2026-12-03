@@ -56,8 +56,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.sceneview.demo.R
@@ -167,7 +165,6 @@ fun BugReportSheet(
                 Text(
                     stringResource(R.string.feedback_report_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -371,7 +368,6 @@ private fun ScreenshotCard(
                 Text(
                     stringResource(R.string.feedback_report_screenshot_include),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
@@ -467,7 +463,6 @@ private fun ReportPreview(
                 Text(
                     text,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())

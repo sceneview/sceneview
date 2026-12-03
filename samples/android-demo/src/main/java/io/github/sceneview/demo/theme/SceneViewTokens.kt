@@ -8,11 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 
 /**
  * Compose translation of the non-colour, non-typography tokens in `DESIGN.md`.
@@ -250,20 +246,16 @@ object SceneViewTokens {
         const val sheetPeekFraction = 0.36f
     }
 
-    /**
-     * Home / app-wide type scale — the only five text styles the demo app's own
-     * chrome uses (design spec §2). `-0.02em` on display/title; line height 1.2
-     * on display/title, 1.35 on body.
-     *
-     * Tokens: `type-display 32sp/700`, `type-title 22sp/600`, `type-card 17sp/600`,
-     * `type-body 15sp/400`, `type-caption 13sp/500`.
-     */
+    /** The generated eight-style scale, with legacy names retained for existing screens. */
     object Type {
-        val display = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em)
-        val title = TextStyle(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em)
-        val card = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-        val body = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
-        val caption = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+        val display = DesignTokens.Type.display
+        val title = DesignTokens.Type.title
+        val card = DesignTokens.Type.headline
+        val body = DesignTokens.Type.body
+        val label = DesignTokens.Type.label
+        val caption = DesignTokens.Type.caption
+        val micro = DesignTokens.Type.micro
+        val figure = DesignTokens.Type.figure
     }
 
     /**

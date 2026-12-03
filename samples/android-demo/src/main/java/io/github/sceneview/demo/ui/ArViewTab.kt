@@ -65,10 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
@@ -518,14 +516,12 @@ internal fun ArLauncherScreen(
                 Text(
                     text = stringResource(R.string.ar_experiences_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.ar_experiences_tagline),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp,
                 )
             }
         }
@@ -680,7 +676,6 @@ private fun ArSectionTitle(text: String, gapAbove: Dp) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 4.dp, top = gapAbove + 4.dp),
     )

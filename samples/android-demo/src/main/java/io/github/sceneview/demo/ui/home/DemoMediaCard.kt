@@ -65,7 +65,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoFreshness
@@ -189,7 +188,7 @@ private fun MediaCard(
         val glass = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = cardGlassAlpha())
         val captionInset = home.cardTextPaddingHorizontal
         val titleStyle = SceneViewTokens.Type.card
-        val subtitleStyle = SceneViewTokens.Type.caption.copy(fontWeight = FontWeight.Normal)
+        val subtitleStyle = SceneViewTokens.Type.caption
         val measurer = rememberTextMeasurer()
         val textGap = SceneViewTokens.Space.xs
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -485,7 +484,6 @@ internal fun FreshnessChip(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = accent,
-                fontWeight = FontWeight.SemiBold,
                 maxLines = Int.MAX_VALUE,
             )
         }
@@ -526,7 +524,6 @@ internal fun StatusChip(status: DemoStatus, modifier: Modifier = Modifier) {
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
                 maxLines = Int.MAX_VALUE,
             )
         }
