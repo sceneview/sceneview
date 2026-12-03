@@ -9,23 +9,15 @@ Thanks for your interest in contributing! This guide covers everything you need 
 ### Prerequisites
 
 - **JDK 21** for the root Gradle build. `sceneview`, `arsceneview` and the Android demos
-  it includes (`samples/android-demo`, `android-tv-demo`, `android-auto-demo`) compile to
+  it includes (`samples/android-demo`, `android-tv-demo`) compile to
   Java 21 (`JavaVersion.VERSION_21`, `JvmTarget.JVM_21`, e.g. `sceneview/build.gradle`) and
   declare no JVM toolchain, so the JDK that runs Gradle compiles them.
   `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`: Gradle uses an
   installed JDK 21, or downloads one through the foojay resolver in `settings.gradle`.
-  The Flutter plugin and demo and the React Native module are separate Gradle builds that
-  target Java 17 (`flutter/sceneview_flutter/android/build.gradle`,
-  `react-native/react-native-sceneview/android/build.gradle.kts`); CI builds the Flutter
-  job with JDK 17.
 - **Android Studio** with an Android Gradle Plugin 9.5 release (the build uses AGP 9.5.0,
   `gradle/libs.versions.toml`)
-- **Xcode 16+** (for SceneViewSwift / iOS work only — Swift 6 and the iOS 18 floor).
-  CI builds with Xcode 26, falling back to the runner's default `Xcode.app`
-  (`.github/workflows/ios.yml:145-149`), plus a non-blocking Xcode 27 canary job; no job
-  tests Xcode 16.
 - **bash, python3 and curl** on the `PATH` for `tools/fetch-assets.sh`, which the Android,
-  TV and Auto demo builds and the iOS demo build run (see [Assets](#assets)). On macOS
+  TV demo builds run (see [Assets](#assets)). On macOS
   they come with the Command Line Tools (`xcode-select --install`); on Windows, build
   from WSL.
 - Optional but recommended: Google's [`android` CLI](https://developer.android.com/tools/agents/android-cli)
@@ -40,12 +32,30 @@ Only install what the part you work on needs.
 | Any Android module | Android SDK platform `platforms;android-37.0` (`compileSdk 37`) | `sceneview/build.gradle`, `arsceneview/build.gradle`, `samples/android-demo/build.gradle` |
 | Android demo **release** build | NDK `28.2.13676358` (strips native symbols) | `samples/android-demo/build.gradle` (`ndkVersion`) |
 | `:sceneview-core:allTests`, `sceneview-web` tests | Chrome or Chromium (Karma runs `useChromeHeadless()`) | `sceneview-core/build.gradle.kts:33`, `sceneview-web/build.gradle.kts:33` |
-| Flutter plugin and demo | Flutter 3.10.0 or newer; CI tests 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`), `.github/workflows/ci.yml` (`flutter-demo` job) |
-| MCP server, web demo (`npx http-server`), React Native | Node.js 18 or newer; CI runs Node 20 | `mcp/package.json` (`engines`), `.github/workflows/ci.yml` (`web-desktop` job) |
+| MCP server, web demo (`npx http-server`) | Node.js 18 or newer; CI runs Node 20 | `mcp/package.json` (`engines`), `.github/workflows/ci.yml` (`web-desktop` job) |
 
 The demo app's Firebase setup is optional: the Google Services plugin is only applied
 when a `google-services.json` is present, so a fork builds without one
 (`samples/android-demo/build.gradle`).
+
+### Historical platforms (end of life)
+
+Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](/docs/end-of-life/).
+The following requirements describe work on their retained source only.
+React Native tooling uses Node.js 18 or newer.
+
+- **Xcode 16+** (for SceneViewSwift / iOS work only — Swift 6 and the iOS 18 floor).
+  The historical CI built with Xcode 26, falling back to the runner's default `Xcode.app`
+  (`.github/workflows/ios.yml:145-149`), plus a non-blocking Xcode 27 canary job; this is not an active prerequisite.
+
+The Flutter plugin and demo and the React Native module are separate Gradle builds that
+  target Java 17 (`flutter/sceneview_flutter/android/build.gradle`,
+  `react-native/react-native-sceneview/android/build.gradle.kts`); the historical Flutter CI
+  used JDK 17.
+
+| Historical task | Toolchain | Source |
+|---|---|---|
+| Flutter plugin and demo | Flutter 3.10.0 or newer; historical CI tested 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`), `.github/workflows/ci.yml` (`flutter-demo` job) |
 
 ### Clone and open
 
@@ -73,7 +83,7 @@ bash tools/fetch-assets.sh --scope android
 
 `--scope android` fetches what the Android demo uses, about 55 MiB. `--scope ios` and
 `--scope tv` also pull the `android` scope (`needs` in the manifest): about 285 MiB and
-85 MiB. The Auto demo adds the `web` scope, about 465 MiB, so a root
+85 MiB. The retired Auto demo used the `web` scope, about 465 MiB, so a root
 `./gradlew assembleDebug`, which builds every demo, downloads about 550 MiB. Without
 `--scope`, the script fetches every platform's assets, about 780 MiB (iOS and web models
 included).
@@ -84,12 +94,12 @@ Some builds run the script themselves, so a plain build of them also works:
   `samples/android-demo` (`--scope android`), `samples/android-tv-demo`
   (`--scope tv --scope android`) and `samples/android-auto-demo`
   (`--scope android --scope web`).
-- **Xcode**: the iOS demo's *Fetch assets* build phase runs `--scope ios` before Copy
+- **Historical Xcode build (end of life)**: the iOS demo's *Fetch assets* build phase runs `--scope ios` before Copy
   Bundle Resources (`samples/ios-demo/SceneViewDemo.xcodeproj`).
 - **CI**: workflows call it through `.github/actions/fetch-assets`, the website deploy
   (`docs.yml`) included, with `--scope web`.
 
-The Auto demo's build is the only local run that fetches `--scope web`
+The retired Auto demo build fetched `--scope web`
 (`website-static/models/platforms`, where its Car Concept lives). Nothing runs it locally
 for the website itself or for the web demo's splat test page (`--scope web-test`): run it
 by hand before serving them. The Flutter and React Native demos use no file from the manifest.
@@ -116,7 +126,7 @@ your machine has would be missing from every other build.
 ./gradlew :samples:android-demo:assembleDebug
 ```
 
-For iOS (SceneViewSwift), open `SceneViewSwift/Package.swift` in Xcode and build from there.
+For the end-of-life iOS source (SceneViewSwift), open `SceneViewSwift/Package.swift` in Xcode and build from there.
 
 ### Store secrets and the release-build guard
 
@@ -519,7 +529,7 @@ in the nightly every leg of both workflows still runs.
   `mcp-ts-check.yml` and `rn-ts-check.yml` key their PR concurrency group on
   the PR number, so pushing a new commit cancels the previous run of the same
   PR. Pushes to `main` in `ci.yml` are never cancelled.
-- **`ios.yml`** runs for `SceneViewSwift/**`, `samples/ios-demo/**` and its
+- **Historical Apple CI (end of life):** `ios.yml` ran for `SceneViewSwift/**`, `samples/ios-demo/**` and its
   own file — not for `sceneview-core/**`, which no Swift target links. The
   core's iOS Kotlin/Native compile is `ci.yml`'s `compile-kmp`.
 - **`build-apks.yml`** runs on a release tag or by hand only; `ci.yml`'s

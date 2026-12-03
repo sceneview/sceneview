@@ -26,7 +26,7 @@ render-rate loop they melt your frame budget.
 Three distinct failure modes, all from the same root cause:
 
 - **Float drift.** Decomposing a matrix into components and recomposing it every
-  frame is lossy. The trigger for this whole audit
+  frame is lossy. A practical example
   was `node.quaternion = q` round-tripping through the world matrix → measurable
   rotational drift over time. Writing one TRS component at a time forces a
   decompose-edit-recompose cycle; set the whole `transform` once instead.

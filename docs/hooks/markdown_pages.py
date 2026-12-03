@@ -1,7 +1,7 @@
 """Publish each docs page's Markdown source next to its HTML, for AI agents.
 
 `/docs/nodes/` is also served as `/docs/nodes.md`, and every page's <head> points at it with
-`<link rel="alternate" type="text/markdown">`. An agent can then fetch the one section it
+`<link rel="describedby" type="text/markdown">`. An agent can then fetch the one section it
 needs instead of the whole `llms.txt`. The Markdown is the page's source as written (front
 matter removed): the docs use no include syntax, so nothing is left unresolved.
 """
@@ -37,7 +37,11 @@ def on_post_page(output, page, config, **kwargs):
     if title and not body.lstrip().startswith("# "):
         body = f"# {title}\n\n{body}"
     target.write_text(body, encoding="utf-8")
-    link = f'<link rel="alternate" type="text/markdown" href="{config["site_url"].rstrip("/")}/{relative}">'
+    link = f'<link rel="describedby" type="text/markdown" href="{config["site_url"].rstrip("/")}/{relative}">'
+    home = (Path(__file__).resolve().parents[2] / "website-static/index.html").read_text(encoding="utf-8")
+    stars = re.search(r'<span data-github-stars>([0-9.]+k?)</span>', home)
+    if stars:
+        output = output.replace('<span data-github-stars></span>', '<span data-github-stars>' + stars[1] + '</span>')
     return output.replace("</head>", f"  {link}\n</head>", 1)
 
 
@@ -48,6 +52,23 @@ def changelog_pages(source):
     for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
         minor = f"{match[1]}.{match[2]}"
         section = match[0]
+        # Private agent/tooling paths do not belong in the public release view.
+        paragraphs = re.split(r"\n\s*\n", section)
+        section = "\n\n".join(p for p in paragraphs if not re.search(r"\.claude/|memory-backup-|5th launch.*3rd sample", p))
+        section = re.sub(r"(#\d+`?)\s*[- ]\s*P[123]\b[- ]*", r"\1 ", section)
+        section = re.sub(r"\bP[123]\s*[—–:-]\s*", "", section)
+        # A truncated paragraph is replaced by its complete leading sentence.
+        def complete_paragraph(m):
+            paragraph = m[0]
+            if not re.search(r"(?:\.\.\.|…)\s*$", paragraph):
+                return paragraph
+            plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", paragraph)
+            title = re.match(r"- \*\*(.+?)\*\*", plain, re.S)
+            if title:
+                return "- " + title[1].rstrip(". ") + "."
+            sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain)
+            return sentences[0] if len(sentences) > 1 else "- Maintenance and stability updates."
+        section = re.sub(r"(?m)^- [^\n]*(?:\n[ \t]+[^\n]+)*", complete_paragraph, section)
 
         def repository_link(link):
             target = link[1]
@@ -74,7 +95,10 @@ def changelog_pages(source):
         summary = re.sub(r"[*`]", "", summary)
         summary = re.split(r"(?<=[.!?])\s+(?=[A-Z])", summary)[0]
         if len(summary) > 220:
-            summary = summary[:217].rsplit(" ", 1)[0] + "…"
+            title = re.match(r"- \*\*(.+?)\*\*", bullet[0]) if bullet else None
+            summary = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title[1]) if title else "Maintenance and stability updates."
+        if not summary.endswith(('.', '!', '?')):
+            summary += "."
         entries.append(f"- [SceneView {minor}.x](changelog/{minor}.md) — {date[0] if date else 'Date not recorded in release history'}\n\n    {summary}")
     pages["changelog.md"] = "# Changelog\n\nRelease history from the repository, grouped by minor version. Dates and summaries describe the latest patch in each group.\n\n" + "\n\n".join(entries) + "\n"
 
@@ -83,7 +107,8 @@ def changelog_pages(source):
 
 def on_files(files, config, **kwargs):
     from mkdocs.structure.files import File
-    source = (Path(__file__).resolve().parents[2] / "CHANGELOG.md").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[2]
+    source = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     for name, content in changelog_pages(source).items():
         existing = files.get_file_from_path(name)
         if existing:
@@ -92,15 +117,22 @@ def on_files(files, config, **kwargs):
     return files
 
 
+def label_table(content):
+    """Attach each column heading without changing inline markup or copied text."""
+    from html import escape, unescape
+    heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
+    if len(heads) <= 2:
+        return content
+    labels = [escape(unescape(re.sub(r"<[^>]+>", "", h)).strip(), quote=True) for h in heads]
+    if re.search(r'<table[^>]* class="', content):
+        content = re.sub(r'(<table[^>]* class=")', r'\1stacked-table ', content, count=1)
+    else:
+        content = content.replace("<table", '<table class="stacked-table"', 1)
+    def row(match):
+        column = iter(labels)
+        return re.sub(r"<(td|th)(\s[^>]*)?>", lambda cell: '<' + cell[1] + (cell[2] or '') + ' data-label="' + next(column, '') + '">', match[0])
+    return re.sub(r"<tr\b[^>]*>.*?</tr>", row, content, flags=re.S)
+
+
 def on_page_content(html, page, config, **kwargs):
-    """Keep tables keyboard-scrollable and offer code breaks at API punctuation."""
-    def table(match):
-        content = re.sub(
-            r"(<code>)(.*?)(</code>)",
-            lambda code: code[1] + re.sub(r"([.(])", r"\1<wbr>", code[2]) + code[3],
-            match[0], flags=re.S,
-        )
-        return ('<small class="table-hint">Scroll horizontally to see all columns on narrow screens.</small>'
-                '<div class="table-frame"><div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0">'
-                + content + '</div></div>')
-    return re.sub(r"<table\b[^>]*>.*?</table>", table, html, flags=re.S)
+    return re.sub(r"<table\b[^>]*>.*?</table>", lambda m: label_table(m[0]), html, flags=re.S)

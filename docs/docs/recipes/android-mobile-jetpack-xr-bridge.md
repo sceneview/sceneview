@@ -72,7 +72,7 @@ fun MobileArInspection(modelPath: String = "models/model.glb") {
 `NodeScope` and `ARSceneScope` inherit `SceneScope`, so the same extension can
 run at the root or under an anchor. Each call owns its own model instance; do
 not attach one instance to multiple nodes. This is a 25 cm inspection model.
-For authored dimensions and grounding, use the [real-size placement recipe](/docs/codelabs/codelab-ar-compose/).
+For authored dimensions and grounding, use the [real-size placement recipe](/docs/codelabs/codelab-ar-compose/#real-size-product-placement).
 
 ## Optional Jetpack XR adapter
 

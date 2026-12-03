@@ -10,7 +10,7 @@
 
 ## Overview
 
-SceneView 3.2.0 adds two atmospheric composables:
+Since 3.2.0, SceneView provides two atmospheric composables:
 
 - **`DynamicSkyNode`** — drives a sun light based on time-of-day (sunrise, noon, sunset, night)
 - **`FogNode`** — applies volumetric fog to the scene

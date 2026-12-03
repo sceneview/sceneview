@@ -160,6 +160,16 @@ Run on device. When a horizontal plane is detected, the model appears on it — 
 
 ---
 
+### Real-size product placement
+
+For products authored in metres, preserve their dimensions: omit `scaleToUnits`
+and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
+of the model at the anchor. Verify the source model's units before placing it.
+The 30 cm model above is an inspection example rather than a real-size product.
+
+The former AR distance and clearance guide now points to Step 5: use the hit
+positions in metres to calculate the distance between two placements.
+
 ## Step 6 — Configure the AR session
 
 Enable depth and HDR light estimation for a more realistic result:

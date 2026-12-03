@@ -34,11 +34,13 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   const apps = JSON.parse(read('assets/data/apps.json'));
   assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
-  for (const file of ['index.html','production.html','companies.html']) {
-    assert.match(read(file), /data-apps/);
-    assert.match(read(file), /src="\/assets\/site-data.js"/);
-    assert.match(read(file), /adoption record/);
+  assert.match(read('production.html'), /data-apps/);
+  for (const file of ['index.html','companies.html']) {
+    assert.doesNotMatch(read(file), /data-apps/);
+    assert.match(read(file), /href="\/production.html"/);
   }
+  assert.match(read('index.html'), /class="production-logos"/);
+  assert.equal((read('index.html').match(/class="production-logos">([\s\S]*?)<\/div>/)[1].match(/<img /g) || []).length, 4);
   assert.match(read('production.html'), /not endorsements/);
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });

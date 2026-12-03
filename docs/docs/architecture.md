@@ -16,18 +16,12 @@ SceneView is a stack of five layers.  Each layer only talks to the one directly 
 keeping responsibilities clean and dependencies one-directional.
 
 ```text
- ┌──────────────────────────────────────────────────┐
- │          Your Android App (Kotlin/Compose)        │
- ├──────────────────────────────────────────────────┤
- │   SceneView / ARSceneView composables and nodes    │
- ├──────────────────────────────────────────────────┤
- │     SceneNodeManager  (Compose ↔ Filament bridge) │
- ├──────────────────────────────────────────────────┤
- │        Google Filament  (PBR rendering, JNI)      │
- ├──────────────────────────────────────────────────┤
- │     ARCore  (motion tracking, plane detection)    │
- │          ↑ only present in arsceneview            │
- └──────────────────────────────────────────────────┘
+Jetpack Compose UI
+  SceneView / ARSceneView
+    SceneScope: composable nodes
+      Filament: rendering, materials, lighting
+      ARCore: camera tracking, planes, anchors (AR only)
+  sceneview-core: shared math, collision and geometry
 ```
 
 **From top to bottom:**

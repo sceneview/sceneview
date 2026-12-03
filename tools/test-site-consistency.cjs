@@ -26,21 +26,36 @@ test('mobile navigation toggles its accessible expanded state', () => {
   vm.runInNewContext(read('website-static/assets/site-data.js'), {
     document:{addEventListener:(event,fn)=>{click=fn;},querySelector:()=>null,querySelectorAll:()=>[]}
   });
-  click({target:{closest:()=>button}});
+  click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'true');assert.equal(open,true);assert.equal(label,'Close main navigation');
-  click({target:{closest:()=>button}});
+  click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'false');assert.equal(open,false);assert.equal(label,'Open main navigation');
 });
 
-test('empty entry pages explain the next action without redirecting the human', () => {
+test('entry pages offer model input and platform choices', () => {
   assert.match(read('website-static/open/index.html'), /Choose a model or demo/);
   assert.match(read('website-static/open/index.html'), /Try sample models/);
   assert.match(read('website-static/view.html'), /if \(!rawUrl\) \{ showEmpty\(\); return; \}/);
   const go = read('website-static/go/index.html');
-  assert.match(go, /<h1>Try SceneView<\/h1>/);
+  assert.match(go, /<h1>Get SceneView<\/h1>/);
   assert.doesNotMatch(go, /Redirecting automatically|location\.(?:href|replace|assign)/);
   const ai = read('website-static/ai-3d.html');
   assert.doesNotMatch(ai, /correct on the first try|ai3d-msg__avatar|example-card__prompt-icon/);
   assert.match(ai,/data-scene-manual/);
   assert.doesNotMatch(go+ai, /assets\/support.js/);
+});
+
+
+test('documentation buttons toggle the Material drawer and focus search', () => {
+  let click, focused = false;
+  const toggles = {__drawer:{id:"__drawer",checked:false,dispatchEvent(){}},__search:{id:"__search",checked:false,dispatchEvent(){}}};
+  vm.runInNewContext(read('website-static/assets/site-data.js'), {
+    Event: function(type) { this.type = type; },
+    document:{addEventListener:(event,fn)=>{click=fn;},getElementById:id=>toggles[id],querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused=true;}} : null,querySelectorAll:()=>[]}
+  });
+  for (const id of ['__drawer','__search']) {
+    click({target:{closest:selector=>selector === '[data-docs-toggle]' ? {dataset:{docsToggle:id}} : null}});
+    assert.equal(toggles[id].checked,true);
+  }
+  assert.equal(focused,true);
 });

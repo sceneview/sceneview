@@ -174,63 +174,63 @@
       </div>
 
       <div class="web-compare__wrapper">
-      <table class="web-compare__table">
+      <table class="stacked-table web-compare__table">
         <thead>
           <tr>
-            <th>Feature</th>
-            <th>SceneView Web</th>
-            <th>Three.js</th>
-            <th>model-viewer</th>
+            <th data-label="Feature">Feature</th>
+            <th data-label="SceneView Web">SceneView Web</th>
+            <th data-label="Three.js">Three.js</th>
+            <th data-label="model-viewer">model-viewer</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Library size</td>
-            <td class="web-compare__highlight">~210 KB (Browser bundle)</td>
-            <td class="web-compare__dim">~600 KB</td>
-            <td class="web-compare__dim">~200 KB</td>
+            <td data-label="Feature">Library size</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">~210 KB (Browser bundle)</td>
+            <td class="web-compare__dim" data-label="Three.js">~600 KB</td>
+            <td class="web-compare__dim" data-label="model-viewer">~200 KB</td>
           </tr>
           <tr>
-            <td>Rendering engine</td>
-            <td class="web-compare__highlight">Filament (WASM)</td>
-            <td class="web-compare__dim">Custom WebGL</td>
-            <td class="web-compare__dim">Three.js</td>
+            <td data-label="Feature">Rendering engine</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Filament (WASM)</td>
+            <td class="web-compare__dim" data-label="Three.js">Custom WebGL</td>
+            <td class="web-compare__dim" data-label="model-viewer">Three.js</td>
           </tr>
           <tr>
-            <td>PBR quality</td>
-            <td class="web-compare__highlight">Filament PBR · Alpha</td>
-            <td class="web-compare__dim">Good</td>
-            <td class="web-compare__dim">Good</td>
+            <td data-label="Feature">PBR quality</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Filament PBR · Alpha</td>
+            <td class="web-compare__dim" data-label="Three.js">Good</td>
+            <td class="web-compare__dim" data-label="model-viewer">Good</td>
           </tr>
           <tr>
-            <td>Setup complexity</td>
-            <td class="web-compare__highlight">1 function call</td>
-            <td class="web-compare__dim">~50 lines boilerplate</td>
-            <td class="web-compare__dim">1 HTML tag</td>
+            <td data-label="Feature">Setup complexity</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">1 function call</td>
+            <td class="web-compare__dim" data-label="Three.js">~50 lines boilerplate</td>
+            <td class="web-compare__dim" data-label="model-viewer">1 HTML tag</td>
           </tr>
           <tr>
-            <td>glTF / GLB</td>
-            <td class="web-compare__highlight">Native</td>
-            <td class="web-compare__dim">Plugin (GLTFLoader)</td>
-            <td class="web-compare__dim">Native</td>
+            <td data-label="Feature">glTF / GLB</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Native</td>
+            <td class="web-compare__dim" data-label="Three.js">Plugin (GLTFLoader)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Native</td>
           </tr>
           <tr>
-            <td>Auto-rotate / orbit</td>
-            <td class="web-compare__highlight">Built-in</td>
-            <td class="web-compare__dim">Manual (OrbitControls)</td>
-            <td class="web-compare__dim">Built-in</td>
+            <td data-label="Feature">Auto-rotate / orbit</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Built-in</td>
+            <td class="web-compare__dim" data-label="Three.js">Manual (OrbitControls)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Built-in</td>
           </tr>
           <tr>
-            <td>Programmatic API</td>
-            <td class="web-compare__highlight">Full JS API</td>
-            <td class="web-compare__dim">Full JS API</td>
-            <td class="web-compare__dim">Limited (attributes)</td>
+            <td data-label="Feature">Programmatic API</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Full JS API</td>
+            <td class="web-compare__dim" data-label="Three.js">Full JS API</td>
+            <td class="web-compare__dim" data-label="model-viewer">Limited (attributes)</td>
           </tr>
           <tr>
-            <td>WebXR AR/VR</td>
-            <td class="web-compare__dim">Kotlin/JS package only</td>
-            <td class="web-compare__dim">Yes</td>
-            <td class="web-compare__dim">AR only</td>
+            <td data-label="Feature">WebXR AR/VR</td>
+            <td class="web-compare__dim" data-label="SceneView Web">Kotlin/JS package only</td>
+            <td class="web-compare__dim" data-label="Three.js">Yes</td>
+            <td class="web-compare__dim" data-label="model-viewer">AR only</td>
           </tr>
         </tbody>
       </table>
@@ -278,7 +278,7 @@
 
           <h3 class="web-feature-card__title">WebXR in the Kotlin/JS package</h3>
           <p class="web-feature-card__text">
-            The Kotlin/JS package includes WebXR session APIs. This JavaScript viewer does not expose AR/VR sessions.
+            The Kotlin/JS package includes WebXR session APIs. The full web demo offers experimental Enter AR / Enter VR controls when supported by the browser and device; this embedded viewer provides orbit and zoom.
             Immersive 3D experiences directly in the browser with compatible devices.
           </p>
         </div>

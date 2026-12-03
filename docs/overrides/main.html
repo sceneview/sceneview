@@ -8,7 +8,9 @@
 
 {# Give Material a directory URL at every nesting depth. Its instant navigation
    resolves sitemap.xml against __config.base; a relative base without a trailing
-   slash is treated as a file, producing /docs/recipes/sitemap.xml. #}
+   slash is treated as a file. Markdown source discovery uses rel=describedby
+   (see markdown_pages.py): Material treats every rel=alternate as a language
+   variant and requests its sitemap, independently of this base. #}
 {% block config %}
   {{ super() | replace('"base": "' ~ base_url ~ '"', '"base": "/docs/"') }}
 {% endblock %}

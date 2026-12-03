@@ -22,6 +22,8 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 
 ### Load a model from a URL
 
+The former Sketchfab streaming guide now uses this HTTPS loading pattern. Obtain a downloadable model URL from your asset provider first; this recipe does not implement Sketchfab authentication.
+
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
 It returns `null` while the file downloads, so always handle the null case.
 
@@ -207,6 +209,8 @@ fun ModelSwitcherScreen() {
 ---
 
 ## Animation
+
+The former GLB animation and studio relighting guide is covered here and in [Lighting & Environment](#lighting-environment).
 
 ### Auto-play all animations
 

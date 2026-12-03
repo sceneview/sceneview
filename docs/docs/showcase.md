@@ -82,8 +82,7 @@ methods, no outdated patterns.
 | **Drawing** | `LineNode`, `PathNode` — 3D polylines, measurements, animated paths |
 | **Physics** | `PhysicsNode` — rigid body simulation, collision, gravity |
 | **AR** | `AnchorNode`, `HitResultNode`, `AugmentedImageNode`, `AugmentedFaceNode`, `CloudAnchorNode`, `StreetscapeGeometryNode` |
-| **XR** | `XRScene` — spatial computing with the same composable API |
-| **Structure** | `Node` (grouping/pivots), `CameraNode`, `MeshNode` |
+| **Structure** | `Node` (grouping/pivots), `SecondaryCamera`, `MeshNode` |
 
 ---
 
@@ -177,7 +176,7 @@ attach 3D objects to landmarks. Front-camera AR.
 | **Node types** | Composable scene nodes |
 | **Rendering** | Google Filament — PBR, 60fps mobile |
 | **AR backend** | ARCore — latest features |
-| **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |
+| **Platforms** | Android (stable), web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
 | **Model viewer** | ~5 lines of Kotlin |
 | **AR placement** | ~15 lines of Kotlin |

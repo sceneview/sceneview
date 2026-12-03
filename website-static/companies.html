@@ -136,7 +136,7 @@
           <li><code>VIBRATE</code> (<code>sceneview</code>), for optional haptic feedback. Remove it with <code>tools:node="remove"</code> if you do not use it.</li>
           <li><code>CAMERA</code> (<code>arsceneview</code> only), for augmented reality.</li>
         </ul>
-        <p><strong>Platform AR services.</strong> On Android, AR runs on Google Play Services for AR (ARCore), under Google&rsquo;s terms. On Apple platforms, AR uses ARKit and RealityKit on the device.</p>
+        <p><strong>Platform AR services.</strong> On Android, AR runs on Google Play Services for AR (ARCore), under Google&rsquo;s terms. The retired Apple package used ARKit and RealityKit on the device.</p>
         <p class="companies-source">This page is about the SDK. The sceneview.dev website itself uses Google Analytics, as described in the <a href="/privacy.html">privacy policy</a>.</p>
       </section>
 
@@ -144,18 +144,18 @@
         <h2 id="platforms-title">Platforms and maturity</h2>
         <p>Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">platform retirement policy</a>.</p>
         <div class="companies-table-wrap">
-          <table class="companies-table comparison-table">
+          <table class="stacked-table companies-table comparison-table">
             <thead>
-              <tr><th scope="col">Platform</th><th scope="col">Status</th><th scope="col">Built on</th></tr>
+              <tr><th scope="col" data-label="Platform">Platform</th><th scope="col" data-label="Status">Status</th><th scope="col" data-label="Built on">Built on</th></tr>
             </thead>
             <tbody>
-              <tr><td>Android</td><td><span class="companies-status companies-status--stable badge">Stable</span></td><td>Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
-              <tr><td>Android TV</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Compose TV, Filament.</td></tr>
-              <tr><td>iOS, macOS, visionOS</td><td><span class="companies-status companies-status--eol badge">end of life</span></td><td>SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
-              <tr><td>Web</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Filament.js on WebGL2 / WASM.</td></tr>
-              <tr><td>Compose Multiplatform</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Viewer subset, no AR.</td></tr>
-              <tr><td>Desktop (JVM)</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Compose Desktop, Filament.</td></tr>
-              <tr><td>Flutter, React Native</td><td><span class="companies-status companies-status--eol badge">end of life</span></td><td>Native bridges to the Android and Apple SDKs.</td></tr>
+              <tr><td data-label="Platform">Android</td><td data-label="Status"><span class="companies-status companies-status--stable badge">Stable</span></td><td data-label="Built on">Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
+              <tr><td data-label="Platform">Android TV</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Compose TV, Filament.</td></tr>
+              <tr><td data-label="Platform">iOS, macOS, visionOS</td><td data-label="Status"><span class="companies-status companies-status--eol badge">end of life</span></td><td data-label="Built on">SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
+              <tr><td data-label="Platform">Web</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Filament.js on WebGL2 / WASM.</td></tr>
+              <tr><td data-label="Platform">Compose Multiplatform</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Viewer subset, no AR.</td></tr>
+              <tr><td data-label="Platform">Desktop (JVM)</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Compose Desktop, Filament.</td></tr>
+              <tr><td data-label="Platform">Flutter, React Native</td><td data-label="Status"><span class="companies-status companies-status--eol badge">end of life</span></td><td data-label="Built on">Native bridges to the Android and Apple SDKs.</td></tr>
             </tbody>
           </table>
         </div>
@@ -196,7 +196,7 @@
       <section id="adoption" aria-labelledby="adoption-title">
         <h2 id="adoption-title">Where it shows up</h2>
         <p>Apps and projects whose builds include SceneView. These dependency observations are not endorsements.</p>
-        <div class="app-grid" data-apps><a href="/production.html">Explore the adoption record</a></div>
+        <p><a href="/production.html">See apps using SceneView and their dependency evidence</a>.</p>
         <p>Google Play builds were checked in November 2026; public projects declare the dependency in their build files. <a href="https://github.com/sceneview/sceneview#used-in">Project adoption record</a>.</p>
       </section>
 

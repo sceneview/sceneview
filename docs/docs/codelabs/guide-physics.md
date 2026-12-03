@@ -10,7 +10,7 @@
 
 ## Overview
 
-SceneView 3.2.0 includes a lightweight, built-in physics simulation via `PhysicsNode`.
+Since 3.2.0, SceneView includes a lightweight, built-in physics simulation via `PhysicsNode`.
 No external physics engine is required — gravity, floor collisions, and bounce are handled
 automatically.
 

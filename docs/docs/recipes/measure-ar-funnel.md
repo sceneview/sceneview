@@ -15,6 +15,8 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 
 ## The five steps worth counting
 
+<div class="funnel-steps" markdown="1">
+
 | Step | Signal | What a drop here means |
 |---|---|---|
 | `ar_session_created` | `onSessionCreated` | ARCore is installed and permission was granted. |
@@ -22,6 +24,8 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 | `ar_first_placement` | your own tap handler creates the first `Anchor` | The user understood the interaction. |
 | `ar_tracking_lost` | `onTrackingFailureChanged` fires non-`null` | Lighting, motion or a featureless surface. |
 | `ar_session_failed` | `onSessionFailure` | A typed, actionable reason — not a stack trace. |
+
+</div>
 
 ## A sink you own
 

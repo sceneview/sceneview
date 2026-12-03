@@ -172,21 +172,21 @@
     "line": 11,
     "version": "3.2.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "SceneView 3.2.0 adds two atmospheric composables:"
+    "context": "Since 3.2.0, SceneView provides two atmospheric composables:"
   },
   {
     "file": "docs/docs/codelabs/guide-lines-text.md",
     "line": 11,
     "version": "3.2.0",
     "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0.",
-    "context": "SceneView 3.2.0 adds three geometry primitives for annotation and visualization:"
+    "context": "Since 3.2.0, SceneView provides three geometry primitives for annotation and visualization:"
   },
   {
     "file": "docs/docs/codelabs/guide-physics.md",
     "line": 11,
     "version": "3.2.0",
     "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0.",
-    "context": "SceneView 3.2.0 includes a lightweight, built-in physics simulation via `PhysicsNode`."
+    "context": "Since 3.2.0, SceneView includes a lightweight, built-in physics simulation via `PhysicsNode`."
   },
   {
     "file": "docs/docs/codelabs/index.md",
@@ -656,13 +656,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "visionOS), Flutter and React Native are end of life at 4.68.0, with no new releases."
-  },
-  {
-    "file": "docs/docs/showcase.md",
-    "line": 180,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |"
   },
   {
     "file": "docs/docs/troubleshooting.md",

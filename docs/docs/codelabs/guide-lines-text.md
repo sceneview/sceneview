@@ -10,7 +10,7 @@
 
 ## Overview
 
-SceneView 3.2.0 adds three geometry primitives for annotation and visualization:
+Since 3.2.0, SceneView provides three geometry primitives for annotation and visualization:
 
 - **`LineNode`** — a single line segment between two points
 - **`PathNode`** — a polyline through multiple points (open or closed)

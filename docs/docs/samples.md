@@ -48,15 +48,14 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ### Web Demo
 
-**`samples/web-demo/`** — Filament.js + WebXR
+**`samples/web-demo/`** — Filament.js with experimental XR controls
 
 Browser 3D viewer with:
 
 - Filament.js WASM rendering (same engine as Android)
 - Models tab: source-agnostic multi-source catalog — curated SceneView samples, Icosa Gallery and
-  Poly Haven (keyless CC catalogs, rendered in-app), Sketchfab when an API
-  key is configured
-- WebXR AR/VR support ("Enter AR" / "Enter VR" buttons)
+  Poly Haven (keyless CC catalogs, rendered in-app).
+- WebXR session APIs in the Kotlin/JS package; the demo offers experimental Enter AR / Enter VR controls only on supported browsers and devices
 - Orbit camera, auto-resize
 
 A plain static site (HTML + inline JS) — not a Gradle module. It runs the

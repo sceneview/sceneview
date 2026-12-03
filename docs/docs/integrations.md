@@ -114,6 +114,8 @@ fun ProductCard(product: Product) {
 
 ### Bottom sheet with AR
 
+This replaces the demo settings-sheet guide: use a Material 3 sheet over the AR scene.
+
 ```kotlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

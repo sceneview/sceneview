@@ -25,6 +25,15 @@
     if (!sceneCode || !sceneLoaded) return;
     const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
     const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
+    const kotlinCode = document.getElementById('playground-kotlin');
+    if (kotlinCode) kotlinCode.textContent = `import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+${converted ? '// Export your local model as GLB and add it to app/src/main/assets/models/.\n' : ''}SceneView {
+    rememberModelInstance(modelLoader, ${converted ? '"models/model.glb"' : source})?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = ${!paused})
+    }
+}`;
     const round = value => Number(value.toFixed(3));
     const orbit = fittedOrbit;
     const radius = orbit?.radius || 3;

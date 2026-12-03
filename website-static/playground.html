@@ -120,17 +120,31 @@
 <p id="share-status" class="note" role="status"></p></aside></section>
 <section class="section compose-section">
 <div><h2>Code for this scene</h2>
-<p>The preview uses this site’s internal Filament.js helper. This copyable example uses the public sceneview-web package; camera framing and lighting may differ. Web is Alpha; Android is the stable SDK for native 3D and AR.</p>
+<p>Use the public sceneview-web API below to load the selected model in a browser. Choose Kotlin (Compose) for a native Android screen. Web is Alpha; Android is the stable SDK for native 3D and AR.</p>
 <p>Looking for a product to inspect? <a href="/view.html">Browse 61 real products in 3D</a>, then open one in the viewer.</p>
 <p><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try the Android demo on Google Play</a></p>
 <a class="text-link" href="/docs/quickstart-web/">Web quickstart</a></div>
-<div class="code-block">
+<div data-code-tabs class="playground-code">
+<div class="code-tablist" role="tablist" aria-label="Code language">
+<button id="playground-js-tab" role="tab" aria-selected="true" aria-controls="playground-js" tabindex="0">JavaScript</button>
+<button id="playground-kt-tab" role="tab" aria-selected="false" aria-controls="playground-kt" tabindex="-1">Kotlin (Compose)</button></div>
+<div class="code-block" id="playground-js" role="tabpanel" aria-labelledby="playground-js-tab">
 <div class="code-bar"><span>JavaScript · current scene</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-code">// Load the sceneview-web browser bundle first.
 const viewer = await sceneview.createViewer("canvas");
 await viewer.loadModel("https://sceneview.dev/web-demo/models/animated_dragon.glb");
 viewer.setAutoRotate(true);
-window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });</code></pre></div></section></main>
+window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });</code></pre></div>
+<div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab" hidden>
+<div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" class="code"><code id="playground-kotlin">import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+SceneView {
+    rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/animated_dragon.glb")?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
+    }
+}</code></pre></div></div></section></main>
 <footer class="site-footer">
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>

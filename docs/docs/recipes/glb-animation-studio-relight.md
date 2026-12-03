@@ -4,4 +4,4 @@ redirect: /docs/recipes/#animation
 
 # GLB animation and lighting
 
-This guide has moved. Continue to [animation and lighting recipes](/docs/recipes/#animation).
+Animation examples are in this section; environment lighting is covered under Lighting & Environment below. Continue to [the guide](/docs/recipes/#animation).

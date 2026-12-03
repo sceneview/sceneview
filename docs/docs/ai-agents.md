@@ -106,8 +106,8 @@ Paste [SceneView project instructions](https://github.com/sceneview/sceneview/bl
 
 For tool access (API lookup, samples, `validate_code`), connect `npx -y sceneview-mcp` in your client. For assistants without MCP support, point them at:
 
-- Complete API reference: `https://sceneview.dev/llms.txt`
-- Compact overview (~15 kB): `https://sceneview.dev/llms-full.txt`
+- Complete API reference (about 670 kB): `https://sceneview.dev/llms.txt`
+- Compact overview (about 15 kB): `https://sceneview.dev/llms-full.txt`
 
 ## Reference and prompts
 

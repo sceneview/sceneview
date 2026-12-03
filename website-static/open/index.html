@@ -226,6 +226,7 @@
     // `?url=` wins over `?demo=`: it names a specific file to look at, which
     // is never satisfied by opening the demo list in the app.
     const urlParam = (params.get('url') || params.get('model') || '').trim();
+    if (!urlParam && !params.has('demo')) location.replace('/view.html' + location.search + location.hash);
     const modelUrl = urlParam ? safeModelUrl(urlParam) : null;
 
     // A file can be dropped whatever panel is showing — the interstitial is

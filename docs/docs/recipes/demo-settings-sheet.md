@@ -1,7 +1,7 @@
 ---
-redirect: /docs/integrations/#material-3-material-design
+redirect: /docs/integrations/#bottom-sheet-with-ar
 ---
 
 # Compose controls over a scene
 
-This guide has moved. Continue to [Material 3 integration](/docs/integrations/#material-3-material-design).
+The Material 3 integration shows how to place Compose controls over a scene; there is no separate settings-sheet recipe. Continue to [the guide](/docs/integrations/#bottom-sheet-with-ar).

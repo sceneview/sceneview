@@ -8,7 +8,7 @@ description: "Complete API reference for SceneView's composable node types, comp
 A quick reference for SceneView's most-used APIs. Print it, pin it, keep it next to your keyboard.
 
 !!! note "Apple package: end of life at 4.68.0"
-    See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/) for SwiftUI + RealityKit equivalents.
+    See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) for the status of the retired SwiftUI and RealityKit package.
 
 ---
 

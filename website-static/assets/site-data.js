@@ -1,6 +1,13 @@
 // Navigation stays available without third-party API requests.
 (() => {
   document.addEventListener('click', event => {
+    const docsButton = event.target.closest('[data-docs-toggle]');
+    if (docsButton) {
+      const toggle = document.getElementById(docsButton.dataset.docsToggle);
+      if (toggle) { toggle.checked = !toggle.checked; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (toggle?.checked && toggle.id === '__search') document.querySelector('[data-md-component="search-query"]')?.focus();
+      return;
+    }
     const button = event.target.closest('.nav-toggle');
     if (!button) return;
     const open = button.getAttribute('aria-expanded') !== 'true';

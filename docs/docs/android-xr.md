@@ -32,20 +32,12 @@ SceneView's `SceneView {}` composable inside Android XR's spatial layout system.
 - SceneView's existing model loading, animation, and interaction APIs work unchanged
 - ARCore for Jetpack XR provides spatial anchors and plane detection
 
-```
-┌──────────────────────────────────────────────┐
-│            Android XR (Jetpack XR SDK)       │
-│                                              │
-│  ┌──────────────┐  ┌─────────────────────┐   │
-│  │ SpatialPanel │  │ GltfModelEntity     │   │
-│  │ ┌──────────┐ │  │ (SceneCore native)  │   │
-│  │ │ SceneView│ │  └─────────────────────┘   │
-│  │ │ SceneView {} │ │                            │
-│  │ │(Filament)│ │  ┌─────────────────────┐   │
-│  │ └──────────┘ │  │ SpatialEnvironment  │   │
-│  └──────────────┘  │ (passthrough / sky) │   │
-│                    └─────────────────────┘   │
-└──────────────────────────────────────────────┘
+```text
+Android XR host (Jetpack XR SDK)
+  SpatialPanel
+    SceneView: experimental Filament viewport preview
+  SceneCore native entities: separate XR rendering path
+  ARCore for Jetpack XR: host-owned tracking session
 ```
 
 ## Integration strategy

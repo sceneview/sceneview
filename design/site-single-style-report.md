@@ -1353,3 +1353,151 @@ Built HTML contracts OK: 152 page configs, 19 redirects, 8 table pages, continuo
 git diff --check
 (no output; exit 0)
 ```
+
+## Pass 13 — blind review of pass 12
+
+Scope: the supplied P1/P2 brief, with the low-risk P3 items below. **No commit, push, deployment or PR creation**, following the explicit instruction for this pass. The parent owns browser review and publication. Starting tree was clean. `material/search` is preserved. `/shopify/` remains an app page.
+
+Read `DESIGN.md` and `/private/tmp/site-qa-inputs/relecture-gemini-p12.md`. Opened the supplied desktop and mobile captures of every affected page before editing, through contact sheets `/private/tmp/p13-captures-0.jpg` … `p13-captures-4.jpg` and `/private/tmp/p13-mobile-0.jpg` … `p13-mobile-4.jpg`. These are before evidence. No after screenshots are claimed: CUA returned `Browsers: Error: The browser access host is unavailable`. No preview server was started.
+
+### P1 — files, changes and expected screen result
+
+1. **Mobile documentation menu.** `docs/overrides/partials/header.html`: Sections is a native button with a menu SVG and `data-docs-toggle="__drawer"`; Search is a native button targeting `__search`. `website-static/assets/site-data.js` delegates activation to Material's existing checkboxes and focuses its search input. `docs/docs/stylesheets/extra.css`, `.docs-tools .theme-button`: 40 px minimum height, 8/12 px token padding, `--outline` border, capsule shape and shared small type. Expected at 375 px: both controls visible on one row, keyboard activatable, opening the existing drawer/search dialog. The search plugin configuration is unchanged.
+2. **Mobile tables.** `docs/hooks/markdown_pages.py`, `label_table()`: tables with more than two headings receive `stacked-table` and escaped plain-text `data-label` values, while cell markup and links remain intact. Removed the scroll hint, wrapper and edge-shadow markup. `docs/docs/stylesheets/extra.css`: native desktop table spacing and borders; under 820 px each row becomes a record, each cell displays its heading above its content, and the original header is visually hidden. Removed forced 32 rem sizing, arbitrary inline-code breaks and the shadow pseudo-element. Site equivalents are in `website-static/assets/v2.css`; authored labels are in `web.html`, `privacy.html`, `companies.html` and `scene-lab.html` (including its dynamically inserted cells). `/comparison/` and the documentation home are generated documentation pages and use the hook. Expected: no missing rightmost column, no horizontal-scroll instruction or trailing vertical line; Android/Web/Desktop “Start here” links visible on the docs home at 375 px. Two-column tables retain their normal layout.
+3. **Viewer entry points and page names.** `website-static/open/index.html`: without a model URL or `demo` parameter, forwards to `/view.html`; App Links with `?demo=` retain their behavior. `website-static/preview/index.html`: no-model requests forward to `/view.html`, retaining search/hash; guarded missing legacy share controls so a model request cannot throw before rendering. Existing `?url=` and `?model=` handling was verified in view/open/preview/embed; embed already has noindex and no masthead. `website-static/go/index.html`: H1 becomes “Get SceneView”, keeping Android/browser/docs choices. `/docs/try/` retains “Try SceneView”. `website-static/use-cases.html`: H1, title and social titles are “Room scan with SceneView”; `website-static/rerun/index.html` uses the same link label. Expected: one public URL-input destination, distinct install/demo choices, and an unambiguous room-scan page.
+4. **Redirect subjects.** The five recipe stubs now target the exact sections listed in the tables below. `docs/docs/codelabs/codelab-ar-compose.md` adds “Real-size product placement”: preserve metre-authored dimensions by omitting `scaleToUnits`, ground with `centerOrigin = Position(0f, -1f, 0f)`, and distinguish the 30 cm inspection sample. It also explains where the old measurement guide moved. `integrations.md` identifies its bottom-sheet example as the replacement for settings sheets. `recipes.md` explains the former animation/relighting and Sketchfab URLs at their destinations. `recipes/android-mobile-jetpack-xr-bridge.md` links directly to the real-size section. `cheatsheet.md` points to the end-of-life policy without promising a retained Apple cheatsheet. Expected: a subject-specific anchor, and a visible explanation after each redirect, including where a separate recipe no longer exists.
+5. **Technical contradictions.** `web.html`, `docs/docs/platforms.md`, `try.md` and `samples.md` distinguish Kotlin/JS WebXR APIs, experimental AR/VR controls in the full web demo on supported devices, and the embedded orbit viewer. Removed Sketchfab from the no-key demo description. Source inspection used `git show HEAD:` for `sceneview-web/.../xr/WebXRSession.kt`, `SceneViewJS.kt`, `Main.kt` and `samples/web-demo/site/index.html` because those modules are sparse-excluded here. The JavaScript demo offers conditional session controls; this pass does not claim an immersive rendering validation. `docs/docs/ai-agents.md` (destination of `/claude-3d.html` and `/docs/ai-context/`) states the actual public file roles and byte sizes. The hook publishes **`llms.txt`: index/rules, 15,249 bytes; `llms-full.txt`: full reference, 673,349 bytes**. `.github/workflows/docs.yml` copies those generated files to the root. Canonical repository input locations remain unchanged so MCP, GPT-knowledge and snippet generators keep receiving the full source; the historical inverse-naming explanation is removed from the published reference. `guide-reflection-probes.md` removes State writes from `onFrame`: global probes need no frame-driven state, local zones sample camera position at 10 Hz from `LaunchedEffect` on the main dispatcher. `showcase.md` uses `SecondaryCamera` and removes the nonexistent `XRScene`. Expected: consistent descriptions and copyable examples with no frame-driven Compose recomposition loop.
+
+### P2 — files, changes and expected screen result
+
+1. **Shopify layout.** `website-static/assets/v2.css`: `body[data-sheet-shopify] main` uses `--size-content-max`; all sections use that one width, the hero is a single-column grid, workflow/FAQ use the same content flow, benefits/plans form bounded three-column grids that collapse on mobile. `.compatibility > div` receives definition-list row spacing/borders; `dd` uses dim text and no default indent. `shopify/index.html` replaces the repeated introductory “Built with SceneView” with “An app by the SceneView maintainers”; the shared footer keeps the single Built with mention. Expected: no half-empty desktop canvas, consistent definition rows, readable plan cards.
+2. **Platforms margins.** `v2.css`, `body[data-sheet-platforms-showcase] .platforms-page > main`: width, auto margins and 48 px / gutter padding. The existing `main.page` is nested inside `.platforms-page`, so the prior direct-child body selector never matched. Expected: title/actions aligned with site gutters on both widths.
+3. **Local overflows.** `v2.css`: Scene Lab gets a 480 px bounded right track, fixed-layout table and wrapping cells; `scene-lab.html` labels generated rows too. `.web-install__grid` becomes one full-width column. Mobile `.web-demo__canvas-wrap.scene-pending` reserves the poster aspect ratio and lays out its badge then activation button in normal flow. Mobile room-scan code-body/pre padding becomes 8/12 px. `use-cases.html` gives the third SwiftUI accordion the same `card`, logo and summary markup as the first two. Preview's empty-state code has 16 px padding and 24 px separation from the example button, including while its forwarding script is pending. `.credits-card__license.badge` can wrap within the card. `docs/docs/recipes/measure-ar-funnel.md` adds a `.funnel-steps` wrapper; `extra.css` keeps its first-column code identifiers unbroken. Expected: readable Models status, full-width install snippets, no badge/button collision, equal accordions, inset URL example, complete NASA licence label and intact funnel identifiers.
+4. **Table hint/vertical line.** Covered by P1-2: the hook no longer emits either element; the obsolete shadow rule was removed.
+5. **Nested sitemap 404.** `docs/hooks/markdown_pages.py` now emits Markdown-source discovery as `rel="describedby" type="text/markdown"`. Inspection of the actual Material bundle found its instant-navigation language discovery selects every `link[rel=alternate]`, then resolves `sitemap.xml` from that URL. A Markdown alternate `/docs/recipes/foo.md` therefore caused `/docs/recipes/sitemap.xml`, independently of the already-correct `__config.base`. `docs/overrides/main.html` documents both mechanisms and preserves the `/docs/` base correction. **`navigation.instant` remains enabled.** Expected: root `/docs/sitemap.xml` requests only; no nested recipe/codelab sitemap request. Generated configuration/source-link contracts are checked; a live browser network trace remains for the parent.
+6. **ASCII architecture.** `docs/docs/architecture.md` and `android-xr.md` replace fragile box borders with short aligned indented trees in fenced `text` blocks. `extra.css` explicitly applies `--web-code` and disables ligatures; existing `pre` rules contain any overflow. Expected: aligned layers with no broken box edges, internal rather than page-level overflow on a phone.
+7. **Duplicate production grids and empty halves.** `website-static/index.html` shows four static linked production logos; the complete dynamic evidence grid remains on `/production.html`. `companies.html` links there instead of instantiating the grid. `v2.css`: `.production-logos` is four columns/two on mobile, `.sc-live-grid` is a full-width single track, `[data-oc-tiers]` is three columns/two below 1024 px/one on mobile; tier cards keep consistent padding, borders and bottom-aligned actions. Expected: each adoption record appears on its owning page, the geometry card fills its row, and sponsor tiers read as cards rather than long bands.
+8. **End-of-life language.** `showcase.html` removes retirement from the introduction and has one neutral sentence outside it. `docs/docs/showcase.md` keeps one platform-retirement statement rather than repeating it in metrics. `formats.md` marks Apple, Flutter and React Native rows end of life. Canonical `CONTRIBUTING.md` moves retired tooling into historical context and stops describing Auto/Apple builds as active prerequisites; its docs copy is generated by the existing build workflow. `companies.html` describes ARKit/RealityKit in the past tense. Expected: present-tense platform claims concern maintained targets; historical setup remains available and clearly labeled.
+9. **Public prose/code.** `markdown_pages.py` filters private agent-path paragraphs out of generated public changelog pages, removes issue-priority labels and produces a complete short sentence instead of truncating the index at a character limit. Canonical `CHANGELOG.md` is untouched. `performance.md` replaces the audit-origin sentence with a practical example. `playground.html` removes the internal-helper note and adds JavaScript / Kotlin (Compose) tabs using the existing keyboard-accessible tab component; each panel owns its Copy button. `assets/spatial.js` updates the Kotlin example with the current model and motion setting; the JavaScript example uses verified public `sceneview-web` exports. `ai-3d.html` removes the `$` prompt from “32 tools available”. Expected: no private path or priority labels in public release prose, complete summaries, clear example languages and console output formatted as output.
+
+### P3 — low-risk changes and limits
+
+- `v2.css` explicitly uses the theme's `--primary` for `.example-card__code-toggle`; contrast still requires the parent's rendered check. Catalogue image containers use `--surface-raised`; this does not remove white pixels baked into source thumbnails. Re-authoring those images is deferred.
+- `.vp-cats` wraps instead of horizontally clipping. No catalogue filtering behavior changed.
+- The docs hook copies the same GitHub-star count already resolved into the home page by `prepare-site.py`; there is no second API call or invented fallback count. A local build with unresolved home placeholders will leave it empty; CI's existing preparation step resolves it first.
+- `guide-dynamic-sky.md`, `guide-lines-text.md`, `guide-physics.md`: “Since 3.2.0 …”; historical-version exceptions updated to the exact new sentences.
+- `extra.css` hides `.headerlink` until its heading is hovered/focused, so the `¶` is not permanently visible at the `/claude-3d.html` destination.
+
+### Redirect inventory
+
+The following inventory records every documentation compatibility redirect and every static HTML refresh redirect present after this pass. Existing redirects outside the requested recipes were preserved. Query/hash behavior of utility pages follows P1-3 above.
+
+| Documentation URL | Destination |
+|---|---|
+| `/docs/ai-context/` | `/docs/ai-agents/#reference-and-prompts` |
+| `/docs/ai-development/` | `/docs/ai-agents/` |
+| `/docs/cheatsheet-ios/` | `/docs/end-of-life/` |
+| `/docs/codelabs/codelab-3d-swiftui/` | `/docs/end-of-life/` |
+| `/docs/codelabs/codelab-ar-swiftui/` | `/docs/end-of-life/` |
+| `/docs/desktop-filament/` | `/docs/compose-multiplatform/` |
+| `/docs/filament-artifacts/` | `/docs/performance/` |
+| `/docs/quickstart-flutter/` | `/docs/end-of-life/` |
+| `/docs/quickstart-ios/` | `/docs/end-of-life/` |
+| `/docs/quickstart-react-native/` | `/docs/end-of-life/` |
+| `/docs/recipes/ar-measure-and-fit/` | `/docs/codelabs/codelab-ar-compose/#step-5-place-a-model` |
+| `/docs/recipes/demo-settings-sheet/` | `/docs/integrations/#bottom-sheet-with-ar` |
+| `/docs/recipes/glb-animation-studio-relight/` | `/docs/recipes/#animation` |
+| `/docs/recipes/ios-visual-polish/` | `/docs/end-of-life/` |
+| `/docs/recipes/migrate-2x-to-4x/` | `/docs/upgrading-from-2-3/` |
+| `/docs/recipes/native-ar-product-placement/` | `/docs/codelabs/codelab-ar-compose/#real-size-product-placement` |
+| `/docs/recipes/sketchfab-streaming/` | `/docs/recipes/#load-a-model-from-a-url` |
+| `/docs/samples-ios/` | `/docs/end-of-life/` |
+| `/docs/visionos-spatial/` | `/docs/end-of-life/` |
+
+| Static URL | Refresh destination |
+|---|---|
+| `/ai-3d-ar-app-android.html` | `https://thomasgorisse.github.io/arcamera/` |
+| `/changelog/index.html` | `/docs/changelog/` |
+| `/claude-3d.html` | `/docs/ai-agents/#reference-and-prompts` |
+| `/codelab.html` | `/docs/codelabs/` |
+| `/codelabs/codelab-3d-compose/index.html` | `/docs/codelabs/codelab-3d-compose/` |
+| `/codelabs/codelab-3d-swiftui/index.html` | `/docs/end-of-life/` |
+| `/codelabs/codelab-ar-compose/index.html` | `/docs/codelabs/codelab-ar-compose/` |
+| `/codelabs/codelab-ar-swiftui/index.html` | `/docs/end-of-life/` |
+| `/codelabs/index.html` | `/docs/codelabs/` |
+| `/comparison/index.html` | `/docs/comparison/` |
+| `/demos/index.html` | `/playground.html` |
+| `/docs.html` | `/docs/` |
+| `/faq/index.html` | `/docs/faq/` |
+| `/furniture-fit-stairs-doors.html` | `https://thomasgorisse.github.io/willitfit/` |
+| `/go/chatgpt/index.html` | `https://chatgpt.com/?q=I%20want%20to%20build%20a%203D%20app%20with%20SceneView.%20Help%20me%20get%20started%20with%20Jetpack%20Compose.` |
+| `/go/claude/index.html` | `https://claude.ai/new?q=I%20want%20to%20build%20a%203D%20app%20with%20SceneView.%20Help%20me%20get%20started%20with%20Jetpack%20Compose.` |
+| `/go/discord/index.html` | `https://discord.gg/UbNDDBTNqb` |
+| `/go/github/index.html` | `https://github.com/sceneview/sceneview` |
+| `/go/mcp/index.html` | `https://www.npmjs.com/package/sceneview-mcp` |
+| `/go/npm/index.html` | `https://www.npmjs.com/package/sceneview-web` |
+| `/go/polar/index.html` | `/sponsors.html` |
+| `/go/sponsor/index.html` | `/sponsors.html` |
+| `/go/web/index.html` | `https://sceneview.dev/preview/` |
+| `/migration/index.html` | `/docs/migration/` |
+| `/photo-to-3d-shopify.html` | `https://sceneview.dev/shopify/` |
+| `/samples/index.html` | `/docs/samples/` |
+
+Runtime forwarding added this pass: `/open/` without `demo`/model → `/view.html`; `/preview/` without model → `/view.html`. Both preserve query/hash. `/embed/` remains an iframe endpoint.
+
+### Final verification
+
+Actual results from this pass:
+
+```text
+node website-static/tools/check-coherence.mjs
+Website coherence OK (39 public pages, 39 stylesheets).
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (62 Markdown pages; 251 documented historical/external version occurrences).
+
+GIT_DIR=/Users/thomasgorisse/Projects/sceneview/.git/worktrees/codex-site-un-style node --test tools/test-docs-coherence.cjs tools/test-site-consistency.cjs tools/test-website-coherence.cjs tools/test-home-journey.cjs tools/test-website.cjs tools/test-site-viewer-api.cjs tools/test-model-input.cjs
+# tests 127
+# pass 127
+# fail 0
+
+python3 tools/test-docs-changelog.py
+Ran 8 tests
+OK
+
+python3 tools/test-prepare-site.py
+Ran 3 tests
+OK
+
+python3 tools/test_generate_sitemap.py
+Ran 8 tests
+OK
+
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib /private/tmp/sceneview-pass9-venv/bin/mkdocs build --strict -f docs/mkdocs.yml -d /private/tmp/sceneview-pass13-docs
+INFO - Documentation built in 48.93 seconds (exit 0).
+
+python3 /private/tmp/p13-contracts.py
+Built HTML contracts OK: 152 page configs and source links; 60 stacked tables; 19 redirects; llms.txt 15249 bytes; llms-full.txt 673349 bytes.
+
+python3 /private/tmp/p13-links.py
+Generated docs: 152 HTML pages; 16297 local documentation links; 163 local images; 273 Kotlin highlight blocks; 0 broken targets.
+
+python3 tools/generate-sitemap.py --check
+Sitemap is up to date.
+
+Inline JavaScript syntax OK (6 scripts across 5 changed pages).
+node --check website-static/assets/site-data.js
+node --check website-static/assets/spatial.js
+(no output; exit 0)
+
+git diff --check
+(no output; exit 0)
+```
+
+The Node suite uses the existing `/private/tmp/sceneview-pass7-tests` fixture with symlinked current sources, the canonical deprecation-policy fixture and an explicit existing Git directory. No Git configuration or worktree metadata was changed. New assertions cover native documentation-button activation/focus, three-column labels with preserved link markup, unchanged two-column tables, complete public release summaries, and the reduced production galleries. Outdated tests expecting “Try SceneView” on `/go/` and three complete adoption grids were updated to the requested behavior. A mock initially omitted the Material checkbox ID, and the initial HTML contract matched a historical inline-code mention of `rel="alternate"`; both test errors were corrected before the green runs. The 404 document has no Markdown source by design: all 152 configurations are checked, and the 151 content pages carry source-discovery links.
+
+MkDocs emitted its existing Material advisory and informational absolute-link/unlisted-page messages; strict build succeeded. The local crawler checks document links, fragments and images, including absolute sceneview.dev documentation URLs. It does not claim exhaustive validation of external services. The temporary preview directory is only a filesystem layout for this crawler, not a running server.
+
+**Parent browser review remains required:** 375 px dark and 1440 px light for each changed page, especially the drawer/search, stacked cells and their links, Shopify grids, Models column, Web badge/button, code padding and tier cards; a real instant-navigation network trace; and P3 contrast/thumbnail appearance. The output filenames and roles are verified, but a production deployment has not occurred. Snippets were inspected against source; no Gradle build, device compilation or headset test was run for these website/documentation changes.
+
+Device actions: **none**. Pixel 9 (`192.168.1.177:*`), Pixel 4a (`09291JEC223501`) and `emulator-5554`: no package install/uninstall/launch/start/stop; no emulator or ADB-server lifecycle action. No owned background server remains. No commit was created.

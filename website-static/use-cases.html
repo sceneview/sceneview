@@ -19,11 +19,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
   <script src="/assets/analytics.js"></script>
-  <title>Room scan — SceneView</title>
+  <title>Room scan with SceneView</title>
   <meta name="description" content="Three things a 3D scan of a room, taken with a phone, is good for today with SceneView: replay a room later, read how much floor it covers, draw its outline. A picture and the smallest code for each.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/use-cases.html">
-  <meta property="og:title" content="3D Scan use cases — SceneView">
+  <meta property="og:title" content="Room scan with SceneView">
   <meta property="og:description" content="Replay a room later, read how much floor it covers, draw its outline. What works today, what does not, and the smallest code for each.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/use-cases.html">
@@ -31,7 +31,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="3D Scan use cases — SceneView">
+  <meta name="twitter:title" content="Room scan with SceneView">
   <meta name="twitter:description" content="Replay a room later, read how much floor it covers, draw its outline: what works today and the code behind it.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
@@ -68,7 +68,7 @@
     <section class="uc-hero page-intro">
       <div class="uc-wrap">
 
-        <h1 class="uc-hero__title">Three things a 3D scan of a room is good for</h1>
+        <h1 class="uc-hero__title">Room scan with SceneView</h1>
         <p class="uc-hero__lead lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
 
         <nav class="uc-index" aria-label="Room scan examples">
@@ -507,7 +507,7 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold"><summary>SwiftUI (end of life)</summary><p> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p></details>
+          <details class="uc-fold card"><summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span>SwiftUI (end of life)</span></summary><p> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p></details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">Room outline and lengths</a>

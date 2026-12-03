@@ -70,8 +70,8 @@
       </dl>
       <h2>Models</h2>
       <div class="table">
-        <table>
-          <thead><tr><th scope="col">Entry</th><th scope="col">MB</th><th scope="col">Triangles</th><th scope="col">At, ms</th></tr></thead>
+        <table class="stacked-table">
+          <thead><tr><th scope="col" data-label="Entry">Entry</th><th scope="col" data-label="MB">MB</th><th scope="col" data-label="Triangles">Triangles</th><th scope="col" data-label="At, ms">At, ms</th></tr></thead>
           <tbody id="models"></tbody>
         </table>
       </div>
@@ -160,12 +160,12 @@
       set('l-bytes', mb(stats.bytes) + ' MB', 'of ' + mb(b.bytes) + ' MB');
       set('l-tris', int(stats.triangles), 'of ' + int(b.triangles));
       var rows = stats.models.map(function (m) {
-        return '<tr><td>' + m.id + (m.lod !== 'src' ? ' (' + m.lod + ')' : '') + (m.textures.resized ? ' · ' + m.textures.resized + ' tex resized' : '') +
-          '</td><td>' + mb(m.bytes) + '</td><td>' + int(m.triangles) + '</td><td>' + int(at(m.at)) + '</td></tr>';
+        return '<tr><td data-label="Entry">' + m.id + (m.lod !== 'src' ? ' (' + m.lod + ')' : '') + (m.textures.resized ? ' · ' + m.textures.resized + ' tex resized' : '') +
+          '</td><td data-label="MB">' + mb(m.bytes) + '</td><td data-label="Triangles">' + int(m.triangles) + '</td><td data-label="At, ms">' + int(at(m.at)) + '</td></tr>';
       }).concat(stats.skipped.map(function (s) {
-        return '<tr><td class="out">' + s.id + '</td><td class="out" colspan="3">skipped: ' + s.reason + '</td></tr>';
+        return '<tr><td class="out" data-label="Entry">' + s.id + '</td><td class="out" colspan="3" data-label="Status">skipped: ' + s.reason + '</td></tr>';
       })).concat(stats.failed.map(function (f) {
-        return '<tr><td class="out">' + f.id + '</td><td class="out" colspan="3">failed</td></tr>';
+        return '<tr><td class="out" data-label="Entry">' + f.id + '</td><td class="out" colspan="3" data-label="Status">failed</td></tr>';
       }));
       $('models').innerHTML = rows.join('');
     }

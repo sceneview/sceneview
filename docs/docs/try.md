@@ -7,8 +7,7 @@ Open the web demo in your browser, or get the demo app running on your device in
 ## In the browser — nothing to install
 
 The web demo runs SceneView Web (Filament.js, WebGL2) in any recent browser: a 3D model
-viewer, Sketchfab search, procedural geometry, a physics scene, HDR environments and
-WebXR on devices that support it.
+viewer, bundled models, Icosa Gallery and Poly Haven catalogs, procedural geometry, a physics scene and HDR environments. Experimental Enter AR / Enter VR controls appear when supported by the browser and device.
 
 <a href="https://sceneview.dev/web-demo/" class="md-button md-button--primary">Open the web demo</a>
 

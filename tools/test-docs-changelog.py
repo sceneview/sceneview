@@ -50,5 +50,27 @@ class ChangelogTests(unittest.TestCase):
         self.assertLess(len(pages['changelog.md']), 22000)
 
 
+class PublicMarkdownTests(unittest.TestCase):
+    def test_multi_column_tables_keep_markup_and_escape_labels(self):
+        table = '<table class="comparison"><thead><tr><th>Target</th><th>Status &amp; support</th><th>Start here</th></tr></thead><tbody><tr><td>Web</td><td>Alpha</td><td><a href="/docs/quickstart-web/">Web quickstart</a></td></tr></tbody></table>'
+        result = hook.label_table(table)
+        self.assertIn('class="stacked-table comparison"', result)
+        self.assertIn('data-label="Status &amp; support"', result)
+        self.assertIn('<td data-label="Start here"><a href="/docs/quickstart-web/">Web quickstart</a>', result)
+        self.assertEqual(result.count('class='), 1)
+
+    def test_two_column_tables_keep_native_layout(self):
+        table = '<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>'
+        self.assertEqual(hook.label_table(table), table)
+
+    def test_public_release_summaries_do_not_truncate_or_expose_agent_paths(self):
+        source = '## v4.69.0 — 2026-12-02\n### Fixed\n- **Fixed loading** ' + 'extra detail ' * 60 + '.\n\n- Internal command: `.claude/scripts/private.py`.\n\n- #2612 P1 — Fixed camera framing.\n'
+        pages = hook.changelog_pages(source)
+        self.assertNotIn('.claude/', pages['changelog/4.69.md'])
+        self.assertNotIn('#2612 P1', pages['changelog/4.69.md'])
+        self.assertIn('Fixed loading.', pages['changelog.md'])
+        self.assertNotIn('…', pages['changelog.md'])
+
+
 if __name__ == '__main__':
     unittest.main()

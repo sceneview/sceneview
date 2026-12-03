@@ -163,14 +163,14 @@
 
       <h2 id="processors">Who processes the data, and for how long</h2>
       <p>Firebase is provided by Google, which processes this data on our behalf as a service provider: Crashlytics and Cloud Messaging under the <a href="https://firebase.google.com/terms/data-processing-terms" target="_blank" rel="noopener">Firebase data processing terms</a>, and Google Analytics for Firebase under the <a href="https://www.google.com/analytics/terms/" target="_blank" rel="noopener">Google Analytics terms</a>. Data may be processed on Google servers outside your country, including in the United States. All of it travels over encrypted connections (TLS).</p>
-      <table>
+      <table class="stacked-table">
         <thead>
-          <tr><th>Service</th><th>Data</th><th>Kept for</th></tr>
+          <tr><th data-label="Service">Service</th><th data-label="Data">Data</th><th data-label="Kept for">Kept for</th></tr>
         </thead>
         <tbody>
-          <tr><td>Google Analytics for Firebase</td><td>Usage events, device and app information, app instance ID, approximate location</td><td>14 months, then deleted. Aggregated reports with no identifier can be kept longer.</td></tr>
-          <tr><td>Firebase Crashlytics</td><td>Crash reports, Crashlytics installation ID</td><td>90 days</td></tr>
-          <tr><td>Firebase Cloud Messaging</td><td>Push token, Firebase installation ID</td><td>While the token is valid. Uninstalling the app invalidates it, and Firebase expires tokens unused for 270 days.</td></tr>
+          <tr><td data-label="Service">Google Analytics for Firebase</td><td data-label="Data">Usage events, device and app information, app instance ID, approximate location</td><td data-label="Kept for">14 months, then deleted. Aggregated reports with no identifier can be kept longer.</td></tr>
+          <tr><td data-label="Service">Firebase Crashlytics</td><td data-label="Data">Crash reports, Crashlytics installation ID</td><td data-label="Kept for">90 days</td></tr>
+          <tr><td data-label="Service">Firebase Cloud Messaging</td><td data-label="Data">Push token, Firebase installation ID</td><td data-label="Kept for">While the token is valid. Uninstalling the app invalidates it, and Firebase expires tokens unused for 270 days.</td></tr>
         </tbody>
       </table>
       <p>More detail: <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Privacy and Security in Firebase</a> and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</p>
