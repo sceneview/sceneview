@@ -259,7 +259,7 @@ The SceneView MCP server gives any MCP client the full API context:
 ```
 
 Where that JSON lives, and what its keys are called, differs per client — per-tool setup
-is in [docs/docs/ai-development.md](docs/docs/ai-development.md).
+is in [AI coding agent setup](https://sceneview.dev/docs/ai-agents/).
 
 ### Slash commands
 

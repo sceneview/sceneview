@@ -15,6 +15,15 @@
   {{ super() | replace('"base": "' ~ base_url ~ '"', '"base": "/docs/"') }}
 {% endblock %}
 
+{# One brand, one separator: "Page — SceneView", or the page title alone when it already
+   names SceneView (Material would append " - SceneView" and double the brand). #}
+{% block htmltitle %}
+  {%- if page.meta and page.meta.title -%}{%- set t = page.meta.title -%}
+  {%- elif page.title and not page.is_homepage -%}{%- set t = page.title | striptags -%}
+  {%- else -%}{%- set t = config.site_name -%}{%- endif -%}
+  <title>{{ t if 'SceneView' in t else t ~ ' — ' ~ config.site_name }}</title>
+{% endblock %}
+
 {% block site_meta %}
   {% if page and page.meta.redirect %}
     <meta charset="utf-8">
