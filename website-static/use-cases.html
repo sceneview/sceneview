@@ -295,6 +295,7 @@
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.polygon
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.subsumedBy
 <span class="syn-pink">import</span> kotlin.math.abs
+<span class="syn-pink">import</span> kotlin.math.roundToInt
 
 <span class="uc-syn-comment">/** Surface of one detected patch, in m², from its outline (x, z pairs). */</span>
 <span class="syn-pink">fun</span> <span class="syn-purple">Plane</span>.<span class="syn-blue">area</span>(): <span class="syn-purple">Float</span> {
@@ -322,8 +323,9 @@
                 }
                 <span class="uc-syn-comment">// The floor is the lowest level surface; a table or a bed sits higher.</span>
                 <span class="syn-pink">val</span> floorY = level.minOfOrNull { it.centerPose.<span class="syn-blue">ty</span>() } ?: <span class="syn-orange">0f</span>
+                <span class="uc-syn-comment">// Rounded to 0.1 m²: the text recomposes only when the figure changes.</span>
                 squareMetres = level.filter { it.centerPose.<span class="syn-blue">ty</span>() &lt; floorY + <span class="syn-orange">0.2f</span> }
-                    .sumOf { it.<span class="syn-blue">area</span>().<span class="syn-blue">toDouble</span>() }.<span class="syn-blue">toFloat</span>()
+                    .sumOf { it.<span class="syn-blue">area</span>().<span class="syn-blue">toDouble</span>() }.<span class="syn-blue">let</span> { (it * <span class="syn-orange">10</span>).<span class="syn-blue">roundToInt</span>() / <span class="syn-orange">10f</span> }
             }
         )
         <span class="syn-purple">Text</span>(<span class="syn-green">"%.1f m² of floor seen"</span>.<span class="syn-blue">format</span>(squareMetres), <span class="syn-purple">Modifier</span>.<span class="syn-blue">align</span>(<span class="syn-purple">Alignment</span>.<span class="syn-purple">BottomCenter</span>))

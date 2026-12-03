@@ -78,7 +78,7 @@ For authored dimensions and grounding, use the [real-size placement recipe](/doc
 
 `arsceneview/build.gradle` declares the XR artifact as `compileOnly`. Phone-only
 apps do not receive it transitively. In the **XR app module or XR build variant**,
-add the same pin used by this tree:
+add the version SceneView is built against:
 
 ```kotlin
 implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")

@@ -68,7 +68,7 @@ fun ArScreen(funnel: ArFunnel) {
     val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
 
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    val latestFrame = remember { arrayOfNulls<Frame>(1) } // written every frame: not Compose state
     var everTracked by remember { mutableStateOf(false) }
 
     ARSceneView(
@@ -77,7 +77,7 @@ fun ArScreen(funnel: ArFunnel) {
         modelLoader = modelLoader,
         planeRenderer = true,
         onSessionCreated = { funnel.log("ar_session_created") },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
+        onSessionUpdated = { _, frame -> latestFrame[0] = frame },
         onTrackingFailureChanged = { reason ->
             if (reason == null) {
                 // First null = the session reached a usable state. Later nulls are
@@ -95,7 +95,7 @@ fun ArScreen(funnel: ArFunnel) {
                 // is the only place that knows a placement happened. A confirmed tap on
                 // empty space, not a raw ACTION_UP that also ends every drag and pinch.
                 if (node == null && anchor == null) {
-                    latestFrame?.hitTest(event)
+                    latestFrame[0]?.hitTest(event)
                         ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                         ?.createAnchorOrNull()
                         ?.let {

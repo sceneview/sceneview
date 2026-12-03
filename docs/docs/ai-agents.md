@@ -109,6 +109,9 @@ For tool access (API lookup, samples, `validate_code`), connect `npx -y scenevie
 - Complete API reference (about 670 kB): `https://sceneview.dev/llms.txt`
 - Compact overview (about 15 kB): `https://sceneview.dev/llms-full.txt`
 
+The two names are the reverse of the llmstxt.org convention, on purpose: agents that read only
+`llms.txt` get the whole API.
+
 ## Reference and prompts
 
 The complete API reference is `https://sceneview.dev/llms.txt`; the compact linked

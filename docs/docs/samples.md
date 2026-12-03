@@ -58,15 +58,9 @@ Browser 3D viewer with:
 - WebXR session APIs in the Kotlin/JS package; the demo offers experimental Enter AR / Enter VR controls only on supported browsers and devices
 - Orbit camera, auto-resize
 
-A plain static site (HTML + inline JS) — not a Gradle module. It runs the
-same viewer as sceneview.dev, `website-static/js/sceneview.js`, which is not
-committed under the demo. From the repository root, stage it and serve the
-folder:
-
-```bash
-cp website-static/js/sceneview.js samples/web-demo/site/js/sceneview.js
-npx http-server samples/web-demo/site -p 8080
-```
+A plain static site (HTML and JavaScript), not a Gradle module. Open it at
+[sceneview.dev/web-demo](https://sceneview.dev/web-demo/); its source is in
+[`samples/web-demo`](https://github.com/sceneview/sceneview/tree/main/samples/web-demo).
 
 ### Desktop Demo
 

@@ -145,14 +145,14 @@ import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
 
 var anchor by remember { mutableStateOf<Anchor?>(null) }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+val latestFrame = remember { arrayOfNulls<Frame>(1) } // written every frame: not Compose state
 
 ARSceneView(
-    onSessionUpdated = { _, frame -> latestFrame = frame },
+    onSessionUpdated = { _, frame -> latestFrame[0] = frame },
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, node ->
             if (node == null) { // empty space, not a placed model
-                latestFrame?.hitTest(event)
+                latestFrame[0]?.hitTest(event)
                     ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                     ?.createAnchorOrNull()
                     // Replacing the state key disposes the old AnchorNode, which detaches its anchor.

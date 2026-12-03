@@ -141,7 +141,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
 !!! question "We already use Unity for 3D"
     Unity is right for 3D-first games. But for adding 3D to an existing Compose app — a product
-    viewer, an AR feature, data visualization — Unity's 60–350 MB runtime, separate C# pipeline,
+    viewer, an AR feature, data visualization — Unity's 40–350 MB runtime, separate C# pipeline,
     and no Compose integration make it overkill. SceneView adds ~5 MB and works inside your
     existing Compose screens.
 

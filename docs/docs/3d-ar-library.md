@@ -127,9 +127,8 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{ sceneview_version }}/website-static/js/sceneview.js"></script>
-<script> SceneView.modelViewer("viewer", "model.glb") </script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{ sceneview_version }}/sceneview-web.js"></script>
+<script> sceneview.modelViewer("viewer", "model.glb") </script>
 ```
 
 More: [Web quickstart](quickstart-web.md).
