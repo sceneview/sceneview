@@ -17,7 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -114,7 +119,7 @@ private const val HERO_IBL = "environments/circuit_ibl.ktx"
  * **Cold start.** Nothing here composes before Compose has presented the app's first frame
  * (`withFrameNanos` gate). `StartupMarker` `first_model_frame` / `model_textured_frame` are
  * logged from presented frames, as `tools/measure-demo-cold-start.sh` expects. The film's
- * clock starts on the textured frame, so the venue powers up on a scene that is all there.
+ * clock starts on the textured frame, past the power-up: the still it replaces is lit.
  *
  * **Tiers.** [HeroTier.forDevice] picks the top rung, the bottom one on a low-RAM device,
  * or the rung this install already settled on; [HeroFrameBudget] steps down a rung within
@@ -160,7 +165,40 @@ internal fun HomeHeroScene(
     // `--ez qa_mode true --es qa_state hero_still`: the only way to look at the still on a
     // device that can run the stage — no device this project tests on renders with that library.
     val pinnedStill = DemoSettings.qaDemoState == HERO_STILL_QA_STATE && qaStateOverridesAllowed()
-    when (if (pinnedStill) HeroSurface.Still else surface) {
+    val shown = if (pinnedStill) HeroSurface.Still else surface
+    // The live stage takes a second or two to draw its first textured frame (2 s on a cold
+    // start on a Pixel 4a, 1 s back from a demo); until then the band was an empty sky (QA
+    // video, 4.76.0). The still stands over it and fades once the stage has drawn the car.
+    var stageDrawn by remember { mutableStateOf(false) }
+    val coverAlpha by animateFloatAsState(
+        targetValue = if (stageDrawn) 0f else 1f,
+        animationSpec = if (LocalMotionEnabled.current) tween(HERO_REVEAL_MILLIS) else snap(),
+        label = "hero-still-cover",
+    )
+    Box(modifier) {
+        HomeHeroSurface(
+            shown = shown,
+            onDrawn = { stageDrawn = true },
+            scroll = scroll,
+            contentPadding = contentPadding,
+            active = active,
+        )
+        if (shown != HeroSurface.Still && coverAlpha > 0f) {
+            HomeHeroStill(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
+        }
+    }
+}
+
+@Composable
+private fun HomeHeroSurface(
+    shown: HeroSurface?,
+    onDrawn: () -> Unit,
+    scroll: () -> Float,
+    contentPadding: PaddingValues,
+    active: Boolean,
+) {
+    val modifier = Modifier.fillMaxSize()
+    when (shown) {
         HeroSurface.Live -> {
             val hostResumed = rememberHostResumed()
             // Latched: once the stage exists it stays for the screen's life (#3949) —
@@ -177,6 +215,7 @@ internal fun HomeHeroScene(
                     scroll = scroll,
                     contentPadding = contentPadding,
                     modifier = modifier,
+                    onDrawn = onDrawn,
                 )
             }
         }
@@ -205,6 +244,9 @@ private val heroSurface: HeroSurface by lazy {
 }
 
 private const val HERO_TAG = "HomeHero"
+
+/** How long the still covering the stage takes to fade once the stage has drawn the car. */
+private const val HERO_REVEAL_MILLIS = 450
 private const val NO_GL = "none"
 
 /** The `qa_state` id that pins the home stage to [HomeHeroStill] ([DemoSettings.qaDemoState]). */
@@ -317,8 +359,12 @@ private fun HomeHeroStage(
     scroll: () -> Float,
     contentPadding: PaddingValues,
     modifier: Modifier,
+    /** Called on the first frame that shows the model textured. */
+    onDrawn: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val latestOnDrawn by rememberUpdatedState(onDrawn)
+    val drawn = remember { BooleanArray(1) }
     var tier by remember(context) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         mutableStateOf(startHeroTierTrial(context, am.isLowRamDevice))
@@ -487,14 +533,19 @@ private fun HomeHeroStage(
                     if (!modelLoader.isLoading) {
                         StartupMarker.mark("model_textured_frame")
                         textured = true
-                        if (filmStart[0] == null) filmStart[0] = clock.seconds
+                        if (!drawn[0]) {
+                            drawn[0] = true
+                            latestOnDrawn()
+                        }
+                        // Lit from the first textured frame: the still it replaces is lit too.
+                        if (filmStart[0] == null) filmStart[0] = clock.seconds - NightCues.IGNITED
                     }
                 }
                 val before = clock.seconds
                 val seconds = clock.frame(nanos, moving)
                 tilt.update((seconds - before).toFloat())
-                // The film starts on the first textured frame: the venue powers up on a set
-                // that is all there.
+                // The film starts on the first textured frame, past the venue's power-up
+                // ([NightCues.IGNITED]): the still that covered the load shows it lit.
                 val film = (seconds - (filmStart[0] ?: seconds)).toFloat()
 
                 // The camera eases after the scroll rather than jumping with it; QA mode and

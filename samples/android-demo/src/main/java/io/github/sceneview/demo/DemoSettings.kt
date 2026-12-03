@@ -30,6 +30,15 @@ object DemoSettings {
     /** Optional encoded answer from the current spatial-answer navigation entry. */
     var requestedAnswer: String? by mutableStateOf(null)
 
+    /**
+     * The demo on screen taking a new intent in place, or `null`. [MainActivity.onNewIntent]
+     * offers it every intent first: one it returns `true` for is the demo's alone — no
+     * navigation, no reset of the replay or QA settings, so a running AR session (and its
+     * playback) carries on. Ask in AR takes its next question this way while it is filmed.
+     * A demo sets it while it is composed and clears it on leaving.
+     */
+    var inPlaceIntentHandler: ((android.content.Intent) -> Boolean)? = null
+
     /** One-shot in-app route request used by demos that cannot own a NavController. */
     var requestedRoute: String? by mutableStateOf(null)
 
@@ -176,6 +185,9 @@ object DemoSettings {
      * each new launch intent, so one demo's measures never leak into the next.
      */
     var arReplayProbe: io.github.sceneview.ar.replay.ARReplayProbe? by mutableStateOf(null)
+
+    /** Root AR probe for this launch: replay alone, or a debug-only QA wrapper around it. */
+    var arSessionProbe: io.github.sceneview.ar.replay.ARSessionProbe? by mutableStateOf(null)
 
     /**
      * Monotonic count of ARCore session frames the AR Record & Playback demo has

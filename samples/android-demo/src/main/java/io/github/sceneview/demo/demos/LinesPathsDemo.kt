@@ -28,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -184,6 +187,10 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val firstFrame = rememberFirstFrameState(engine)
 
+    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
+
     DemoScaffold(
         title = stringResource(R.string.demo_lines_paths_title),
         onBack = onBack,
@@ -212,6 +219,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 onClick = { animating = !animating },
                 selected = animating,
             ),
+            recenterDockItem(recenter),
         ),
         controls = {
             Text("Curve", style = MaterialTheme.typography.labelLarge)
@@ -285,18 +293,21 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 trigger = animating,
                 radius = LinesPathsScene.orbitRadius(),
                 yHeight = LinesPathsScene.orbitHeight(),
+                recenterGeneration = recenter.generation,
+                requestRender = renderInvalidator::requestRender,
             ),
+            renderInvalidator = renderInvalidator,
         ) {
             Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
                 // The ground track: a straight-segment polyline, drawn as marching dashes. Each
-                // dash is its own short tube — capped, or the ends would read as hollow pipes.
+                // dash is its own short tube with the default flat caps, or the ends would read as
+                // hollow pipes.
                 dashes.forEachIndexed { index, dash ->
                     key(index) {
                         TubeNode(
                             points = dash,
                             radius = strokeRadius * LinesPathsScene.GROUND_STROKE_RATIO,
                             radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                            caps = true,
                             materialInstance = groundMaterial,
                         )
                     }
@@ -317,7 +328,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                     points = trail,
                     radius = strokeRadius * 1.35f,
                     radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                    caps = true,
                     materialInstance = markerMaterial,
                 )
 

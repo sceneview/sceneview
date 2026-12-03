@@ -237,22 +237,20 @@ says yes — which is the pre-4.38.0 behaviour verbatim.
 
 ## Resource lifecycle
 
-SceneView ties every Filament resource to Compose's lifecycle through `remember` +
-`DisposableEffect`, following a consistent pattern:
-
-```text
-remember { create resource }  →  DisposableEffect { onDispose { destroy resource } }
-```
+The Android engine and resource helpers below register a `RememberObserver` when they
+acquire a resource during composition. Compose calls `onForgotten` on removal or
+`onAbandoned` if it discards the composition before applying its effects. Both callbacks run
+the resource's cleanup.
 
 ### Engine and loaders
 
-| Resource | Created by | Destroyed by |
+| Resource | Created by | Cleanup |
 |---|---|---|
-| `Engine` + EGL context | `rememberEngine()` | `DisposableEffect.onDispose` calls `engine.safeDestroy()` + `eglContext.destroy()` |
-| `ModelLoader` | `rememberModelLoader(engine)` | `DisposableEffect.onDispose` destroys `AssetLoader`, `ResourceLoader`, `MaterialProvider` |
-| `MaterialLoader` | `rememberMaterialLoader(engine)` | `DisposableEffect.onDispose` |
-| `EnvironmentLoader` | `rememberEnvironmentLoader(engine)` | `DisposableEffect.onDispose` |
-| `Renderer`, `View`, `Scene` | `rememberRenderer()`, `rememberView()`, `rememberScene()` | `DisposableEffect.onDispose` |
+| Engine and EGL context | `rememberEngine()` | Releases the composition's reference. The default engine stays alive for reuse. A custom engine and its context are destroyed once the backend is idle. |
+| Model loader | `rememberModelLoader(engine)` | Releases models and gltfio resources after pending loads settle. |
+| Material loader | `rememberMaterialLoader(engine)` | Cancels pending loads and destroys owned material instances and materials. |
+| Environment loader | `rememberEnvironmentLoader(engine)` | Releases environments and defers GPU prefilter teardown until the backend is idle. |
+| Renderer, view, scene | `rememberRenderer(engine)`, `rememberView(engine)`, `rememberScene(engine)` | Releases the renderer once the backend is idle, destroys the view with its SDK color grading, and destroys the scene. |
 
 ### Nodes
 

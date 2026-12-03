@@ -221,57 +221,20 @@
     }
   </style>
   <link href="assets/fonts/fonts.css" rel="stylesheet">
-</head>
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
 <body>
 
   <!-- ===== NAVIGATION ===== -->
-  <nav class="nav" id="nav">
-    <div class="nav__container">
-      <a href="/" class="nav__brand" aria-label="SceneView SDK — home">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
-          <defs>
-            <linearGradient id="navTopGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8AB4F8"/><stop offset="100%" stop-color="#42A5F5"/></linearGradient>
-            <linearGradient id="navRightGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4A90D9"/><stop offset="100%" stop-color="#005BC1"/></linearGradient>
-            <linearGradient id="navLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#005BC1"/><stop offset="100%" stop-color="#0D47A1"/></linearGradient>
-          </defs>
-          <polygon points="256,272 122,194 122,340 256,418" fill="url(#navLeftGrad)"/>
-          <polygon points="256,272 390,194 390,340 256,418" fill="url(#navRightGrad)"/>
-          <polygon points="256,126 390,204 256,282 122,204" fill="url(#navTopGrad)"/>
-          <polyline points="96,120 96,82 134,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,120 416,82 378,82" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="96,392 96,430 134,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="416,392 416,430 378,430" fill="none" stroke="#005BC1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>SceneView SDK</span>
-      </a>
-
-      <div class="nav__links" id="navLinks">
-        <a href="/#features" class="nav__link">Features</a>
-        <a href="/showcase.html" class="nav__link">Showcase</a>
-        <a href="/web-demo/" class="nav__link">Web demo</a>
-        <a href="/docs.html" class="nav__link" target="_blank" rel="noopener">Docs</a>
-        <button class="nav__theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="nav__actions">
-        <a href="https://github.com/sceneview/sceneview" class="nav__icon-btn" target="_blank" rel="noopener" aria-label="View on GitHub">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-        </a>
-        <button class="nav__hamburger nav__hamburger--mobile" id="hamburgerMobile" aria-label="Toggle menu">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
 
   <main class="privacy-page">
 
@@ -279,7 +242,7 @@
     <section class="privacy-hero">
       <div class="privacy-hero__container">
         <h1 class="privacy-hero__title reveal">Privacy Policy</h1>
-        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app and this website</strong> &mdash; Last updated: October 16, 2026</p>
+        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app and this website</strong> &mdash; Last updated: November 26, 2026</p>
       </div>
     </section>
 
@@ -312,7 +275,7 @@
 
       <h3>Usage analytics (Google Analytics for Firebase)</h3>
       <ul>
-        <li><strong>Events:</strong> which demos you open and how long you stay, interactions inside a demo (for example placing or moving a model), the steps of the AR flow (session started, surface found, first model placed, tracking lost), taps on links that leave the app, your answer to the notification prompt, and changes to the app&rsquo;s settings.</li>
+        <li><strong>Events:</strong> which demos you open and how long you stay, interactions inside a demo (for example placing or moving a model), the steps of the AR flow (session started, surface found, first model placed, tracking lost), taps on links that leave the app, your answer to the notification prompt, changes to the app&rsquo;s settings, and, in the iOS app, in-app purchases (which product and price tier, never payment details, which stay with the App Store). The Android app no longer records purchases in analytics since version 4.76.0.</li>
         <li><strong>Searches:</strong> the words you type in the app&rsquo;s two search fields (the demo list and the online model catalogs), once you stop typing, with how many results they found. The words are lowercased and cut to 50 characters, and anything that looks like an email address, a link, a long number or a phone number is replaced by &ldquo;(redacted)&rdquo; on the device, before it is sent. Nothing else you type is collected. Firebase also records standard events such as first open, session start and screen views.</li>
         <li><strong>Device and app information:</strong> device model, operating system version, app version, language, and an approximate location (country, region or city) that Google derives from your IP address. Google Analytics does not log or store IP addresses.</li>
         <li><strong>An app instance ID:</strong> a random identifier that Firebase creates for this installation. It is not your name, email, phone number or advertising ID, and reinstalling the app creates a new one.</li>
@@ -351,6 +314,8 @@
       <h3>On-device machine learning (Android)</h3>
       <p>The Android machine-learning demos (object detection, and the on-device prompt demos) run on Google ML Kit and, where the phone supports it, on Android AICore with Gemini Nano. Images and text are processed <strong>on your device</strong> and are not sent to us. When one of these demos is used, ML Kit and AICore themselves send Google usage and performance metrics (such as which feature ran, how long it took, and errors), with their own identifiers, to measure and improve those services. This is Google&rsquo;s collection, governed by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>; it does not go through the app&rsquo;s analytics, so the <strong>Share usage statistics</strong> answer does not control it, and the app has no switch of its own to stop it. You avoid it by not opening those demos. <a href="https://developers.google.com/ml-kit/terms" target="_blank" rel="noopener">ML Kit terms and data use</a>.</p>
 
+      <h3>Speech recognition (Android)</h3>
+      <p>Ask in AR, Point &amp; Ask and the dictation button of the bug-report sheet turn what you say into text with your phone&rsquo;s speech-recognition service, after you allow the microphone. That service, not the app, handles the audio and may send it to its provider under its own policy; the app only receives the text, uses it on your device, and never sends it to us or puts it in analytics (dictated bug-report text goes only where you send the report).</p>
       <h3>Google ARCore cloud features (Android)</h3>
       <p>A few Android demos &mdash; Cloud Anchors and the Geospatial demos (Rooftop, Terrain, Streetscape) &mdash; rely on Google&rsquo;s ARCore cloud services. <strong>To power these sessions, Google processes sensor data (e.g., camera and location).</strong> When you host or resolve a Cloud Anchor, visual data from the camera is sent to Google to map the anchor; the Geospatial demos also send your precise location, after you grant the location permission. Google uses this data only to provide the feature, and marks the camera data for automatic deletion. None of it is sent to us. <a href="https://support.google.com/ar?p=how-google-play-services-for-ar-handles-your-data" target="_blank" rel="noopener">Learn more about how Google Play Services for AR handles your data</a>. The iOS app does not use these services.</p>
 
@@ -363,7 +328,7 @@
       </ul>
 
       <h3>Online 3D content</h3>
-      <p>Some demos search for or download free 3D models and environments from public libraries (Poly Haven, Sketchfab, Icosa Gallery) and from GitHub or sceneview.github.io. These requests go straight from your device to those services, which see your IP address as any website you visit would. The app sends them no identifier and no personal data; their own privacy policies apply.</p>
+      <p>Some demos search for or download free 3D models and environments from public libraries (Poly Haven, Sketchfab, Icosa Gallery) and from GitHub or sceneview.github.io. These requests go straight from your device to those services, which see your IP address as any website you visit would. The app sends them no identifier and no personal data; their own privacy policies apply. The app also downloads, on Wi-Fi and without asking, part of its high-definition model pack from GitHub at launch.</p>
 
       <h3>In-app bug reports (Android)</h3>
       <p>The Android app has an optional &ldquo;Report a bug&rdquo; sheet. It needs no permission, records neither screen nor audio, and <strong>never uploads anything itself</strong>. It assembles, on your device, an optional screenshot of the app&rsquo;s own window, the app&rsquo;s own recent log lines, any text you type, and device and app context (app version and build, Android version, device manufacturer and model, ABI, screen size, locale). You then choose where it goes: an app you pick in the Android share sheet, or a pre-filled public GitHub issue that you review and submit yourself. If you dismiss the sheet, the report is discarded.</p>
@@ -394,7 +359,7 @@
       <p><strong>Legal basis:</strong> in the EEA, the UK and Switzerland, analytics and crash reports rely on your consent, asked at first launch before anything is collected (on Android, iPhone, iPad and Mac) and withdrawable at any time with the same switch. Elsewhere, they rely on our legitimate interest in keeping a free app working and improving it, and you can object at any time with that switch. Notifications rely on your consent, given through the system permission prompt and withdrawable at any time. You have the right to access, correct, delete, restrict or port your data, and to lodge a complaint with your data protection authority (in France, the CNIL).</p>
 
       <h2 id="website">This Website (sceneview.github.io)</h2>
-      <p>The documentation and showcase website uses Google Analytics 4 (measurement ID <code>G-HX1JWGSMTH</code>) to count page views and which links visitors follow, so we know which docs and platforms are worth maintaining. Google Analytics does not store IP addresses, no advertising features are enabled, and the tag is not loaded at all when your browser sends Do Not Track or Global Privacy Control. The site works fully without it, including with content blockers. The <a href="/sponsors.html">Sponsors page</a> loads its sponsor and backer images and a list of contributor names from opencollective.com, so your browser makes those requests to Open Collective directly. Website and app analytics use different identifiers and are never combined to identify a person.</p>
+      <p>Some documentation and utility pages use Google Analytics 4 (measurement ID <code>G-HX1JWGSMTH</code>) to count page views and which links visitors follow, so we know which docs and platforms are worth maintaining. Google Analytics does not store IP addresses, no advertising features are enabled, and the tag is not loaded at all when your browser sends Do Not Track or Global Privacy Control. The site works fully without it, including with content blockers. The <a href="/sponsors.html">Sponsors page</a> links to Open Collective and GitHub Sponsors; those services receive a request only when you follow their links. Website and app analytics use different identifiers and are never combined to identify a person.</p>
 
       <h2>Children&rsquo;s Privacy</h2>
       <p>The app is not directed at children under 13 and does not knowingly collect data from them.</p>
@@ -415,41 +380,19 @@
   </main>
 
   <!-- ===== FOOTER ===== -->
-  <footer class="footer">
-    <div class="footer__container">
-      <div class="footer__grid">
-        <div class="footer__brand-col">
-          <div class="footer__brand-name">SceneView SDK</div>
-          <p class="footer__brand-desc">The architectural logic for building high-performance 3D spatial experiences across all modern platforms.</p>
-          <div class="footer__copyright">&copy; 2026 SceneView SDK. Architectural Logic.</div>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Documentation</h4>
-          <ul class="footer__col-list">
-            <li><a href="/docs.html" target="_blank" rel="noopener">Examples</a></li>
-            <li><a href="/showcase.html">Showcase</a></li>
-            <li><a href="/view.html">3D Viewer</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Community</h4>
-          <ul class="footer__col-list">
-            <li><a href="https://github.com/sceneview/sceneview" target="_blank" rel="noopener">GitHub</a></li>
-            <li><a href="https://discord.gg/UbNDDBTNqb" target="_blank" rel="noopener">Discord</a></li>
-          </ul>
-        </div>
-        <div class="footer__col">
-          <h4 class="footer__col-title">Legal</h4>
-          <ul class="footer__col-list">
-            <li><a href="/privacy.html">Privacy</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Terms</a></li>
-            <li><a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
-            <li><a href="/credits.html">3D asset credits</a></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </footer>
+  <footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
+<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
+
+<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
+<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 

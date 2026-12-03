@@ -196,6 +196,24 @@
       "author": "AleixoAlonso"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/dji_mavic_3_v2.glb",
+      "scope": "android",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/dyson_hot_cool_fan.glb",
+      "scope": "android",
+      "sha256": "356a8b7d8d0f21883d9853388ca4fc18b08bbdf54b1dcedcc3ad3d7a2a59aadf",
+      "size": 277924,
+      "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "license": "CC-BY-4.0",
+      "author": "Mr. Max"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
       "scope": "android",
       "sha256": "d4dda1047f1ae22a8c6a69457396300d1c36d9aceb79432938880e7f734daee2",
@@ -293,6 +311,69 @@
       "source": "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
       "license": "CC-BY-4.0",
       "author": "NORBERTO-3D"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_antique_ceramic_vase.glb",
+      "scope": "android",
+      "sha256": "78491964f91c50434c32ac20abd4ec2185537008b1e399bb62bb139a8c62bd26",
+      "size": 1163488,
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "license": "CC0-1.0",
+      "author": "James Ray Cock"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_fancy_picture_frame.glb",
+      "scope": "android",
+      "sha256": "6105b2380247135956841abccdaefc13751a8fe162d0b910e07dd810c4e2c9ca",
+      "size": 739640,
+      "source": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_green_chair_01.glb",
+      "scope": "android",
+      "sha256": "89a4672af06a385bb8c719a3ce0f148e963b911d7355593f2941b673c388c2c9",
+      "size": 1983952,
+      "source": "https://polyhaven.com/a/GreenChair_01",
+      "license": "CC0-1.0",
+      "author": "Kirill Sannikov"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_metal_stool_02.glb",
+      "scope": "android",
+      "sha256": "dc5c2d56789aab6ff03a04f50fc858ef61db9295c89a03c39fb8aef3cc648f80",
+      "size": 2545640,
+      "source": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "author": "Ulan Cabanilla"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_mid_century_lounge_chair.glb",
+      "scope": "android",
+      "sha256": "86ef21ef34c790c7be68bdaf20a982a274b8a38c7b04e689b71261c308670dbd",
+      "size": 3134480,
+      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "license": "CC0-1.0",
+      "author": "Kuutti Siitonen"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_modern_arm_chair_01.glb",
+      "scope": "android",
+      "sha256": "260424e541106a0e1edda6418d3abe8663f7eae4763250b84512516f8ff98f0b",
+      "size": 3966252,
+      "source": "https://polyhaven.com/a/modern_arm_chair_01",
+      "license": "CC0-1.0",
+      "author": "Vibrant Nordic"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
+      "scope": "android",
+      "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
+      "size": 1709040,
+      "source": "https://polyhaven.com/a/wall_clock",
+      "license": "CC0-1.0",
+      "author": "PierreB3D"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/quaternius_ranger.glb",
@@ -1442,6 +1523,15 @@
       "scope": "web",
       "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
       "size": 10128808,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "7ff71e139521f01f8b0bc3c6c8cae190b2bacc1cf665e2b58fac6c6954fafddd",
+      "size": 1513308,
       "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "license": "CC-BY-4.0",
       "author": "David_Holiday"

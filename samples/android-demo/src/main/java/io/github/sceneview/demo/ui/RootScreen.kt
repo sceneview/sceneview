@@ -30,7 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -115,6 +115,10 @@ import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SCREEN_CLASS_TAB
 import io.github.sceneview.demo.telemetry.SearchSurface
+import io.github.sceneview.demo.telemetry.SessionAsks
+import io.github.sceneview.demo.telemetry.TeamCardSurface
+import io.github.sceneview.demo.teamcard.AboutTeamRow
+import io.github.sceneview.demo.teamcard.TeamCard
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.telemetry.UsageStatisticsSettingsRow
 import io.github.sceneview.demo.telemetry.logOutboundLink
@@ -123,6 +127,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
+import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
@@ -130,7 +135,7 @@ import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
 /**
- * Top-level UI scaffold. Hosts the three primary tabs (Showcase, AR View,
+ * Top-level UI scaffold. Hosts the three primary tabs (3D, AR,
  * About) under a single M3 [NavigationBar]. The Showcase tab — the home grid
  * in [HomeScreen] — is the landing experience; the online model gallery
  * ([ExploreTabScreen]) is reached from its closing "Browse online models"
@@ -163,7 +168,10 @@ fun RootScreen(
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var supportEntry by rememberSaveable { mutableStateOf<SupportSheetMode?>(null) }
     supportEntry?.let { mode ->
-        LaunchedEffect(mode) { SupportPrompt.clearValueMoment() }
+        LaunchedEffect(mode) {
+            SupportPrompt.clearValueMoment()
+            SessionAsks.onSupportShown()
+        }
         SupportSheet(mode = mode, onDismiss = { supportEntry = null })
     }
 
@@ -175,7 +183,7 @@ fun RootScreen(
     // live AR session are the screens a bug is actually filed against.
     val reportScreenLabel = when {
         selectedTab == RootTab.Showcase && galleryOpen -> "Explore gallery"
-        selectedTab == RootTab.ArView && arSessionActive -> "AR View tab · session active"
+        selectedTab == RootTab.ArView && arSessionActive -> "AR tab · session active"
         else -> selectedTab.reportLabel
     }
     // Manual screen_view for the tab host: one Activity hosts every screen, so the automatic
@@ -242,14 +250,18 @@ fun RootScreen(
     // moment of value once the user is back here — never on the AR View tab, never over a
     // live AR session or another sheet. The short wait lets the screen settle first, so the
     // sheet does not ride in on the back transition from the sample.
+    // Nor in a session where the team card or the notification pre-prompt already asked: one ask
+    // per session (telemetry/SessionAsks.kt).
     val canAskForSupport = selectedTab != RootTab.ArView && !arSessionActive &&
-        !whatsNewSinceSheet.isShown && supportEntry == null
+        !whatsNewSinceSheet.isShown && supportEntry == null && !SessionAsks.teamCardShown &&
+        !SessionAsks.pushPromptShown
     LaunchedEffect(canAskForSupport, SupportPrompt.valueMoment, SupportPrompt.isShown) {
         if (!canAskForSupport || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
         delay(SUPPORT_PROMPT_SETTLE_MILLIS)
         SupportPrompt.maybeShow(canShow = true)
     }
     if (SupportPrompt.isShown && canAskForSupport) {
+        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
         SupportSheet(
             mode = SupportSheetMode.Prompt,
             onDismiss = SupportPrompt::dismiss,
@@ -273,8 +285,8 @@ fun RootScreen(
     val tabEnterSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
-                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_FADE_OUT_MILLIS,
-                delayMillis = TAB_FADE_OUT_MILLIS,
+                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_ENTER_DELAY_MILLIS,
+                delayMillis = TAB_ENTER_DELAY_MILLIS,
                 easing = SceneViewTokens.Ease.expressive,
             )
         } else {
@@ -411,8 +423,21 @@ fun RootScreen(
                         },
                     )
                 } else {
+                    // "Your team ships SceneView?" (teamcard/TeamCard.kt): decided each time
+                    // Home comes back, so the 3rd sample closed can bring it in.
+                    LaunchedEffect(Unit) {
+                        TeamCard.onHome(consentAskedThisSession = Telemetry.consentAskedThisSession)
+                    }
+                    val teamCardContext = LocalContext.current
+                    val listedDemos = rememberListedDemos()
+                    // The 3D tab files the 3D demos, the AR tab the AR ones: a demo lives in
+                    // one tab, never two. The search field still finds every demo.
+                    val threeDIds = remember(listedDemos) {
+                        listedDemos.filterNot { it.isArDemo }.map { it.id }.toSet()
+                    }
                     HomeScreen(
-                        demos = rememberListedDemos(),
+                        demos = listedDemos,
+                        catalogueIds = threeDIds,
                         query = query,
                         onQueryChange = {
                             if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
@@ -429,6 +454,9 @@ fun RootScreen(
                         onMenuSupportClick = { supportEntry = SupportSheetMode.Menu },
                         hasUnseenWhatsNew = whatsNewSince.hasUnseen,
                         onWhatsNewSinceClick = { whatsNewSinceSheet.open() },
+                        showTeamCard = TeamCard.homeVisible,
+                        onTeamCardMail = { TeamCard.mail(teamCardContext, TeamCardSurface.Home) },
+                        onTeamCardDismiss = TeamCard::dismiss,
                     )
                 }
                 RootTab.ArView -> ArViewTabContent(
@@ -463,6 +491,15 @@ fun RootScreen(
  */
 private const val TAB_FADE_OUT_MILLIS = SceneViewTokens.Motion.fadeThroughOutMillis
 
+/**
+ * When the incoming tab starts fading in: halfway through the outgoing fade, not after it.
+ * Back to back, both halves sat near zero alpha for ~85 ms (measured frame by frame) and the
+ * light window ground flashed between a light tab and the Showcase's dark hero. Overlapping
+ * the low-alpha tails keeps a drawn frame on screen; neither tab is ever seen at full opacity
+ * through the other.
+ */
+private const val TAB_ENTER_DELAY_MILLIS = TAB_FADE_OUT_MILLIS / 2
+
 /** Scale a fading tab starts from / ends at — a hint of depth, never a zoom. */
 private const val TAB_FADE_THROUGH_SCALE = 0.96f
 
@@ -473,8 +510,8 @@ enum class RootTab(
     /** `screen_view.screen_name` — shared with the iOS demo. */
     val analyticsName: String,
 ) {
-    Showcase(R.string.tab_showcase, Icons.Filled.GridView, "Showcase tab", "home"),
-    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR View tab", "ar_view"),
+    Showcase(R.string.tab_showcase, Icons.Filled._3dRotation, "3D tab", "home"),
+    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR tab", "ar_view"),
     About(R.string.tab_about, Icons.Filled.Info, "About tab", "about"),
 }
 
@@ -631,6 +668,10 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
                 AboutRowDivider()
                 NotificationsSettingsRow()
             }
+        }
+        // "Your team ships SceneView?": permanent, under Privacy & notifications, in every build.
+        AboutGroup(title = stringResource(R.string.about_group_teams)) {
+            AboutTeamRow(onClick = { TeamCard.mail(context, TeamCardSurface.About) })
         }
         AboutGroup(title = stringResource(R.string.about_group_legal)) {
             AboutActionRow(

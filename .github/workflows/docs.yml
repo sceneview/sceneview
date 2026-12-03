@@ -39,6 +39,9 @@ on:
       - 'assets/manifest.json'
       - 'tools/fetch-assets.sh'
       - 'tools/test-website.cjs'
+      - 'tools/test-hero-fit.cjs'
+      - 'tools/test-model-input.cjs'
+      - 'tools/test-site-viewer-api.cjs'
       - 'tools/generate-sitemap.py'
       - '.github/actions/fetch-assets/**'
       - 'llms.txt'
@@ -174,7 +177,7 @@ jobs:
       - name: Test static website regressions
         env:
           SITE_ROOT: site
-        run: node --test tools/test-website.cjs
+        run: node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs
 
       # ── 2. Build MkDocs (technical docs — /docs/) ───────────────────────
       - uses: actions/setup-python@v7

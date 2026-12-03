@@ -26,13 +26,13 @@ import io.github.sceneview.demo.demos.ModelViewerMode
 import io.github.sceneview.demo.demos.internal.GeospatialAnchorMode
 import io.github.sceneview.demo.fragments.ArCloudAnchorFragment
 import io.github.sceneview.demo.fragments.ArGeospatialAnchorsFragment
-import io.github.sceneview.demo.fragments.ArPlacementFragment
 import io.github.sceneview.demo.fragments.ArRerunFragment
 import io.github.sceneview.demo.fragments.ArXrFragment
 import io.github.sceneview.demo.fragments.CameraAndGesturesFragment
 import io.github.sceneview.demo.fragments.FingerDrawingFragment
 import io.github.sceneview.demo.fragments.RollingBallsFragment
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
+import io.github.sceneview.demo.teamcard.TeamCard
 
 /**
  * The sample on screen, for events logged deep inside shared components (the settings sheet,
@@ -68,6 +68,8 @@ fun SampleTelemetry(sampleId: String, content: @Composable () -> Unit) {
                 ?: "unknown"
             Telemetry.analytics.log(AnalyticsEvent.ScreenView(screenName = sampleId, screenClass = SCREEN_CLASS_SAMPLE))
             Telemetry.analytics.log(AnalyticsEvent.SampleOpen(sampleId, category, source, entryId, initialMode))
+            // Counts toward the team card's "after the 3rd sample opened" (teamcard/TeamCardPolicy.kt).
+            TeamCard.onSampleOpened()
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -183,8 +185,9 @@ internal val SAMPLE_MODES: Map<String, List<String>> = mapOf(
     "materials" to MaterialsMode.entries.map { it.analyticsMode },
     "model-viewer" to ModelViewerMode.entries.map { it.analyticsMode },
     "lighting" to LightingRig.entries.map { it.analyticsMode },
-    "ar-placement" to
-        AR_PLACEMENT_SURFACE_MODES + ArPlacementFragment.modes.drop(1).map { it.key },
+    // Indexed by the deep-link tab (place, wall, free-pose, one-call): free pose has no pill
+    // since 4.77 but `?tab=2` still opens it, so its slot stays.
+    "ar-placement" to AR_PLACEMENT_SURFACE_MODES + listOf("free-pose", "one-call"),
     "ar-geospatial-anchors" to
         GeospatialAnchorMode.entries.map { it.analyticsMode } +
         ArGeospatialAnchorsFragment.modes.drop(1).map { it.key },

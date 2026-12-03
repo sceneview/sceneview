@@ -157,6 +157,29 @@ class ArDemoPermissionGateComposeTest {
         assertEquals(0, sessionsStarted)
     }
 
+    @Test
+    fun `a failed ARCore lookup offers to check again, not a dead camera button`() {
+        var checks = 0
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                ArLauncherScreen(
+                    availability = ArCoreApk.Availability.UNKNOWN_ERROR,
+                    cameraGranted = false,
+                    cameraRecovery = ARCameraPermissionRecovery.Request,
+                    onRequestCamera = {},
+                    onOpenSettings = {},
+                    onStartArSession = {},
+                    onArDemoClick = {},
+                    onCheckAgain = { checks++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText(app.getString(R.string.ar_status_unknown_error)).assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.ar_cta_grant_camera)).assertDoesNotExist()
+        composeRule.onNodeWithText(app.getString(R.string.ar_check_again)).performClick()
+        assertEquals(1, checks)
+    }
+
     private fun setGate(enabled: Boolean = true) {
         composeRule.setContent {
             SceneViewDemoTheme {

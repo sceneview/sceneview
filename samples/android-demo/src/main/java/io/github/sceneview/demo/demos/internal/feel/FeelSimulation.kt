@@ -62,8 +62,41 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
     private var imprintDwellZ = 0f
     private var imprintReleaseStrength = 0f
     private var openingLoaded = false
+    private var pulseMaterial: FeelMaterial? = null
+    private var pulseEndMillis: Long = Long.MIN_VALUE
     fun radius(material: FeelMaterial): Float = if (material == FeelMaterial.MemoryFoam &&
         openingLoaded && !hasPressed) MatterOpening.WELL_RADIUS else material.radius
+
+    /**
+     * Triggers a calibrated studio test impulse at the centre of [material] so a single tap
+     * demonstrates the surface's real deformation, rebound wave and haptic signature.
+     */
+    fun triggerPulse(material: FeelMaterial, now: Long): FeelEffect? {
+        opening.cancel()
+        hasPressed = true
+        release(now, hapticRelease = false)
+        selected = material
+        val i = material.ordinal
+        fingerX[i] = 0f
+        fingerZ[i] = 0f
+        dentX[i] = 0f
+        dentZ[i] = 0f
+        contactX[i] = 0f
+        contactZ[i] = 0f
+        contactMillis[i] = now
+        if (material.rigid) {
+            pulseMaterial = null
+            pulseEndMillis = Long.MIN_VALUE
+            return FeelEffect(FeelPrimitive.Click, 1f)
+        }
+        if (material == FeelMaterial.MemoryFoam) foamReleasedAt = null
+        if (material == FeelMaterial.Gel) gelReleasedAt = Long.MIN_VALUE
+        pulseMaterial = material
+        pulseEndMillis = now + PULSE_HOLD_MILLIS
+        return FeelEffect(FeelPrimitive.Thud, 0.85f)
+    }
+
+    val isPulsing: Boolean get() = pulseMaterial != null
 
     /** Peak top-surface depth in scene mm. Usually the main well is the exact maximum:
      * the shader's bounded trail union cannot beat it once depth >= 0.22 units.
@@ -104,6 +137,8 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
 
     fun select(material: FeelMaterial, now: Long) {
         opening.cancel()
+        pulseMaterial = null
+        pulseEndMillis = Long.MIN_VALUE
         release(now, hapticRelease = false)
         selected = material
     }
@@ -115,7 +150,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
      * even through a stalled frame. A foam rise from the opening's 12 mm reaches it in ~3.2 s.
      */
     fun moving(material: FeelMaterial, now: Long, motion: Boolean): Boolean {
-        if (active != null || !opening.finished) return true
+        if (active != null || pulseMaterial != null || !opening.finished) return true
         if (material == FeelMaterial.MemoryFoam && imprintStrength > 0f) return true
         val i = material.ordinal
         if (abs(pads[i].depthMm) > STILL_MM || abs(pads[i].velocity) > STILL_MM_PER_SECOND) return true
@@ -130,7 +165,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
 
     /** Only visible dynamics need GPU frames; hidden pads catch up when the scene next ticks. */
     fun needsFrames(material: FeelMaterial, now: Long, motion: Boolean): Boolean {
-        if (active != null || !opening.finished) return true
+        if (active != null || pulseMaterial != null || !opening.finished) return true
         if (material == FeelMaterial.MemoryFoam && imprintStrength > 0f) return true
         val i = material.ordinal
         if (pads[i].depthMm != 0f || pads[i].velocity != 0f) return true
@@ -145,6 +180,8 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
 
     fun begin(material: FeelMaterial, x: Float, z: Float, pressure: Float, size: Float, now: Long) {
         opening.cancel()
+        pulseMaterial = null
+        pulseEndMillis = Long.MIN_VALUE
         hasPressed = true
         release(now)
         active = material
@@ -224,6 +261,25 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
             foamReleasedAt = now
             pads[0] = pads[0].copy(velocity = 0f)
         }
+        val activePulse = pulseMaterial?.let { pulsing ->
+            if (now >= pulseEndMillis) {
+                if (pulsing == FeelMaterial.Gel) {
+                    gelReleasedAt = now
+                    gelReleaseDepth = MatterSurfaces.visualDepth(pads[1].depthMm, FeelMaterial.Gel).coerceAtLeast(0f)
+                    gelReleaseX = dentX[1]
+                    gelReleaseZ = dentZ[1]
+                }
+                if (pulsing == FeelMaterial.MemoryFoam) {
+                    foamReleasedAt = now
+                    pads[0] = pads[0].copy(velocity = 0f)
+                }
+                pulseMaterial = null
+                pulseEndMillis = Long.MIN_VALUE
+                null
+            } else {
+                pulsing
+            }
+        }
         val pressed = active
         if (pressed != null) {
             inferred = inferPressure(samples, now - downMillis)
@@ -273,6 +329,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
             }
             val pressure = when {
                 material == pressed -> filteredPressure
+                material == activePulse -> PULSE_PRESSURE
                 material == FeelMaterial.MemoryFoam -> opening.loadKg * 9.81f / FeelMaterial.MAX_FORCE_N
                 else -> 0f
             }
@@ -321,6 +378,8 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         const val PAD_HALF_WIDTH = 2.4f
         const val PAD_HALF_LENGTH = 1.45f
         const val PAD_THICKNESS = 0.95f
+        const val PULSE_HOLD_MILLIS = 260L
+        const val PULSE_PRESSURE = 0.88f
         fun contains(x: Float, z: Float): Boolean =
             kotlin.math.abs(x) <= PAD_HALF_WIDTH && kotlin.math.abs(z) <= PAD_HALF_LENGTH
     }

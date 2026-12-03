@@ -97,7 +97,7 @@ filamentWebsite = "1.72.1"
 # built-in materials (0.10.0 ships Filament 1.80.1, MATERIAL_VERSION 80; 0.9.0 was 1.79.0 / 79).
 # Used only by sceneview-compose desktopMain, which loads no SceneView .filamat: a bump
 # that changes MATERIAL_VERSION needs no blob here, only a desktop-demo run.
-filamentKmp = "0.10.0"
+filamentKmp = "0.10.1"
 arCore = "1.57.0"
 
 # Networking
@@ -201,6 +201,7 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
@@ -240,7 +241,6 @@ androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.re
 
 # Fuel (HTTP client)
 fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
-fuel-android = { group = "com.github.kittinunf.fuel", name = "fuel-android", version.ref = "fuel" }
 fuel-coroutines = { group = "com.github.kittinunf.fuel", name = "fuel-coroutines", version.ref = "fuel" }
 
 # OkHttp (HTTP client used by Sketchfab service in android-demo)

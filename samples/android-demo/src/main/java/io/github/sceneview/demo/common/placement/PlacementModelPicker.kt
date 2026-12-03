@@ -188,6 +188,45 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
         realWorldSizeMeters = 0.74f,
         sizeIsMeasured = true,
     ),
+    // The Poly Haven pieces (CC0) the demo's own scenes show since #5363, so "View in AR" on any
+    // of them arms a row at its real size. Without a row here the handoff fell back to
+    // [PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS] and a 1.19 m lounge chair arrived 30 cm
+    // long. Sizes are each file's own bounding box, longest side, authored in metres.
+    PlacementModel(
+        id = "polyhaven-modern-arm-chair",
+        displayName = "Leather armchair",
+        assetLocation = "models/polyhaven_modern_arm_chair_01.glb",
+        realWorldSizeMeters = 1.023f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "polyhaven-green-chair",
+        displayName = "Velvet armchair",
+        assetLocation = "models/polyhaven_green_chair_01.glb",
+        realWorldSizeMeters = 1.059f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "polyhaven-lounge-chair",
+        displayName = "Lounge chair",
+        assetLocation = "models/polyhaven_mid_century_lounge_chair.glb",
+        realWorldSizeMeters = 1.19f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "polyhaven-metal-stool",
+        displayName = "Industrial stool",
+        assetLocation = "models/polyhaven_metal_stool_02.glb",
+        realWorldSizeMeters = 0.473f,
+        sizeIsMeasured = true,
+    ),
+    PlacementModel(
+        id = "polyhaven-wall-clock",
+        displayName = "Wall clock",
+        assetLocation = "models/polyhaven_wall_clock.glb",
+        realWorldSizeMeters = 0.32f,
+        sizeIsMeasured = true,
+    ),
 )
 
 /**

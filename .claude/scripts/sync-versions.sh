@@ -408,6 +408,8 @@ AGENT_RULE_FILES=(
     .github/copilot-instructions.md
     pro/gpt-store/gpt-instructions.md
     agents/OPENAI-PLUGIN.md
+    agents/cursor/sceneview.mdc
+    agents/AGENTS-snippet.md
     context7.json
 )
 AGENT_MAVEN_RE='(io\.github\.sceneview:[[:alnum:]_.-]+:)[0-9]+\.[0-9]+\.[0-9]+(-[[:alnum:].-]+)?(\+[[:alnum:].-]+)?'
@@ -603,11 +605,15 @@ if [ -f "$MCP_VERSION_TS" ]; then
     add_check "mcp/src/generated/version.ts (LATEST_SCENEVIEW_RELEASE)" "$V"
 fi
 
-# ─── 7b. Claude Code plugin ─────────────────────────────────────────────
-# Plugins live in github.com/sceneview/claude-marketplace (separate repo).
-# Run `bash scripts/sync-plugin-versions.sh` THERE, not here. Plugin versions
-# track npm MCP versions, not gradle.properties.
-# The Codex/ChatGPT plugin manifest lives in this repo and tracks VERSION_NAME.
+# ─── 7b. Claude Code & Codex plugins ─────────────────────────────────────
+# Marketplace packages live in github.com/sceneview/claude-marketplace (separate
+# repo); sync those there. The plugin manifests shipped in this repo track
+# VERSION_NAME (gemini-extension.json stays on the independent MCP track).
+CLAUDE_PLUGIN_JSON="$REPO_ROOT/.claude-plugin/plugin.json"
+if [ -f "$CLAUDE_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$CLAUDE_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check ".claude-plugin/plugin.json" "$V"
+fi
 CODEX_PLUGIN_JSON="$REPO_ROOT/.codex-plugin/plugin.json"
 if [ -f "$CODEX_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CODEX_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
@@ -650,6 +656,13 @@ WEBSITE_INDEX="$REPO_ROOT/website-static/index.html"
 if [ -f "$WEBSITE_INDEX" ]; then
     V=$(grep 'softwareVersion' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
     add_check "website-static/index.html (softwareVersion)" "$V"
+    # SoftwareSourceCode JSON-LD `"version"` and the hero eyebrow
+    # `SceneView X.Y` — both sat at 4.76 through the 4.77 and 4.78 releases
+    # because nothing checked them.
+    V=$(grep -E '^  "version": "[0-9]+\.[0-9]+\.[0-9]+"' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (JSON-LD SoftwareSourceCode version)" "$V"
+    V=$(grep -oE '<p class="eyebrow">SceneView [0-9]+\.[0-9]+\.[0-9]+ ' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (hero eyebrow SceneView X.Y.Z)" "$V"
 fi
 
 # Guard (#2562): a version string must NEVER appear inside SVG path data.
@@ -1293,22 +1306,25 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Codex/ChatGPT plugin manifest (tracks the SDK version).
-    if [ -f "$CODEX_PLUGIN_JSON" ]; then
-        CURRENT=$(python3 -c "import json; print(json.load(open('$CODEX_PLUGIN_JSON'))['version'])" 2>/dev/null)
-        if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
-            python3 -c "
+    # Fix the Claude Code and Codex/ChatGPT plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+        PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
+        if [ -f "$PLUGIN_JSON" ]; then
+            CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
+            if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
+                python3 -c "
 import json
-with open('$CODEX_PLUGIN_JSON', 'r') as f:
+with open('$PLUGIN_JSON', 'r') as f:
     data = json.load(f)
 data['version'] = '$SOURCE_VERSION'
-with open('$CODEX_PLUGIN_JSON', 'w') as f:
+with open('$PLUGIN_JSON', 'w') as f:
     json.dump(data, f, indent=2)
     f.write('\n')
 "
-            echo -e "  Fixed: .codex-plugin/plugin.json ($CURRENT -> $SOURCE_VERSION)"
+                echo -e "  Fixed: $PLUGIN_JSON_REL ($CURRENT -> $SOURCE_VERSION)"
+            fi
         fi
-    fi
+    done
 
     # Fix react-native/react-native-sceneview/package-lock.json — keep the RN
     # library lockfile's two version slots in lockstep with its package.json.
@@ -1546,6 +1562,12 @@ if changed:
                 echo -e "  Fixed: website-static/index.html (softwareVersion / CDN pin $OLD_V -> $SOURCE_VERSION)"
             fi
         done
+    fi
+
+    # JSON-LD SoftwareSourceCode `"version"` and the hero eyebrow, each by
+    # its own anchored line shape (never a blanket sweep, see above).
+    if [ -f "$WEBSITE_INDEX" ]; then
+        _sed_inplace "s|^  \"version\": \"[0-9]*\.[0-9]*\.[0-9]*\",|  \"version\": \"$SOURCE_VERSION\",|; s|<p class=\"eyebrow\">SceneView [0-9]*\.[0-9]*\.[0-9]* |<p class=\"eyebrow\">SceneView $SOURCE_VERSION |" "$WEBSITE_INDEX"
     fi
 
     # The Apple install panel is retained for existing users at its last release.

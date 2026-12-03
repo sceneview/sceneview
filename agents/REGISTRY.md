@@ -1,9 +1,28 @@
 # SceneView agent skills — registry & submission
 
-This directory ships the SceneView SDK as **agent skills** for AI coding
-assistants. Each skill is a self-contained `SKILL.md` (with `references/`)
-that an agent loads to get the API contract, recipes, and migration guide for
-one SceneView platform.
+This directory ships the SceneView SDK as **agent skills** and **project rule
+files** for AI coding assistants. Each skill is a self-contained `SKILL.md`
+(with `references/`) that an agent loads to get the API contract, recipes, and
+migration guide for one SceneView platform.
+
+For the user-facing per-tool setup page (Claude Code, Codex, Cursor, Gemini CLI,
+and `AGENTS.md` tools), see [`docs/docs/ai-agents.md`](../docs/docs/ai-agents.md)
+(published at <https://sceneview.github.io/docs/ai-agents/>).
+
+## User-project rule files and extension context
+
+Files intended for developers to copy into their own repositories (or loaded
+automatically by an installed extension):
+
+| File | Target tool | Notes |
+|---|---|---|
+| [`agents/cursor/sceneview.mdc`](cursor/sceneview.mdc) | Cursor | Copy to `.cursor/rules/sceneview.mdc` (`globs: **/*.kt, **/*.kts`, `alwaysApply: false`). Root `.cursorrules` remains for contributors working in this repo. |
+| [`agents/AGENTS-snippet.md`](AGENTS-snippet.md) | Any `AGENTS.md` tool (Junie, Cline, Copilot, Windsurf, …) and Gemini CLI | Drop-in block (< 60 lines) to paste into a project's `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`. Also loaded by [`gemini-extension.json`](../gemini-extension.json) via `contextFileName` when installed with `gemini extensions install https://github.com/sceneview/sceneview`. |
+
+The Kotlin snippets in `agents/sceneview/SKILL.md`, `agents/cursor/sceneview.mdc`,
+and `agents/AGENTS-snippet.md` are extracted by `tools/extract-doc-snippets.js`
+and compiled in CI by `:snippets-check`. Their Maven coordinates are kept in sync
+with `gradle.properties` by `.claude/scripts/sync-versions.sh`.
 
 ## Skills in this directory
 
@@ -47,9 +66,10 @@ cases and the owner gestures for the submission portal live in
 
 ## Claude Code plugin
 
-The same three skills ship in the `sceneview` plugin of the
+The Android and web skills ship in the `sceneview` plugin of the
 [`sceneview/claude-marketplace`](https://github.com/sceneview/claude-marketplace)
-repository, together with the MCP server:
+repository. The plugin carries skills only and starts no server; add the MCP
+server separately (`claude mcp add sceneview -- npx -y sceneview-mcp`):
 
 ```
 /plugin marketplace add sceneview/claude-marketplace

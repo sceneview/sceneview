@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.72.0)
+  Source of truth: /llms.txt  (SceneView 4.79.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.72.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -38,6 +38,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 
 ## Working with an AI assistant
 
+- [Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
 - [Use SceneView with AI assistants](https://sceneview.github.io/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
 - [AI-assisted development](https://sceneview.github.io/docs/ai-development/): the prompts and workflows that produce code which compiles
 - [Open a 3D model by link](https://sceneview.github.io/view): to show a user a model without writing code, link to `https://sceneview.github.io/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
@@ -51,13 +52,26 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Comparison with alternatives](https://sceneview.github.io/docs/comparison/): Sceneform, Unity, Filament, model-viewer
 - [Samples](https://sceneview.github.io/docs/samples/): the demo apps and what each one shows
 - [Community](https://sceneview.github.io/docs/community/): where to ask
+- [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
 - [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
+
+## Website
+
+The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.github.io/` without JavaScript or WebGL gets the whole page.
+
+- [Home](https://sceneview.github.io/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
+- [Playground](https://sceneview.github.io/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
+- [Production](https://sceneview.github.io/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
+- [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
+- [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
+- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
+- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.github.io/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.github.io/furniture-fit-stairs-doors.html)
 
 ---
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.72.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.79.0` (CI builds every
 Kotlin block of this file). Put the `.glb` under `src/main/assets/models/`.
 
 **A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
@@ -872,6 +886,7 @@ Key behaviors:
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
 - `autoAnimate = true` + `animationName = null`: plays ALL animations.
 - `animationName = "Walk"`: plays only that named animation (stops previous). Reactive to Compose state.
+- **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example:
 ```kotlin
@@ -1202,6 +1217,9 @@ of its parent. There is no `rotation` parameter. See "Facing the camera" below.
 ```
 Reactive: `position`, `scale` and `cameraPositionProvider` update on recomposition; a new `bitmap`
 rebuilds the node. Without a `cameraPositionProvider` it is a plain image quad that keeps its parent's orientation.
+Sizing preserves the bitmap aspect ratio when only one dimension is supplied: `widthMeters` alone
+derives the height, and `heightMeters` alone derives the width. Supplying both uses both exact
+dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalised to unit length).
 
 #### Facing the camera — `cameraPositionProvider` on `BillboardNode`, `TextNode` and `ViewNode`
 One parameter, one meaning on the three: `cameraPositionProvider: (() -> Position)? = null`.
@@ -1487,7 +1505,9 @@ rings so the seam has no crease.
     radius: Float = Tube.DEFAULT_RADIUS,          // metres — 0.02 default
     radialSegments: Int = Tube.DEFAULT_RADIAL_SEGMENTS,  // 8
     closed: Boolean = false,                      // join the last point back to the first
-    caps: Boolean = true,                         // fill open ends with a disc
+    capStyle: Tube.CapStyle = Tube.CapStyle.Flat, // None | Flat (disc) | Round (hemisphere); ignored when closed
+    radii: List<Float>? = null,                   // one radius per point, metres; null = `radius` everywhere
+    capacity: Int = 0,                            // 0 = exactly points.size; > 0 = reserve max(capacity, points.size)
     materialInstance: MaterialInstance? = null,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
@@ -1501,7 +1521,35 @@ Changing `points` or `radius` **without changing the point count** re-uploads in
 tube already owns, so animating a path frame by frame is affordable. Changing the count rebuilds
 them — keep sample counts constant across curve types if you switch shapes at runtime.
 
-That rule holds for every geometry node (`SphereNode`, `PathNode`, `ShapeNode`, `GeometryNode`, …):
+`caps: Boolean` still compiles as a deprecated alias (`true` = `Flat`, `false` = `None`).
+
+**A stroke that grows** (finger drawing, a trail, a route being recorded) passes a `capacity`.
+One rule: `capacity = 0` (the default) is the old exact-size behaviour, buffers sized to
+`points.size`; any positive value reserves `max(capacity, points.size)` points. While
+`points.size <= capacity` an update rewrites the same vertex buffer, never touches the index
+buffer, and only the live part is drawn (the renderable's index range and bounding box follow
+every update). Past the capacity the tube reallocates once, to `max(points.size, 2 × capacity)`;
+reserved buffers never shrink.
+
+```kotlin
+import kotlin.math.PI
+import kotlin.math.sin
+
+// A brush stroke: thick in the middle, tapering to round ends, growing without reallocating.
+val paint = remember(materialLoader) { materialLoader.createColorInstance(colorOf(r = 0.96f, g = 0.36f, b = 0.16f)) }
+val stroke = List(40) { i -> Position(x = i * 0.01f, y = 0.05f * sin(i * 0.2f)) }
+val widths = List(stroke.size) { i -> 0.004f + 0.006f * sin(PI.toFloat() * i / (stroke.size - 1)) }
+TubeNode(
+    points = stroke,
+    radii = widths,                               // one per point, metres
+    radialSegments = 12,
+    capStyle = Tube.CapStyle.Round,
+    capacity = 256,                               // room to grow before any reallocation
+    materialInstance = paint
+)
+```
+
+The exact-size rule above holds for every geometry node (`SphereNode`, `PathNode`, `ShapeNode`, `GeometryNode`, …):
 an update that keeps the vertex count, the per-submesh index counts and the attribute layout
 (normals / UVs / colours present or not) rewrites the existing buffers; anything else — more
 `slices`, one more path point, a shape gaining a `color` — allocates new buffers, re-points every
@@ -1987,6 +2035,8 @@ Signature:
                                              // shadow receiver is ever live on a plane (#2657)
     playbackDataset: File? = null,
     sessionConfiguration: ((Session, Config) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null, // pass rememberSceneRecorder().surfaceMirrorer
+                                               // to record camera + virtual content
     coachingBottomClearance: Dp = 16.dp,     // gap kept under the coaching card — raise it by the
                                              // height of your own bottom bar so the card is not
                                              // hidden behind it (#3735)
@@ -3712,9 +3762,10 @@ fun MultiplayerARScreen() {
 }
 ```
 
-- **Wire format** — `CollaborativeWireFormat`: JSON-lines (`hello` / `anchor` / `pose` / `node` / `remove` / `bye`), pure Kotlin, zero new runtime deps, fully unit-tested. A `node` line ends with a `clock` counter and a `remove` line carries one. Peers up to 4.53.0 interoperate both ways: they ignore `clock` and drop `remove` lines as an unknown type, and their `node` lines, which have no `clock`, are applied in arrival order. All transforms are in the shared anchor's local space so they are comparable across devices.
-- **Conflict policy** — a node key holds one `PlacedNode`, the last write to that key, and "last" is the same on every device: each `placeNode` / `removeNode` carries a per-key counter, set above every counter the writer has seen for that key and never below its wall clock in milliseconds, and equal counters are settled by the greater peer id. Two peers writing the *same* key at the same moment end on the same node whatever order the lines arrive in. `placeNode` on an existing key moves that node, including one a peer placed. `removeNode(nodeKey)` removes a node on every peer, whoever placed it: a placement written before the removal and delivered after it does not bring the node back, and a later `placeNode` places it again. Limits: nodes placed before a device joined are not re-sent to it; with peers up to 4.53.0 in the session, their writes apply in arrival order and they ignore removals; only the `MAX_NODES` most recent removals are remembered. Stale (out-of-order) poses are dropped by epoch.
-- **Threading** — `host`/`resolve` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
+- **Wire format** — `CollaborativeWireFormat`: JSON-lines (`hello` / `anchor` / `pose` / `node` / `remove` / `bye`), pure Kotlin, zero new runtime deps, fully unit-tested. A `node` line ends with a `clock` counter and a `remove` line carries one. Peers on 4.53.0 and older interoperate both ways: they ignore `clock`, drop `remove` lines as an unknown type, and their `node` lines, which have no `clock`, are applied in arrival order. All transforms are in the shared anchor's local space so they are comparable across devices.
+- **Conflict policy** — a node key holds one `PlacedNode`, the last write to that key, and "last" is the same on every current-version device: each `placeNode` / `removeNode` carries a per-key counter, set above every counter the writer has seen for that key and never below its wall clock in milliseconds, and equal counters are settled by the greater peer id. A remote counter more than 24 hours ahead of both the receiver's clock and the current key version is rejected, so an untrusted `Long.MAX_VALUE` cannot lock the key. Two peers writing the *same* key at the same moment end on the same node whatever order the lines arrive in. `placeNode` on an existing key moves that node, including one a peer placed. `removeNode(nodeKey)` removes a node on every peer, whoever placed it: a placement written before the removal and delivered after it does not bring the node back, and a later `placeNode` places it again. Tombstones remain capped at `MAX_NODES`; evicted removals advance a constant-space `(counter, peer id)` high-water mark that blocks older late placements, at the cost of rejecting a genuinely old first placement for a different key after heavy removal churn (a current wall-clock write succeeds). Stale poses are dropped by epoch.
+- **Join and restart lifecycle** — a peer joining late sees only writes made after it joined; existing anchors and nodes are not replayed, unchanged from earlier releases. Full late-join synchronisation is tracked in [#4435](https://github.com/sceneview/sceneview/issues/4435). `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session. `stop()` destroys the shared anchor node and its children and resets `sharedAnchorNode` to `null`; resolved anchors are detached, while anchors supplied to `host()` remain caller-owned.
+- **Threading** — `host`/`resolve`/`stop` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
 - **Privacy** — the shared anchor is an ARCore Cloud Anchor; the same disclosure requirement as `CloudAnchorNode.host` applies (feature points uploaded to Google).
 
 - **Production transport — `NearbyCollaborativeTransport`** (`io.github.sceneview.ar.collaborative`). A real peer-to-peer `CollaborativeTransport` backed by Google's Nearby Connections API — offline, same-room, no backend, no API keys. Uses the `P2P_CLUSTER` strategy (every device advertises *and* discovers, so N peers form one mesh) and frames messages as the same JSON-lines wire format. `LoopbackCollaborativeTransport` stays the unit-test / single-device transport; this is the cross-device one. Play Services Nearby is a `compileOnly` dependency of `arsceneview` (same pattern as `androidx.xr.arcore`) — an app that uses this class adds `implementation("com.google.android.gms:play-services-nearby:19.3.0")` itself, and must request the nearby-device runtime permissions (`NearbyCollaborativeTransport.REQUIRED_PERMISSIONS_API_31_PLUS` / `REQUIRED_PERMISSIONS_PRE_API_31`) before `start()`.
@@ -4737,14 +4788,29 @@ environment it was copied from, never the copy.
 
 ## Remember Helpers Reference
 
-All `remember*` helpers create and memoize Filament objects, destroying them on disposal.
+The `remember*` helpers create and memoize Filament objects, destroying scene resources on disposal.
 Most are default parameter values in `SceneView`/`ARSceneView` — call them explicitly only when sharing resources or customizing.
+
+**`rememberEngine()` lifetime (Android):** with its default `eglContextCreator` and `engineCreator`,
+every call acquires the same process-wide Filament engine, created lazily on the main thread.
+Each composition releases its reference on disposal; the engine and its EGL context remain alive
+even when the reference count reaches zero. Some Adreno drivers leak a KGSL draw context for each
+new EGL context that renders to a window surface, exhausting the driver after about 200 screen
+opens (#5202). Reusing the engine avoids that context churn for both SurfaceView and TextureView.
+Views (including their SDK color gradings), renderers, swap chains, scenes, loaders, models,
+materials, environments and nodes still release their own resources when they leave composition.
+Do not call `destroy()` or `safeDestroy()` on the default engine. Passing either custom factory,
+for example `rememberEngine(engineCreator = { createEngine(it) })`, opts that call into a separate
+owned engine and EGL context, released with the existing backend-idle teardown on disposal.
+Resources can be shared between scenes using the default engine, but their owning helpers must
+outlive all consumers. This lifetime change applies to Android; other platforms keep their own
+engine lifecycle.
 
 **Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment` and `rememberKTXEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` still returns `null` for a new path while it loads. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 
 | Helper | Returns | Purpose |
 |--------|---------|---------|
-| `rememberEngine()` | `Engine` | Root Filament object — one per process |
+| `rememberEngine()` | `Engine` | Shared per process by default, retained at zero users; either custom creator opts into an owned engine |
 | `rememberModelLoader(engine)` | `ModelLoader` | Loads glTF/GLB models |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | Creates material instances |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | Loads HDR/KTX environments |
@@ -5842,7 +5908,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.72.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.79.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6047,7 +6113,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (Kotlin/JS + Filament.js)
 
-Package: `sceneview-web` v4.72.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.79.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 

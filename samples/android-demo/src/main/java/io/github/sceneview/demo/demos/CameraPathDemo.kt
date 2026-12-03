@@ -35,7 +35,14 @@ import io.github.sceneview.Aabb
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
+import io.github.sceneview.camera.CameraPathInterpolation
 import io.github.sceneview.camera.CameraPathPlayer
+import io.github.sceneview.camera.CameraPoseKeyframe
+import io.github.sceneview.camera.CameraShot
+import io.github.sceneview.camera.toPose
+import io.github.sceneview.fitDistanceForBounds
+import io.github.sceneview.node.ContactShadowContext
+import com.google.android.filament.LightManager
 import io.github.sceneview.camera.CameraPosePath
 import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
@@ -72,29 +79,34 @@ import java.util.Locale
 import io.github.sceneview.model.restPoseBoundingBox
 
 /**
- * **Camera path** — a keyframed camera move played around a car, the way a car commercial
- * turns round its subject.
+ * **Camera path** — a keyframed camera move played round a hero subject, the way a product
+ * film turns round what it sells.
  *
- * The camera is driven by [CameraPosePath.orbit]: one turn round the Toy Car, framed from the
- * subject's measured bounding box and the camera's real field of view, so the whole subject stays
- * in frame at every azimuth. A [CameraPathPlayer] owns the playhead; the scene's `onFrame` advances
- * it by the time between frames and writes the pose to the camera. The timeline bar plays, pauses
- * and scrubs the same playhead, so a scrubbed frame and a played frame at the same time are the
- * same pose.
+ * The subject is a mid-century lounge chair (Poly Haven, CC0): plywood shell, leather, a swivel base,
+ * a silhouette that changes with every angle. It replaced the Khronos Toy Car on its red cloth
+ * (2026 walkthrough: "2/10, the basic car"), and before it the Peugeot 2008 (trademark, #5247)
+ * and the Khronos Fox.
  *
- * The move waits for its subject. Until the car is loaded and drawn
+ * The move is [cinematicHeroPath]: a low three-quarter opening, a push in at hero height, a crane
+ * up round the side, a high pass behind and a descent back to the opening — one seamless loop,
+ * every distance derived from the subject's measured bounding box and the camera's real field of
+ * view ([fitDistanceForBounds]). A [CameraPathPlayer] owns the playhead; the scene's `onFrame`
+ * advances it by the time between frames and writes the pose to the camera. The timeline bar
+ * plays, pauses and scrubs the same playhead, so a scrubbed frame and a played frame at the same
+ * time are the same pose.
+ *
+ * Studio lighting: the studio HDR for ambient and reflections, a warm key from the front left, a
+ * cool rim from behind, and a procedural contact shadow that seats the chair on the floor.
+ *
+ * The move waits for its subject. Until the chair is loaded and drawn
  * ([io.github.sceneview.demo.FirstFrameState.sceneReady]) the demo's loading cover stays up, the
- * playhead holds at `0` and the timeline is disabled; the clock starts from `0` once the car is on
- * screen, so the first lap is never an empty stage.
+ * playhead holds at `0` and the timeline is disabled; the clock starts from `0` once the subject
+ * is on screen, so the first lap is never an empty stage.
  *
  * The camera manipulator is off (`cameraManipulator = null`): the path owns the camera, and a
  * manipulator would overwrite the scripted pose on the next frame.
  *
- * In QA mode the move starts paused at its first keyframe, so a capture is deterministic. The
- * subject used to be the Khronos Fox (2026-11-09: "the demo models look bad"); a car is what a
- * camera move like this is filmed round. It was then the Peugeot 2008, whose badges and lettering
- * put a third-party trademark on the demo's own stage (#5247): the Khronos Toy Car (CC0), a
- * clear-coated model car on its draped cloth, has none.
+ * In QA mode the move starts paused at its first keyframe, so a capture is deterministic.
  */
 @Composable
 fun CameraPathDemo(onBack: () -> Unit) {
@@ -112,7 +124,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
-    val instance = rememberModelInstance(modelLoader, SUBJECT_ASSET)
+    val instance = rememberModelInstance(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
     val renderInvalidator = rememberRenderInvalidator()
 
     val sky = themedStageSky()
@@ -156,22 +168,19 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
     // Remembered on its inputs: a timeline rebuilt on every composition would redo the spline.
     val path = remember(bounds, aspect) {
-        CameraPosePath.orbit(
+        cinematicHeroPath(
             bounds = bounds,
             // The default camera's 28 mm lens, the projection rememberCameraNode sets up.
             verticalFovDegrees = verticalFovDegreesForFocalLength(LENS_FOCAL_LENGTH_MM),
             aspect = aspect,
-            durationSeconds = ORBIT_SECONDS,
-            elevationDegrees = ORBIT_ELEVATION_DEGREES,
-            startAzimuthDegrees = ORBIT_START_AZIMUTH_DEGREES,
         )
     }
-    // Not autoPlay: a player that starts on composition runs its clock while the car is still
+    // Not autoPlay: a player that starts on composition runs its clock while the subject is still
     // loading, and the first lap plays round an empty stage.
     val player = rememberCameraPathPlayer(path, autoPlay = false)
     // Place the camera before the first frame: `onFrame` only fires once a frame was presented.
     LaunchedEffect(path) { cameraNode.applyPose(player.pose) }
-    // The clock starts from 0 once the car is loaded and drawn. QA mode stays paused at the
+    // The clock starts from 0 once the subject is loaded and drawn. QA mode stays paused at the
     // first keyframe, so a capture is deterministic.
     val sceneReady by firstFrame.sceneReady
     LaunchedEffect(player) {
@@ -182,12 +191,12 @@ fun CameraPathDemo(onBack: () -> Unit) {
     DemoScaffold(
         title = stringResource(R.string.demo_camera_path_title),
         onBack = onBack,
-        // The cover lifts on the car, not on the first frame: the move is round the car, and
+        // The cover lifts on the subject, not on the first frame: the move is round it, and
         // lifting before it lands showed the camera circling an empty floor.
         firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
-        // Pressed before the car is in, the ready effect still starts the clock again from 0.
+        // Pressed before the subject is in, the ready effect still starts the clock again from 0.
         onReset = { player.restart() },
         themedStage = true,
         bottomOverlay = {
@@ -231,6 +240,35 @@ fun CameraPathDemo(onBack: () -> Unit) {
                 size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
                 normal = Direction(y = 1f),
                 materialInstance = floorMaterial,
+            )
+            // Studio rig. Neither light casts a shadow map: the contact shadow below grounds
+            // the subject at every angle, with none of a shadow map's acne on a moving camera.
+            LightNode(
+                type = LightManager.Type.DIRECTIONAL,
+                apply = {
+                    intensity(KEY_LUX)
+                    color(1.0f, 0.95f, 0.88f)
+                    direction(-0.55f, -0.75f, -0.45f)
+                    castShadows(false)
+                },
+            )
+            LightNode(
+                type = LightManager.Type.DIRECTIONAL,
+                apply = {
+                    intensity(RIM_LUX)
+                    color(0.82f, 0.88f, 1.0f)
+                    direction(0.35f, -0.35f, 0.85f)
+                    castShadows(false)
+                },
+            )
+            ContactShadow(
+                size = Size(
+                    x = bounds.halfExtent.x * 2f * SHADOW_SPREAD,
+                    y = 0f,
+                    z = bounds.halfExtent.z * 2f * SHADOW_SPREAD,
+                ),
+                context = ContactShadowContext.Floor,
+                position = Position(y = SHADOW_LIFT),
             )
             instance?.let {
                 ModelNode(
@@ -320,15 +358,101 @@ internal fun formatClock(seconds: Float): String {
     return String.format(Locale.US, "%d:%02d", whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
 }
 
-/** The Khronos Toy Car (CC0): no badge, no lettering, no third-party trademark (#5247). */
-private const val SUBJECT_ASSET = "models/khronos_toy_car.glb"
+/**
+ * The move round [bounds]: five beats on one seamless, looping Catmull-Rom spline, always
+ * looking at the subject's centre. Each beat is an azimuth, an elevation and a distance as a
+ * multiple of the fitted distance — the one at which the whole box stays in frame at every
+ * azimuth — so the push in is the only moment the subject fills more than the frame.
+ *
+ * Pure apart from the library's maths, so the loop's seam and its framing are unit-tested.
+ */
+internal fun cinematicHeroPath(
+    bounds: Aabb,
+    verticalFovDegrees: Double,
+    aspect: Double,
+    durationSeconds: Float = HERO_PATH_SECONDS,
+): CameraPosePath {
+    val fit = fitDistanceForBounds(
+        bounds = bounds,
+        verticalFovDegrees = verticalFovDegrees,
+        aspect = aspect,
+        elevationDegrees = HERO_FIT_ELEVATION_DEGREES,
+    ).takeIf { it.isFinite() && it > 0f } ?: 1f
+    // The spline runs through positions, so a wide arc between two beats would cut its chord and
+    // swoop in on the subject: each authored segment is split into steps of at most
+    // HERO_MAX_ARC_STEP_DEGREES, in equal time, so the camera stays on the orbit between beats.
+    val segmentSeconds = durationSeconds / (HERO_BEATS.size - 1)
+    val samples = buildList {
+        HERO_BEATS.zipWithNext().forEachIndexed { segment, (from, to) ->
+            val arc = kotlin.math.abs(to.azimuthDegrees - from.azimuthDegrees)
+            val steps = kotlin.math.ceil(arc / HERO_MAX_ARC_STEP_DEGREES).toInt().coerceAtLeast(1)
+            for (step in 0 until steps) {
+                val f = step.toFloat() / steps
+                add(lerpBeat(from, to, f) to segmentSeconds * (segment + f))
+            }
+        }
+        add(HERO_BEATS.last() to durationSeconds)
+    }
+    val keyframes = samples.map { (beat, seconds) ->
+        CameraPoseKeyframe(
+            CameraShot(
+                target = bounds.center,
+                azimuthDegrees = beat.azimuthDegrees,
+                elevationDegrees = beat.elevationDegrees,
+                distance = fit * beat.distanceScale,
+            ).toPose(),
+            seconds,
+        )
+    }
+    return CameraPosePath(
+        keyframes = keyframes,
+        interpolation = CameraPathInterpolation.CatmullRom,
+        lookAt = bounds.center,
+        loop = true,
+    )
+}
+
+private fun lerpBeat(a: HeroBeat, b: HeroBeat, f: Float) = HeroBeat(
+    azimuthDegrees = a.azimuthDegrees + (b.azimuthDegrees - a.azimuthDegrees) * f,
+    elevationDegrees = a.elevationDegrees + (b.elevationDegrees - a.elevationDegrees) * f,
+    distanceScale = a.distanceScale + (b.distanceScale - a.distanceScale) * f,
+)
+
+private const val HERO_MAX_ARC_STEP_DEGREES = 20f
+
+/** One beat of [cinematicHeroPath]: where the camera is, round the subject. */
+internal data class HeroBeat(val azimuthDegrees: Float, val elevationDegrees: Float, val distanceScale: Float)
+
+/**
+ * Low three-quarter opening → push in at hero height → crane up round the side → high pass
+ * behind → back down to the opening. The last beat is the first one a full turn on, so the loop
+ * has no seam.
+ */
+internal val HERO_BEATS = listOf(
+    HeroBeat(azimuthDegrees = -35f, elevationDegrees = 8f, distanceScale = 1.05f),
+    HeroBeat(azimuthDegrees = 25f, elevationDegrees = 4f, distanceScale = 0.86f),
+    HeroBeat(azimuthDegrees = 110f, elevationDegrees = 24f, distanceScale = 1.0f),
+    HeroBeat(azimuthDegrees = 200f, elevationDegrees = 34f, distanceScale = 1.15f),
+    HeroBeat(azimuthDegrees = 325f, elevationDegrees = 8f, distanceScale = 1.05f),
+)
+
+/**
+ * A mid-century lounge chair (Poly Haven, CC0): moulded plywood shell, leather cushions, swivel
+ * base — the design piece a furniture brand shoots a product film round. No badge, no lettering,
+ * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
+ * asset bar).
+ */
+internal const val CAMERA_PATH_SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47
 private const val LENS_FOCAL_LENGTH_MM = 28.0
-private const val ORBIT_SECONDS = 16f
-private const val ORBIT_ELEVATION_DEGREES = 18f
-private const val ORBIT_START_AZIMUTH_DEGREES = 30f
+internal const val HERO_PATH_SECONDS = 20f
+private const val HERO_FIT_ELEVATION_DEGREES = 20.0
+private const val KEY_LUX = 70_000f
+private const val RIM_LUX = 45_000f
+private const val SHADOW_SPREAD = 1.5f
+private const val SHADOW_LIFT = 0.002f
 private const val FLOOR_SIZE = 40f
 private const val FLOOR_ROUGHNESS = 0.62f
 private const val SECONDS_PER_MINUTE = 60

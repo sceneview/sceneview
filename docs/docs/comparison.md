@@ -27,7 +27,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
     ```kotlin
     // build.gradle
-    implementation("io.github.sceneview:sceneview:4.72.0")
+    implementation("io.github.sceneview:sceneview:4.79.0")
 
     // One composable
     @Composable
@@ -36,11 +36,10 @@ An honest comparison for developers evaluating 3D and AR options.
         val modelLoader = rememberModelLoader(engine)
         val model = rememberModelInstance(modelLoader, "models/helmet.glb")
 
-        Scene(
+        SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
-            modelLoader = modelLoader,
-            cameraManipulator = rememberCameraManipulator()
+            modelLoader = modelLoader
         ) {
             model?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
         }

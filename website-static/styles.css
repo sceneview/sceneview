@@ -1,3 +1,6 @@
+@import url('/assets/fonts/fonts.css');
+@import url('/assets/tokens.css');
+@import url('/assets/chrome.css');
 /* ===================================================================
    SceneView Website — M3 Expressive Design System (see DESIGN.md)
    Colors: M3 Expressive from the SceneView design system
@@ -491,7 +494,7 @@ ul { list-style: none; }
 .hero__platform span:last-child {
   font-size: 0.625rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.15em;
 }
 
@@ -885,7 +888,7 @@ ul { list-style: none; }
   display: block;
   font-size: 0.625rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.15em;
   margin-bottom: 16px;
 }
@@ -1189,12 +1192,12 @@ ul { list-style: none; }
   /* 0.4 alpha on a #0d1117 terminal is 3.8:1 — under the 4.5:1 bar in both modes. */
   color: rgba(255, 255, 255, 0.62);
   margin-left: 16px;
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
 }
 
 .cta__terminal-body {
   padding: 24px;
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
   font-size: 0.9375rem;
   line-height: 1.7;
 }
@@ -1338,7 +1341,7 @@ ul { list-style: none; }
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-on-surface-variant);
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.08em;
   margin-top: 4px;
 }
@@ -1472,7 +1475,7 @@ ul { list-style: none; }
   text-align: center;
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.12em;
   color: rgba(203, 213, 225, 0.72);
   position: relative;
@@ -1530,7 +1533,7 @@ ul { list-style: none; }
   padding: 6px 16px;
   font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   color: var(--color-primary);
   background: rgba(0, 91, 193, 0.08);
@@ -1719,7 +1722,7 @@ ul { list-style: none; }
 .terminal-mockup__title {
   font-size: 0.6875rem;
   color: rgba(255, 255, 255, 0.62);
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
 }
 
 .terminal-mockup__body {
@@ -1773,7 +1776,7 @@ ul { list-style: none; }
   background: rgba(0, 0, 0, 0.3);
   border-radius: 6px;
   padding: 12px;
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
   font-size: 0.75rem;
   margin-bottom: 8px;
 }
@@ -1853,7 +1856,7 @@ ul { list-style: none; }
 .comparison__table thead th {
   font-weight: 700;
   font-size: 0.875rem;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.05em;
   color: var(--color-on-surface-variant);
   background: var(--color-surface-container);
@@ -2017,7 +2020,7 @@ ul { list-style: none; }
   display: inline-block;
   font-size: 0.6875rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   color: var(--color-primary);
   background: rgba(0, 91, 193, 0.08);
@@ -2118,7 +2121,7 @@ ul { list-style: none; }
   display: inline-block;
   font-size: 0.6875rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   color: var(--color-status-stable);
   background: rgba(22, 163, 74, 0.08);
@@ -2357,7 +2360,7 @@ ul { list-style: none; }
   display: inline-block;
   font-size: 0.6875rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   color: var(--color-primary);
   margin-bottom: 8px;
@@ -2381,7 +2384,7 @@ ul { list-style: none; }
   background: #0f172a;
   border-radius: 8px;
   padding: 10px 14px;
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
   font-size: 0.75rem;
   line-height: 1.5;
   color: rgba(203, 213, 225, 1);
@@ -2423,7 +2426,7 @@ ul { list-style: none; }
   display: inline-block;
   font-size: 0.5625rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.12em;
   margin-bottom: 12px;
   padding: 3px 8px;
@@ -2541,7 +2544,7 @@ ul { list-style: none; }
 
 .platform-card-v2__renderer {
   font-size: 0.6875rem;
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
   color: var(--color-on-surface-variant);
   margin-top: auto;
 }
@@ -2628,7 +2631,7 @@ ul { list-style: none; }
 .runs-on__maturity {
   font-size: 0.625rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   padding: 4px 10px;
   border-radius: 6px;
@@ -2740,7 +2743,7 @@ ul { list-style: none; }
 .devtools__card:hover { transform: translateY(-4px); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
 .devtools__card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-height: 28px; }
 .devtools__card-icon { font-size: 28px; color: var(--color-primary); }
-.devtools__card-badge { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; background: var(--color-primary); color: var(--color-on-primary); padding: 2px 10px; border-radius: 999px; }
+.devtools__card-badge { font-size: 0.75rem; font-weight: 600; text-transform:none; letter-spacing: 0.05em; background: var(--color-primary); color: var(--color-on-primary); padding: 2px 10px; border-radius: 999px; }
 .devtools__card-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 12px; }
 .devtools__card-text { font-size: 0.95rem; color: var(--color-on-surface-variant); line-height: 1.6; }
 .devtools__card-text a { color: var(--color-primary); text-decoration: underline; }
@@ -3045,7 +3048,7 @@ ul { list-style: none; }
   display: inline-block;
   font-size: 0.625rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.1em;
   color: var(--color-primary);
   background: rgba(0, 91, 193, 0.08);
@@ -3499,7 +3502,7 @@ summary:focus-visible,
 }
 
 .aiset__file {
-  font-family: var(--font-mono);
+  font-family:var(--font-sans, Inter, system-ui, sans-serif);
   font-size: 0.8125rem;
   color: var(--color-on-surface);
   background: var(--color-surface-container);
@@ -3606,3 +3609,5 @@ summary:focus-visible,
   color: #cbd5e1;
   flex-shrink: 0;
 }
+
+:root,:root[data-theme=light],:root[data-theme=dark]{--color-inverse-surface:var(--md-sys-color-inverse-surface);--color-inverse-on-surface:var(--md-sys-color-inverse-on-surface);--color-surface:var(--md-sys-color-surface);--color-tertiary-container:var(--md-sys-color-tertiary-container);--color-primary:var(--md-sys-color-primary);--color-secondary-container:var(--md-sys-color-secondary-container);--color-surface-container-high:var(--md-sys-color-surface-container-high);--color-on-primary-container:var(--md-sys-color-on-primary-container);--color-surface-container-low:var(--md-sys-color-surface-container-low);--color-primary-container:var(--md-sys-color-primary-container);--color-secondary:var(--md-sys-color-secondary);--color-on-surface:var(--md-sys-color-on-surface);--color-outline:var(--md-sys-color-outline);--color-surface-container-lowest:var(--md-sys-color-surface-container-lowest);--color-surface-container:var(--md-sys-color-surface-container);--color-outline-variant:var(--md-sys-color-outline-variant);--color-surface-dim:var(--md-sys-color-surface-dim);--color-surface-container-highest:var(--md-sys-color-surface-container-highest);--color-on-primary:var(--md-sys-color-on-primary);--color-on-surface-variant:var(--md-sys-color-on-surface-variant);--color-on-secondary-container:var(--md-sys-color-on-secondary-container);--color-tertiary:var(--md-sys-color-tertiary);--color-on-tertiary-container:var(--md-sys-color-on-tertiary-container);--font-body:var(--font-sans);--font-heading:var(--font-sans);}

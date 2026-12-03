@@ -14,40 +14,86 @@ const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
-test('both pages use only the approved public repository count claim', () => {
-  for (const [page, html] of [['index.html', home], ['companies.html', companies]]) {
-    const text = staticHtml(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
-    const claims = text.match(/\b(?:over\s+|at\s+least\s+|more\s+than\s+)?\d[\d,]*\+?\s+(?:distinct\s+)?public\s+repositories(?:\s+declare\s+it\s+as\s+a\s+dependency)?/gi) || [];
-    assert.ok(claims.length, `${page} must include the adoption claim`);
-    for (const claim of claims) {
-      assert.equal(claim, 'over 500 public repositories declare it as a dependency', page);
+test('the five primary pages share one navigation and accurate platform labels', () => {
+  const expected = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'];
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
+    const html = read(file);
+    const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
+    assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
+    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
+    const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
+    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
+  }
+  const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
+  assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
+  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.arcamera/);
+  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.willitfit/);
+  assert.match(universes, /href="\/shopify\/"/);
+  assert.ok((home.match(/<canvas\b/g) || []).length <= 2, 'the home draws at most two WebGL canvases');
+  assert.match(home, /Android <b>Stable/);
+  assert.match(home, /Web \+ Desktop <b>Alpha/);
+});
+
+test('the production evidence survives without JavaScript and remains dated', () => {
+  const production = staticHtml(read('production.html'));
+  for (const name of ['Volkswagen', 'myAudi', 'My Porsche', 'My CUPRA', 'Philips Hue', 'Medal', 'IKEA', 'Bitkey', 'Vocable']) {
+    assert.ok(production.includes(name), name);
+  }
+  assert.match(production, /not endorsements/);
+  assert.equal((production.match(/Public build dependency/g) || []).length, 2);
+  assert.equal((production.match(/Google Play build/g) || []).length, 7);
+  assert.match(production, /November 17, 2026/);
+});
+
+test('the demo and reference pages are real pages again, reachable from the current site', () => {
+  // #5335 had turned these into redirects; the app, the MCP and shared links still open
+  // /open?demo=, /view?url= and /rerun/?url=, and the demos had no equivalent elsewhere.
+  const restored = ['view.html', 'web.html', 'geometry-demo.html', 'scene-lab.html', 'platforms-showcase.html',
+    'open/index.html', 'preview/index.html', 'rerun/index.html', 'showcase.html', 'use-cases.html',
+    'companies.html', 'ai-3d.html'];
+  for (const file of restored) {
+    const html = read(file);
+    assert.doesNotMatch(html, /http-equiv="refresh"/, file);
+    assert.ok(html.length > 5000, file);
+  }
+  // The pages with the old header lead to the five current entries, nothing retired.
+  for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
+    const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+  }
+  // Every main page's footer links the demos, so none of them is an orphan.
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
+    const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
+    for (const href of ['/showcase.html', '/view.html', '/geometry-demo.html', '/rerun/', '/scene-lab.html', '/web.html', '/ai-3d.html', '/companies.html', '/use-cases.html', '/platforms-showcase.html']) {
+      assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
   }
+  // The viewers read the link they were opened with.
+  assert.match(read('view.html'), /searchParams|URLSearchParams/);
+  assert.match(read('rerun/index.html'), /URLSearchParams/);
+  assert.match(read('open/index.html'), /URLSearchParams|location\.search/);
 });
 
-test('the adoption figure links directly to a dated, reproducible source', () => {
-  assert.match(home, /href="\/companies\.html#adoption"[^>]*>over 500 public repositories/);
-  const adoption = companies.match(/<section id="adoption"[\s\S]*?<\/section>/)[0];
-  const link = adoption.match(/href="(https:\/\/github\.com\/search\?[^"]+)"/);
-  assert.ok(link, 'the adoption section must link to GitHub code search');
-  const url = new URL(link[1].replaceAll('&amp;', '&'));
-  assert.equal(url.searchParams.get('type'), 'code');
-  assert.equal(url.searchParams.get('q'), '"io.github.sceneview:" -org:sceneview -user:ThomasGorisse');
-  assert.match(adoption, /<time datetime="\d{4}-\d{2}-\d{2}">[^<]+<\/time>/);
+test('sponsor destinations are Open Collective first and GitHub Sponsors second', () => {
+  const html = read('sponsors.html');
+  const destinations = [...html.matchAll(/href="(https:\/\/(?:opencollective.com|github.com\/sponsors)[^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(destinations, ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
 });
 
-test('the companies anchor reserves the fixed header plus the home page gap', () => {
-  assert.match(companies, /html\s*\{\s*scroll-padding-top:\s*calc\(var\(--nav-height\) \+ 16px\)/);
-});
-
-test('both pages include adopter names in their HTML without JavaScript', () => {
-  const proof = staticHtml(home).match(/<section[^>]+id="proof"[\s\S]*?<\/section>/)[0];
-  const adoption = staticHtml(companies).match(/<section id="adoption"[\s\S]*?<\/section>/)[0];
-  for (const name of ['Medal', 'IKEA', 'Bitkey', 'Vocable']) {
-    assert.ok(proof.includes(name), `home HTML must name ${name}`);
-    assert.ok(adoption.includes(name), `companies HTML must name ${name}`);
-  }
-  assert.doesNotMatch(home + companies, /<script[^>]+adoption-orgs\.js/);
+test('theme selection follows the query, saved choice and system in that order', () => {
+  const system = { matches: true, addEventListener(event, callback) { this.change = callback; } };
+  let saved = 'light';
+  const context = { document: { documentElement: { dataset: {} } }, location: { search: '?theme=dark' }, localStorage: { getItem: () => saved }, matchMedia: () => system, URLSearchParams };
+  runInNewContext(read('assets/theme.js'), context);
+  assert.equal(context.document.documentElement.dataset.theme, 'dark');
+  context.location.search = '?theme=light'; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'light');
+  context.location.search = ''; saved = 'dark'; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'dark');
+  saved = undefined; system.matches = false; system.change();
+  assert.equal(context.document.documentElement.dataset.theme, 'light');
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {
@@ -246,3 +292,78 @@ for (const registered of [true, false]) {
     assert.deepEqual(f.calls, ['destroy', 'lose', 'restore']);
   });
 }
+
+test('home fetches no rendering scripts for mobile, coarse pointer, reduced motion or save-data', async () => {
+  const boot = read('assets/v2.js');
+  for (const criterion of ['max-width: 820px', 'pointer: coarse', 'prefers-reduced-motion: reduce', 'saveData', 'desktop']) {
+    const requests = [];
+    const document = {
+      documentElement: {dataset: {}}, getElementById: () => null,
+      querySelectorAll: () => [], querySelector: selector => selector === '.world' ? {} : null,
+      createElement: () => ({}), head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
+    };
+    runInNewContext(boot, {document, navigator: {connection: {saveData: criterion === 'saveData'}},
+      matchMedia: query => ({matches: criterion !== 'desktop' && query.includes(criterion)})});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(requests, criterion === 'desktop' ? ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0', '/assets/world.js'] : [], criterion);
+  }
+  assert.doesNotMatch(home, /<script\b[^>]*\bsrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+});
+
+test('mobile scene consent is per canvas and dependencies load once after the first gesture', async () => {
+  const requests = [], started = [], window = {};
+  function canvas() {
+    const classes = new Set(), children = [];
+    return {parentElement: {classList: {add: name => classes.add(name), remove: name => classes.delete(name)},
+      append: control => children.push(control), children}};
+  }
+  const a = canvas(), b = canvas();
+  const document = {
+    querySelectorAll: () => ['/js/filament/filament.js','/js/sceneview.js'].map(src => ({dataset: {sceneSrc: src}})),
+    createElement: () => ({addEventListener(type, callback) {this[type] = callback;}, remove() {}}),
+    head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
+  };
+  runInNewContext(read('assets/scene-gate.js'), {window, document, navigator: {}, matchMedia: () => ({matches: true})});
+  const first = window.SVSceneGate.run(a, () => started.push('a'));
+  const second = window.SVSceneGate.run(b, () => started.push('b'));
+  assert.deepEqual(requests, []);
+  assert.deepEqual(started, []);
+  assert.equal(a.parentElement.children[0].textContent, 'Voir en 3D');
+  a.parentElement.children[0].click(); await first;
+  assert.deepEqual(requests, ['/js/filament/filament.js','/js/sceneview.js']);
+  assert.deepEqual(started, ['a']);
+  b.parentElement.children[0].click(); await second;
+  assert.equal(requests.length, 2);
+  assert.deepEqual(started, ['a','b']);
+});
+
+test('both site generations share static chrome and every home poster fits the byte budget', () => {
+  const {statSync, readdirSync} = require('node:fs');
+  const pages = ['index.html','docs.html','playground.html','production.html','sponsors.html','teams.html','404.html','view.html','web.html','companies.html'];
+  const footer = home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0];
+  for (const file of pages) {
+    const html = read(file);
+    assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
+  }
+  for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
+  for (const stylesheet of ['assets/v2.css','assets/site.css','styles.css']) {
+    assert.match(read(stylesheet), /@import url\('\/assets\/tokens.css'\)/);
+    assert.match(read(stylesheet), /@import url\('\/assets\/chrome.css'\)/);
+  }
+});
+
+test('demo dependency placeholders and resource hints cannot fetch the renderer before consent', () => {
+  for (const file of ['web.html','ai-3d.html','platforms-showcase.html','scene-lab.html','embed/index.html','preview/index.html','preview/embed.html']) {
+    const html = read(file);
+    assert.doesNotMatch(html, /<link\b[^>]*(?:preload|prefetch)[^>]*(?:filament|sceneview\.js)/, file);
+    const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => m[1]);
+    for (const attributes of scripts.filter(s => /filament|sceneview\.js/.test(s))) {
+      assert.match(attributes, /type="text\/plain"/, file);
+      assert.match(attributes, /data-scene-src=/, file);
+      assert.doesNotMatch(attributes, /(?:^|\s)src=/, file);
+    }
+  }
+  for (const file of ['view.html','open/index.html']) assert.match(read(file), /async function loadViewerScripts\(\) \{\s*await SVSceneGate.wait\(/, file);
+});

@@ -23,6 +23,8 @@ FILES = (
     ".github/copilot-instructions.md",
     "pro/gpt-store/gpt-instructions.md",
     "agents/OPENAI-PLUGIN.md",
+    "agents/cursor/sceneview.mdc",
+    "agents/AGENTS-snippet.md",
     "context7.json",
 )
 COORDINATE = re.compile(r"(io\.github\.sceneview:[\w.-]+:)([0-9][\w.+-]*)")

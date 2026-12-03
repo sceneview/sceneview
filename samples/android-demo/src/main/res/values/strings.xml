@@ -17,7 +17,7 @@
 
     <!-- Navigation -->
     <string name="tab_about">About</string>
-    <string name="tab_ar_view">AR View</string>
+    <string name="tab_ar_view">AR</string>
 
     <!-- Explore screen -->
     <string name="explore_search_placeholder">Search 3D models on %1$s</string>
@@ -80,22 +80,20 @@
     <!-- AR screen -->
 
     <!-- AR launcher screen -->
-    <string name="ar_experiences_title">AR Experiences</string>
-    <string name="ar_experiences_tagline">Place models, scan faces, anchor to terrain.</string>
+    <string name="ar_experiences_title">Augmented reality</string>
+    <string name="ar_experiences_tagline">Put 3D in your room: place it, measure it, ask about it.</string>
     <string name="ar_status_ready">AR supported on this device.</string>
     <string name="ar_status_not_installed">AR works on this device — ARCore will install on first launch.</string>
     <string name="ar_status_apk_old">AR works on this device — an ARCore update is available.</string>
     <string name="ar_status_unsupported">Live AR is not supported on this device, but you can still explore the AR demos below to see how the SDK is used.</string>
     <string name="ar_status_unknown_error">Couldn\'t check AR availability. Try one of the demos below to see how the SDK is used.</string>
     <string name="ar_status_checking">Checking AR availability…</string>
+    <string name="ar_check_again">Check again</string>
     <string name="ar_cta_checking">Checking…</string>
     <string name="ar_cta_grant_camera">Grant Camera Access</string>
-    <string name="ar_cta_start_camera">Start AR Camera</string>
+    <string name="ar_cta_start_camera">Place a model in your room</string>
     <!-- Section header above the curated AR demo grid (#2231). -->
     <string name="ar_featured_section">Featured</string>
-    <!-- Section header above the full AR demo list. %d is the total AR demo count
-         (featured + remaining) so users see how much there is at a glance (#2231). -->
-    <string name="ar_all_demos_section">All AR demos (%d)</string>
     <string name="ar_pick_a_model">Pick a model</string>
     <!-- Canonical placement picker (PlacementModelPicker.kt) — shared by the AR View
          tab and the `ar-placement` demo (#2482). -->
@@ -121,16 +119,6 @@
     <string name="ar_permission_open_settings">Open settings</string>
 
     <!-- Featured AR demos on the AR launcher -->
-    <string name="featured_ar_placement_title">Place in AR</string>
-    <string name="featured_ar_placement_subtitle">Point at the floor and the model appears</string>
-    <string name="featured_ar_face_title">Augmented Faces</string>
-    <string name="featured_ar_face_subtitle">Face mesh tracking and overlays</string>
-    <string name="featured_ar_cloud_anchor_title">Cloud Anchors</string>
-    <string name="featured_ar_cloud_anchor_subtitle">Persistent multi-user anchors</string>
-    <string name="featured_ar_geospatial_title">Geospatial</string>
-    <string name="featured_ar_geospatial_subtitle">Anchors on the map, buildings and terrain as meshes</string>
-    <string name="featured_ar_depth_occlusion_title">Depth Occlusion</string>
-    <string name="featured_ar_depth_occlusion_subtitle">Real-world depth masks virtual objects</string>
 
     <!-- Samples screen -->
     <string name="samples_back">Back</string>
@@ -156,8 +144,8 @@
     <string name="show_more_state_collapsed">Collapsed</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
-    <string name="whats_new_sheet_subtitle">Recently shipped and fixed, straight from the release notes</string>
-    <string name="whats_new_in_review_header">New in this build — try them</string>
+    <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>
+    <string name="whats_new_in_review_header">Just arrived</string>
     <string name="whats_new_release_version">v%s</string>
     <string name="whats_new_category_added">Added</string>
     <string name="whats_new_category_fixed">Fixed</string>
@@ -251,6 +239,14 @@
     <string name="consent_dont_share">Don\'t share</string>
     <string name="settings_notifications_title">Notifications</string>
     <string name="settings_notifications_supporting">New samples and releases, a few times a month at most.</string>
+    <!-- "Your team ships SceneView?" (teamcard/TeamCard.kt): an in-app card, never a push.
+         Verbatim from the "Used in" docs (sceneview#5280): no price, no paid offer, no service. -->
+    <string name="team_card_title">Your team ships SceneView?</string>
+    <string name="team_card_body">Tell us your app\'s name. It goes into the Used in list once you\'ve approved the line, and you can reach the maintainer directly when something breaks.</string>
+    <string name="team_card_mail">Email us</string>
+    <string name="team_card_dismiss">Dismiss</string>
+    <string name="team_card_no_mail_app">No email app on this device. Write to %1$s.</string>
+    <string name="about_group_teams">For teams</string>
     <string name="push_prompt_title">Get notified when new samples land</string>
     <string name="push_prompt_body">A short note when a new sample or a release ships, a few times a month at most. You can turn it off in About › Privacy &amp; notifications at any time.</string>
     <string name="push_prompt_notify_me">Notify me</string>
@@ -290,6 +286,8 @@
     <string name="demo_source_bundled">Built-in model</string>
     <!-- Settings-sheet actions + stalled-load card (DemoScaffold). -->
     <string name="demo_menu_qa_mode">QA mode</string>
+    <!-- The dock item that eases a 3D camera back to its home framing (CameraRecenter.kt). -->
+    <string name="demo_recenter">Recenter</string>
     <string name="demo_loading_scene_cd">Scene loading</string>
     <string name="demo_scene_ready_cd">Scene ready</string>
     <string name="demo_loading_stalled_title">Still loading…</string>
@@ -392,7 +390,7 @@
     <!-- A deep link to a demo removed with no replacement (DeepLinkRouter.REMOVED_DEMO_IDS). %1$s is its old title. -->
     <string name="deep_link_removed_demo">%1$s was removed from the SceneView demo app</string>
     <string name="open_model_failed">Couldn\'t open that file — SceneView reads .3mf, .glb, .gltf, .stl, .obj and .ply</string>
-    <string name="ar_placement_floor">Surface</string>
+    <string name="ar_placement_floor">Floor</string>
     <string name="ar_placement_wall">Wall</string>
     <string name="ar_placement_wall_model">TV</string>
     <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
@@ -413,8 +411,7 @@
     <string name="spatial_back_to_card">Back to 3D answer</string>
     <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
     <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
-    <string name="spatial_ar_note">Real scale · 1 metre in the payload = 1 metre in AR. Compare visually; placement depends on surface tracking.</string>
-    <string name="spatial_footnote">SceneView demonstrates the component that turns an assistant’s spatial answer into 3D and AR. This is not an integration with any vendor’s app. Parsing runs on device, without an LLM or network. No automatic fit detection or accuracy claim.</string>
+    <string name="spatial_ar_note">Real scale · 1 metre here is 1 metre in your room. Compare visually; placement depends on surface tracking.</string>
     <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
     <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
     <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>

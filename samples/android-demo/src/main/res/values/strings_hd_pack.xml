@@ -58,6 +58,11 @@
     <string name="demo_model_desc_hd_ikea_kallax_shelf">1.47 m, real size · HD</string>
     <string name="demo_model_desc_hd_ikea_linnmon_alex_desk">1.50 m, real size · HD</string>
     <string name="demo_model_desc_hd_ikea_trensum_mirror">33 cm, real size · HD</string>
+    <string name="demo_model_desc_polyhaven_lounge_chair">1.19 m, real size · plywood and leather</string>
+    <string name="demo_model_desc_polyhaven_modern_arm_chair">1.02 m, real size · leather and oak</string>
+    <string name="demo_model_desc_polyhaven_green_chair">1.06 m, real size · velvet and carved wood</string>
+    <string name="demo_model_desc_polyhaven_metal_stool">47 cm, real size · steel and wood</string>
+    <string name="demo_model_desc_polyhaven_wall_clock">32 cm, real size · steel and glass</string>
     <string name="demo_model_desc_hd_rivet_sloane_sofa">2.14 m, real size · HD</string>
     <string name="demo_model_desc_hd_stone_beam_dalton_sofa">2.37 m, real size · HD</string>
     <string name="demo_model_desc_hd_rivet_aiden_armchair">93 cm, real size · HD</string>

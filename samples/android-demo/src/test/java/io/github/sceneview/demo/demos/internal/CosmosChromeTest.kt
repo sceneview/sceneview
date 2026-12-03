@@ -9,11 +9,29 @@ import org.junit.Test
 class CosmosChromeTest {
 
     @Test
-    fun `the scene switch offers the four scenes, once each`() {
+    fun `the scene switch offers the four scenes once each, Spacetime after Star`() {
         assertEquals(
-            listOf(CosmosScene.Galaxy, CosmosScene.Star, CosmosScene.Burst, CosmosScene.Flow),
+            listOf(
+                CosmosStop(CosmosScene.Galaxy),
+                CosmosStop(CosmosScene.Star),
+                CosmosStop(CosmosScene.Star, spacetime = true),
+                CosmosStop(CosmosScene.Burst),
+                CosmosStop(CosmosScene.Flow),
+            ),
             CosmosChrome.switchOrder,
         )
+        assertEquals(
+            listOf("cosmos_scene_galaxy", "cosmos_scene_star", "cosmos_spacetime", "cosmos_scene_burst", "cosmos_scene_flow"),
+            CosmosChrome.switchOrder.map(CosmosChrome::switchTestTag),
+        )
+    }
+
+    @Test
+    fun `the checked segment is what is on screen`() {
+        assertEquals(CosmosStop(CosmosScene.Star, spacetime = true), CosmosChrome.stopOnScreen(CosmosScene.Star, true))
+        assertEquals(CosmosStop(CosmosScene.Star), CosmosChrome.stopOnScreen(CosmosScene.Star, false))
+        // Spacetime belongs to the Star scene: a stale flag elsewhere checks the scene.
+        assertEquals(CosmosStop(CosmosScene.Flow), CosmosChrome.stopOnScreen(CosmosScene.Flow, true))
     }
 
     @Test
@@ -55,15 +73,6 @@ class CosmosChromeTest {
         assertEquals(
             CosmosScene.Flow.caption,
             CosmosChrome.status(CosmosScene.Flow, null, spacetime = true, CosmosFocus.System, legend),
-        )
-    }
-
-    @Test
-    fun `every scene has its own switch tag`() {
-        val tags = CosmosScene.entries.map(CosmosChrome::switchTestTag)
-        assertEquals(
-            listOf("cosmos_scene_galaxy", "cosmos_scene_star", "cosmos_scene_burst", "cosmos_scene_flow"),
-            tags,
         )
     }
 }

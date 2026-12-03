@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -33,6 +34,22 @@ import kotlinx.coroutines.flow.first
 internal suspend fun awaitRenderingEnabled(shouldRender: State<Boolean>) {
     if (shouldRender.value) return
     snapshotFlow { shouldRender.value }.first { it }
+}
+
+/**
+ * The lifecycle half of [SceneView]'s render loop (#5330): suspends until [isResumed] reads
+ * `true`, then returns. Returns immediately, without allocating, when it already does.
+ *
+ * Same rule as [awaitRenderingEnabled], for the background: a paused host must **park** the loop,
+ * not poll it. The loop used to wait out a pause with `delay(100)`, which renders nothing yet
+ * wakes the main thread 10 times a second for as long as the app stays in the background (the AR
+ * loop did the same at 60 Hz, ~11 % CPU on a Pixel 3a until Android killed the process).
+ * Suspending on the [StateFlow] schedules nothing until the lifecycle observer writes `true`, and
+ * resumes on that write itself, so the first frame after `ON_RESUME` waits for no poll tick.
+ */
+internal suspend fun awaitLifecycleResumed(isResumed: StateFlow<Boolean>) {
+    if (isResumed.value) return
+    isResumed.first { it }
 }
 
 /**

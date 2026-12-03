@@ -4,16 +4,25 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.NightsStay
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +43,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
@@ -150,26 +169,60 @@ fun ARPoolDemo(onBack: () -> Unit) {
     key(restart) { PoolSession(choices, onBack, onRestart = { restart++ }) }
 }
 
-/** The liner finishes, as linear RGB. */
-internal enum class PoolLiner(@StringRes val label: Int, val red: Float, val green: Float, val blue: Float) {
-    WHITE(R.string.ar_pool_liner_white, 0.85f, 0.89f, 0.91f),
-    SAND(R.string.ar_pool_liner_sand, 0.74f, 0.60f, 0.39f),
-    LIGHT_GRAY(R.string.ar_pool_liner_gray, 0.45f, 0.48f, 0.50f),
-    BLUE(R.string.ar_pool_liner_blue, 0.17f, 0.45f, 0.71f),
+/** The liner finishes, as linear RGB plus an sRGB swatch for the Over-Media HUD. */
+internal enum class PoolLiner(
+    @StringRes val label: Int,
+    val red: Float,
+    val green: Float,
+    val blue: Float,
+    val swatch: Color,
+) {
+    WHITE(R.string.ar_pool_liner_white, 0.85f, 0.89f, 0.91f, Color(0xFFE7EFF3)),
+    SAND(R.string.ar_pool_liner_sand, 0.74f, 0.60f, 0.39f, Color(0xFFD8BE91)),
+    LIGHT_GRAY(R.string.ar_pool_liner_gray, 0.45f, 0.48f, 0.50f, Color(0xFF9EA5AA)),
+    BLUE(R.string.ar_pool_liner_blue, 0.17f, 0.45f, 0.71f, Color(0xFF4298D9)),
     ;
 
     val next: PoolLiner get() = entries[(ordinal + 1) % entries.size]
+}
+
+/** Coping stone border finishes, as linear RGB. */
+internal enum class PoolCoping(
+    @StringRes val label: Int,
+    val red: Float,
+    val green: Float,
+    val blue: Float,
+) {
+    LIMESTONE(R.string.ar_pool_coping_limestone, 0.70f, 0.66f, 0.58f),
+    TRAVERTINE(R.string.ar_pool_coping_travertine, 0.62f, 0.50f, 0.38f),
+    DARK_BASALT(R.string.ar_pool_coping_basalt, 0.16f, 0.17f, 0.19f),
+    ;
+
+    val next: PoolCoping get() = entries[(ordinal + 1) % entries.size]
+}
+
+/** Display scale: 1:10 lets anyone inspect the pool indoors on a table; 1:1 digs into a real lawn. */
+internal enum class PoolScaleMode(@StringRes val label: Int, val scale: Float) {
+    TABLETOP(R.string.ar_pool_scale_tabletop, 0.10f),
+    GARDEN(R.string.ar_pool_scale_garden, 1f),
+    ;
+
+    val toggled: PoolScaleMode get() = if (this == GARDEN) TABLETOP else GARDEN
 }
 
 @Stable
 private class PoolChoices {
     var preset by mutableStateOf(PoolPreset.FAMILY)
     var liner by mutableStateOf(PoolLiner.WHITE)
+    var coping by mutableStateOf(PoolCoping.LIMESTONE)
+    var scaleMode by mutableStateOf(PoolScaleMode.GARDEN)
     var night by mutableStateOf(false)
 
     fun reset() {
         preset = PoolPreset.FAMILY
         liner = PoolLiner.WHITE
+        coping = PoolCoping.LIMESTONE
+        scaleMode = PoolScaleMode.GARDEN
         night = false
     }
 }
@@ -202,9 +255,13 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     val spec = choices.preset.spec
     val qaState = DemoSettings.qaDemoState.takeIf { qaStateOverridesAllowed() }
     val preview = qaState == POOL_PREVIEW_QA_STATE
-    val poolScale = if (qaState == POOL_MINIATURE_QA_STATE) MINIATURE_SCALE else 1f
+    val poolScale = when {
+        qaState == POOL_MINIATURE_QA_STATE -> MINIATURE_SCALE
+        preview -> 1f
+        else -> choices.scaleMode.scale
+    }
     PoolMaterialSync(
-        materials, spec, choices.liner, night,
+        materials, spec, choices.liner, choices.coping, night,
         veilAtNight = if (preview) NIGHT_VEIL_PREVIEW else NIGHT_VEIL_AR,
     )
 
@@ -237,9 +294,18 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
     val dimensions = stringResource(
-        R.string.ar_pool_dimensions, spec.length.toInt(), spec.width.toInt(), spec.shallowDepth, spec.deepDepth,
+        R.string.ar_pool_dimensions,
+        spec.length.toInt(),
+        spec.width.toInt(),
+        spec.surfaceAreaM2.roundToInt(),
+        spec.waterVolumeM3.roundToInt(),
     )
-    val header = if (poolScale == 1f) dimensions else stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
+    val header = when {
+        qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
+        !preview && choices.scaleMode == PoolScaleMode.TABLETOP ->
+            stringResource(R.string.ar_pool_dimensions_tabletop, dimensions)
+        else -> dimensions
+    }
     DemoScaffold(
         monitorArMotionSensors = true,
         title = stringResource(R.string.demo_ar_pool_title),
@@ -251,10 +317,17 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
         controls = { PoolControls(choices, state) },
         dock = listOf(
             DockItem(
-                icon = Icons.Outlined.Palette,
-                label = stringResource(R.string.ar_pool_liner_label, stringResource(choices.liner.label)),
-                caption = stringResource(R.string.ar_pool_liner),
-                onClick = { choices.liner = choices.liner.next },
+                icon = Icons.Outlined.AspectRatio,
+                label = stringResource(R.string.ar_pool_scale_label, stringResource(choices.scaleMode.label)),
+                caption = stringResource(R.string.ar_pool_scale_dock),
+                selected = choices.scaleMode == PoolScaleMode.TABLETOP,
+                onClick = { choices.scaleMode = choices.scaleMode.toggled },
+            ),
+            DockItem(
+                icon = Icons.Outlined.Layers,
+                label = stringResource(R.string.ar_pool_coping_label, stringResource(choices.coping.label)),
+                caption = stringResource(R.string.ar_pool_coping_dock),
+                onClick = { choices.coping = choices.coping.next },
             ),
             DockItem(
                 icon = Icons.Outlined.NightsStay,
@@ -292,7 +365,17 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
                 }
                 DemoStatusBanner(message, tone = DemoStatusTone.Guidance)
                 PlacementActionCard(card, null, { state.keepScanning(SystemClock.uptimeMillis()) }, ::reset, onRestart)
-                if (placed && card == null) PoolSizePill(choices.preset) { choices.preset = it }
+                if (placed && card == null) {
+                    PoolConfiguratorBar(
+                        preset = choices.preset,
+                        liner = choices.liner,
+                        scaleMode = choices.scaleMode,
+                        showScaleSwitch = !preview && qaState != POOL_MINIATURE_QA_STATE,
+                        onSelectPreset = { choices.preset = it },
+                        onSelectLiner = { choices.liner = it },
+                        onSelectScale = { choices.scaleMode = it },
+                    )
+                }
             }
         },
     ) {
@@ -376,13 +459,23 @@ private fun PoolPreviewScene(
     }
 }
 
-/** The sheet: size, liner, night, and the accessible move / turn buttons. No resize. */
+/** The sheet: scale, size, liner, coping stone, night, and the accessible move / turn buttons. */
 @Composable
 private fun PoolControls(choices: PoolChoices, state: AutoPlacementState) {
     Text(
         text = stringResource(R.string.ar_pool_intro),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(SceneViewTokens.Space.md))
+    Text(stringResource(R.string.ar_pool_scale), style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(SceneViewTokens.Space.sm))
+    ConnectedChoiceRow(
+        options = PoolScaleMode.entries,
+        selected = choices.scaleMode,
+        onSelect = { choices.scaleMode = it },
+        label = { stringResource(it.label) },
+        optionTestTag = { "pool_scale_${it.name.lowercase()}" },
     )
     Spacer(Modifier.height(SceneViewTokens.Space.md))
     Text(stringResource(R.string.ar_pool_size), style = MaterialTheme.typography.labelLarge)
@@ -403,6 +496,16 @@ private fun PoolControls(choices: PoolChoices, state: AutoPlacementState) {
         onSelect = { choices.liner = it },
         label = { stringResource(it.label) },
         optionTestTag = { "pool_liner_${it.name.lowercase()}" },
+    )
+    Spacer(Modifier.height(SceneViewTokens.Space.md))
+    Text(stringResource(R.string.ar_pool_coping), style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(SceneViewTokens.Space.sm))
+    ConnectedChoiceRow(
+        options = PoolCoping.entries,
+        selected = choices.coping,
+        onSelect = { choices.coping = it },
+        label = { stringResource(it.label) },
+        optionTestTag = { "pool_coping_${it.name.lowercase()}" },
     )
     Spacer(Modifier.height(SceneViewTokens.Space.md))
     SwitchRow(
@@ -447,34 +550,110 @@ private fun presetLabel(preset: PoolPreset): String =
     stringResource(R.string.ar_pool_size_option, preset.length.toInt(), preset.width.toInt())
 
 /**
- * The three sizes over the camera: the segmented over-media pill of `DESIGN.md`
- * (`mode-pill-*`), opaque so it reads on any lawn in both themes.
+ * Over-Media smoked-glass configurator bar over the live camera: real liner finish swatches,
+ * instant 1:10 Tabletop ↔ 1:1 Garden toggle (so indoors never fills the viewport with water),
+ * and the three real pool sizes.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PoolSizePill(preset: PoolPreset, onSelect: (PoolPreset) -> Unit) {
-    val pill = SceneViewTokens.ModePill
-    Surface(
-        shape = CircleShape,
-        color = pill.container,
-        contentColor = pill.onContainer,
-        border = BorderStroke(pill.outlineWidth, pill.outline),
+private fun PoolConfiguratorBar(
+    preset: PoolPreset,
+    liner: PoolLiner,
+    scaleMode: PoolScaleMode,
+    showScaleSwitch: Boolean,
+    onSelectPreset: (PoolPreset) -> Unit,
+    onSelectLiner: (PoolLiner) -> Unit,
+    onSelectScale: (PoolScaleMode) -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        ConnectedChoiceRow(
-            options = PoolPreset.entries,
-            selected = preset,
-            onSelect = onSelect,
-            label = { presetLabel(it) },
-            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
-            optionTestTag = { "pool_pill_${it.name.lowercase()}" },
-            colors = ToggleButtonDefaults.colors(
-                containerColor = pill.container,
-                contentColor = pill.onContainer,
-                checkedContainerColor = pill.selectedContainer,
-                checkedContentColor = pill.onSelected,
-            ),
-            fillWidth = false,
-        )
+        // Row 1: visual liner swatches + instant scale badge in smoked Over-Media glass.
+        Row(
+            modifier = Modifier
+                .background(Color(0xCC121419), CircleShape)
+                .border(1.dp, Color(0x5CFFFFFF), CircleShape)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PoolLiner.entries.forEach { finish ->
+                val selected = finish == liner
+                val label = stringResource(finish.label)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelectLiner(finish) },
+                        )
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(finish.swatch)
+                            .border(
+                                width = if (selected) 2.5.dp else 1.dp,
+                                color = if (selected) Color(0xFF6EA8FF) else Color(0x88FFFFFF),
+                                shape = CircleShape,
+                            ),
+                    )
+                }
+            }
+            if (showScaleSwitch) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (scaleMode == PoolScaleMode.TABLETOP) Color(0xFF6EA8FF) else Color(0x28FFFFFF),
+                        )
+                        .clickable(role = Role.Button) { onSelectScale(scaleMode.toggled) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(scaleMode.label),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = if (scaleMode == PoolScaleMode.TABLETOP) Color(0xFF061A3A) else Color.White,
+                    )
+                }
+            }
+        }
+        // Row 2: pool sizes in the over-media segmented pill.
+        val pill = SceneViewTokens.ModePill
+        Surface(
+            shape = CircleShape,
+            color = pill.container,
+            contentColor = pill.onContainer,
+            border = BorderStroke(pill.outlineWidth, pill.outline),
+        ) {
+            ConnectedChoiceRow(
+                options = PoolPreset.entries,
+                selected = preset,
+                onSelect = onSelectPreset,
+                label = { presetLabel(it) },
+                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
+                optionTestTag = { "pool_pill_${it.name.lowercase()}" },
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = pill.container,
+                    contentColor = pill.onContainer,
+                    checkedContainerColor = pill.selectedContainer,
+                    checkedContentColor = pill.onSelected,
+                ),
+                fillWidth = false,
+            )
+        }
     }
 }
 
@@ -566,11 +745,12 @@ private fun PoolMaterialSync(
     materials: PoolMaterials,
     spec: PoolSpec,
     liner: PoolLiner,
+    coping: PoolCoping,
     night: State<Float>,
     veilAtNight: Float,
 ) {
     val level = night.value
-    SideEffect { materials.update(spec, liner, level, veilAtNight) }
+    SideEffect { materials.update(spec, liner, coping, level, veilAtNight) }
 }
 
 /** Uploads one [PoolMesh] and frees its buffers when the size changes or the demo leaves. */
@@ -611,7 +791,7 @@ private class PoolMaterials(
      * @param night       0 by day, 1 at night; in between while it falls.
      * @param veilAtNight How much of the garden the veil hides once night has fallen.
      */
-    fun update(spec: PoolSpec, finish: PoolLiner, night: Float, veilAtNight: Float) {
+    fun update(spec: PoolSpec, finish: PoolLiner, stone: PoolCoping, night: Float, veilAtNight: Float) {
         this.night = night
         this.veilAtNight = veilAtNight
         // The lamps come on as the light goes.
@@ -629,7 +809,7 @@ private class PoolMaterials(
         coping.setParameter("halfWidth", spec.halfWidth)
         coping.setParameter("zNear", spec.zNear)
         coping.setParameter("zFar", spec.zFar)
-        coping.setParameter("stone", STONE_RED, STONE_GREEN, STONE_BLUE)
+        coping.setParameter("stone", stone.red, stone.green, stone.blue)
         coping.setParameter("lights", lights)
         coping.setParameter("daylight", daylight)
         water.setParameter("lights", lights)
@@ -687,11 +867,6 @@ private const val PREVIEW_BACKDROP_SEED = "ar-pool-floor"
 /** Accessible nudges: a pool moves in 10 cm steps and turns in 5° steps. */
 private const val NUDGE_METRES = 0.10f
 private const val NUDGE_DEGREES = 5f
-
-/** Light limestone coping, linear RGB. */
-private const val STONE_RED = 0.70f
-private const val STONE_GREEN = 0.66f
-private const val STONE_BLUE = 0.58f
 
 /** The water's own faint blue-green, linear RGB. */
 private const val WATER_RED = 0.55f

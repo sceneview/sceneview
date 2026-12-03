@@ -142,6 +142,20 @@
       });
     });
 
+    // Named calls to action (data-track): the home's quickstart, playground, the apps built
+    // on SceneView and SceneView for teams. Disjoint from the selectors above: none of
+    // those links carries data-track.
+    each('a[data-track]', function (link) {
+      link.addEventListener('click', function () {
+        gtag('event', 'cta_click', {
+          cta_name: this.dataset.track,
+          link_url: this.href,
+          link_text: (this.textContent || '').trim(),
+          transport_type: 'beacon'
+        });
+      });
+    });
+
     // Install-command copies.
     each('.code-block', function (block) {
       block.addEventListener('click', function () {

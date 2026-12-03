@@ -105,6 +105,7 @@ import io.github.sceneview.ar.node.PointCloudNode
 import io.github.sceneview.ar.node.PoseNode
 import io.github.sceneview.ar.node.TrackableNode
 import io.github.sceneview.ar.replay.LocalARSessionProbe
+import io.github.sceneview.ar.replay.beforeARSessionUpdate
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.PlaneRendererBase
 import io.github.sceneview.ar.scene.SceneUnderstanding
@@ -139,7 +140,9 @@ import io.github.sceneview.rememberARView
 import io.github.sceneview.safeDestroyEnvironment
 import io.github.sceneview.sortTransformsIfUnsorted
 import io.github.sceneview.safeDestroyIndirectLight
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
@@ -369,6 +372,24 @@ internal fun canTickARScene(sessionIsClosed: Boolean?): Boolean = sessionIsClose
  */
 internal fun isARCameraLive(hostIsResumed: Boolean, cameraInUseByAnotherSession: Boolean): Boolean =
     hostIsResumed && !cameraInUseByAnotherSession
+
+/**
+ * The lifecycle gate of `ARSceneView`'s render loop (#5330): suspends until [isResumed] reads
+ * `true`. Returns `false` at once, without suspending or allocating, when the host is already
+ * resumed (the per-frame hot path), and `true` after it had to wait.
+ *
+ * A paused host must **park** the loop, not poll it. The loop used to spin on
+ * `if (!resumed) { delay(16); continue }`, which renders nothing yet wakes the main thread about
+ * 60 times a second for as long as the app stays in the background: ~11 % CPU on a Pixel 3a,
+ * until Android killed the process for excessive CPU. Suspending on the [StateFlow] schedules
+ * nothing until the lifecycle observer writes `true`, and resumes on that write itself, so the
+ * first frame after `ON_RESUME` is not delayed by a poll tick.
+ */
+internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
+    if (isResumed.value) return false
+    isResumed.first { it }
+    return true
+}
 
 /**
  * Whether this tick's frame is submitted to the surface (#3108, #5137).
@@ -1629,13 +1650,15 @@ fun ARSceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
+    // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
-        AtomicBoolean(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     DisposableEffect(lifecycle) {
         val observer = object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) { isResumed.set(true) }
-            override fun onPause(owner: LifecycleOwner) { isResumed.set(false) }
+            override fun onResume(owner: LifecycleOwner) { isResumed.value = true }
+            override fun onPause(owner: LifecycleOwner) { isResumed.value = false }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -1839,11 +1862,9 @@ fun ARSceneView(
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
         while (true) {
-            if (!isResumed.get()) {
-                lastFrameTimeNanos = 0L
-                delay(16)
-                continue
-            }
+            // Paused: park until ON_RESUME, then render on the very next vsync. Never poll here —
+            // a 16 ms poll kept the main thread waking ~60x/s in the background (#5330).
+            if (awaitHostResumed(isResumed)) lastFrameTimeNanos = 0L
             withFrameNanos { frameTimeNanos ->
                 var hasNewArFrame = false
                 var sceneChanged = false
@@ -1857,7 +1878,7 @@ fun ARSceneView(
                         shouldPresentARFrame(
                             sessionIsClosed = session?.isClosed,
                             cameraIsLive = isARCameraLive(
-                                hostIsResumed = isResumed.get(),
+                                hostIsResumed = isResumed.value,
                                 cameraInUseByAnotherSession = arCore.isCameraInUseByAnotherSession,
                             ),
                             hasCameraImage = cameraStreamRef.get()?.hasCameraFrame == true,
@@ -1876,7 +1897,9 @@ fun ARSceneView(
                     // AR frame update — feed ARCore data into camera, lights, planes.
                     arCore.session?.let { session ->
                         try {
-                            arCore.updateSessionOrNull()?.let { frame ->
+                            arCore.updateSessionOrNull {
+                                beforeARSessionUpdate(sessionProbeRef.get())
+                            }?.let { frame ->
                                 hasNewArFrame =
                                     lastArFrameTimestamp.getAndSet(frame.timestamp) != frame.timestamp
                                 val trackingFailureReason = readTrackingFailureReason(

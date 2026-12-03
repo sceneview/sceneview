@@ -10,7 +10,6 @@
     <string name="camera_gestures_loading">Setting the stage…</string>
 
     <!-- Dock. One word each: the dock caption is never truncated (DESIGN.md). -->
-    <string name="camera_gestures_action_recenter">Recenter</string>
     <string name="camera_gestures_action_cinematic">Cinematic</string>
     <string name="camera_gestures_action_move">Move</string>
 

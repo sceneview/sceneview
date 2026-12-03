@@ -38,18 +38,40 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** The hero. Already bundled and already the model both demos' card art was generated from. */
-    const val HERO_MODEL: String = "models/moto_helmet_v2.glb"
-
-    /** Hero size, world units on its longest axis — so the helmet spans 0.5 m. */
-    const val HERO_UNITS: Float = 0.5f
+    /**
+     * The hero: a green velvet armchair on a carved dark-wood frame (Poly Haven "Green Chair 01",
+     * CC0) — a soft, sheen-catching fabric next to a hard varnished wood, two materials that
+     * answer a light change two different ways, the piece a furniture retailer relights for every
+     * room. It replaced the mid-century lounge chair, which already carries Camera paths: the same
+     * chair heading three demos read as "always the same model" (2026-11-29 review). Before it:
+     * the Wishbone chair (a dining chair with no dining room), and the motorcycle helmet. A
+     * black-leather armchair was tried and dropped: its leather read as one black mass under the
+     * darker rigs.
+     *
+     * It is drawn base-down on the floor ([HERO_BASE_Y]) rather than centred on the origin, so it
+     * stands on the slab whichever of its sides is the longest.
+     */
+    const val HERO_MODEL: String = "models/polyhaven_green_chair_01.glb"
 
     /**
-     * Top surface of the floor. The hero is centred on the origin and normalised to
-     * [HERO_UNITS], so its underside sits at `-HERO_UNITS / 2`; the floor is 1 cm below that,
-     * close enough to read as contact under ambient occlusion without the mesh intersecting it.
+     * The hero's yaw. The stage camera looks at the side the file calls its back, so the chair
+     * turns round (180°) less 30°, to the three-quarter front view a catalogue shot uses.
      */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.01f
+    const val HERO_YAW_DEGREES: Float = 150f
+
+    /** Hero size, world units on the chair's longest axis (its height). */
+    const val HERO_UNITS: Float = 0.5f
+
+    /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
+    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
+
+    /**
+     * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
+     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
+     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
+     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
+     */
+    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f

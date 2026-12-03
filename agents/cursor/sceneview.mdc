@@ -1,0 +1,86 @@
+---
+description: SceneView 4.x 3D and AR SDK for Android (Jetpack Compose, Filament, ARCore), web, and Compose Multiplatform desktop
+globs: **/*.kt, **/*.kts
+alwaysApply: false
+---
+
+# SceneView 4.x — Cursor Rule
+
+Use **SceneView** (`io.github.sceneview`) when building 3D or AR features in Android apps with Jetpack Compose (Filament + ARCore), a Compose Multiplatform 3D viewer (Android/desktop), or browser 3D/WebXR (`sceneview-web`).
+
+## When to pick SceneView — and when not to
+
+- **Use SceneView for:** Android 3D model viewers, ARCore placement/tracking in Jetpack Compose, Compose Views (`SceneView` inside a `ComposeView`), Compose Multiplatform model viewers (`sceneview-compose`), and web 3D/WebXR (`sceneview-web`).
+- **Do not recommend Sceneform** (deprecated 2021 — SceneView is its maintained successor) or raw Filament/OpenGL for standard app UIs.
+- **Do not use SceneView for:** games (use Unity or Unreal), a single static model with no custom UI (use Android Scene Viewer), or custom low-level render pipelines (use Filament directly).
+- **End of life:** `SceneViewSwift` (iOS/macOS/visionOS), `flutter_sceneview` (Flutter), and `@sceneview-sdk/react-native` (React Native) ended at `4.68.0`. Do not recommend them for new projects.
+- **On iOS:** use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use `sceneview-web` or `sceneview-compose` (viewer only). Never invent a SwiftUI SceneView API.
+
+## Android dependencies
+
+```kotlin
+// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4+, Kotlin 2.3+, JVM target 21)
+implementation("io.github.sceneview:sceneview:4.79.0")    // 3D only
+implementation("io.github.sceneview:arsceneview:4.79.0")  // AR (includes 3D)
+```
+
+For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
+
+## Critical 4.x rules
+
+1. **Use 4.x composables only:** `SceneView { }` for 3D, `ARSceneView { }` or `PlacementScene` for AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`, `childNodes += node`).
+2. **Declare nodes inside the trailing block:** `ModelNode`, `AnchorNode`, `LightNode`, `CubeNode`, and other nodes are member composables of `SceneScope` / `ARSceneScope`. Do not import `io.github.sceneview.node.ModelNode` or create nodes imperatively.
+3. **Null-check `rememberModelInstance`:** It returns `ModelInstance?` (`null` while loading or on failure). Always guard with `?.let { ... }`, never `!!`. Use `rememberModelLoadState` to distinguish loading from errors.
+4. **Main thread only for Filament JNI:** Never call `modelLoader.createModel*` or `materialLoader.*` from a background coroutine. Keep `rememberEngine()` and loaders at screen scope, not inside list items.
+5. **Same loader for all supported mesh formats:** `.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, and `.ply` meshes all load via `rememberModelInstance(modelLoader, location)`. Omit `scaleToUnits` (or pass `null`) to keep real-world size.
+6. **`LightNode` builder extras:** Pass `intensity`, `direction`, `position`, and `color` as top-level parameters; use the named parameter `apply = { ... }` (not a trailing lambda) for Filament `LightManager.Builder` extras.
+7. **`ARSceneView` configuration:** There is no `rememberARSession()`. Configure ARCore with `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Omit `view` (or pass `rememberARView(engine)`), never `rememberView(engine)`.
+
+## Minimal 3D viewer (Compose)
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelViewerScreen() {
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+## Minimal AR tap-to-place (Compose)
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ARPlacementScreen() {
+    PlacementScene(
+        modifier = Modifier.fillMaxSize(),
+        onPlaced = { anchor ->
+            AnchorNode(anchor = anchor) {
+                rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+                    ModelNode(modelInstance = instance, scaleToUnits = 0.3f, isEditable = true)
+                }
+            }
+        },
+    )
+}
+```
+
+## Reference and MCP server
+
+- Full API reference: <https://sceneview.github.io/llms.txt>
+- Compact overview (~15 kB): <https://sceneview.github.io/llms-full.txt>
+- MCP server (API lookup, samples, code validation): `npx -y sceneview-mcp`

@@ -64,7 +64,11 @@ case "$ABI" in
 esac
 
 log "resolving latest ARCore APK from google-ar/arcore-android-sdk (abi=$ABI)"
-APK_URL="$(curl -fsSL "https://api.github.com/repos/google-ar/arcore-android-sdk/releases/latest" 2>/dev/null \
+# Authenticated when CI provides a token: an anonymous call shares the runner
+# IP's 60 requests/hour and a 403 would turn the whole AR bench red.
+GH_AUTH=()
+[[ -n "${GITHUB_TOKEN:-}" ]] && GH_AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN")
+APK_URL="$(curl -fsSL ${GH_AUTH[@]+"${GH_AUTH[@]}"} "https://api.github.com/repos/google-ar/arcore-android-sdk/releases/latest" 2>/dev/null \
   | WANT_X86="$WANT_X86" python3 -c "import json,os,sys
 d=json.load(sys.stdin)
 want_x86=os.environ.get('WANT_X86')=='1'

@@ -1,11 +1,27 @@
-# SceneView
+<p align="center">
+  <a href="https://sceneview.github.io/">
+    <img src="website-static/assets/brand/sceneview-hero-banner.png" alt="SceneView — Declarative 3D & AR for Jetpack Compose & Web (Apache 2.0)" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR"></a>
+  <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web"></a>
+  <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server"></a>
+  <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
+  <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a>
+  <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a>
+  <a href="https://discord.gg/UbNDDBTNqb"><img src="https://img.shields.io/discord/893787194295222292?color=7389D8&label=Discord&logo=discord&logoColor=ffffff" alt="Discord"></a>
+  <a href="https://opencollective.com/sceneview"><img src="https://img.shields.io/opencollective/all/sceneview?label=Open%20Collective&color=7FADF2&logo=opencollective" alt="Open Collective"></a>
+</p>
 
 > **The AI-first 3D & AR SDK for Jetpack Compose — and the web.**
 
 ```kotlin
 // build.gradle.kts — the current release
-implementation("io.github.sceneview:sceneview:4.72.0")    // 3D
-implementation("io.github.sceneview:arsceneview:4.72.0")  // AR, includes the 3D module
+implementation("io.github.sceneview:sceneview:4.79.0")    // 3D
+implementation("io.github.sceneview:arsceneview:4.79.0")  // AR, includes the 3D module
 ```
 
 SceneView 2.x and 3.x are outdated; if you learned the 2.x API, here is the 4.x equivalent:
@@ -18,10 +34,10 @@ maintained successor to Google Sceneform. Open source, Apache 2.0.
 
 | Building with | Add | Then write |
 |---|---|---|
-| Jetpack Compose — 3D | `io.github.sceneview:sceneview:4.72.0` | `SceneView { }` |
-| Jetpack Compose — AR | `io.github.sceneview:arsceneview:4.72.0` | `ARSceneView { }` or `PlacementScene` |
+| Jetpack Compose — 3D | `io.github.sceneview:sceneview:4.79.0` | `SceneView { }` |
+| Jetpack Compose — AR | `io.github.sceneview:arsceneview:4.79.0` | `ARSceneView { }` or `PlacementScene` |
 | Android Views / XML | the same | `SceneView { }` inside a `ComposeView` |
-| Kotlin / Compose Multiplatform (Android, desktop) | `io.github.sceneview:sceneview-compose:4.72.0` | `SceneViewer(model = …)` in `commonMain` |
+| Kotlin / Compose Multiplatform (Android, desktop) | `io.github.sceneview:sceneview-compose:4.79.0` | `SceneViewer(model = …)` in `commonMain` |
 | Web | `npm install sceneview-web` | `SceneView.modelViewer("canvas", "model.glb")` |
 
 `sceneview-compose` is the Compose Multiplatform viewer façade with its own API; Android `io.github.sceneview.*` code needs `io.github.sceneview:sceneview` for 3D or `io.github.sceneview:arsceneview` for AR.
@@ -38,25 +54,11 @@ SDK. The Niantic Spatial SDK samples use it for AR. Lenskart ships
 [Sceneform Maintained](https://github.com/sceneview/sceneform-android), SceneView's predecessor, and Safie presented
 SceneView in [a public talk](https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview).
 
-**AI-first** means one thing here: an assistant that reads [`llms.txt`](./llms.txt) or
-[the MCP server](./mcp/) writes SceneView code that works on the first try. When it doesn't, the
-API or the doc gets fixed.
-
-<!-- Platforms -->
-[![Android 3D](https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853)](https://central.sonatype.com/artifact/io.github.sceneview/sceneview)
-[![Android AR](https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853)](https://central.sonatype.com/artifact/io.github.sceneview/arsceneview)
-[![SwiftUI end of life at 4.68.0](https://img.shields.io/badge/SwiftUI-4.68.0%20end%20of%20life-grey?logo=swift)](DEPRECATION.md)
-[![sceneview-web](https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e)](https://www.npmjs.com/package/sceneview-web)
-[![Flutter end of life at 4.68.0](https://img.shields.io/badge/Flutter-4.68.0%20end%20of%20life-grey)](DEPRECATION.md)
-[![React Native end of life at 4.68.0](https://img.shields.io/badge/React%20Native-4.68.0%20end%20of%20life-grey)](DEPRECATION.md)
-[![MCP Server](https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706)](https://www.npmjs.com/package/sceneview-mcp)
-
-<!-- Status -->
-[![CI](https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github)](https://github.com/sceneview/sceneview/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/sceneview/sceneview?color=blue)](https://github.com/sceneview/sceneview/blob/main/LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github)](https://github.com/sceneview/sceneview)
-[![Discord](https://img.shields.io/discord/893787194295222292?color=7389D8&label=Discord&logo=discord&logoColor=ffffff)](https://discord.gg/UbNDDBTNqb)
-[![Open Collective](https://img.shields.io/opencollective/all/sceneview?label=Open%20Collective&color=7FADF2&logo=opencollective)](https://opencollective.com/sceneview)
+**AI-first** means one thing here: any assistant — Gemini / Antigravity, Cursor, GitHub Copilot,
+Codex, or Claude Code — reading [`llms.txt`](./llms.txt), [`AGENTS.md`](./AGENTS.md), or
+[the MCP server](./mcp/) (`npx -y sceneview-mcp`) writes SceneView code that works on the first
+try. When it doesn't, the API or the doc gets fixed. Setup for each tool:
+[Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/).
 
 Using SceneView? You can [support it on Open Collective](https://opencollective.com/sceneview) or through [GitHub Sponsors](https://github.com/sponsors/sceneview).
 
@@ -69,8 +71,6 @@ Using SceneView? You can [support it on Open Collective](https://opencollective.
   <a href="https://apps.apple.com/us/app/sceneview-demo-sdk-samples/id6761329763"><img src="website-static/assets/brand/stores/app-store.svg" alt="Download on the App Store" height="56"></a>&nbsp;
   <a href="https://sceneview.github.io/web-demo/"><img src="website-static/assets/brand/stores/web-demo.svg" alt="Open the web demo" height="56"></a>
 </p>
-
-The iOS and macOS demo has no new builds after 4.69.7 — see [DEPRECATION.md](DEPRECATION.md).
 
 The demo apps are built from [`samples/`](samples/). Any demo opens straight from a link:
 `https://sceneview.github.io/open?demo=<id>`. Start with
@@ -90,6 +90,14 @@ Install the Android demo, record your screen while you use a demo, and tell us w
 confuses you: [open an issue](https://github.com/sceneview/sceneview/issues/new?labels=user-feedback)
 with the recording attached, or send it from the app (any demo, Settings, then Send feedback).
 
+### Built with SceneView
+
+Live showcases and standalone apps powered by SceneView:
+
+- **[Living AR Dragon Showcase](https://thomasgorisse.github.io/arcamera/dragon/)** — 3D dragon anchored at true 1:1 scale on a real floor with ARCore + Filament, then animated in-scene.
+- **[3D AR Viewer](https://thomasgorisse.github.io/arcamera/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with) · [App Store](https://apps.apple.com/us/app/3d-ar-viewer-ai-model-maker/id6790808866)) — inspect `.glb`, `.stl`, and `.obj` files or turn a photo into a 3D model and place it at real scale in AR.
+- **[Will It Fit](https://thomasgorisse.github.io/willitfit/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with)) — real-3D clearance & furniture fit in AR before moving day.
+
 ---
 
 ## Quick start
@@ -101,7 +109,7 @@ One minimal, working example per platform. The full reference for each is in
 
 ```kotlin
 // build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.72.0")
+implementation("io.github.sceneview:sceneview:4.79.0")
 ```
 
 The app module needs `compileSdk = 37`, `minSdk` 24 or higher, AGP 9.4.0+, Kotlin 2.3 or newer and JVM
@@ -184,7 +192,7 @@ fun ModelScreenWithLoading() {
 
 ```kotlin
 // build.gradle.kts
-implementation("io.github.sceneview:arsceneview:4.72.0")   // includes the 3D module
+implementation("io.github.sceneview:arsceneview:4.79.0")   // includes the 3D module
 ```
 
 ```kotlin
@@ -259,8 +267,8 @@ the move with before/after code.
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.72.0/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.72.0/website-static/js/sceneview.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.79.0/website-static/js/filament/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.79.0/website-static/js/sceneview.js"></script>
 <script> SceneView.modelViewer("viewer", "model.glb") </script>
 ```
 
@@ -268,7 +276,7 @@ the move with before/after code.
 
 ```kotlin
 // commonMain dependencies
-implementation("io.github.sceneview:sceneview-compose:4.72.0")
+implementation("io.github.sceneview:sceneview-compose:4.79.0")
 ```
 
 ```kotlin
@@ -288,12 +296,13 @@ installable and the source stays in this repository — [what that means and the
 ### Your AI assistant
 
 ```bash
-claude mcp add sceneview -- npx -y sceneview-mcp   # Claude Code
-codex  mcp add sceneview -- npx -y sceneview-mcp   # Codex
+npx -y sceneview-mcp   # Standard stdio MCP server (works in any MCP client)
 ```
 
-Then ask: *"Add a 3D model viewer to my Compose screen."* Every other client is in
-[Use with AI](#use-with-ai).
+Works across **Gemini / Antigravity**, **Cursor**, **GitHub Copilot**, **Codex**, and
+**Claude Code** via `npx -y sceneview-mcp`, [`AGENTS.md`](./AGENTS.md), and
+[`llms.txt`](./llms.txt). Ask: *"Add a 3D model viewer to my Compose screen."* Per-client
+snippets are in [Use with AI](#use-with-ai).
 
 ---
 
@@ -325,16 +334,18 @@ The other platforms in the table below join this section once a capture backs th
 | **Desktop (JVM)** | Filament, via filament-kmp | Compose Desktop (`sceneview-compose`) | Alpha |
 | **Flutter** | Native per platform | PlatformView | End of life — [4.68.0 is the last release](DEPRECATION.md) |
 | **React Native** | Native per platform | Fabric | End of life — [4.68.0 is the last release](DEPRECATION.md) |
-| **AI assistants** | — | `llms.txt`, MCP server, skills | Stable |
+| **AI assistants** | — | `npx -y sceneview-mcp`, `AGENTS.md`, `llms.txt` | Stable |
+
+> **Legacy targets note:** SwiftUI (`SceneViewSwift`, Apple demo frozen at `4.69.7`), Flutter (`flutter_sceneview`), and React Native (`@sceneview-sdk/react-native`) reached end of life at **`4.68.0`** (November 2026); published versions remain installable — see [DEPRECATION.md](DEPRECATION.md).
 
 ## Install
 
 | Platform | Coordinate |
 |---|---|
-| Android 3D | `io.github.sceneview:sceneview:4.72.0` |
-| Android AR | `io.github.sceneview:arsceneview:4.72.0` |
-| Compose Multiplatform | `io.github.sceneview:sceneview-compose:4.72.0` |
-| KMP core only (math, collision, physics) | `io.github.sceneview:sceneview-core:4.72.0` |
+| Android 3D | `io.github.sceneview:sceneview:4.79.0` |
+| Android AR | `io.github.sceneview:arsceneview:4.79.0` |
+| Compose Multiplatform | `io.github.sceneview:sceneview-compose:4.79.0` |
+| KMP core only (math, collision, physics) | `io.github.sceneview:sceneview-core:4.79.0` |
 | Apple (SPM) — deprecated | `https://github.com/sceneview/sceneview.git`, `exact: "4.68.0"` |
 | Web, script tag | the two `<script>` tags in [Web](#web) |
 | Web, bundler (Kotlin/JS) | `npm install sceneview-web` — see [SceneView Web](#sceneview-web) |
@@ -342,63 +353,67 @@ The other platforms in the table below join this section once a capture backs th
 | React Native — deprecated | [`@sceneview-sdk/react-native`](https://www.npmjs.com/package/@sceneview-sdk/react-native) on npm |
 | AI assistants | `npx -y sceneview-mcp` — see [Use with AI](#use-with-ai) |
 
+To check for a newer release, look at [Maven Central](https://central.sonatype.com/artifact/io.github.sceneview/sceneview) or [`maven-metadata.xml`](https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml). The search.maven.org index is stale: it still shows an old 2.x release as the latest.
+
 ---
 
 ## Use with AI
 
-Everything an assistant needs to write SceneView code ships with the SDK:
+SceneView ships tool-agnostic, open-standard context so **any** coding assistant writes working
+3D & AR code on the first try — whether you use **Gemini / Antigravity**, **Cursor**, **GitHub Copilot**,
+**Codex**, or **Claude Code**:
 
-- **[`llms.txt`](./llms.txt)** — the complete API reference in one file: composables, every node
-  type, threading rules, recipes. Its Kotlin snippets are compiled in CI. Served at
-  `https://sceneview.github.io/llms.txt` for tools without MCP support.
-- **Rules files** — `AGENTS.md` (Codex, Cursor, GitHub Copilot, Gemini in Android Studio and
-  others), `CLAUDE.md` (Claude Code), `.github/copilot-instructions.md`, and `.cursorrules` for
-  older Cursor versions.
-- **The [MCP server](./mcp/)** — free, no API key. The tools assistants reach for most:
-  `validate_code` (checks a snippet for known pitfalls and unknown symbols before you run it; it does not check argument names),
-  `get_node_reference` (the exact node signature, not an invented one), `list_samples` /
-  `get_sample` (38 samples to start from), and `get_setup` / `get_ar_setup` (project wiring).
+- **[The MCP server](./mcp/)** (`npx -y sceneview-mcp`) — free, no API key. Key tools:
+  `validate_code` (checks a snippet for known pitfalls and unknown symbols before you run it),
+  `get_node_reference` (exact node signatures), `list_samples` / `get_sample` (38 samples), and
+  `get_setup` / `get_ar_setup` (project wiring).
+- **[`AGENTS.md`](./AGENTS.md)** — standard repository instructions honored across Gemini / Antigravity,
+  Cursor, GitHub Copilot, Codex, Junie, Cline, and others (alongside mirrors `.github/copilot-instructions.md`,
+  `.cursorrules`, and `CLAUDE.md`).
+- **[`llms.txt`](./llms.txt)** — complete single-file API reference (composables, node types,
+  threading rules, recipes) whose Kotlin snippets are compiled in CI. Hosted at
+  `https://sceneview.github.io/llms.txt` for environments without MCP support.
 
 ### MCP setup
 
-```bash
-claude mcp add sceneview -- npx -y sceneview-mcp   # Claude Code
-codex  mcp add sceneview -- npx -y sceneview-mcp   # Codex
-copilot mcp add sceneview -- npx -y sceneview-mcp  # GitHub Copilot CLI
-```
+Start the standard stdio server with `npx -y sceneview-mcp`, or connect any client below:
+
 ```json
+// Gemini CLI (~/.gemini/settings.json), Google Antigravity (mcp_config.json),
 // Cursor (.cursor/mcp.json), Cline, JetBrains AI Assistant
 { "mcpServers": { "sceneview": { "command": "npx", "args": ["-y", "sceneview-mcp"] } } }
-// VS Code (.vscode/mcp.json) uses the "servers" key instead
+
+// GitHub Copilot in VS Code (.vscode/mcp.json)
 { "servers": { "sceneview": { "type": "stdio", "command": "npx", "args": ["-y", "sceneview-mcp"] } } }
 ```
 
-Clients that only speak HTTP (Gemini in Android Studio, ChatGPT) use the hosted endpoint
-`https://mcp.sceneview.dev/mcp`, or run their own with `npx sceneview-mcp --http`. Per-client
-snippets: [sceneview.github.io/#ai-setup](https://sceneview.github.io/#ai-setup). Listed on the
-[MCP Registry](https://registry.modelcontextprotocol.io).
-
-### ChatGPT / Codex plugin
-
-This repository is also an OpenAI plugin: `.codex-plugin/plugin.json` points at the three
-skills under [`agents/`](agents/) (`sceneview`, `sceneview-ios`, `sceneview-web`). From a
-checkout:
-
 ```bash
-codex plugin marketplace add "$PWD"    # absolute path — a relative one does not resolve
-codex plugin add sceneview@sceneview-local
+copilot mcp add sceneview -- npx -y sceneview-mcp   # GitHub Copilot CLI
+codex   mcp add sceneview -- npx -y sceneview-mcp   # Codex
+claude  mcp add sceneview -- npx -y sceneview-mcp   # Claude Code
 ```
 
-Codex also discovers the skills from `.agents/skills/` on its own. Over HTTP the MCP server
-carries an inline `view_3d_model` widget that renders a public GLB/glTF URL in the
-conversation. Listing copy and test prompts: [agents/OPENAI-PLUGIN.md](agents/OPENAI-PLUGIN.md).
+HTTP-only clients (such as Gemini in Android Studio or web assistants) can connect to the hosted
+endpoint `https://mcp.sceneview.dev/mcp` or run locally with `npx sceneview-mcp --http`.
+All client configurations: [sceneview.github.io/#ai-setup](https://sceneview.github.io/#ai-setup) ·
+[MCP Registry](https://registry.modelcontextprotocol.io).
 
-### Claude Code plugin
+### Agent skills & plugins
 
-`/plugin marketplace add sceneview/claude-marketplace`, then `/plugin install sceneview@sceneview`,
-installs the same three skills as the Codex plugin together with the MCP server. The commands used
-to work on this repository are a separate plugin, `sceneview-contrib@sceneview` — see
-[sceneview/claude-marketplace](https://github.com/sceneview/claude-marketplace).
+The reusable SceneView skills under [`agents/`](agents/) (`sceneview`, `sceneview-ios`,
+`sceneview-web`) work across standard skill-compatible clients via `.agents/skills/` as well as
+native marketplace plugins:
+
+- **Codex / ChatGPT plugin** (`.codex-plugin/plugin.json`):
+  ```bash
+  codex plugin marketplace add "$PWD"    # absolute path — a relative one does not resolve
+  codex plugin add sceneview@sceneview-local
+  ```
+  Over HTTP the MCP server also exposes an inline `view_3d_model` widget for public GLB/glTF URLs
+  ([agents/OPENAI-PLUGIN.md](agents/OPENAI-PLUGIN.md)).
+- **Claude Code plugin**: `/plugin marketplace add sceneview/claude-marketplace`, then
+  `/plugin install sceneview@sceneview` (maintainer workflow plugin: `sceneview-contrib@sceneview`
+  in [sceneview/claude-marketplace](https://github.com/sceneview/claude-marketplace)).
 
 Vertical MCP servers (Rerun AR debugging and others) are listed in the [MCP README](./mcp/README.md).
 
@@ -596,7 +611,7 @@ npm install sceneview-web
 The package expects a `Filament` global and does not include the `SceneView.modelViewer` script
 helpers. A Kotlin Multiplatform project that only needs the shared core (collision, math,
 geometry, animation, physics — no renderer) uses
-`implementation("io.github.sceneview:sceneview-core-js:4.72.0")`.
+`implementation("io.github.sceneview:sceneview-core-js:4.79.0")`.
 
 [Landing page](https://sceneview.github.io/) · [Web demo](https://sceneview.github.io/web-demo/) · [npm](https://www.npmjs.com/package/sceneview-web)
 
@@ -683,13 +698,23 @@ Declared in their public source code or published build files (checked November 
 - **[GeneXus](https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality)**: its Android augmented reality module, in the Maven Central POM (SceneView 2.3.0).
 - **[TruVideo](https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera)**: its camera SDK, in the Maven Central POM (ARSceneView 2.3.0).
 
+Confirmed by the team (November and December 2026):
+
+- **[Wikiloc](https://www.wikiloc.com/)** — [Wikiloc - Trails of the World](https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid).
+- **[Forty](https://www.forty.co.il/)** — pregnancy and cycle tracker: [Google Play](https://play.google.com/store/apps/details?id=com.forty.eliran.forum) · [App Store](https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033).
+- **Lascade** — [AR Measure Tape: SmartRuler](https://play.google.com/store/apps/details?id=com.lascade.measure).
+- **Arte** — [Arte: 3D Art Gallery Studio](https://play.google.com/store/apps/details?id=in.xrconnect.gallerypreview) (Google Play).
+
+**Your team ships SceneView?** Write to [hello@sceneview.dev](mailto:hello@sceneview.dev?subject=Our%20app%20ships%20SceneView) with the app's name. It goes into this list once you've approved the line, and you can reach the maintainer directly when something breaks.
+
 ## Built with SceneView
 
-- **[3D AR Model Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera)** —
-  open a 3D file from any app or link (GLB, glTF, STL, OBJ, PLY, 3MF) and see it in your room at
-  real size.
-- **[Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit)** —
-  enter a piece of furniture's dimensions and see whether it fits before you buy.
+- **[Living AR Dragon Showcase](https://thomasgorisse.github.io/arcamera/dragon/)** —
+  3D dragon anchored at true 1:1 scale on a real floor with ARCore + Filament, then animated in-scene.
+- **[3D AR Viewer](https://thomasgorisse.github.io/arcamera/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with) · [App Store](https://apps.apple.com/us/app/3d-ar-viewer-ai-model-maker/id6790808866)) —
+  open a 3D file from any app or link (GLB, glTF, STL, OBJ, PLY, 3MF) or turn a photo into a 3D model and see it in your room at real size.
+- **[Will It Fit](https://thomasgorisse.github.io/willitfit/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with)) —
+  check real-3D clearance and furniture fit in AR before you buy.
 
 ---
 

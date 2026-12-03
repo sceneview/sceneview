@@ -1495,13 +1495,13 @@ private fun lerpColor(from: Color, to: Color, amount: Float): Color {
  * over from the retired `occlusion-material` demo (#1776), which #2239 Batch 4 folded in
  * here, with its framing unchanged (#2304).
  *
- * A helmet sits at the origin under a static camera. A plane stands between the two at
- * `z = +0.7 m` with its edge on the helmet's centre line.
+ * An armchair sits at the origin under a static camera. A plane stands between the two at
+ * `z = +0.7 m` with its edge on the armchair's centre line.
  *
  * - **Occluder visible ON** — the plane wears a tinted unlit material, so the user can see
- *   where it is. It hides the half of the helmet behind it because it is painted over it.
+ *   where it is. It hides the half of the armchair behind it because it is painted over it.
  * - **Occluder visible OFF** — the same plane wears the occlusion material. It paints no
- *   pixels at all, yet still writes depth, so the half of the helmet behind it fails the
+ *   pixels at all, yet still writes depth, so the half of the armchair behind it fails the
  *   depth test and disappears into the background. A sharp vertical cut, and nothing on top
  *   of it. That is the whole feature.
  *
@@ -1520,8 +1520,11 @@ private fun OcclusionSection(
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Hoisted so the helmet loads once — re-toggling the occluder never re-parses the GLB.
-    val helmetInstance = rememberModelInstance(modelLoader, "models/moto_helmet_v2.glb")
+    // Hoisted so the armchair loads once — re-toggling the occluder never re-parses the GLB.
+    // The Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0) replaced the motorcycle
+    // helmet (2026-11-29 asset bar): a catalogue piece half-hidden by an invisible wall is what
+    // an occluder does in a room-planning app.
+    val armchairInstance = rememberModelInstance(modelLoader, "models/rivet_aiden_armchair.glb")
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.
@@ -1530,13 +1533,13 @@ private fun OcclusionSection(
         Color(0.4f, 0.4f, 0.45f, 1f),
     )
 
-    // Default `false` so the section opens on the actual feature — a helmet visibly cut by an
+    // Default `false` so the section opens on the actual feature — an armchair visibly cut by an
     // invisible plane — and the ground truth is one tap away, not the other way round.
     var occluderVisible by remember { mutableStateOf(false) }
 
     val firstFrame = rememberFirstFrameState(engine)
-    // The section is a helmet cut by a plane: without the helmet there is nothing to cut (#4459).
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = helmetInstance != null)
+    // The section is an armchair cut by a plane: without the armchair there is nothing to cut (#4459).
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = armchairInstance != null)
 
     DemoScaffold(
         title = stringResource(R.string.demo_materials_title),
@@ -1604,17 +1607,25 @@ private fun OcclusionSection(
                 environment = rememberModelDemoEnvironment(environmentLoader, firstFrame),
                 // Static camera — the section is about depth ordering at a fixed viewpoint.
                 // eye x == target x == 0, so the occluder's edge (world x = 0) projects to
-                // the screen centre: a clean vertical cut down the helmet's middle (#2304).
+                // the screen centre: a clean vertical cut down the armchair's middle (#2304).
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = Position(0f, 0.2f, 1.4f),
                     targetPosition = Position(0f, 0f, 0f),
                 ),
-                // The hand-authored helmet + plane positions are meaningful — keep them in
+                // The hand-authored armchair + plane positions are meaningful — keep them in
                 // world space instead of letting the union bbox auto-centre move them.
                 autoCenterContent = false,
             ) {
-                helmetInstance?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 0.6f)
+                armchairInstance?.let { instance ->
+                    // Centred on the origin: the armchair's own origin sits under its base,
+                    // so without it the chair would hang above the occluder's cut.
+                    ModelNode(
+                        modelInstance = instance,
+                        // 0.36 m wide: this camera's lens is long, and the whole chair has to
+                        // fit with room around it for the cut to read.
+                        scaleToUnits = 0.36f,
+                        centerOrigin = Position(0f, 0f, 0f),
+                    )
                 }
                 PlaneNode(
                     size = Size(x = 1.4f, y = 1.4f, z = 0f),
@@ -1624,7 +1635,7 @@ private fun OcclusionSection(
                 )
             }
             LoadingScrim(
-                loading = helmetInstance == null,
+                loading = armchairInstance == null,
                 label = stringResource(R.string.demo_materials_loading),
             )
         }

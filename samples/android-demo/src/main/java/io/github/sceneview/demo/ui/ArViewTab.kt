@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.annotation.StringRes
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
@@ -86,6 +87,8 @@ import io.github.sceneview.demo.ui.home.FEATURED_MEDIA_ALIGNMENT
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.isArDemo
+import io.github.sceneview.demo.DEMO_CATEGORIES
+import io.github.sceneview.demo.categoryDisplayNameRes
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.ui.LIST_BOTTOM_GUTTER
 import io.github.sceneview.rememberEngine
@@ -194,8 +197,10 @@ fun ArViewTabContent(
         mutableStateOf(ArCoreAvailabilityMemory.lastVerdict)
     }
     val activity = remember(context) { context as? Activity }
+    // Bumped by "Check again" when the lookup failed or timed out: runs the check once more.
+    var availabilityCheck by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(activity) {
+    LaunchedEffect(activity, availabilityCheck) {
         if (activity == null) {
             arCoreAvailability = ArCoreApk.Availability.UNKNOWN_ERROR
             return@LaunchedEffect
@@ -244,6 +249,10 @@ fun ArViewTabContent(
             onOpenSettings = camera.openSettings,
             onStartArSession = { sessionStarted = true },
             onArDemoClick = onDemoClick,
+            onCheckAgain = {
+                arCoreAvailability = ArCoreApk.Availability.UNKNOWN_CHECKING
+                availabilityCheck++
+            },
         )
         return
     }
@@ -382,6 +391,7 @@ internal fun ArLauncherScreen(
     onOpenSettings: () -> Unit,
     onStartArSession: () -> Unit,
     onArDemoClick: (String) -> Unit,
+    onCheckAgain: () -> Unit = {},
 ) {
     val isChecking = availability == null ||
         availability == ArCoreApk.Availability.UNKNOWN_CHECKING
@@ -417,14 +427,18 @@ internal fun ArLauncherScreen(
     // the first place ("try anyway" sounded helpful but landed users back
     // in the SIGABRT). UNSUPPORTED also hides the button entirely below.
     val ctaEnabled = !isChecking && arSupported
-    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
+    // A failed or timed-out lookup is not an answer: instead of a greyed camera button that
+    // leads nowhere (QA video, 01/12/2026), the launcher offers to check again.
+    val checkFailed = availability == ArCoreApk.Availability.UNKNOWN_ERROR ||
+        availability == ArCoreApk.Availability.UNKNOWN_TIMED_OUT
+    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE && !checkFailed
 
-    // Featured grid — the curator's pick (FEATURED_AR_DEMOS). Each card is the Home's own
+    // Featured grid — the curator's pick (FEATURED_AR_IDS). Each card is the Home's own
     // `DemoMediaCard`: the demo's preview picture with its caption on frosted glass, not a
     // category icon on a gradient band, so the AR tab reads as the same app as the Showcase
     // and Explore (#3993). The featured tiles keep their curated title and subtitle over the
     // registry entry's picture and status.
-    val featured = remember { FEATURED_AR_DEMOS.toDemoEntries() }
+    val featured = remember { FEATURED_AR_IDS.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } } }
     val featuredRows = remember(featured) { featured.chunked(AR_GRID_COLUMNS) }
     // All AR demos — every AR entry in ALL_DEMOS, minus the ones already shown in Featured.
     // Pre-#2231 these were reachable only via the Samples tab → half the AR feature surface
@@ -437,7 +451,15 @@ internal fun ArLauncherScreen(
             .filter { it.isArDemo }
             .filterNot { it.id in featuredIds }
     }
-    val remainingRows = remember(remainingArDemos) { remainingArDemos.chunked(AR_GRID_COLUMNS) }
+    // The rest, filed under the catalogue's own sections (Place in AR, Understand the World,
+    // Developer Tools) rather than one "All AR demos" heap: the same headers as the 3D tab.
+    val remainingSections = remember(remainingArDemos) {
+        DEMO_CATEGORIES.mapNotNull { category ->
+            remainingArDemos.filter { it.category == category }
+                .takeIf { it.isNotEmpty() }
+                ?.let { category to it.chunked(AR_GRID_COLUMNS) }
+        }
+    }
 
     // A lazy list, one item per grid row (#4461): the tab lists every AR demo, and coming back
     // from one rebuilds this screen from nothing on the very frame that starts the exit
@@ -558,6 +580,17 @@ internal fun ArLauncherScreen(
                     )
                 }
 
+                if (checkFailed) {
+                    OutlinedButton(
+                        onClick = onCheckAgain,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                    ) {
+                        Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 if (showCta) {
                     if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
                         Text(
@@ -617,19 +650,16 @@ internal fun ArLauncherScreen(
         }
         arDemoRows(section = "featured", rows = featuredRows, onArDemoClick = onArDemoClick)
 
-        if (remainingRows.isNotEmpty()) {
-            item(key = "all-title", contentType = "section-title") {
+        remainingSections.forEachIndexed { index, (category, rows) ->
+            item(key = "section-$category", contentType = "section-title") {
                 ArSectionTitle(
-                    text = stringResource(
-                        R.string.ar_all_demos_section,
-                        remainingArDemos.size + featured.size,
-                    ),
-                    // The gap after the featured grid, the 8 dp break between the two
-                    // sections, and the gap before the title.
-                    gapAbove = AR_LAUNCHER_SECTION_GAP + 8.dp + AR_LAUNCHER_SECTION_GAP,
+                    text = stringResource(categoryDisplayNameRes(category)),
+                    // The first section keeps the 8 dp break after the featured grid.
+                    gapAbove = AR_LAUNCHER_SECTION_GAP +
+                        (if (index == 0) 8.dp else 0.dp) + AR_LAUNCHER_SECTION_GAP,
                 )
             }
-            arDemoRows(section = "all", rows = remainingRows, onArDemoClick = onArDemoClick)
+            arDemoRows(section = category, rows = rows, onArDemoClick = onArDemoClick)
         }
 
         item(key = "end", contentType = "end") {
@@ -712,57 +742,12 @@ private fun ArDemoRow(
     }
 }
 
-private data class FeaturedArDemo(
-    val id: String,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int,
-)
-
 /**
- * The registry entries behind the featured tiles, each under its curated title and subtitle.
- * A featured id with no registry entry is dropped rather than drawn as a card with no demo
- * behind it.
+ * The curator's pick for the top of the AR tab, under the registry's own titles: the AR demos a
+ * first visit should try. Place a model is not among them, it is the big button above. Featured
+ * tiles name live ids; one with no registry entry is dropped rather than drawn empty.
  */
-private fun List<FeaturedArDemo>.toDemoEntries(): List<DemoEntry> = mapNotNull { featured ->
-    ALL_DEMOS.firstOrNull { it.id == featured.id }
-        ?.copy(titleRes = featured.titleRes, subtitleRes = featured.subtitleRes)
-}
-
-// The curator's pick for the top of the AR tab. Each tile shows its demo's preview
-// picture (`DemoPreviews`); pre-#2195 every tile was the same `ViewInAr` glyph, then one
-// Material icon per demo until the tab took the Home's picture cards.
-private val FEATURED_AR_DEMOS = listOf(
-    FeaturedArDemo(
-        id = "ar-placement",
-        titleRes = R.string.featured_ar_placement_title,
-        subtitleRes = R.string.featured_ar_placement_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-face",
-        titleRes = R.string.featured_ar_face_title,
-        subtitleRes = R.string.featured_ar_face_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-cloud-anchor",
-        titleRes = R.string.featured_ar_cloud_anchor_title,
-        subtitleRes = R.string.featured_ar_cloud_anchor_subtitle,
-    ),
-    // Featured tiles name live ids, never retired ones: the "All AR demos" grid below
-    // filters on the listed demos minus the featured ids, so a retired id here would show
-    // the same demo twice under two different names.
-    FeaturedArDemo(
-        id = "ar-geospatial-anchors",
-        titleRes = R.string.featured_ar_geospatial_title,
-        subtitleRes = R.string.featured_ar_geospatial_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-depth-occlusion",
-        titleRes = R.string.featured_ar_depth_occlusion_title,
-        subtitleRes = R.string.featured_ar_depth_occlusion_subtitle,
-    ),
-)
-// Samples step 0 dropped the `ar-pose` tile: Free pose is a mode of `ar-placement`, which
-// the grid below already lists.
+internal val FEATURED_AR_IDS = listOf("ar-measure", "ar-orbital", "ask-ar", "ar-rerun")
 
 /**
  * The ARCore availability verdict, kept for the life of the process (#4461) so the AR launcher

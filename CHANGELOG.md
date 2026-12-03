@@ -2,6 +2,214 @@
 
 ## Unreleased
 
+## v4.79.0 — 2026-12-02
+
+### Added
+
+- **Record `PlacementScene` AR sessions** by passing a `SceneRecorder` surface mirrorer to capture the camera feed and placed virtual content together.
+
+### Changed
+
+- Cache Robolectric runtime jars in hosted CI so transient Maven Central rate limits no longer fail unit-test jobs.
+- Matter adds a Drop test, millimetre depth gauge, and material specifications.
+- AR Pool switches between a 1:10 tabletop and 1:1 garden view with m²/m³ measurements.
+- Collaborative co-design now uses real PBR furniture, while Cosmos adds time warp and recenter controls.
+- Rolling Balls adds brushed brass, studio colours, wood finishes, and a five-ball burst.
+- Restored the glTF geometry contract checker/normalizer, Blender studio preview renderer, Neon Sketchfab ingestion helper, and a generic KTX2/meshopt asset pass that were removed with visual revert #5381; the rejected visuals remain reverted.
+- Demo: new "Atelier" look — ink primary actions on paper, a warm ink dark mode, cobalt kept for indicators, Newsreader display titles and Inter for UI text (downloadable fonts with system fallbacks).
+- Demo app: the launcher icon keeps its cube on a SceneView cobalt (`#1346D1`) background, in light and dark, so it no longer fades into a light home screen. Adaptive, monochrome, legacy and Play Store icons updated together.
+- sceneview.dev playground: a shorter header puts the 3D stage on the first screen at 1440×900 (it started at 570 px, now 360 px), and the dragon is framed closer and lit brighter.
+
+### Fixed
+
+- Demo: when the ARCore availability lookup fails or times out, the AR tab offers "Check again" instead of a greyed camera button that led nowhere.
+- Demo: the Showcase hero no longer goes dark when the live 3D stage takes over from its still. The film now starts past the venue's power-up, so the lit still hands over to a lit scene (seconds of an empty hero on slow GPUs).
+- Demo: switching from AR View to Showcase no longer flashes the light window background for ~85 ms; the incoming tab starts fading in halfway through the outgoing fade.
+- **MCP validator accepts default SceneView engines.** Engine-less `SceneView` and `ARSceneView` calls no longer produce an incorrect validation error.
+- `DimensionMarks`: the width tag stands in front of its line by half a tag, like the depth tag beside its own, so a tag turned to a camera off to the side no longer swings into the box and gets cut (a 246 cm sofa in Will It Fit).
+- sceneview.dev: the home page shows the current release again (it was stuck on 4.76), `/demos/` redirects to the playground instead of a 404, and the docs no longer request a missing `/versions.json` on every page. The release version check now covers both home-page version strings.
+- Android now releases scenes and other Filament resources when Compose abandons a composition before it appears on screen. This prevents abandoned scenes from accumulating on a shared engine. ([#5307](https://github.com/sceneview/sceneview/issues/5307))
+- Fixed #5313, #5314, and #5316: collaborative-session restarts no longer leak shared anchors, forget per-node counters, or accept stale node mutations.
+- `CollaborativeSession.stop()` is main-thread-only and releases the shared anchor node and its children.
+
+### Tests
+
+- AR runs on a CI emulator, with no phone. ARCore replays a recorded session on a GitHub-hosted x86_64 emulator (API 30, `-camera-back virtualscene`), with planes and anchors. With `-gpu guest`, the captures show the camera feed and the placed model. Other apps can call the reusable `ar-emulator-bench.yml` workflow. The device-QA `ar` leg had no back camera and replayed 0 frames on every demo; it now has one.
+- The Android demo's debug build can force one fatal ARCore session update after a chosen frame count (`--ei qa_fatal_after_frames N`), so QA can verify the session-failure card and its **Try again** path (#5220).
+
+### Docs
+
+- README: Arte (Arte: 3D Art Gallery Studio) added to "Used in", confirmed by the team.
+
+## v4.78.0 — 2026-11-30
+
+### Changed
+
+- **Demo app: two tabs that say what they hold, 3D and AR.** Showcase and AR View listed the same AR demos twice. The 3D tab now files the 3D demos and the AR tab the AR ones, under the same section headers (Place in AR, Understand the World, Developer Tools); search still finds every demo. The AR tab opens on "Place a model in your room" and features Measure, Catch the flyers, Ask in AR and 3D Scan.
+- Demo, Cosmos: Gravity, the Star scene's spacetime view, is now a segment of the scene switch (Galaxy | Star | Gravity | Burst | Flow) instead of a pill of its own over it, so the star no longer sits on four layers of controls; the Voyage toggle left Settings, where it repeated the dock's Autoplay.
+- **Demo app: Track an image becomes Bring a picture to life.** Fill the screen with a poster, a book cover or a photo and tap Snap: three animated butterflies fly out of it and circle above it, sized to the picture. Snapped pictures are remembered on the phone, so the same book cover brings its butterflies back on the next visit; "Forget my pictures" clears them. The real-size armchair that stood on the printed target is gone.
+- **Demo app: Matter says what to try.** The "press and hold" hint shows on every visit until your first press, not once per install, and each material says what to do with it: lift your finger off the foam to see your fingerprint, let go of the gel fast to watch it wobble, press the marble as hard as you like.
+- **Demo app: real pictures on three cards.** Catch the flyers shows its butterflies instead of the old helmet ring, Ask in AR shows a real answer (a 2 m sofa dimensioned by hand in the room) instead of an icon, and Matter shows a fingertip well in its memory foam.
+- **Demo app: Rolling balls gets a gold ball and a lighter screen.** A polished gold ball joins rubber, steel and glass, the heaviest on the board. The stage loses its developer count (it stays in Settings) and the Drop button, since tapping a material or the board already drops a ball.
+
+### Fixed
+
+- Bring back the website's demo and reference pages that #5335 had turned into redirects: the 3D viewer (`/view?url=`), the AR session viewer (`/rerun/?url=`), the app link landing (`/open?demo=`), the preview, SceneView Web, Geometry, the scene loading lab, the demo showcase, platforms, 3D scan use cases, SceneView for companies and AI + 3D. Their headers lead to the current five pages, and every main page's footer links them.
+
+## v4.77.0 — 2026-11-30
+
+### Added
+
+- **MCP widgets: `show_in_space` preview and a polished 3D viewer ([#5308](https://github.com/sceneview/sceneview/pull/5308)).** `show_in_space` now renders an MCP Apps widget, a dimensioned box at the given size beside a 1.75 m human reference, with the existing phone link and a QR on desktop; text results are unchanged. The `view_3d_model` viewer gains a loading state, a contact shadow and a real-size readout, sends its host handshake before downloading renderers, and loads a WASM-free three.js fallback from sceneview.github.io only when Filament cannot start.
+- **`sceneview-mcp` 4.4.0: the `show_in_space` tool gets its own widget and the 3D viewer widget a WASM-free fallback** (#5308). In MCP Apps hosts, `show_in_space` draws a dimensioned box beside a 1.75 m human reference with the phone AR link, and `view_3d_model` falls back to three.js when WebAssembly cannot start.
+- **Website: Shopify 3D landing page ([#5337](https://github.com/sceneview/sceneview/pull/5337)).** `/shopify/` presents the free Android AR fix theme block and Photo-to-3D for Shopify merchants, with the v1.1 plans, on the v2 site shell. Not indexed or linked yet.
+- **`sceneview-mcp`: `generate_3d_model` gets a key-free parametric mode, real-world scale and `save_to_path`.** `provider: "parametric"` (or just `parts`) builds a deterministic GLB from boxes, cylinders, cones, spheres and tori with no API key and no network. Every mode now reports the model's size in metres, `targetSize` (for example `{ heightMeters: 0.75 }`) rescales it uniformly, and `save_to_path` writes the GLB to an absolute local `.glb` path, checked before generation and never overwriting a file unless `overwrite: true`. Still free and BYOK: no paid tier and no SceneView-hosted API. A separate hosted API is only sketched as an idea in `docs/design/hosted-3d-api.md`.
+
+### Changed
+
+- **Demo app: preview real products in AR.** Place a full-size armchair, desktop fan, floor lamp or stool instead of sample characters and props. Portrait focus starts with a fan placed on your desk; Product animation compares an oscillating fan and a hovering drone.
+- **Demo app: Catch the flyers becomes a cobalt butterfly garden.** Catch four original, animated CC0 butterflies in front of you. One thumb button says what it does: catch the nearest butterfly, or bring them back into view when none is on screen. A caught butterfly leaves the garden and lights its place in the top counter; the score, the finish card and replay follow.
+- **Demo app: Ask in AR lets the room answer.** Ask by voice, by typing or with one of two suggested questions. Once asked, the question stays on one line and the answer is written in the room, with nothing repeating it on the glass; only an answer that cannot be drawn there is spelled out. When voice is not available on the phone, the mic leaves instead of failing again. Service limits are announced once, then a countdown, and questions get the offline answers meanwhile.
+- **Demo app: What's new shows each change where it is used.** Full-width cards put the product in a real place (a car on a street, a sofa in a room, a toaster on a table) with the words over the picture, and the whole card opens the sample.
+- **Android scenes share one default Filament engine per process ([#5202](https://github.com/sceneview/sceneview/issues/5202)).** `rememberEngine()` now retains its default engine and EGL context between screens, even with no active scenes, avoiding Adreno KGSL context exhaustion after repeated opens. Scene resources are still released on disposal, including the internal content-root node; textures and streams deferred by the last scene are destroyed after the next scene's grace frames, never with no renderer to count them. Disposed loaders reject late resource creation. Passing either custom creator keeps a separate owned engine with the existing backend-idle teardown.
+- Rebuild the static website around Home, Playground, Docs, Production and Sponsors, with shared light and dark themes, contained code samples and redirects for legacy entry points.
+- Add four Filament environment presets, an attributed eight-model Playground gallery and accessible syntax colors in both themes.
+- Use the cobalt prism brand mark across the main website and browser/touch icons.
+- **Website: sculpted 2026 touch icons.** `apple-touch-icon.png` and `favicon-192.png` now use the new SceneView prism icon, and `/shopify/` gets its own Shopify 3D touch icon.
+- **Demo app: Place a model speaks in intents ([#5342](https://github.com/sceneview/sceneview/pull/5342)).** The mode selector reads Floor, Wall and Quick place instead of Place, Free pose and One call, and the model picker no longer shows placeholder tiles: online models appear once their picture is available. Free pose is still reachable through its link.
+- **Demo app: Spatial answer shows the object, not a debug cube ([#5343](https://github.com/sceneview/sceneview/pull/5343)).** A desk, table, shelf or box is drawn as its own silhouette at the given size, with clean dimension lines and a contact shadow, and "View in your space" opens AR from a prominent button. The developer paragraph is gone and the JSON payload moved behind an icon.
+- **Demo app: Camera paths films a hero subject ([#5344](https://github.com/sceneview/sceneview/pull/5344)).** The toy car on its red cloth is replaced by a velvet sofa under a studio key and rim light with a contact shadow, and the camera plays a looping cinematic move: a low three-quarter opening, a push in, a crane up and a high pass behind.
+- **`sceneview-mcp` 4.5.0 released to npm**, carrying the `generate_3d_model` parametric mode, real-world scale and `save_to_path` from #5340.
+- **Demo: Contact shadows stages real objects ([#5351](https://github.com/sceneview/sceneview/pull/5351)).** The grounded-vs-floating comparison now uses a photo-scanned ceramic vase on each side and a gilt-framed painting on the wall (Poly Haven, CC0) instead of two primitive cubes and a flat TV.
+- **Demo: more varied models ([#5354](https://github.com/sceneview/sceneview/pull/5354)).** Quick place now places a photo-scanned ceramic vase, the camera-gestures stage shows the Sheen Chair, the Shiba and the lantern, and the lighting demo lights the Wishbone chair, instead of the same motorcycle helmet and toy car everywhere.
+- **Demo: real furniture instead of glTF samples ([#5363](https://github.com/sceneview/sceneview/pull/5363)).** The camera-gestures stage is now a living-room corner (sofa, club armchair and arc floor lamp at one scale), Picture-in-picture and Occlusion show the club armchair, Camera path films a mid-century lounge chair, Lighting relights a green velvet armchair standing on the floor, Model viewer opens on a leather armchair, and Contact shadows sets an industrial stool on the floor and a clock on the wall, both at their real size. Model viewer and Model thumbnails list only unbranded furniture. Five Poly Haven CC0 models join `assets-v1`, and a test keeps the Khronos and Quaternius samples, the Shiba and the helmet off every cleaned demo screen.
+- **Demo app: Measure your space, rebuilt on the system Measure apps.** A ring lies on the surface you aim at and locks onto points, corners and edges; a big white + under the thumb drops a point, a long press or Done ends the line, Undo sits beside it. Lines, points and lengths are drawn flat over the camera at one size whatever the distance, the length being measured big and Cobalt on its own line. The surfaces found show as a faint veil, then a soft light around the ring, instead of the dot grid; the measurements sit in a list with a m/ft switch, and Photo shares the camera image with the measurements drawn on it and the total in a card.
+- **Demo: Recenter wherever the 3D view can get lost ([#5371](https://github.com/sceneview/sceneview/pull/5371)).** Splat preview, Rolling balls, the Explore viewer, Picking, Lighting, Contact shadows, Lines & paths, Custom geometry, Spatial audio, 2D in 3D, Double pendulum, Debug overlay and Finger drawing gain a Recenter that eases the camera back to its opening framing. Camera & gestures' Recenter now keeps the subject you picked, framed where it stands, and Model viewer's Recenter flies from where you left the camera instead of flashing the resting view first, or snapping there while a model loads.
+- Demo app, One-Call AR (Place a model › Quick place): when no surface is found after 10 s, the screen now shows the same help card as Floor and Wall, with what to try and a *Try again* action, instead of a bare "No surface found." line with the retry hidden in Settings.
+
+### Fixed
+
+- **Demo app: Double Pendulum no longer shows a black band behind its title in light theme**: the scene runs under the title and the Release pill, and `contentPadding` keeps the swing in the free area.
+- Collaborative sessions reject hostile counter jumps and keep evicted removals from resurrecting nodes. Restarted sessions use fresh state, and delayed callbacks, queued sends, or roster updates from a stopped runtime cannot change the new session. ([#4435](https://github.com/sceneview/sceneview/issues/4435))
+- MCP vertical generators now share the repository SceneView version, emit anchored AR content and documented 4.x node composables, and preserve each requested Filament light type. Package tests validate generated templates against `llms.txt`. ([#4441](https://github.com/sceneview/sceneview/issues/4441))
+- Android `BillboardNode` now honors a lone `widthMeters` or `heightMeters` and derives the other dimension from the bitmap aspect ratio. Passing both still uses both values, while passing neither keeps the normalized default. ([#5325](https://github.com/sceneview/sceneview/issues/5325))
+- **`ARSceneView` and `SceneView` no longer wake the CPU while the app is in the background ([#5330](https://github.com/sceneview/sceneview/issues/5330)).** Below `RESUMED`, the render loop polled the lifecycle every 16 ms in AR (about 11 % CPU on a Pixel 3a, until Android killed the process for excessive CPU) and every 100 ms in 3D. It now suspends until `ON_RESUME` and schedules nothing in between; frames resume on the first vsync after the resume.
+- Fit the website's dragon against a baked skinned-animation envelope, including portrait viewports and resizes.
+- Use the actual SceneView JavaScript entry point and preserve analytics, AI discovery and production metadata on the five main website pages.
+- Keep the dragon canvas and scene controls in separate rows, including a 440 px mobile canvas.
+- **`gemini-extension.json` follows `sceneview-mcp` to 4.5.0**, so the Gemini CLI extension installs the same server version the package ships.
+- **Demo: Measure labels no longer pile up ([#5352](https://github.com/sceneview/sceneview/pull/5352)).** Distance, Wall and Room lay out their AR labels together: one per segment, moved aside with a leader line when two would overlap, and only the live length and a room's area in the accent. Switching mode no longer leaves the previous mode's lines, labels and readout on screen.
+- **Demo app: Ask in AR hears your question, and you can type it instead.** On Pixel phones every spoken question ended in "Didn't catch that": Google's recognizer closed each round on an empty network result before its on-device words arrived. Ask in AR now listens on the device first (and online when the phone has no model for its language), keeps the words already shown if a round ends without a final result, and, when voice fails, says why and opens a field to type the question.
+- **Demo app: Ask in AR keeps conversations out of diagnostic logs.** Spoken or typed questions and their answers stay out of the logs attached to bug reports.
+- **Demo app: What's new is written for you.** Entries no longer show issue numbers, engineering notes are reworded in plain words ("AR Measure and 3D Scan start again cleanly after the camera stops"), and changes you would never notice are left out.
+- **Demo app: the home header is never blank.** At launch and on the way back from a demo, the header showed an empty sky for a second or two while the 3D circuit loaded; it now shows a picture of the circuit that fades into the live scene as soon as the car is drawn.
+- **Demo app: Ask in AR says when live answers are used up for the day ([#5372](https://github.com/sceneview/sceneview/pull/5372)).** The proxy tags its budget events with a stable `code` (`budget_exhausted`, `budget_unavailable`), and the app shows a short notice above the offline answer instead of switching to it silently.
+- **Demo app: Ask in AR live questions have a shared daily and monthly allowance ([#5372](https://github.com/sceneview/sceneview/pull/5372)).** The proxy checks camera frame dimensions and pauses live answers when the configured budget is spent.
+- Demo app: on a light themed stage (Model viewer, Camera path, Product animation), the floating action pill such as "Surprise me" now draws its icon, label and progress ring in the stage's own text colour instead of white on the light glass.
+
+### Docs
+
+- Demo store privacy: the Android app no longer declares Purchase history on Play, since 4.76.0 stopped recording in-app purchases in Analytics. The privacy policy keeps the disclosure for the iOS app, whose last App Store build (4.69.7) still records them.
+- README: Lascade (AR Measure Tape: SmartRuler) added to the apps confirmed by their team in "Used in" ([#5331](https://github.com/sceneview/sceneview/pull/5331)).
+- Website: Lascade (AR Measure Tape: SmartRuler) added to the apps confirmed by their team on the landing and companies pages ([#5333](https://github.com/sceneview/sceneview/pull/5333)).
+- **Android Compose recipes for 4.76.0.** Add source-verified recipes for AR distance and surface clearance, embedded AR placement, animated GLB lighting, 2.x/3.x migration and an experimental Jetpack XR scene bridge. Link them from the cookbook and documentation navigation.
+- **Android-first plugin manifests.** Remove retired Apple platform discovery keywords from the Codex plugin, add Android XR tags, and provide a Claude Code manifest reusing the maintained skills and MCP configuration.
+- **Website: the home page is a journey through one live SceneView world, then a plain reading part ([#5361](https://github.com/sceneview/sceneview/pull/5361)).** sceneview.github.io is redesigned from scratch. At the top, a fixed Filament canvas sits behind the page, and scrolling flies its camera through five sets, each a job SceneView already does: online furniture (Rivet sofa, lamp and armchair), automotive (Peugeot 2008, with four places to relight it), retail (Air Jordan 1, Canon AT-1), kitchen (KitchenAid mixer, SMEG toaster) and mobility (Vespa ET3). Every set stands on a Poly Haven floor and is lit by a real Poly Haven HDRI (CC0) baked to a KTX light, with the same HDRI as a blurred plate behind it. The copy always sits on a card, never on the place itself. The hero carries a switcher for the apps built on SceneView (3D AR Viewer, Will It Fit, Shopify 3D); it changes the colours and the copy, and the scene stays. After the journey, a plain part on a solid background holds a copyable Compose and web code sample, the platforms and their status, the MCP config and `llms.txt`, the apps in production, SceneView for Teams and Sponsors. The homepage Peugeot is reduced to 135 k triangles (1.5 MB with meshopt). A still poster shows at once and stays without WebGL2, and the render loop pauses off screen and in hidden tabs. The page works in phone portrait and landscape and honours reduced motion. Every word is static HTML for agents, with `SoftwareApplication` and `SoftwareSourceCode` JSON-LD and a home section in `llms.txt`. New editorial type (Mona Sans, Instrument Serif, JetBrains Mono, self-hosted). Playground, Docs, Production, Teams and Sponsors share the new look; every URL, nav link and SEO tag is unchanged.
+
+## v4.76.0 — 2026-11-26
+
+### Added
+
+- **Demo: "Your team ships SceneView?"** A permanent row in About, and a Home card shown once (from the 5th launch and the 3rd sample opened, never in the same session as another prompt), invite teams whose app uses SceneView to get listed in "Used in" and to reach the maintainer at hello@sceneview.dev. The demo's "What's new" pushes now post nothing while their channel is off in system settings, and at most two topic pushes a month reach a phone ([#5292](https://github.com/sceneview/sceneview/pull/5292)).
+
+### Changed
+
+- `ModelNode` logs a warning when two live nodes show the same `ModelInstance`: they move the same entities and draw a ghost. `llms.txt` now states the rule: one instance per node, `rememberModelInstance` per node or `createInstancedModel(…, count)` for copies (#5272).
+- Demo apps (Android, iOS): analytics no longer record purchases. The `support_prompt_purchase_launched` and `support_prompt_purchase_pending` events are gone, with their `product_id`, and the support sheet's result no longer names an amount or a payment outcome (`tier_*`, `purchase_*`). A visit to the store sheet now reads `store`, whatever happened there.
+
+### Fixed
+
+- A model load that runs out of Java heap while reading its file no longer crashes the app. It waits for the loads abandoned by a rotation to end, reads once more, and if the heap still has no room it logs the failure and the model does not show. An abandoned load also stops sooner and no longer keeps the whole GLB reachable while gltfio begins its resources (#5271, reported on Android 8 with a 16 MiB heap).
+- `DimensionMarks`: with `heightOffset`, the height line no longer runs up through the depth tag. The tag now stands outside whichever line is further out (#5272).
+
+### Docs
+
+- Website: the home page and the companies page now list Wikiloc and Forty, confirmed by their teams on November 25, 2026, as the README already does.
+- Demo store privacy: the Play Data safety answers and their explanation, the App Store description and the privacy policy now match what the 4.75.0 demo does — ARCore's app-activity data also serves app functionality, ML Kit's own diagnostics and Streetscape are named, speech recognition is explained, and the iOS description lists every feature that uses the network. Purchase history is declared on both stores while the 4.75.0 analytics still record in-app purchases.
+
+## v4.75.0 — 2026-11-26
+
+### Added
+
+- Demo app: **Ask in AR** (beta). Ask a question out loud and the answer writes itself on your wall in handwriting, measured on the real room: a level line for a painting, the footprint of a sofa on the floor, the steps to bleed a radiator. Answers are scripted and measured on device; an optional proxy (`tools/ask-ar-proxy`) streams live answers that use a camera snapshot, detected plane measurements, the phone's time and approximate weather. An answer stays on screen when tracking drops and goes back on the wall when it resumes.
+
+### Changed
+
+- **Dependabot no longer proposes Compose BOM 2026.11 or later.** Those BOMs bring Compose 1.13, which needs compileSdk 37.1 and would force every app using SceneView onto 37.1; the bump waits until 37.1 is common ([#5260](https://github.com/sceneview/sceneview/pull/5260)).
+
+### Fixed
+
+- Thanks to @davidgarciaanton for [#820](https://github.com/sceneview/sceneview/pull/820), [#821](https://github.com/sceneview/sceneview/pull/821), [#2574](https://github.com/sceneview/sceneview/pull/2574) and [#2978](https://github.com/sceneview/sceneview/pull/2978).
+
+## v4.74.0 — 2026-11-25
+
+### Added
+
+- **`Tube` / `TubeNode`: a radius per point, round caps, and growth without reallocating ([#4489](https://github.com/sceneview/sceneview/issues/4489)).** `radii: List<Float>?` gives every point its own radius, with normals that follow the slope so a tapering stroke shades as a cone. `capStyle: Tube.CapStyle` picks `None`, `Flat` (the previous default) or `Round`, a hemisphere of the end's own radius; `caps: Boolean` stays as a deprecated alias. `capacity: Int` sizes the buffers for more points than the tube has: while it holds, an update rewrites the same vertex buffer, leaves the index buffer alone and draws only the live range, and past it the tube grows once to twice the capacity. Every previous signature is kept. The Finger Drawing demo now draws its strokes with one `TubeNode` call instead of its own mesh generator.
+
+### Fixed
+
+- **Demo apps: the unused Damaged Helmet preview images are gone ([#5274](https://github.com/sceneview/sceneview/pull/5274), part of [#4951](https://github.com/sceneview/sceneview/issues/4951)).** The Android `preview_hero_model_viewer.webp` and the iOS `preview_hero_model_viewer`, `preview_camera_controls` and `preview_dynamic_sky` imagesets still pictured the CC-BY-NC Damaged Helmet, and no screen drew them: no drawable reference on Android, and no iOS scene id that maps to those names. They are deleted, and `tools/demo-previews/README.md` no longer documents them.
+- **Android: `sceneview` no longer pulls in `kotlin-android-extensions-runtime` ([#5281](https://github.com/sceneview/sceneview/pull/5281)).** The `fuel-android` artifact, and with it `org.jetbrains.kotlin:kotlin-android-extensions-runtime:1.4.10`, is gone from the dependencies of `sceneview`, so also from `arsceneview` and `sceneview-compose`. Apps that excluded it by hand can drop the exclusion. `FileLoader` still downloads `http`/`https` models with Fuel 2.3.1 (`fuel` and `fuel-coroutines`), with the same timeouts, headers and errors, and `FileLoader.fuelManager` is unchanged. `fuel-android` only made Fuel's asynchronous `response { }` callbacks run on the main thread, and `FileLoader` does not use them. If your own code makes asynchronous Fuel calls through `FileLoader.fuelManager` and expects those callbacks on the main thread, declare `com.github.kittinunf.fuel:fuel-android:2.3.1` in your app.
+- **Docs: the README, the quickstart and `llms.txt` say where to find the latest release ([#5281](https://github.com/sceneview/sceneview/pull/5281)).** The search.maven.org index is stale and still shows an old 2.x release as the latest, so it looked as if SceneView had stopped. The three places now point to Maven Central and to `maven-metadata.xml` instead.
+
+### Docs
+
+- README: a third group in "Used in", apps whose team confirmed the line: Wikiloc and Forty ([#5278](https://github.com/sceneview/sceneview/pull/5278)).
+- README, docs (Community) and companies.html: a "Your team ships SceneView?" line. A team writes to hello@sceneview.dev with its app, which goes into "Used in" once the team has approved the line ([#5280](https://github.com/sceneview/sceneview/pull/5280)).
+
+## v4.73.0 — 2026-11-25
+
+### Added
+
+- **SceneView MCP rejects obsolete dependency pins.** `validate_code` now reports pre-4.x SceneView, ARSceneView, and Compose Multiplatform coordinates and directs callers to the current release and migration guide.
+
+### Changed
+
+- **Android demo: no preview card shows the Damaged Helmet any more ([#4951](https://github.com/sceneview/sceneview/issues/4951)).** The Model Viewer, Lighting, Camera & object controls and Performance test cards were AI-generated pictures of the Khronos Damaged Helmet, whose CC-BY-NC sculpt may not appear in a store app. They are now crops of what each demo renders on the emulator, in both themes: the CC0 Flight Helmet, the CC-BY motorcycle helmet with its light probes, the whole camera stage, and the stress test's 1,000 spheres. The two AR occlusion cards cannot be captured on an emulator, so they are generated again, from a capture of the motorcycle helmet that those demos place: behind a chair leg, and behind a passer-by. The generator's helmet reference and every prompt that used it move to the same CC-BY subject.
+- **`sceneview-mcp` 4.3.0.** The npm package was still 4.2.0 from November 7: it reported SceneView 4.67.0 as the latest release and gave the SwiftUI setup with no end-of-life notice. 4.3.0 ships what `main` already serves: SDK 4.72.0, iOS, Flutter and React Native marked end of life at 4.68.0, the server instructions sent at connect time (#5200) and `show_in_space` (#5015).
+- `release.yml` publishes sceneview-mcp to the official MCP Registry after npm, through the job's GitHub OIDC token (`mcp-publisher` v1.8.8, checksum-pinned). The registry still listed 3.4.7. The step is a no-op when the version is already listed, so an MCP-only dispatch fills the gap, and a registry failure is a warning that does not hold back the GitHub Release. The server, package, bundle and Gemini extension descriptions no longer offer iOS for new code.
+- **`sceneview-mcp` 4.3.3 ships two new `validate_code` rules.** `setup/sceneview-compose-android-api` (#5243) and `setup/outdated-sceneview-version` (#5244): a pre-4.x SceneView pin, or `sceneview-compose` used for Android `io.github.sceneview.*` code, is now reported with the coordinate to use instead.
+- **Android demo: no third-party trademark on the demo's own scenes and cards ([#5247](https://github.com/sceneview/sceneview/issues/5247)).** The bundled motorcycle helmet carried a legible Harley-Davidson badge: its badge textures are now plain leather (a modified CC-BY derivative, noted in the credits), so the Lighting, Camera & object controls, Secondary Camera, AR Image and AR occlusion scenes and the Model Viewer's stand-in show no mark. The Camera & object controls stage swaps the Nike Air Jordan 1 and the Canon AT-1 for the Khronos Toy Car and Lantern (CC0); Camera paths orbits the Toy Car instead of the Peugeot 2008; Portrait focus (AR depth of field) focuses on the Toy Car instead of the sneaker; AR Image stands the helmet on the print instead of the SMEG toaster, and the PlacementScene demo places it instead of the KitchenAid mixer; Point & Ask drops a dining chair, an armchair or a floor lamp; and the AR placement picker no longer lists the SMEG toaster and the Air Jordan 1. The Lighting, Camera & object controls and both AR occlusion cards are regenerated. The Model Viewer's product catalogue keeps every branded product the user can pick.
+- **Dependabot no longer proposes Material 3 1.6.0 pre-releases.** Those alphas pull Compose 1.13, which needs compileSdk 37.1; the bump waits for a deliberate compileSdk change ([#5256](https://github.com/sceneview/sceneview/pull/5256)).
+- **`AutoPlacementModel` places the model at its real size by default ([#5268](https://github.com/sceneview/sceneview/pull/5268)).** The asset keeps its authored metres, as in AR Quick Look and Scene Viewer: a 1.8 m figure stands 1.8 m tall. Until 4.72 it was fitted into a 0.3 m preview. A model whose longest authored side exceeds 10 m (a file authored in centimetres) first shows fitted into 1 m and does not report `isAtRealWorldSize`. This also applies to an explicit `scaleToUnits = null`, which 4.72 documented as the "actual size" switch; `size = PlacementSize.RealWorld` keeps trusting the authored metres. To keep the old size, pass `scaleToUnits = 0.3f` (or `size = PlacementSize.FitInto(0.3f)`). The binary API is unchanged, and apps built against 4.72 get the new default without recompiling: the default is evaluated inside the library.
+
+### Fixed
+
+- **Android: renderers and other deferred releases on a long-lived engine are freed on slow devices too ([#4969](https://github.com/sceneview/sceneview/issues/4969)).** A release deferred until the backend is idle needs a fence that is both reached and recent. A main thread polling less often than every 48 ms, common on low-end devices, never saw one, so on an engine shared by several screens every renderer stayed pending until `Engine.destroy`. After five seconds of waiting, each poll now creates a fence and waits at most 4 ms for it. If it is reached, the backend is idle at that moment and the release runs straight away, in the same main-thread message, so its own native wait finds nothing queued behind it. A backend that is still busy, with a new screen's shaders for instance, misses the 4 ms and the release keeps waiting. Nothing ever forces a release behind a busy fence.
+- **Demo: returning to Home no longer builds a new engine for its 3D hero ([#5202](https://github.com/sceneview/sceneview/issues/5202)).** The hero renders into a `TextureView`, and on Adreno 618 (Pixel 4a) every new EGL context that draws into one leaves a GPU driver context behind; after about 200 returns to Home the app could no longer create an engine and closed. The hero's engine now lives above the navigation and is reused on every visit, while everything made with it is still released when Home leaves. The hero's Filmic view also frees its two colour gradings with it instead of leaving them in the engine.
+- **Video, view-texture, splat and AR camera-feed colours stay saturated ([#5219](https://github.com/sceneview/sceneview/issues/5219)).** These materials undid the view's tone mapper channel by channel in Rec.709, but Filament tone-maps in Rec.2020, so only greys came back unchanged: a `#66B0F5` sky showed at about `#93B2FA`. All nine pass-through materials now include one shared exact inverse (`include/view_tone_map_inverse.fs`, the one the Scene Semantics overlay got in #5102), so in-gamut colours display as their source. A vivid colour the view cannot show (such as `#00FFFF`) is never shown further from its source than before. A `VideoNode` or `ViewNode` in an AR view also decodes with the exact sRGB curve instead of `pow(c, 2.2)`.
+- **`sceneview-mcp` 4.3.1: the Apple setup guides say SceneViewSwift is end of life.** `get_ios_setup` and the iOS AR guide pinned 4.68.0 but read as a normal setup; they now open with the end-of-life notice and a link to `DEPRECATION.md`.
+- **`sceneview-mcp` 4.3.2: `get_ios_setup` itself says SceneViewSwift is end of life.** 4.3.1 added the notice to the platform-setup and guide texts, but `get_ios_setup` answers from its own copy in the tool handler, which still read as a normal setup. Both its 3D and AR answers now open with the notice; a dispatch test guards it.
+- **`rememberView` / `rememberARView` no longer leave a `ColorGrading` on an engine that outlives the screen.** `createView` and `createARView` each build a grading (a 3D LUT) that `Engine.destroyView` leaves alive. With an engine hoisted above navigation, shared or held app-wide, every exit of the composable left one behind, and one more when the app had replaced it with `view.colorGrading = …`. Disposal now frees the view, then the grading the SDK built for it, attached or replaced. A grading the app set is never freed by the SDK: it may be shared. The demo's `rememberFilmicView` now builds on `rememberView` and frees only its own Filmic grading. An app that worked around the leak by freeing `view.colorGrading` itself after the view must drop that workaround: the grading is already freed, and the call now throws `Calling method on destroyed ColorGrading`. (#5232)
+- **`validate_code` no longer rejects `PlacementScene`, `FogNode` and other composables with a `Dp` or `Color` parameter.** Their JVM names are mangled in the `.api` dumps (`PlacementScene-O_N-pM8`), and the MCP symbol index skipped them, so documented code was reported as `symbols/unknown-import`. The index now registers them under their Kotlin name.
+- **`sceneview-mcp` 4.3.4: `validate_code` accepts `PlacementScene`, `FogNode` and the other composables with a `Dp` or `Color` parameter** (#5248). 4.3.3 reported these documented APIs as unknown imports.
+- **A model load no longer runs a small heap out of memory when the screen rotates ([#5271](https://github.com/sceneview/sceneview/pull/5271)).** A GLB using `KHR_materials_specular`, `KHR_materials_volume` or `KHR_materials_dispersion` was copied whole right after it was read, and on Android that copy is Java heap, so a load needed twice the file. The JSON is now rewritten in place in the bytes the loader read, and a load cancelled by a rotation stops reading instead of running next to the new screen's load. A 5.8 MB model whose load a rotation used to kill with only 12 MiB of free heap now renders.
+
+### Tests
+
+- **Demo: the AR overlay colour QA screen replays the camera feed as the AR camera now draws it ([#5231](https://github.com/sceneview/sceneview/issues/5231)).** The debug QA screen pushed its backdrop photo into the HDR buffer with the per-channel Rec.709 Filmic inverse, so saturated photo colours showed lighter and paler than the AR feed does since #5219 (a `#66B0F5` sky at about `#93B2FA`). It now applies the shared Rec.2020 inverse of `view_tone_map_inverse.fs`, and the JVM colour-chain test grades forward in Rec.2020 as Filament does, with its matrices checked against that include.
+- **Five Gemini 3.1 Pro answers join the 2.x agent-compatibility fixtures.** The 2026-11-23 Gemini check (no tools) is kept as compile-only test sources in `sceneview` and `arsceneview` (`agentcompat/Answer6.kt` to `Answer10.kt`), so the 2.x shims of #5216 keep compiling the SceneView 2.x code that Gemini writes today. Every break found was either the pre-2.x API (0.x `ArModelNode` / `ArNode` / `ARScene(nodes, onCreate, onTap)`, arsceneview 1.1.0–1.2.2 `onSessionConfiguration`) or a call that no release ever had, so no new shim was needed; those lines stay in the fixtures as comments that say why. No library API changes.
+- **Device-proof demo APKs build in CI.** `build-apks.yml` takes an optional `demo_id_suffix` when dispatched (`gh workflow run build-apks.yml --ref <branch> -f demo_id_suffix=.floordrag`). It builds the demo of that branch as a separate app, installed next to the Play Store and `.qa` ones. Release tags still build the plain demo.
+
+### Docs
+
+- **Samples docs: end-of-life platforms marked, demo count corrected.** `samples/README.md` listed the iOS, Flutter and React Native samples as verified, with no word that their SDKs ended at 4.68.0; their rows, the three sample READMEs and the index intro now say so and link to `DEPRECATION.md`. The Android demo count is 45 demos in six catalogue sections (43 listed on a phone) in the samples index, the demo README, `docs/samples.md` and `llms-full.txt`, which still said 41 or 51.
+- `context7.json` tells Context7 what to index: the 4.x Android and web docs, without the end-of-life iOS, Flutter and React Native sources (skill, codelabs and recipes included), the archive, the MCP demo pages or the changelog, plus rules that pin 4.72.0 and mark 0.x, 2.x and 3.x obsolete. `sync-versions.sh` keeps its Maven lines on the release version.
+- **Clarified `sceneview-compose` scope ([#5242](https://github.com/sceneview/sceneview/issues/5242)).** Dependency guidance now distinguishes its façade API from Android SceneView, and `validate_code` reports mismatched Android API usage.
+- **Migration guide: a transparent background needs `isOpaque = false` as well as `TextureSurface`.** Section 6 said `surfaceType = SurfaceType.TextureSurface` replaces `isOpaque = false`; following it renders an opaque black background. It now shows both, with an environment without a skybox.
+- **The sponsors page lists the real Open Collective tiers ([#5275](https://github.com/sceneview/sceneview/pull/5275)).** Every tier is monthly; a yearly payment by invoice is arranged with Open Source Collective on request.
+
 ## v4.72.0 — 2026-11-23
 
 ### Added
