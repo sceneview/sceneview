@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -125,7 +124,6 @@ fun PushPromptSheet(onNotifyMe: () -> Unit, onNotNow: () -> Unit) {
             Text(
                 text = stringResource(R.string.push_prompt_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -139,7 +137,7 @@ fun PushPromptSheet(onNotifyMe: () -> Unit, onNotNow: () -> Unit) {
                     .fillMaxWidth()
                     .padding(top = SceneViewTokens.Space.md),
             ) {
-                Text(stringResource(R.string.push_prompt_notify_me), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.push_prompt_notify_me))
             }
             TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.push_prompt_not_now), textAlign = TextAlign.Center)

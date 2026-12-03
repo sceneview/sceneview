@@ -75,7 +75,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
@@ -345,7 +344,7 @@ internal fun ReplayReportCard(
             Column {
                 Text(
                     text = stringResource(R.string.ar_rec_lost_heading),
-                    style = OnScrimCaption.copy(fontWeight = FontWeight.SemiBold),
+                    style = SceneViewTokens.Type.label.copy(color = LocalStageChrome.current.onCardMuted),
                 )
                 lostReasons.forEach { Text(it, style = OnScrimCaption) }
             }
@@ -620,10 +619,7 @@ private fun RecordingRow(
                     Spacer(Modifier.width(Space.sm))
                     Text(
                         text = stringResource(R.string.ar_rec_new_badge),
-                        style = SceneViewTokens.Type.caption.copy(
-                            color = ArOverlay.accentProgress,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        style = SceneViewTokens.Type.label.copy(color = ArOverlay.accentProgress),
                     )
                 }
             }
@@ -774,7 +770,7 @@ private fun KeepsItem(title: Int, body: Int) {
         )
         Spacer(Modifier.width(Space.sm + Space.xs))
         Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(body),
                 style = MaterialTheme.typography.bodySmall,

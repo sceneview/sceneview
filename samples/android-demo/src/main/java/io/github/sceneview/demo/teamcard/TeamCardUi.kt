@@ -133,7 +133,7 @@ fun AboutTeamRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = stringResource(R.string.team_card_title),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(

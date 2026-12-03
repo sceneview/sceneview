@@ -51,8 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.google.android.filament.Engine
@@ -621,9 +619,7 @@ private fun PoolConfiguratorBar(
                     Text(
                         text = stringResource(scaleMode.label),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
                             fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.SemiBold,
                         ),
                         color = if (scaleMode == PoolScaleMode.TABLETOP) Color(0xFF061A3A) else Color.White,
                     )

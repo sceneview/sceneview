@@ -69,7 +69,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -808,8 +807,7 @@ internal fun PlacementActionCard(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.titleMedium,
                     color = SceneViewTokens.ArOverlay.onScrim,
                 )
                 if (detail != null) {
@@ -983,9 +981,6 @@ private fun PlacementScaleReadout(
                     vertical = SceneViewTokens.Space.sm,
                 ),
                 style = MaterialTheme.typography.labelLarge,
-                // The detent is worth a weight change: it is the value the gesture will
-                // pull back to, and the only one that means anything physical.
-                fontWeight = if (lastWasRealWorldSize) FontWeight.Bold else FontWeight.Medium,
             )
         }
     }

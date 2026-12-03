@@ -285,11 +285,11 @@ private fun SupportAsk(
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                ) { Text(stringResource(R.string.support_prompt_never)) }
+                ) { Text(stringResource(R.string.support_prompt_never), style = MaterialTheme.typography.labelLarge) }
                 TextButton(
                     onClick = onNotNow,
                     modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
-                ) { Text(stringResource(R.string.support_prompt_not_now)) }
+                ) { Text(stringResource(R.string.support_prompt_not_now), style = MaterialTheme.typography.labelLarge) }
             }
         }
     }
@@ -337,6 +337,10 @@ private fun SupportTierTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val priceStyle = SceneViewTokens.Type.figure
+    // Shrink-to-fit floor, not a style: a long local price ("1 099,00 ₹") at 130 % font scale
+    // only fits a quarter-width tile below the scale's smallest size.
+    val minPriceSize = 10.sp
     Surface(
         modifier = modifier.selectable(
             selected = selected,
@@ -367,12 +371,12 @@ private fun SupportTierTile(
             )
             Text(
                 offer.price,
-                style = MaterialTheme.typography.labelLarge,
+                style = priceStyle,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(
-                    minFontSize = 10.sp,
-                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    minFontSize = minPriceSize,
+                    maxFontSize = priceStyle.fontSize,
                 ),
             )
             Text(stringResource(offer.tier.labelRes), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)

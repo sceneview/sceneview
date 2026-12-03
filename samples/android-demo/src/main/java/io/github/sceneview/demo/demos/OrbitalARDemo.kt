@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.sceneview.demo.demos.internal.FLYER_COUNT
 import io.github.sceneview.demo.demos.internal.flyerPoint
@@ -487,7 +486,7 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                     val collected = stringResource(R.string.flyer_collection, caughtAt.size, FLYER_COUNT)
                     Text(
                         stringResource(R.string.flyer_score, score),
-                        color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = Color.White, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.semantics { contentDescription = collected },
                     )
                 }
@@ -508,13 +507,13 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(stringResource(R.string.flyer_complete), color = Color.White,
-                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.headlineSmall)
                             Text(stringResource(R.string.flyer_result, finishSeconds ?: seconds, bestScore),
                                 color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                             Surface(onClick = { restart() }, color = FlyerCobalt, contentColor = Color.White,
                                 shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
                                 Text(stringResource(R.string.flyer_again), Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
-                                    fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -665,7 +664,7 @@ private fun FlyerAction(label: String, enabled: Boolean = true, onClick: () -> U
         shadowElevation = 6.dp,
     ) {
         Text(label, Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            style = MaterialTheme.typography.titleSmall)
     }
 }
 

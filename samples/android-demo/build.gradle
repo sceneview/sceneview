@@ -398,7 +398,6 @@ dependencies {
 
     // Compose (extras beyond what :samples:common provides)
     implementation libs.androidx.compose.material.icons.extended
-    implementation libs.androidx.compose.ui.text.google.fonts
     // HD pack (2026-09-29): the Wi-Fi-only, resumable download of the full-resolution demo
     // models runs as a WorkManager job. Literal coordinate, like the other demo-only extras
     // kept out of the shared catalogue.

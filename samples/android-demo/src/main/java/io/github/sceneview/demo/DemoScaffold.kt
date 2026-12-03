@@ -147,7 +147,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.common.DemoMotionSensors
@@ -1837,7 +1836,7 @@ private fun BoxScope.DemoIdentityRow(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.labelMedium,
                     color = LocalStageChrome.current.onGlass,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1852,7 +1851,7 @@ private fun BoxScope.DemoIdentityRow(
                     var sourceLabelCut by remember { mutableStateOf(false) }
                     Text(
                         text = sourceLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = LocalStageChrome.current.onGlassMuted,
                         maxLines = 1,
                         softWrap = false,

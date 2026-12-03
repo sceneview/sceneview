@@ -146,7 +146,8 @@ internal fun SettingsSwitchRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            // Same row title as every About row (AboutActionRow): headline, not body.
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 text = supporting,
                 style = MaterialTheme.typography.bodySmall,

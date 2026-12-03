@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -261,7 +260,7 @@ private fun CardLabel(text: String) {
 private fun CodeText(code: String) {
     Text(
         text = shortCloudAnchorCode(code),
-        style = SceneViewTokens.Type.body.copy(fontFamily = FontFamily.Monospace),
+        style = SceneViewTokens.Type.body,
         color = SceneViewTokens.ArOverlay.onScrim,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -285,7 +284,6 @@ private fun CodeField(value: String, onValueChange: (String) -> Unit) {
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = SceneViewTokens.Type.body.copy(
-            fontFamily = FontFamily.Monospace,
             color = SceneViewTokens.ArOverlay.onScrim,
         ),
         cursorBrush = SolidColor(SceneViewTokens.ArOverlay.accentProgress),
@@ -309,7 +307,7 @@ private fun CodeField(value: String, onValueChange: (String) -> Unit) {
             if (value.isEmpty()) {
                 Text(
                     text = "Paste the shared code",
-                    style = SceneViewTokens.Type.body.copy(fontFamily = FontFamily.Monospace),
+                    style = SceneViewTokens.Type.body,
                     color = SceneViewTokens.ArOverlay.onScrimMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

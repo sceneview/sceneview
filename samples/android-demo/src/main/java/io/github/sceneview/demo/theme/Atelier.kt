@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Paper and ink: identical in every product. Only the paper tint and signature change. */
@@ -54,10 +52,6 @@ data class Signature(val paper: Color, val accent: Color, val accentText: Color,
 val LocalSignature = staticCompositionLocalOf { Signature.SceneView }
 internal val LocalAtelierMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 
-/** Downloadable families with platform-family fallbacks selected by the demo theme. */
-@Immutable
-data class AtelierFonts(val display: FontFamily, val ui: FontFamily, val mono: FontFamily)
-
 /** Rule 1: the main action is ink. The signature never fills a large area. */
 @Composable
 fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -81,7 +75,7 @@ fun SignatureDot(modifier: Modifier = Modifier, size: Int = 7) {
     Box(modifier.size(size.dp).clip(CircleShape).background(LocalSignature.current.accent))
 }
 
-/** Dot + verb in display italic: "• Measure". */
+/** Dot + verb in the theme title style: "• Measure". */
 @Composable
 fun SignatureVerb(modifier: Modifier = Modifier) {
     val signature = LocalSignature.current
@@ -90,7 +84,7 @@ fun SignatureVerb(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Text(
             signature.verb,
-            style = MaterialTheme.typography.headlineMedium.copy(fontStyle = FontStyle.Italic),
+            style = MaterialTheme.typography.headlineMedium,
             color = signature.accentText,
         )
     }
@@ -105,10 +99,7 @@ fun FigCaption(number: Int, text: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             "Fig. $number",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
-                fontStyle = FontStyle.Italic,
-            ),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.width(10.dp))
@@ -129,10 +120,7 @@ fun MeasureChip(value: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(50))
             .background(LocalSignature.current.accentText)
             .padding(horizontal = 8.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontFamily = LocalAtelierMono.current,
-            fontWeight = FontWeight.Medium,
-        ),
+        style = SceneViewTokens.Type.figure.copy(fontFamily = LocalAtelierMono.current),
         color = Color.White,
     )
 }

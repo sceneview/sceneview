@@ -416,7 +416,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                         } else {
                             stringResource(R.string.demo_debug_overlay_start, STRESS_TARGET)
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
@@ -635,7 +635,6 @@ private fun DebugOverlay(
             .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small)
             .padding(SceneViewTokens.Space.sm)
     ) {
-        val mono = FontFamily.Monospace
         val fps = stats.fps
         val fpsColor = when {
             isIdle -> MaterialTheme.colorScheme.secondary
@@ -649,7 +648,7 @@ private fun DebugOverlay(
             } else {
                 stringResource(R.string.demo_debug_overlay_fps, fps)
             },
-            style = MaterialTheme.typography.labelSmall.copy(color = fpsColor, fontFamily = mono)
+            style = MaterialTheme.typography.labelSmall.copy(color = fpsColor, fontFamily = FontFamily.Monospace)
         )
         BasicText(
             text = if (isIdle) {
@@ -659,14 +658,14 @@ private fun DebugOverlay(
             },
             style = MaterialTheme.typography.labelSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = mono,
+                fontFamily = FontFamily.Monospace,
             ),
         )
         BasicText(
             text = stringResource(R.string.demo_debug_overlay_nodes, stats.nodeCount),
             style = MaterialTheme.typography.labelSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = mono,
+                fontFamily = FontFamily.Monospace,
             ),
         )
         // Estimated tris: SphereNode default tessellation is 24 stacks × 24 slices,
@@ -677,7 +676,7 @@ private fun DebugOverlay(
             text = stringResource(R.string.demo_debug_overlay_triangles, formatThousands(tris)),
             style = MaterialTheme.typography.labelSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
-                fontFamily = mono,
+                fontFamily = FontFamily.Monospace,
             ),
         )
 

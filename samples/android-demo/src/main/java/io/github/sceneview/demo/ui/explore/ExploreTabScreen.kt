@@ -73,7 +73,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -781,7 +780,6 @@ private fun CompactBrowseRail(
             Text(
                 text = stringResource(R.string.explore_browse_by_source),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
             if (showAnimated) {
@@ -895,7 +893,6 @@ private fun SketchfabDisabledBanner(keyRejected: Boolean = false) {
                 Text(
                     text = stringResource(titleRes),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -1061,7 +1058,6 @@ private fun FeedUnavailableCard(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
@@ -1093,7 +1089,6 @@ private fun CarouselSection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         content()
@@ -1121,7 +1116,6 @@ private fun FeedSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -1163,7 +1157,6 @@ private fun CategoriesSection(onCategoryClick: (SketchfabCategory) -> Unit) {
         Text(
             text = stringResource(R.string.explore_categories),
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         // Two-row flow: split the 18 categories across two horizontally-
@@ -1202,7 +1195,6 @@ private fun CategoryChip(category: SketchfabCategory, onClick: (SketchfabCategor
             text = category.displayName,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.Medium,
         )
     }
 }
@@ -1225,7 +1217,6 @@ private fun RecentSearchesSection(
             Text(
                 text = stringResource(R.string.explore_recent_searches),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )

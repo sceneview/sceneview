@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
@@ -120,11 +119,11 @@ internal fun WhatsNewFeatureCard(
                     // "New" under a sheet called What's new says nothing; a fix or a speed-up does.
                     categoryTag(category)?.let {
                         Text(stringResource(it).uppercase(), color = Color(0xFFB4C8FF),
-                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.labelMedium)
                     }
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    Text(title, style = MaterialTheme.typography.titleMedium,
                         color = Color.White)
-                    Text(body, style = MaterialTheme.typography.bodyMedium, color = Color(0xD9FFFFFF), maxLines = 2)
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = Color(0xD9FFFFFF), maxLines = 2)
                 }
                 // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
                 Box(Modifier.fillMaxSize().pointerInput(primary.id) { detectTapGestures { onDemoClick(primary.id) } })
@@ -193,7 +192,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MeasuredGap() {
         }
         Text(
             stringResource(R.string.news_ask_answer), color = Color(0xFF15130F),
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.align(Alignment.Center).background(Color.White, CircleShape)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         )
@@ -265,7 +264,7 @@ private fun AppUpdateThumbnail() {
 internal fun WhatsNewEmptyState() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(24.dp))) { AppUpdateThumbnail() }
-        Text(stringResource(R.string.news_empty_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.news_empty_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.news_empty_body), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

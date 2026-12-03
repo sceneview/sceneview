@@ -93,16 +93,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
@@ -114,6 +111,7 @@ import io.github.sceneview.demo.demos.internal.MeasureLabelSpot
 import io.github.sceneview.demo.demos.internal.MeasureProjectedSpot
 import io.github.sceneview.demo.demos.internal.MeasureKeepOut
 import io.github.sceneview.demo.demos.internal.measureScreenLabelLayout
+import io.github.sceneview.demo.theme.SceneViewTokens.Type
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CameraNode
@@ -152,8 +150,8 @@ internal object MeasureInk {
     val edgeOuter = Color(0xBF000000)
     val tabShadow = Shadow(color = Color(0x99000000), offset = Offset(0f, 1f), blurRadius = 6f)
 
-    val liveLabel = TextStyle(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val label = TextStyle(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val liveLabel = Type.title.copy(fontFeatureSettings = "tnum")
+    val label = Type.card.copy(fontFeatureSettings = "tnum")
 }
 
 // ── The flat overlay: lines, points, lengths ─────────────────────────────────────────────────
@@ -377,12 +375,12 @@ internal fun DrawScope.drawMeasureCaption(row: MeasureListRow, textMeasurer: Tex
     val maxW = size.width - 2 * pad
     val value = textMeasurer.measure(
         row.value,
-        TextStyle(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        Type.display.copy(fontFeatureSettings = "tnum"),
     )
     val leftMax = (maxW - 2 * pad - gap - value.size.width).toInt().coerceAtLeast(1)
-    val small = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum")
+    val small = Type.caption.copy(fontFeatureSettings = "tnum")
     val kind = textMeasurer.measure(
-        row.kind, small.copy(fontWeight = FontWeight.SemiBold),
+        row.kind, Type.label.copy(fontFeatureSettings = "tnum"),
         overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = leftMax),
     )
     val details = row.details?.let {
@@ -500,7 +498,7 @@ internal fun MeasureCrosshair(
             GlassPill {
                 Text(
                     text = stringResource(last[0]),
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    style = Type.label,
                     color = if (state == MeasureCrosshairState.Refused) MeasureInk.guide else MeasureInk.text,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 )
@@ -602,7 +600,7 @@ internal fun MeasureSideButton(
         }
         Text(
             text = label,
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = MeasureInk.tabShadow),
+            style = Type.micro.copy(shadow = MeasureInk.tabShadow),
             color = MeasureInk.text.copy(alpha = alpha),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -637,12 +635,8 @@ internal fun <T> MeasureModeTabs(
             ) {
                 Text(
                     text = label(option).uppercase(),
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        letterSpacing = 1.sp,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        shadow = MeasureInk.tabShadow,
-                    ),
+                    // Active and idle modes share caption: at label (14 sp / 600) "Distance" overflows its tab.
+                    style = Type.caption.copy(shadow = MeasureInk.tabShadow),
                     color = if (on) MeasureInk.text else MeasureInk.textMuted,
                 )
                 Box(
@@ -674,7 +668,7 @@ internal fun MeasureChip(icon: ImageVector, label: String, onClick: () -> Unit, 
         val ink = (if (selected) MeasureInk.onAccent else MeasureInk.text).copy(alpha = if (dimmed) 0.5f else 1f)
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = ink)
+        Text(label, style = Type.label, color = ink)
     }
 }
 
@@ -697,7 +691,7 @@ internal fun MeasureListButton(count: Int, label: String, onClick: () -> Unit, m
         Spacer(Modifier.width(8.dp))
         Text(
             text = count.toString(),
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            style = Type.card.copy(fontFeatureSettings = "tnum"),
             color = MeasureInk.text,
         )
     }
@@ -763,7 +757,7 @@ internal fun MeasureListSheet(
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.demo_ar_measure_list_title),
-                        style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                        style = Type.title,
                         color = MeasureInk.text,
                         modifier = Modifier.weight(1f),
                     )
@@ -785,7 +779,7 @@ internal fun MeasureListSheet(
                     if (rows.isEmpty()) {
                         Text(
                             text = stringResource(R.string.demo_ar_measure_list_empty),
-                            style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+                            style = Type.body,
                             color = MeasureInk.textMuted,
                             modifier = Modifier.padding(vertical = 20.dp),
                         )
@@ -801,19 +795,19 @@ internal fun MeasureListSheet(
                             ) {
                                 Text(
                                     "${i + 1}",
-                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                    style = Type.label.copy(fontFeatureSettings = "tnum"),
                                     color = MeasureInk.text,
                                 )
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(row.kind, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = MeasureInk.textMuted)
+                                Text(row.kind, style = Type.caption, color = MeasureInk.textMuted)
                                 row.details?.let {
-                                    Text(it, style = TextStyle(fontSize = 13.sp, fontFeatureSettings = "tnum"), color = MeasureInk.textMuted)
+                                    Text(it, style = Type.figure.copy(fontFeatureSettings = "tnum"), color = MeasureInk.textMuted)
                                 }
                             }
                             Text(
                                 row.value,
-                                style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", textAlign = TextAlign.End),
+                                style = Type.title.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End),
                                 color = MeasureInk.text,
                             )
                         }
@@ -853,7 +847,7 @@ private fun UnitSwitch(metric: Boolean, onMetric: (Boolean) -> Unit) {
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = if (on) MeasureInk.shutterInk else MeasureInk.text)
+                Text(text, style = Type.label, color = if (on) MeasureInk.shutterInk else MeasureInk.text)
             }
         }
     }
@@ -886,7 +880,7 @@ private fun SheetButton(icon: ImageVector, label: String, primary: Boolean, enab
     ) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold), color = ink)
+        Text(label, style = Type.label, color = ink)
     }
 }
 

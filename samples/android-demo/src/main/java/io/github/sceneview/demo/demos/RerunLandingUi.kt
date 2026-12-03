@@ -249,7 +249,7 @@ internal fun RecordRoomCard(onClick: () -> Unit) {
             Icon(Icons.Rounded.Videocam, contentDescription = null, tint = stage.onAccent)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = ScanCopy.RECORD, style = Type.title.copy(color = stage.onAccent))
+            Text(text = ScanCopy.RECORD, style = Type.card.copy(color = stage.onAccent))
             Text(
                 text = ScanCopy.PRIVACY,
                 style = Type.caption.copy(color = stage.onAccent.copy(alpha = MUTED_ALPHA)),
@@ -278,7 +278,7 @@ private fun GlassAction(icon: ImageVector, label: String, onClick: () -> Unit, m
         horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally),
     ) {
         Icon(icon, contentDescription = null, tint = stage.onGlass)
-        Text(text = label, style = Type.body.copy(color = stage.onGlass), maxLines = 1)
+        Text(text = label, style = Type.label.copy(color = stage.onGlass), maxLines = 1)
     }
 }
 

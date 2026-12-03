@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import io.github.sceneview.node.ContactShadowContext
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -554,7 +553,7 @@ private fun PeerTag(
         Spacer(Modifier.width(SceneViewTokens.Space.sm))
         Text(
             name,
-            style = SceneViewTokens.Type.caption.copy(fontWeight = FontWeight.SemiBold),
+            style = SceneViewTokens.Type.label,
             color = Color.White,
         )
     }

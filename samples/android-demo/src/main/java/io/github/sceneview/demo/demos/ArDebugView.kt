@@ -1556,7 +1556,7 @@ internal fun ArDebugTimelineCard(session: ArDebugSession) {
 }
 
 private val ClockStyle @Composable get() =
-    SceneViewTokens.Type.caption.copy(color = ArOverlay.onScrimMuted, fontFamily = FontFamily.Monospace)
+    SceneViewTokens.Type.figure.copy(color = ArOverlay.onScrimMuted, fontFamily = FontFamily.Monospace)
 
 @Composable
 private fun LiveChip(live: Boolean, onClick: () -> Unit) {

@@ -111,7 +111,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -1580,7 +1579,6 @@ private fun AskQuotaNotice(onDismiss: () -> Unit) {
                     stringResource(R.string.ask_studio_understood),
                     Modifier.padding(horizontal = Space.md, vertical = Space.sm + Space.xs),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -1763,7 +1761,6 @@ private fun ChatBubble(text: String, mine: Boolean, live: Boolean = false, typin
                 Text(
                     text = if (typing) "$text\u2009\u258D" else text,
                     style = if (mine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (mine) FontWeight.Medium else FontWeight.Normal,
                     color = if (typing && !mine) ArOverlay.onScrim.copy(alpha = 0.92f + 0.08f * caret) else ArOverlay.onScrim,
                 )
             }
@@ -1822,8 +1819,7 @@ private fun CaptionChip(text: String, live: Boolean, muted: Boolean, description
             ) { shown ->
                 Text(
                     text = shown,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (muted) FontWeight.Normal else FontWeight.Medium,
+                    style = if (muted) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                     color = if (muted) ArOverlay.onScrimMuted else ArOverlay.onScrim,
                     textAlign = TextAlign.Center,
                     maxLines = 3,

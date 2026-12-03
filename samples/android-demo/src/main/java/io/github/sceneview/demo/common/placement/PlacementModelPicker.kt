@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -402,7 +401,6 @@ fun PlacementModelPickerSheet(
             Text(
                 text = stringResource(R.string.ar_pick_a_model),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = SceneViewTokens.Space.sm),
             )
             LazyVerticalGrid(
@@ -527,7 +525,6 @@ internal fun PlacementModelCard(
             Text(
                 text = model.displayName,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
                 // Explicit, because the inherited content colour resolved to
                 // `onSurfaceVariant` — the caption's own colour — so name and "Streamed"
                 // read as one two-line title instead of a name and its caption (#3987).

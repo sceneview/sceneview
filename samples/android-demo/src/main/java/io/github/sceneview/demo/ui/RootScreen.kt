@@ -747,7 +747,7 @@ private fun AboutIdentity() {
             // Version only. The licence has its own row in the Legal group; naming it
             // twice on one screen is the redundancy this redesign removes.
             text = stringResource(R.string.about_identity_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -802,7 +802,7 @@ private fun AboutSupportCard(onSupportInApp: () -> Unit) {
             }
             Text(
                 text = stringResource(R.string.about_support_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             Button(
                 onClick = onSupportInApp,
@@ -895,7 +895,7 @@ private fun AboutActionRow(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Icon(
@@ -995,12 +995,12 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(app.name),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = stringResource(app.description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

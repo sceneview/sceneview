@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -78,7 +77,6 @@ fun ConsentSheet(onShare: () -> Unit, onDontShare: () -> Unit) {
             Text(
                 text = stringResource(R.string.consent_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -131,6 +129,6 @@ private fun ConsentButton(label: String, onClick: () -> Unit, modifier: Modifier
         modifier = modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
         border = BorderStroke(SceneViewTokens.Layout.hairlineWidth, MaterialTheme.colorScheme.onSurfaceVariant),
     ) {
-        Text(label, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(label, textAlign = TextAlign.Center)
     }
 }

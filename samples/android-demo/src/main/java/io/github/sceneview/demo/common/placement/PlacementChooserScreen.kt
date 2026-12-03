@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -184,7 +183,6 @@ fun PlacementChooserScreen(
             Text(
                 text = stringResource(R.string.ar_placement_chooser_headline),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(SceneViewTokens.Space.xs))
             Text(
@@ -315,7 +313,7 @@ private fun PlacementChooserCta(
                         } else {
                             stringResource(R.string.ar_placement_cta)
                         },
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
                 // A disabled button with no sentence under it is the app refusing without

@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -867,7 +866,7 @@ private fun FeelControls(
                     ) {
                         Text(
                             materialName(selected),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleMedium,
                             color = colors.onSurface,
                         )
                         Surface(
@@ -884,7 +883,6 @@ private fun FeelControls(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Medium,
                                 ),
                                 color = if (showDisplacement && !selected.rigid) colors.primary else colors.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -929,7 +927,7 @@ private fun FeelControls(
                         )
                         Text(
                             stringResource(R.string.demo_feel_pulse_button),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -988,9 +986,7 @@ private fun FeelControls(
                         )
                         Text(
                             text = materialName(kind),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
+                            style = MaterialTheme.typography.labelLarge,
                             color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
                         )
                     }
