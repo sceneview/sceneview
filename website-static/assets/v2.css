@@ -934,8 +934,9 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .crumbs a{color:var(--text-dim);text-decoration:none;}
 .crumbs a:hover{color:var(--text);text-decoration:underline;}
 .demo-grid{padding:0;border-top:0;gap:var(--space-16);}
+.demo-grid .demo-shot.demo-shot--wide{object-fit:contain;}
 .demo-grid .demo-shot+h3{margin-top:var(--space-16);}
-.demos-list{border-top:0;padding-top:0;}
+.demos-list{border-top:0;padding-top:0;padding-bottom:var(--space-48);}
 .demo-grid .demo-shot{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:var(--surface-raised);}
 /* /shopify/ is an app page: its own header, not the SDK navigation (passe 16). */
 .masthead--app .brand img{display:block;border-radius:var(--radius-media);}
