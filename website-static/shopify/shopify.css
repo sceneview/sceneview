@@ -45,8 +45,8 @@
 [data-brand="shopify"] .workflow-list li:last-child{padding-bottom:0;}
 [data-brand="shopify"] .workflow-list h3{margin-bottom:var(--space-12);}
 [data-brand="shopify"] .workflow-list p{margin-bottom:0;}
-[data-brand="shopify"] .pricing .section-heading p:last-child{max-width:76ch;}
-[data-brand="shopify"] .pricing-grid{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:var(--space-16);margin:calc(var(--space-4) * 9) 0 var(--space-24);}
+[data-brand="shopify"] .plans .section-heading p:last-child{max-width:76ch;}
+[data-brand="shopify"] .plans-grid{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:var(--space-16);margin:calc(var(--space-4) * 9) 0 var(--space-24);}
 [data-brand="shopify"] .plan-free{border:2px solid var(--primary);padding:var(--space-24) calc(var(--space-4) * 5);background:var(--page);}
 [data-brand="shopify"] .plan .plan-kicker{font:var(--web-body);margin-bottom:calc(var(--space-4) * 5);}
 [data-brand="shopify"] .plan-free .plan-kicker{color:var(--text);}
@@ -58,7 +58,7 @@
 [data-brand="shopify"] .plan li{padding:var(--space-8) 0;border-top:1px solid var(--hairline);font:var(--web-body);}
 [data-brand="shopify"] .plan li strong{color:var(--text);font:var(--web-body);}
 [data-brand="shopify"] .billing-facts{max-width:none;margin-bottom:var(--space-8);}
-[data-brand="shopify"] .pricing > .note{max-width:90ch;margin-bottom:0;}
+[data-brand="shopify"] .plans > .note{max-width:90ch;margin-bottom:0;}
 [data-brand="shopify"] .faq-list{min-width:0;}
 [data-brand="shopify"] details{border-top:1px solid var(--hairline);}
 [data-brand="shopify"] details:last-child{border-bottom:1px solid var(--hairline);}
@@ -74,7 +74,7 @@
 [data-brand="shopify"] .shopify-finale p:last-child{margin-bottom:0;}
 @media (max-width: 1100px) {[data-brand="shopify"] .shopify-hero{gap:4%;}
 [data-brand="shopify"] .ar-overview{padding:var(--space-24);}
-[data-brand="shopify"] .pricing-grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:calc(var(--space-4) * 5);}
+[data-brand="shopify"] .plans-grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:calc(var(--space-4) * 5);}
 [data-brand="shopify"] .benefit-grid{gap:var(--space-24);}
 [data-brand="shopify"] .shopify-finale{flex-wrap:wrap;}}
 @media (max-width: 700px) {
@@ -91,7 +91,7 @@
 [data-brand="shopify"] .benefit-grid article{padding-top:var(--space-24);}
 [data-brand="shopify"] .workflow{grid-template-columns:minmax(0, 1fr);gap:var(--space-32);}[data-brand="shopify"] .faq{grid-template-columns:minmax(0, 1fr);gap:var(--space-32);}
 [data-brand="shopify"] .workflow-intro .note{margin-bottom:0;}
-[data-brand="shopify"] .pricing-grid{grid-template-columns:minmax(0, 1fr);gap:var(--space-16);margin-top:calc(var(--space-4) * 7);}[data-brand="shopify"] .plan-free{padding:var(--space-24);}
+[data-brand="shopify"] .plans-grid{grid-template-columns:minmax(0, 1fr);gap:var(--space-16);margin-top:calc(var(--space-4) * 7);}[data-brand="shopify"] .plan-free{padding:var(--space-24);}
 [data-brand="shopify"] .plan-free{padding:var(--space-24);}
 [data-brand="shopify"] .shopify-finale{align-items:flex-start;gap:var(--space-24);}
 [data-brand="shopify"] .shopify-finale > div{flex-basis:100%;}}

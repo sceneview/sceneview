@@ -994,3 +994,130 @@ The attempted Chrome headless process exited with `SIGABRT` before a page opened
 2. **Long-term home for app marketing pages:** retain the four app pages on the SDK site, or make the studio hub the canonical product home and redirect these URLs? This pass improves the requested pages in place; it does not choose a migration or remove their content.
 
 Device actions: **none**. No ADB commands; no installs, uninstalls, launches, starts or stops on the Pixel 9, Pixel 4a, emulator or ADB server. The only attempted application launch was the failed desktop Chrome QA process.
+
+## Pass 10 — paid support, serving domain, remaining site audit items (2026-12-03)
+
+This pass starts from the committed passes 8 and 9. Changes are left **uncommitted**, as requested in the pass-10 brief; the parent owns the commit and PR. Domain serving and deployment remain with the separate domain session. No CNAME or workflow was changed.
+
+### 1. Teams and source of every support amount
+
+| Offer | Public amount and scope | Source |
+|---|---|---|
+| Incident | **$600**; one reproducible problem; within 3 business days, a minimal reproduction, cause, and workaround or costed fix | `git show ddbb7cb494d:website-static/companies.html`, `#commercial-support`; wording retained |
+| 2.3 LTS | **$1,800 for 90 days**; one identified integration; answers within 2 business days; up to 1 day of work per month, further work quoted; **$600** previously paid for an Incident deducted | Same historical section; wording retained |
+| Sceneform → SceneView diagnostic | **$500**; app and Sceneform dependencies reviewed, migration path and estimate; migration quoted after diagnostic, no public migration price grid or imposed deadline | Thomas's 2026-12-03 brief; confirmed in `profile-private/plans/_archive/2026-11/rentable-2026-11-23/README.md:88` (diagnostic-only amount) |
+
+`website-static/teams.html` uses the existing `.card` / `.btn` components. One primary action opens email to `hello@sceneview.dev`. The optional form opens that same mailbox with structured integration details; its submit is secondary. Open Source Collective contracts and invoices, payment precedes all work, and the complete SDK remains Apache 2.0. The process is an actual ordered list without link arrows. Removed the custom-feature service pitch. `companies.html` → Versioning and support links directly to `/teams.html#commercial-support`.
+
+No support amounts or contractual terms were added to the five main pages. Sponsors describes voluntary funding and loads sponsorship terms separately. The five-page static contract passes. The previously retained forbidden English sales word in the separate Shopify page and matching CSS selectors was renamed to “plans”; it no longer occurs anywhere in `website-static/`.
+
+### 2. Public domain and indexing
+
+The preceding pass had already migrated most HTML metadata, root `llms.txt` and documentation links. This pass replaces the remaining old hostname in serving sources, including URL-encoded viewer examples, the viewer's default environment URLs, its source map, package/funding metadata, SVG share artwork, analytics selectors, doc structured data, retained Markdown references, robots and the sitemap generator. GitHub repository URLs and `mcp.sceneview.dev` remain unchanged.
+
+**25 additional tracked files** migrated from the old hostname in this pass (comparison against the current HEAD); the earlier pass had already handled the rest. All **53 static HTML pages** now have canonical, `og:url`, and absolute `og:image` / `twitter:image` metadata on `https://sceneview.dev`. The metadata pass includes utility/noindex pages and redirects; their existing indexing directives remain authoritative. MkDocs `site_url` is exactly `https://sceneview.dev/docs/`. Root `llms.txt` was already migrated, and there is no tracked `website-static/llms.txt` in this checkout; its assembled copy comes from the root reference.
+
+The generated root sitemap contains **21 URLs**, including `/docs/`, the assembled `/web-demo/`, and both AI reference documents. It enumerates all indexable public HTML, excludes every `/go/*`, 404, noindex utilities and redirect-only pages. `robots.txt` points to the root and documentation sitemaps on `.dev`. The generator retains history-based dates and handles the omitted sample tree in a sparse checkout using the shared viewer as the available source for `/web-demo/`; complete checkouts retain both sources.
+
+`check-coherence.mjs` rejects the old hostname in every public HTML file (including short redirects), sitemap, robots, root reference and the static reference when present, and requires canonical plus `og:url`. `check-docs-coherence.mjs` checks the exact MkDocs serving URL.
+
+Remaining old-domain occurrences are intentionally outside served content: historical `CHANGELOG.md` and existing changelog fragments; generated knowledge archives; retained QA captures/fixtures and earlier report entries; the supplied repository `AGENTS.md` instructions; deployment workflow comments and the external `sceneview/sceneview.github.io` repository identifier. These are history, instructions, or deployment ownership, and were left intact. No old hostname remains in `website-static/`, documentation sources, or root `llms.txt`.
+
+### 3. Audit checklist, preserving previous fixes
+
+| Item | Result in this pass |
+|---|---|
+| Sponsors (§5) | Restored live tier cards and supporter wall with the existing card/button components. `assets/sponsors.js` reads tier name, amount, currency, interval and includes-description from the public Open Collective GraphQL JSON API, then reads active backers and avatars from `/sceneview/members/all.json`. Deduplicates profiles, omits admins/host and unsafe URLs. The static fallback has ledger links and a funding explanation, with no amount or face. Both API paths have a timeout and independent fallbacks. |
+| Historical sponsorship reference | Read `git show 5652dada:website-static/sponsors.html`, including its final JSON member script. The old static tier amounts are **not copied**. The live endpoint currently returns Backer **$5/month**, Supporter **$25/month**, Bronze **$100/month**, Silver **$250/month**, Gold **$500/month**, with annual invoice equivalents in its descriptions. These are API observations, not constants in shipped HTML/JS. Runtime source is `https://api.opencollective.com/graphql/v2`, `collective(slug: "sceneview") { tiers { nodes { name description slug amount { value currency } interval } } }`. |
+| Home browser demos (§9.14) | One content card each for `/web-demo/` and `/view.html`, using existing real rendered posters, no extra canvas. Poster sizes: **22,038** and **28,632 bytes**. Shared footer links remain. |
+| Built with SceneView (§9.1) | Added the two existing real Android app captures to `assets/data/apps.json` and a lower home gallery. `site-data.js` renders 3D AR Viewer and Will It Fit from that catalogue. Existing production-evidence records remain on Home, Production and Companies; app-gallery records are excluded from those evidence rows. Capture provenance remains in `assets/apps/SOURCES.md`; no generated imagery or fresh device capture. |
+| AI 3D | Pass 9 had already removed the empty avatar elements; verified the conversation markup. No repeat edit. |
+| Showcase (§6) | Pass 9 had already removed the retired/empty iOS/TV cards and Platform gallery placeholders, kept real Android/Web media and set section ink/ground to theme roles. Verified source and retained those fixes. |
+| Rerun | Retained the single site header and unbranded session toolbar. Empty state now flows in the document, without a fixed full-screen overlay or clipped page/footer. Footer uses `--page`. Added **116,808-byte** `assets/demos/example.rrd`, copied unchanged from tracked `samples/ios-demo/SceneViewDemoTests/Fixtures/android-cross-platform.rrd`, plus an explicit example link. Its `RRF2` header declares 0.38.1, matching the current web viewer. Playback still needs browser verification. |
+| Embed / Preview | Added an explicit Damaged Helmet sample link to each empty state, using the existing `model` parameter and public Khronos sample asset. Embed's example stays inside its empty-state message so the error overlay cannot cover it. |
+| Teams process | Ordered steps have no anchors or arrow decorations; all support terms and contact are described above. |
+| Privacy | Both personal Gmail contact occurrences replaced by `hello@sceneview.dev`. |
+| Footer (§5) | Static pages and MkDocs share Samples, Showcase, API reference, Android/Web/Desktop quickstarts, Migration guide, Contributing and Discord. No Scene lab link. Archived targets remain available from the docs archive. |
+
+### Verification and limits
+
+Actual output:
+
+```text
+node website-static/tools/check-coherence.mjs
+Website coherence OK (39 public pages, 39 stylesheets).
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (61 Markdown pages; 323 documented historical/external version occurrences).
+
+cd /private/tmp/sceneview-pass7-tests
+node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-site-viewer-api.cjs tools/test-model-input.cjs
+# tests 56
+# pass 56
+# fail 0
+
+python3 tools/test_generate_sitemap.py
+Ran 8 tests
+OK
+
+python3 tools/generate-sitemap.py --check
+Sitemap is up to date.
+```
+
+The JavaScript run uses the retained sparse-checkout fixture directory, whose `website-static` and `tools` symlinks resolve to this worktree and whose sample GLBs supply the files missing locally. An initial direct worktree run failed only on the two missing GLBs and the old assumption that Sponsors has exactly two external funding links. Updated that expectation to check the first two destinations, and added live-data rendering, deduplication, unsafe-avatar and offline-fallback regressions. The final 56-test run passes. No Android/Gradle build is relevant.
+
+Live public JSON requests succeeded for tier details and supporters. No personal data from these responses was copied into the shipped source. Browser rendering, API CORS behavior in the actual page, responsive light/dark captures, sample model interaction, Rerun playback and blind visual review remain for the announced browser pass; this source/check pass does not claim visual sign-off.
+
+Device actions: **none**. No ADB commands, installation, uninstallation, launch, start or stop on Pixel 9, Pixel 4a, emulator-5554 or the ADB server.
+
+Additional actual verification:
+
+```text
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib /private/tmp/sceneview-pass9-venv/bin/mkdocs build --strict -f docs/mkdocs.yml -d /private/tmp/sceneview-pass10-docs
+INFO - Documentation built in 23.92 seconds
+
+Five-page static contract OK.
+Sitemap entries: 21
+```
+
+The 25 migrated files are:
+
+- `DEPRECATION.md`
+- `assets/manifest.json`
+- `docs/docs/ai-development.md`
+- `docs/docs/llms-full.txt`
+- `docs/docs/privacy.md`
+- `docs/docs/structured-data.json`
+- `docs/mkdocs.yml`
+- `tools/generate-sitemap.py`
+- `tools/test-model-input.cjs`
+- `tools/test-site-viewer-api.cjs`
+- `tools/test_generate_sitemap.py`
+- `website-static/.well-known/README.md`
+- `website-static/assets/analytics.js`
+- `website-static/credits.html`
+- `website-static/embed/README.md`
+- `website-static/funding.json`
+- `website-static/js/package.json`
+- `website-static/js/sceneview-web.js`
+- `website-static/js/sceneview-web.js.map`
+- `website-static/js/sceneview.js`
+- `website-static/js/widget-fallback.README.md`
+- `website-static/og-image.svg`
+- `website-static/robots.txt`
+- `website-static/sitemap.xml`
+- `website-static/view.html`
+
+Final metadata inspection verified **exactly one matching canonical and `og:url` on each of 53 HTML pages**, with absolute `.dev` share-image URLs. This caught and corrected pre-existing trailing-slash differences on short `/go/` routes. The copied RRD fixture matches the tracked source byte for byte. The strict documentation build generates `https://sceneview.dev/docs/` for the landing canonical and `og:url`, and its sitemap has no old-domain URL.
+
+Additional related regressions, after updating the isolated coherence fixtures to include the new canonical/OG/indexing-file contract:
+
+```text
+cd /private/tmp/sceneview-pass7-tests
+node --test tools/test-site-consistency.cjs tools/test-website-coherence.cjs tools/test-home-journey.cjs
+# tests 57
+# pass 57
+# fail 0
+```
+
+The coherence regression suite intentionally contains one old-hostname fixture to prove rejection; it is not public content. `git diff --check` passes. The branch remains `codex/site-un-seul-style`; no commit, push, CNAME or deployment workflow mutation was performed.

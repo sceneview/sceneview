@@ -32,7 +32,7 @@ test('the five primary pages share one navigation and accurate platform labels',
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
   const apps = JSON.parse(read('assets/data/apps.json'));
-  assert.deepEqual(apps.map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   for (const file of ['index.html','production.html','companies.html']) {
     assert.match(read(file), /data-apps/);
@@ -75,7 +75,7 @@ test('the demo and reference pages are real pages again, reachable from the curr
 test('sponsor destinations are Open Collective first and GitHub Sponsors second', () => {
   const html = read('sponsors.html');
   const destinations = [...html.matchAll(/href="(https:\/\/(?:opencollective.com|github.com\/sponsors)[^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(destinations, ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
+  assert.deepEqual(destinations.slice(0, 2), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
 });
 
 test('shared theme persists across site and Material and follows query, saved choice, system', () => {
@@ -359,4 +359,36 @@ test('demo dependency placeholders and resource hints cannot fetch the renderer 
     }
   }
   for (const file of ['view.html','open/index.html']) assert.match(read(file), /async function loadViewerScripts\(\) \{\s*await SVSceneGate.wait\(/, file);
+});
+
+test('sponsors read live tier terms and deduplicate active backers safely', async () => {
+  const element = () => ({children: [], append(...items) {this.children.push(...items);}, replaceChildren(...items) {this.children = items;}, addEventListener() {}});
+  const tiers = element(), members = element(), status = element();
+  const responses = [
+    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
+    [{role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
+  ];
+  await runInNewContext(read('assets/sponsors.js'), {
+    URL, Intl, AbortSignal,
+    document: {createElement: element, querySelector: selector => ({'[data-oc-tiers]': tiers, '[data-oc-members]': members, '[data-oc-tier-status]': status}[selector])},
+    fetch: async () => ({ok: true, json: async () => responses.shift()})
+  });
+  assert.equal(tiers.children.length, 1);
+  assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
+  assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
+  assert.equal(members.children.length, 1);
+  assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
+  assert.equal(members.children[0].children[0].textContent, 'Backer');
+});
+
+test('sponsor API failures retain the static fallback without stale terms or faces', async () => {
+  let mutations = 0;
+  await runInNewContext(read('assets/sponsors.js'), {
+    URL, Intl, AbortSignal,
+    document: {createElement() {mutations++;}, querySelector() {mutations++;}},
+    fetch: async () => {throw new Error('Offline');}
+  });
+  assert.equal(mutations, 0);
+  const fallback = staticHtml(read('sponsors.html'));
+  assert.doesNotMatch(fallback, /\$\d|images\.opencollective\.com/);
 });

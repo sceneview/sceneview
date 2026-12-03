@@ -114,7 +114,7 @@
     // "try it in the browser" destination since the playground was retired; an internal
     // link, so GA4's outbound-click measurement never sees it).
     each('a[href*="github.com/sceneview"], a[href*="cursor://"], a[href*="vscode:mcp"], a[href*="discord"], a[href*="npmjs"], ' +
-         'a[href^="/web-demo/"], a[href^="https://sceneview.github.io/web-demo/"]',
+         'a[href^="/web-demo/"], a[href^="https://sceneview.dev/web-demo/"]',
       function (link) {
         link.addEventListener('click', function () {
           gtag('event', 'cta_click', {

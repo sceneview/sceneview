@@ -93,5 +93,5 @@ Allow: /llms-full.txt
 
 # Two sitemaps: the marketing root, and the MkDocs tree under `/docs/`, which
 # otherwise depends entirely on being reached by links.
-Sitemap: https://sceneview.github.io/sitemap.xml
-Sitemap: https://sceneview.github.io/docs/sitemap.xml
+Sitemap: https://sceneview.dev/sitemap.xml
+Sitemap: https://sceneview.dev/docs/sitemap.xml

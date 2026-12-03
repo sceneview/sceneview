@@ -8,6 +8,10 @@ import {fileURLToPath} from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = new Set();
 const checkedCss = new Set();
+function checkDomain(file, source) {
+  for (const match of source.matchAll(/sceneview\.github\.io/gi))
+    report(file, source, match.index, 'public URLs must use sceneview.dev');
+}
 let pages = 0;
 function report(file, source, offset, message) {
   const line = source.slice(0, offset).split('\n').length;
@@ -116,6 +120,9 @@ function checkStylesheet(url, from, source, offset) {
 }
 function checkPage(file) {
   const source = readFileSync(file, 'utf8');
+  checkDomain(file, source);
+  for (const pattern of [/rel=["']canonical["']/, /property=["']og:url["']/])
+    if (!pattern.test(source)) report(file, source, 0, 'public page requires canonical and og:url');
   if (source.includes('<header class="masthead"') && !source.includes('src="/assets/theme.js"'))
     report(file, source, 0, 'shared header requires /assets/theme.js');
   const html = source.replace(/<!--[\s\S]*?-->/g, blank);
@@ -175,5 +182,10 @@ function walk(dir) {
   }
 }
 walk(root);
+for (const name of ['sitemap.xml', 'robots.txt', 'llms.txt']) {
+  try { checkDomain(resolve(root, name), readFileSync(resolve(root, name), 'utf8')); }
+  catch (error) { if (name !== 'llms.txt' || error.code !== 'ENOENT') throw error; }
+}
+checkDomain(resolve(root, '../llms.txt'), readFileSync(resolve(root, '../llms.txt'), 'utf8'));
 if (errors.size) { console.error([...errors].sort().join('\n')); process.exitCode = 1; }
 else console.log(`Website coherence OK (${pages} public pages, ${checkedCss.size} stylesheets).`);

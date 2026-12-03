@@ -7,6 +7,7 @@ const read = file => readFileSync(resolve(root, file), 'utf8');
 const errors = [];
 const check = (condition, message) => { if (!condition) errors.push(message); };
 const config = read('docs/mkdocs.yml');
+check(/^site_url:\s*https:\/\/sceneview\.dev\/docs\/\s*$/m.test(config), 'MkDocs site_url must be https://sceneview.dev/docs/');
 check(/custom_dir:\s*overrides/.test(config), 'MkDocs must load overrides');
 check(!/^[ \t]*-[ \t]*navigation\.tabs(?:\.sticky)?\s*$/m.test(config), 'Documentation sections belong in the sidebar, not navigation.tabs');
 for (const part of ['header', 'footer']) {

@@ -65,7 +65,7 @@
       "extensions": [
         ".glb"
       ],
-      "_why": "the web demo's curated catalog (sceneview.github.io/web-demo); the animated models and phoenix_bird.glb stay committed to git"
+      "_why": "the web demo's curated catalog (sceneview.dev/web-demo); the animated models and phoenix_bird.glb stay committed to git"
     },
     "web-test": {
       "dirs": [

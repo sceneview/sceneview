@@ -12,12 +12,13 @@ from urllib.parse import quote, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 
-ORIGIN = "https://sceneview.github.io/"
+ORIGIN = "https://sceneview.dev/"
 NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 # docs.yml assembles these routes outside website-static. The web demo also
 # stages the shared viewer; /llms.txt is copied through its generated docs mirror.
 EXTERNAL_URLS = {
     "web-demo/": ("samples/web-demo/site", "website-static/js/sceneview.js"),
+    "docs/": ("docs/mkdocs.yml",),
     "llms.txt": ("llms.txt",),
     "llms-full.txt": ("docs/docs/llms-full.txt",),
 }
@@ -112,7 +113,7 @@ def generate(root):
     entries = {}
     for path in sorted(site.rglob("*.html")):
         relative = path.relative_to(site)
-        if (relative.parts[0] == "go" and len(relative.parts) > 2) or path.name == "404.html":
+        if (relative.parts[0] == "go") or path.name == "404.html":
             continue
         page = Page(path.read_text(encoding="utf-8"))
         if page.excluded:
@@ -132,7 +133,9 @@ def generate(root):
         raise ValueError("No indexable HTML pages found in website-static.")
     for route, sources in EXTERNAL_URLS.items():
         url = urljoin(ORIGIN, route)
-        entries[url] = max(entries.get(url, ""), last_modified(root, *sources))
+        # Sparse checkouts can omit the demo tree; the shared viewer still tracks it.
+        available = tuple(source for source in sources if route != "web-demo/" or (root / source).exists())
+        entries[url] = max(entries.get(url, ""), last_modified(root, *available))
     ET.register_namespace("", NAMESPACE)
     sitemap = ET.Element(f"{{{NAMESPACE}}}urlset")
     for url, lastmod in sorted(entries.items()):

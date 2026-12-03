@@ -8,13 +8,18 @@ const {spawnSync} = require('node:child_process');
 const nav = ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
 function check({css = '', pageCss = '', copy = '', head = '', body = ''} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
+  const site = join(dir, 'website-static');
+  mkdirSync(site);
   try {
-    mkdirSync(join(dir, 'tools')); mkdirSync(join(dir, 'assets'));
-    copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(dir, 'tools/check-coherence.mjs'));
-    writeFileSync(join(dir, 'assets/v2.css'), css);
-    if (pageCss) writeFileSync(join(dir, 'assets/page.css'), pageCss);
-    writeFileSync(join(dir, 'index.html'), `<html><head><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`);
-    const result = spawnSync(process.execPath, [join(dir, 'tools/check-coherence.mjs')], {encoding:'utf8'});
+    writeFileSync(join(dir, 'llms.txt'), 'https://sceneview.dev/');
+    writeFileSync(join(site, 'sitemap.xml'), '<urlset/>');
+    writeFileSync(join(site, 'robots.txt'), 'Sitemap: https://sceneview.dev/sitemap.xml');
+    mkdirSync(join(site, 'tools')); mkdirSync(join(site, 'assets'));
+    copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(site, 'tools/check-coherence.mjs'));
+    writeFileSync(join(site, 'assets/v2.css'), css);
+    if (pageCss) writeFileSync(join(site, 'assets/page.css'), pageCss);
+    writeFileSync(join(site, 'index.html'), `<html><head><link rel="canonical" href="https://sceneview.dev/"><meta property="og:url" content="https://sceneview.dev/"><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`);
+    const result = spawnSync(process.execPath, [join(site, 'tools/check-coherence.mjs')], {encoding:'utf8'});
     return {code:result.status, output:result.stdout + result.stderr};
   } finally { rmSync(dir, {recursive:true, force:true}); }
 }
@@ -22,6 +27,7 @@ test('coherence accepts semantic colours, calculated CSS mixes and code copy', (
   assert.equal(check({css:'p{color:var(--text);background:color-mix(in srgb,var(--page) 90%,transparent)}',copy:'<code>ModelNode()</code>'}).code, 0);
 });
 for (const [label, fixture, diagnostic] of [
+  ['old public domain', {copy:'<a href="https://sceneview.github.io/docs/">Docs</a>'}, 'public URLs must use sceneview.dev'],
   ['hex', {css:'p{color:#abcdef}'}, 'literal colour'],
   ['rgb', {css:'p{color:rgb(10,20,30)}'}, 'literal colour'],
   ['hsl', {css:'p{color:hsl(200 80% 30%)}'}, 'literal colour'],

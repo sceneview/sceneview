@@ -166,7 +166,7 @@ async function fixture() {
   viewer.loadEnvironment=(...args)=>{calls.push(['loadEnvironment',...args]);return new Promise((resolve,reject)=>envRequests.push({resolve,reject}));};
   const win={addEventListener(type,callback){pageEvents[type]=callback;}};
   let resize, observed;
-  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.github.io',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async()=>({ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]})}),navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>url}};
   runInNewContext(read('assets/hero-fit.js'),scope);scope.SVHeroFit=win.SVHeroFit;
@@ -204,7 +204,7 @@ test('QA analytics routing matches only the three analytics domains and their su
     assert.equal(isAnalyticsURL(`https://${domain}.example.com/collect`),false);
     assert.equal(isAnalyticsURL(`https://not${domain}/collect`),false);
   }
-  assert.equal(isAnalyticsURL('https://sceneview.github.io/assets/analytics.js'),false);
+  assert.equal(isAnalyticsURL('https://sceneview.dev/assets/analytics.js'),false);
   assert.equal(isAnalyticsURL('https://example.com/?url=https://google-analytics.com'),false);
   assert.equal(isAnalyticsURL(''),false);
 });
@@ -216,7 +216,7 @@ test('QA reports intentional analytics aborts separately while first-party failu
   await monitorRequests(page,'unit',errors,blocked,entries);
   const analytics='https://www.googletagmanager.com/gtag/js?id=test';
   assert.equal(page.predicate(new URL(analytics)),true);
-  assert.equal(page.predicate(new URL('https://sceneview.github.io/assets/analytics.js')),false);
+  assert.equal(page.predicate(new URL('https://sceneview.dev/assets/analytics.js')),false);
   let aborted;
   const request={url:()=>analytics,method:()=>'GET',failure:()=>({errorText:'net::ERR_BLOCKED_BY_CLIENT'})};
   await page.handler({request:()=>request,abort:async reason=>{aborted=reason;}});
@@ -226,11 +226,11 @@ test('QA reports intentional analytics aborts separately while first-party failu
   assert.deepEqual(blocked,[{url:analytics,method:'GET'}]);
   assert.equal(entries[0].category,'blocked-analytics');
   assert.deepEqual(errors,[]);
-  page.emit('requestfailed',{url:()=>'https://sceneview.github.io/js/sceneview.js',failure:()=>({errorText:'net::ERR_CONNECTION_RESET'})});
-  page.emit('console',{location:()=>({url:'https://sceneview.github.io/'}),type:()=>'error',text:()=>'First-party error'});
-  page.emit('response',{url:()=>'https://sceneview.github.io/model.glb',status:()=>404});
+  page.emit('requestfailed',{url:()=>'https://sceneview.dev/js/sceneview.js',failure:()=>({errorText:'net::ERR_CONNECTION_RESET'})});
+  page.emit('console',{location:()=>({url:'https://sceneview.dev/'}),type:()=>'error',text:()=>'First-party error'});
+  page.emit('response',{url:()=>'https://sceneview.dev/model.glb',status:()=>404});
   page.emit('pageerror',new Error('Runtime failure'));
-  assert.deepEqual(errors,['net::ERR_CONNECTION_RESET https://sceneview.github.io/js/sceneview.js','First-party error','HTTP 404 https://sceneview.github.io/model.glb','Runtime failure']);
+  assert.deepEqual(errors,['net::ERR_CONNECTION_RESET https://sceneview.dev/js/sceneview.js','First-party error','HTTP 404 https://sceneview.dev/model.glb','Runtime failure']);
 });
 
 test('page creates the real API with supported options and reaches loaded after readiness',async()=>{
@@ -268,7 +268,7 @@ test('single gallery selector and shared model URLs update selection, code and a
   assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
   assert.match(f.sceneCode.textContent, /viewer.setCameraOrbit/);
   assert.match(f.sceneCode.textContent, /viewer.setOrbitLimits/);
-  await f.win.__spatial.load('https://sceneview.github.io/web-demo/models/vespa_et3.glb');
+  await f.win.__spatial.load('https://sceneview.dev/web-demo/models/vespa_et3.glb');
   assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
   await f.win.__spatial.load('/models/printed-icosahedron.3mf');
   assert.equal(f.choice.value,'custom');assert.equal(f.credit.hidden,true);

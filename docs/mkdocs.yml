@@ -129,10 +129,10 @@ nav:
 # `extra:` twice (analytics + feedback here, social/generator/version further down), so
 # the second mapping silently replaced the first and MkDocs Material rendered the docs
 # site with NO `gtag/js` at all and no "Was this page helpful?" widget. The deployed
-# sceneview.github.io/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
+# sceneview.dev/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
-  # docs had no way back to sceneview.github.io but the browser's back button.
+  # docs had no way back to sceneview.dev but the browser's back button.
   homepage: https://sceneview.dev/
   analytics:
     provider: google

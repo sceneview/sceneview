@@ -3,7 +3,7 @@
 `widget-fallback.js` bundles **three.js 0.181.2** (MIT, license header included),
 GLTFLoader, OrbitControls and RoomEnvironment. Source: `mcp/browser/widget-fallback.js`.
 Filament remains the primary renderer. The widget downloads this asset from
-`https://sceneview.github.io/js/widget-fallback.js` only when its WASM probe or
+`https://sceneview.dev/js/widget-fallback.js` only when its WASM probe or
 Filament initialization fails. It uses the existing website CSP origin; no eval,
 workers or telemetry are required. Successful Filament previews pay no bundle cost.
 

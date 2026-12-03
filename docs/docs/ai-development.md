@@ -332,7 +332,7 @@ check it against the version you have installed.
 | Layer | Where it lives |
 |---|---|
 | Install descriptors | `gemini-extension.json` at the repo root (Gemini CLI), `mcp/manifest.json` (MCP Bundle), `.codex-plugin/plugin.json` (ChatGPT, Codex), [`sceneview/claude-marketplace`](https://github.com/sceneview/claude-marketplace) (Claude Code) |
-| Machine-readable API reference | `llms.txt`, at the repo root and at [sceneview.github.io/llms.txt](https://sceneview.dev/llms.txt) |
+| Machine-readable API reference | `llms.txt`, at the repo root and at [sceneview.dev/llms.txt](https://sceneview.dev/llms.txt) |
 | MCP server | `sceneview-mcp`, over stdio or Streamable HTTP |
 | Rules files | one per convention, in every checkout |
 | Skills | `agents/sceneview`, `agents/sceneview-ios`, `agents/sceneview-web`, shipped in the Codex and Claude Code plugins |

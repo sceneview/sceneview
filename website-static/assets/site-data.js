@@ -28,15 +28,23 @@
   }
 })();
 (async () => {
-  const containers = [...document.querySelectorAll('[data-apps]')];
+  const containers = [...document.querySelectorAll('[data-apps], [data-built-apps]')];
   if (!containers.length) return;
   try {
     const response = await fetch('/assets/data/apps.json');
     if (!response.ok) throw new Error('Adoption data unavailable');
     const apps = await response.json();
     for (const container of containers) {
-      const rows = apps.map(app => {
+      const gallery = container.hasAttribute('data-built-apps');
+      const rows = apps.filter(app => gallery ? app.homeOnly : !app.homeOnly).map(app => {
         const row = document.createElement('article'); row.className = 'card app-card';
+        if (gallery) {
+          const image = document.createElement('img'); image.src = app.screenshot; image.alt = app.name + ' app capture'; image.loading = 'lazy'; image.className = 'app-shot';
+          const title = document.createElement('h3'); title.textContent = app.name;
+          const description = document.createElement('p'); description.textContent = app.description;
+          const link = document.createElement('a'); link.href = app.links[0].url; link.textContent = 'Get ' + app.name + ' on Google Play';
+          row.append(image, title, description, link); return row;
+        }
         const logos = document.createElement('div'); logos.className = 'app-logo';
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
