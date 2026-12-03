@@ -55,3 +55,52 @@ test('desktop gallery disposes the first scene before creating the next and can 
   assert.deepEqual(f.calls.slice(-3),['dispose','create','/ToyCar.glb']);
   assert.equal(f.live(),1); assert.equal(f.canvases(),1); assert.equal(f.requests.length,2);
 });
+
+// A stronger contract than checking global names: page event attributes may only
+// use `this` and its members. Free identifiers belong in lexical event listeners,
+// where delaying scene startup cannot silently change their scope.
+function unsafeHandlers(html) {
+  const markup = (html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<!--[\s\S]*?-->/g, '').match(/<[A-Za-z][^>]*>/g) || []).join('\n');
+  return [...markup.matchAll(/\bon[a-z]+\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/gi)]
+    .filter(([, , quoted, unquoted]) => !/^this(?:\.[A-Za-z_$][\w$]*)+\((?:'[^']*'|"[^"]*")?\);?$/.test((quoted ?? unquoted).trim()));
+}
+function pagesIn(directory) {
+  return require('node:fs').readdirSync(directory, {withFileTypes:true}).flatMap(entry => {
+    const file = require('node:path').join(directory, entry.name);
+    return entry.isDirectory() ? pagesIn(file) : file.endsWith('.html') ? [file] : [];
+  });
+}
+test('every page: event attributes cannot call identifiers outside global scope', () => {
+  const pages = pagesIn('website-static');
+  assert.ok(pages.length >= 39);
+  for (const file of pages) assert.deepEqual(unsafeHandlers(readFileSync(file, 'utf8')), [], file);
+});
+test('scope guard rejects the original Geometry handlers inside a deferred callback', () => {
+  const html = `<button onclick="addUserShape()">Add</button><button onclick="loadScene(currentPreset)">Reset</button><script>SVSceneGate.run('c', () => { function addUserShape() {} function loadScene() {} let currentPreset; });</script>`;
+  assert.equal(unsafeHandlers(html).length, 2);
+  assert.equal(unsafeHandlers('<button onclick=addUserShape()>Add</button>').length, 1);
+  assert.equal(unsafeHandlers(`<button onclick="this.nextElementSibling.classList.toggle('open')">Code</button>`).length, 0);
+});
+test('Geometry scene controls use the callback scope, including the current preset on Reset', () => {
+  const html = readFileSync('website-static/geometry-demo.html', 'utf8');
+  const wiring = html.slice(html.indexOf("document.querySelectorAll('[data-scene]')"), html.indexOf('// ── Camera orbit controls'));
+  assert.ok(wiring.length > 0);
+  const events = {}, calls = [];
+  const presets = ['architecture','product','dataviz','landscape'].map(scene => ({dataset:{scene}, addEventListener(type, cb){events[scene] = cb;}}));
+  const context = {document:{querySelectorAll:()=>presets, querySelector:selector=>({addEventListener(type, cb){events[selector] = cb;}})},
+    addUserShape:()=>calls.push('add'), loadScene:name=>calls.push(name), currentPreset:'product'};
+  runInNewContext(wiring, context);
+  events.product(); events['.add-btn'](); events['.reset-btn']();
+  context.currentPreset = 'landscape'; events['.reset-btn']();
+  assert.deepEqual(calls, ['architecture','product','add','product','landscape']);
+});
+test('Scene Lab completion distinguishes failure, partial failure, abort and success', () => {
+  const html = readFileSync('website-static/scene-lab.html', 'utf8');
+  const expression = html.match(/\$\('status'\)\.textContent = (stats\.aborted[^;]+);/)[1];
+  for (const [stats, expected] of [
+    [{aborted:false,failed:[1,2,3,4,5,6]},'Scene incomplete — 6 models failed'],
+    [{aborted:false,failed:[1]},'Scene incomplete — 1 models failed'],
+    [{aborted:true,failed:[]},'Aborted'],
+    [{aborted:false,failed:[]},'Scene complete']
+  ]) assert.equal(runInNewContext(expression, {stats}), expected);
+});

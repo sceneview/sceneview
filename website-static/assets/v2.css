@@ -659,8 +659,76 @@ body[data-sheet-scene-lab] .stage{align-self:start;}
 .web-demo__canvas-wrap{max-width:100%;margin-inline:0;}
 .ai3d-preview{margin:0;}
 .ai3d-preview .scene-slot{border-radius:var(--radius-media);overflow:hidden;}
-/* Native selects retain their platform chevron and respect the theme colour scheme. */
-select.field{appearance:auto;}
+
+
+.theme-light-only,.uc-shot__img--light{display:none;}
+.theme-dark-only,.uc-shot__img--dark{display:block;}
+[data-theme=light] :is(.theme-light-only,.uc-shot__img--light){display:block;}
+[data-theme=light] :is(.theme-dark-only,.uc-shot__img--dark){display:none;}
+/* Shared flow and frame contracts, including deferred scene controls. */
+body:has(> .masthead):has(> .page){display:flex;flex-direction:column;align-items:stretch;min-height:100svh;justify-content:flex-start;}
+body:has(> .masthead):has(> .page)::before{content:none;}
+body:has(> .masthead)>.page{width:100%;max-width:var(--grid);margin-inline:auto;padding:var(--space-48) var(--gutter);flex:1;min-width:0;overflow-wrap:anywhere;}
+body:has(> .masthead)>.masthead{width:100%;}
+.page-intro>.card{padding:var(--space-24);}
+.actions+pre,.actions+.code-block,.web-hero__actions+.web-hero__code{margin-top:var(--space-24);}
+.text-link{border-bottom:0;padding-bottom:0;font:inherit;}
+p .text-link{font:inherit;}
+.btn:not(a)::after{content:none;}
+.badge{color:var(--text);border:1px solid var(--outline);}
+:is(.model-pills,.relight-pills) button{border:1px solid var(--outline);border-radius:var(--radius-full);padding:var(--space-8) var(--space-12);}
+.select-control{display:inline-flex;position:relative;min-width:0;max-width:100%;}
+.select-control::after{content:"";position:absolute;right:var(--space-16);top:50%;width:var(--space-8);height:var(--space-8);border-right:2px solid var(--text);border-bottom:2px solid var(--text);transform:translateY(-75%) rotate(45deg);pointer-events:none;}
+.select-control select.field{appearance:none;padding-right:var(--space-48);width:100%;}
+.controls .select-control{flex:1 1 160px;}
+.scene-activate{position:relative;z-index:20;inset:auto;transform:none;margin:var(--space-12) auto;display:block;max-width:calc(100% - var(--space-24));padding:var(--space-12) var(--space-24);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:var(--web-small);white-space:nowrap;cursor:pointer;}
+.scene-activate:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
+.scene-slot{height:auto;min-height:0;display:flex;flex-direction:column;}
+.scene-slot>.scene-poster{height:auto;min-height:0;aspect-ratio:4/3;object-fit:contain;}
+.scene-slot.scene-pending{min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-live{aspect-ratio:4/3;}
+.scene-slot.scene-live>.scene-poster{display:none;}
+.scene-pending:has(>.scene-activate){padding-bottom:0;}
+:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
+:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
+.scene-pending>.status{display:none;}
+.ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);}
+.example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}
+.web-demo__canvas-wrap{width:100%;max-width:none;flex:1 1 100%;border-radius:var(--radius-media);}
+.web-demo__canvas-wrap>canvas{width:100%;height:100%;}
+.web-hero__code{width:100%;max-width:100%;}
+.web-hero__code code{display:block;width:max-content;min-width:100%;padding-right:var(--space-24);}
+/* Crop the rendered ground silhouette so the frame owns the sky colour. */
+.geometry-stage>.geometry-poster{object-fit:contain;clip-path:polygon(0 18%,9% 0,65% 0,100% 90%,100% 100%,0 100%);}
+.demo-frame{gap:var(--space-16);}
+.demo-frame :is(.info,.shape-count){font:var(--web-small);color:var(--text-dim);}
+.demo-frame .title{font:var(--web-display);}
+:is(p,li,td,dd){overflow-wrap:anywhere;min-width:0;}
+:is(.sc-section--alt,.uc-shot){background:var(--page);color:var(--text);}
+:is(.sc-app-card__visual,.sc-live-card__visual)>img{width:100%;height:100%;object-fit:contain;border-radius:var(--radius-media);}
+.sc-testers{max-width:none;margin:var(--space-24) 0;}
+.stage-bottom{font:var(--web-small);padding:var(--space-12);gap:var(--space-12);}
+.scene-viewport{border-radius:var(--radius-media);}
+.privacy-content table{border-radius:var(--radius-card);}
+.app-logo img{width:calc(var(--space-48) * 3);}
+:is(.sc-status,.platform-card__badge,.uc-status .badge){color:var(--text);border-color:var(--outline);}
+.platforms-hero__stats{justify-content:flex-start;}
+.platform-card__icon{justify-content:flex-start;margin-inline:0;color:var(--text);}
+.platform-card__icon-img{filter:grayscale(1) brightness(0);}
+[data-theme=dark] .platform-card__icon-img{filter:grayscale(1) brightness(0) invert(1);}
+.vp-container>.page-intro{padding:var(--space-24) 0;}
+.ai3d-window{max-width:none;width:100%;}
+.ai3d-preview{padding:var(--space-24);}
+.ai3d-chat__label,.ai3d-preview__label{margin:0;padding:var(--space-12);border-bottom:1px solid var(--hairline);font:var(--web-small);}
+.ai3d-msg--user .ai3d-msg__bubble{background:var(--surface-raised);color:var(--text);border:1px solid var(--outline);}
+.ai3d-msg__avatar{border:0;background:none;color:var(--text);}
+:not(pre)>code{background:var(--surface-raised);border-radius:var(--radius-media);padding-inline:0;}
+.panel :is(.key strong,dd,td){font:var(--web-code);font-variant-ligatures:none;}
+.panel h2{color:var(--text);}
+#d-budget{white-space:nowrap;}
+[data-sheet-shopify] main>section{width:100%;max-width:var(--grid);margin-inline:auto;padding:var(--space-48) var(--gutter);}
+[data-sheet-shopify] .pricing-grid{display:grid;gap:var(--space-12);}
+@media(max-width:820px){.companies-glance{grid-template-columns:minmax(0,1fr);}.page-intro+.privacy-content{padding-top:var(--space-16);}}
 
 }
 /* Components — END. */

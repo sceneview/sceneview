@@ -57,7 +57,7 @@
 <main id="main">
 <section class="page-intro compact">
 
-<h1>A little space to <em>experiment.</em></h1>
+<h1>A little space to <em>experiment</em></h1>
 <p>Inspect a living scene. Bring your own model. See what changes.</p></section>
 <section class="playground-layout">
 <div class="spatial-stage lab-stage" data-viewer="playground" data-environment="neutral">
@@ -67,7 +67,7 @@
 <canvas id="spatial-canvas" aria-label="Animated dragon rendered in 3D. Drag horizontally to orbit." tabindex="0"></canvas>
 <div class="stage-status" role="status">Loading the scene…</div>
 <div class="scene-error" hidden>
-<h3>The scene could not load.</h3>
+<h3>The scene could not load</h3>
 <p class="error-detail">Try a browser with hardware acceleration enabled.</p>
 <button type="button" data-action="retry">Try again</button></div>
 </div>
@@ -86,9 +86,9 @@
 </div>
 <aside class="inspector">
 
-<h2>Make it yours.</h2>
+<h2>Make it yours</h2>
 <label for="model-choice">Sample model</label>
-<select id="model-choice" class="field">
+<span class="select-control"><select id="model-choice" class="field">
 <option value="dragon" data-src="/web-demo/models/animated_dragon.glb" data-author="LasquetiSpice" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29">Animated Dragon</option>
 <option value="rover" data-src="/web-demo/models/perseverance_rover.glb" data-author="NASA/JPL-Caltech" data-license="NASA Media Usage Guidelines (no endorsement implied; insignia removed)" data-source="https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover">NASA Perseverance Rover</option>
 <option value="dji" data-src="/web-demo/models/dji_mavic_3_v2.glb" data-author="aurumjuda747" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b">DJI Mavic 3</option>
@@ -96,7 +96,7 @@
 <option value="canon" data-src="/web-demo/models/canon_eos_rp_v2.glb" data-author="fahadratul" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1">Canon EOS RP</option>
 <option value="triceratops" data-src="/web-demo/models/triceratops_skeleton.glb" data-author="Smithsonian National Museum of Natural History" data-license="CC0-1.0" data-source="http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b">Triceratops Skeleton</option>
 <option value="phoenix" data-src="/web-demo/models/phoenix_bird.glb" data-author="NORBERTO-3D" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix</option>
-<option value="icosahedron" data-src="/models/printed-icosahedron.3mf">3MF Icosahedron</option></select>
+<option value="icosahedron" data-src="/models/printed-icosahedron.3mf">3MF Icosahedron</option></select></span>
 <div class="model-pills" role="group" aria-label="Quick sample models">
 <button type="button" data-model="dragon" aria-pressed="true" disabled>Dragon</button>
 <button type="button" data-model="rover" aria-pressed="false" disabled>Rover</button>
@@ -107,8 +107,8 @@
 <button type="button" data-model="phoenix" aria-pressed="false" disabled>Phoenix</button>
 <button type="button" data-model="icosahedron" aria-pressed="false" disabled>3MF</button></div>
 <label for="clip-choice">Animation clip</label>
-<select id="clip-choice" disabled class="field">
-<option>Loading clips…</option></select>
+<span class="select-control"><select id="clip-choice" disabled class="field">
+<option>Loading clips…</option></select></span>
 <form id="model-form">
 <label for="model-url">Model URL</label>
 <input id="model-url" name="url" type="url" placeholder="https://…/model.glb" required class="field">
@@ -123,7 +123,7 @@
 <section class="section compose-section">
 <div>
 
-<h2>The scene is only<br>the beginning.</h2>
+<h2>The scene is only<br>the beginning</h2>
 <p>This browser preview runs on Filament.js. Web is Alpha; Android is the stable SDK for native 3D and AR.</p>
 <a class="text-link" href="/docs/quickstart-web/">Explore the web quickstart</a></div>
 <div class="code-block">

@@ -43,7 +43,7 @@ function subjectCompound(selector) {
   return selector.slice(start);
 }
 function isComponentClass(name) {
-  return ['platform','app-sdk','sc-testers','ai3d-step','ai3d-cta__terminal','tip','pkg','qr-section','controls','chapter-copy','plan','cta','quick-link','cta-mobile'].includes(name) || /(?:^|[-_])(?:card|btn|button|field|input)(?:--[\w-]+|-primary|-share)?$/.test(name) || ['card','btn','button','field'].includes(name);
+  return ['scene-activate','platform','app-sdk','sc-testers','ai3d-step','ai3d-cta__terminal','tip','pkg','qr-section','controls','chapter-copy','plan','cta','quick-link','cta-mobile'].includes(name) || /(?:^|[-_])(?:card|btn|button|field|input)(?:--[\w-]+|-primary|-share)?$/.test(name) || ['card','btn','button','field'].includes(name);
 }
 function componentDefinitions(file, source) {
   const start = source.indexOf('/* Components — START.');

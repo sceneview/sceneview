@@ -1,3 +1,95 @@
+# PR 1 pass 6 — source corrections, 2026-12-03
+
+This section is the current handoff; the older pass reports below are historical. The checkout was clean at the start. Changes remain unstaged and uncommitted, following the explicit pass-6 instruction. No push, publication or PR action was attempted.
+
+Read `DESIGN.md` and both supplied reports in `profile-private/plans/coherence-2026-12/`. Root `llms.txt` is absent from this sparse checkout. Every “implemented” entry below means a source correction, **not** a browser acceptance result.
+
+## Browser QA findings
+
+| ID | Source correction implemented |
+| --- | --- |
+| QA-01 | `v2.css`: shared interstitial shell is a full-width column with a growing content row, shared grid/gutter, wrapping text, and no oversized body pseudo-element. Applies to every `/go/*` page. |
+| QA-02 | `geometry-demo.html`: removed all inline calls to `loadScene` / `addUserShape`; preset/Add/Reset listeners are registered inside `SVSceneGate.run`, with Reset reading the current preset on each click. Searched the entire site: the only other `run` use is Scene Lab; it has no inline handlers referring to the callback. Node tests execute the actual listener wiring and reject the original broken handlers. |
+| QA-03 | `home.css` / `v2.css`: moved theme-image visibility out of the scoped page sheet into the shared component layer, selecting both Home scan and Use Cases posters from the root theme. Removed the old important declarations. |
+| QA-04 | `v2.css` / `scene-gate.css` / `chrome.css`: one activation component in normal flow, with its own margin after the poster; auto-height gallery frames and no inherited fixed aspect ratio while pending. Attribution is in a separate flow row. Removed earlier important position/paint overrides that would win in the reversed important-layer order. |
+| QA-05 | `v2.css`: `.page-intro > .card` retains shared card padding rather than the introduction's direct-div padding reset. Home already uses `.hero-card.card`. |
+| QA-06 | `v2.css`: action-to-code sibling margin is 24 px, including Web's hero. |
+| QA-07 | `v2.css`: long links in prose/list cells can wrap anywhere; list cells have zero minimum inline size. |
+| QA-08 | `v2.css`: Shopify main sections use the shared grid and 16 px gutter; pricing has a 12 px grid gap. |
+| QA-09 | `v2.css`: the activation fill and ink are `primary` / `on-primary` on every page, including Geometry. Removed its local paint override. |
+| QA-10 | `geometry-demo.html` / `v2.css`: the title is an h1, help and counter are plain text; removed their chip classes. Shared button arrows apply only to anchors. |
+| QA-11 | `v2.css`: model and lighting controls have capsule radii, outline edges and independent padding. |
+| QA-12 | `scene-lab.html`: any nonempty `stats.failed` yields “Scene incomplete”; abort and success remain distinct. A missing primary model leaves the poster visible. Node exercises six failures, partial failure, abort and success. |
+| QA-13 | `preview/embed.html`: missing/invalid model URL shows guidance and a link to the model chooser, with the canvas hidden; valid URLs reveal the canvas. |
+| QA-14 | `showcase.html` / `v2.css`: removed empty SVG device/browser illustrations. Android uses its real theme-specific capture; web/live cards use existing real model/Geometry images. Removed the Apple/TV visual frames because no corresponding capture was supplied. The live section uses page ground and normal text. |
+| QA-15 | HTML headings: removed terminal periods and changed authored page/section labels to sentence case while retaining product names and acronyms. |
+| QA-16 | `production.html`: removed all card dates and the checked date in prose, plus stale “dated” metadata. `privacy.html`: changed website identity to `sceneview.dev`, retaining the legal update date. `teams.html`: “Upgrading from 2.x”; historical migration versions remain. |
+
+## Blind capture review
+
+| ID | Source correction implemented |
+| --- | --- |
+| P1.1 | QA-09: shared activation colour pair; no Geometry paint override. |
+| P1.2 | QA-05: restore the existing card component's internal padding. |
+| P1.3 | QA-06: action/code sibling spacing. |
+| P1.4 | `v2.css`: code remains horizontally scrollable, with a content-width inner code element and explicit right padding. It does not expand the document. |
+| P2.1 | `v2.css`: text links use one underline, no bottom border, and inherited inline typography. |
+| P2.2 | QA-11: model and relighting buttons use capsule controls. |
+| P2.3 | HTML / `v2.css`: selects share an inset CSS chevron in `.select-control`; native arrows are suppressed and right padding reserved. |
+| P2.4 | `geometry-demo.html`: Add shape is secondary; activation is the one primary action while the poster is present. |
+| P2.5 | QA-10: semantic heading, plain help/counter. |
+| P2.6 | `v2.css`: pending Geometry frame follows its actual poster height; activation follows in its own row. The real poster's ground silhouette is clipped so its black sky corners expose the themed frame. This contour crop needs visual review. |
+| P2.7 | `v2.css`: pending Scene Lab uses the poster's natural height and a separate activation row, removing the reserved blank stage height and overlay button. |
+| P2.8 | `v2.css`: Web scene frame is explicitly full width with a media radius. |
+| P2.9 | QA-03: shared theme selection applies to existing light/dark Use Cases captures. |
+| P2.10 | `v2.css`: badge text uses `text`, with an `outline` border, including status and clickable license badges. |
+| P2.11 | `v2.css`: platform icons are monochrome in both themes and align to the start of their container. |
+| P2.12 | `production.html`: removed dates; retained build/dependency labels already use the shared small prose style. |
+| P2.13 | QA-16: changed the action's historical version to 2.x; preserved historical guide descriptions as explicitly requested. |
+| P2.14 | `v2.css`: View's nested introduction has no second horizontal gutter; the AI window fills its parent grid. |
+
+P3 items, one line each:
+
+- P3.1: Playground scene viewport uses media radius; dock metadata shares small type and 12 px padding/gap.
+- P3.2: Scene Lab measured values use code type; panel headings use text ink; Budget does not split its inequality.
+- P3.3: Showcase tester card is full width, left aligned, and moved below the app grid.
+- P3.4: AI column labels share padding/borders; preview receives matching inset; avatars share plain treatment and user bubbles receive outline edges.
+- P3.5: Inline code uses raised surface without horizontal padding that produces punctuation gaps.
+- P3.6: Page/section headings use sentence case without final periods; product/model names keep their spelling.
+- P3.7: Production build/check dates and old policy domain removed; legal update date and historical migration references retained.
+- P3.8: Shared button component suppresses generated navigation arrows on local button elements; Add shape label simplified.
+- P3.9: Larger production logo measure, start-aligned platform statistics, “Platform availability” heading, shorter Privacy/View lead-in spacing, card-radius privacy table and one-column mobile Companies summary.
+
+## Files and verification
+
+- Shared components/layout: `assets/v2.css`; removed obsolete activation definitions in `assets/chrome.css` and `assets/scene-gate.css`; moved visibility rules from `assets/home.css`.
+- Functional changes: `geometry-demo.html`, `scene-lab.html`, `preview/embed.html`; these pages also load the existing shared theme initializer and header behavior so their theme control works.
+- Content/media and headings: `showcase.html`, `production.html`, `privacy.html`, `teams.html`, plus heading/select markup in Home, Playground, Docs, Credits, Web, AI, Platforms, Shopify, Open, Rerun, Preview, 404 and the MCP/Web interstitials.
+- Tests: `tools/test-scene-gate.cjs` audits event attributes in every HTML page, allowing only self-contained `this` member calls and rejecting all free identifiers, including unquoted handlers. It tests original QA-02 failures, actual Geometry listener wiring and Scene Lab outcomes. `tools/test-website.cjs` now expects production evidence without stale dates. The coherence checker/tests also reject page-local `.scene-activate` definitions.
+- Changelog: `changelog.d/unreleased-site-single-style.md`; no generated file changed.
+
+Validation actually run:
+
+```text
+Website coherence OK (39 public pages, 40 stylesheets).
+# tests 54
+# pass 54
+# fail 0
+# tests 50
+# pass 50
+# fail 0
+CSS syntax OK (40 stylesheets).
+Inline JavaScript syntax OK (181 scripts).
+```
+
+The 54-test suite is `node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs`. The 50-test existing suite is `test-website.cjs`, `test-hero-fit.cjs`, `test-model-input.cjs`, `test-site-viewer-api.cjs`, run from the existing `/private/tmp/sceneview-site-tests` fixture directory with `SITE_ASSET_ROOT` pointing there. Its source links read this checkout. Running that suite directly in the sparse checkout after updating the obsolete production-date assertion gives 48 passes and two ENOENT failures (missing dragon GLB and manifest); the prepared fixtures give 50 passes. No fixture was replaced or source tree expanded. CSS parsing used the existing tinycss2 installation; classic scripts compiled with Node `vm.Script`. `git diff --check` passes. No SDK source changed or SDK build ran. Tests do not establish computed layout, visual contrast, cropping quality or GPU behavior.
+
+Browser attempts: the integrated browser returned `The browser access host is unavailable`. Existing Playwright with system Chrome then failed before creating a page (`Target page, context or browser has been closed`, Chrome `SIGABRT`, process cleanup `EPERM`). No package installed, screenshot produced or interaction accepted. The pre-existing server at `http://localhost:8899` answered HTTP 200 and was left running. The independent browser QA must replay every row in both themes at 375×812 and 1440×900, including Geometry after activation and all users of the shared stylesheet.
+
+Device actions: none on Pixel 9, Pixel 4a, emulator-5554 or any other Android device. No ADB commands, package installs/uninstalls/launches, device/emulator/server starts or stops. A task-owned headless Chrome launch was attempted and exited with SIGABRT; the personal browser profile was not used.
+
+---
+
 # PR 1 — One of each (implementation pass 4)
 
 Implemented on the current agent branch, 2026-12-03. This section supersedes earlier implementation status below. Read `DESIGN.md` and `relecture-gemini-pr1-passe3.md`. `llms.txt` is absent from this sparse checkout. No browser, staging, commit, push, publication or PR action was performed, as explicitly requested for this pass.

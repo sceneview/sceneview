@@ -41,6 +41,8 @@
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
+<script src="/assets/theme.js"></script>
+<script src="/assets/v2.js" defer></script>
 </head>
 <body data-sheet-geometry-demo><header class="masthead">
 <div class="nav-shell">
@@ -62,19 +64,19 @@
 <img class="geometry-poster" src="/assets/demos/geometry.webp" alt="Procedural architecture rendered in the Geometry Demo" width="750" height="270">
 <canvas id="c"></canvas>
 </div>
-<div class="info chip">Drag to orbit | Scroll to zoom | Add shapes below</div>
-<div class="title chip">Geometry Demo</div>
-<div class="shape-count chip" id="shapeCount"></div>
+<div class="info">Drag to orbit | Scroll to zoom | Add shapes below</div>
+<h1 class="title">Geometry demo</h1>
+<div class="shape-count" id="shapeCount"></div>
 
 <div class="presets">
-  <button class="active" data-scene="architecture" onclick="loadScene('architecture')">Architecture</button>
-  <button data-scene="product" onclick="loadScene('product')">Product Display</button>
-  <button data-scene="dataviz" onclick="loadScene('dataviz')">Data Viz</button>
-  <button data-scene="landscape" onclick="loadScene('landscape')">Landscape</button>
+  <button class="active" data-scene="architecture">Architecture</button>
+  <button data-scene="product">Product Display</button>
+  <button data-scene="dataviz">Data Viz</button>
+  <button data-scene="landscape">Landscape</button>
 </div>
 
 <div class="controls card">
-  <select id="shapeType" class="field">
+  <span class="select-control"><select id="shapeType" class="field">
     <option value="cube">Cube</option>
     <option value="sphere">Sphere</option>
     <option value="cylinder">Cylinder</option>
@@ -82,12 +84,12 @@
     <option value="torus">Torus</option>
     <option value="capsule">Capsule</option>
     <option value="plane">Plane</option>
-  </select>
+  </select></span>
   <input type="color" id="shapeColor" title="Shape color">
   <label>Metal <input type="range" class="slider" id="metalSlider" min="0" max="100" value="20"></label>
   <label>Rough <input type="range" class="slider" id="roughSlider" min="0" max="100" value="40"></label>
-  <button class="add-btn button btn btn--primary" onclick="addUserShape()">+ Add Shape</button>
-  <button class="reset-btn button btn btn--secondary" onclick="loadScene(currentPreset)">Reset</button>
+  <button class="add-btn button btn btn--secondary">Add shape</button>
+  <button class="reset-btn button btn btn--secondary">Reset</button>
   <div class="ai-row">
     <span class="ai-label">Build this in</span>
     <button class="ai-btn button btn btn--secondary" id="aiCopy" type="button" title="Copy the prompt to your clipboard — works with any assistant">
@@ -907,6 +909,11 @@ const AI_PROMPT =
 })();
 
 // Initialize with architecture scene
+document.querySelectorAll('[data-scene]').forEach(button => {
+  button.addEventListener('click', () => loadScene(button.dataset.scene));
+});
+document.querySelector('.add-btn').addEventListener('click', addUserShape);
+document.querySelector('.reset-btn').addEventListener('click', () => loadScene(currentPreset));
 loadScene('architecture');
 
 // ── Camera orbit controls ────────────────────────────────────────────────────

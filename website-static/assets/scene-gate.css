@@ -7,8 +7,6 @@
 .scene-pending{position:relative!important;min-height:240px;background-color:var(--page);background-image:var(--scene-poster,none);background-position:center;background-repeat:no-repeat;background-size:contain}
 .scene-pending>canvas{visibility:hidden!important}
 .scene-pending :is(.loading,.loader,.demo-loading,.viewer-loading,#loading,#demoLoading,#vp-loading,.stage-status,#status){display:none!important}
-.scene-activate{position:absolute!important;z-index:20!important;bottom:var(--space-16);left:50%;transform:translateX(-50%);padding:var(--space-12) var(--space-24)!important;border:1px solid var(--outline)!important;border-radius:var(--radius-full);background:var(--primary)!important;font:var(--web-small)!important;white-space:nowrap;cursor:pointer;color:var(--on-primary);}
-.scene-activate:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
 .scene-error{font:var(--web-small);color:var(--danger)}
 
 .web-demo__canvas-wrap>.scene-poster{position:absolute;inset:0;height:100%;width:100%;object-fit:contain;pointer-events:none}

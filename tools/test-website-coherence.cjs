@@ -72,7 +72,7 @@ test('coherence accepts flat cards, floating shadows, edge-to-edge frames and ex
   assert.equal(result.code, 0, result.output);
 });
 
-for (const name of ['card', 'product-card', 'button', 'page-button', 'btn', 'vp-btn', 'field', 'url-field', 'vp-input', 'theme-button', 'cta']) {
+for (const name of ['card', 'product-card', 'button', 'page-button', 'btn', 'vp-btn', 'field', 'url-field', 'vp-input', 'theme-button', 'cta', 'scene-activate']) {
   test(`coherence rejects local component definition .${name}`, () => {
     for (const fixture of [{css:`.${name}{padding:var(--space-12)}`}, {pageCss:`@media(max-width:820px){.${name}:hover{width:100%}}`}]) {
       const result = check(fixture);

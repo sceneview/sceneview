@@ -36,7 +36,7 @@ test('the five primary pages share one navigation and accurate platform labels',
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });
 
-test('the production evidence survives without JavaScript and remains dated', () => {
+test('the production evidence survives without JavaScript without stale build dates', () => {
   const production = staticHtml(read('production.html'));
   for (const name of ['Volkswagen', 'myAudi', 'My Porsche', 'My CUPRA', 'Philips Hue', 'Medal', 'IKEA', 'Bitkey', 'Vocable']) {
     assert.ok(production.includes(name), name);
@@ -44,7 +44,7 @@ test('the production evidence survives without JavaScript and remains dated', ()
   assert.match(production, /not endorsements/);
   assert.equal((production.match(/Public build dependency/g) || []).length, 2);
   assert.equal((production.match(/Google Play build/g) || []).length, 7);
-  assert.match(production, /November 17, 2026/);
+  assert.doesNotMatch(production, /November \d+, 2026/);
 });
 
 test('the demo and reference pages are real pages again, reachable from the current site', () => {

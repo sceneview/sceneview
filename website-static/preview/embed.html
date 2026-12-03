@@ -15,6 +15,8 @@
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
+<script src="/assets/theme.js"></script>
+<script src="/assets/v2.js" defer></script>
 </head>
 <body data-sheet-preview-embed><header class="masthead">
 <div class="nav-shell">
@@ -26,11 +28,14 @@
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
-  <canvas id="viewer"></canvas>
+  <main id="missing-model" class="page-intro"><h1>Open a 3D model</h1><p>Supply a valid https model URL in the model parameter, or choose a model in the viewer.</p><a class="btn btn--primary" href="/view.html">Choose a model</a></main>
+  <canvas id="viewer" hidden></canvas>
   <script>
     var params = new URLSearchParams(window.location.search);
     var model = params.get('model');
     if (model && /^https?:\/\/.+\.(glb|gltf|usdz)(\?.*)?$/i.test(model)) {
+      document.getElementById('missing-model').hidden = true;
+      document.getElementById('viewer').hidden = false;
       SVSceneGate.modelViewer('viewer', model);
     }
   </script>

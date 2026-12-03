@@ -14,6 +14,8 @@
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
+<script src="/assets/theme.js"></script>
+<script src="/assets/v2.js" defer></script>
 </head>
 <body data-sheet-scene-lab>
   <header class="masthead">
@@ -222,13 +224,14 @@
           }
         });
         render(scene.stats);
-        scene.primary.then(function (fox) { return fox && fox.ready; }).then(function () {
+        scene.primary.then(function (fox) { return fox && fox.ready.then(function () { return fox; }); }).then(function (fox) {
+          if (!fox) return;
           $('poster').classList.add('gone');
           $('status').textContent = 'Loading the rest on idle';
         }, function () {});
         scene.complete.then(function (stats) {
           render(stats);
-          $('status').textContent = stats.aborted ? 'Aborted' : 'Scene complete';
+          $('status').textContent = stats.aborted ? 'Aborted' : stats.failed.length ? 'Scene incomplete — ' + stats.failed.length + ' models failed' : 'Scene complete';
           lab.done = true;
           startSteady();
         });
