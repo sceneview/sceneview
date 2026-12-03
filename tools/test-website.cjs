@@ -15,7 +15,7 @@ const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'];
+  const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
@@ -59,7 +59,7 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
   }
   // Every main page's footer links the demos, so none of them is an orphan.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
@@ -339,7 +339,7 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
@@ -393,4 +393,23 @@ test('sponsor API failures retain the static fallback without stale terms or fac
   assert.equal(mutations, 0);
   const fallback = staticHtml(read('sponsors.html'));
   assert.doesNotMatch(fallback, /\$\d|images\.opencollective\.com/);
+});
+
+test('one Demos entry leads to a real index of every demo, and company pages are in every footer', () => {
+  const index = read('demos/index.html');
+  assert.doesNotMatch(index, /http-equiv="refresh"/);
+  for (const href of ['/playground.html', '/web-demo/', '/view.html', '/geometry-demo.html', '/showcase.html', '/rerun/', '/scene-lab.html'])
+    assert.ok(index.includes('href="' + href + '"'), 'demos index ' + href);
+  for (const file of ['playground.html', 'view.html', 'showcase.html', 'geometry-demo.html', 'scene-lab.html', 'rerun/index.html']) {
+    assert.match(read(file), /<a href="\/demos\/">All demos<\/a>/, file);
+    assert.match(read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1], /href="\/demos\/" aria-current="page"/, file);
+  }
+  for (const file of ['index.html', 'docs.html', 'teams.html', 'companies.html', 'ai-3d.html', 'demos/index.html', 'shopify/index.html']) {
+    const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
+    for (const href of ['/demos/', '/companies.html', '/teams.html', '/ai-3d.html']) assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
+  }
+  const shopify = read('shopify/index.html');
+  assert.doesNotMatch(shopify, /aria-label="Main navigation"/);
+  assert.match(shopify, /<nav aria-label="App navigation"><a href="#plans">Plans<\/a><a href="#faq">FAQ<\/a><\/nav>/);
+  assert.match(shopify, /An app by the SceneView maintainers/);
 });

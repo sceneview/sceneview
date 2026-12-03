@@ -5,7 +5,7 @@ const {mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync} = require('n
 const {tmpdir} = require('node:os');
 const {join, resolve} = require('node:path');
 const {spawnSync} = require('node:child_process');
-const nav = ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
+const nav = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
 function check({css = '', pageCss = '', copy = '', head = '', body = ''} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
   const site = join(dir, 'website-static');

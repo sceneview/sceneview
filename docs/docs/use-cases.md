@@ -26,6 +26,8 @@ and [anchor reference](nodes.md#anchornode).
 Use surface hit tests and anchors to present measured distances or a known-size volume.
 AR tracking is approximate: show units and tracking state and let the user retry a
 measurement. Start with [AR anchors and hit testing](nodes.md#anchornode).
+The [room scan page](/use-cases.html) walks through three room examples with captures
+from the demo app and the code behind each one.
 
 ## Architecture: inspect a room capture
 

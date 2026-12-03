@@ -159,7 +159,11 @@ function checkPage(file) {
   for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== (iframe ? 0 : 1))
     report(file, source, 0, iframe ? `iframe must omit ${tag}` : `public pages require one ${tag}`);
   const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
-  if (!iframe && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html']))
+  // /shopify/ is an app page: its own header (Plans, FAQ), never the SDK navigation.
+  const appPage = relative(root, file).split(sep).join('/') === 'shopify/index.html';
+  if (appPage && (nav || !/<nav aria-label="App navigation">/.test(html)))
+    report(file, source, 0, 'the app page uses its own App navigation, not the SDK one');
+  if (!iframe && !appPage && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/sponsors.html']))
     report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.

@@ -7,7 +7,6 @@ description: "Maintained: Android (Compose), web, and Compose Multiplatform desk
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 SceneView uses **native renderers per platform** for the best performance and tooling on each target. Shared logic (math, collision, geometry, animations) lives in `sceneview-core` via Kotlin Multiplatform.
 
@@ -22,11 +21,7 @@ SceneView uses **native renderers per platform** for the best performance and to
 | **Desktop** | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha (JDK 21+) |
 | **Android TV** | Filament | Compose TV | `sceneview` | Alpha |
 | **Compose Multiplatform** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (Android and Desktop viewer) |
-| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| **iOS, macOS, visionOS, Flutter, React Native** | RealityKit / Filament | SwiftUI, Flutter, React Native | — | [End of life](end-of-life.md): 4.68.0 is the last release |
 
 !!! note "Compose Multiplatform is a façade, not a platform"
     `sceneview-compose` gives you one `SceneViewer` composable from `commonMain` and
@@ -51,8 +46,6 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 [:octicons-arrow-right-24: Android Quickstart](quickstart.md)
 
 ---
-
-See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Web
 
@@ -97,8 +90,6 @@ SceneView works on Android TV using the same Filament renderer as mobile. The `S
 [:octicons-arrow-right-24: TV Quickstart](quickstart-tv.md)
 
 ---
-
-See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Architecture
 
