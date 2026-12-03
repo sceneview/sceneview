@@ -1296,3 +1296,60 @@ git diff --check
 ```
 
 MkDocs emitted its existing Material end-of-life banner and informational notices for intentionally unlisted compatibility pages and absolute site asset URLs; no build warnings or missing-link/anchor diagnostics were introduced. The local link check resolves HTML targets, fragments and image files across the generated docs and existing static assets; it does not claim that every external website was tested. The last rendering inspection also caught and removed literal encoded pipe text in the recording-state table. The preview server owned by this pass has been stopped.
+
+## Pass 12b — documentation after the blind pass-11 review
+
+Scope: documentation only, plus the two legacy site codelab redirects that otherwise created redirect chains. No commit, push or PR creation, as explicitly requested for this pass. The starting working tree was clean. Pass 12a changes were already present and were preserved.
+
+Read `DESIGN.md`, both supplied reviews, and all 122 supplied desktop/mobile documentation captures before editing the corresponding pages. Contact sheets used for that inspection are `/private/tmp/docs-before-0.jpg` through `docs-before-10.jpg`. These are **before** evidence, not screenshots of this pass.
+
+1. **Redirect pages (P1-5).** Nineteen compatibility pages now declare an absolute `redirect:` destination. `docs/overrides/main.html` emits immediate refresh, exactly one destination canonical, and `noindex, follow`; their Markdown supplies a visible fallback. Retired-package pages say “Apple, Flutter and React Native are end of life since 4.68.0. See End of life.” All authored links now bypass these pages, including the shared documentation footer and both legacy site SwiftUI codelab entry points. `recipes.md` lists only the three actual standalone recipes; the current version comes from the existing build token. `tools/check-docs-coherence.mjs` rejects links to redirects in Markdown, HTML, reference links and MkDocs navigation, missing destinations and redirect chains. Nine regression cases cover these behaviors. Existing exact-context historical version exceptions were reconciled in `tools/docs-version-exceptions.json`; no current-release literal was added.
+2. **Tables and mobile title (P1-3).** `docs/docs/stylesheets/extra.css` removes max-content table sizing and unbreakable inline code. Tables use available desktop width, normal cell wrapping, and a contained overflow area when narrow. `docs/hooks/markdown_pages.py` adds keyboard-focusable scrolling regions, a visible edge shadow and a written scroll hint; inline code receives `<wbr>` opportunities after `.` and `(` without changing copied text. The generated table structure was checked on `upgrading-from-2-3`, `performance`, `3d-ar-library`, `comparison`, `sceneform-replacement`, `platforms`, `quickstart` and the documentation home. Mobile H1 uses `--web-title` with sufficient specificity to override shared chrome typography, `hyphens: none`, normal word wrapping. **Desktop final-column visibility, mobile scroll interaction and title rendering remain visually unverified** because no browser can run here.
+3. **Images (P1-4 / P2-7).** Removed the white AR-camera screenshots from `use-cases.md` and `codelabs/codelab-ar-compose.md`. Android quickstart, recipes and the 3D Compose codelab put their portrait after introductory text and constrain it to 320 px on desktop, 360 px on mobile, centered and below one viewport height. `quickstart-web.md` now shows the supplied real `/web-demo/` browser capture, including the rendered stand mixer, stored at `docs/docs/assets/images/web-demo-browser.jpg`. The supplied screenshot was inspected directly; it is not an AI-generated image or a new capture of the current deployment.
+4. **End of life (P2-2).** `platforms.md` retains its Status column, moves maintained rows ahead of retired targets, gives Compose Multiplatform a viewer Alpha status, and replaces the misleading Apple/Flutter/React Native architecture diagram with the maintained Android/web/desktop render paths. Android TV remains Alpha, matching the site; `quickstart-tv.md` now says Alpha in its heading. `faq.md` describes Android, the web and desktop. `recipes/blender-pipeline.md` now has one GLB workflow for maintained targets, with no iOS conversion path. The SwiftUI codelabs leave the Getting started table; `end-of-life.md` links their historical source at the final SDK tag (both paths verified with `git cat-file -e`). Xcode, Flutter and React Native setup requirements move into a clearly marked historical section of `contributing.md`.
+5. **Contradictions (P2-5).** `architecture.md` and both Compose codelabs use `SceneView` / `ARSceneView`, including step headings and module diagrams; genuine Filament `Scene` references remain. The FAQ delegates format support to `formats.md`, the single detailed source. `comparison.md` and the FAQ now match the site's “without a fixed schedule” release cadence. `samples.md` and `try.md` share the same 3D/AR tab descriptions, 45 demos / 43 listed on a phone, and a Play badge. The Android demo source is absent from this sparse checkout: counts come from the supplied `samples.md` fallback, while the two-tab rename is recorded in canonical changelog 4.78.0. This count was not independently audited against the app.
+6. **Public prose (P2-6).** `samples.md` no longer explains the collator or fragment filenames. Link labels in `platforms`, `faq`, `community`, `cheatsheet` and `sceneform-replacement` name the end-of-life policy rather than its raw repository filename. The desktop section says “Compose Multiplatform desktop viewer.” Developer-oriented source references in `contributing.md` remain appropriate to that guide.
+7. **AI claims (C8).** `ai-agents.md` describes API references, setup instructions, examples and validation tools supplied by the MCP server. Removed the first-try compilation promise.
+8. **Header (C5).** The documentation tools row no longer adds a second bottom border; the shared masthead owns the single divider. The sidebar home is “Documentation”; the shared site navigation still says “Home.” Search and section navigation remain available.
+9. **Nested sitemap requests (C9).** Material's generated `__config.base` was `../..` on nested guides. Its sitemap resolver treats that as a file URL, yielding a parent-folder sitemap request. The `config` override now changes only that generated base value to the directory `/docs/`, preserving the rest of Material's configuration, search and `navigation.instant`. A first build exposed that setting a local Jinja variable before `super()` did not alter the parent scope; the corrected override transforms the inherited configuration output. Built HTML checks assert `/docs/` and `navigation.instant` on all 152 pages and resolve the sitemap to `/docs/sitemap.xml`. Live network behavior remains unverified.
+10. **P3 editing.** The changelog generator adds a latest-patch date and a one-line source summary to all 87 minor-version index entries, without editing generated `CHANGELOG.md`. Five historical groups (3.6.x, 3.3.x, 3.1.x, 3.0.x, 2.3.x) have no date in the canonical source and explicitly say “Date not recorded in release history”; no date was invented. `showcase.md` capitalizes “Composable node types.” The troubleshooting code example is indented inside checklist item 3 so item 4 continues the same list. All active codelabs separate Time, Level and What you'll build into distinct paragraphs. `tools/test-docs-changelog.py` covers multiline summaries, latest-patch selection and absent historical dates. `changelog.d/pr1-docs-pass12b.md` records this change.
+
+### Verification and remaining visual gate
+
+Actual results:
+
+```text
+node tools/check-docs-coherence.mjs
+Docs coherence OK (62 Markdown pages; 252 documented historical/external version occurrences).
+
+node --test tools/test-docs-coherence.cjs tools/test-site-consistency.cjs tools/test-website-coherence.cjs tools/test-home-journey.cjs tools/test-website.cjs tools/test-site-viewer-api.cjs tools/test-model-input.cjs
+# tests 126
+# pass 126
+# fail 0
+
+python3 tools/test-docs-changelog.py
+Ran 5 tests
+OK
+```
+
+The Node suite runs from `/private/tmp/sceneview-pass7-tests`, whose `docs`, `tools` and `website-static` symlinks resolve to this worktree. Initial broader-suite runs exposed two fixture omissions, not application failures: missing sparse-checkout `DEPRECATION.md` and unavailable Git context. The fixture now contains the canonical policy read from HEAD, and the test invocation sets `GIT_DIR` to this branch's existing Git directory. No Git configuration, remotes, tags or worktree metadata were changed.
+
+Final build, local targets and built-HTML contract outputs are appended below. Local targets include files, image assets and fragments, including absolute sceneview.dev documentation links; external services were not exhaustively crawled. MkDocs' existing Material advisory and informational messages about absolute URLs / intentionally unlisted compatibility pages are not build warnings.
+
+**Visual approval remains open.** Chrome headless fails at launch with `browserType.launch: Target page, context or browser has been closed` and `SIGABRT`. CUA inventory reports `Browsers: Error: The browser access host is unavailable`. Consequently no new 375×812 or 1440×900 light/dark captures, rendered table-column measurements, live instant-navigation network trace or blind review of the corrected screens are claimed. The code and HTML structure are checked; the intended screen changes above are not a substitute for after-capture evidence. No preview server was started in this pass because browser access failed before preview.
+
+Device actions: **none**. No ADB commands and no install, uninstall, launch, start or stop on Pixel 9, Pixel 4a or emulator-5554; no emulator or ADB-server lifecycle changes. No Android/Gradle build was needed for these documentation changes.
+
+```text
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib /private/tmp/sceneview-pass9-venv/bin/mkdocs build --strict -f docs/mkdocs.yml -d /private/tmp/sceneview-pass12b-docs
+INFO - Documentation built in 10.44 seconds (exit 0).
+
+python3 /private/tmp/pass12b-links.py
+Generated docs: 152 HTML pages; 16305 local documentation links; 163 local images; 273 Kotlin highlight blocks; 0 broken targets.
+
+python3 /private/tmp/pass12b-contracts.py
+Built HTML contracts OK: 152 page configs, 19 redirects, 8 table pages, continuous checklist, dated release index and matching demo summaries.
+
+git diff --check
+(no output; exit 0)
+```

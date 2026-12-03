@@ -1,3 +1,7 @@
+---
+redirect: /docs/ai-agents/
+---
+
 # AI-assisted development
 
-See [AI coding agent setup](ai-agents.md) for the maintained documentation.
+This guide has moved. Continue to [AI coding agent setup](/docs/ai-agents/).

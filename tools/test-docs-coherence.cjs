@@ -39,3 +39,29 @@ test('issue examples are allowed inside fenced code',()=>assert.equal(check(writ
 for(const fence of ['```','~~~']) test(`monorepo install dependency fails in ${fence} fences`,()=>{const r=check(write=>write('docs/docs/example.md',fence+'kotlin\nimplementation(project(":sceneview-web"))\n'+fence));assert.equal(r.code,1);assert.match(r.output,/monorepo project dependency/);});
 test('published installation dependency is accepted',()=>assert.equal(check(write=>write('docs/docs/example.md','```kotlin\nimplementation("io.github.sceneview:sceneview:{{ sceneview_version }}")\n```')).code,0));
 test('internal docs are excluded from public checks',()=>assert.equal(check(write=>write('docs/docs/internal/decision.md','DemoScaffold\n#3229')).code,0));
+for (const target of ['old.md','/docs/old/','https://sceneview.dev/docs/old/','old.md#section']) {
+ test(`internal link to redirect fails: ${target}`,()=>{
+  const r=check(write=>{write('docs/docs/old.md','---\nredirect: /docs/example/\n---\nMoved.');write('docs/docs/example.md',`# Example\n[Old guide](${target})`);});
+  assert.equal(r.code,1);assert.match(r.output,/internal link to redirect page/);
+ });
+}
+test('nested links to redirect fail',()=>{
+ const r=check(write=>{write('docs/docs/old.md','---\nredirect: /docs/example/\n---\nMoved.');write('docs/docs/recipes/guide.md','[Old](../old.md)');});
+ assert.equal(r.code,1);assert.match(r.output,/internal link to redirect page/);
+});
+test('site HTML links to redirect fail',()=>{
+ const r=check(write=>{write('docs/docs/old.md','---\nredirect: /docs/example/\n---\nMoved.');write('website-static/index.html','<a href="/docs/old/">Old</a>');});
+ assert.equal(r.code,1);assert.match(r.output,/internal link to redirect page/);
+});
+test('navigation links to redirect fail',()=>{
+ const r=check((write,dir)=>{write('docs/docs/old.md','---\nredirect: /docs/example/\n---\nMoved.');write('docs/mkdocs.yml',readFileSync(join(dir,'docs/mkdocs.yml'),'utf8')+'\nnav:\n  - Old: old.md\n');});
+ assert.equal(r.code,1);assert.match(r.output,/internal link to redirect page/);
+});
+test('redirect chains fail',()=>{
+ const r=check(write=>{write('docs/docs/old.md','---\nredirect: /docs/other/\n---\nMoved.');write('docs/docs/other.md','---\nredirect: /docs/example/\n---\nMoved.');});
+ assert.equal(r.code,1);assert.match(r.output,/redirect chains/);
+});
+test('missing redirect destination fails',()=>{
+ const r=check(write=>write('docs/docs/old.md','---\nredirect: /docs/missing/\n---\nMoved.'));
+ assert.equal(r.code,1);assert.match(r.output,/redirect target does not exist/);
+});

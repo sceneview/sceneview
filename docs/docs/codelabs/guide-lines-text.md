@@ -1,7 +1,9 @@
 # Advanced guide: Lines, paths, and text labels
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** 3D line drawings and floating text labels in world space
 
 ---

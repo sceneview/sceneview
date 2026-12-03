@@ -87,54 +87,15 @@ Or use the script's download mode (no build required):
 
 ## What's in the demo
 
+The Android demo contains **45 demos** (43 listed on a phone), in two tabs:
+
 | Tab | What it shows |
 |---|---|
-| **3D** | Full-screen 3D viewer — orbit camera, 8 models, 6 HDR environments |
-| **AR** | Tap-to-place, plane detection, 4 AR models, gesture controls |
-| **Samples** | Model viewer, geometry, animation, dynamic sky demos |
-| **About** | Platform info, GitHub links |
+| **3D** | Model viewers, materials, lighting, animation and physics scenes. |
+| **AR** | Place models in your room, measure, track images and explore camera-based demos. |
 
-<div class="try-demo-features">
+Search finds demos across the catalogue.
 
-<div class="try-feature">
-<strong>11 models</strong><br>
-Khronos PBR demos, Sketchfab realistic & animated characters
-</div>
+[![Get it on Google Play](/assets/brand/stores/google-play-badge-trimmed.png){ width="180" }](https://play.google.com/store/apps/details?id=io.github.sceneview.demo)
 
-<div class="try-feature">
-<strong>6 HDR environments</strong><br>
-Night, studio, warm, sunset, outdoor, autumn
-</div>
-
-<div class="try-feature">
-<strong>Composable nodes</strong><br>
-Model, Light, Cube, Sphere, Text, Path, Video, View...
-</div>
-
-<div class="try-feature">
-<strong>60fps on mid-range</strong><br>
-Filament rendering engine, optimized for mobile
-</div>
-
-</div>
-
----
-
-## Build from source
-
-```bash
-# Clone
-git clone --filter=blob:none https://github.com/sceneview/sceneview.git
-cd sceneview
-
-# Build just the demo
-./gradlew :samples:android-demo:assembleDebug
-
-# Build all samples
-./gradlew assembleDebug
-
-# Run lint
-./gradlew :samples:android-demo:lint
-```
-
-The APK lands in `samples/android-demo/build/outputs/apk/debug/`.
+See [Samples](samples.md) for source builds and other platforms.

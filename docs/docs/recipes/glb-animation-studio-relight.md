@@ -1,3 +1,7 @@
+---
+redirect: /docs/recipes/#animation
+---
+
 # GLB animation and lighting
 
-See [animation and lighting recipes](../recipes.md#animation) for the maintained documentation.
+This guide has moved. Continue to [animation and lighting recipes](/docs/recipes/#animation).

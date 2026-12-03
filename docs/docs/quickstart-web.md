@@ -9,7 +9,9 @@ SceneView Web renders glTF and GLB using Filament.js and WebAssembly. WebGL2 is
 required. The Web target is **Alpha**; test model loading, memory use and input on
 your target browsers before adopting it.
 
-![SceneView Web demo displaying a 3D model](/assets/demos/web-demo.jpg)
+![A KitchenAid stand mixer rendered in the SceneView browser demo](assets/images/web-demo-browser.jpg)
+
+[Open the Web demo](/web-demo/) · Capture from the browser demo.
 
 ## Install
 

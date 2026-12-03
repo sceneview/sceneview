@@ -19,31 +19,16 @@ git clone https://github.com/sceneview/sceneview.git
 
 ### Android Demo
 
-**`samples/android-demo/`** — Play Store ready, Material 3 Expressive
+The Android demo contains **45 demos** (43 listed on a phone), in two tabs:
 
-3-tab showcase (**Showcase / AR View / About**) backed by an
-append-only demo registry of **45 demos** (43 listed on a phone), grouped into six catalogue sections:
+| Tab | What it shows |
+|---|---|
+| **3D** | Model viewers, materials, lighting, animation and physics scenes. |
+| **AR** | Place models in your room, measure, track images and explore camera-based demos. |
 
-- **Showcase tab** (home): a featured hero, a **Featured** shelf of the flagship and
-  most recently reworked demos in priority order, category filter chips and a grid of
-  media cards with a generated preview image per demo, split by a full-span section
-  header into **Models & cameras · Materials & scenes · Play & feel · Place in AR ·
-  Scan & understand · Developer tools**. The section order is `DEMO_CATEGORIES` in `DemoRegistry.kt`
-  (priority order) and the chips filter down to one section.
-  The closing "Browse online models" card opens the online gallery — multi-source
-  model streaming (Sketchfab / Icosa Gallery / Poly Haven)
-- **AR View tab**: Live `ARSceneView` camera with plane detection and tap-to-place
-- **About tab**: Platform info, version, and GitHub links
+Search finds demos across the catalogue.
 
-Every demo screen shares the same glass chrome: back button, identity pill and
-overflow menu over the scene, plus a floating bottom dock whose Controls item opens
-the settings sheet.
-
-Each demo is one append-only `*Fragment.kt` under
-`samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/` and is
-deep-link addressable as `sceneview://demo/<id>`. The collator
-(`samples/android-demo/scripts/collate-demos.sh`) generates the demo registry
-and the `llms.txt` demo list from those fragments, so the catalog never drifts.
+[![Get it on Google Play](/assets/brand/stores/google-play-badge-trimmed.png){ width="180" }](https://play.google.com/store/apps/details?id=io.github.sceneview.demo)
 
 ```bash
 ./gradlew :samples:android-demo:assembleDebug
@@ -116,7 +101,7 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Code Recipes
 
-Markdown recipes with side-by-side Kotlin and Swift code:
+Recipes for maintained Android, web and desktop workflows:
 
 | Recipe | File | Topics |
 |---|---|---|
@@ -132,4 +117,4 @@ Markdown recipes with side-by-side Kotlin and Swift code:
 ---
 
 !!! tip "Looking for Apple-specific samples?"
-    See [Samples — Apple Platforms](samples-ios.md) for SwiftUI + RealityKit examples on iOS, macOS, and visionOS.
+    See [End of life](/docs/end-of-life/) for retained SwiftUI sources and support policy.

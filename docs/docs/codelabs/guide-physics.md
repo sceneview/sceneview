@@ -1,7 +1,9 @@
 # Advanced guide: Physics simulation
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with bouncing spheres affected by gravity
 
 ---

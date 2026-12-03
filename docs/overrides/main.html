@@ -6,6 +6,25 @@
 -#}
 {% extends "base.html" %}
 
+{# Give Material a directory URL at every nesting depth. Its instant navigation
+   resolves sitemap.xml against __config.base; a relative base without a trailing
+   slash is treated as a file, producing /docs/recipes/sitemap.xml. #}
+{% block config %}
+  {{ super() | replace('"base": "' ~ base_url ~ '"', '"base": "/docs/"') }}
+{% endblock %}
+
+{% block site_meta %}
+  {% if page and page.meta.redirect %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="refresh" content="0; url={{ page.meta.redirect }}">
+    <link rel="canonical" href="https://sceneview.dev{{ page.meta.redirect }}">
+    <meta name="robots" content="noindex, follow">
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
 {% block extrahead %}
   {{ super() }}
   <script src="/assets/theme.js"></script>

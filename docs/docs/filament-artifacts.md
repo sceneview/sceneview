@@ -1,3 +1,7 @@
+---
+redirect: /docs/performance/
+---
+
 # Filament materials
 
-See [performance and material guidance](performance.md) for the maintained documentation.
+This guide has moved. Continue to [performance and material guidance](/docs/performance/).

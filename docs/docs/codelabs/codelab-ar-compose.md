@@ -1,8 +1,7 @@
 # CodeLab: AR with Jetpack Compose — SceneView
 
-![A model placed in AR](/assets/demos/ar-demo.jpg)
-
 **Time:** ~20 minutes
+
 **Prerequisites:** Complete the [3D CodeLab](codelab-3d-compose.md) first, or have basic SceneView knowledge
 **What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world
 
@@ -76,7 +75,7 @@ When `anchor` becomes non-null, `AnchorNode` enters the composition. When it's c
 
 ---
 
-## Step 3 — The empty ARScene
+## Step 3 — The empty ARSceneView
 
 ```kotlin
 @Composable
@@ -184,7 +183,7 @@ ARSceneView(
 )
 ```
 
-With `ENVIRONMENTAL_HDR`, `ARScene` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
@@ -325,4 +324,4 @@ fun ARViewerScreen() {
 - **Face effects** → `AugmentedFaceNode` with front camera
 - **Hit result cursor** → `HitResultNode(xPx, yPx)` — a placement reticle that follows the center of the screen
 - **Explore samples** → See the [samples page](../samples.md) for AR model viewer, augmented image, cloud anchor, and more
-- **Building for iOS?** → See the [AR with SwiftUI codelab](codelab-ar-swiftui.md) for the equivalent experience using ARKit
+- **Building for iOS?** → See the [AR with SwiftUI codelab](/docs/end-of-life/) for the equivalent experience using ARKit

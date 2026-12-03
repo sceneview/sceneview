@@ -60,11 +60,11 @@ If you see NDK-related errors:
    file is present under `assets/`.
 3. **Handle the null case.** The model is not available on the first frame:
 
-```kotlin
-rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-    ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-}
-```
+    ```kotlin
+    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+    }
+    ```
 
 4. **Check Logcat.** Filter by `Filament` or `SceneView` — load failures are logged there.
 

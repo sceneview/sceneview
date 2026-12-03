@@ -1,3 +1,7 @@
+---
+redirect: /docs/nodes/#anchornode
+---
+
 # AR distance and clearance
 
-See [AR anchors and hit testing](../nodes.md#anchornode) for the maintained documentation.
+This guide has moved. Continue to [AR anchors and hit testing](/docs/nodes/#anchornode).

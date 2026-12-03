@@ -37,16 +37,34 @@ body { background:var(--page); color:var(--text); }
   .masthead .theme-button { padding:var(--space-8); }
 }
 
-/* Tables retain full terms; narrow readers scroll the table within the page. */
-.md-typeset .md-typeset__table{display:block;max-width:100%;overflow-x:auto;}
-.md-typeset table:not([class]){width:max-content;min-width:100%;word-break:normal;overflow-wrap:normal;}
-.md-typeset table:not([class]) :is(th,td){min-width:8rem;word-break:normal;overflow-wrap:normal;}
-.md-typeset table code{white-space:nowrap;word-break:normal;}
+/* Keep the final column reachable without letting a table widen the article. */
+.md-content, .md-content__inner { min-width:0; }
+.md-typeset .md-typeset__scrollwrap { margin-inline:0; }
+.md-typeset .md-typeset__table { display:block; max-width:100%; overflow-x:auto; padding:0; }
+.md-typeset .table-scroll { max-width:100%; overflow-x:auto;  }
+.md-typeset table:not([class]) { display:table; width:100%; min-width:32rem; table-layout:auto; word-break:normal; }
+.md-typeset table:not([class]) :is(th,td) { min-width:0; white-space:normal; word-break:normal; overflow-wrap:normal; }
+.md-typeset table code { white-space:normal; overflow-wrap:anywhere; word-break:normal; }
+.md-typeset .table-hint { display:block; color:var(--text-dim); font:var(--web-small); margin-block:var(--space-8); }
+.md-typeset img.guide-portrait, .md-typeset .guide-portrait img {
+  display:block; width:auto; max-width:min(100%,320px); max-height:calc(100svh - var(--space-48)); object-fit:contain; margin-inline:auto;
+}
+@media (max-width:820px) {
+  :root body .md-typeset h1 { font:var(--web-title); hyphens:none; overflow-wrap:normal; word-break:normal; }
+  .md-typeset img.guide-portrait, .md-typeset .guide-portrait img { max-width:min(100%,360px); }
+}
 
-.docs-tools{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-12);padding:var(--space-8) var(--gutter);border-bottom:1px solid var(--hairline);}
+.docs-tools{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-12);padding:var(--space-8) var(--gutter);}
 .docs-tools label{font:var(--web-small);cursor:pointer;}
 
 /* Reserve a toolbar row; the copy control never covers source text. */
 .md-typeset .highlight { position:relative; }
 .md-typeset .highlight pre { padding-top:var(--space-32); }
 .md-typeset .highlight .md-clipboard { top:0; right:var(--space-4); }
+
+/* A fixed edge shadow stays visible while the table content scrolls beneath it. */
+.md-typeset .table-frame { position:relative; max-width:100%; }
+.md-typeset .table-frame::after {
+  content:""; position:absolute; inset-block:0; right:0; width:var(--space-8); pointer-events:none;
+  box-shadow:inset calc(-1 * var(--space-4)) 0 var(--space-4) calc(-1 * var(--space-4)) var(--text-dim);
+}

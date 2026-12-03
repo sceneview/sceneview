@@ -1,7 +1,9 @@
 # Advanced guide: Dynamic sky and fog
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with a time-of-day sun cycle and atmospheric fog
 
 ---

@@ -5,20 +5,16 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 
 # Recipes / Cookbook
 
+Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
+
 ![Model loading and controls in the Android demo](/assets/demos/android-demo-2.jpg)
+{ .guide-portrait }
 
-Copy-paste patterns for the most common SceneView tasks.
-The standalone recipes below target **SceneView 4.76.0** and use Jetpack Compose.
-Their APIs were checked against the source tree; the pages state the limits of
-that verification. The older inline cookbook examples target **SceneView 4.63.0**.
+## Standalone recipes
 
-## Android Compose recipes
-
-- [AR distance measurement and clearance check](recipes/ar-measure-and-fit.md)
-- [Native Android AR product placement](recipes/native-ar-product-placement.md)
-- [Load and animate a GLB with lighting presets](recipes/glb-animation-studio-relight.md)
-- [Migrate SceneView 2.x and 3.x to 4.x](recipes/migrate-2x-to-4x.md)
 - [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
+- [Blender asset pipeline](recipes/blender-pipeline.md)
+- [Measure your AR funnel](recipes/measure-ar-funnel.md)
 
 ---
 

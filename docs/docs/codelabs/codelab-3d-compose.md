@@ -1,10 +1,13 @@
 # CodeLab: Your first 3D scene with SceneView
 
-![Android 3D model viewer](/assets/demos/android-demo-1.jpg)
-
 **Time:** ~25 minutes
+
 **Level:** Beginner (requires Kotlin + Jetpack Compose basics)
+
 **What you'll build:** A 3D model viewer with orbit camera, HDR lighting, and a double-tap-to-scale gesture
+
+![Android 3D model viewer](/assets/demos/android-demo-1.jpg)
+{ .guide-portrait }
 
 ---
 
@@ -57,7 +60,7 @@ Download a sky HDR for ambient lighting:
 
 ---
 
-## Step 3 — The empty Scene
+## Step 3 — The empty SceneView
 
 Create `ModelViewerScreen.kt`:
 
@@ -76,7 +79,7 @@ This is your empty 3D canvas. Let's add things to it.
 
 ## Step 4 — Add remembered resources
 
-Every Filament resource in SceneView is a `remember`-ed value. Add them above the `Scene` call:
+Every Filament resource in SceneView is a `remember`-ed value. Add them above the `SceneView` call:
 
 ```kotlin
 @Composable
@@ -233,7 +236,7 @@ SceneView(
 
 ## Step 10 — Overlay Compose UI
 
-`Scene` renders on a `SurfaceView` by default, which sits *behind* the Compose layer. Standard Compose composables placed *after* `Scene` in a `Box` appear on top:
+`SceneView` renders on a `SurfaceView` by default, which sits *behind* the Compose layer. Standard Compose composables placed *after* `SceneView` in a `Box` appear on top:
 
 ```kotlin
 Box(modifier = Modifier.fillMaxSize()) {
@@ -316,9 +319,9 @@ That's ~35 lines. A production-quality 3D model viewer with orbit camera, HDR li
 
 ## Step 12 — What's next?
 
-- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARScene` instead of `Scene`
+- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
 - **Add geometry** → Try `CubeNode`, `SphereNode`, `CylinderNode` in the scene block
-- **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `Scene`
+- **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `SceneView`
 - **Explore samples** → The [samples page](../samples.md) covers model viewer, glTF camera, camera manipulator, and more
 - **Read the API docs** → [sceneview source on GitHub](https://github.com/sceneview/sceneview/tree/main/sceneview) (KDoc-decorated) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
-- **Building for iOS?** → See the [3D with SwiftUI codelab](codelab-3d-swiftui.md) for the equivalent experience using RealityKit
+- **Building for iOS?** → See the [3D with SwiftUI codelab](/docs/end-of-life/) for the equivalent experience using RealityKit

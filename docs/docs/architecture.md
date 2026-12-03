@@ -3,10 +3,9 @@
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
 How SceneView turns declarative UI composables into real-time 3D and AR experiences,
-from your Kotlin/Swift code all the way down to the GPU.
+from your Kotlin code all the way down to the GPU.
 
-SceneView uses **native renderers per platform**: Filament on Android, RealityKit on Apple
-(iOS, macOS, visionOS). Shared logic (math, collision, geometry, animations) lives in
+SceneView uses **native renderers per platform**: Filament on Android and desktop, and Filament.js on the web. Shared logic (math, collision, geometry, animations) lives in
 `sceneview-core` via Kotlin Multiplatform.
 
 ---
@@ -20,7 +19,7 @@ keeping responsibilities clean and dependencies one-directional.
  ┌──────────────────────────────────────────────────┐
  │          Your Android App (Kotlin/Compose)        │
  ├──────────────────────────────────────────────────┤
- │   SceneView Composables (Scene, ARScene, nodes)   │
+ │   SceneView / ARSceneView composables and nodes    │
  ├──────────────────────────────────────────────────┤
  │     SceneNodeManager  (Compose ↔ Filament bridge) │
  ├──────────────────────────────────────────────────┤
@@ -36,7 +35,7 @@ keeping responsibilities clean and dependencies one-directional.
 | Layer | Role |
 |---|---|
 | **App** | Your composables, state, and business logic. You call `SceneView { }` or `ARSceneView { }` and declare nodes. |
-| **SceneView composables** | `Scene`, `ARScene`, `SceneScope`, `ARSceneScope`, and every node type (`ModelNode`, `LightNode`, `CubeNode`, etc.). These are `@Composable` functions that translate Compose state into scene-graph operations. |
+| **SceneView composables** | `SceneView`, `ARSceneView`, `SceneScope`, `ARSceneScope`, and every node type (`ModelNode`, `LightNode`, `CubeNode`, etc.). These are `@Composable` functions that translate Compose state into scene-graph operations. |
 | **SceneNodeManager** | An internal class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
 | **Google Filament** | The C++ physically-based rendering engine, accessed through JNI. Owns the `Engine`, `Scene`, `View`, `Renderer`, and all GPU resources. |
 | **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module. |
@@ -71,7 +70,7 @@ fun NodeLifecycle(node: Node, content: (@Composable NodeScope.() -> Unit)?) {
 ```
 
 When a node composable enters the Compose tree, `DisposableEffect` fires and the node is
-attached to a `SnapshotStateList`. A `LaunchedEffect` in the `Scene` composable collects
+attached to a `SnapshotStateList`. A `LaunchedEffect` in the `SceneView` composable collects
 changes to that list via `snapshotFlow` and calls `SceneNodeManager.addNode()` /
 `removeNode()` to insert or remove entities from the Filament `Scene`.
 
@@ -115,7 +114,7 @@ Because these effects run on the main thread after composition, Filament's JNI c
 
 ### 3. Scene-level sync via `snapshotFlow`
 
-The `Scene` composable uses a `LaunchedEffect` that watches `scopeChildNodes` (a
+The `SceneView` composable uses a `LaunchedEffect` that watches `scopeChildNodes` (a
 `SnapshotStateList<Node>`) through `snapshotFlow`. Every time the Compose snapshot system
 detects an add or remove, the diff is forwarded to `SceneNodeManager`:
 
@@ -293,7 +292,7 @@ Every frame follows this sequence:
  3.  Result composited onto SurfaceView or TextureView
 ```
 
-For AR scenes (`ARScene`), step 2 additionally:
+For AR scenes (`ARSceneView`), step 2 additionally:
 
 - Calls `session.update()` to get the latest ARCore `Frame`.
 - Updates the camera projection and view matrix from the ARCore `Camera` pose.
@@ -311,7 +310,7 @@ SceneView is split into two Gradle modules with a strict dependency direction:
  ┌─────────────────────┐         ┌─────────────────────────┐
  │     sceneview/       │◀────────│     arsceneview/         │
  │                     │ depends │                         │
- │  Scene              │   on    │  ARScene                │
+ │  SceneView          │   on    │  ARSceneView            │
  │  SceneScope         │         │  ARSceneScope           │
  │  SceneNodeManager   │         │  ARCameraNode           │
  │  Node, ModelNode,   │         │  AnchorNode, PoseNode,  │
@@ -326,7 +325,7 @@ SceneView is split into two Gradle modules with a strict dependency direction:
 
 ### `sceneview/` -- pure 3D
 
-Contains everything needed for 3D rendering without AR: the `Scene` composable,
+Contains everything needed for 3D rendering without AR: the `SceneView` composable,
 `SceneScope` DSL, all base node types, model/material/environment loaders, the collision
 system, gesture detectors, and camera manipulation. Has **zero dependency on ARCore**.
 
@@ -336,7 +335,7 @@ Artifact: `io.github.sceneview:sceneview`
 
 Depends on `sceneview/` and adds:
 
-- **`ARScene`** composable -- manages the ARCore `Session` lifecycle, camera stream, and
+- **`ARSceneView`** composable -- manages the ARCore `Session` lifecycle, camera stream, and
   light estimation.
 - **`ARSceneScope`** -- extends `SceneScope` with AR-specific node composables like
   `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `HitResultNode`,

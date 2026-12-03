@@ -1,3 +1,7 @@
+---
+redirect: /docs/ai-agents/#reference-and-prompts
+---
+
 # SceneView API context for AI assistants
 
-See [AI reference and prompts](ai-agents.md#reference-and-prompts) for the maintained documentation.
+This guide has moved. Continue to [AI reference and prompts](/docs/ai-agents/#reference-and-prompts).

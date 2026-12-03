@@ -1,3 +1,7 @@
+---
+redirect: /docs/compose-multiplatform/
+---
+
 # Desktop viewer (Alpha)
 
-See [Compose Multiplatform desktop setup and sample](compose-multiplatform.md) for the maintained documentation.
+This guide has moved. Continue to [Compose Multiplatform desktop setup and sample](/docs/compose-multiplatform/).

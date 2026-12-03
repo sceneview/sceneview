@@ -14,3 +14,8 @@ Native apps can host the maintained Android SDK in a native platform view.
 See the [deprecation policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)
 for the timeline and package support policy, or the [Android quickstart](quickstart.md)
 and [Web quickstart](quickstart-web.md) for maintained targets.
+
+## Historical SwiftUI codelabs
+
+- [3D with SwiftUI at the last SDK release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/codelabs/codelab-3d-swiftui.md)
+- [AR with SwiftUI at the last SDK release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/codelabs/codelab-ar-swiftui.md)

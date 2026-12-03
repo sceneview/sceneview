@@ -69,7 +69,7 @@ methods, no outdated patterns.
 
 ---
 
-## composable node types
+## Composable node types
 
 | Category | Nodes |
 |---|---|

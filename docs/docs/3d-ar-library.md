@@ -24,7 +24,7 @@ apps, Philips Hue, Medal and IKEA.
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
 | Web | script tags or `npm install sceneview-web` | `SceneView.modelViewer("canvas-id", "model.glb")` |
-| Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](quickstart-flutter.md), [React Native](quickstart-react-native.md) |
+| Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
 
 ---
 
@@ -148,4 +148,4 @@ The complete API reference, in one file written for assistants, is
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the
-[MCP server or the skills](ai-context.md).
+[MCP server or the skills](/docs/ai-agents/#reference-and-prompts).

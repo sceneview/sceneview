@@ -1,4 +1,4 @@
-# Android TV Quickstart
+# Android TV Quickstart (Alpha)
 
 SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically — only the input handling differs (D-pad instead of touch).
 

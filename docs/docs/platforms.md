@@ -7,7 +7,7 @@ description: "Maintained: Android (Compose), web, and Compose Multiplatform desk
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
+**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 SceneView uses **native renderers per platform** for the best performance and tooling on each target. Shared logic (math, collision, geometry, animations) lives in `sceneview-core` via Kotlin Multiplatform.
 
@@ -18,15 +18,15 @@ SceneView uses **native renderers per platform** for the best performance and to
 | Platform | Renderer | Framework | Module | Status |
 |---|---|---|---|---|
 | **Android** | Filament | Jetpack Compose | `sceneview` / `arsceneview` | Stable |
-| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **Web** | Filament.js (WASM) | Kotlin/JS | `sceneview-web` | Alpha |
 | **Desktop** | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha (JDK 21+) |
 | **Android TV** | Filament | Compose TV | `sceneview` | Alpha |
+| **Compose Multiplatform** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (Android and Desktop viewer) |
+| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **Compose Multiplatform** | per-platform | Compose Multiplatform | `sceneview-compose` | Android and Desktop maintained; iOS host depends on end-of-life SceneViewSwift |
 
 !!! note "Compose Multiplatform is a façade, not a platform"
     `sceneview-compose` gives you one `SceneViewer` composable from `commonMain` and
@@ -69,7 +69,7 @@ SceneView Web uses **Filament.js** -- the same Filament rendering engine as Andr
 
 ## Desktop (Compose Desktop)
 
-The desktop actual of `sceneview-compose` renders with **Filament**, through the
+The Compose Multiplatform desktop viewer renders with **Filament**, through the
 community [filament-kmp](https://github.com/Erkko68/filament-kmp) JNI bindings: an
 offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 
@@ -103,22 +103,11 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 ## Architecture
 
 ```text
-+-------------------------------------------------+
-|              sceneview-core (KMP)                |
-|     math, collision, geometry, animations        |
-|         commonMain -> XCFramework                |
-+----------+---------------------+-----------------+
-           |                     |
-    +------v------+       +------v------+
-    |  sceneview  |       |SceneViewSwift|
-    |  (Android)  |       |   (Apple)    |
-    |  Filament   |       |  RealityKit  |
-    +------+------+       +------+------+
-           |                     |
-     Compose UI           SwiftUI (native)
-     Compose TV           Flutter (PlatformView)
-     Filament.js (Web)    React Native (Fabric)
-     Compose Desktop      KMP Compose (UIKitView)
+sceneview-core (Kotlin Multiplatform)
+  math · collision · geometry · animations
+  ├─ Android: Filament → Jetpack Compose / Compose TV
+  ├─ Web: Filament.js → browser canvas
+  └─ Desktop: Filament → Compose Multiplatform viewer
 ```
 
 **Key decision:** KMP shares **logic** (math, collision, geometry, animations), not **rendering**. Each platform uses its native renderer for the best performance, tooling, and platform integration.

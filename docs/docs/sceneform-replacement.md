@@ -115,8 +115,8 @@ SceneView 2.x had a different Compose API. 2.x code may still compile, with depr
 
 SceneView Web renders the same model in the browser with Filament.js and WebXR.
 The retained SceneViewSwift package renders on Apple platforms with SwiftUI, RealityKit
-and ARKit, but is end of life at 4.68.0; see [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):
-[Apple quickstart](quickstart-ios.md), [Web quickstart](quickstart-web.md).
+and ARKit, but is end of life at 4.68.0; see [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):
+[Apple quickstart](/docs/end-of-life/), [Web quickstart](quickstart-web.md).
 
 ## See also
 

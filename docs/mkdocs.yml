@@ -54,7 +54,7 @@ theme:
 
 # Documentation sections live in the sidebar beneath the shared site navigation.
 nav:
-  - Home: index.md
+  - Documentation: index.md
   - Get Started:
     - Which 3D & AR library: 3d-ar-library.md
     - Quickstart: quickstart.md

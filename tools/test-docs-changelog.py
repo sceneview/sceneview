@@ -17,6 +17,20 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotIn('v4.68.0', pages['changelog/4.69.md'])
         self.assertNotIn('v4.69.7', pages['changelog.md'])
 
+    def test_index_uses_latest_patch_date_and_summary(self):
+        pages = hook.changelog_pages('## v4.69.7 — 2026-12-02\n### Fixed\n- **Fixed loading** across\n  Android and desktop. More detail.\n## v4.69.0 — 2026-11-30\n- Earlier change.\n')
+        index = pages['changelog.md']
+        self.assertIn('SceneView 4.69.x', index)
+        self.assertIn('2026-12-02', index)
+        self.assertIn('Fixed loading across Android and desktop.', index)
+        self.assertNotIn('Earlier change', index)
+        self.assertNotIn('More detail', index)
+
+    def test_missing_historical_date_is_explicit(self):
+        index = hook.changelog_pages('## 2.3.0\n- Updated rendering.\n')['changelog.md']
+        self.assertIn('Date not recorded in release history', index)
+        self.assertIn('Updated rendering.', index)
+
     def test_repository_links_and_external_links(self):
         pages = hook.changelog_pages('## v4.1.0\n[policy](DEPRECATION.md) [source](sceneview/src/main/Test.kt#L2) [web](https://example.com)\n')
         text = pages['changelog/4.1.md']
@@ -33,7 +47,7 @@ class ChangelogTests(unittest.TestCase):
         for heading in headings:
             self.assertEqual(output.count(heading+'\n'), source.count(heading+'\n'), heading)
         self.assertGreater(len(pages), 50)
-        self.assertLess(len(pages['changelog.md']), 15000)
+        self.assertLess(len(pages['changelog.md']), 22000)
 
 
 if __name__ == '__main__':

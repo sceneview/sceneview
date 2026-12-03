@@ -14,8 +14,6 @@ Use self-contained GLB files and ensure you have permission to distribute each a
 
 ## E-commerce: AR try-before-you-buy
 
-![A model placed in the camera view in the Android AR demo](/assets/demos/ar-demo.jpg)
-
 Place furniture or products on a detected surface. Preserve authored dimensions when
 size matters; scaling a model to fit a viewport is suitable for browsing, but changes
 its apparent real-world size. Follow the [AR Compose codelab](codelabs/codelab-ar-compose.md)

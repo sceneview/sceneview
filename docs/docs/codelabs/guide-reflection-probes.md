@@ -1,7 +1,9 @@
 # Advanced guide: Reflection probes
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with zone-based environment reflections on metallic objects
 
 ---
