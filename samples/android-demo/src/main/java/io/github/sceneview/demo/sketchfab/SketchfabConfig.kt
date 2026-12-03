@@ -51,7 +51,7 @@ object SketchfabConfig {
      * unavailable" banner — a honest "this is broken, here's why" beat
      * spoofing a browser to evade a third party's bot mitigation.
      */
-    val USER_AGENT: String = "SceneViewDemo/${BuildConfig.VERSION_NAME} (Android; +https://sceneview.github.io)"
+    val USER_AGENT: String = "SceneViewDemo/${BuildConfig.VERSION_NAME} (Android; +https://sceneview.dev)"
 
     private const val LOG_TAG = "SketchfabConfig"
 

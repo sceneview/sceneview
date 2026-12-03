@@ -33,7 +33,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
 
-private const val PRIVACY_POLICY_URL = "https://sceneview.github.io/privacy.html"
+private const val PRIVACY_POLICY_URL = "https://sceneview.dev/privacy.html"
 
 /**
  * Hosts the usage-statistics consent sheet over Home ([onHome]), never over a sample. It shows

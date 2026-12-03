@@ -43,7 +43,7 @@ launcher label **SV QA** and an icon with an amber **QA** badge (themed icon inc
 application id changes — classes keep the `io.github.sceneview.demo` namespace, so an
 activity is always spelled in full after the `/` (`<id>/.MainActivity` would look for
 `io.github.sceneview.demo.qa.MainActivity`). Two consequences of the distinct id: the
-verified `https://sceneview.github.io/open` App Link stays bound to the store app (the
+verified `https://sceneview.dev/open` App Link stays bound to the store app (the
 `sceneview://demo` scheme reaches both, through the chooser), and a cloud API key
 restricted to the store package and signing certificate does not cover the QA build
 (add `io.github.sceneview.demo.qa` + your debug SHA-1, see

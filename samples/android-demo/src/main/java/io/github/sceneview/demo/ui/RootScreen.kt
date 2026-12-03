@@ -627,13 +627,13 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
             AboutActionRow(
                 icon = Icons.Outlined.MenuBook,
                 title = stringResource(R.string.about_card_docs_title),
-                onClick = { openLink("https://sceneview.github.io") },
+                onClick = { openLink("https://sceneview.dev") },
             )
             AboutRowDivider()
             AboutActionRow(
                 icon = Icons.Outlined.PlayCircleOutline,
                 title = stringResource(R.string.about_card_playground_title),
-                onClick = { openLink("https://sceneview.github.io/playground.html") },
+                onClick = { openLink("https://sceneview.dev/playground.html") },
             )
             AboutRowDivider()
             AboutActionRow(

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://sceneview.github.io/">
+  <a href="https://sceneview.dev/">
     <img src="website-static/assets/brand/sceneview-hero-banner.png" alt="SceneView — Declarative 3D & AR for Jetpack Compose & Web (Apache 2.0)" width="100%">
   </a>
 </p>
@@ -43,8 +43,8 @@ maintained successor to Google Sceneform. Open source, Apache 2.0.
 `sceneview-compose` is the Compose Multiplatform viewer façade with its own API; Android `io.github.sceneview.*` code needs `io.github.sceneview:sceneview` for 3D or `io.github.sceneview:arsceneview` for AR.
 
 Moving from Sceneform?
-[The mapping](https://sceneview.github.io/docs/sceneform-replacement/). Which artifact fits your app:
-[3D and AR library, per platform](https://sceneview.github.io/docs/3d-ar-library/).
+[The mapping](https://sceneview.dev/docs/sceneform-replacement/). Which artifact fits your app:
+[3D and AR library, per platform](https://sceneview.dev/docs/3d-ar-library/).
 
 **Used in production.** More than 1,300 stars on GitHub, and over 500 public repositories declare
 SceneView as a dependency. It ships on Google Play in the Volkswagen, Audi, Porsche and CUPRA
@@ -58,7 +58,7 @@ SceneView in [a public talk](https://speakerdeck.com/jeromecha/mobile-dev-japan-
 Codex, or Claude Code — reading [`llms.txt`](./llms.txt), [`AGENTS.md`](./AGENTS.md), or
 [the MCP server](./mcp/) (`npx -y sceneview-mcp`) writes SceneView code that works on the first
 try. When it doesn't, the API or the doc gets fixed. Setup for each tool:
-[Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/).
+[Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/).
 
 Using SceneView? You can [support it on Open Collective](https://opencollective.com/sceneview) or through [GitHub Sponsors](https://github.com/sponsors/sceneview).
 
@@ -69,17 +69,17 @@ Using SceneView? You can [support it on Open Collective](https://opencollective.
 <p>
   <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="website-static/assets/brand/stores/google-play-badge-trimmed.png" alt="Get it on Google Play" height="56"></a>&nbsp;
   <a href="https://apps.apple.com/us/app/sceneview-demo-sdk-samples/id6761329763"><img src="website-static/assets/brand/stores/app-store.svg" alt="Download on the App Store" height="56"></a>&nbsp;
-  <a href="https://sceneview.github.io/web-demo/"><img src="website-static/assets/brand/stores/web-demo.svg" alt="Open the web demo" height="56"></a>
+  <a href="https://sceneview.dev/web-demo/"><img src="website-static/assets/brand/stores/web-demo.svg" alt="Open the web demo" height="56"></a>
 </p>
 
 The demo apps are built from [`samples/`](samples/). Any demo opens straight from a link:
-`https://sceneview.github.io/open?demo=<id>`. Start with
-[Cosmos](https://sceneview.github.io/open?demo=cosmos), the galaxy the catalogue opens on, or
-[Materials](https://sceneview.github.io/open?demo=materials), nine physically based materials
+`https://sceneview.dev/open?demo=<id>`. Start with
+[Cosmos](https://sceneview.dev/open?demo=cosmos), the galaxy the catalogue opens on, or
+[Materials](https://sceneview.dev/open?demo=materials), nine physically based materials
 you can turn around.
 
 <p align="center">
-  <a href="https://sceneview.github.io/open?demo=materials"><img src="website-static/assets/demos/materials.webp" alt="Materials demo in the Android app: nine spheres, from polished chrome and gold to crystal and neon, seen as the camera turns around them" width="300"></a>
+  <a href="https://sceneview.dev/open?demo=materials"><img src="website-static/assets/demos/materials.webp" alt="Materials demo in the Android app: nine spheres, from polished chrome and gold to crystal and neon, seen as the camera turns around them" width="300"></a>
   <br>
   <sub>The Materials demo, screen-recorded in the Android app.</sub>
 </p>
@@ -259,8 +259,8 @@ and JVM target 21 (see [Android](#android)), and a project stuck on AGP 8 uses `
 
 `rememberEngine()`, `rememberModelLoader(engine)`, `planeRenderer`, `sessionConfiguration` and
 `onSessionUpdated` keep their names. Every other construct is in
-[the full 2.x → 4.x table](https://sceneview.github.io/docs/upgrading-from-2-3/#sceneview-2x-to-4x-name-by-name),
-and [Upgrading from 2.3.x](https://sceneview.github.io/docs/upgrading-from-2-3/) walks through
+[the full 2.x → 4.x table](https://sceneview.dev/docs/upgrading-from-2-3/#sceneview-2x-to-4x-name-by-name),
+and [Upgrading from 2.3.x](https://sceneview.dev/docs/upgrading-from-2-3/) walks through
 the move with before/after code.
 
 ### Web
@@ -315,7 +315,7 @@ capture of it.
 |---|---|---|---|---|
 | **Android** | Shipped · Stable | [Maven Central](https://central.sonatype.com/artifact/io.github.sceneview/sceneview) | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) | <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android demo: Model Viewer rendering a helmet with Filament" height="160"> |
 | **iOS** | End of life — [package 4.68.0, demo app 4.69.7](DEPRECATION.md) | [Swift Package](SceneViewSwift/) | [App Store](https://apps.apple.com/us/app/sceneview-demo-sdk-samples/id6761329763) | <img src="website-static/assets/demos/runs-on-ios.jpg" alt="SceneView iOS demo: Model Viewer rendering a helmet with RealityKit" height="160"> |
-| **Web** | Shipped · Alpha | [npm `sceneview-web`](https://www.npmjs.com/package/sceneview-web) | [Live web demo](https://sceneview.github.io/web-demo/) | <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView web demo: Toy Car rendered by Filament.js in a browser" height="100"> |
+| **Web** | Shipped · Alpha | [npm `sceneview-web`](https://www.npmjs.com/package/sceneview-web) | [Live web demo](https://sceneview.dev/web-demo/) | <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView web demo: Toy Car rendered by Filament.js in a browser" height="100"> |
 
 *Shipped* means released and publicly reachable; the second word is the API maturity.
 The other platforms in the table below join this section once a capture backs them.
@@ -372,7 +372,7 @@ SceneView ships tool-agnostic, open-standard context so **any** coding assistant
   `.cursorrules`, and `CLAUDE.md`).
 - **[`llms.txt`](./llms.txt)** — complete single-file API reference (composables, node types,
   threading rules, recipes) whose Kotlin snippets are compiled in CI. Hosted at
-  `https://sceneview.github.io/llms.txt` for environments without MCP support.
+  `https://sceneview.dev/llms.txt` for environments without MCP support.
 
 ### MCP setup
 
@@ -395,7 +395,7 @@ claude  mcp add sceneview -- npx -y sceneview-mcp   # Claude Code
 
 HTTP-only clients (such as Gemini in Android Studio or web assistants) can connect to the hosted
 endpoint `https://mcp.sceneview.dev/mcp` or run locally with `npx sceneview-mcp --http`.
-All client configurations: [sceneview.github.io/#ai-setup](https://sceneview.github.io/#ai-setup) ·
+All client configurations: [sceneview.dev/#ai-setup](https://sceneview.dev/#ai-setup) ·
 [MCP Registry](https://registry.modelcontextprotocol.io).
 
 ### Agent skills & plugins
@@ -542,7 +542,7 @@ app as `application/octet-stream` with no name still opens. The converters are d
 Kotlin in `sceneview-core`. Tracked next:
 [one `ModelFormat` entry point](https://github.com/sceneview/sceneview/issues/3489) and
 [every format on the web](https://github.com/sceneview/sceneview/issues/3491). Details:
-[Model formats](https://sceneview.github.io/docs/formats/).
+[Model formats](https://sceneview.dev/docs/formats/).
 
 ---
 
@@ -613,7 +613,7 @@ helpers. A Kotlin Multiplatform project that only needs the shared core (collisi
 geometry, animation, physics — no renderer) uses
 `implementation("io.github.sceneview:sceneview-core-js:4.79.0")`.
 
-[Landing page](https://sceneview.github.io/) · [Web demo](https://sceneview.github.io/web-demo/) · [npm](https://www.npmjs.com/package/sceneview-web)
+[Landing page](https://sceneview.dev/) · [Web demo](https://sceneview.dev/web-demo/) · [npm](https://www.npmjs.com/package/sceneview-web)
 
 ---
 
@@ -624,7 +624,7 @@ no first-party declarative AR renderer. SceneView descends from the maintained S
 community fork: ARCore for perception, Filament for rendering, Jetpack Compose for the API, and
 glTF (`.glb` / `.gltf`) instead of the deprecated `.sfb` format.
 
-Coming from Sceneform? The [migration guide](https://sceneview.github.io/docs/migration/) maps it
+Coming from Sceneform? The [migration guide](https://sceneview.dev/docs/migration/) maps it
 concept by concept (`ArFragment` → `ARSceneView { }`, `ModelRenderable` →
 `rememberModelInstance`, and so on).
 
@@ -638,11 +638,11 @@ concept by concept (`ArFragment` → `ARSceneView { }`, `ModelRenderable` →
   [Record & Playback demo](samples/android-demo/RECORDING_PLAYBACK.md).
 - **Hosted Rerun viewer** — export a scan's **Rerun recording** from the 3D Scan demo, host the `.rrd` file at
   an https address that ends in `.rrd`, and open
-  `https://sceneview.github.io/rerun/?url=<encoded-url>` to scrub the session frame by frame in a
+  `https://sceneview.dev/rerun/?url=<encoded-url>` to scrub the session frame by frame in a
   browser, with no local install. The host has to allow cross-origin requests (CORS): a public
   GitHub repository's `raw.githubusercontent.com` link and GitHub Pages do, a GitHub release
   asset does not (checked 2026-10-13); an R2 or S3 bucket does with a CORS rule that allows
-  `https://sceneview.github.io`. Architecture and the Kotlin API
+  `https://sceneview.dev`. Architecture and the Kotlin API
   (`RerunBridge.requestSaveAndShare`) are in the *AR Debug — Rerun.io* section of
   [`llms.txt`](./llms.txt).
 
@@ -724,7 +724,7 @@ Confirmed by the team (November and December 2026):
 
 ## Links
 
-- [Website](https://sceneview.github.io/) · [Web demo](https://sceneview.github.io/web-demo/) · [Documentation](https://sceneview.github.io/docs/)
+- [Website](https://sceneview.dev/) · [Web demo](https://sceneview.dev/web-demo/) · [Documentation](https://sceneview.dev/docs/)
 - [Discord](https://discord.gg/UbNDDBTNqb) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Migration v2 → v3](MIGRATION.md)
 
 ## Sponsors

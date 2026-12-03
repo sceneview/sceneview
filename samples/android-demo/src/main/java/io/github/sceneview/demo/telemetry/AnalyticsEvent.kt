@@ -185,7 +185,7 @@ enum class LinkTarget(val value: String) {
                 lower.startsWith("market:") -> Store
                 host == "github.com" || host.endsWith(".github.com") -> GitHub
                 host == "play.google.com" || host == "apps.apple.com" -> Store
-                host == "sceneview.github.io" -> Docs
+                host == "sceneview.dev" || host == "sceneview.github.io" -> Docs
                 else -> Other
             }
         }
