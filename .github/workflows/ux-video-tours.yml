@@ -5,7 +5,9 @@ name: UX video tours (audit)
 # run by hand. The tours live in .github/qa-tours (copied from profile-private).
 
 on:
-  workflow_dispatch:
+  # workflow_dispatch needs the file on main (frozen): a push to the audit branch runs it.
+  push:
+    branches: [qa/ux-video-tours]
 
 permissions:
   contents: read
