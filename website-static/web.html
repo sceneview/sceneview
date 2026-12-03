@@ -20,34 +20,31 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <script src="/assets/support.js" defer></script>
   <title>SceneView Web — One Line 3D for the Web</title>
-  <meta name="description" content="SceneView Web: the lightest way to add 3D to any website. One script tag, one function call, powered by Filament.js WASM. ~70 KB gzipped.">
+  <meta name="description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="keywords" content="SceneView Web, 3D web, JavaScript 3D, Filament.js, WASM 3D, glTF viewer, GLB viewer, lightweight 3D, model viewer, web 3D library">
   <meta name="author" content="SceneView">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#005bc1">
-
-  <link rel="canonical" href="https://sceneview.github.io/web.html">
+  <link rel="canonical" href="https://sceneview.dev/web.html">
 
   <meta property="og:title" content="SceneView Web — One Line 3D for the Web">
-  <meta property="og:description" content="The lightest way to add 3D to any website. One script tag, one function call. ~70 KB gzipped library powered by Filament.js WASM.">
+  <meta property="og:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/web.html">
+  <meta property="og:url" content="https://sceneview.dev/web.html">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SceneView Web — One Line 3D for the Web">
-  <meta name="twitter:description" content="The lightest way to add 3D to any website. One script tag, one function call. ~70 KB gzipped library powered by Filament.js WASM.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView Web — 3D for the Web">
 
-  <link rel="preload" href="styles.css" as="style">
+
 
   <!-- Filament.js v1.72.1 WASM engine (required by SceneView Web) — version pinned by
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
@@ -58,730 +55,17 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
 
-  <style>
-    /* ===== PAGE-SPECIFIC: SceneView Web ===== */
 
-    /* Hero */
-    .web-hero {
-      padding-top: calc(var(--nav-height) + 64px);
-      padding-bottom: 96px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
 
-    .web-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(0,91,193,0.1) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    [data-theme="dark"] .web-hero::before {
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(141,179,255,0.08) 0%, transparent 70%);
-    }
-
-    .web-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-hero__badge {
-      display: inline-block;
-      padding: 6px 16px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform:none;
-      letter-spacing: 0.1em;
-      color: var(--color-primary);
-      background: rgba(0, 91, 193, 0.08);
-      border-radius: 9999px;
-      margin-bottom: 24px;
-    }
-
-    [data-theme="dark"] .web-hero__badge {
-      background: rgba(121, 192, 255, 0.1);
-    }
-
-    .web-hero__title {
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 16px;
-    }
-
-    .web-hero__subtitle {
-      font-size: clamp(1.1rem, 2.5vw, 1.35rem);
-      color: var(--color-on-surface-variant);
-      max-width: 640px;
-      margin: 0 auto 40px;
-      line-height: 1.7;
-    }
-
-    .web-hero__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      justify-content: center;
-      margin-bottom: 48px;
-    }
-
-    .web-hero__btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 1rem;
-      padding: 14px 28px;
-      border-radius: 12px;
-      transition: transform var(--duration-short) var(--ease-spring), box-shadow var(--duration-short);
-    }
-
-    .web-hero__btn:active {
-      transform: scale(0.95);
-    }
-
-    .web-hero__btn--primary {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-    }
-
-    .web-hero__btn--primary:hover {
-      transform: scale(1.03);
-      box-shadow: var(--shadow-xl);
-    }
-
-    .web-hero__btn--outline {
-      border: 2px solid var(--color-outline-variant);
-      color: var(--color-on-surface);
-    }
-
-    .web-hero__btn--outline:hover {
-      border-color: var(--color-primary);
-      color: var(--color-primary);
-    }
-
-    .web-hero__btn .material-symbols-outlined {
-      font-size: 20px;
-    }
-
-    /* Hero code snippet */
-    .web-hero__code {
-      background: #0f172a;
-      border-radius: 12px;
-      padding: 24px 32px;
-      font-family: var(--font-mono);
-      font-size: clamp(0.78rem, 1.5vw, 0.9rem);
-      line-height: 1.8;
-      color: rgba(203, 213, 225, 1);
-      box-shadow: var(--shadow-xl);
-      max-width: 680px;
-      margin: 0 auto;
-      overflow-x: auto;
-      text-align: left;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    /* 0.6 alpha put the comment at 2.96:1 on the code surface. */
-    .web-hero__code .syn-comment { color: rgba(148, 163, 184, 0.9); }
-    .web-hero__code .syn-string { color: #4ade80; }
-    .web-hero__code .syn-fn { color: #60a5fa; }
-    .web-hero__code .syn-tag { color: #f472b6; }
-
-    /* Live demo section */
-    .web-demo {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-demo__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-demo__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .web-demo__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-demo__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-demo__canvas-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      max-width: 720px;
-      margin: 0 auto;
-      border-radius: 16px;
-      overflow: hidden;
-      background: #0d1117;
-      box-shadow: var(--shadow-xl);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .web-demo__canvas-wrap canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-    }
-
-    .web-demo__canvas-wrap canvas:active { cursor: grabbing; }
-
-    .web-demo__loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0d1117;
-      z-index: 10;
-      transition: opacity 0.5s;
-    }
-
-    .web-demo__loading.hidden { opacity: 0; pointer-events: none; }
-
-    .web-demo__spinner {
-      width: 36px;
-      height: 36px;
-      border: 3px solid rgba(121, 192, 255, 0.2);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      animation: web-spin 0.8s linear infinite;
-    }
-
-    @keyframes web-spin { to { transform: rotate(360deg); } }
-
-    .web-demo__badge {
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 5px 14px;
-      border-radius: 9999px;
-      background: rgba(121, 192, 255, 0.12);
-      border: 1px solid rgba(121, 192, 255, 0.25);
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 0.75rem;
-      font-weight: 600;
-      backdrop-filter: blur(8px);
-      pointer-events: none;
-      z-index: 5;
-    }
-
-    .web-demo__hint {
-      text-align: center;
-      font-size: 0.875rem;
-      color: var(--color-on-surface-variant);
-      margin-top: 16px;
-    }
-
-    /* Comparison section */
-    .web-compare {
-      padding: 96px 0;
-    }
-
-    .web-compare__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-compare__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-compare__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-compare__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-      max-width: 600px;
-      margin: 0 auto;
-    }
-
-    /* Same pattern as .comparison__wrapper on the home page: this table has a
-       min-content width of ~530px, so with no scroll container it widened the whole
-       page at 390px instead of scrolling on its own. */
-    .web-compare__wrapper {
-      overflow-x: auto;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .web-compare__table {
-      width: 100%;
-      max-width: 900px;
-      margin: 0 auto;
-      border-collapse: collapse;
-      font-size: 0.9375rem;
-    }
-
-    .web-compare__table th,
-    .web-compare__table td {
-      padding: 16px 20px;
-      text-align: left;
-      border-bottom: 1px solid var(--color-outline);
-    }
-
-    .web-compare__table thead th {
-      font-weight: 700;
-      font-size: 0.75rem;
-      text-transform:none;
-      letter-spacing: 0.08em;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-compare__table tbody td:first-child {
-      font-weight: 600;
-    }
-
-    .web-compare__table .web-compare__highlight {
-      color: var(--color-primary);
-      font-weight: 700;
-    }
-
-    .web-compare__table .web-compare__dim {
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Features grid */
-    .web-features {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-features__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-features__header {
-      margin-bottom: 64px;
-    }
-
-    .web-features__title {
-      font-size: clamp(1.875rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-features__accent-bar {
-      height: 6px;
-      width: 96px;
-      background: var(--color-primary);
-      border-radius: 9999px;
-    }
-
-    .web-features__grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-    }
-
-    .web-feature-card {
-      background: var(--color-surface-container-lowest);
-      padding: 32px;
-      border-radius: 12px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring);
-    }
-
-    .web-feature-card:hover {
-      transform: translateY(-4px);
-    }
-
-    .web-feature-card__icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
-    }
-
-    .web-feature-card__icon .material-symbols-outlined {
-      font-size: 24px;
-    }
-
-    .web-feature-card__icon--primary {
-      background: var(--color-primary-container);
-      color: var(--color-primary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--primary {
-      background: rgba(0, 91, 193, 0.2);
-      color: var(--color-primary);
-    }
-
-    .web-feature-card__icon--secondary {
-      background: var(--color-secondary-container);
-      color: var(--color-secondary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--secondary {
-      background: rgba(0, 94, 184, 0.2);
-      color: var(--color-secondary);
-    }
-
-    .web-feature-card__icon--tertiary {
-      background: var(--color-tertiary-container);
-      color: var(--color-tertiary);
-    }
-
-    [data-theme="dark"] .web-feature-card__icon--tertiary {
-      background: rgba(100, 70, 205, 0.2);
-      color: var(--color-tertiary);
-    }
-
-    .web-feature-card__title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-      letter-spacing: -0.01em;
-    }
-
-    .web-feature-card__text {
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      font-size: 0.9375rem;
-    }
-
-    /* Install section */
-    .web-install {
-      padding: 96px 0;
-    }
-
-    .web-install__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-install__header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .web-install__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-install__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-install__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-
-    .web-install-card {
-      /* A grid item's automatic minimum size is its content's min-content width, and the
-         `white-space: pre` CDN line inside .web-install-card__code has no wrap point — so
-         the card forced the track to 810px and the whole page to scroll sideways at 390px.
-         min-width: 0 lets the track shrink; the code block then scrolls on its own, which
-         is what its overflow-x: auto was always for. */
-      min-width: 0;
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 16px;
-      padding: 32px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring);
-    }
-
-    .web-install-card:hover {
-      transform: translateY(-2px);
-    }
-
-    .web-install-card__label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform:none;
-      letter-spacing: 0.08em;
-      color: var(--color-primary);
-      margin-bottom: 12px;
-    }
-
-    .web-install-card__code {
-      background: #0f172a;
-      color: rgba(203, 213, 225, 1);
-      padding: 16px 20px;
-      border-radius: 8px;
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 0.8125rem;
-      line-height: 1.7;
-      overflow-x: auto;
-      white-space: pre;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    /* API reference */
-    .web-api {
-      padding: 96px 0;
-      background: var(--color-surface-container-low);
-    }
-
-    .web-api__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-api__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-api__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-api__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-api__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-
-    .web-api-card {
-      background: var(--color-surface-container-lowest);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 16px;
-      padding: 32px;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--duration-medium) var(--ease-spring),
-                  box-shadow var(--duration-medium) var(--ease-expressive);
-    }
-
-    .web-api-card:hover {
-      box-shadow: 0 16px 40px rgba(30, 50, 86, 0.1);
-      transform: translateY(-4px);
-    }
-
-    [data-theme="dark"] .web-api-card:hover {
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .web-api-card__name {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--color-primary);
-      margin-bottom: 4px;
-    }
-
-    .web-api-card__sig {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 0.78rem;
-      color: var(--color-on-surface-variant);
-      margin-bottom: 12px;
-    }
-
-    .web-api-card__desc {
-      font-size: 0.9375rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-    }
-
-    .web-api-card__desc code {
-      font-family: var(--font-mono);
-      font-size: 0.85em;
-      background: rgba(0, 91, 193, 0.06);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--color-primary);
-    }
-
-    [data-theme="dark"] .web-api-card__desc code {
-      background: rgba(121, 192, 255, 0.08);
-    }
-
-    /* Browser compatibility */
-    .web-compat {
-      padding: 96px 0;
-    }
-
-    .web-compat__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-compat__header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .web-compat__title {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 16px;
-    }
-
-    .web-compat__subtitle {
-      font-size: 1.125rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    .web-compat__grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 24px;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .web-compat-card {
-      text-align: center;
-      padding: 32px 16px;
-      background: var(--color-surface-container-lowest);
-      border-radius: 16px;
-      box-shadow: var(--shadow-card);
-    }
-
-    .web-compat-card__icon {
-      font-size: 2.5rem;
-      margin-bottom: 12px;
-    }
-
-    .web-compat-card__name {
-      font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 4px;
-    }
-
-    .web-compat-card__status {
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-
-    .web-compat-card__status--supported {
-      color: var(--color-status-stable);
-    }
-
-    .web-compat-card__status--partial {
-      color: var(--color-status-alpha);
-    }
-
-    /* Powered by badge */
-    .web-powered {
-      padding: 48px 0;
-      text-align: center;
-    }
-
-    .web-powered__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .web-powered__inner {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.9375rem;
-      color: var(--color-on-surface-variant);
-      font-weight: 500;
-    }
-
-    .web-powered__tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      background: rgba(0, 91, 193, 0.08);
-      color: var(--color-primary);
-      font-size: 0.8125rem;
-      font-weight: 700;
-    }
-
-    [data-theme="dark"] .web-powered__tag {
-      background: rgba(121, 192, 255, 0.1);
-    }
-
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 1024px) {
-      .web-features__grid { grid-template-columns: repeat(2, 1fr); }
-      .web-compat__grid { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    @media (max-width: 768px) {
-      .web-hero { padding-top: calc(var(--nav-height) + 32px); padding-bottom: 64px; }
-      .web-demo, .web-compare, .web-features, .web-install, .web-api, .web-compat { padding: 64px 0; }
-      .web-features__grid { grid-template-columns: 1fr; }
-      .web-install__grid { grid-template-columns: 1fr; }
-      .web-api__grid { grid-template-columns: 1fr; }
-      .web-compat__grid { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    @media (max-width: 600px) {
-      .web-hero__actions { flex-direction: column; align-items: center; }
-      .web-hero__btn { width: 100%; justify-content: center; }
-      .web-compat__grid { grid-template-columns: 1fr; }
-    }
-
-    @media (max-width: 480px) {
-      .web-hero__title { font-size: 2.25rem; }
-      .web-demo, .web-compare, .web-features, .web-install, .web-api, .web-compat { padding: 48px 0; }
-    }
-  </style>
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "SceneView Web",
-    "description": "The lightest way to add 3D to any website. One script tag, one function call. Powered by Filament.js WASM.",
-    "url": "https://sceneview.github.io/web.html",
+    "description": "SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.",
+    "url": "https://sceneview.dev/web.html",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Web",
     "softwareVersion": "4.79.0",
@@ -796,53 +80,60 @@
     "programmingLanguage": "JavaScript"
   }
   </script>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
-<body>
+
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
+<script src="/assets/site-data.js" defer></script></head>
+<body data-sheet-web>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main>
   <!-- ===== HERO ===== -->
-  <section class="web-hero">
+  <section class="web-hero page-intro">
     <div class="web-hero__container">
-      <span class="web-hero__badge">Kotlin/JS + Filament.js WASM</span>
-      <h1 class="web-hero__title">One Line 3D for the Web</h1>
-      <p class="web-hero__subtitle">
-        The lightest way to add interactive 3D models to any website.
-        One script tag. One function call. Powered by the same Filament engine as Android SceneView.
+
+      <h1 class="web-hero__title">3D for the web · Alpha</h1>
+      <p class="web-hero__subtitle lead">
+        Add interactive 3D models to your website.
+        The Alpha web SDK uses Filament.js and WebAssembly. Test model loading and input in your target browsers.
       </p>
 
-      <div class="web-hero__actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary">
-          <span class="material-symbols-outlined">download</span>
+      <div class="web-hero__actions actions">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button btn btn--primary">
+
           Get started
         </a>
-        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">code</span>
+        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
+
           GitHub
         </a>
-        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined">package_2</span>
+        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
+
           npm
         </a>
       </div>
 
-      <div class="web-hero__code">
-<span class="syn-comment">&lt;!-- That's it. Two lines. --&gt;</span>
-<span class="syn-tag">&lt;script</span> src="<span class="syn-string">https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js</span>"<span class="syn-tag">&gt;&lt;/script&gt;</span>
-<span class="syn-tag">&lt;script&gt;</span> <span class="syn-fn">SceneView.modelViewer</span>(<span class="syn-string">"canvas"</span>, <span class="syn-string">"model.glb"</span>) <span class="syn-tag">&lt;/script&gt;</span>
-      </div>
+      <div class="code-block web-hero__code"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
+    await viewer.loadModel("model.glb");
+    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+  });
+&lt;/script&gt;</code></pre></div>
     </div>
   </section>
 
@@ -851,18 +142,19 @@
     <div class="web-demo__container">
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
-        <p class="web-demo__subtitle">
+        <p class="web-demo__subtitle lead">
           The Khronos Toy Car rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
 
-      <div class="web-demo__canvas-wrap">
+      <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
-          <div class="web-demo__spinner"></div>
+          <p role="status">Loading the Toy Car model…</p>
         </div>
+        <img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="Toy Car rendered from the model">
         <canvas id="demoCanvas"></canvas>
-        <div class="web-demo__badge">
-          <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;">bolt</span>
+        <div class="web-demo__badge badge">
+
           Filament.js WASM
         </div>
       </div>
@@ -875,70 +167,70 @@
     <div class="web-compare__container">
       <div class="web-compare__header">
         <h2 class="web-compare__title">Why SceneView Web?</h2>
-        <p class="web-compare__subtitle">
-          Production-quality rendering at a fraction of the bundle size.
+        <p class="web-compare__subtitle lead">
+          Web is Alpha. Compare the rendering engine and integration requirements.
           The same Filament engine that powers Android SceneView.
         </p>
       </div>
 
       <div class="web-compare__wrapper">
-      <table class="web-compare__table">
+      <table class="stacked-table web-compare__table">
         <thead>
           <tr>
-            <th>Feature</th>
-            <th>SceneView Web</th>
-            <th>Three.js</th>
-            <th>model-viewer</th>
+            <th data-label="Feature">Feature</th>
+            <th data-label="SceneView Web">SceneView Web</th>
+            <th data-label="Three.js">Three.js</th>
+            <th data-label="model-viewer">model-viewer</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Library size</td>
-            <td class="web-compare__highlight">~210 KB (~70 KB gzipped)</td>
-            <td class="web-compare__dim">~600 KB</td>
-            <td class="web-compare__dim">~200 KB</td>
+            <td data-label="Feature">Library size</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">~210 KB (Browser bundle)</td>
+            <td class="web-compare__dim" data-label="Three.js">~600 KB</td>
+            <td class="web-compare__dim" data-label="model-viewer">~200 KB</td>
           </tr>
           <tr>
-            <td>Rendering engine</td>
-            <td class="web-compare__highlight">Filament (WASM)</td>
-            <td class="web-compare__dim">Custom WebGL</td>
-            <td class="web-compare__dim">Three.js</td>
+            <td data-label="Feature">Rendering engine</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Filament (WASM)</td>
+            <td class="web-compare__dim" data-label="Three.js">Custom WebGL</td>
+            <td class="web-compare__dim" data-label="model-viewer">Three.js</td>
           </tr>
           <tr>
-            <td>PBR quality</td>
-            <td class="web-compare__highlight">Production (matches Android)</td>
-            <td class="web-compare__dim">Good</td>
-            <td class="web-compare__dim">Good</td>
+            <td data-label="Feature">PBR quality</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Filament PBR · Alpha</td>
+            <td class="web-compare__dim" data-label="Three.js">Good</td>
+            <td class="web-compare__dim" data-label="model-viewer">Good</td>
           </tr>
           <tr>
-            <td>Setup complexity</td>
-            <td class="web-compare__highlight">1 function call</td>
-            <td class="web-compare__dim">~50 lines boilerplate</td>
-            <td class="web-compare__dim">1 HTML tag</td>
+            <td data-label="Feature">Setup complexity</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">1 function call</td>
+            <td class="web-compare__dim" data-label="Three.js">~50 lines boilerplate</td>
+            <td class="web-compare__dim" data-label="model-viewer">1 HTML tag</td>
           </tr>
           <tr>
-            <td>glTF / GLB</td>
-            <td class="web-compare__highlight">Native</td>
-            <td class="web-compare__dim">Plugin (GLTFLoader)</td>
-            <td class="web-compare__dim">Native</td>
+            <td data-label="Feature">glTF / GLB</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Native</td>
+            <td class="web-compare__dim" data-label="Three.js">Plugin (GLTFLoader)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Native</td>
           </tr>
           <tr>
-            <td>Auto-rotate / orbit</td>
-            <td class="web-compare__highlight">Built-in</td>
-            <td class="web-compare__dim">Manual (OrbitControls)</td>
-            <td class="web-compare__dim">Built-in</td>
+            <td data-label="Feature">Auto-rotate / orbit</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Built-in</td>
+            <td class="web-compare__dim" data-label="Three.js">Manual (OrbitControls)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Built-in</td>
           </tr>
           <tr>
-            <td>Programmatic API</td>
-            <td class="web-compare__highlight">Full JS API</td>
-            <td class="web-compare__dim">Full JS API</td>
-            <td class="web-compare__dim">Limited (attributes)</td>
+            <td data-label="Feature">Programmatic API</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Full JS API</td>
+            <td class="web-compare__dim" data-label="Three.js">Full JS API</td>
+            <td class="web-compare__dim" data-label="model-viewer">Limited (attributes)</td>
           </tr>
           <tr>
-            <td>WebXR AR/VR</td>
-            <td class="web-compare__dim">Planned</td>
-            <td class="web-compare__dim">Yes</td>
-            <td class="web-compare__dim">AR only</td>
+            <td data-label="Feature">WebXR AR/VR</td>
+            <td class="web-compare__dim" data-label="SceneView Web">Kotlin/JS package only</td>
+            <td class="web-compare__dim" data-label="Three.js">Yes</td>
+            <td class="web-compare__dim" data-label="model-viewer">AR only</td>
           </tr>
         </tbody>
       </table>
@@ -951,25 +243,21 @@
     <div class="web-features__container">
       <div class="web-features__header">
         <h2 class="web-features__title">Features</h2>
-        <div class="web-features__accent-bar"></div>
+
       </div>
 
       <div class="web-features__grid">
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--primary">
-            <span class="material-symbols-outlined">bolt</span>
-          </div>
+        <div class="web-feature-card reveal app-card card">
+
           <h3 class="web-feature-card__title">Filament.js WASM</h3>
           <p class="web-feature-card__text">
-            Production-quality PBR rendering via Google Filament compiled to WebAssembly.
+            PBR rendering via Google Filament compiled to WebAssembly.
             The same engine powering Android SceneView, now in the browser.
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--secondary">
-            <span class="material-symbols-outlined">code</span>
-          </div>
+        <div class="web-feature-card reveal app-card card">
+
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
             Written in Kotlin, compiled to JavaScript. Share types, models, and logic
@@ -977,43 +265,35 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--tertiary">
-            <span class="material-symbols-outlined">deployed_code</span>
-          </div>
+        <div class="web-feature-card reveal app-card card">
+
           <h3 class="web-feature-card__title">One function call</h3>
           <p class="web-feature-card__text">
-            No boilerplate. Call <code>SVSceneGate.modelViewer()</code> and get
+            No boilerplate. Call <code>sceneview.modelViewer()</code> and get
             orbit camera, auto-rotation, IBL lighting, and glTF/GLB loading out of the box.
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--primary">
-            <span class="material-symbols-outlined">view_in_ar</span>
-          </div>
-          <h3 class="web-feature-card__title">WebXR ready</h3>
+        <div class="web-feature-card reveal app-card card">
+
+          <h3 class="web-feature-card__title">WebXR in the Kotlin/JS package</h3>
           <p class="web-feature-card__text">
-            Built-in support for WebXR AR and VR sessions.
+            The Kotlin/JS package includes WebXR session APIs. The full web demo offers experimental Enter AR / Enter VR controls when supported by the browser and device; this embedded viewer provides orbit and zoom.
             Immersive 3D experiences directly in the browser with compatible devices.
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--secondary">
-            <span class="material-symbols-outlined">speed</span>
-          </div>
-          <h3 class="web-feature-card__title">~70 KB gzipped</h3>
+        <div class="web-feature-card reveal app-card card">
+
+          <h3 class="web-feature-card__title">Browser bundle</h3>
           <p class="web-feature-card__text">
-            The sceneview-web.js bundle is ~210 KB minified, ~70 KB gzipped.
+            The sceneview-web.js bundle is ~210 KB minified, Browser bundle.
             Filament WASM loads on demand.
           </p>
         </div>
 
-        <div class="web-feature-card reveal">
-          <div class="web-feature-card__icon web-feature-card__icon--tertiary">
-            <span class="material-symbols-outlined">palette</span>
-          </div>
+        <div class="web-feature-card reveal app-card card">
+
           <h3 class="web-feature-card__title">PBR materials</h3>
           <p class="web-feature-card__text">
             Full physically-based rendering with image-based lighting, environment maps,
@@ -1029,36 +309,18 @@
     <div class="web-install__container">
       <div class="web-install__header">
         <h2 class="web-install__title">Install</h2>
-        <p class="web-install__subtitle">Pick whatever fits your stack.</p>
+        <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
       </div>
 
-      <div class="web-install__grid">
-        <div class="web-install-card reveal">
-          <div class="web-install-card__label">CDN (fastest)</div>
-          <div class="web-install-card__code">&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;</div>
-        </div>
-
-        <div class="web-install-card reveal">
-          <div class="web-install-card__label">npm</div>
-          <div class="web-install-card__code">npm install sceneview-web</div>
-        </div>
-
-        <div class="web-install-card reveal">
-          <div class="web-install-card__label">ES Module import</div>
-          <div class="web-install-card__code">import SceneView from "sceneview-web";</div>
-        </div>
-
-        <div class="web-install-card reveal">
-          <div class="web-install-card__label">Script tag + init</div>
-          <div class="web-install-card__code">&lt;canvas id="viewer"&gt;&lt;/canvas&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;
+<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import "sceneview-web";
+const sceneview = window.sceneview;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  SVSceneGate.modelViewer("viewer", "model.glb", {
-    autoRotate: true
+  sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
+    await viewer.loadModel("model.glb");
+    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
   });
-&lt;/script&gt;</div>
-        </div>
-      </div>
+&lt;/script&gt;</code></pre></div></div><p class="note">Long code lines scroll horizontally. Focus a code block to scroll with the keyboard.</p>
     </div>
   </section>
 
@@ -1067,181 +329,10 @@
     <div class="web-api__container">
       <div class="web-api__header">
         <h2 class="web-api__title">API reference</h2>
-        <p class="web-api__subtitle">A compact surface that covers model loading, primitives, lights, animation and AR.</p>
+        <p class="web-api__subtitle lead">The public sceneview-web package exports window.sceneview. Factory calls return promises. The live preview on this site uses a separate internal helper.</p>
       </div>
 
-      <div class="web-api__grid">
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">SceneView.modelViewer</div>
-          <div class="web-api-card__sig">modelViewer(canvasOrId, modelUrl, options?)</div>
-          <p class="web-api-card__desc">
-            All-in-one: creates a viewer, loads Filament.js from CDN,
-            loads your glTF/GLB model, sets up orbit camera and auto-rotation.
-            Returns a viewer instance.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">SceneView.create</div>
-          <div class="web-api-card__sig">create(canvasOrId, options?)</div>
-          <p class="web-api-card__desc">
-            Creates an empty viewer without loading a model.
-            Call <code>loadModel(url)</code> later. Useful when the model URL is dynamic.
-            Options include <code>transparent</code> (alpha canvas over the page),
-            <code>renderMode</code>, <code>autoRotate</code>, <code>fov</code>,
-            <code>backgroundColor</code> (sRGB 0&ndash;1, as displayed) and <code>iblUrl</code>.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.loadModel</div>
-          <div class="web-api-card__sig">loadModel(url) &rarr; Promise</div>
-          <p class="web-api-card__desc">
-            Loads a glTF or GLB model from any URL. Replaces the current model.
-            Returns a promise that resolves when the model is ready.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.setAutoRotate</div>
-          <div class="web-api-card__sig">setAutoRotate(enabled)</div>
-          <p class="web-api-card__desc">
-            Enables or disables automatic Y-axis rotation.
-            Pauses on user interaction, resumes after idle.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.setCameraDistance</div>
-          <div class="web-api-card__sig">setCameraDistance(distance)</div>
-          <p class="web-api-card__desc">
-            Sets the orbit camera distance from the model center.
-            Useful for controlling the initial zoom level.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.getCameraOrbit / setCameraOrbit</div>
-          <div class="web-api-card__sig">setCameraOrbit({ angle, height, radius, target, fov })</div>
-          <p class="web-api-card__desc">
-            Reads or moves the orbit camera: azimuth in radians, eye height, distance,
-            look-at point and vertical FOV. Every field is optional. Chainable.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.frameModel</div>
-          <div class="web-api-card__sig">frameModel({ fill })</div>
-          <p class="web-api-card__desc">
-            Re-centres the camera so the model covers at most a fraction of the view at any
-            orbit angle, for example <code>{ fill: 0.8 }</code>. Without options, reuses the
-            on-load framing.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.setRenderMode / requestRender</div>
-          <div class="web-api-card__sig">setRenderMode('continuous' | 'onDemand')</div>
-          <p class="web-api-card__desc">
-            <code>'onDemand'</code> stops drawing once nothing moves and wakes on input,
-            camera calls, scene changes or <code>requestRender()</code>. Saves battery on
-            pages with several viewers.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.onFrame</div>
-          <div class="web-api-card__sig">onFrame(callback) &rarr; unsubscribe</div>
-          <p class="web-api-card__desc">
-            Calls <code>callback(canvas)</code> after every drawn frame, while the image is
-            still readable: copy it with <code>drawImage</code> for reflections or thumbnails.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.loadEnvironment</div>
-          <div class="web-api-card__sig">loadEnvironment(ktxUrl, intensity?) &rarr; Promise</div>
-          <p class="web-api-card__desc">
-            Loads a KTX IBL environment for physically-based lighting and reflections.
-            Works with any KTX2 cubemap exported from cmgen or a baked HDR.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.addLight</div>
-          <div class="web-api-card__sig">addLight({type, color, intensity, direction, position, falloff})</div>
-          <p class="web-api-card__desc">
-            Adds a <code>directional</code>, <code>point</code>, or <code>spot</code>
-            light to the scene. Returns an entity handle you can pass to
-            <code>removeLight()</code>.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.clearLights</div>
-          <div class="web-api-card__sig">clearLights() &rarr; viewer</div>
-          <p class="web-api-card__desc">
-            Removes every light from the scene, including the default 3-point
-            studio rig. Use this when you want a fully custom lighting setup.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.createBox / Sphere / Cylinder</div>
-          <div class="web-api-card__sig">createBox(center, [w,h,d], [r,g,b,a])</div>
-          <p class="web-api-card__desc">
-            Procedural primitives built as inline glTF — no external model file needed.
-            Perfect for quick prototypes, physics placeholders, or ground planes.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.playAnimation</div>
-          <div class="web-api-card__sig">playAnimation(index=0, loop=true)</div>
-          <p class="web-api-card__desc">
-            Plays a glTF keyframe animation with full skinning and morph-target support.
-            Use <code>stopAnimation()</code> to return to the rest pose.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.setBloom</div>
-          <div class="web-api-card__sig">setBloom(true | false | {strength, resolution, threshold})</div>
-          <p class="web-api-card__desc">
-            Toggles the bloom post-processing effect for cinematic highlights
-            on emissive materials. Fine-tune strength and threshold for dramatic looks.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.createText / Image / Video</div>
-          <div class="web-api-card__sig">createText({text, fontSize, color, position, billboard})</div>
-          <p class="web-api-card__desc">
-            In-scene HUD elements: rich text billboards, 2D images, and looping
-            videos rendered as world-space quads.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.clearScene</div>
-          <div class="web-api-card__sig">clearScene() &rarr; viewer</div>
-          <p class="web-api-card__desc">
-            Removes all loaded models, primitives, and media nodes from the scene.
-            Lights, IBL, and camera are preserved.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal">
-          <div class="web-api-card__name">viewer.dispose</div>
-          <div class="web-api-card__sig">dispose()</div>
-          <p class="web-api-card__desc">
-            Cleans up all GPU resources, removes event listeners,
-            and stops the render loop. Call when removing the viewer.
-            Safe to call more than once; loads still in flight are cancelled
-            and their promises reject with an <code>AbortError</code>.
-          </p>
-        </div>
-      </div>
+<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in metres.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.destroy</h3><code class="web-api-card__sig">destroy()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
     </div>
   </section>
 
@@ -1250,42 +341,34 @@
     <div class="web-compat__container">
       <div class="web-compat__header">
         <h2 class="web-compat__title">Browser compatibility</h2>
-        <p class="web-compat__subtitle">
+        <p class="web-compat__subtitle lead">
           SceneView Web requires WebGL2 and WebAssembly support.
         </p>
       </div>
 
       <div class="web-compat__grid">
-        <div class="web-compat-card reveal">
-          <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-primary);">public</span>
-          </div>
+        <div class="web-compat-card reveal card">
+
           <div class="web-compat-card__name">Chrome</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
-          <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-secondary);">public</span>
-          </div>
+        <div class="web-compat-card reveal card">
+
           <div class="web-compat-card__name">Firefox</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
-          <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-tertiary);">public</span>
-          </div>
+        <div class="web-compat-card reveal card">
+
           <div class="web-compat-card__name">Edge</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
-          <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size:2.5rem;color:var(--color-on-surface-variant);">public</span>
-          </div>
+        <div class="web-compat-card reveal card">
+
           <div class="web-compat-card__name">Safari</div>
-          <div class="web-compat-card__status web-compat-card__status--partial">WebGL2 (15.2+)</div>
+          <div class="web-compat-card__status web-compat-card__status--partial badge">WebGL2 (15.2+)</div>
         </div>
       </div>
     </div>
@@ -1297,7 +380,7 @@
       <div class="web-powered__inner">
         Powered by
         <span class="web-powered__tag">
-          <span class="material-symbols-outlined" style="font-size:16px;">bolt</span>
+
           Filament.js WASM
         </span>
         &mdash; the same engine behind Android SceneView
@@ -1312,15 +395,14 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 
@@ -1335,10 +417,10 @@
         ).then(function() {
           if (loading) loading.classList.add('hidden');
         }).catch(function() {
-          if (loading) loading.innerHTML = '<p style="color:rgba(255,255,255,0.5);font-size:13px;">Could not load demo. Try a WebGL2-capable browser.</p>';
+          if (loading) loading.innerHTML = '<p class="inline-7">Could not load demo. Try a WebGL2-capable browser.</p>';
         });
       } catch(e) {
-        if (loading) loading.innerHTML = '<p style="color:rgba(255,255,255,0.5);font-size:13px;">Could not load demo. Try a WebGL2-capable browser.</p>';
+        if (loading) loading.innerHTML = '<p class="inline-8">Could not load demo. Try a WebGL2-capable browser.</p>';
       }
     })();
   </script>

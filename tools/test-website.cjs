@@ -15,36 +15,34 @@ const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'];
+  const expected = ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'];
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
-    const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
-    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
-    assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   }
-  const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
-  assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
-  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.arcamera/);
-  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.willitfit/);
-  assert.match(universes, /href="\/shopify\/"/);
-  assert.ok((home.match(/<canvas\b/g) || []).length <= 2, 'the home draws at most two WebGL canvases');
+  assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
+  assert.match(home, /href="\/docs\/quickstart\/">Get started/);
+  assert.equal((home.match(/<canvas\b/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });
 
-test('the production evidence survives without JavaScript and remains dated', () => {
-  const production = staticHtml(read('production.html'));
-  for (const name of ['Volkswagen', 'myAudi', 'My Porsche', 'My CUPRA', 'Philips Hue', 'Medal', 'IKEA', 'Bitkey', 'Vocable']) {
-    assert.ok(production.includes(name), name);
+test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
+  const apps = JSON.parse(read('assets/data/apps.json'));
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.equal(apps[0].links.length, 4);
+  assert.match(read('production.html'), /data-apps/);
+  for (const file of ['index.html','companies.html']) {
+    assert.doesNotMatch(read(file), /data-apps/);
+    assert.match(read(file), /href="\/production.html"/);
   }
-  assert.match(production, /not endorsements/);
-  assert.equal((production.match(/Public build dependency/g) || []).length, 2);
-  assert.equal((production.match(/Google Play build/g) || []).length, 7);
-  assert.match(production, /November 17, 2026/);
+  assert.match(read('index.html'), /class="production-logos"/);
+  assert.equal((read('index.html').match(/class="production-logos">([\s\S]*?)<\/div>/)[1].match(/<img /g) || []).length, 4);
+  assert.match(read('production.html'), /not endorsements/);
+  assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });
 
 test('the demo and reference pages are real pages again, reachable from the current site', () => {
@@ -61,12 +59,12 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
   }
   // Every main page's footer links the demos, so none of them is an orphan.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
     const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
-    for (const href of ['/showcase.html', '/view.html', '/geometry-demo.html', '/rerun/', '/scene-lab.html', '/web.html', '/ai-3d.html', '/companies.html', '/use-cases.html', '/platforms-showcase.html']) {
+    for (const href of ['/playground.html', '/view.html', '/geometry-demo.html', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
       assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
   }
@@ -79,21 +77,29 @@ test('the demo and reference pages are real pages again, reachable from the curr
 test('sponsor destinations are Open Collective first and GitHub Sponsors second', () => {
   const html = read('sponsors.html');
   const destinations = [...html.matchAll(/href="(https:\/\/(?:opencollective.com|github.com\/sponsors)[^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(destinations, ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
+  assert.deepEqual(destinations.slice(0, 2), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
 });
 
-test('theme selection follows the query, saved choice and system in that order', () => {
+test('shared theme persists across site and Material and follows query, saved choice, system', () => {
   const system = { matches: true, addEventListener(event, callback) { this.change = callback; } };
-  let saved = 'light';
-  const context = { document: { documentElement: { dataset: {} } }, location: { search: '?theme=dark' }, localStorage: { getItem: () => saved }, matchMedia: () => system, URLSearchParams };
+  let saved = 'light'; const events = {}, windowEvents = {}, button = {setAttribute(name,value){this[name]=value;}};
+  const document = {documentElement:{dataset:{}}, body:{dataset:{},hasAttribute:()=>true},
+    querySelectorAll:()=>[button], addEventListener:(name,cb)=>events[name]=cb};
+  const location = {search:'?theme=dark',href:'https://example.test/docs/?theme=dark'};
+  const context = {document, location, window:{addEventListener:(name,cb)=>windowEvents[name]=cb},
+    localStorage:{getItem:()=>saved,setItem:(key,value)=>{assert.equal(key,'sceneview-theme');saved=value;}},
+    history:{replaceState(a,b,url){location.search=url.search;location.href=url.href;}}, matchMedia:()=>system, URLSearchParams, URL};
   runInNewContext(read('assets/theme.js'), context);
-  assert.equal(context.document.documentElement.dataset.theme, 'dark');
-  context.location.search = '?theme=light'; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'light');
-  context.location.search = ''; saved = 'dark'; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'dark');
-  saved = undefined; system.matches = false; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'light');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(document.body.dataset.mdColorScheme, 'slate');
+  events.click({target:{closest:()=>button}});
+  assert.equal(saved, 'light'); assert.equal(location.search, '?theme=light');
+  assert.equal(document.body.dataset.mdColorScheme, 'default');
+  events.DOMContentLoaded(); assert.equal(document.documentElement.dataset.theme, 'light');
+  location.search=''; saved='dark'; windowEvents.storage({key:'sceneview-theme'});
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  saved=undefined; system.matches=false; system.change();
+  assert.equal(document.documentElement.dataset.theme, 'light');
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {
@@ -293,21 +299,10 @@ for (const registered of [true, false]) {
   });
 }
 
-test('home fetches no rendering scripts for mobile, coarse pointer, reduced motion or save-data', async () => {
-  const boot = read('assets/v2.js');
-  for (const criterion of ['max-width: 820px', 'pointer: coarse', 'prefers-reduced-motion: reduce', 'saveData', 'desktop']) {
-    const requests = [];
-    const document = {
-      documentElement: {dataset: {}}, getElementById: () => null,
-      querySelectorAll: () => [], querySelector: selector => selector === '.world' ? {} : null,
-      createElement: () => ({}), head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
-    };
-    runInNewContext(boot, {document, navigator: {connection: {saveData: criterion === 'saveData'}},
-      matchMedia: query => ({matches: criterion !== 'desktop' && query.includes(criterion)})});
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(requests, criterion === 'desktop' ? ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0', '/assets/world.js'] : [], criterion);
-  }
-  assert.doesNotMatch(home, /<script\b[^>]*\bsrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+test('home defers rendering dependencies to its single gated scene', () => {
+  assert.doesNotMatch(home, /<script\b[^>]*\ssrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+  assert.match(home, /data-scene-src="\/js\/filament\/filament.js"/);
+  assert.doesNotMatch(read('assets/v2.js'), /world\.js|SceneView\.create/);
 });
 
 test('mobile scene consent is per canvas and dependencies load once after the first gesture', async () => {
@@ -328,7 +323,7 @@ test('mobile scene consent is per canvas and dependencies load once after the fi
   const second = window.SVSceneGate.run(b, () => started.push('b'));
   assert.deepEqual(requests, []);
   assert.deepEqual(started, []);
-  assert.equal(a.parentElement.children[0].textContent, 'Voir en 3D');
+  assert.equal(a.parentElement.children[0].textContent, 'View in 3D');
   a.parentElement.children[0].click(); await first;
   assert.deepEqual(requests, ['/js/filament/filament.js','/js/sceneview.js']);
   assert.deepEqual(started, ['a']);
@@ -344,14 +339,14 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
-  for (const stylesheet of ['assets/v2.css','assets/site.css','styles.css']) {
-    assert.match(read(stylesheet), /@import url\('\/assets\/tokens.css'\)/);
-    assert.match(read(stylesheet), /@import url\('\/assets\/chrome.css'\)/);
-  }
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css'\)/);
+  assert.doesNotMatch(read('assets/v2.css'), /url\(['"]?[^)]*\/tokens\.css/);
+
 });
 
 test('demo dependency placeholders and resource hints cannot fetch the renderer before consent', () => {
@@ -366,4 +361,36 @@ test('demo dependency placeholders and resource hints cannot fetch the renderer 
     }
   }
   for (const file of ['view.html','open/index.html']) assert.match(read(file), /async function loadViewerScripts\(\) \{\s*await SVSceneGate.wait\(/, file);
+});
+
+test('sponsors read live tier terms and deduplicate active backers safely', async () => {
+  const element = () => ({children: [], append(...items) {this.children.push(...items);}, replaceChildren(...items) {this.children = items;}, addEventListener() {}});
+  const tiers = element(), members = element(), status = element();
+  const responses = [
+    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
+    [{role: 'BACKER', name: ' Guest '}, {role: 'BACKER', name: 'SceneView for Android'}, {role: 'BACKER', name: 'SceneView project', profile: 'https://opencollective.com/sceneview/'}, {role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
+  ];
+  await runInNewContext(read('assets/sponsors.js'), {
+    URL, Intl, AbortSignal,
+    document: {createElement: element, querySelector: selector => ({'[data-oc-tiers]': tiers, '[data-oc-members]': members, '[data-oc-tier-status]': status}[selector])},
+    fetch: async () => ({ok: true, json: async () => responses.shift()})
+  });
+  assert.equal(tiers.children.length, 1);
+  assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
+  assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
+  assert.equal(members.children.length, 1);
+  assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
+  assert.equal(members.children[0].children[0].textContent, 'Backer');
+});
+
+test('sponsor API failures retain the static fallback without stale terms or faces', async () => {
+  let mutations = 0;
+  await runInNewContext(read('assets/sponsors.js'), {
+    URL, Intl, AbortSignal,
+    document: {createElement() {mutations++;}, querySelector() {mutations++;}},
+    fetch: async () => {throw new Error('Offline');}
+  });
+  assert.equal(mutations, 0);
+  const fallback = staticHtml(read('sponsors.html'));
+  assert.doesNotMatch(fallback, /\$\d|images\.opencollective\.com/);
 });

@@ -1,0 +1,82 @@
+/* The old chair / fox / toy-car experiment, with one explicitly gated canvas. */
+(() => {
+  const slot = document.getElementById('home-demo');
+  if (!slot) return;
+  const canvas = slot.querySelector('canvas'), poster = slot.querySelector('.scene-poster');
+  const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
+  const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
+  const status = document.getElementById('home-scene-status');
+  const models = {
+    SheenChair: {poster: 'chair', label: 'Sheen chair'},
+    Fox: {poster: 'fox', label: 'Fox'},
+    ToyCar: {poster: 'car', label: 'Toy car'}
+  };
+  let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;
+  function updateCode() {
+    const value = Number(slider.value).toFixed(1);
+    output.value = `${value}f`;
+    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    rememberModelInstance(modelLoader, "models/${choice.value}.glb")?.let { model ->\n        ModelNode(
+            modelInstance = model,
+            scaleToUnits = ${value}f,
+            centerOrigin = Position(0f, 0f, 0f)
+        )\n    }\n}`;
+  }
+  function transform() {
+    if (!model || !baseBox) return;
+    const size = Math.max(...baseBox.max.map((v, i) => v - baseBox.min[i]));
+    const scale = Number(slider.value) / size;
+    // Match Android's scaleToUnits with an explicitly centered origin.
+    const position = baseBox.min.map((v, i) => -(v + baseBox.max[i]) / 2 * scale);
+    model.setTransform({scale, position});
+  }
+  function fit() {
+    if (!viewer || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
+    const aspect = canvas.clientWidth / canvas.clientHeight;
+    const radius = 3.8 / Math.min(1, aspect);
+    viewer.setCameraOrbit({target: [0, 0, 0], radius, height: 0.6});
+  }
+  async function load() {
+    const request = ++generation, selected = choice.value;
+    model?.remove(); model = undefined; baseBox = undefined;
+    slot.classList.remove('scene-live');
+    status.textContent = 'Loading the selected model…';
+    try {
+      const next = await viewer.addModel(`/models/platforms/${selected}.glb`, {animation: selected === 'Fox'});
+      if (disposed || request !== generation) { next.remove(); return; }
+      model = next; baseBox = model.boundingBox; transform();
+      await model.ready;
+      if (disposed || request !== generation) return;
+      slot.classList.add('scene-live'); status.textContent = 'Drag to orbit. Change scaleToUnits to resize the model.';
+    } catch { if (!disposed && request === generation) status.textContent = 'The preview could not load. The code and Playground link remain available. Reload to try again.'; }
+  }
+  choice.addEventListener('change', () => {
+    const selected = models[choice.value];
+    poster.src = `/assets/home/vp-${selected.poster}.webp`; poster.alt = `${selected.label}, the selected sample model`;
+    canvas.setAttribute('aria-label', `${selected.label} in 3D. Drag to orbit.`);
+    updateCode(); if (viewer) load();
+  });
+  slider.addEventListener('input', () => {updateCode(); transform();});
+  async function start() {
+    if (started) return; started = true;
+    try {
+      await SVSceneGate.wait(canvas); await SVSceneGate.load();
+      if (disposed) return;
+      viewer = await SceneView.create(canvas, {transparent: true, autoRotate: false, fov: 32, renderMode: 'onDemand', iblUrl: '/environments/neutral_ibl.ktx'});
+      if (disposed) {viewer.dispose(); return;}
+      viewer.setPixelRatio(1.5); fit();
+      resize = new ResizeObserver(fit); resize.observe(canvas);
+      await load();
+      window.__homeDemo = {viewer, get model() {return model;}};
+    } catch {status.textContent = 'The 3D preview is unavailable. Try the Playground or Android demo.';}
+  }
+  // Desktop starts only on entry; constrained devices only after the gate's button.
+  if (SVSceneGate.still()) start();
+  else {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); start(); }
+    });
+    observer.observe(slot);
+    window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
+  }
+  window.addEventListener('pagehide', () => {disposed = true; generation++; resize?.disconnect(); viewer?.dispose();}, {once: true});
+})();

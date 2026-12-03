@@ -5,24 +5,24 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 
 # Recipes / Cookbook
 
-Copy-paste patterns for the most common SceneView tasks.
-The standalone recipes below target **SceneView 4.76.0** and use Jetpack Compose.
-Their APIs were checked against the source tree; the pages state the limits of
-that verification. The older inline cookbook examples target **SceneView 4.63.0**.
+Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
 
-## Android Compose recipes for 4.76.0
+![Model loading and controls in the Android demo](/assets/demos/android-demo-2.jpg)
+{ .guide-portrait }
 
-- [AR distance measurement and clearance check](recipes/ar-measure-and-fit.md)
-- [Native Android AR product placement](recipes/native-ar-product-placement.md)
-- [Load and animate a GLB with lighting presets](recipes/glb-animation-studio-relight.md)
-- [Migrate SceneView 2.x and 3.x to 4.x](recipes/migrate-2x-to-4x.md)
+## Standalone recipes
+
 - [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
+- [Blender asset pipeline](recipes/blender-pipeline.md)
+- [Measure your AR funnel](recipes/measure-ar-funnel.md)
 
 ---
 
 ## Loading & Display
 
 ### Load a model from a URL
+
+Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
 It returns `null` while the file downloads, so always handle the null case.
@@ -209,6 +209,8 @@ fun ModelSwitcherScreen() {
 ---
 
 ## Animation
+
+The former GLB animation and studio relighting guide is covered here and in [Lighting & Environment](#lighting-environment).
 
 ### Auto-play all animations
 
@@ -411,7 +413,7 @@ cameraManipulator = rememberCameraManipulator(
     `autoCenterContent = false` so authored world positions survive (the framing distance
     then becomes `|orbitHomePosition − contentCentre|`). Both readings coincide when the
     target is the origin — which is why every example on this page looks fine and why the
-    discrepancy went unnoticed until [#2873](https://github.com/sceneview/sceneview/issues/2873).
+    discrepancy is hidden in origin-centred examples.
 
     There is no built-in gesture that returns the camera to `orbitHomePosition`:
     `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to

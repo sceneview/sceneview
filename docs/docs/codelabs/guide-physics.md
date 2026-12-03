@@ -1,14 +1,16 @@
 # Advanced guide: Physics simulation
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with bouncing spheres affected by gravity
 
 ---
 
 ## Overview
 
-SceneView 3.2.0 includes a lightweight, built-in physics simulation via `PhysicsNode`.
+Since 3.2.0, SceneView includes a lightweight, built-in physics simulation via `PhysicsNode`.
 No external physics engine is required — gravity, floor collisions, and bounce are handled
 automatically.
 

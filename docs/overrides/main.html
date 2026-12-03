@@ -6,14 +6,36 @@
 -#}
 {% extends "base.html" %}
 
+{# Give Material a directory URL at every nesting depth. Its instant navigation
+   resolves sitemap.xml against __config.base; a relative base without a trailing
+   slash is treated as a file. Markdown source discovery uses rel=describedby
+   (see markdown_pages.py): Material treats every rel=alternate as a language
+   variant and requests its sitemap, independently of this base. #}
+{% block config %}
+  {{ super() | replace('"base": "' ~ base_url ~ '"', '"base": "/docs/"') }}
+{% endblock %}
+
+{% block site_meta %}
+  {% if page and page.meta.redirect %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="refresh" content="0; url={{ page.meta.redirect }}">
+    <link rel="canonical" href="https://sceneview.dev{{ page.meta.redirect }}">
+    <meta name="robots" content="noindex, follow">
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
 {% block extrahead %}
   {{ super() }}
+  <script src="/assets/theme.js"></script>
   {%- set sv_code = {
     "@type": "SoftwareSourceCode",
     "@id": "https://github.com/sceneview/sceneview#code",
     "name": "SceneView",
     "description": config.site_description,
-    "url": "https://sceneview.github.io/",
+    "url": "https://sceneview.dev/",
     "codeRepository": "https://github.com/sceneview/sceneview",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "programmingLanguage": ["Kotlin", "JavaScript"],

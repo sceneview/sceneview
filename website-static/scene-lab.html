@@ -5,170 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <meta name="robots" content="noindex, nofollow">
-  <title>Scene loading lab</title>
+  <title>Scene loading lab — SceneView</title>
   <meta name="description" content="Test bench for SceneView Web multi-model scenes: progressive loading, device tiers and budgets, with timings, bytes, triangles and frame time on screen.">
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
-  <link rel="stylesheet" href="/assets/tokens.css">
+
   <link rel="preload" as="image" href="/assets/home/vp-fox.webp">
-  <style>
-    :root {
-      --lab-font: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
-    }
-    /* The stage stands off the page: --stage-bg is the page background itself in dark. */
-    :root { --lab-stage: var(--stage-wall); }
-    @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --lab-stage: var(--stage-bg); } }
-    :root[data-theme="light"] { --lab-stage: var(--stage-bg); }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font: 400 14px/20px var(--lab-font);
-      -webkit-font-smoothing: antialiased;
-    }
-    /* M3 small top app bar */
-    .bar {
-      display: flex;
-      align-items: center;
-      gap: var(--s-4);
-      flex-wrap: wrap;
-      min-height: 64px;
-      padding: var(--s-2) var(--s-4);
-      background: var(--bg);
-    }
-    .bar h1 {
-      flex: 1 1 auto;
-      margin: 0;
-      font: 400 22px/28px var(--lab-font);
-    }
-    /* M3 segmented button */
-    .seg {
-      display: inline-flex;
-      height: 40px;
-      border: 1px solid var(--outline);
-      border-radius: var(--r-full);
-      overflow: hidden;
-    }
-    .seg a {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 56px;
-      padding: 0 var(--s-3);
-      color: var(--text);
-      font: 500 14px/20px var(--lab-font);
-      text-decoration: none;
-    }
-    .seg a + a { border-left: 1px solid var(--outline); }
-    .seg a[aria-current="true"] { background: var(--surface-3); }
-    .seg a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-    main {
-      display: grid;
-      gap: var(--s-4);
-      padding: 0 var(--s-4) var(--s-5);
-    }
-    @media (min-width: 900px) {
-      main { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
-    }
-    .stage {
-      position: relative;
-      aspect-ratio: 4 / 3;
-      border-radius: var(--r-sm);
-      overflow: hidden;
-      background: var(--lab-stage);
-    }
-    @media (max-width: 899px) {
-      .stage { aspect-ratio: 1 / 1; }
-    }
-    .stage canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-    }
-    .poster {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      transition: opacity var(--d-base) linear;
-      pointer-events: none;
-    }
-    .poster.gone { opacity: 0; }
-    .status {
-      position: absolute;
-      left: var(--s-3);
-      bottom: var(--s-3);
-      margin: 0;
-      padding: var(--s-1) var(--s-3);
-      border-radius: var(--r-xs);
-      background: var(--stage-chip);
-      color: var(--stage-fg);
-      font: 500 12px/16px var(--lab-font);
-    }
-    .panel {
-      background: var(--surface-1);
-      border-radius: var(--r-sm);
-      padding: var(--s-2) 0;
-    }
-    .panel h2 {
-      margin: 0;
-      padding: var(--s-3) var(--s-4) var(--s-1);
-      color: var(--text-2);
-      font: 500 14px/20px var(--lab-font);
-    }
-    dl { margin: 0; }
-    .row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--s-4);
-      min-height: 40px;
-      padding: var(--s-2) var(--s-4);
-    }
-    .row dt { color: var(--text); }
-    .row dd {
-      margin: 0;
-      text-align: right;
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-    .row dd small { display: block; color: var(--text-3); font: 400 12px/16px var(--lab-font); }
-    .key {
-      display: flex;
-      align-items: baseline;
-      gap: var(--s-2);
-      padding: var(--s-2) var(--s-4) var(--s-3);
-    }
-    .key strong { font: 400 36px/44px var(--lab-font); font-variant-numeric: tabular-nums; }
-    .key span { color: var(--text-2); font: 500 12px/16px var(--lab-font); }
-    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    th, td { padding: var(--s-2) var(--s-4); text-align: right; white-space: nowrap; }
-    th:first-child, td:first-child { text-align: left; }
-    th { color: var(--text-2); font: 500 12px/16px var(--lab-font); }
-    tbody tr { border-top: 1px solid var(--hairline); }
-    td.out { color: var(--text-3); }
-    .table { overflow-x: auto; }
-  </style>
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
-<body>
-  <header class="bar">
-    <h1>Scene loading lab</h1>
+
+<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
+<script src="/assets/theme.js"></script>
+<script src="/assets/v2.js" defer></script>
+<script src="/assets/site-data.js" defer></script>
+<link rel="canonical" href="https://sceneview.dev/scene-lab.html">
+<meta property="og:url" content="https://sceneview.dev/scene-lab.html">
+<meta property="og:image" content="https://sceneview.dev/og-image.png">
+<meta name="twitter:image" content="https://sceneview.dev/og-image.png">
+</head>
+<body data-sheet-scene-lab>
+  <header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+<section class="bar page-intro">
+    <h1>Scene loading lab</h1><p class="lab-intro">Inspect model loading times, geometry and device quality settings in this browser. Measurements describe this session, not a cross-device benchmark.</p>
     <nav class="seg" aria-label="Device tier" id="tiers">
       <a href="?">Auto</a><a href="?tier=low">Low</a><a href="?tier=mid">Mid</a><a href="?tier=high">High</a>
     </nav>
-  </header>
+  </section>
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
       <img class="poster" id="poster" src="/assets/home/vp-fox.webp" alt="" width="1200" height="960" fetchpriority="high">
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
-    <section class="panel" aria-label="Measurements">
+    <section class="panel card" aria-label="Measurements">
       <div class="key"><strong id="k-full">–</strong><span>full scene, ms after navigation</span></div>
       <h2>Device</h2>
       <dl>
@@ -191,8 +70,8 @@
       </dl>
       <h2>Models</h2>
       <div class="table">
-        <table>
-          <thead><tr><th scope="col">Entry</th><th scope="col">MB</th><th scope="col">Triangles</th><th scope="col">At, ms</th></tr></thead>
+        <table class="stacked-table">
+          <thead><tr><th scope="col" data-label="Entry">Entry</th><th scope="col" data-label="MB">MB</th><th scope="col" data-label="Triangles">Triangles</th><th scope="col" data-label="At, ms">At, ms</th></tr></thead>
           <tbody id="models"></tbody>
         </table>
       </div>
@@ -281,12 +160,12 @@
       set('l-bytes', mb(stats.bytes) + ' MB', 'of ' + mb(b.bytes) + ' MB');
       set('l-tris', int(stats.triangles), 'of ' + int(b.triangles));
       var rows = stats.models.map(function (m) {
-        return '<tr><td>' + m.id + (m.lod !== 'src' ? ' (' + m.lod + ')' : '') + (m.textures.resized ? ' · ' + m.textures.resized + ' tex resized' : '') +
-          '</td><td>' + mb(m.bytes) + '</td><td>' + int(m.triangles) + '</td><td>' + int(at(m.at)) + '</td></tr>';
+        return '<tr><td data-label="Entry">' + m.id + (m.lod !== 'src' ? ' (' + m.lod + ')' : '') + (m.textures.resized ? ' · ' + m.textures.resized + ' tex resized' : '') +
+          '</td><td data-label="MB">' + mb(m.bytes) + '</td><td data-label="Triangles">' + int(m.triangles) + '</td><td data-label="At, ms">' + int(at(m.at)) + '</td></tr>';
       }).concat(stats.skipped.map(function (s) {
-        return '<tr><td class="out">' + s.id + '</td><td class="out" colspan="3">skipped: ' + s.reason + '</td></tr>';
+        return '<tr><td class="out" data-label="Entry">' + s.id + '</td><td class="out" colspan="3" data-label="Status">skipped: ' + s.reason + '</td></tr>';
       })).concat(stats.failed.map(function (f) {
-        return '<tr><td class="out">' + f.id + '</td><td class="out" colspan="3">failed</td></tr>';
+        return '<tr><td class="out" data-label="Entry">' + f.id + '</td><td class="out" colspan="3" data-label="Status">failed</td></tr>';
       }));
       $('models').innerHTML = rows.join('');
     }
@@ -348,17 +227,18 @@
           when: when,
           onProgress: function (e) {
             render(e.stats);
-            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Added ' + e.id;
+            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Fox…';
           }
         });
         render(scene.stats);
-        scene.primary.then(function (fox) { return fox && fox.ready; }).then(function () {
+        scene.primary.then(function (fox) { return fox && fox.ready.then(function () { return fox; }); }).then(function (fox) {
+          if (!fox) return;
           $('poster').classList.add('gone');
-          $('status').textContent = 'Loading the rest on idle';
+          $('status').textContent = 'Fox ready — loading the surrounding scene';
         }, function () {});
         scene.complete.then(function (stats) {
           render(stats);
-          $('status').textContent = stats.aborted ? 'Aborted' : 'Scene complete';
+          $('status').textContent = stats.aborted ? 'Aborted' : stats.failed.length ? 'Scene incomplete — ' + stats.failed.length + ' models failed' : 'Scene complete';
           lab.done = true;
           startSteady();
         });
@@ -372,5 +252,16 @@
     }); });
   })();
   </script>
-</body>
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

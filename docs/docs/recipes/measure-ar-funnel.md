@@ -15,6 +15,8 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 
 ## The five steps worth counting
 
+<div class="funnel-steps" markdown="1">
+
 | Step | Signal | What a drop here means |
 |---|---|---|
 | `ar_session_created` | `onSessionCreated` | ARCore is installed and permission was granted. |
@@ -22,6 +24,8 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 | `ar_first_placement` | your own tap handler creates the first `Anchor` | The user understood the interaction. |
 | `ar_tracking_lost` | `onTrackingFailureChanged` fires non-`null` | Lighting, motion or a featureless surface. |
 | `ar_session_failed` | `onSessionFailure` | A typed, actionable reason — not a stack trace. |
+
+</div>
 
 ## A sink you own
 
@@ -64,7 +68,7 @@ fun ArScreen(funnel: ArFunnel) {
     val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
 
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    val latestFrame = remember { arrayOfNulls<Frame>(1) } // written every frame: not Compose state
     var everTracked by remember { mutableStateOf(false) }
 
     ARSceneView(
@@ -73,7 +77,7 @@ fun ArScreen(funnel: ArFunnel) {
         modelLoader = modelLoader,
         planeRenderer = true,
         onSessionCreated = { funnel.log("ar_session_created") },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
+        onSessionUpdated = { _, frame -> latestFrame[0] = frame },
         onTrackingFailureChanged = { reason ->
             if (reason == null) {
                 // First null = the session reached a usable state. Later nulls are
@@ -91,7 +95,7 @@ fun ArScreen(funnel: ArFunnel) {
                 // is the only place that knows a placement happened. A confirmed tap on
                 // empty space, not a raw ACTION_UP that also ends every drag and pinch.
                 if (node == null && anchor == null) {
-                    latestFrame?.hitTest(event)
+                    latestFrame[0]?.hitTest(event)
                         ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                         ?.createAnchorOrNull()
                         ?.let {

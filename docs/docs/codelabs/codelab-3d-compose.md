@@ -1,14 +1,20 @@
 # CodeLab: Your first 3D scene with SceneView
 
 **Time:** ~25 minutes
+
 **Level:** Beginner (requires Kotlin + Jetpack Compose basics)
+
 **What you'll build:** A 3D model viewer with orbit camera, HDR lighting, and a double-tap-to-scale gesture
+
+![Android 3D model viewer](/assets/demos/android-demo-1.jpg)
+{ .guide-portrait }
 
 ---
 
 ## Step 1 — What you'll build
 
 By the end of this codelab, you will have a fully working 3D scene that:
+
 - Loads a glTF 3D model asynchronously
 - Renders it with physically-based HDR lighting
 - Responds to orbit/zoom/pan gestures
@@ -29,7 +35,7 @@ In your module's `build.gradle`:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.79.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 }
 ```
 
@@ -40,19 +46,21 @@ Sync Gradle.
 Create `app/src/main/assets/models/` and put a `.glb` file inside it.
 
 For this codelab, use the **Toy Car** from the Khronos glTF sample assets (CC0):
+
 - Download: https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb
 - Save as: `app/src/main/assets/models/toy_car.glb`
 
 ### Add an HDR environment
 
 Download a sky HDR for ambient lighting:
+
 - Download: https://polyhaven.com/a/industrial_sunset_02_puresky (2K HDR, free)
 - Or use any equirectangular `.hdr` file
 - Save as: `app/src/main/assets/environments/sky_2k.hdr`
 
 ---
 
-## Step 3 — The empty Scene
+## Step 3 — The empty SceneView
 
 Create `ModelViewerScreen.kt`:
 
@@ -71,7 +79,7 @@ This is your empty 3D canvas. Let's add things to it.
 
 ## Step 4 — Add remembered resources
 
-Every Filament resource in SceneView is a `remember`-ed value. Add them above the `Scene` call:
+Every Filament resource in SceneView is a `remember`-ed value. Add them above the `SceneView` call:
 
 ```kotlin
 @Composable
@@ -196,6 +204,7 @@ SceneView(
 ```
 
 Run the app. You can now:
+
 - **One-finger drag** → orbit around the model
 - **Pinch** → zoom in/out
 - **Two-finger drag** → pan
@@ -227,7 +236,7 @@ SceneView(
 
 ## Step 10 — Overlay Compose UI
 
-`Scene` renders on a `SurfaceView` by default, which sits *behind* the Compose layer. Standard Compose composables placed *after* `Scene` in a `Box` appear on top:
+`SceneView` renders on a `SurfaceView` by default, which sits *behind* the Compose layer. Standard Compose composables placed *after* `SceneView` in a `Box` appear on top:
 
 ```kotlin
 Box(modifier = Modifier.fillMaxSize()) {
@@ -310,9 +319,9 @@ That's ~35 lines. A production-quality 3D model viewer with orbit camera, HDR li
 
 ## Step 12 — What's next?
 
-- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARScene` instead of `Scene`
+- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
 - **Add geometry** → Try `CubeNode`, `SphereNode`, `CylinderNode` in the scene block
-- **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `Scene`
+- **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `SceneView`
 - **Explore samples** → The [samples page](../samples.md) covers model viewer, glTF camera, camera manipulator, and more
 - **Read the API docs** → [sceneview source on GitHub](https://github.com/sceneview/sceneview/tree/main/sceneview) (KDoc-decorated) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
-- **Building for iOS?** → See the [3D with SwiftUI codelab](codelab-3d-swiftui.md) for the equivalent experience using RealityKit
+- **Building for iOS?** → See the [3D with SwiftUI codelab](/docs/end-of-life/) for the equivalent experience using RealityKit

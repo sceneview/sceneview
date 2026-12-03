@@ -5,11 +5,13 @@ description: "Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 
 
 # Migration Guide
 
-Sections run from the newest release down to the oldest. **Coming from SceneView 2.x?** Start at
-[SceneView 2.x to 3.x](#sceneview-2x-to-3x), then read the newer sections above it for anything
-your app uses.
-For a shorter path from 2.3.0–2.3.4, with the Filament and ARCore updates and the
-`Engine.nDestroyEngine` ANR, see [Upgrading from 2.3.x](upgrading-from-2-3.md).
+For SceneView 2.x or 3.x, upgrade to the current **{{ sceneview_version }}** release.
+Follow [Upgrading from 2.3.x](upgrading-from-2-3.md) for the API replacements and
+build requirements. Do not install an intermediate 3.x release.
+
+The sections below are historical release-to-release notes, newest first. The
+2.x-to-3.x section explains the original Compose transition; apply those API changes
+while targeting the current 4.x dependency.
 
 SceneView is open source and maintained by its community. If your app ships with it, you can
 support the project on [Open Collective](https://opencollective.com/sceneview).
@@ -26,7 +28,7 @@ and existing source still compiles. The enum still has three entries, in the sam
 
 ## SceneView 4.53.x to 4.54.0 (Android) — `rememberMediaPlayer` returns a `MediaPlayerState`
 
-### The video player is prepared off the main thread, and says when it fails ([#4388](https://github.com/sceneview/sceneview/issues/4388))
+### The video player is prepared off the main thread, and says when it fails
 
 `rememberMediaPlayer` used to call the blocking `MediaPlayer.prepare()` during composition — a
 frozen frame for a long clip, an ANR for a slow one — and turned every failure into `null`, which
@@ -101,7 +103,7 @@ SceneView {
   `prepareAsync()` and hand it over from `setOnPreparedListener`; `MediaPlayer.create(…)` and
   `prepare()` inside `remember { }` block the main thread exactly as the old helper did.
 
-### `Node.worldRotation` reads the same Euler angles as `Node.rotation` ([#3745](https://github.com/sceneview/sceneview/issues/3745))
+### `Node.worldRotation` reads the same Euler angles as `Node.rotation`
 
 Through 4.53.0 the two getters used two conventions. `rotation` is ZYX and reads back what was
 written; the `worldRotation` getter returned kotlin-math's `Mat4.rotation`, which is YXZ with the
@@ -130,7 +132,7 @@ both setters and what is drawn on screen are untouched.
 
 ## SceneView 4.37.x to 4.38.0 (Android) — `isRendering` replaced by `frameRatePolicy`
 
-### `SceneView(isRendering:)` is removed; render-on-demand is the default ([#3108](https://github.com/sceneview/sceneview/issues/3108))
+### `SceneView(isRendering:)` is removed; render-on-demand is the default
 
 A `SceneView` no longer renders every vsync for as long as it is composed. The new
 `frameRatePolicy` parameter defaults to `FrameRatePolicy.OnDemand()`: the library tracks what makes
@@ -353,7 +355,7 @@ Two consequences worth knowing before you go looking for a leak:
 
 ## SceneView 4.14.x to 4.15.1 (iOS) — native Apple camera modes added to `CameraControlMode`
 
-### Three new `CameraControlMode` cases — `.none`, `.tilt`, `.dolly` ([#1049](https://github.com/sceneview/sceneview/issues/1049))
+### Three new `CameraControlMode` cases — `.none`, `.tilt`, `.dolly`
 
 `CameraControlMode` now exposes three **native Apple** cases that delegate to
 `realityViewCameraControls(_:)` introduced in iOS 18 / macOS 15:
@@ -390,7 +392,7 @@ a "no gestures" mode by disabling the modifier entirely, you can now use
 
 ## SceneView 4.10.x to 4.11.0 (Android) — `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`
 
-### `CloudAnchorNode.host()` now returns the underlying ARCore `HostCloudAnchorFuture` ([#1768](https://github.com/sceneview/sceneview/pull/1768))
+### `CloudAnchorNode.host()` now returns the underlying ARCore `HostCloudAnchorFuture`
 
 Pre-v4.11.0, `CloudAnchorNode.host(session, ttlDays, onCompleted)` returned `Unit`
 and stored the in-flight future privately — apps had no way to cancel a pending
@@ -444,7 +446,7 @@ pays the round-trip until destroy fires.
 
 ## SceneView 4.3.x to 4.4.0 (iOS) — true camera motion + skybox renders + mirror retired
 
-### `Environment.showSkybox = true` now actually paints the HDR as background ([PR #1215](https://github.com/sceneview/sceneview/pull/1215))
+### `Environment.showSkybox = true` now actually paints the HDR as background
 
 Pre-v4.4.0 the flag set up IBL lighting from the HDR but never rendered the HDR
 as the scene background — the void stayed neutral. v4.4.0 wires the HDR resource
@@ -471,7 +473,7 @@ through `RealityViewContent.environment = .skybox(...)`.
 //                                                       ^^^^ neutral background, IBL still applies
 ```
 
-### Orbit + pan modes now physically move the perspective camera ([PR #1215](https://github.com/sceneview/sceneview/pull/1215))
+### Orbit + pan modes now physically move the perspective camera
 
 Pre-v4.4.0 `applyCamera()` rotated + scaled the scene root while the perspective
 camera stayed pinned at `[0, 0.3, 2]`. v4.4.0 positions the camera in world-space
@@ -523,21 +525,9 @@ itself is reset to `60` so the next entry starts fresh.
 
 **Action**: no code change required — the previous behaviour was a bug.
 
-### Swift Package Manager URL changed
+### Apple package support
 
-The `sceneview/sceneview-swift` mirror has been archived read-only. SPM consumers
-should re-add the package in Xcode pointing at the monorepo directly:
-
-```diff
-- .package(url: "https://github.com/sceneview/sceneview-swift.git", from: "4.0.0")
-+ .package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")
-```
-
-The frozen `v4.0.0` tag on the mirror still resolves for any consumer that hasn't
-migrated, but no further releases will be cut there. The root `Package.swift` in
-the monorepo (added in [#920](https://github.com/sceneview/sceneview/pull/920))
-declares the `SceneViewSwift` product, so the import statement
-(`import SceneViewSwift`) is unchanged.
+The Apple package is frozen; see [End of life](end-of-life.md).
 
 ### Attribution
 
@@ -549,7 +539,7 @@ credit from [@radcli14](https://github.com/radcli14)'s
 
 ## SceneView 4.2.x to 4.3.0 (iOS) — silent-stub modes now active
 
-### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit ([#1034](https://github.com/sceneview/sceneview/issues/1034))
+### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit
 
 In v4.2.0 these two modes existed in the enum but `applyCamera()` ignored
 them — they produced orbit behaviour at runtime. v4.3.0 wires them to
@@ -574,7 +564,7 @@ SceneView { /* ... */ }
   .cameraControls(.pan)   // now translates target; drop modifier for orbit
 ```
 
-### Library-level auto-center is on by default ([#1026](https://github.com/sceneview/sceneview/issues/1026))
+### Library-level auto-center is on by default
 
 iOS v4.3.0 introduces an intermediate `contentRoot` Entity and translates
 it on the first frame the scene's `visualBounds` is non-empty so the
@@ -667,12 +657,12 @@ Update your Gradle / SPM / pubspec / package.json references:
 
 ```kotlin
 // Before
-implementation("io.github.sceneview:sceneview:4.79.0")
-implementation("io.github.sceneview:arsceneview:4.79.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
 // After (4.0.0)
-implementation("io.github.sceneview:sceneview:4.79.0")
-implementation("io.github.sceneview:arsceneview:4.79.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 `4.0.0` and every later 4.x release are on Maven Central — use the current version shown above.
@@ -871,8 +861,8 @@ implementation("io.github.sceneview:sceneview:2.3.0")
 implementation("io.github.sceneview:arsceneview:2.3.0")
 
 // After
-implementation("io.github.sceneview:sceneview:4.79.0")
-implementation("io.github.sceneview:arsceneview:4.79.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 ---
@@ -914,6 +904,7 @@ SceneView(
 ```
 
 Key differences:
+
 - `engine` and `modelLoader` parameters have sensible defaults — you only need to provide them
   explicitly if you're sharing resources across multiple scenes.
 - `rememberModelInstance` is async and returns `null` while loading. Use `?.let { }` to show the

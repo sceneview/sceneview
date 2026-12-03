@@ -22,7 +22,7 @@
  *   sv.onFrame((canvas) => mirrorCtx.drawImage(canvas, 0, 0));
  *
  * Powered by Filament.js v1.72.1 (Google's PBR renderer, WASM).
- * https://sceneview.github.io
+ * https://sceneview.dev
  *
  * @version 4.79.0
  * @license MIT

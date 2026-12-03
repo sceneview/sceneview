@@ -21,8 +21,8 @@ Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA. Lenskart 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.79.0")   // AR (includes the 3D module)
-    // implementation("io.github.sceneview:sceneview:4.79.0")  // 3D only, no camera
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")   // AR (includes the 3D module)
+    // implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")  // 3D only, no camera
 }
 ```
 
@@ -59,7 +59,7 @@ fun ArScreen() {
 `models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
 centre reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
 `AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
-[`llms.txt`](https://sceneview.github.io/llms.txt).
+[`llms.txt`](https://sceneview.dev/llms.txt).
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.
@@ -115,8 +115,8 @@ SceneView 2.x had a different Compose API. 2.x code may still compile, with depr
 
 SceneView Web renders the same model in the browser with Filament.js and WebXR.
 The retained SceneViewSwift package renders on Apple platforms with SwiftUI, RealityKit
-and ARKit, but is end of life at 4.68.0; see [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):
-[Apple quickstart](quickstart-ios.md), [Web quickstart](quickstart-web.md).
+and ARKit, but is end of life at 4.68.0; see [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):
+[Apple quickstart](/docs/end-of-life/), [Web quickstart](quickstart-web.md).
 
 ## See also
 

@@ -15,14 +15,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SceneView 3D Embed">
   <meta name="twitter:description" content="An embeddable interactive 3D viewer — rotate, zoom and inspect the model. Powered by SceneView.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
   <!-- SceneView.js — Filament PBR renderer -->
@@ -30,191 +30,40 @@
   <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
   <script src="/assets/hero-fit.js"></script>
 
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
+<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
-    body {
-      background: var(--bg-color, #1a1a2e);
-      display: flex;
-      flex-direction: column;
-    }
-
-    #viewer-container {
-      flex: 1;
-      position: relative;
-      min-height: 0;
-    }
-
-    canvas {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-
-    .loading-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--bg-color, #1a1a2e);
-      z-index: 10;
-      transition: opacity 0.4s ease;
-    }
-
-    .loading-overlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .spinner {
-      width: 40px;
-      height: 40px;
-      border: 3px solid rgba(255, 255, 255, 0.15);
-      border-top-color: #5b8def;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .error-message {
-      position: absolute;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      color: #aaa;
-      font-size: 14px;
-      line-height: 1.5;
-      z-index: 10;
-    }
-
-    .error-message.visible { display: flex; }
-
-    .error-message div { max-width: 320px; }
-
-    .error-message code {
-      display: block;
-      margin-top: 8px;
-      padding: 8px 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 6px;
-      font-size: 12px;
-      word-break: break-all;
-      color: #ccc;
-    }
-
-    .watermark {
-      position: absolute;
-      bottom: 8px;
-      right: 10px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.35);
-      text-decoration: none;
-      z-index: 5;
-      transition: color 0.2s;
-      pointer-events: auto;
-    }
-
-    .watermark:hover { color: rgba(255, 255, 255, 0.7); }
-
-    .watermark svg {
-      width: 12px;
-      height: 12px;
-      opacity: 0.5;
-    }
-
-    .footer {
-      flex-shrink: 0;
-      text-align: center;
-      padding: 4px 8px;
-      background: rgba(0, 0, 0, 0.3);
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .footer a {
-      color: rgba(255, 255, 255, 0.4);
-      text-decoration: none;
-      font-size: 11px;
-      letter-spacing: 0.02em;
-      transition: color 0.2s;
-    }
-
-    .footer a:hover { color: rgba(255, 255, 255, 0.7); }
-
-    .footer.hidden { display: none; }
-  </style>
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
-<body>
+<script src="/assets/theme.js"></script>
+<script src="/assets/site-data.js" defer></script>
+<link rel="canonical" href="https://sceneview.dev/embed/">
+<meta property="og:url" content="https://sceneview.dev/embed/">
+</head>
+<body data-sheet-embed>
   <div id="viewer-container">
     <div class="loading-overlay" id="loading">
-      <div class="spinner"></div>
+      <p role="status">Loading the model…</p>
     </div>
 
     <div class="error-message" id="error">
       <div>
         <strong>No model specified</strong><br>
-        Add a <code>?model=URL_TO_GLB</code> parameter to the embed URL.
+        Add a <code>?model=URL_TO_GLB</code> parameter to the embed URL.<p><a class="btn btn--secondary" href="/embed/?model=https%3A%2F%2Fraw.githubusercontent.com%2FKhronosGroup%2FglTF-Sample-Assets%2Fmain%2FModels%2FDamagedHelmet%2FglTF-Binary%2FDamagedHelmet.glb">Open the Damaged Helmet example</a></p>
       </div>
     </div>
 
     <canvas id="viewer"></canvas>
 
-    <a class="watermark" href="https://sceneview.github.io" target="_blank" rel="noopener" title="SceneView — 3D & AR SDK">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" aria-hidden="true">
-  <defs>
-    <radialGradient id="sv-bg-glow" cx="35%" cy="28%" r="72%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
-      <stop offset="60%" stop-color="#090B10" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="sv-top" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#BFDBFE"/>
-      <stop offset="100%" stop-color="#60A5FA"/>
-    </linearGradient>
-    <linearGradient id="sv-left" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#2563EB"/>
-    </linearGradient>
-    <linearGradient id="sv-right" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1D4ED8"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
-    </linearGradient>
-  </defs>
-  <rect aria-hidden="true" fill="#090B10"/>
-  <rect aria-hidden="true" fill="url(#sv-bg-glow)"/>
-  <g transform="translate(0, 1.5)">
-    <polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="url(#sv-top)"/>
-    <polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="url(#sv-left)"/>
-    <polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="url(#sv-right)"/>
-  </g>
-</svg>
-      SceneView
-    </a>
+
   </div>
 
   <div class="footer" id="footer">
-    <a href="https://sceneview.github.io" target="_blank" rel="noopener">Powered by SceneView</a>
+    <a href="https://sceneview.dev" target="_blank" rel="noopener">Powered by SceneView</a>
   </div>
 
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search);
-      var modelUrl = params.get('model');
+      var modelUrl = (params.get('model') || params.get('url'));
       var autorotate = params.get('autorotate') !== 'false';
       var bg = params.get('bg');
       var nofooter = params.has('nofooter');
@@ -226,15 +75,14 @@
 
       if (bg) {
         var color = bg.startsWith('#') ? bg : '#' + bg;
-        document.body.style.setProperty('--bg-color', color);
-        document.body.style.background = color;
+        document.body.style.setProperty('--embed-background', color);
       }
 
       if (nofooter) footer.classList.add('hidden');
 
       if (!modelUrl) {
         loading.classList.add('hidden');
-        canvas.style.display = 'none';
+        canvas.hidden = true;
         error.classList.add('visible');
         return;
       }

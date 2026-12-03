@@ -9,9 +9,7 @@ for the SceneView SDK.
 ## Hot Paths & Allocation-Free APIs
 
 This is the **single most common performance bug** in SceneView apps, and the one
-that AI assistants reintroduce most often. A cross-platform [hot-path audit
-(umbrella #2263)](https://github.com/sceneview/sceneview/issues/2263) found the
-exact same anti-pattern on all five platforms: **getters that decompose a matrix
+that AI assistants reintroduce most often. A common anti-pattern is that **getters that decompose a matrix
 or allocate are far too easy to call once per frame.** They cost almost nothing
 when called occasionally, so the cost is invisible in code review — but in a
 render-rate loop they melt your frame budget.
@@ -28,7 +26,7 @@ render-rate loop they melt your frame budget.
 Three distinct failure modes, all from the same root cause:
 
 - **Float drift.** Decomposing a matrix into components and recomposing it every
-  frame is lossy. The trigger for this whole audit ([#2187](https://github.com/sceneview/sceneview/issues/2187))
+  frame is lossy. A practical example
   was `node.quaternion = q` round-tripping through the world matrix → measurable
   rotational drift over time. Writing one TRS component at a time forces a
   decompose-edit-recompose cycle; set the whole `transform` once instead.
@@ -45,20 +43,20 @@ Three distinct failure modes, all from the same root cause:
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | Setting `node.position` / `node.quaternion` / `node.rotation` / `node.scale` individually in a loop | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** | Each component setter recomposes the matrix; one-at-a-time writes also round-trip and drift (#2187) |
-    | `Mat4.toColumnsFloatArray()` for a per-frame uniform / `TransformManager.setTransform` upload | `Mat4.copyColumnsInto(scratch)` into a reused `FloatArray(16)` (also `Mat3.copyColumnsInto`) | `toColumnsFloatArray()` allocates a fresh array every call (#2271) |
-    | `slerp(startTransform, endTransform, …)` when you already hold the TRS components | the TRS-tuple overload `slerp(startPosition, startQuaternion, startScale, …)` | The `Transform` overload runs **6 matrix decompositions** per call (#2265) |
+    | Setting `node.position` / `node.quaternion` / `node.rotation` / `node.scale` individually in a loop | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** | Each component setter recomposes the matrix; one-at-a-time writes also round-trip and drift |
+    | `Mat4.toColumnsFloatArray()` for a per-frame uniform / `TransformManager.setTransform` upload | `Mat4.copyColumnsInto(scratch)` into a reused `FloatArray(16)` (also `Mat3.copyColumnsInto`) | `toColumnsFloatArray()` allocates a fresh array every call |
+    | `slerp(startTransform, endTransform, …)` when you already hold the TRS components | the TRS-tuple overload `slerp(startPosition, startQuaternion, startScale, …)` | The `Transform` overload runs **6 matrix decompositions** per call |
     | Re-loading a model / re-creating a node per recomposition | `rememberModelInstance(modelLoader, "models/x.glb")`, `rememberNode { … }` | They cache and marshal Filament JNI onto the main thread for you |
 
     `node.worldPosition` / `worldQuaternion` / `worldScale` / `worldRotation` are
-    **now cached** (#2264) — reading them per frame is fine. They invalidate
+    **now cached** — reading them per frame is fine. They invalidate
     automatically when the transform or parenting changes.
 
 === "AR (ARCore)"
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or just feed the pose to a node/anchor setter | The `Pose.transform` getter allocates a `FloatArray(16)` every read (#2266) |
+    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or just feed the pose to a node/anchor setter | The `Pose.transform` getter allocates a `FloatArray(16)` every read |
     | Allocating collections — `frame.getUpdatedPlanes().map { … }`, `listOf(...)`, `filter` — every frame | Hoist the references out of the callback; iterate without building new lists | `onSessionUpdated` runs every frame; per-frame collections are pure GC pressure |
 
     Anchor / `PoseNode` setters already do the matrix work internally — let them,
@@ -79,7 +77,7 @@ Three distinct failure modes, all from the same root cause:
 
     SceneView's own `OrbitCameraController` already does this — it keeps
     `eyeScratch` / `centerScratch` / `upScratch` and rewrites them per frame instead
-    of allocating (#2268). Follow the same pattern in your render loop.
+    of allocating. Follow the same pattern in your render loop.
 
 === "Apple (SwiftUI / RealityKit)"
 
@@ -421,7 +419,7 @@ render every vsync for as long as it was composed, whether or not anything had c
 frame clock does not idle on its own, so a screen showing a static model — a product viewer nobody
 is touching, a board game between turns — kept the GPU drawing an identical frame 60 or 120 times
 a second. On devices whose Choreographer keeps ticking a visually static UI that is a measurable
-source of battery drain and thermal throttling (#3108).
+source of battery drain and thermal throttling.
 
 `frameRatePolicy` now decides when a frame is submitted, and it defaults to
 `FrameRatePolicy.OnDemand()`:

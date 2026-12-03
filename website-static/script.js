@@ -58,7 +58,7 @@ if (hamburger && navLinks) {
     hamburger.classList.toggle('active');
     navLinks.classList.toggle('open');
     overlay.classList.toggle('active');
-    document.body.style.overflow = navLinks.classList.contains('open') ? 'hidden' : '';
+    document.body.classList.toggle('nav-open', navLinks.classList.contains('open'));
   }
 
   hamburger.addEventListener('click', toggleMenu);
@@ -143,7 +143,7 @@ document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
     var isScrolled = window.scrollY > 10;
     if (isScrolled !== scrolled) {
       scrolled = isScrolled;
-      nav.style.boxShadow = scrolled ? 'var(--shadow-md)' : 'none';
+      nav.classList.toggle('is-scrolled', scrolled);
     }
   }, { passive: true });
 })();
@@ -210,8 +210,7 @@ function fallback(text, done) {
   var ta = document.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
+  ta.className = 'clipboard-helper';
   document.body.appendChild(ta);
   ta.select();
   try { document.execCommand('copy'); done(); } catch (e) {}

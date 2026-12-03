@@ -18,7 +18,7 @@ The replayed session re-runs deterministically: hit-tests return the same result
 
 | API | Purpose |
 |---|---|
-| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE \| RECORDING \| ERROR`. |
+| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE`, `RECORDING` or `ERROR`. |
 | `rememberARRecorder()` | Composable factory that auto-stops on dispose. |
 | `ARSceneView(playbackDataset = file)` | Replay an MP4 captured by `ARRecorder`. Snapshotted at session creation. |
 
@@ -107,7 +107,7 @@ ARCore replays at the original capture rate. The session looks identical to live
 
 ## Pair with Rerun
 
-The same MP4 can be replayed with the Rerun debug bridge attached, giving you a frame-accurate 3D scrub-and-replay view of the session. Mount `ARSceneView` in playback mode and wire `rememberRerunBridge` against `onSessionUpdated`. See [Integrations](integrations.md) for the bridge architecture and the [hosted Rerun viewer](https://sceneview.github.io/rerun/) for inspecting sessions in the browser.
+The same MP4 can be replayed with the Rerun debug bridge attached, giving you a frame-accurate 3D scrub-and-replay view of the session. Mount `ARSceneView` in playback mode and wire `rememberRerunBridge` against `onSessionUpdated`. See [Integrations](integrations.md) for the bridge architecture and the [hosted Rerun viewer](https://sceneview.dev/rerun/) for inspecting sessions in the browser.
 
 ---
 

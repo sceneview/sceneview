@@ -1,7 +1,9 @@
 # Advanced guide: Reflection probes
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with zone-based environment reflections on metallic objects
 
 ---
@@ -30,7 +32,6 @@ fun ReflectionScreen() {
             ?: createEnvironment(environmentLoader)
     }
 
-    var cameraPosition by remember { mutableStateOf(Position()) }
     val cameraNode = rememberCameraNode(engine) {
         position = Position(z = 3f)
     }
@@ -39,14 +40,13 @@ fun ReflectionScreen() {
         engine = engine,
         modelLoader = modelLoader,
         cameraNode = cameraNode,
-        environment = environment,
-        onFrame = { cameraPosition = cameraNode.worldPosition }
+        environment = environment
     ) {
         // Global probe — always active (radius = 0)
         ReflectionProbeNode(
             filamentScene = scene,
             environment = environment,
-            cameraPosition = cameraPosition
+            cameraPosition = cameraNode.worldPosition
         )
 
         rememberModelInstance(modelLoader, "models/metallic_sphere.glb")?.let {
@@ -60,7 +60,7 @@ fun ReflectionScreen() {
 
 ## Step 2 — Local zone probes
 
-Use `radius` to create zones with different reflections — e.g., indoor vs outdoor:
+Use `radius` to create zones with different reflections — e.g., indoor vs outdoor. Reuse the engine, loaders and camera from Step 1. Sample the camera at 10 Hz on the main dispatcher; do not write Compose state from `onFrame`. Import `kotlinx.coroutines.delay` and `kotlinx.coroutines.isActive`:
 
 ```kotlin
 val outdoorEnv = rememberEnvironment(environmentLoader) {
@@ -72,11 +72,19 @@ val indoorEnv = rememberEnvironment(environmentLoader) {
         ?: createEnvironment(environmentLoader)
 }
 
+var cameraPosition by remember { mutableStateOf(cameraNode.worldPosition) }
+LaunchedEffect(cameraNode) {
+    while (isActive) {
+        cameraPosition = cameraNode.worldPosition
+        delay(100)
+    }
+}
+
 SceneView(
     engine = engine,
     modelLoader = modelLoader,
-    environment = outdoorEnv,
-    onFrame = { cameraPosition = cameraNode.worldPosition }
+    cameraNode = cameraNode,
+    environment = outdoorEnv
 ) {
     // Outdoor — global fallback
     ReflectionProbeNode(
@@ -133,7 +141,7 @@ SceneView(...) {
 | `position` | Centre of the reflection zone in world space |
 | `radius` | Zone radius in metres. `0` = always active (global) |
 | `priority` | Higher value wins when zones overlap |
-| `cameraPosition` | Updated each frame from `onFrame` callback |
+| `cameraPosition` | Camera world position; sample at a bounded interval for moving local zones |
 
 ---
 

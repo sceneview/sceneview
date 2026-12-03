@@ -1,0 +1,137 @@
+[
+  {
+    "name": "Volkswagen Group apps",
+    "evidence": "Google Play builds",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "Volkswagen",
+        "url": "https://play.google.com/store/apps/details?id=com.volkswagen.weconnect",
+        "logo": "/assets/brand/used-in/volkswagen-logo.svg"
+      },
+      {
+        "name": "myAudi",
+        "url": "https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant",
+        "logo": "/assets/brand/used-in/audi-logo.svg"
+      },
+      {
+        "name": "My Porsche",
+        "url": "https://play.google.com/store/apps/details?id=de.porsche.one",
+        "logo": "/assets/brand/used-in/porsche-logo.svg"
+      },
+      {
+        "name": "My CUPRA",
+        "url": "https://play.google.com/store/apps/details?id=com.cupra.mycupra",
+        "logo": "/assets/brand/used-in/cupra-logo.svg"
+      }
+    ]
+  },
+  {
+    "name": "Philips Hue",
+    "evidence": "Google Play build",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "Philips Hue",
+        "url": "https://play.google.com/store/apps/details?id=com.philips.lighting.hue2",
+        "logo": "/assets/brand/used-in/philips-hue-logo.svg"
+      }
+    ]
+  },
+  {
+    "name": "IKEA",
+    "evidence": "Google Play build",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "IKEA",
+        "url": "https://play.google.com/store/apps/details?id=com.ingka.ikea.app",
+        "logo": "/assets/brand/used-in/ikea-wordmark-black.svg"
+      }
+    ]
+  },
+  {
+    "name": "Medal",
+    "evidence": "Google Play build",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "Medal",
+        "url": "https://play.google.com/store/apps/details?id=tv.medal.recorder",
+        "logo": "/assets/brand/used-in/medal-logo-black.svg"
+      }
+    ]
+  },
+  {
+    "name": "Bitkey",
+    "evidence": "Public build dependency",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "Bitkey",
+        "url": "https://github.com/proto-at-block/bitkey",
+        "logo": "/assets/brand/used-in/bitkey-logo-black.svg"
+      }
+    ]
+  },
+  {
+    "name": "Vocable",
+    "evidence": "Public build dependency",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "Vocable",
+        "url": "https://github.com/willowtreeapps/vocable-android",
+        "logo": "/assets/brand/used-in/vocable-logo.png"
+      }
+    ]
+  },
+  {
+    "name": "GeneXus Augmented Reality",
+    "evidence": "Maven Central dependency",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "GeneXus Augmented Reality",
+        "url": "https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality",
+        "logo": "/assets/brand/used-in/genexus-logo-white.svg"
+      }
+    ]
+  },
+  {
+    "name": "TruVideo camera SDK",
+    "evidence": "Maven Central dependency",
+    "record": "website-static/companies.html (adoption record before pass 8)",
+    "links": [
+      {
+        "name": "TruVideo camera SDK",
+        "url": "https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera",
+        "logo": "/assets/brand/used-in/truvideo-logo-white.svg"
+      }
+    ]
+  },
+  {
+    "name": "3D AR Viewer",
+    "homeOnly": true,
+    "screenshot": "/assets/apps/armv.webp",
+    "description": "Open 3D files and place models in AR at real size.",
+    "links": [
+      {
+        "name": "3D AR Viewer",
+        "url": "https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera"
+      }
+    ]
+  },
+  {
+    "name": "Will It Fit",
+    "homeOnly": true,
+    "screenshot": "/assets/apps/will-it-fit.webp",
+    "description": "Check furniture dimensions and turns through a room.",
+    "links": [
+      {
+        "name": "Will It Fit",
+        "url": "https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit"
+      }
+    ]
+  }
+]

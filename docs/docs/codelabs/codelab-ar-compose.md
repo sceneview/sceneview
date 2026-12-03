@@ -1,6 +1,7 @@
 # CodeLab: AR with Jetpack Compose — SceneView
 
 **Time:** ~20 minutes
+
 **Prerequisites:** Complete the [3D CodeLab](codelab-3d-compose.md) first, or have basic SceneView knowledge
 **What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world
 
@@ -12,7 +13,7 @@
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.79.0")
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 }
 ```
 
@@ -74,7 +75,7 @@ When `anchor` becomes non-null, `AnchorNode` enters the composition. When it's c
 
 ---
 
-## Step 3 — The empty ARScene
+## Step 3 — The empty ARSceneView
 
 ```kotlin
 @Composable
@@ -159,6 +160,16 @@ Run on device. When a horizontal plane is detected, the model appears on it — 
 
 ---
 
+### Real-size product placement
+
+For products authored in metres, preserve their dimensions: omit `scaleToUnits`
+and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
+of the model at the anchor. Verify the source model's units before placing it.
+The 30 cm model above is an inspection example rather than a real-size product.
+
+The former AR distance and clearance guide now points to Step 5: use the hit
+positions in metres to calculate the distance between two placements.
+
 ## Step 6 — Configure the AR session
 
 Enable depth and HDR light estimation for a more realistic result:
@@ -182,7 +193,7 @@ ARSceneView(
 )
 ```
 
-With `ENVIRONMENTAL_HDR`, `ARScene` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
@@ -323,4 +334,4 @@ fun ARViewerScreen() {
 - **Face effects** → `AugmentedFaceNode` with front camera
 - **Hit result cursor** → `HitResultNode(xPx, yPx)` — a placement reticle that follows the center of the screen
 - **Explore samples** → See the [samples page](../samples.md) for AR model viewer, augmented image, cloud anchor, and more
-- **Building for iOS?** → See the [AR with SwiftUI codelab](codelab-ar-swiftui.md) for the equivalent experience using ARKit
+- **Building for iOS?** → See the [AR with SwiftUI codelab](/docs/end-of-life/) for the equivalent experience using ARKit

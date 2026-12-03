@@ -1,14 +1,16 @@
 # Advanced guide: Lines, paths, and text labels
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** 3D line drawings and floating text labels in world space
 
 ---
 
 ## Overview
 
-SceneView 3.2.0 adds three geometry primitives for annotation and visualization:
+Since 3.2.0, SceneView provides three geometry primitives for annotation and visualization:
 
 - **`LineNode`** — a single line segment between two points
 - **`PathNode`** — a polyline through multiple points (open or closed)

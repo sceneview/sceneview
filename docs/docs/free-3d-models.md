@@ -127,7 +127,7 @@ Models for health tech, e-learning, and scientific visualization.
 |---|---|---|---|---|
 | [Earth 3D Globe](https://sketchfab.com/3d-models/earth-3d-globe-23223f2e898945dbbb6e10b838a70c04) | Jeremy Faivre | CC-BY | Clean Earth globe with continents and oceans. Education and data visualization. | 3D Viewer |
 | [Planet Earth (animated)](https://sketchfab.com/3d-models/planet-earth-27db6f519be14199b22688fad09a4b43) | BlackProject | CC-BY | Animated Earth with Moon and Hubble. 2048x2048 textures. Space education. | 3D Viewer |
-| [Realistic Earth 8K](https://sketchfab.com/3d-models/realistic-earth-8k-899b7a8202ed48f0a0903c33cb5501b6) | Shady Tex | CC-BY | 8K textures with clouds. Stunning visual for landing pages. | 3D Viewer |
+| [Realistic Earth 8K](https://sketchfab.com/3d-models/realistic-earth-8k-899b7a8202ed48f0a0903c33cb5501b6) | Shady Tex | CC-BY | 8K textures with clouds. Globe model for landing pages. | 3D Viewer |
 | [Realistic Earth Planet](https://sketchfab.com/3d-models/realistic-earth-planet-072ccdc6820c4cb698349d9b71089269) | PixelMotion4096 | CC-BY | Detailed continents, oceans, cloud formations. Scientific visualization. | 3D Viewer |
 
 ### Khronos glTF Sample Assets
@@ -148,7 +148,7 @@ All NASA models are **public domain** — free for any use, no attribution requi
 | Model | Format | Why it's good | Demo page |
 |---|---|---|---|
 | [International Space Station](https://solarsystem.nasa.gov/gltf_embed/2378/) | GLB, USDZ | Iconic ISS model. Space education, STEM apps. | 3D Viewer |
-| Gateway Lunar Space Station | GLB | Next-gen space station. Forward-looking STEM content. | 3D Viewer |
+| Gateway Lunar Space Station | GLB | Lunar space station. STEM content. | 3D Viewer |
 | Perseverance Rover | GLB | Mars rover. Space exploration education. | AR, 3D Viewer |
 | Apollo Command Module | GLB | Historic spacecraft. Museum/education apps. | 3D Viewer |
 | James Webb Space Telescope | GLB | Impressive engineering model. Science communication. | 3D Viewer |
@@ -273,9 +273,9 @@ https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Av
 
 # Hosted by SceneView, CC-BY-4.0: credit the author
 # Motorcycle Helmet by sayedgamal655
-https://sceneview.github.io/models/platforms/moto_helmet_v2.glb
+https://sceneview.dev/models/platforms/moto_helmet_v2.glb
 # Phoenix Bird by NORBERTO-3D (animated)
-https://sceneview.github.io/web-demo/models/phoenix_bird.glb
+https://sceneview.dev/web-demo/models/phoenix_bird.glb
 ```
 
 ---
@@ -311,7 +311,7 @@ SceneView {
 ### Web
 
 ```javascript
-SceneView.modelViewer("canvas",
+sceneview.modelViewer("canvas",
     "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb"
 );
 ```

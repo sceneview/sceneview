@@ -27,7 +27,7 @@ class SitemapTest(unittest.TestCase):
         self.site.mkdir()
         self.git("init", "-q")
         pages = {
-            "index.html": '<link rel="canonical" href="https://sceneview.github.io/">'
+            "index.html": '<link rel="canonical" href="https://sceneview.dev/">'
                           '<body><h1>Home</h1></body>',
             "view.html": '<link href="/view" rel="canonical"><body>Viewer</body>',
             "alias.html": '<link rel="canonical" href="/view"><body>Same viewer</body>',
@@ -58,6 +58,7 @@ class SitemapTest(unittest.TestCase):
             "samples/web-demo/site/index.html": '<body><canvas></canvas></body>',
             "samples/web-demo/site/js/app.js": '// Demo code\n',
             "website-static/js/sceneview.js": '// Shared viewer\n',
+            "docs/mkdocs.yml": "site_url: https://sceneview.dev/docs/\n",
             "llms.txt": "Full API reference\n",
             "docs/docs/llms-full.txt": "Compact overview\n",
         }
@@ -94,14 +95,14 @@ class SitemapTest(unittest.TestCase):
             for entry in xml.findall("s:url", namespace)
         ]
         self.assertEqual([
-            ("https://sceneview.github.io/", "2026-04-11"),
-            ("https://sceneview.github.io/go/", "2026-04-11"),
-            ("https://sceneview.github.io/llms-full.txt", "2026-04-11"),
-            ("https://sceneview.github.io/llms.txt", "2026-11-18"),
-            ("https://sceneview.github.io/nested/", "2026-04-11"),
-            ("https://sceneview.github.io/view", "2026-11-18"),
-            ("https://sceneview.github.io/viewer.html", "2026-04-11"),
-            ("https://sceneview.github.io/web-demo/", "2026-04-11"),
+            ("https://sceneview.dev/", "2026-04-11"),
+            ("https://sceneview.dev/docs/", "2026-04-11"),
+            ("https://sceneview.dev/llms-full.txt", "2026-04-11"),
+            ("https://sceneview.dev/llms.txt", "2026-11-18"),
+            ("https://sceneview.dev/nested/", "2026-04-11"),
+            ("https://sceneview.dev/view", "2026-11-18"),
+            ("https://sceneview.dev/viewer.html", "2026-04-11"),
+            ("https://sceneview.dev/web-demo/", "2026-04-11"),
         ], entries)
 
     def test_external_urls_follow_their_deployed_source_history(self):

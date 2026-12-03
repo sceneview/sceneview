@@ -16,7 +16,7 @@
     "model-viewer",
     "sceneview"
   ],
-  "homepage": "https://sceneview.github.io",
+  "homepage": "https://sceneview.dev",
   "repository": {
     "type": "git",
     "url": "https://github.com/sceneview/sceneview"

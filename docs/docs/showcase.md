@@ -1,10 +1,8 @@
 # Why SceneView
 
-SceneView is the only actively maintained, Compose-native 3D and AR library for Kotlin.
+SceneView is an open-source Compose-native 3D and AR library for Kotlin.
 It delivers Filament's physically-based rendering and ARCore's full AR capabilities through
 a declarative API that developers already understand. Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
-
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 ---
 
@@ -71,7 +69,7 @@ methods, no outdated patterns.
 
 ---
 
-## 46+ composable node types
+## Composable node types
 
 | Category | Nodes |
 |---|---|
@@ -84,8 +82,7 @@ methods, no outdated patterns.
 | **Drawing** | `LineNode`, `PathNode` — 3D polylines, measurements, animated paths |
 | **Physics** | `PhysicsNode` — rigid body simulation, collision, gravity |
 | **AR** | `AnchorNode`, `HitResultNode`, `AugmentedImageNode`, `AugmentedFaceNode`, `CloudAnchorNode`, `StreetscapeGeometryNode` |
-| **XR** | `XRScene` — spatial computing with the same composable API |
-| **Structure** | `Node` (grouping/pivots), `CameraNode`, `MeshNode` |
+| **Structure** | `Node` (grouping/pivots), `SecondaryCamera`, `MeshNode` |
 
 ---
 
@@ -176,10 +173,10 @@ attach 3D objects to landmarks. Front-camera AR.
 
 | Metric | Value |
 |---|---|
-| **Node types** | 46+ composable nodes |
+| **Node types** | Composable scene nodes |
 | **Rendering** | Google Filament — PBR, 60fps mobile |
 | **AR backend** | ARCore — latest features |
-| **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |
+| **Platforms** | Android (stable), web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
 | **Model viewer** | ~5 lines of Kotlin |
 | **AR placement** | ~15 lines of Kotlin |

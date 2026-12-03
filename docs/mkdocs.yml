@@ -2,7 +2,7 @@ site_name: SceneView
 site_description: "SceneView: open-source 3D and AR for Android (Jetpack Compose, Filament, ARCore), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0. The maintained successor to Google Sceneform."
 # The docs are deployed under /docs/ (docs.yml builds into site/docs). site_url must say so,
 # or every canonical link and docs/sitemap.xml entry points to a 404 at the site root.
-site_url: https://sceneview.github.io/docs/
+site_url: https://sceneview.dev/docs/
 repo_url: https://github.com/sceneview/sceneview
 repo_name: sceneview/sceneview
 edit_uri: edit/main/docs/docs/
@@ -29,14 +29,13 @@ theme:
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
-  # No web font: the system font (Roboto on Android, SF on Apple). extra.css names it.
-  font: false
+  font:
+    text: Inter
+    code: JetBrains Mono
   # The same mark as the home page's header (website-static/index.html, #i-logo).
   logo: assets/images/logo-sceneview.svg
   favicon: assets/images/favicon.png
   features:
-    - navigation.tabs
-    - navigation.tabs.sticky
     - navigation.sections
     - navigation.expand
     - navigation.top
@@ -53,35 +52,23 @@ theme:
     - toc.follow
     - announce.dismiss
 
-# Eight top-level entries: each is a tab in the header, and sixteen overflowed it (the last
-# ones were cut off at 1440 px). Grouping keeps every page and every URL where it was.
+# Documentation sections live in the sidebar beneath the shared site navigation.
 nav:
-  - Home: index.md
+  - Documentation: index.md
   - Get Started:
     - Which 3D & AR library: 3d-ar-library.md
     - Quickstart: quickstart.md
-    - Quickstart (Apple — end of life): quickstart-ios.md
     - Quickstart (Web): quickstart-web.md
     - Quickstart (TV): quickstart-tv.md
-    - Quickstart (Flutter — end of life): quickstart-flutter.md
-    - Quickstart (React Native — end of life): quickstart-react-native.md
     - Sceneform replacement: sceneform-replacement.md
     - Platforms: platforms.md
     - API Cheatsheet: cheatsheet.md
-    - API Cheatsheet (Apple): cheatsheet-ios.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
     - Recipes:
       - Overview: recipes.md
-      - AR distance and clearance: recipes/ar-measure-and-fit.md
-      - Native AR product placement: recipes/native-ar-product-placement.md
-      - GLB animation and lighting: recipes/glb-animation-studio-relight.md
-      - Migrate 2.x and 3.x to 4.x: recipes/migrate-2x-to-4x.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
-      - iOS visual polish: recipes/ios-visual-polish.md
-      - Sketchfab streaming: recipes/sketchfab-streaming.md
-      - Demo settings sheet: recipes/demo-settings-sheet.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
@@ -89,7 +76,6 @@ nav:
     - Architecture: architecture.md
     - Compose Multiplatform: compose-multiplatform.md
     - Android XR: android-xr.md
-    - visionOS Spatial Computing: visionos-spatial.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
     - Performance: performance.md
@@ -98,15 +84,11 @@ nav:
     - Why SceneView: showcase.md
     - Use Cases: use-cases.md
     - Use with AI Coding Agents: ai-agents.md
-    - AI-Assisted Development: ai-development.md
-    - Use SceneView with AI Assistants: ai-context.md
     - vs. Alternatives: comparison.md
   - Codelabs:
     - codelabs/index.md
     - 3D with Compose: codelabs/codelab-3d-compose.md
     - AR with Compose: codelabs/codelab-ar-compose.md
-    - 3D with SwiftUI (end of life): codelabs/codelab-3d-swiftui.md
-    - AR with SwiftUI (end of life): codelabs/codelab-ar-swiftui.md
     - Dynamic Sky: codelabs/guide-dynamic-sky.md
     - Lines & Text: codelabs/guide-lines-text.md
     - Physics: codelabs/guide-physics.md
@@ -114,11 +96,11 @@ nav:
   - API:
     - API (3D — sceneview): https://github.com/sceneview/sceneview/tree/main/sceneview
     - API (AR — arsceneview): https://github.com/sceneview/sceneview/tree/main/arsceneview
-    - llms.txt (AI-first reference): https://sceneview.github.io/llms.txt
+    - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
   - Samples:
     - Samples: samples.md
-    - Samples (Apple): samples-ios.md
     - Try the Demo: try.md
+  - End of life: end-of-life.md
   - Community:
     - Community: community.md
     - Contribute: contributing.md
@@ -130,11 +112,11 @@ nav:
 # `extra:` twice (analytics + feedback here, social/generator/version further down), so
 # the second mapping silently replaced the first and MkDocs Material rendered the docs
 # site with NO `gtag/js` at all and no "Was this page helpful?" widget. The deployed
-# sceneview.github.io/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
+# sceneview.dev/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
-  # docs had no way back to sceneview.github.io but the browser's back button.
-  homepage: https://sceneview.github.io/
+  # docs had no way back to sceneview.dev but the browser's back button.
+  homepage: https://sceneview.dev/
   analytics:
     provider: google
     # GA4 Property: SceneView Website | Stream ID: 14357002837
@@ -167,6 +149,9 @@ extra:
 hooks:
   - hooks/markdown_pages.py
 
+exclude_docs: |
+  internal/
+
 plugins:
   - search
   - social
@@ -174,10 +159,7 @@ plugins:
 markdown_extensions:
   - admonition
   - pymdownx.details
-  - pymdownx.superfences:
-      custom_fences:
-        - name: kotlin
-          class: language-kotlin
+  - pymdownx.superfences
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span

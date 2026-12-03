@@ -114,6 +114,8 @@ fun ProductCard(product: Product) {
 
 ### Bottom sheet with AR
 
+This replaces the demo settings-sheet guide: use a Material 3 sheet over the AR scene.
+
 ```kotlin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -260,7 +262,7 @@ android.defaultConfig {
 ```
 
 Step-by-step Cloud Console setup (project, billing, API enable, key restrictions):
-[`samples/android-demo/ARCORE_CLOUD_SETUP.md`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/ARCORE_CLOUD_SETUP.md).
+[ARCore Cloud setup](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/ARCORE_CLOUD_SETUP.md).
 
 > Plain plane-finding, hit-testing, face mesh, image detection, and AR camera streaming do
 > NOT need the API key. Only the three modes above hit the Cloud backend.

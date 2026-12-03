@@ -19,616 +19,71 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
   <script src="/assets/analytics.js"></script>
-  <script src="/assets/support.js" defer></script>
-  <title>3D Scan use cases — replay a room, floor area, room outline | SceneView</title>
+  <title>Room scan with SceneView</title>
   <meta name="description" content="Three things a 3D scan of a room, taken with a phone, is good for today with SceneView: replay a room later, read how much floor it covers, draw its outline. A picture and the smallest code for each.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sceneview.github.io/use-cases.html">
-  <meta property="og:title" content="3D Scan use cases — SceneView">
+  <link rel="canonical" href="https://sceneview.dev/use-cases.html">
+  <meta property="og:title" content="Room scan with SceneView">
   <meta property="og:description" content="Replay a room later, read how much floor it covers, draw its outline. What works today, what does not, and the smallest code for each.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/use-cases.html">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:url" content="https://sceneview.dev/use-cases.html">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="3D Scan use cases — SceneView">
+  <meta name="twitter:title" content="Room scan with SceneView">
   <meta name="twitter:description" content="Replay a room later, read how much floor it covers, draw its outline: what works today and the code behind it.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-  <meta name="theme-color" content="#005bc1">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ===== USE CASES PAGE ===== */
-    .uc-page {
-      /* Spacing, radius and type steps from DESIGN.md. styles.css ships the colour tokens
-         only, so the page names the other steps once here and uses nothing else. */
-      --uc-space-xs: 4px;
-      --uc-space-sm: 8px;
-      --uc-space-md: 16px;
-      --uc-space-lg: 24px;
-      --uc-space-xl: 32px;
-      --uc-space-2xl: 48px;
-      --uc-space-3xl: 64px;
-      --uc-space-4xl: 96px;
-      --uc-radius-xs: 8px;
-      --uc-radius-sm: 12px;
-      --uc-radius-md: 16px;
-      --uc-radius-lg: 24px;
-      --uc-radius-full: 9999px;
-      --uc-text-hero: clamp(2.5rem, 6vw, 4rem);
-      --uc-text-section: clamp(1.75rem, 4vw, 2.5rem);
-      --uc-text-card-title: 1.125rem;
-      --uc-text-body: 1rem;
-      --uc-text-small: 0.9rem;
-      --uc-text-xs: 0.85rem;
-      --uc-measure: 1120px;
-      --uc-shot-width: 340px;
-      --uc-shot-width-wide: 448px;
-      --uc-dot: 8px;
 
-      padding-top: var(--nav-height);
-      color: var(--color-on-surface);
-    }
 
-    .uc-wrap {
-      max-width: var(--uc-measure);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-      position: relative;
-    }
 
-    /* Hero */
-    .uc-hero {
-      position: relative;
-      overflow: hidden;
-      padding: var(--uc-space-4xl) 0 var(--uc-space-3xl);
-    }
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
 
-    .uc-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, color-mix(in srgb, var(--color-primary) 9%, transparent) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    .uc-hero__eyebrow {
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform:none;
-      color: var(--color-primary);
-      margin-bottom: var(--uc-space-md);
-    }
-
-    .uc-hero__title {
-      font-size: var(--uc-text-hero);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      max-width: 18ch;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: var(--uc-space-lg);
-    }
-
-    .uc-hero__lead {
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-index {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--uc-space-md);
-      margin-top: var(--uc-space-2xl);
-    }
-
-    .uc-index__item {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uc-space-sm);
-      padding: var(--uc-space-lg);
-      border-radius: var(--uc-radius-md);
-      background: var(--color-surface-container-lowest);
-      box-shadow: var(--shadow-card);
-      color: inherit;
-      text-decoration: none;
-      transition: transform var(--duration-short) var(--ease-expressive);
-    }
-
-    .uc-index__item:hover {
-      transform: translateY(calc(-1 * var(--uc-space-xs)));
-    }
-
-    .uc-index__num {
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-      color: var(--color-primary);
-    }
-
-    .uc-index__title {
-      font-size: var(--uc-text-card-title);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      line-height: 1.3;
-    }
-
-    .uc-index__who {
-      font-size: var(--uc-text-small);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* One use case */
-    .uc-case {
-      padding: var(--uc-space-3xl) 0;
-      border-top: 1px solid var(--color-outline-variant);
-      scroll-margin-top: var(--nav-height);
-    }
-
-    .uc-case__head {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--uc-space-md);
-      margin-bottom: var(--uc-space-xl);
-    }
-
-    .uc-case__num {
-      flex: none;
-      display: grid;
-      place-items: center;
-      width: var(--uc-space-2xl);
-      height: var(--uc-space-2xl);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-card-title);
-      font-weight: 800;
-      color: var(--color-primary);
-      background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-    }
-
-    .uc-case__title {
-      font-size: var(--uc-text-section);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-    }
-
-    .uc-case__who {
-      margin-top: var(--uc-space-sm);
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-case__top {
-      display: grid;
-      grid-template-columns: minmax(0, var(--uc-shot-width)) minmax(0, 1fr);
-      gap: var(--uc-space-2xl);
-      align-items: start;
-    }
-
-    .uc-case__top--wide {
-      grid-template-columns: minmax(0, var(--uc-shot-width-wide)) minmax(0, 1fr);
-    }
-
-    .uc-case__side {
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    /* Picture */
-    .uc-shot {
-      margin: 0;
-    }
-
-    .uc-shot__frame {
-      border-radius: var(--uc-radius-md);
-      overflow: hidden;
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container-low);
-      box-shadow: var(--shadow-card);
-    }
-
-    .uc-shot__img {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    .uc-shot__img--dark,
-    [data-theme="dark"] .uc-shot__img--light {
-      display: none;
-    }
-
-    [data-theme="dark"] .uc-shot__img--dark {
-      display: block;
-    }
-
-    .uc-shot figcaption {
-      margin-top: var(--uc-space-sm);
-      font-size: var(--uc-text-xs);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Text column */
-    .uc-facts {
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    .uc-status {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--uc-space-sm);
-    }
-
-    .uc-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--uc-space-sm);
-      padding: var(--uc-space-xs) var(--uc-space-md);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-xs);
-      font-weight: 700;
-    }
-
-    .uc-pill::before {
-      content: '';
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-radius: var(--uc-radius-full);
-      background: currentColor;
-    }
-
-    .uc-pill--live {
-      color: var(--color-status-stable);
-      background: color-mix(in srgb, var(--color-status-stable) 12%, transparent);
-    }
-
-    .uc-pill--soon {
-      color: var(--color-status-soon);
-      background: color-mix(in srgb, var(--color-status-soon) 14%, transparent);
-    }
-
-    .uc-block__title {
-      font-size: var(--uc-text-card-title);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-bottom: var(--uc-space-sm);
-    }
-
-    .uc-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: var(--uc-space-sm);
-    }
-
-    .uc-list li {
-      position: relative;
-      padding-left: var(--uc-space-lg);
-      font-size: var(--uc-text-body);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-list li::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0.6em;
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-radius: var(--uc-radius-full);
-      background: var(--color-primary);
-    }
-
-    .uc-list--limits li::before {
-      background: var(--color-outline-variant);
-    }
-
-    .uc-page strong {
-      color: var(--color-on-surface);
-      font-weight: 600;
-    }
-
-    .uc-page :not(pre) > code {
-      font-family: var(--font-mono);
-      font-size: 0.875em;
-      padding: 0 var(--uc-space-xs);
-      border-radius: var(--uc-radius-xs);
-      background: var(--color-surface-container);
-      color: var(--color-on-surface);
-      overflow-wrap: anywhere;
-    }
-
-    .uc-page a:not(.uc-index__item):not(.uc-btn) {
-      color: var(--color-primary);
-      text-decoration: underline;
-      text-underline-offset: var(--uc-space-xs);
-    }
-
-    .uc-coming {
-      padding: var(--uc-space-md) var(--uc-space-lg);
-      border-radius: var(--uc-radius-md);
-      border: 1px dashed var(--color-outline-variant);
-      background: var(--color-surface-container-low);
-      display: grid;
-      gap: var(--uc-space-sm);
-      justify-items: start;
-    }
-
-    .uc-coming p {
-      font-size: var(--uc-text-small);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Code */
-    .uc-code {
-      margin-top: var(--uc-space-2xl);
-      display: grid;
-      gap: var(--uc-space-lg);
-      min-width: 0;
-    }
-
-    .uc-code__intro {
-      font-size: var(--uc-text-body);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 72ch;
-    }
-
-    .uc-code .code-card {
-      min-width: 0;
-    }
-
-    .uc-code .code-card__body pre {
-      font-size: var(--uc-text-xs);
-      line-height: 1.65;
-    }
-
-    .uc-syn-comment {
-      opacity: 0.6;
-    }
-
-    /* The SwiftUI version, folded so the page stays readable */
-    .uc-fold {
-      min-width: 0;
-      border-radius: var(--uc-radius-md);
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container-lowest);
-    }
-
-    .uc-fold > summary {
-      display: flex;
-      align-items: center;
-      gap: var(--uc-space-md);
-      padding: var(--uc-space-md) var(--uc-space-lg);
-      cursor: pointer;
-      list-style: none;
-      font-size: var(--uc-text-body);
-      line-height: 1.5;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-fold > summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .uc-fold > summary::after {
-      content: '';
-      flex: none;
-      margin-left: auto;
-      width: var(--uc-dot);
-      height: var(--uc-dot);
-      border-right: 2px solid var(--color-primary);
-      border-bottom: 2px solid var(--color-primary);
-      transform: rotate(45deg);
-      transition: transform var(--duration-short) var(--ease-expressive);
-    }
-
-    .uc-fold[open] > summary::after {
-      transform: rotate(225deg);
-    }
-
-    .uc-fold__logo {
-      flex: none;
-      width: var(--uc-space-md);
-      height: var(--uc-space-md);
-      object-fit: contain;
-    }
-
-    .uc-fold .code-card {
-      margin: 0 var(--uc-space-md) var(--uc-space-md);
-    }
-
-    .uc-sources {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uc-space-sm) var(--uc-space-lg);
-      font-size: var(--uc-text-small);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-    }
-
-    .uc-sources__label {
-      font-weight: 700;
-      color: var(--color-on-surface);
-    }
-
-    /* Try it */
-    .uc-try {
-      padding: var(--uc-space-3xl) 0 var(--uc-space-4xl);
-      border-top: 1px solid var(--color-outline-variant);
-    }
-
-    .uc-try__title {
-      font-size: var(--uc-text-section);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      margin-bottom: var(--uc-space-md);
-    }
-
-    .uc-try__text {
-      font-size: var(--uc-text-card-title);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 62ch;
-    }
-
-    .uc-try__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uc-space-md);
-      margin-top: var(--uc-space-xl);
-    }
-
-    .uc-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: var(--uc-space-md) var(--uc-space-xl);
-      border-radius: var(--uc-radius-full);
-      font-size: var(--uc-text-body);
-      font-weight: 700;
-      text-decoration: none;
-      color: var(--color-primary);
-      border: 2px solid var(--color-outline-variant);
-      transition: transform var(--duration-short) var(--ease-spring);
-    }
-
-    .uc-btn:hover {
-      transform: scale(1.03);
-    }
-
-    .uc-btn--primary {
-      background: var(--color-primary);
-      border-color: var(--color-primary);
-      color: var(--color-surface);
-    }
-
-    .uc-try__note {
-      margin-top: var(--uc-space-xl);
-      font-size: var(--uc-text-xs);
-      line-height: 1.6;
-      color: var(--color-on-surface-variant);
-      max-width: 72ch;
-    }
-
-    @media (max-width: 1024px) {
-      .uc-index {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 768px) {
-      .uc-hero {
-        padding: var(--uc-space-3xl) 0 var(--uc-space-2xl);
-      }
-
-      .uc-case {
-        padding: var(--uc-space-2xl) 0;
-      }
-
-      .uc-case__top,
-      .uc-case__top--wide {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--uc-space-xl);
-      }
-
-      .uc-shot {
-        max-width: var(--uc-shot-width);
-      }
-
-      .uc-case__top--wide .uc-shot {
-        max-width: var(--uc-shot-width-wide);
-      }
-
-      .uc-fold > summary {
-        padding: var(--uc-space-md);
-      }
-
-      .uc-fold .code-card {
-        margin: 0 var(--uc-space-sm) var(--uc-space-sm);
-      }
-
-      .uc-code .code-card__header {
-        padding: var(--uc-space-md);
-      }
-
-      .uc-code .code-card__body {
-        padding: var(--uc-space-md);
-      }
-    }
-
-    @media (max-width: 480px) {
-      .uc-case__head {
-        flex-direction: column;
-        gap: var(--uc-space-sm);
-      }
-
-      .uc-btn {
-        width: 100%;
-        justify-content: center;
-      }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
-<body>
+<script src="/assets/site-data.js" defer></script></head>
+<body data-sheet-use-cases>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main class="uc-page">
 
     <!-- ===== HERO ===== -->
-    <section class="uc-hero">
+    <section class="uc-hero page-intro">
       <div class="uc-wrap">
-        <p class="uc-hero__eyebrow">3D Scan &middot; use cases</p>
-        <h1 class="uc-hero__title">Three things a 3D scan of a room is good for</h1>
-        <p class="uc-hero__lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
 
-        <nav class="uc-index" aria-label="Use cases on this page">
-          <a class="uc-index__item" href="#remember-the-room">
-            <span class="uc-index__num">1</span>
+        <h1 class="uc-hero__title">Room scan with SceneView</h1>
+        <p class="uc-hero__lead lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
+
+        <nav class="uc-index" aria-label="Room scan examples">
+          <a class="uc-index__item card" href="#remember-the-room">
+
             <span class="uc-index__title">Remember how the room looked</span>
             <span class="uc-index__who">A tenant on the day they get the keys.</span>
           </a>
-          <a class="uc-index__item" href="#floor-area">
-            <span class="uc-index__num">2</span>
+          <a class="uc-index__item card" href="#floor-area">
+
             <span class="uc-index__title">How much floor does this room cover?</span>
             <span class="uc-index__who">A floor fitter who needs a first figure for a quote.</span>
           </a>
-          <a class="uc-index__item" href="#room-outline">
-            <span class="uc-index__num">3</span>
+          <a class="uc-index__item card" href="#room-outline">
+
             <span class="uc-index__title">A room outline for a listing</span>
             <span class="uc-index__who">An estate agent who wants a shape next to the photos.</span>
           </a>
@@ -639,14 +94,14 @@
     <div class="uc-wrap">
 
       <!-- ===== 1. REMEMBER THE ROOM ===== -->
-      <article class="uc-case" id="remember-the-room">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">1</span>
+      <article class="uc-case section" id="remember-the-room">
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">Remember how the room looked</h2>
             <p class="uc-case__who">A tenant gets the keys to an empty flat and wants to keep how each room looked that day, to look at again when they move out.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top">
           <figure class="uc-shot">
@@ -657,12 +112,10 @@
             <figcaption>The Android demo replaying the recording that ships with it: a real room, walked with a phone. Drag to look around, slide the timeline to go back to any moment.</figcaption>
           </figure>
 
-          <div class="uc-facts">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live">Works today</span>
-            </div>
+          <div class="uc-facts fact-grid">
 
-            <div class="uc-block">
+
+            <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app:</strong> open 3D Scan and move around the room, pausing whenever you need to. Finish shows what you captured, so you can keep scanning or tap Save scan; the replay then opens on the room rebuilt in 3D, the path you walked, and the camera picture from each moment. Sessions stay on the phone and can be opened again later.</li>
@@ -670,7 +123,7 @@
               </ul>
             </div>
 
-            <div class="uc-block">
+            <div class="uc-block card">
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li>The SDK plays the recording back through the camera view. The 3D room you can turn around in the picture is demo code you can copy, not one SDK call.</li>
@@ -683,7 +136,7 @@
 
         <div class="uc-code">
           <p class="uc-code__intro">The smallest version: a <strong>Scan</strong> button that starts recording, a <strong>Replay</strong> button that stops and plays the file back.</p>
-          <div class="code-card code-card--kotlin">
+          <div class="code-card code-card--kotlin card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
                 <img src="assets/brand/kotlin.svg" alt="" width="16" height="16" class="code-card__lang-logo">
@@ -696,7 +149,7 @@
               </div>
             </div>
             <div class="code-card__body">
-<pre><code><span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
+<pre class="code"><code><span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.recording.rememberARRecorder
 <span class="syn-pink">import</span> java.io.<span class="syn-purple">File</span>
 
@@ -722,9 +175,9 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life at 4.68.0):</strong> <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">No new releases</a>. Retained example: record a video of the walk. There is no replay on iPhone in the SDK.</span></summary>
-          <div class="code-card code-card--swift">
+          <details class="uc-fold card">
+            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">No new releases</a>. Retained example: record a video of the walk. There is no replay on iPhone in the SDK.</span></summary>
+          <div class="code-card code-card--swift card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
                 <img src="assets/brand/swift.svg" alt="" width="16" height="16" class="code-card__lang-logo">
@@ -737,7 +190,7 @@
               </div>
             </div>
             <div class="code-card__body">
-<pre><code><span class="syn-purple">import</span> <span class="syn-pink">SwiftUI</span>
+<pre class="code"><code><span class="syn-purple">import</span> <span class="syn-pink">SwiftUI</span>
 <span class="syn-purple">import</span> <span class="syn-pink">SceneViewSwift</span>
 
 <span class="syn-purple">struct</span> <span class="syn-pink">RoomMemory</span>: <span class="syn-pink">View</span> {
@@ -770,21 +223,21 @@
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRerunDemo.kt" target="_blank" rel="noopener">ARRerunDemo.kt</a>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunScan.kt" target="_blank" rel="noopener">RerunScan.kt</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">RerunReplayScene.kt</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">Recorded room replay</a>
             <a href="https://github.com/sceneview/sceneview/tree/main/samples/ios-demo/SceneViewDemo/Views/Demos/Rerun" target="_blank" rel="noopener">iOS demo: Rerun/</a>
           </p>
         </div>
       </article>
 
       <!-- ===== 2. FLOOR AREA ===== -->
-      <article class="uc-case" id="floor-area">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">2</span>
+      <article class="uc-case section" id="floor-area">
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">How much floor does this room cover?</h2>
             <p class="uc-case__who">A floor fitter visiting a customer wants a first figure for the quote before getting the tape measure out.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top uc-case__top--wide">
           <div class="uc-case__side">
@@ -795,18 +248,13 @@
             </div>
             <figcaption>The same replay, top of the screen. The last line is the room: two lengths and the floor they make.</figcaption>
           </figure>
-          <div class="uc-coming">
-            <span class="uc-pill uc-pill--soon">In review, not in the app yet</span>
-            <p>A room size that holds steady while you are still scanning (<a href="https://github.com/sceneview/sceneview/pull/4399" target="_blank" rel="noopener">#4399</a>), and the room size in the iPhone demo (<a href="https://github.com/sceneview/sceneview/pull/4402" target="_blank" rel="noopener">#4402</a>).</p>
-          </div>
+
           </div>
 
-          <div class="uc-facts">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live">Works today, as an estimate</span>
-            </div>
+          <div class="uc-facts fact-grid">
 
-            <div class="uc-block">
+
+            <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay reads the room off the scan and shows it as <code>Room 3.9 &times; 3.8 m &middot; 15 m&sup2;</code> &mdash; the rectangle that fits the floor, squared to the walls.</li>
@@ -814,11 +262,11 @@
               </ul>
             </div>
 
-            <div class="uc-block">
+            <div class="uc-block card">
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li>It is an estimate, never a surveyed figure. It grows as you walk, and floor hidden under a bed or a sofa is not counted until the camera has seen it.</li>
-                <li>The demo's rectangle reads right on the bundled room and too large on big or open spaces: a terrace of about 11.8 &times; 5.8 m read 19 &times; 8.6 m (<a href="https://github.com/sceneview/sceneview/issues/4328" target="_blank" rel="noopener">#4328</a>).</li>
+                <li>Room measurements are estimates. Check dimensions on site before making fitting decisions.</li>
                 <li>The rectangle is demo code to copy. The code below uses the SDK alone and counts the floor the camera has seen, which is a different, smaller figure.</li>
               </ul>
             </div>
@@ -828,7 +276,7 @@
 
         <div class="uc-code">
           <p class="uc-code__intro">The smallest version: add up the floor the phone has found so far and show it in square metres.</p>
-          <div class="code-card code-card--kotlin">
+          <div class="code-card code-card--kotlin card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
                 <img src="assets/brand/kotlin.svg" alt="" width="16" height="16" class="code-card__lang-logo">
@@ -841,12 +289,13 @@
               </div>
             </div>
             <div class="code-card__body">
-<pre><code><span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
+<pre class="code"><code><span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
 <span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">TrackingState</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.polygon
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.subsumedBy
 <span class="syn-pink">import</span> kotlin.math.abs
+<span class="syn-pink">import</span> kotlin.math.roundToInt
 
 <span class="uc-syn-comment">/** Surface of one detected patch, in m², from its outline (x, z pairs). */</span>
 <span class="syn-pink">fun</span> <span class="syn-purple">Plane</span>.<span class="syn-blue">area</span>(): <span class="syn-purple">Float</span> {
@@ -874,8 +323,9 @@
                 }
                 <span class="uc-syn-comment">// The floor is the lowest level surface; a table or a bed sits higher.</span>
                 <span class="syn-pink">val</span> floorY = level.minOfOrNull { it.centerPose.<span class="syn-blue">ty</span>() } ?: <span class="syn-orange">0f</span>
+                <span class="uc-syn-comment">// Rounded to 0.1 m²: the text recomposes only when the figure changes.</span>
                 squareMetres = level.filter { it.centerPose.<span class="syn-blue">ty</span>() &lt; floorY + <span class="syn-orange">0.2f</span> }
-                    .sumOf { it.<span class="syn-blue">area</span>().<span class="syn-blue">toDouble</span>() }.<span class="syn-blue">toFloat</span>()
+                    .sumOf { it.<span class="syn-blue">area</span>().<span class="syn-blue">toDouble</span>() }.<span class="syn-blue">let</span> { (it * <span class="syn-orange">10</span>).<span class="syn-blue">roundToInt</span>() / <span class="syn-orange">10f</span> }
             }
         )
         <span class="syn-purple">Text</span>(<span class="syn-green">"%.1f m² of floor seen"</span>.<span class="syn-blue">format</span>(squareMetres), <span class="syn-purple">Modifier</span>.<span class="syn-blue">align</span>(<span class="syn-purple">Alignment</span>.<span class="syn-purple">BottomCenter</span>))
@@ -883,9 +333,9 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life at 4.68.0):</strong> the same figure from ARKit, which tells the floor apart from tables and seats.</span></summary>
-          <div class="code-card code-card--swift">
+          <details class="uc-fold card">
+            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> the same figure from ARKit, which tells the floor apart from tables and seats.</span></summary>
+          <div class="code-card code-card--swift card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
                 <img src="assets/brand/swift.svg" alt="" width="16" height="16" class="code-card__lang-logo">
@@ -898,7 +348,7 @@
               </div>
             </div>
             <div class="code-card__body">
-<pre><code><span class="syn-purple">import</span> <span class="syn-pink">ARKit</span>
+<pre class="code"><code><span class="syn-purple">import</span> <span class="syn-pink">ARKit</span>
 <span class="syn-purple">import</span> <span class="syn-pink">SwiftUI</span>
 <span class="syn-purple">import</span> <span class="syn-pink">SceneViewSwift</span>
 
@@ -946,14 +396,14 @@
       </article>
 
       <!-- ===== 3. ROOM OUTLINE ===== -->
-      <article class="uc-case" id="room-outline">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">3</span>
+      <article class="uc-case section" id="room-outline">
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">A room outline for a listing</h2>
             <p class="uc-case__who">An estate agent wants the shape of the living room, with its two lengths, to put next to the photos.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top uc-case__top--wide">
           <figure class="uc-shot">
@@ -964,13 +414,10 @@
             <figcaption>The same replay in the demo's Map view, the floor seen from above: the thin line is the outline of the floor the scan found, the two labels are its lengths.</figcaption>
           </figure>
 
-          <div class="uc-facts">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live">On screen today</span>
-              <span class="uc-pill uc-pill--soon">No plan file</span>
-            </div>
+          <div class="uc-facts fact-grid">
 
-            <div class="uc-block">
+
+            <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay draws the outline of the floor with its two lengths, and a <strong>Map</strong> button turns the view to look at the room from straight above.</li>
@@ -978,7 +425,7 @@
               </ul>
             </div>
 
-            <div class="uc-block">
+            <div class="uc-block card">
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li><strong>There is no plan to download.</strong> Neither the SDK nor the demo writes a PDF, an image or a drawing file of the outline. Today the way to put it in a listing is a screenshot of the view from above.</li>
@@ -992,7 +439,7 @@
 
         <div class="uc-code">
           <p class="uc-code__intro">The smallest version: take the biggest patch of floor, lay its corners flat, and draw the shape under the camera view.</p>
-          <div class="code-card code-card--kotlin">
+          <div class="code-card code-card--kotlin card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
                 <img src="assets/brand/kotlin.svg" alt="" width="16" height="16" class="code-card__lang-logo">
@@ -1005,7 +452,7 @@
               </div>
             </div>
             <div class="code-card__body">
-<pre><code><span class="syn-pink">import</span> androidx.compose.ui.geometry.<span class="syn-purple">Offset</span>
+<pre class="code"><code><span class="syn-pink">import</span> androidx.compose.ui.geometry.<span class="syn-purple">Offset</span>
 <span class="syn-pink">import</span> androidx.compose.ui.graphics.<span class="syn-purple">Path</span>
 <span class="syn-pink">import</span> androidx.compose.ui.graphics.drawscope.<span class="syn-purple">Stroke</span>
 <span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
@@ -1062,12 +509,12 @@
 }</code></pre>
             </div>
           </div>
-          <p class="uc-code__intro"><strong>SwiftUI (end of life at 4.68.0):</strong> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p>
+          <details class="uc-fold card"><summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span>SwiftUI (end of life)</span></summary><p> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p></details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">RoomMeasure.kt (outline and lengths)</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">RerunReplayScene.kt</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RerunExportFormat.kt" target="_blank" rel="noopener">RerunExportFormat.kt</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">Room outline and lengths</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">Recorded room replay</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RerunExportFormat.kt" target="_blank" rel="noopener">Recording export format</a>
           </p>
         </div>
       </article>
@@ -1076,9 +523,9 @@
       <section class="uc-try">
         <h2 class="uc-try__title">Try it on your phone</h2>
         <p class="uc-try__text">The scan and its replay are in the SceneView demo app, under <strong>3D Scan</strong>. It comes with a recorded room, so you can look around before scanning your own.</p>
-        <div class="uc-try__actions">
-          <a class="uc-btn uc-btn--primary" href="/open/?demo=ar-rerun" target="_blank" rel="noopener">Open it in the demo app</a>
-          <a class="uc-btn" href="/rerun/">Replay a session in the browser</a>
+        <div class="uc-try__actions actions">
+          <a class="uc-btn uc-btn--primary button btn btn--primary" href="/open/?demo=ar-rerun" target="_blank" rel="noopener">Open it in the demo app</a>
+          <a class="uc-btn button btn btn--secondary" href="/rerun/">Replay a session in the browser</a>
         </div>
         <p class="uc-try__note">Pictures on this page are crops of one screen, in its 3D view and its Map view: the Android demo replaying the recording bundled with the app, a real room walked with a phone. The Kotlin on this page is the same code as the recipes in <a href="https://github.com/sceneview/sceneview/blob/main/llms.txt" target="_blank" rel="noopener">llms.txt</a>, which the project's checks compile against the library.</p>
       </section>
@@ -1092,15 +539,14 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 </body>

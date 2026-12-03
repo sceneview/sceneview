@@ -1,0 +1,29 @@
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-privacy])) {
+.privacy-page{padding-top:0;}
+.privacy-hero{padding:calc(var(--space-4) * 20) 0 var(--space-48);text-align:left;position:relative;overflow:hidden;}
+.privacy-hero__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
+.privacy-hero__title{margin-bottom:var(--space-12);}
+.privacy-hero__updated{font:var(--web-body);color:var(--text-dim);}
+.privacy-content{max-width:var(--grid);margin:0 auto;padding:var(--space-48) var(--gutter) calc(var(--space-4) * 20);}
+.privacy-content h2{margin-top:calc(var(--space-4) * 10);margin-bottom:var(--space-12);padding-bottom:var(--space-8);border-bottom:1px solid var(--hairline);}
+.privacy-content h2:first-of-type{margin-top:0;}
+.privacy-content h3{margin-top:var(--space-24);margin-bottom:var(--space-8);}
+.privacy-content p{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-12);}
+.privacy-content ul{padding-left:var(--space-24);margin-bottom:var(--space-16);list-style:disc;}
+.privacy-content li{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-8);}
+.privacy-content table{border-collapse:collapse;width:100%;margin:var(--space-16) 0;font:var(--web-body);border-radius:var(--radius-card);overflow:hidden;border:1px solid var(--hairline);}
+.privacy-content th{padding:var(--space-12) var(--space-16);text-align:left;color:var(--text-dim);border-bottom:1px solid var(--hairline);}.privacy-content td{padding:var(--space-12) var(--space-16);text-align:left;color:var(--text-dim);border-bottom:1px solid var(--hairline);}
+.privacy-content th{background:var(--surface);font:var(--web-body);color:var(--text);}
+.privacy-content tr:last-child td{border-bottom:none;}
+.privacy-content a{color:var(--primary);transition:opacity var(--d-base);}
+.privacy-content a:hover{text-decoration:underline;opacity:0.85;}
+.privacy-content code{font:var(--web-code);font-variant-ligatures:none;padding:0.1em 0.35em;border-radius:var(--radius-card);background:var(--surface);color:var(--text);overflow-wrap:anywhere;}
+.privacy-content p code{white-space:nowrap;}
+@media (max-width: 768px) {.privacy-hero{padding:var(--space-48) 0 var(--space-32);}
+.privacy-content{padding:var(--space-32) var(--gutter) calc(var(--space-4) * 16);}}
+@media (max-width: 480px) {.privacy-hero{padding:var(--space-32) 0 var(--space-24);}
+.privacy-content{padding:var(--space-24) var(--gutter) var(--space-48);}
+.privacy-content table{font:var(--web-body);}
+.privacy-content th{padding:var(--space-8) var(--space-8);}.privacy-content td{padding:var(--space-8) var(--space-8);}}
+}

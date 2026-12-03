@@ -1,0 +1,13 @@
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-preview])) {
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font:var(--web-body);background:var(--surface);color:var(--text);min-height:100vh;}
+.header{display:flex;align-items:center;justify-content:space-between;padding:var(--space-12) var(--space-24);background:var(--surface);border-bottom:1px solid var(--hairline);}
+.header a{color:var(--text);text-decoration:none;font:var(--web-body);}
+.header .actions{display:flex;gap:var(--space-12);}
+.viewer{width:100%;height:calc(100vh - 56px);}
+canvas{width:100%!important;height:100%!important;display:block;}
+.empty{display:flex;align-items:center;justify-content:center;height:calc(100vh - 56px);text-align:left;color:var(--text);}
+.empty h2{color:var(--text);margin-bottom:var(--space-8);}
+.empty code{display:block;background:var(--surface);padding:var(--space-12) calc(var(--space-4) * 5);border-radius:var(--radius-card);margin-top:var(--space-16);font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
+}

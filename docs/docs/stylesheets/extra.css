@@ -1,141 +1,88 @@
-/* SceneView docs: plain Material for MkDocs, coloured by Material 3 roles.
- *
- * Every colour below is a Material 3 colour role from the one table in DESIGN.md
- * ("Colour roles"): source #005BC1, scheme Fidelity (it keeps the brand blue as
- * primary-container), @material/material-color-utilities 0.4.0, contrast 0. The site,
- * the docs and the apps share those values: change them in DESIGN.md first, never here
- * alone. The roles are mapped onto Material for MkDocs' own variables; nothing else is
- * restyled. Tertiary is not used. System font (mkdocs.yml has `font: false`). */
+@import url("/assets/design-tokens.css");
+@import url("/assets/chrome.css");
 
-:root,
-[data-md-color-scheme="default"] {
-  /* Light scheme */
-  --md-primary-fg-color: #004494;          /* primary */
-  --md-primary-fg-color--light: #005bc1;   /* primary-container */
-  --md-primary-fg-color--dark: #005bc1;    /* primary-container */
-  --md-primary-bg-color: #ffffff;          /* on-primary */
-  --md-primary-bg-color--light: #c9d9ff;   /* on-primary-container */
-  --md-accent-fg-color: #005bc1;           /* primary-container: link hover */
-  --md-accent-fg-color--transparent: rgba(0, 91, 193, 0.1);
-  --md-accent-bg-color: #ffffff;
-
-  --md-default-bg-color: #f9f9ff;          /* surface */
-  --md-default-fg-color: #191b22;          /* on-surface */
-  --md-default-fg-color--light: #424753;   /* on-surface-variant */
-  --md-default-fg-color--lighter: #727784; /* outline */
-  --md-default-fg-color--lightest: #c2c6d5; /* outline-variant */
-
-  --md-code-bg-color: #ecedf6;             /* surface-container */
-  --md-code-fg-color: #191b22;             /* on-surface */
-  --md-typeset-a-color: #004494;           /* primary */
-  --md-typeset-table-color: #c2c6d5;       /* outline-variant */
-  --md-footer-bg-color: #e7e7f1;           /* surface-container-high */
-  --md-footer-bg-color--dark: #e1e2eb;     /* surface-container-highest */
-  --md-footer-fg-color: #191b22;           /* on-surface */
-  --md-footer-fg-color--light: #424753;    /* on-surface-variant */
-  --md-footer-fg-color--lighter: #727784;  /* outline */
-
-  --sv-surface-container: #ecedf6;
-
-  /* System font: Roboto on Android, SF on Apple, Segoe UI on Windows. */
-  --md-text-font: system-ui, -apple-system, Roboto, "Segoe UI";
-  --md-code-font: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas;
+:root { --grid:var(--size-page-max); --gutter:var(--space-16); --md-text-font:"Inter"; --md-code-font:"JetBrains Mono"; }
+[data-md-color-scheme] {
+  --md-primary-fg-color:var(--primary); --md-primary-fg-color--light:var(--primary); --md-primary-fg-color--dark:var(--primary);
+  --md-primary-bg-color:var(--on-primary); --md-primary-bg-color--light:var(--on-primary);
+  --md-default-bg-color:var(--page); --md-default-fg-color:var(--text);
+  --md-default-fg-color--light:var(--text-dim); --md-default-fg-color--lighter:var(--text-faint); --md-default-fg-color--lightest:var(--hairline);
+  --md-accent-fg-color:var(--accent); --md-accent-bg-color:var(--on-primary);
+  --md-accent-fg-color--transparent:color-mix(in srgb,var(--accent) 10%,transparent);
+  --md-code-bg-color:var(--surface); --md-code-fg-color:var(--text); --md-typeset-a-color:var(--brand-sceneview-text);
+  --md-typeset-table-color:var(--hairline); --md-footer-bg-color:var(--page); --md-footer-fg-color:var(--text);
 }
 
-[data-md-color-scheme="slate"] {
-  /* Dark scheme: M3's dark surface, not black */
-  --md-primary-fg-color: #adc6ff;          /* primary */
-  --md-primary-fg-color--light: #c9d9ff;   /* on-primary-container */
-  --md-primary-fg-color--dark: #005bc1;    /* primary-container */
-  --md-primary-bg-color: #002e69;          /* on-primary */
-  --md-primary-bg-color--light: #c9d9ff;   /* on-primary-container */
-  --md-accent-fg-color: #c9d9ff;           /* on-primary-container: link hover */
-  --md-accent-fg-color--transparent: rgba(173, 198, 255, 0.12);
-  --md-accent-bg-color: #002e69;
-
-  --md-default-bg-color: #11131a;          /* surface */
-  --md-default-fg-color: #e1e2eb;          /* on-surface */
-  --md-default-fg-color--light: #c2c6d5;   /* on-surface-variant */
-  --md-default-fg-color--lighter: #8c909e; /* outline */
-  --md-default-fg-color--lightest: #424753; /* outline-variant */
-
-  --md-code-bg-color: #1d2026;             /* surface-container */
-  --md-code-fg-color: #e1e2eb;             /* on-surface */
-  --md-typeset-a-color: #adc6ff;           /* primary */
-  --md-typeset-table-color: #424753;       /* outline-variant */
-  --md-footer-bg-color: #1d2026;           /* surface-container */
-  --md-footer-bg-color--dark: #191b22;     /* surface-container-low */
-  --md-footer-fg-color: #e1e2eb;           /* on-surface */
-  --md-footer-fg-color--light: #c2c6d5;    /* on-surface-variant */
-  --md-footer-fg-color--lighter: #8c909e;  /* outline */
-
-  --sv-surface-container: #1d2026;
+/* Material retains its search dialog, drawer and generated reference layout. */
+body { background:var(--page); color:var(--text); }
+.masthead { flex-shrink:0; }
+.masthead .nav-shell { box-sizing:border-box; width:100%; }
+.masthead .theme-button { cursor:pointer; font:var(--web-small); text-decoration:none; }
+.docs-tools .docs-drawer { display:none; margin-left:var(--space-8); }
+.docs-tools .md-search { color:var(--text); }
+.site-footer { box-sizing:border-box; }
+.md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+.md-typeset h1 { color:var(--text); font-weight:600; }
+.md-typeset .md-button { border-radius:var(--radius-full); }
+.md-typeset pre { font-variant-ligatures:none; }
+::selection { background:var(--inverse); color:var(--on-inverse); }
+@media (min-width:60em) {
+  .docs-tools .md-search { position:absolute; right:var(--gutter); top:0; }
+  .docs-tools .md-search:not(:focus-within) { visibility:hidden; pointer-events:none; }
+  [data-md-toggle="search"]:checked ~ .docs-tools .md-search { visibility:visible; pointer-events:auto; }
+}
+@media (max-width:76.234375em) { .docs-tools .docs-drawer { display:inline-flex; } }
+@media (max-width:820px) {
+  .masthead .nav-shell { gap:var(--space-8); }
+  .masthead .theme-button { padding:var(--space-8); }
 }
 
-/* Top app bar (M3): `surface` at rest, `surface-container` once content scrolls under
- * it. Elevation is read from the tint, not from a shadow. */
-.md-header,
-.md-tabs {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
+/* Keep the final column reachable without letting a table widen the article. */
+.md-content, .md-content__inner { min-width:0; }
+.md-typeset .md-typeset__scrollwrap { margin-inline:0; }
+.md-typeset .md-typeset__table { display:block; max-width:100%; overflow-x:auto; padding:0; }
+.md-typeset .table-scroll { max-width:100%; overflow-x:auto;  }
+.md-typeset table:not([class]) { display:table; width:100%; min-width:0; table-layout:auto; word-break:normal; }
+.md-typeset table:not([class]) :is(th,td) { min-width:0; white-space:normal; word-break:normal; overflow-wrap:normal; }
+.md-typeset table code { white-space:normal; overflow-wrap:normal; word-break:normal; }
+.md-typeset img.guide-portrait, .md-typeset .guide-portrait img {
+  display:block; width:auto; max-width:min(100%,320px); max-height:calc(100svh - var(--space-48)); object-fit:contain; margin-inline:auto;
 }
-.md-header--shadow,
-.md-header--shadow + .md-container .md-tabs {
-  background-color: var(--sv-surface-container);
-  box-shadow: none;
-}
-/* Drawer repository block: Material paints it in primary-dark; M3 keeps it a surface. */
-.md-nav__source {
-  background-color: var(--sv-surface-container);
-  color: var(--md-default-fg-color);
-}
-.md-header__button.md-logo img { height: 1.3rem; }
-.md-nav--primary .md-nav__title[for="__drawer"] {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
-}
-/* Nested drawer headers: Material paints them in a grey tint; M3 keeps them a surface. */
-@media screen and (max-width: 76.234375em) {
-  .md-nav--primary .md-nav__title:not([for="__drawer"]) {
-    background-color: var(--sv-surface-container);
-    color: var(--md-default-fg-color);
-  }
-}
-.md-tabs__link { color: var(--md-default-fg-color--light); opacity: 1; }
-.md-tabs__item--active .md-tabs__link,
-.md-tabs__link:hover,
-.md-tabs__link:focus { color: var(--md-typeset-a-color); }
-@media screen and (min-width: 60em) {
-  .md-search__form { background-color: var(--sv-surface-container); }
-  .md-search__form:hover { background-color: var(--sv-surface-container); }
-  .md-search__input,
-  .md-search__input::placeholder,
-  .md-search__input ~ .md-search__icon { color: var(--md-default-fg-color--light); }
+@media (max-width:820px) {
+  :root body .md-typeset h1 { font:var(--web-title); hyphens:none; overflow-wrap:normal; word-break:normal; }
+  .md-typeset img.guide-portrait, .md-typeset .guide-portrait img { max-width:min(100%,360px); }
 }
 
-/* Headlines take on-surface at M3 weight 400 instead of Material for MkDocs' light grey 300. */
-.md-typeset h1 {
-  color: var(--md-default-fg-color);
-  font-weight: 400;
+.docs-tools{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-12);padding:var(--space-8) var(--gutter);}
+.docs-tools label{font:var(--web-small);cursor:pointer;}
+
+/* Reserve a toolbar row; the copy control never covers source text. */
+.md-typeset .highlight { position:relative; }
+.md-typeset .highlight pre { padding-top:var(--space-32); }
+.md-typeset .highlight .md-clipboard { top:0; right:var(--space-4); }
+
+
+.docs-tools .theme-button { display:inline-flex; align-items:center; gap:var(--space-8); box-sizing:border-box; min-height:40px; padding:var(--space-8) var(--space-12); border:1px solid var(--outline); border-radius:var(--radius-full); background:var(--page); color:var(--text); font:var(--web-small); cursor:pointer; }
+@media (min-width:76.25em) { .docs-tools .docs-drawer { display:none; } }
+.md-typeset table.stacked-table { width:100%; table-layout:auto; border-collapse:collapse; font:var(--web-small); }
+.md-typeset table.stacked-table :is(td,th) { padding:var(--space-12); border-bottom:1px solid var(--hairline); vertical-align:top; text-align:left; }
+.md-typeset table.stacked-table th { color:var(--text); }
+.md-typeset table code { overflow-wrap:normal; word-break:normal; }
+.md-typeset pre code { font:var(--web-code); font-variant-ligatures:none; }
+.md-typeset .headerlink { opacity:0; }
+.md-typeset :is(h1,h2,h3):is(:hover,:focus-within) .headerlink { opacity:1; }
+@media(max-width:820px) {
+  .md-typeset table.stacked-table { display:block; min-width:0; }
+  .md-typeset table.stacked-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .md-typeset table.stacked-table tbody { display:block; }
+  .md-typeset table.stacked-table tr { display:block; border-bottom:1px solid var(--outline); padding-block:var(--space-12); }
+  .md-typeset table.stacked-table :is(td,th) { display:block; width:auto; min-width:0; max-width:none; padding:var(--space-8) var(--space-12); border:0; white-space:normal; overflow-wrap:break-word; }
+  .md-typeset table.stacked-table :is(td,th)::before { content:attr(data-label); display:block; font:var(--web-small); color:var(--text-dim); margin-bottom:var(--space-4); }
+  .md-typeset table.stacked-table code { white-space:normal; overflow-wrap:break-word; }
 }
 
-/* M3 common buttons are fully rounded. */
-.md-typeset .md-button { border-radius: 100rem; }
-
-/* Top app bar title: M3 Title Large is weight 400. */
-.md-header__topic:first-child { font-weight: 400; }
-
-/* M3 tabs: the active indicator is primary. */
-.js .md-typeset .tabbed-labels::before { background: var(--md-typeset-a-color); }
-
-/* M3 outlined button: the border takes the outline role, the label stays primary. */
-.md-typeset .md-button:not(.md-button--primary) { border-color: var(--md-default-fg-color--lighter); }
-
-/* On phones, code blocks keep the 16 dp page margin and their corners on every page
- * (Material for MkDocs runs top-level blocks edge to edge, tabbed ones not). */
-@media screen and (max-width: 44.984375em) {
-  .md-content__inner > pre,
-  .md-content__inner > .highlight { margin: 1em 0; }
-  .md-content__inner > pre code,
-  .md-content__inner > .highlight > pre > code { border-radius: .1rem; }
+.md-typeset .funnel-steps td:first-child code { white-space:nowrap; }
+/* Text diagrams are indented lists: on narrow screens they wrap instead of running off the right edge. */
+@media (max-width: 820px) {
+  .md-typeset .language-text pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }

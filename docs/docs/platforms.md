@@ -7,7 +7,7 @@ description: "Maintained: Android (Compose), web, and Compose Multiplatform desk
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
+**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 SceneView uses **native renderers per platform** for the best performance and tooling on each target. Shared logic (math, collision, geometry, animations) lives in `sceneview-core` via Kotlin Multiplatform.
 
@@ -18,15 +18,15 @@ SceneView uses **native renderers per platform** for the best performance and to
 | Platform | Renderer | Framework | Module | Status |
 |---|---|---|---|---|
 | **Android** | Filament | Jetpack Compose | `sceneview` / `arsceneview` | Stable |
-| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **Web** | Filament.js (WASM) | Kotlin/JS | `sceneview-web` | Alpha |
 | **Desktop** | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha (JDK 21+) |
 | **Android TV** | Filament | Compose TV | `sceneview` | Alpha |
+| **Compose Multiplatform** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (Android and Desktop viewer) |
+| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| **Compose Multiplatform** | per-platform | Compose Multiplatform | `sceneview-compose` | Android and Desktop maintained; iOS host depends on end-of-life SceneViewSwift |
 
 !!! note "Compose Multiplatform is a façade, not a platform"
     `sceneview-compose` gives you one `SceneViewer` composable from `commonMain` and
@@ -43,37 +43,25 @@ SceneView uses **native renderers per platform** for the best performance and to
 
 The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore (augmented reality) in Jetpack Compose composables.
 
-- **3D**: `SceneView { }` composable with 48+ node types
+- **3D**: `SceneView { }` composable with composable node types
 - **AR**: `ARSceneView { }` with plane detection, image tracking, face mesh, cloud anchors, geospatial
 - **Min SDK**: 24 (Android 7.0)
-- **Install**: `implementation("io.github.sceneview:sceneview:4.79.0")`
+- **Install**: `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")`
 
 [:octicons-arrow-right-24: Android Quickstart](quickstart.md)
 
 ---
 
-## iOS / macOS / visionOS — end of life at 4.68.0
-
-SceneViewSwift provides a native SwiftUI library powered by RealityKit and ARKit. Distributed as a Swift Package.
-
-- **3D**: `SceneView { }` with ModelNode, GeometryNode, LightNode, and more
-- **AR**: `ARSceneView()` with plane detection and tap-to-place (iOS only)
-- **Formats**: USDZ / Reality / USD through RealityKit; STL, OBJ, PLY and 3MF through `MeshAsset`. **No glTF / GLB** — RealityKit does not read it; convert with `tools/convert-usdz.sh`. See [Model formats](formats.md).
-- **Min versions**: iOS 18+, macOS 15+, visionOS 2+
-- **Install**: `.package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")`
-
-[:octicons-arrow-right-24: Apple Quickstart](quickstart-ios.md)
-
----
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Web
 
 SceneView Web uses **Filament.js** -- the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
 
 - **Rendering**: Same PBR quality as Android
-- **WebXR**: AR/VR support via WebXR API
+- **WebXR**: the Kotlin/JS package provides AR/VR session APIs. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
 - **Format**: glTF 2.0 / GLB (same as Android)
-- **Install**: `npm install sceneview-web` or use the Kotlin/JS Gradle module
+- **Install**: `npm install sceneview-web`
 
 [:octicons-arrow-right-24: Web Quickstart](quickstart-web.md)
 
@@ -81,7 +69,7 @@ SceneView Web uses **Filament.js** -- the same Filament rendering engine as Andr
 
 ## Desktop (Compose Desktop)
 
-The desktop actual of `sceneview-compose` renders with **Filament**, through the
+The Compose Multiplatform desktop viewer renders with **Filament**, through the
 community [filament-kmp](https://github.com/Erkko68/filament-kmp) JNI bindings: an
 offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 
@@ -90,11 +78,11 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 - **Framework**: Compose Desktop
 - **Requirements**: JDK 21+, no JVM flag (filament-kmp's JNI binding needs 17; the
   `kotlin-math` dependency ships JDK 21 bytecode)
-- **Install**: `implementation("io.github.sceneview:sceneview-compose:4.79.0")`
+- **Install**: `implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")`
 - **Sample**: `samples/desktop-demo/` — run it with `./gradlew :samples:desktop-demo:run`
 
 [:octicons-arrow-right-24: Compose Multiplatform](compose-multiplatform.md) ·
-[Desktop Filament decision record](desktop-filament.md)
+[Desktop setup and sample](compose-multiplatform.md)
 
 ---
 
@@ -110,49 +98,16 @@ SceneView works on Android TV using the same Filament renderer as mobile. The `S
 
 ---
 
-## Flutter — end of life at 4.68.0
-
-A Flutter plugin that bridges to native SceneView rendering on both Android (Filament) and iOS (RealityKit) via PlatformView.
-
-- **Android**: `ComposeView` hosting `SceneView { }` composable
-- **iOS**: `SceneViewerHostView`, the shared `SceneViewSwift` host, for the 3D path; AR keeps its own platform view
-- **Install**: `flutter_sceneview: 4.68.0` in pubspec.yaml ([pub.dev](https://pub.dev/packages/flutter_sceneview) — the packages named `sceneview` / `sceneview_flutter` are unrelated third-party uploads)
-
-[:octicons-arrow-right-24: Flutter Quickstart](quickstart-flutter.md)
-
----
-
-## React Native — end of life at 4.68.0
-
-A React Native module that bridges to native SceneView rendering on both Android (Filament) and iOS (RealityKit) via Fabric components.
-
-- **Android**: `SimpleViewManager` with `ComposeView` hosting `SceneView { }`
-- **iOS**: `RCTViewManager` with `SceneViewerHostView`, the shared `SceneViewSwift` host, for the 3D path; AR keeps its own platform view
-- **Install**: `npm install @sceneview-sdk/react-native@4.68.0`
-
-[:octicons-arrow-right-24: React Native Quickstart](quickstart-react-native.md)
-
----
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Architecture
 
 ```text
-+-------------------------------------------------+
-|              sceneview-core (KMP)                |
-|     math, collision, geometry, animations        |
-|         commonMain -> XCFramework                |
-+----------+---------------------+-----------------+
-           |                     |
-    +------v------+       +------v------+
-    |  sceneview  |       |SceneViewSwift|
-    |  (Android)  |       |   (Apple)    |
-    |  Filament   |       |  RealityKit  |
-    +------+------+       +------+------+
-           |                     |
-     Compose UI           SwiftUI (native)
-     Compose TV           Flutter (PlatformView)
-     Filament.js (Web)    React Native (Fabric)
-     Compose Desktop      KMP Compose (UIKitView)
+sceneview-core (Kotlin Multiplatform)
+  math · collision · geometry · animations
+  ├─ Android: Filament → Jetpack Compose / Compose TV
+  ├─ Web: Filament.js → browser canvas
+  └─ Desktop: Filament → Compose Multiplatform viewer
 ```
 
 **Key decision:** KMP shares **logic** (math, collision, geometry, animations), not **rendering**. Each platform uses its native renderer for the best performance, tooling, and platform integration.

@@ -1,6 +1,6 @@
 ---
 title: FAQ — SceneView 3D & AR SDK
-description: "Frequently asked questions about SceneView: setup, model formats, AR, performance, iOS support, and troubleshooting for Android and Apple platforms."
+description: "SceneView questions: setup, formats, AR and performance for Android, the web and desktop, plus end-of-life package support."
 ---
 
 # FAQ
@@ -9,7 +9,7 @@ description: "Frequently asked questions about SceneView: setup, model formats, 
 
 ### What is SceneView?
 
-SceneView is a declarative 3D and AR SDK for Android and Apple platforms. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables — the same way you write `Column { }` or `Row { }`. On iOS, macOS, and visionOS, SceneViewSwift provides the same declarative experience using SwiftUI and RealityKit. SwiftUI, Flutter and React Native are end of life at 4.68.0 and are not recommended for new code.
+SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).
 
 ### Is it free?
 
@@ -53,11 +53,11 @@ Do not use SceneView 2.x for this: it is no longer maintained, and 4.x replaced 
 
 ### Does it work with Kotlin Multiplatform / Compose Multiplatform?
 
-Yes. `io.github.sceneview:sceneview-compose` gives `commonMain` code a `SceneViewer(model = ModelSource.Asset("models/helmet.glb"))` composable that renders with Filament on Android and desktop (glTF / GLB) and RealityKit on iOS (`.usdz`). It is a viewer (load, orbit, light, tap), not AR. See [Compose Multiplatform](compose-multiplatform.md).
+Yes. `io.github.sceneview:sceneview-compose` gives `commonMain` code a `SceneViewer(model = ModelSource.Asset("models/helmet.glb"))` composable that renders with Filament on Android and desktop (glTF / GLB); the retained iOS host depends on end-of-life SceneViewSwift. It is a viewer (load, orbit, light, tap), not AR. See [Compose Multiplatform](compose-multiplatform.md).
 
 ### What model formats are supported?
 
-**glTF 2.0** (`.gltf` + `.bin`) and **GLB** (binary glTF). These are the industry standard — exported by Blender, Maya, 3ds Max, and most 3D tools.
+See [Model formats](formats.md) for the supported formats, conversion behavior and limits on each platform.
 
 ### Where do I put my model files?
 
@@ -117,7 +117,7 @@ LightNode(
 )
 ```
 
-Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as a Scene parameter.
+Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as the `mainLightNode` parameter of `SceneView`.
 
 ### What is `scaleToUnits`?
 
@@ -145,14 +145,14 @@ import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
 
 var anchor by remember { mutableStateOf<Anchor?>(null) }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+val latestFrame = remember { arrayOfNulls<Frame>(1) } // written every frame: not Compose state
 
 ARSceneView(
-    onSessionUpdated = { _, frame -> latestFrame = frame },
+    onSessionUpdated = { _, frame -> latestFrame[0] = frame },
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, node ->
             if (node == null) { // empty space, not a placed model
-                latestFrame?.hitTest(event)
+                latestFrame[0]?.hitTest(event)
                     ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                     ?.createAnchorOrNull()
                     // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
@@ -183,7 +183,7 @@ Approximately **5 MB** (native Filament libraries + Kotlin code). ARSceneView ad
 
 ### Can I share the Engine across screens?
 
-Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal) and pass it to each `Scene`. This avoids creating multiple Filament engines.
+Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal) and pass it to each `SceneView`. This avoids creating multiple Filament engines.
 
 ---
 
@@ -191,7 +191,7 @@ Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal
 
 ### Does SceneView support iOS?
 
-SceneViewSwift (v4.68.0) is end of life; no new releases. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md). The retained package provides a native SwiftUI library powered by RealityKit and ARKit. It supports iOS 18+, macOS 15+, and visionOS 2+. Install via Swift Package Manager. See the [Apple Quickstart](quickstart-ios.md).
+SceneViewSwift (v4.68.0) is end of life; no new releases. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md). The retained package provides a native SwiftUI library powered by RealityKit and ARKit. It supports iOS 18+, macOS 15+, and visionOS 2+. Install via Swift Package Manager. See the [End of life](/docs/end-of-life/).
 
 ### What model formats work on iOS?
 
@@ -210,3 +210,7 @@ The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` 
 ## Troubleshooting
 
 See the full [Troubleshooting guide](troubleshooting.md) for detailed solutions to common issues.
+
+## Release cadence
+
+Releases are published without a fixed schedule. See the [changelog](changelog.md) for dates and changes.

@@ -13,7 +13,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
 | Library | Approach | Status |
 |---|---|---|
-| **SceneView** | Jetpack Compose composables, Filament + ARCore | Active, monthly releases |
+| **SceneView** | Jetpack Compose composables, Filament + ARCore | Active, releases without a fixed schedule |
 | **Google Sceneform** | View-based, custom renderer, ARCore | Abandoned (archived 2021) |
 | **Raw ARCore SDK** | Low-level session/frame API, bring your own renderer | Active but no UI layer |
 | **Unity** | Full game engine embedded via `UnityPlayerActivity` | Active, heavy |
@@ -27,7 +27,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
     ```kotlin
     // build.gradle
-    implementation("io.github.sceneview:sceneview:4.79.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 
     // One composable
     @Composable
@@ -141,7 +141,7 @@ An honest comparison for developers evaluating 3D and AR options.
 
 !!! question "We already use Unity for 3D"
     Unity is right for 3D-first games. But for adding 3D to an existing Compose app — a product
-    viewer, an AR feature, data visualization — Unity's 60–350 MB runtime, separate C# pipeline,
+    viewer, an AR feature, data visualization — Unity's 40–350 MB runtime, separate C# pipeline,
     and no Compose integration make it overkill. SceneView adds ~5 MB and works inside your
     existing Compose screens.
 

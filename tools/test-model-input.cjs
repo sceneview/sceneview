@@ -6,7 +6,7 @@ const {runInNewContext} = require('node:vm');
 function fixture(resources) {
   const blobs = new Map(), requests = [];
   class LocalURL extends URL { static createObjectURL(blob) { const key='blob:'+blobs.size; blobs.set(key,blob); return key; } }
-  const context = {window:{},location:{origin:'https://sceneview.github.io'},URL:LocalURL,Blob,TextEncoder,TextDecoder,Uint8Array,DataView,atob,
+  const context = {window:{},location:{origin:'https://sceneview.dev'},URL:LocalURL,Blob,TextEncoder,TextDecoder,Uint8Array,DataView,atob,
     fetch:async(url,options)=>{ requests.push([url,options]); const value=resources[url]; return {ok:!!value,status:value?200:404,arrayBuffer:async()=>value}; },
     document:{createElement:()=>({}),head:{append(){throw new Error('Unexpected converter load');}}}
   };

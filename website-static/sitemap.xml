@@ -1,58 +1,79 @@
 <?xml version='1.0' encoding='utf-8'?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Local draft only. TODO: Owner approval before enabling:
-  <url><loc>https://sceneview.github.io/shopify/</loc></url>
-  -->
   <url>
-    <loc>https://sceneview.github.io/ai-3d-ar-app-android.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <loc>https://sceneview.dev/</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/furniture-fit-stairs-doors.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <loc>https://sceneview.dev/ai-3d.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://sceneview.dev/companies.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/credits.html</loc>
-    <lastmod>2026-11-19</lastmod>
+    <loc>https://sceneview.dev/credits.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/docs.html</loc>
-    <lastmod>2026-11-20</lastmod>
+    <loc>https://sceneview.dev/docs/</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/go/</loc>
-    <lastmod>2026-11-20</lastmod>
+    <loc>https://sceneview.dev/geometry-demo.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/llms-full.txt</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://sceneview.dev/llms-full.txt</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/llms.txt</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://sceneview.dev/llms.txt</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/playground.html</loc>
-    <lastmod>2026-11-09</lastmod>
+    <loc>https://sceneview.dev/platforms-showcase.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/privacy.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://sceneview.dev/playground.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/production.html</loc>
-    <lastmod>2026-11-28</lastmod>
+    <loc>https://sceneview.dev/privacy.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/sponsors.html</loc>
-    <lastmod>2026-11-25</lastmod>
+    <loc>https://sceneview.dev/production.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
   <url>
-    <loc>https://sceneview.github.io/web-demo/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://sceneview.dev/showcase.html</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/sponsors.html</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/teams.html</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/use-cases.html</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/view</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/web-demo/</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://sceneview.dev/web.html</loc>
+    <lastmod>2026-12-03</lastmod>
   </url>
 </urlset>

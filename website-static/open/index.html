@@ -2,19 +2,7 @@
 <html lang="en">
 <head>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
-  <script>
-    (function() {
-      try {
-        var t = localStorage.getItem('sceneview-theme');
-        if (t !== 'dark' && t !== 'light') {
-          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', t);
-      } catch(e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
-    })();
-  </script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
@@ -23,261 +11,43 @@
   <title>Open in SceneView Demo</title>
   <meta name="description" content="Open this demo in the SceneView Demo app.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#005bc1">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
   <meta property="og:title" content="Open in SceneView Demo">
   <meta property="og:description" content="Open this 3D model or demo in the SceneView Demo app on Android or iOS — or view it right here in your browser.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Open in SceneView Demo">
   <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android or iOS — or view it right here in your browser.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
-  <style>
-    :root {
-      --color-primary: #005bc1;
-      --color-primary-dim: #0050aa;
-      --color-tertiary: #6446cd;
-      --color-on-surface: #1e3256;
-      --color-on-surface-variant: #4c5f85;
-      --color-on-primary: #f9f8ff;
-      --color-surface: #f9f9ff;
-      --color-surface-container: #e9edff;
-      --color-outline-variant: #9fb2dd;
-      --gradient-hero: linear-gradient(135deg, #005bc1 0%, #6446cd 100%);
-      --shadow-card: 0 12px 32px rgba(30, 50, 86, 0.08);
-      --color-stage: #0b0f16;
-      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
-    }
-    [data-theme="dark"] {
-      --color-primary: #79c0ff;
-      --color-primary-dim: #58a6ff;
-      --color-tertiary: #d2a8ff;
-      --color-on-surface: #f0f6fc;
-      --color-on-surface-variant: #c9d1d9;
-      --color-on-primary: #001d3d;
-      --color-surface: #0d1117;
-      --color-surface-container: #21262d;
-      --color-outline-variant: #484f58;
-      --color-stage: #0b0f16;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0;
-      min-height: 100%;
-      font-family: var(--font-body);
-      background: var(--color-surface);
-      color: var(--color-on-surface);
-    }
-    body {
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 24px;
-      min-height: 100vh;
-    }
-    main {
-      max-width: 480px;
-      width: 100%;
-      text-align: center;
-    }
-    .brand {
-      display: inline-flex; align-items: center; gap: 12px;
-      margin-bottom: 24px;
-      text-decoration: none;
-      color: var(--color-on-surface);
-    }
-    .brand-mark {
-      width: 40px; height: 40px;
-      background: var(--gradient-hero);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: white; font-weight: 700; font-size: 18px;
-      letter-spacing: -0.5px;
-    }
-    .brand-text { font-size: 18px; font-weight: 600; }
-    h1 {
-      font-size: clamp(1.5rem, 5vw, 2rem);
-      font-weight: 700;
-      margin: 0 0 12px;
-      letter-spacing: -0.02em;
-    }
-    p {
-      margin: 0 0 16px;
-      color: var(--color-on-surface-variant);
-      font-size: 15px;
-      line-height: 1.55;
-    }
-    .spatial-card {
-      padding: 24px;
-      margin-bottom: 24px;
-      border-radius: 16px;
-      background: var(--color-surface-container);
-      border: 1px solid var(--color-outline-variant);
-      overflow-wrap: anywhere;
-    }
-    .spatial-card h2 { margin: 0 0 12px; font-size: 24px; }
-    .demo-name {
-      display: inline-block;
-      background: var(--color-surface-container);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 24px;
-      color: var(--color-primary);
-    }
-    .spinner {
-      width: 36px; height: 36px;
-      margin: 0 auto 16px;
-      border: 3px solid var(--color-outline-variant);
-      border-top-color: var(--color-primary);
-      border-radius: 50%;
-      animation: spin 800ms linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .actions {
-      display: flex; flex-direction: column; gap: 10px;
-      margin-top: 24px;
-    }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 10px;
-      border: 1px solid var(--color-outline-variant);
-      background: var(--color-surface-container);
-      color: var(--color-on-surface);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      border-color: var(--color-primary);
-    }
-    .btn-primary:hover { background: var(--color-primary-dim); }
-    .qr-section {
-      margin-top: 32px;
-      padding: 24px;
-      background: var(--color-surface-container);
-      border-radius: 16px;
-      box-shadow: var(--shadow-card);
-    }
-    .qr-section h2 {
-      margin: 0 0 8px;
-      font-size: 16px;
-      font-weight: 600;
-    }
-    #qr {
-      display: flex;
-      justify-content: center;
-      margin: 16px auto;
-      padding: 12px;
-      background: white;
-      border-radius: 12px;
-      width: fit-content;
-    }
-    #qr svg, #qr img { width: 200px; height: 200px; display: block; }
-    .qr-hint {
-      font-size: 12px;
-      color: var(--color-on-surface-variant);
-      margin: 0;
-    }
-    /* ── Model viewer (#3482) ────────────────────────────────────────────
-       A `?url=` model, or one dropped on the page, is rendered right here
-       rather than sent to the app: a .3mf out of ChatGPT has nowhere else to
-       go on the web. The stage colour is DESIGN.md `stage-background`
-       (#0B0F16) — identical in both themes, like every other SceneView
-       model stage. */
-    #viewer-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      max-height: 60vh;
-      border-radius: 16px;
-      overflow: hidden;
-      background: var(--color-stage);
-      border: 1px solid var(--color-outline-variant);
-      margin-bottom: 16px;
-    }
-    #viewer-canvas { width: 100%; height: 100%; display: block; }
-    #viewer-status {
-      position: absolute; inset: 0;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      gap: 12px; padding: 24px;
-      color: #f9f8ff;
-      background: var(--color-stage);
-      font-size: 13px;
-      text-align: center;
-    }
-    #viewer-status[hidden] { display: none; }
-    #viewer-status .spinner { margin: 0; border-color: rgba(249, 248, 255, 0.25); border-top-color: #f9f8ff; }
-    .file-name {
-      font-family:var(--font-sans, Inter, system-ui, sans-serif);
-      font-size: 12px;
-      word-break: break-all;
-    }
-    /* Drop target. The overlay only appears while a file is over the page, so
-       the interstitial keeps its own layout when nothing is being dragged. */
-    #drop-hint {
-      margin-top: 8px;
-      font-size: 13px;
-      color: var(--color-on-surface-variant);
-    }
-    #drop-overlay {
-      position: fixed; inset: 12px;
-      display: none;
-      align-items: center; justify-content: center;
-      border: 2px dashed var(--color-primary);
-      border-radius: 16px;
-      background: var(--color-surface-container);
-      color: var(--color-primary);
-      font-size: 15px; font-weight: 600;
-      z-index: 10;
-      pointer-events: none;
-    }
-    #drop-overlay.show { display: flex; }
 
-    .platform-detected { display: none; }
-    .platform-detected.show { display: block; }
-    code.url {
-      font-family: ui-monospace, 'JetBrains Mono', monospace;
-      font-size: 12px;
-      background: var(--color-surface-container);
-      padding: 2px 8px;
-      border-radius: 4px;
-      word-break: break-all;
-    }
-    .err {
-      color: #dc2626;
-      background: rgba(220, 38, 38, 0.1);
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-    [data-theme="dark"] .err {
-      color: #fca5a5;
-      background: rgba(220, 38, 38, 0.15);
-    }
-  </style>
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script></head>
-<body>
+<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
+<script src="/assets/theme.js"></script>
+<script src="/assets/site-data.js" defer></script>
+<link rel="canonical" href="https://sceneview.dev/open/">
+<meta property="og:url" content="https://sceneview.dev/open/">
+</head>
+<body data-sheet-open><header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
   <main>
-    <a class="brand" href="https://sceneview.github.io/">
-      <span class="brand-mark" aria-hidden="true">SV</span>
-      <span class="brand-text">SceneView</span>
-    </a>
 
     <div id="content-loading">
       <div class="spinner"></div>
@@ -287,32 +57,32 @@
       </p>
     </div>
 
-    <section id="spatial-card" class="spatial-card" hidden aria-label="Spatial answer">
+    <section id="spatial-card" class="spatial-card card" hidden aria-label="Spatial answer">
       <h2 id="spatial-label"></h2>
       <p id="spatial-dimensions"></p>
       <p>Opens at real scale in the SceneView app on Android</p>
     </section>
 
     <div id="content-mobile" class="platform-detected">
-      <h1 id="mobile-title">Open in SceneView Demo</h1>
+      <h1 id="mobile-title">Open in SceneView demo</h1>
       <p>If the app didn't open automatically, install it and try again.</p>
       <div class="actions">
-        <a id="btn-retry" class="btn btn-primary" href="#">Try opening the app again</a>
-        <a id="btn-store" class="btn" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
-        <a class="btn" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
+        <a id="btn-retry" class="btn btn-primary button btn--primary" href="#">Try opening the app again</a>
+        <a id="btn-store" class="btn button btn--secondary" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Back to sceneview.dev</a>
       </div>
     </div>
 
     <div id="content-desktop" class="platform-detected">
       <h1 id="desktop-title">Scan with your phone</h1>
-      <p>This page opens a SceneView demo on your phone. Scan the QR code with your iPhone or Android device:</p>
-      <div class="qr-section">
+      <p>This page opens a SceneView demo on your phone. Scan the QR code with an Android device. The Apple SDK and demo are retired; you can view models in the browser:</p>
+      <div class="qr-section section card">
         <h2 id="qr-demo-name">SceneView demo</h2>
         <div id="qr"></div>
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
 
@@ -327,22 +97,22 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
 
     <div id="content-invalid" class="platform-detected">
-      <div class="err">
-        <strong>Missing or unknown demo id.</strong><br>
+      <div>
+        <strong>Choose a model or demo</strong><br>
         Open this page with <code class="url">?demo=&lt;id&gt;</code> — for
         example <code class="url">?demo=ar-rerun</code> — or with
-        <code class="url">?url=&lt;model&gt;</code> to view a
+        <code class="url nowrap">?url=&lt;model&gt;</code> to view a
         <code class="url">.3mf</code>, <code class="url">.glb</code> or
         <code class="url">.gltf</code> right here.
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
   </main>
@@ -448,14 +218,15 @@
     // ─── Show / hide panels ──────────────────────────────────────────────
     const show = (id) => {
       document.querySelectorAll('.platform-detected').forEach(el => el.classList.remove('show'));
-      document.getElementById('content-loading').style.display = 'none';
+      document.getElementById('content-loading').hidden = true;
       document.getElementById(id).classList.add('show');
     };
 
     // ─── Model viewer route (#3482) ──────────────────────────────────────
     // `?url=` wins over `?demo=`: it names a specific file to look at, which
     // is never satisfied by opening the demo list in the app.
-    const urlParam = (params.get('url') || '').trim();
+    const urlParam = (params.get('url') || params.get('model') || '').trim();
+    if (!urlParam && !params.has('demo')) location.replace('/view.html' + location.search + location.hash);
     const modelUrl = urlParam ? safeModelUrl(urlParam) : null;
 
     // A file can be dropped whatever panel is showing — the interstitial is
@@ -479,19 +250,19 @@
     if (modelUrl) {
       viewModel(modelUrl, lastPathSegment(modelUrl));
     } else if (urlParam) {
-      document.getElementById('content-loading').style.display = 'none';
+      document.getElementById('content-loading').hidden = true;
       show('content-invalid');
       console.warn('open: refused a non-http(s) ?url= value');
     } else if (!demoId || (answerParam !== null && !spatialAnswer)) {
       // Invalid request — hide loading and show the error panel.
-      document.getElementById('content-loading').style.display = 'none';
+      document.getElementById('content-loading').hidden = true;
       show('content-invalid');
     } else if (spatialAnswer) {
       // Spatial answers are Android-only. Keep the answer and install actions visible everywhere.
       prepareAppButtons(demoId, true);
       show('content-mobile');
       if (isAndroid) window.location.href = appSchemeUrl(demoId);
-    } else if (isMobile) {
+    } else if (isAndroid) {
       attemptOpenInApp(demoId);
     } else {
       renderDesktopQrPanel(demoId);
@@ -518,17 +289,13 @@
 
     function prepareAppButtons(id, android) {
       const schemeUrl = appSchemeUrl(id);
-      const storeUrl = android
-        ? `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE_ID}`
-        : APP_STORE_URL;
+      const storeUrl = `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE_ID}`;
 
       // Pre-render the manual buttons so they're ready when the timeout
       // fires — feels more responsive than a layout shift mid-redirect.
       document.getElementById('btn-retry').setAttribute('href', schemeUrl);
       document.getElementById('btn-store').setAttribute('href', storeUrl);
-      document.getElementById('btn-store').textContent = android
-        ? 'Install on Google Play'
-        : 'Open the App Store';
+      document.getElementById('btn-store').textContent = 'Install on Google Play';
       document.getElementById('mobile-title').textContent =
         `Open ${humanReadable(id)} in SceneView Demo`;
 
@@ -686,14 +453,14 @@
       const label = document.getElementById('viewer-status-text');
       if (text === null) { box.hidden = true; return; }
       box.hidden = false;
-      spinner.style.display = isError ? 'none' : '';
+      spinner.hidden = isError;
       label.textContent = text;
       label.className = isError ? 'err' : '';
     }
 
     /** Fetch → sniff → convert → render, for a URL or a dropped file. */
     async function viewModel(url, label, prefetched) {
-      document.getElementById('content-loading').style.display = 'none';
+      document.getElementById('content-loading').hidden = true;
       show('content-viewer');
       document.getElementById('viewer-title').textContent = label || '3D model';
       document.getElementById('viewer-source').textContent = '';
@@ -791,5 +558,16 @@
       }[c]));
     }
   </script>
-</body>
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

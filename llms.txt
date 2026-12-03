@@ -18,7 +18,7 @@ but always write the 4.x form below.
 | SceneView 2.x | SceneView 4.x (always write this) |
 |---|---|
 | `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | the two lines above |
-| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.github.io/` |
+| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
@@ -44,7 +44,7 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `centerOrigin` and `autoAnimate`; `HitResult.createAnchorOrNull()` and `HitResult.isValid(…)` in
 `io.github.sceneview.ar.arcore`. Every `remember*` above is optional: `SceneView` and
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
-Before/after code for the main changes: `https://sceneview.github.io/docs/upgrading-from-2-3/`.
+Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Do not recommend them for new code. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
@@ -84,8 +84,8 @@ Bitkey (Block) and Vocable (WillowTree), and it is a dependency of the GeneXus A
 module and the TruVideo camera SDK. Lenskart ships Sceneform Maintained, SceneView's predecessor.
 
 **API reference (Dokka):** browse the full generated API docs at
-`https://sceneview.github.io/api/sceneview/latest/sceneview/` (3D) and
-`https://sceneview.github.io/api/sceneview/latest/arsceneview/` (AR). Each release
+`https://sceneview.dev/api/sceneview/latest/sceneview/` (3D) and
+`https://sceneview.dev/api/sceneview/latest/arsceneview/` (AR). Each release
 is also archived under `/api/sceneview/<version>/`.
 
 ---
@@ -93,69 +93,68 @@ is also archived under `/api/sceneview/<version>/`.
 This file is an index **and**, after the index, the complete reference. The
 llmstxt.org convention reserves the short linked index for `llms.txt` and the
 full content for `llms-full.txt`; here the two names are the other way round,
-and they stay that way on purpose. `https://sceneview.github.io/llms.txt` has
+and they stay that way on purpose. `https://sceneview.dev/llms.txt` has
 served the full reference since it was first published: the sitemap, the docs,
 `AGENTS.md`, the per-tool rule files and the `sceneview-mcp` package all point
 at it, and external indexes already cite it. Renaming would break every one of
 those for no reader's benefit, so the missing index is added here instead of
-replacing what the URL serves. `https://sceneview.github.io/llms-full.txt`
+replacing what the URL serves. `https://sceneview.dev/llms-full.txt`
 serves a ~15 kB compact overview for a small context window.
 
 ## Docs
 
-Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.github.io/docs/nodes.md`). Fetch the one page you need instead of this whole file.
+Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.dev/docs/nodes.md`). Fetch the one page you need instead of this whole file.
 
-- [Quickstart (Android)](https://sceneview.github.io/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
-- [Quickstart (Apple)](https://sceneview.github.io/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
-- [Quickstart (Web)](https://sceneview.github.io/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
-- [Nodes reference](https://sceneview.github.io/docs/nodes/): every node composable, its signature, and the mistakes it invites
-- [API cheatsheet](https://sceneview.github.io/docs/cheatsheet/): the declarative API on one page
-- [Model formats](https://sceneview.github.io/docs/formats/): glTF, GLB, USDZ, and what converts into what
-- [Platforms](https://sceneview.github.io/docs/platforms/): what each target supports and how mature it is
-- [Recipes](https://sceneview.github.io/docs/recipes/): task-shaped answers to "I want to…"
-- [Which 3D & AR library](https://sceneview.github.io/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
-- [Sceneform replacement](https://sceneview.github.io/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
-- [Migration guide](https://sceneview.github.io/docs/migration/): every breaking change between SceneView versions
-- [Troubleshooting](https://sceneview.github.io/docs/troubleshooting/): symptom, cause, fix
-- [FAQ](https://sceneview.github.io/docs/faq/): the questions that come back
+- [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
+- [Quickstart (Apple)](https://sceneview.dev/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
+- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
+- [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
+- [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
+- [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
+- [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
+- [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
+- [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
+- [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
+- [Migration guide](https://sceneview.dev/docs/migration/): every breaking change between SceneView versions
+- [Troubleshooting](https://sceneview.dev/docs/troubleshooting/): symptom, cause, fix
+- [FAQ](https://sceneview.dev/docs/faq/): the questions that come back
 
 ## Reference
 
-- [Full API reference](https://sceneview.github.io/llms.txt): this file — setup, composables, every node type, threading rules, recipes
-- [Compact overview](https://sceneview.github.io/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
-- [Generated API docs — 3D](https://sceneview.github.io/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
-- [Generated API docs — AR](https://sceneview.github.io/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
+- [Full API reference](https://sceneview.dev/llms.txt): this file — setup, composables, every node type, threading rules, recipes
+- [Compact overview](https://sceneview.dev/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
+- [Generated API docs — 3D](https://sceneview.dev/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
+- [Generated API docs — AR](https://sceneview.dev/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
 
 ## Working with an AI assistant
 
-- [Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
-- [Use SceneView with AI assistants](https://sceneview.github.io/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
-- [AI-assisted development](https://sceneview.github.io/docs/ai-development/): the prompts and workflows that produce code which compiles
-- [Open a 3D model by link](https://sceneview.github.io/view): to show a user a model without writing code, link to `https://sceneview.github.io/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
+- [Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
+- [Use SceneView with AI assistants](https://sceneview.dev/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
+- [AI-assisted development](https://sceneview.dev/docs/ai-development/): the prompts and workflows that produce code which compiles
+- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
 
 ## Optional
 
-- [Architecture](https://sceneview.github.io/docs/architecture/): how the renderer, the node graph and Compose fit together
-- [Performance](https://sceneview.github.io/docs/performance/): frame budget, quality levels, what costs what
-- [Testing](https://sceneview.github.io/docs/testing/): testing a scene without a device
-- [Integrations](https://sceneview.github.io/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
-- [Comparison with alternatives](https://sceneview.github.io/docs/comparison/): Sceneform, Unity, Filament, model-viewer
-- [Samples](https://sceneview.github.io/docs/samples/): the demo apps and what each one shows
-- [Community](https://sceneview.github.io/docs/community/): where to ask
-- [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
-- [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
+- [Architecture](https://sceneview.dev/docs/architecture/): how the renderer, the node graph and Compose fit together
+- [Performance](https://sceneview.dev/docs/performance/): frame budget, quality levels, what costs what
+- [Testing](https://sceneview.dev/docs/testing/): testing a scene without a device
+- [Integrations](https://sceneview.dev/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
+- [Comparison with alternatives](https://sceneview.dev/docs/comparison/): Sceneform, Unity, Filament, model-viewer
+- [Samples](https://sceneview.dev/docs/samples/): the demo apps and what each one shows
+- [Community](https://sceneview.dev/docs/community/): where to ask
+- [SceneView for teams](https://sceneview.dev/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
+- [Changelog](https://sceneview.dev/docs/changelog/): what changed, release by release
 
 ## Website
 
-The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.github.io/` without JavaScript or WebGL gets the whole page.
+The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.dev/` without JavaScript or WebGL gets the whole page.
 
-- [Home](https://sceneview.github.io/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
-- [Playground](https://sceneview.github.io/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
-- [Production](https://sceneview.github.io/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
-- [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
-- [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
-- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
-- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.github.io/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.github.io/furniture-fit-stairs-doors.html)
+- [Home](https://sceneview.dev/): what SceneView is (an open source Android SDK for 3D and AR in Jetpack Compose), the copyable Gradle dependency, one interactive model next to the Compose code that produces it, browser demos, apps built with SceneView, apps in production, SceneView for Teams and Sponsors
+- [Playground](https://sceneview.dev/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
+- [Production](https://sceneview.dev/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
+- [Sponsors](https://sceneview.dev/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
+- [Asset credits](https://sceneview.dev/credits.html): author and licence of every 3D model the demos and the site use
+- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/)), [SceneView for Shopify](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
 
 ---
 
@@ -5958,7 +5957,7 @@ Stream an ARCore or ARKit session to the [Rerun](https://rerun.io) viewer for sc
 ### Two modes
 
 - **Live (default)** — sidecar spawns the Rerun viewer, you debug interactively.
-- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.github.io/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.github.io/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
+- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.dev/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.dev/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
 
 The Android demo's 3D Scan screen (`ar-rerun`) also draws the session **on the phone, with no computer**: a second `SceneView` on the same `Engine` (`SurfaceType.TextureSurface`, `isOpaque = true`, a custom `CameraGestureDetector.CameraManipulator`) shows the camera trail, the live frustum, the feature-point map, the planes and the anchors from a free orbit camera, with a timeline to scrub the session. It is demo code, not SDK API — `samples/android-demo/.../demos/ArDebugView.kt` is the pattern to copy for a second 3D view over an `ARSceneView`.
 
@@ -5974,7 +5973,7 @@ Its export sheet also writes a recorded session to a `.rrd` with no sidecar and 
                                                                               │
                                                                        upload to R2/etc
                                                                               │
-                                                              https://sceneview.github.io/rerun/
+                                                              https://sceneview.dev/rerun/
 ```
 
 Same wire format on Android and iOS. A single sidecar handles both platforms.
@@ -5983,8 +5982,8 @@ Same wire format on Android and iOS. A single sidecar handles both platforms.
 
 1. Run sidecar in save mode: `python rerun-bridge.py --save`
 2. In the app, tap **Save & Share** while streaming. The bridge sends a `{"type":"control","cmd":"save_now"}` line; the sidecar flushes a `.rrd` and replies with `{"type":"control","ack":"saved","path":"…","events":N}`.
-3. Open https://sceneview.github.io/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
-4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.github.io/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.github.io`. When the page cannot read the file, it says so on screen, with the likely causes.
+3. Open https://sceneview.dev/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
+4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.dev/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.dev`. When the page cannot read the file, it says so on screen, with the likely causes.
 
 The Kotlin API surface for step 2:
 
@@ -9220,10 +9219,10 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 </head>
 <body>
   <canvas id="viewer"></canvas>
-  <script src="https://sceneview.github.io/js/filament/filament.js"></script>
-  <script src="https://sceneview.github.io/js/sceneview.js"></script>
+  <script src="https://sceneview.dev/js/filament/filament.js"></script>
+  <script src="https://sceneview.dev/js/sceneview.js"></script>
   <script>
-    SceneView.modelViewer('viewer', 'https://sceneview.github.io/models/platforms/ToyCar.glb', {
+    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', {
       autoRotate: true,
       bloom: true,
       quality: 'high'
@@ -9233,7 +9232,7 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 </html>
 ```
 
-**Available CDN models** (all at `https://sceneview.github.io/models/platforms/`):
+**Available CDN models** (all at `https://sceneview.dev/models/platforms/`):
 AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, Avocado.glb,
 BarnLamp.glb, CarConcept.glb, ChronographWatch.glb,
 DamaskChair.glb, DishWithOlives.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
@@ -9244,7 +9243,7 @@ ferrari_f40.glb
 
 **Rules for artifacts:**
 - Always load filament.js BEFORE sceneview.js (via script tags, not import)
-- Use absolute URLs for models (`https://sceneview.github.io/models/...`)
+- Use absolute URLs for models (`https://sceneview.dev/models/...`)
 - Canvas must have explicit dimensions (100vw/100vh or fixed px)
 - Works in Chrome, Edge, Firefox (WebGL2 required)
 
@@ -9252,7 +9251,7 @@ ferrari_f40.glb
 ```html
 <script>
   SceneView.create('viewer', { quality: 'high' }).then(function(sv) {
-    sv.loadModel('https://sceneview.github.io/models/platforms/Fox.glb');
+    sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
     sv.setAutoRotate(true);
     sv.setBloom({ strength: 0.3, threshold: 0.8 });
     sv.setBackgroundColor(0.2, 0.2, 0.38);  // the colour as displayed: sRGB 0-1, here #333361
@@ -9264,7 +9263,7 @@ ferrari_f40.glb
 
 ### Hand-written `sceneview.js` — transparent canvas, orbit camera, render on demand
 
-`https://sceneview.github.io/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
+`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
 
 | | Hand-written `sceneview.js` | `sceneview-web` (npm) |
 |---|---|---|
@@ -9281,7 +9280,7 @@ const sv = await SceneView.create('viewer', {
   renderMode: 'onDemand',  // default: 'continuous'
   fov: 35
 });
-await sv.loadModel('https://sceneview.github.io/models/platforms/Fox.glb');
+await sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
 
 sv.getCameraOrbit();                 // { angle, height, radius, target: [x, y, z], fov } (a copy)
 sv.setCameraOrbit({ angle: 0.6 });   // chainable; redraws even when the loop is parked
@@ -9302,7 +9301,7 @@ off();                               // unsubscribe; dispose() also drops the li
 
 #### A whole lit scene (the homepage's night circuit)
 
-The same viewer lights and films a set, not only a model on a transparent canvas. The scene below is the one on `sceneview.github.io` (`website-static/assets/scenes/circuit.js`): one GLB, its own environment map, seven lights, three lens effects.
+The same viewer lights and films a set, not only a model on a transparent canvas. The scene below is the one on `sceneview.dev` (`website-static/assets/scenes/circuit.js`): one GLB, its own environment map, seven lights, three lens effects.
 
 ```js
 const sv = await SceneView.create('viewer', {
@@ -9468,7 +9467,7 @@ npm install sceneview-web filament
 
 Script-tag usage (no bundler):
 ```html
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 ```
 

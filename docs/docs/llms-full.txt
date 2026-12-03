@@ -6,7 +6,7 @@
 
 This file is the short one: about 15 kB, sized to fit a small context window.
 The complete reference — every composable, every node type, every recipe — is
-`https://sceneview.github.io/llms.txt`, and it also carries an index of the
+`https://sceneview.dev/llms.txt`, and it also carries an index of the
 documentation. The two file names are the reverse of the llmstxt.org
 convention; that is deliberate, and the reason is written down at the top of
 `llms.txt`.
@@ -151,7 +151,7 @@ fun MyARScreen() {
 
 ---
 
-## All Node Types (48+)
+## Node Types
 
 ### ModelNode — glTF/GLB Models
 ```kotlin
@@ -253,7 +253,7 @@ npx -y sceneview-mcp
 
 Add to your AI assistant's MCP configuration. The common shape is `mcpServers`;
 VS Code uses `servers`, Codex a `[mcp_servers.*]` TOML table. See
-https://sceneview.github.io/#ai-setup for the exact file each client reads.
+https://sceneview.dev/docs/ai-agents/ for the exact file each client reads.
 ```json
 {
   "mcpServers": {
@@ -330,7 +330,7 @@ get_node_reference, get_platform_roadmap, get_best_practices, get_ar_setup
 
 ## Links
 
-- Website: https://sceneview.github.io
+- Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - Discord: https://discord.gg/UbNDDBTNqb
 - Maven: io.github.sceneview:sceneview:4.79.0

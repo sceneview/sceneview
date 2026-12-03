@@ -23,225 +23,52 @@
   <title>Privacy Policy — SceneView</title>
   <meta name="description" content="Privacy policy for SceneView. The SDK collects nothing. The SceneView Demo app uses Firebase for usage analytics, crash reports and optional notifications: no ads, no advertising ID, asked first in the EEA, UK and Switzerland, off anytime in the app.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sceneview.github.io/privacy.html">
+  <link rel="canonical" href="https://sceneview.dev/privacy.html">
   <meta property="og:title" content="Privacy Policy — SceneView">
   <meta property="og:description" content="The SceneView SDK collects nothing. The SceneView Demo app uses Firebase analytics, crash reports and optional notifications, with no ads, no advertising ID, a first-launch question in the EEA, UK and Switzerland, and an off switch in the app.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/privacy.html">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:url" content="https://sceneview.dev/privacy.html">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Privacy Policy — SceneView">
   <meta name="twitter:description" content="The SceneView SDK collects nothing. The SceneView Demo app uses Firebase analytics, crash reports and optional notifications, with no ads, no advertising ID, a first-launch question in the EEA, UK and Switzerland, and an off switch in the app.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-  <meta name="theme-color" content="#005bc1">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ===== PRIVACY PAGE ===== */
-    .privacy-page {
-      padding-top: var(--nav-height);
-    }
 
-    /* Hero */
-    .privacy-hero {
-      padding: 80px 0 48px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
 
-    .privacy-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(0,91,193,0.08) 0%, transparent 70%);
-      pointer-events: none;
-    }
 
-    [data-theme="dark"] .privacy-hero::before {
-      background: radial-gradient(ellipse 80% 60% at 50% 20%, rgba(141,179,255,0.06) 0%, transparent 70%);
-    }
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
 
-    .privacy-hero__container {
-      max-width: var(--container-max);
-      margin: 0 auto;
-      padding: 0 var(--container-padding);
-    }
-
-    .privacy-hero__title {
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-tertiary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 12px;
-    }
-
-    .privacy-hero__updated {
-      font-size: 0.9rem;
-      color: var(--color-on-surface-variant);
-    }
-
-    /* Content */
-    .privacy-content {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 48px var(--container-padding) 80px;
-    }
-
-    .privacy-content__summary {
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--color-on-surface);
-      background: var(--color-surface-container-low);
-      border: 1px solid var(--color-outline-variant);
-      border-radius: 12px;
-      padding: 20px 24px;
-      margin-bottom: 48px;
-      line-height: 1.6;
-    }
-
-    .privacy-content h2 {
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-top: 40px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--color-outline-variant);
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content h2:first-of-type {
-      margin-top: 0;
-    }
-
-    .privacy-content h3 {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-top: 24px;
-      margin-bottom: 8px;
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content p {
-      font-size: 0.95rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      margin-bottom: 12px;
-    }
-
-    .privacy-content ul {
-      padding-left: 24px;
-      margin-bottom: 16px;
-      list-style: disc;
-    }
-
-    .privacy-content li {
-      font-size: 0.95rem;
-      color: var(--color-on-surface-variant);
-      line-height: 1.7;
-      margin-bottom: 8px;
-    }
-
-    .privacy-content table {
-      border-collapse: collapse;
-      width: 100%;
-      margin: 16px 0;
-      font-size: 0.9rem;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--color-outline-variant);
-    }
-
-    .privacy-content th,
-    .privacy-content td {
-      padding: 12px 16px;
-      text-align: left;
-      color: var(--color-on-surface-variant);
-      border-bottom: 1px solid var(--color-outline-variant);
-    }
-
-    .privacy-content th {
-      background: var(--color-surface-container-low);
-      font-weight: 600;
-      color: var(--color-on-surface);
-    }
-
-    .privacy-content tr:last-child td {
-      border-bottom: none;
-    }
-
-    .privacy-content a {
-      color: var(--color-primary);
-      transition: opacity var(--duration-short);
-    }
-
-    .privacy-content a:hover {
-      text-decoration: underline;
-      opacity: 0.85;
-    }
-
-    .privacy-content code {
-      font-family: var(--font-mono);
-      font-size: 0.875em;
-      padding: 0.1em 0.35em;
-      border-radius: 4px;
-      background: var(--color-surface-container-low);
-      color: var(--color-on-surface);
-      overflow-wrap: anywhere;
-    }
-
-    .privacy-content p code {
-      white-space: nowrap;
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .privacy-hero { padding: 48px 0 32px; }
-      .privacy-content { padding: 32px var(--container-padding) 64px; }
-    }
-
-    @media (max-width: 480px) {
-      .privacy-hero { padding: 32px 0 24px; }
-      .privacy-content { padding: 24px var(--container-padding) 48px; }
-      .privacy-content table { font-size: 0.8rem; }
-      .privacy-content th,
-      .privacy-content td { padding: 8px 10px; }
-    }
-  </style>
-  <link href="assets/fonts/fonts.css" rel="stylesheet">
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script></head>
-<body>
+<script src="/assets/site-data.js" defer></script></head>
+<body data-sheet-privacy>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main class="privacy-page">
 
     <!-- ===== HERO ===== -->
-    <section class="privacy-hero">
+    <section class="privacy-hero page-intro">
       <div class="privacy-hero__container">
-        <h1 class="privacy-hero__title reveal">Privacy Policy</h1>
+        <h1 class="privacy-hero__title reveal">Privacy policy</h1>
         <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app and this website</strong> &mdash; Last updated: November 26, 2026</p>
       </div>
     </section>
@@ -249,33 +76,33 @@
     <!-- ===== CONTENT ===== -->
     <div class="privacy-content">
 
-      <div class="privacy-content__summary reveal">
+      <div class="privacy-content__summary reveal card">
         The <strong>SceneView SDK</strong> collects nothing: the open-source library has no analytics, no crash reporter and no server of its own. The <strong>SceneView Demo app</strong> (Android and iOS) uses Google Firebase to count which demos are used, to report crashes, and to deliver notifications you allow. It has no accounts and no ads, never asks for your name or email, never reads an advertising identifier, and does not track you across other apps or websites. In the EEA, the UK and Switzerland the app asks before it collects anything, on Android, iPhone, iPad and Mac alike; everywhere, you can turn analytics and crash reporting off in the app.
       </div>
 
-      <h2 id="scope">What This Policy Covers</h2>
+      <h2 id="scope">What this policy covers</h2>
       <table>
         <thead>
           <tr><th>Surface</th><th>What it collects</th></tr>
         </thead>
         <tbody>
           <tr><td><a href="#sdk">SceneView SDK</a> (the library developers add to their apps)</td><td>Nothing. No telemetry of any kind.</td></tr>
-          <tr><td><a href="#demo-app">SceneView Demo app</a> (Google Play <code>io.github.sceneview.demo</code>, App Store)</td><td>Usage analytics, crash reports and a notification token, through Google Firebase.</td></tr>
-          <tr><td><a href="#website">This website</a> (sceneview.github.io)</td><td>Page-view analytics with Google Analytics.</td></tr>
+          <tr><td><a href="#demo-app">SceneView Demo app</a> (Google Play <code>io.<wbr>github.<wbr>sceneview.<wbr>demo</code>, App Store)</td><td>Usage analytics, crash reports and a notification token, through Google Firebase.</td></tr>
+          <tr><td><a href="#website">This website</a> (sceneview.dev)</td><td>Page-view analytics with Google Analytics.</td></tr>
         </tbody>
       </table>
 
       <h2 id="sdk">The SceneView SDK</h2>
       <p>The SDK sends nothing anywhere. It contains no analytics or crash-reporting dependency, has no opt-out flag because there is nothing to opt out of, and talks to no server of ours. It only loads the files your app asks it to load. An app built with SceneView is covered by that app&rsquo;s own privacy policy, not this one. If you want to measure your own app, the <a href="/docs/recipes/measure-ar-funnel/">Measure your AR funnel</a> recipe shows how to do it with your own analytics account.</p>
 
-      <h2 id="demo-app">The SceneView Demo App</h2>
+      <h2 id="demo-app">The SceneView demo app</h2>
       <p>SceneView Demo is the free showcase app for the SDK. Everything below applies to it on both Android and iOS.</p>
       <p><strong>When it starts:</strong> in the European Economic Area, the United Kingdom and Switzerland, the app asks at first launch whether to share usage statistics and crash reports, and Firebase does not start until you answer, unless you already turned notifications on (they need Firebase to reach you): before you answer, no usage statistics or crash reports are collected or sent, and the only thing sent is what delivering the notifications you allowed requires. If you choose <strong>Don&rsquo;t share</strong>, or close the question without answering, nothing is collected and you are not asked again. The app tells whether to ask from the device&rsquo;s country, language and time zone settings, read on the device and sent nowhere. Elsewhere, usage statistics and crash reports are on by default and can be turned off at any time.</p>
       <p>On iPhone, iPad and Mac, the question appears over the home screen a moment after the app opens, or when you close a demo you opened from a link. It applies to updates too: if you installed an earlier version, the app asks once, unless you had switched <strong>Share usage statistics</strong> off, which it keeps as Don&rsquo;t share. If you choose <strong>Don&rsquo;t share</strong> and later allow notifications on iPhone or iPad, Firebase starts for notifications only, with analytics and crash reports still off. The Mac app has no notifications.</p>
 
       <h3>Usage analytics (Google Analytics for Firebase)</h3>
       <ul>
-        <li><strong>Events:</strong> which demos you open and how long you stay, interactions inside a demo (for example placing or moving a model), the steps of the AR flow (session started, surface found, first model placed, tracking lost), taps on links that leave the app, your answer to the notification prompt, changes to the app&rsquo;s settings, and, in the iOS app, in-app purchases (which product and price tier, never payment details, which stay with the App Store). The Android app no longer records purchases in analytics since version 4.76.0.</li>
+        <li><strong>Events:</strong> which demos you open and how long you stay, interactions inside a demo (for example placing or moving a model), the steps of the AR flow (session started, surface found, first model placed, tracking lost), taps on links that leave the app, your answer to the notification prompt, changes to the app&rsquo;s settings, and, in the iOS app, in-app purchases (which product and price tier, never payment details, which stay with the App Store). The Android app no longer records purchases in analytics.</li>
         <li><strong>Searches:</strong> the words you type in the app&rsquo;s two search fields (the demo list and the online model catalogs), once you stop typing, with how many results they found. The words are lowercased and cut to 50 characters, and anything that looks like an email address, a link, a long number or a phone number is replaced by &ldquo;(redacted)&rdquo; on the device, before it is sent. Nothing else you type is collected. Firebase also records standard events such as first open, session start and screen views.</li>
         <li><strong>Device and app information:</strong> device model, operating system version, app version, language, and an approximate location (country, region or city) that Google derives from your IP address. Google Analytics does not log or store IP addresses.</li>
         <li><strong>An app instance ID:</strong> a random identifier that Firebase creates for this installation. It is not your name, email, phone number or advertising ID, and reinstalling the app creates a new one.</li>
@@ -328,49 +155,49 @@
       </ul>
 
       <h3>Online 3D content</h3>
-      <p>Some demos search for or download free 3D models and environments from public libraries (Poly Haven, Sketchfab, Icosa Gallery) and from GitHub or sceneview.github.io. These requests go straight from your device to those services, which see your IP address as any website you visit would. The app sends them no identifier and no personal data; their own privacy policies apply. The app also downloads, on Wi-Fi and without asking, part of its high-definition model pack from GitHub at launch.</p>
+      <p>Some demos search for or download free 3D models and environments from public libraries (Poly Haven, Sketchfab, Icosa Gallery) and from GitHub or sceneview.dev. These requests go straight from your device to those services, which see your IP address as any website you visit would. The app sends them no identifier and no personal data; their own privacy policies apply. The app also downloads, on Wi-Fi and without asking, part of its high-definition model pack from GitHub at launch.</p>
 
       <h3>In-app bug reports (Android)</h3>
       <p>The Android app has an optional &ldquo;Report a bug&rdquo; sheet. It needs no permission, records neither screen nor audio, and <strong>never uploads anything itself</strong>. It assembles, on your device, an optional screenshot of the app&rsquo;s own window, the app&rsquo;s own recent log lines, any text you type, and device and app context (app version and build, Android version, device manufacturer and model, ABI, screen size, locale). You then choose where it goes: an app you pick in the Android share sheet, or a pre-filled public GitHub issue that you review and submit yourself. If you dismiss the sheet, the report is discarded.</p>
       <p>Releases up to 4.18.x shipped a consent-gated screen and voice recorder that uploaded to the SceneView feedback service. It has been removed; recordings sent by those versions are deleted automatically 90 days after they were received.</p>
 
-      <h2 id="processors">Who Processes the Data, and for How Long</h2>
+      <h2 id="processors">Who processes the data, and for how long</h2>
       <p>Firebase is provided by Google, which processes this data on our behalf as a service provider: Crashlytics and Cloud Messaging under the <a href="https://firebase.google.com/terms/data-processing-terms" target="_blank" rel="noopener">Firebase data processing terms</a>, and Google Analytics for Firebase under the <a href="https://www.google.com/analytics/terms/" target="_blank" rel="noopener">Google Analytics terms</a>. Data may be processed on Google servers outside your country, including in the United States. All of it travels over encrypted connections (TLS).</p>
-      <table>
+      <table class="stacked-table">
         <thead>
-          <tr><th>Service</th><th>Data</th><th>Kept for</th></tr>
+          <tr><th data-label="Service">Service</th><th data-label="Data">Data</th><th data-label="Kept for">Kept for</th></tr>
         </thead>
         <tbody>
-          <tr><td>Google Analytics for Firebase</td><td>Usage events, device and app information, app instance ID, approximate location</td><td>14 months, then deleted. Aggregated reports with no identifier can be kept longer.</td></tr>
-          <tr><td>Firebase Crashlytics</td><td>Crash reports, Crashlytics installation ID</td><td>90 days</td></tr>
-          <tr><td>Firebase Cloud Messaging</td><td>Push token, Firebase installation ID</td><td>While the token is valid. Uninstalling the app invalidates it, and Firebase expires tokens unused for 270 days.</td></tr>
+          <tr><td data-label="Service">Google Analytics for Firebase</td><td data-label="Data">Usage events, device and app information, app instance ID, approximate location</td><td data-label="Kept for">14 months, then deleted. Aggregated reports with no identifier can be kept longer.</td></tr>
+          <tr><td data-label="Service">Firebase Crashlytics</td><td data-label="Data">Crash reports, Crashlytics installation ID</td><td data-label="Kept for">90 days</td></tr>
+          <tr><td data-label="Service">Firebase Cloud Messaging</td><td data-label="Data">Push token, Firebase installation ID</td><td data-label="Kept for">While the token is valid. Uninstalling the app invalidates it, and Firebase expires tokens unused for 270 days.</td></tr>
         </tbody>
       </table>
       <p>More detail: <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Privacy and Security in Firebase</a> and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</p>
 
-      <h2 id="your-choices">Your Choices</h2>
+      <h2 id="your-choices">Your choices</h2>
       <ul>
         <li><strong>Answer the first-launch question:</strong> in the EEA, the UK and Switzerland, the app asks once (Android, iPhone, iPad and Mac), at first launch, whether to share usage statistics and crash reports. <strong>Share</strong> and <strong>Don&rsquo;t share</strong> are equal choices, and closing the question counts as Don&rsquo;t share.</li>
         <li><strong>Turn off analytics and crash reporting:</strong> in the app, open <strong>About &rsaquo; Privacy &amp; notifications</strong> and switch off <strong>Share usage statistics</strong>. The same switch gives your consent later if you declined. From then on, that device sends no analytics events and no crash reports. Switching it off also clears the analytics data waiting on the device, deletes crash reports not yet sent, and resets its app instance ID, so if you turn it back on, the app starts with a new one.</li>
         <li><strong>Turn off notifications:</strong> use the <strong>Notifications</strong> switch under <strong>About &rsaquo; Privacy &amp; notifications</strong> (Android, iPhone and iPad), or your phone&rsquo;s notification settings for SceneView Demo. You can also decline the permission when the app asks.</li>
         <li><strong>Start over:</strong> uninstalling the app removes its identifiers from your device; a new installation gets new ones.</li>
-        <li><strong>Ask for deletion or access:</strong> email <a href="mailto:thomas.gorisse@gmail.com?subject=SceneView%20Demo%20privacy%20request">thomas.gorisse@gmail.com</a>. Because the app has no accounts, we can only find data through an identifier from your device; we will tell you what we can find and delete it. Anything we cannot single out expires on the schedule above.</li>
+        <li><strong>Ask for deletion or access:</strong> email <a href="mailto:hello@sceneview.dev?subject=SceneView%20Demo%20privacy%20request">hello@sceneview.dev</a>. Because the app has no accounts, we can only find data through an identifier from your device; we will tell you what we can find and delete it. Anything we cannot single out expires on the schedule above.</li>
       </ul>
       <p><strong>Legal basis:</strong> in the EEA, the UK and Switzerland, analytics and crash reports rely on your consent, asked at first launch before anything is collected (on Android, iPhone, iPad and Mac) and withdrawable at any time with the same switch. Elsewhere, they rely on our legitimate interest in keeping a free app working and improving it, and you can object at any time with that switch. Notifications rely on your consent, given through the system permission prompt and withdrawable at any time. You have the right to access, correct, delete, restrict or port your data, and to lodge a complaint with your data protection authority (in France, the CNIL).</p>
 
-      <h2 id="website">This Website (sceneview.github.io)</h2>
+      <h2 id="website">This website (sceneview.dev)</h2>
       <p>Some documentation and utility pages use Google Analytics 4 (measurement ID <code>G-HX1JWGSMTH</code>) to count page views and which links visitors follow, so we know which docs and platforms are worth maintaining. Google Analytics does not store IP addresses, no advertising features are enabled, and the tag is not loaded at all when your browser sends Do Not Track or Global Privacy Control. The site works fully without it, including with content blockers. The <a href="/sponsors.html">Sponsors page</a> links to Open Collective and GitHub Sponsors; those services receive a request only when you follow their links. Website and app analytics use different identifiers and are never combined to identify a person.</p>
 
-      <h2>Children&rsquo;s Privacy</h2>
+      <h2>Children&rsquo;s privacy</h2>
       <p>The app is not directed at children under 13 and does not knowingly collect data from them.</p>
 
-      <h2>Changes to This Policy</h2>
+      <h2>Changes to this policy</h2>
       <p>When the app starts collecting something new, this page is updated, with a new date at the top, before that version is released.</p>
 
       <h2>Contact</h2>
       <p>SceneView is an open-source project maintained by Thomas Gorisse, who is responsible for the data described on this page.</p>
       <ul>
-        <li><strong>Email:</strong> <a href="mailto:thomas.gorisse@gmail.com">thomas.gorisse@gmail.com</a></li>
+        <li><strong>Email:</strong> <a href="mailto:hello@sceneview.dev">hello@sceneview.dev</a></li>
         <li><strong>GitHub:</strong> <a href="https://github.com/sceneview/sceneview/issues">github.com/sceneview/sceneview/issues</a></li>
         <li><strong>Source code:</strong> the SDK and both demo apps are open source at <a href="https://github.com/sceneview/sceneview">github.com/sceneview/sceneview</a>.</li>
       </ul>
@@ -384,15 +211,14 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 

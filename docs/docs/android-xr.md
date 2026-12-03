@@ -32,20 +32,12 @@ SceneView's `SceneView {}` composable inside Android XR's spatial layout system.
 - SceneView's existing model loading, animation, and interaction APIs work unchanged
 - ARCore for Jetpack XR provides spatial anchors and plane detection
 
-```
-┌──────────────────────────────────────────────┐
-│            Android XR (Jetpack XR SDK)       │
-│                                              │
-│  ┌──────────────┐  ┌─────────────────────┐   │
-│  │ SpatialPanel │  │ GltfModelEntity     │   │
-│  │ ┌──────────┐ │  │ (SceneCore native)  │   │
-│  │ │ SceneView│ │  └─────────────────────┘   │
-│  │ │ SceneView {} │ │                            │
-│  │ │(Filament)│ │  ┌─────────────────────┐   │
-│  │ └──────────┘ │  │ SpatialEnvironment  │   │
-│  └──────────────┘  │ (passthrough / sky) │   │
-│                    └─────────────────────┘   │
-└──────────────────────────────────────────────┘
+```text
+Android XR host (Jetpack XR SDK)
+  SpatialPanel
+    SceneView: experimental Filament viewport preview
+  SceneCore native entities: separate XR rendering path
+  ARCore for Jetpack XR: host-owned tracking session
 ```
 
 ## Integration strategy
@@ -60,7 +52,7 @@ in XR space.
 // build.gradle.kts
 dependencies {
     // SceneView
-    implementation("io.github.sceneview:sceneview:4.79.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 
     // Jetpack XR
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta02")
@@ -127,7 +119,7 @@ fun XRSceneViewPanel() {
     but it has **not** been shown to run inside a `SpatialPanel` on an Android XR headset. For
     headset tracking today, use SceneView's Jetpack XR nodes instead: `XrHandNode` (hand
     tracking) and `XrFaceNode` (face tracking), documented in
-    [`llms.txt`](https://sceneview.github.io/llms.txt) under *Jetpack XR Extensions*.
+    [`llms.txt`](https://sceneview.dev/llms.txt) under *Jetpack XR Extensions*.
 
 This combines SceneView's `ARSceneView {}` with XR passthrough.
 Inside a Compose for XR hierarchy the Jetpack XR `Session` is provided by `LocalSession`
@@ -336,9 +328,9 @@ Using SceneView inside Android XR provides advantages over SceneCore alone:
 // build.gradle.kts (app module)
 dependencies {
     // SceneView 3D
-    implementation("io.github.sceneview:sceneview:4.79.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
     // — or for AR —
-    implementation("io.github.sceneview:arsceneview:4.79.0")
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
     // Jetpack XR SDK
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta02")

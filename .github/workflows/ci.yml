@@ -162,6 +162,7 @@ jobs:
       # pages-build-ensure.sh and retry-on-429.sh — gates `ci-retry-scripts`.
       ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
+      website-coherence: ${{ steps.filter.outputs.website-coherence }}
       # arsceneview, the AR demos and the replay bench — gates `ar-replay`.
       ar: ${{ steps.filter.outputs.ar }}
     steps:
@@ -384,6 +385,21 @@ jobs:
               - 'samples/android-demo/whatsnew/**'
               - 'CHANGELOG.md'
             # Exercise the deploy-time sitemap generator on fixtures and real HTML.
+            website-coherence:
+              - 'docs/**'
+              - 'gradle.properties'
+              - 'tools/test-docs-coherence.cjs'
+              - 'tools/check-docs-coherence.mjs'
+              - 'tools/docs-version-exceptions.json'
+              - '.github/workflows/ci.yml'
+              - 'website-static/**'
+              - 'tools/test-website-coherence.cjs'
+              - 'tools/test-scene-gate.cjs'
+              - 'tools/test-site-consistency.cjs'
+              - 'tools/test-docs-changelog.py'
+              - 'tools/prepare-site.py'
+              - 'DEPRECATION.md'
+              - 'CHANGELOG.md'
             website-sitemap:
               - '.github/workflows/ci.yml'
               - 'tools/generate-sitemap.py'
@@ -417,6 +433,7 @@ jobs:
             play-store-scripts=${{ steps.filter.outputs.play-store-scripts }}
             ci-retry-scripts=${{ steps.filter.outputs.ci-retry-scripts }}
             website-sitemap=${{ steps.filter.outputs.website-sitemap }}
+            website-coherence=${{ steps.filter.outputs.website-coherence }}
             ar=${{ steps.filter.outputs.ar }}
         run: |
           set -euo pipefail
@@ -680,6 +697,25 @@ jobs:
 
       - name: Generate the sitemap from the real website
         run: python3 tools/generate-sitemap.py --output "$RUNNER_TEMP/sitemap.xml"
+
+  # Same path-filter / skipped behaviour as website-sitemap.
+  website-coherence:
+    name: Website style coherence
+    needs: changes
+    if: inputs.force-all || needs.changes.outputs.website-coherence == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check public website style coherence
+        run: |
+          node website-static/tools/check-coherence.mjs
+          node tools/check-docs-coherence.mjs
+          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          python3 tools/test-docs-changelog.py
 
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until
