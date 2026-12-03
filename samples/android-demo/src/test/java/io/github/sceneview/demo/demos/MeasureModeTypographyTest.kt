@@ -61,11 +61,14 @@ class MeasureModeTypographyTest {
                 val style = Type.caption
                 assertEquals(style.fontSize, layout.layoutInput.style.fontSize)
                 assertEquals(style.fontWeight, layout.layoutInput.style.fontWeight)
-                assertFalse(
-                    "$mode with $active active: size=${layout.size}, lines=${layout.lineCount}, " +
-                        "widthOverflow=${layout.didOverflowWidth}, heightOverflow=${layout.didOverflowHeight}",
-                    layout.hasVisualOverflow,
+                // The semantics layout reports its paragraph at the row's available width, so
+                // didOverflowWidth is true for any text; compare the laid-out line with the text box.
+                val lineRight = layout.getLineRight(0)
+                assertTrue(
+                    "$mode with $active active: line=$lineRight > box=${layout.size.width}, lines=${layout.lineCount}",
+                    lineRight <= layout.size.width,
                 )
+                assertFalse("$mode with $active active: clipped vertically", layout.didOverflowHeight)
                 assertEquals(1, layout.lineCount)
                 val tab = compose.onNodeWithTag("mode-$mode").fetchSemanticsNode().boundsInRoot
                 assertTrue("$mode stays inside the mode row", tab.left >= bounds.left && tab.right <= bounds.right)
