@@ -29,6 +29,19 @@ function cssRules(file, source, css = source) {
   for (const m of css.matchAll(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\([^)]*\)/gi))
     report(file, source, m.index, 'literal colour is forbidden; use a generated role');
   for (const m of css.matchAll(/[^{}]+\{([^{}]*)\}/g)) {
+    const selector = m[0].slice(0, m[0].indexOf('{')).trim();
+    const declarations = m[1];
+    const shadow = declarations.match(/(?:^|;)\s*box-shadow\s*:\s*([^;}]+)/i)?.[1].trim();
+    if (/\.[\w-]*card[\w-]*\b/i.test(selector) && shadow && !/^none(?:\s*!important)?$/i.test(shadow))
+      report(file, source, m.index, 'cards must be flat; box-shadow is forbidden');
+    const container = /\.[\w-]*(?:card|panel|frame|container|stage|preview|sheet|universes)[\w-]*\b/i.test(selector);
+    const edgeToEdge = /(?:^|;)\s*width\s*:\s*100(?:vw|%)\s*(?:;|$)/i.test(declarations) && !/max-width\s*:/i.test(declarations);
+    if (container && !edgeToEdge && /(?:^|;)\s*border-radius\s*:\s*0(?:px)?\s*(?:!important\s*)?(?:;|$)/i.test(declarations))
+      report(file, source, m.index, 'non-full-width containers require a radius token');
+    if (/font(?:-family)?\s*:[^;{}]*var\(\s*--(?:web-code|font-code)\s*\)/i.test(declarations) && !/font-variant-ligatures\s*:\s*none\b/i.test(declarations))
+      report(file, source, m.index, 'code typography requires font-variant-ligatures: none');
+    if (/(?:^|[\s,>])pre\b/.test(selector) && /white-space\s*:\s*(?:normal|pre-wrap)\b/i.test(declarations))
+      report(file, source, m.index, 'pre must preserve lines and scroll horizontally');
     const tracking = m[1].match(/letter-spacing\s*:\s*([\d.]+)(em|rem|px)\b/i);
     const wide = tracking && Number(tracking[1]) / (tracking[2].toLowerCase() === 'px' ? 16 : 1) > 0.02;
     if (/text-transform\s*:\s*uppercase/i.test(m[1]) && wide)

@@ -215,10 +215,10 @@ nav[aria-label="Main navigation"] a[aria-current]:before{content:"";position:abs
 .compose-section h2,.docs-links h2,.sponsor-work h2,.evidence h2{font:var(--web-title);}
 .compose-section .note{margin-top:var(--space-24);max-width:40ch;}
 .code-block{min-width:0;max-width:100%;background:var(--surface);border:1px solid var(--hairline);}
-.code-bar{display:flex;justify-content:space-between;align-items:center;gap:calc(var(--space-4) * 5);padding:var(--space-12) var(--space-16);border-bottom:1px solid var(--hairline);font:var(--web-code);letter-spacing:0;text-transform:none;color:var(--text-dim);}
-.code-bar button{font:var(--web-code);letter-spacing:0;text-transform:none;color:var(--text);padding:var(--space-4) 0;border-bottom:1px solid var(--outline);}
-pre{max-width:100%;overflow:auto;margin:0;padding:var(--space-24) var(--space-24);font:var(--web-code);tab-size:2;}
-code{font:var(--web-code);color:var(--text);}
+.code-bar{display:flex;justify-content:space-between;align-items:center;gap:calc(var(--space-4) * 5);padding:var(--space-12) var(--space-16);border-bottom:1px solid var(--hairline);font:var(--web-code);font-variant-ligatures:none;letter-spacing:0;text-transform:none;color:var(--text-dim);}
+.code-bar button{font:var(--web-code);font-variant-ligatures:none;letter-spacing:0;text-transform:none;color:var(--text);padding:var(--space-4) 0;border-bottom:1px solid var(--outline);}
+pre{max-width:100%;overflow:auto;margin:0;padding:var(--space-24) var(--space-24);font:var(--web-code);font-variant-ligatures:none;tab-size:2;}
+code{font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
 
 
 .tok-keyword{color:var(--tok-keyword);}
@@ -339,7 +339,7 @@ p{font:var(--web-body);}
 .page-intro p:not(.eyebrow){margin-left:0;margin-right:0;}
 .compose-section,.docs-links,.sponsor-work,.evidence{grid-template-columns:minmax(0,1fr);display:grid;}
 .evidence h2{grid-row:auto;}
-pre{font:var(--web-code);padding:calc(var(--space-4) * 5) var(--space-16);}
+pre{font:var(--web-code);font-variant-ligatures:none;padding:calc(var(--space-4) * 5) var(--space-16);}
 .platform-grid,.app-grid{grid-template-columns:minmax(0,1fr);}
 .platform,.platform+.platform{padding:calc(var(--space-4) * 7) 0;border-right:0;border-bottom:1px solid var(--hairline);min-height:0;}
 .platform .eyebrow{margin-bottom:calc(var(--space-4) * 7);}

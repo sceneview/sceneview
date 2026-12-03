@@ -12,7 +12,7 @@ h1{margin-bottom:var(--space-8);}
 .cta:hover{transform:translateY(-2px);}
 .tip{margin-top:var(--space-24);padding:var(--space-16) calc(var(--space-4) * 5);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);text-align:left;font:var(--web-body);color:var(--text-dim);}
 .tip strong{color:var(--text);font:var(--web-body);}
-.tip code{color:var(--text);font:var(--web-code);}
+.tip code{color:var(--text);font:var(--web-code);font-variant-ligatures:none;}
 .note{color:var(--hairline);font:var(--web-small);margin-top:var(--space-16);}
 .fallback{margin-top:var(--space-32);color:var(--text-dim);font:var(--web-body);}
 .fallback a{color:var(--text);text-decoration:underline;}

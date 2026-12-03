@@ -112,7 +112,7 @@ SVSceneGate.run('c', () => {
 // Zero dependencies, pure WebGL2, embeddable anywhere a single HTML file runs
 
 const canvas = document.getElementById('c');
-const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
 if (!gl) { document.body.innerHTML = '<p class="inline-17">WebGL2 not supported</p>'; throw new Error('no webgl2'); }
 
 // ── Shaders ──────────────────────────────────────────────────────────────────
@@ -991,7 +991,7 @@ function render(time) {
   const view = mat4LookAt(camPos, [0, 1.0, 0], [0, 1, 0]);
   const vp = mat4Multiply(proj, view);
 
-  gl.clearColor(0.04, 0.05, 0.08, 1.0);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);

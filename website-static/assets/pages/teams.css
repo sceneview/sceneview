@@ -12,7 +12,7 @@ display: block; font-size: .875rem; margin:var(--space-16) 0 var(--space-8);
 margin-top:0;
 }
 .teams-form textarea {
-width: 100%; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--hairline); border-radius: 0; padding:var(--space-12) var(--space-12); font: inherit; font-size: .875rem; resize: vertical;
+width: 100%; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--outline); border-radius: var(--radius-card); padding:var(--space-12) var(--space-12); font: inherit; font-size: .875rem; resize: vertical;
 }
 .teams-form textarea:focus-visible {
 outline: 2px solid var(--accent); outline-offset: 5px;

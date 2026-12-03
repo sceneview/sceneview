@@ -1,9 +1,7 @@
 /* Existing page rules, isolated in the shared stylesheet. */
 @scope (:root:has(body[data-sheet-privacy])) {
-.privacy-page{padding-top:var(--header-h);}
+.privacy-page{padding-top:0;}
 .privacy-hero{padding:calc(var(--space-4) * 20) 0 var(--space-48);text-align:left;position:relative;overflow:hidden;}
-.privacy-hero::before{content:"";position:absolute;inset:0;background:var(--surface);pointer-events:none;}
-[data-theme="dark"] .privacy-hero::before{background:var(--surface);}
 .privacy-hero__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
 .privacy-hero__title{margin-bottom:var(--space-12);}
 .privacy-hero__updated{font:var(--web-body);color:var(--text-dim);}
@@ -22,7 +20,7 @@
 .privacy-content tr:last-child td{border-bottom:none;}
 .privacy-content a{color:var(--primary);transition:opacity var(--d-base);}
 .privacy-content a:hover{text-decoration:underline;opacity:0.85;}
-.privacy-content code{font:var(--web-code);padding:0.1em 0.35em;border-radius:var(--radius-card);background:var(--surface);color:var(--text);overflow-wrap:anywhere;}
+.privacy-content code{font:var(--web-code);font-variant-ligatures:none;padding:0.1em 0.35em;border-radius:var(--radius-card);background:var(--surface);color:var(--text);overflow-wrap:anywhere;}
 .privacy-content p code{white-space:nowrap;}
 @media (max-width: 768px) {.privacy-hero{padding:var(--space-48) 0 var(--space-32);}
 .privacy-content{padding:var(--space-32) var(--gutter) calc(var(--space-4) * 16);}}

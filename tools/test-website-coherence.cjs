@@ -31,7 +31,7 @@ for (const [label, fixture, diagnostic] of [
   ['manual version', {copy:'<code>sceneview:4.62.0</code>'}, 'handwritten version'],
   ['gradient text', {css:'h1{background-clip:text}'}, 'gradient text'],
   ['unsupported font', {css:'p{font-family:"Georgia"}'}, 'unsupported font-family'],
-  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);text-transform:uppercase;letter-spacing:.03em}'}, 'uppercase labels'],
+  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);font-variant-ligatures:none;text-transform:uppercase;letter-spacing:.03em}'}, 'uppercase labels'],
   ['Inter eyebrow', {css:'.label{font-family:Inter;text-transform:uppercase;letter-spacing:.1em}'}, 'uppercase labels'],
   ['pixel tracking', {css:'.label{text-transform:uppercase;letter-spacing:1px}'}, 'uppercase labels'],
   ['material symbols', {body:'<span class="material-symbols-outlined">gavel</span>'}, 'icon-font classes'],
@@ -51,4 +51,22 @@ test('coherence ignores scripts, metadata and HTML comments when checking visibl
 
 test('coherence allows uppercase with tracking at the limit and normal mixed-case labels', () => {
   assert.equal(check({css:'.label{text-transform:uppercase;letter-spacing:.02em} .caption{letter-spacing:.1em}'}).code, 0);
+});
+
+for (const [label, css, diagnostic] of [
+  ['card shadow', '.product-card:hover{box-shadow:0 4px 12px var(--outline)}', 'cards must be flat'],
+  ['square panel', '.panel{border-radius:0}', 'containers require a radius token'],
+  ['square constrained frame', '.viewer-frame{width:100%;max-width:var(--grid);border-radius:0px}', 'containers require a radius token'],
+  ['code ligatures', 'pre{font:var(--web-code)}', 'code typography requires'],
+  ['code family ligatures', 'code{font-family:var(--font-code)}', 'code typography requires'],
+  ['flattened code', 'pre{white-space:normal}', 'pre must preserve'],
+  ['wrapped code', '.snippet pre{white-space:pre-wrap}', 'pre must preserve'],
+]) test(`coherence rejects ${label}`, () => {
+  const result = check({css});
+  assert.equal(result.code, 1, result.output);
+  assert.ok(result.output.includes(diagnostic), result.output);
+});
+test('coherence accepts flat cards, floating shadows, edge-to-edge frames and explicit code typography', () => {
+  const result = check({css:'.card{box-shadow: none;border-radius:var(--radius-card)} .toast{box-shadow:0 4px var(--outline)} .scene-frame{width:100vw;border-radius:0} pre{font:var(--web-code);font-variant-ligatures:none;white-space:pre;overflow-x:auto}'});
+  assert.equal(result.code, 0, result.output);
 });

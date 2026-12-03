@@ -39,15 +39,15 @@
 .platform-card__name{font:var(--web-body);color:var(--text);letter-spacing:-0.02em;}
 .platform-card__renderer{font:var(--web-body);color:var(--text-dim);}
 .platform-card__badge{font:var(--web-small);text-transform:none;letter-spacing:0.08em;padding:var(--space-4) var(--space-12);border-radius:var(--radius-card);white-space:nowrap;}
-.platform-card__badge--stable{background:var(--surface);color:var(--hairline);}
-.platform-card__badge--alpha{background:var(--surface);color:var(--hairline);}
-.platform-card__badge--beta{background:var(--surface);color:var(--hairline);}
-.platform-card__badge--planned{background:var(--surface);color:var(--hairline);}
+.platform-card__badge--stable{background:var(--surface);color:var(--text-dim);}
+.platform-card__badge--alpha{background:var(--surface);color:var(--text-dim);}
+.platform-card__badge--beta{background:var(--surface);color:var(--text-dim);}
+.platform-card__badge--planned{background:var(--surface);color:var(--text-dim);}
 .platform-card__description{font:var(--web-body);color:var(--text-dim);}
 .platform-card__code{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-16) calc(var(--space-4) * 5);overflow-x:auto;}
-.platform-card__code pre{margin:0;font:var(--web-code);color:var(--text);}
+.platform-card__code pre{margin:0;font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
 .platform-card__code .code-keyword{color:var(--primary);}
-.platform-card__code .code-string{color:var(--hairline);}
+.platform-card__code .code-string{color:var(--text-dim);}
 .platform-card__code .code-comment{color:var(--text-dim);font-style:italic;}
 .platform-card__code .code-function{color:var(--primary);}
 [data-theme="dark"] .platform-card__code{background:var(--surface);}
@@ -65,7 +65,7 @@
 .architecture-diagram__layer-title{margin-bottom:var(--space-4);}
 .architecture-diagram__layer-desc{font:var(--web-body);color:var(--text-dim);}
 .architecture-diagram__branches{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-24);}
-.architecture-diagram__connector{display:flex;justify-content:center;color:var(--hairline);}
+.architecture-diagram__connector{display:flex;justify-content:center;color:var(--text-dim);}
 .architecture-diagram__connector .material-symbols-outlined{font:var(--web-body);}
 .comparison-section{max-width:var(--grid);margin:0 auto;padding:calc(var(--space-4) * 20) var(--gutter);}
 .comparison-section__header{text-align:left;margin-bottom:calc(var(--space-4) * 14);}
@@ -77,8 +77,8 @@
 .comparison-table tr:last-child td{border-bottom:none;}
 .comparison-table__platform{display:flex;align-items:center;gap:var(--space-8);font:var(--web-body);}
 .comparison-table__platform .material-symbols-outlined{font:var(--web-body);color:var(--primary);}
-.comparison-table__check{color:var(--hairline);}
-.comparison-table__dash{color:var(--hairline);}
+.comparison-table__check{color:var(--text-dim);}
+.comparison-table__dash{color:var(--text-dim);}
 .platforms-cta{background:var(--page);color:var(--text);padding:calc(var(--space-4) * 20) var(--gutter);text-align:left;}
 .platforms-cta__container{max-width:640px;margin:0 auto;}
 .platforms-cta__title{margin-bottom:var(--space-16);}

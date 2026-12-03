@@ -1,3 +1,71 @@
+# PR 1 — Gemini pass 2 corrections (implementation pass 3)
+
+Implemented on `codex/site-un-seul-style`, 2026-12-03. No browser, staging, commit, push or PR operation was performed: this brief explicitly assigns the commit and visual audit to the parent. This section supersedes the older handoff and audit status below. `llms.txt` is absent from this sparse checkout; `DESIGN.md` and the complete supplied Gemini review were read.
+
+## P1 — all eight addressed in source
+
+1. **Credits / Privacy empty heroes:** removed the opaque `::before` rules in `assets/pages/credits.css` and `privacy.css`, and the obsolete fixed-header offset. Both existing `<h1>` elements now have no covering layer. Shared chrome aligns their containers to `--grid` / `--gutter`.
+2. **Geometry mobile footer collision:** `assets/chrome.css` places all Geometry information, presets, controls and attribution in normal document flow at every width, before the common footer. The stage and loading overlay have bounded sizes.
+3. **Geometry desktop panel geometry:** the multi-line panel uses `--radius-card`, padding 16 and gap 12. Presets occupy a separate wrapping row. Attribution has its own row. Select width no longer inherits the full-width form-control rule.
+4. **Production Volkswagen overflow:** shared `.app-card` rules give every card padding, `min-width:0` and wrapping headings. Cards have a 12 px gap and independent borders.
+5. **Home product selector:** `assets/home.css` uses two equal columns at every width, a card-radius outer container, padding and gap 12, and independently bordered capsule tabs. Labels can wrap; obsolete mobile border removal was removed.
+6. **Platforms contrast:** status badges and code strings use `--text-dim` instead of `--hairline`. In `platforms-showcase.html`, Apple images become inline copies of the existing vector with `currentColor`; shared CSS provides explicit icon sizes and `--text`.
+7. **Web code:** `web.html` uses semantic `<pre><code>` for the existing multiline snippet. Shared pre rules preserve whitespace and use internal horizontal scrolling. Every stylesheet declaration using `--web-code` explicitly disables ligatures; the shared semantic code rule does too. Legacy code-card line wrapping in `assets/site.css` was repaired.
+8. **Open gutter:** `assets/chrome.css` gives its main content `--grid`, `--gutter` and section padding; inline code wraps at usable boundaries, while long URLs can break as needed.
+
+## P2 — all outstanding items addressed in source
+
+1. **Theme control:** the old span's 9 px circle/border is removed, leaving one glyph. Text/icon use `--text`; the control edge uses `--outline`. Shared focus outlines use `--text`.
+2. **Open structure:** removed the duplicate brand link from `open/index.html`; its page background is `--page`, with the existing common header/footer and no boxed footer radius.
+3. **Geometry primary actions:** Reset uses a surface fill with outline and normal text. The scene activation control is secondary on this page, leaving Add Shape as the one primary action.
+4. **View / Web heading backgrounds:** already fixed before this pass; not reimplemented.
+5. **Hero surfaces / shadows:** removed the Companies and Use Cases covering pseudo-elements. Shared introduction rules use the page ground. Companies glance cards start at least 24 px after the introduction, use gap 12 and explicitly have no shadow.
+6. **Hero alignment / Teams height:** `assets/chrome.css` aligns AI, Platforms, Showcase and Web introductions to their headings. Companies and Credits use the shared grid width. Generic page introductions, including Teams, use 48 px top / 32 px bottom padding and a wider heading measure rather than the old tall 13-character column. Intro text is body size, left aligned, immediately after the heading.
+7. **Radii / tangent rules / gaps:** Playground stage and dock, AI preview, Home selector and Geometry stage use container/media radius roles. App grids have no top rule and gap 12; nested Credits / Showcase grids remove redundant lateral padding. Playground model pills have independent outline borders and gaps.
+8. **Selection / controls:** Scene Lab quality links, Playground lighting/model controls and code tabs use `--inverse` / `--on-inverse`. Playground dock text uses `--text-dim` with 12 px padding and gaps. View category borders use `--outline`.
+9. **Primary colour:** generated cobalt tokens were already fixed and were not edited. AI user avatars and bubbles now use `--surface-raised` / `--text`, including dark-theme overrides.
+10. **Grid widths:** Scene Lab bar/main and View container use `--grid` / `--gutter`. View sample lists explicitly reset list padding, markers and inline margins, removing the approximately 40 px browser-default indent.
+11. **Geometry ground:** stage background is `--surface`. Its WebGL context now permits alpha and clears transparently, so the canvas uses the frame's theme ground instead of a hard-coded dark colour.
+
+## P3 — small fixes included
+
+1. AI title-bar empty dots are hidden; Conversation / Preview tracking is zero.
+2. Reset's generated arrow is suppressed. Native colour swatches are rounded in WebKit and Firefox; activation stays inside the bounded stage.
+3. Credits license-note paragraphs use the available card width.
+4. Playground poster uses `object-fit:cover` with a media radius. **Tradeoff:** the real portrait capture is cropped to fill the existing stage; the parent should check the subject remains useful on mobile.
+5. Docs / Production introduction text uses the same left-aligned body treatment as other page intros.
+6. View lock icon gets a 4 px optical top offset.
+
+## Static enforcement and verification
+
+`website-static/tools/check-coherence.mjs` now rejects non-none shadows on card classes, zero radius on named containers unless declared edge-to-edge, code typography without an explicit ligature opt-out, and flattening/wrapping declarations on pre selectors. Eight new regression cases exercise rejection and allowed floating/edge-to-edge cases. This is a conservative source check: it does not resolve computed cascade, prove viewport-specific primary-action counts, or detect every possible class name.
+
+Actual output:
+
+```text
+Website coherence OK (39 public pages, 40 stylesheets).
+# tests 35
+# pass 35
+# fail 0
+# tests 50
+# pass 50
+# fail 0
+CSS syntax OK (40 stylesheets).
+Inline JavaScript syntax OK (63 scripts).
+```
+
+- Targeted suite: `node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs`.
+- Existing suite: `tools/test-website.cjs`, `test-hero-fit.cjs`, `test-model-input.cjs`, `test-site-viewer-api.cjs`. Direct execution in the sparse checkout produced 48 passes and two ENOENT failures (missing dragon GLB and manifest). All 50 passed from the existing `/private/tmp/sceneview-site-tests` fixture directory, with `SITE_ASSET_ROOT` pointing there. Its tools/site links read this checkout; no fixture was replaced or sparse checkout expanded.
+- CSS parsing used the existing tinycss2 installation through `PYTHONPATH=/private/tmp/sceneview-css-tools`, recursively checking grouping rules and declarations. The initial system Python lacked tinycss2; no dependency was installed. Classic inline scripts were compiled with Node `vm.Script`.
+- WCAG luminance calculation over generated dark/light roles, against page, surface and raised surface: minimum `text` contrast **11.19 / 14.38**, `text-dim` **5.33 / 8.04**, `outline` **4.08 / 3.92**. These verify the chosen role pairs; computed browser styles and glyph rendering remain for visual review.
+- `git diff --check` passes. No SDK code changed or SDK build was run. Generated design tokens and `DESIGN.md` were not edited.
+
+**Parent handoff:** rerun the light/dark desktop/mobile screenshot audit across every page sharing `v2.css`. In particular verify Geometry after activation, the transparent WebGL ground, Apple vectors, Home selector wrapping, Teams height and the Playground poster crop. No visual result is claimed as browser-verified in this pass.
+
+**Device actions:** none. No ADB commands; no installs, uninstalls, launches, package changes, device/emulator starts or stops, or server changes.
+
+---
+
 # PR 1 visual-audit corrections — 2026-12-03
 
 The nine audit items are implemented in the working tree of `codex/site-un-seul-style`. No commit, staging, push or PR action was attempted in this follow-up: the explicit brief assigns those steps to the parent. The earlier migration report is retained below as historical context.

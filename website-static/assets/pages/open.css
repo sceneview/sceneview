@@ -1,7 +1,7 @@
 /* Existing page rules, isolated in the shared stylesheet. */
 @scope (:root:has(body[data-sheet-open])) {
 *{box-sizing:border-box;}
-html, body{margin:0;padding:0;min-height:100%;font:var(--web-body);background:var(--surface);color:var(--text);}
+html, body{margin:0;padding:0;min-height:100%;font:var(--web-body);background:var(--page);color:var(--text);}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--space-24);min-height:100vh;}
 main{max-width:480px;width:100%;text-align:left;}
 .brand{display:inline-flex;align-items:center;gap:var(--space-12);margin-bottom:var(--space-24);text-decoration:none;color:var(--text);}
@@ -34,7 +34,7 @@ p{margin:0 0 var(--space-16);color:var(--text-dim);font:var(--web-body);}
 #drop-overlay.show{display:flex;}
 .platform-detected{display:none;}
 .platform-detected.show{display:block;}
-code.url{font:var(--web-code);background:var(--surface);padding:0 var(--space-8);border-radius:var(--radius-card);word-break:break-all;}
+code.url{font:var(--web-code);font-variant-ligatures:none;background:var(--surface);padding:0 var(--space-8);border-radius:var(--radius-card);word-break:break-all;}
 .err{color:var(--text);background:var(--surface);padding:var(--space-12);border-radius:var(--radius-card);font:var(--web-body);}
 [data-theme="dark"] .err{color:var(--text);background:var(--surface);}
 }
