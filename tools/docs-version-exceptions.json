@@ -182,13 +182,6 @@
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
-    "file": "docs/docs/community.md",
-    "line": 18,
-    "version": "4.68.0",
-    "context": "- **#help** \u2014 Ask questions about SceneView (Android, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
     "file": "docs/docs/end-of-life.md",
     "line": 4,
     "version": "4.68.0",
@@ -558,13 +551,6 @@
     "version": "4.68.0",
     "context": "Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](/docs/end-of-life/).",
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
   },
   {
     "file": "docs/docs/sceneform-replacement.md",
@@ -1720,5 +1706,19 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "SceneView is a declarative 3D and AR SDK for Android, Android TV, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Android TV, web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md)."
+  },
+  {
+    "file": "docs/docs/community.md",
+    "line": 18,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "- **#help** \u2014 Ask questions about SceneView (Android, Android TV, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
+  },
+  {
+    "file": "docs/docs/samples.md",
+    "line": 3,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "description: \"Maintained Android, Android TV, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
   }
 ]

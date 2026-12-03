@@ -1,6 +1,6 @@
 ---
 title: Samples — SceneView
-description: "Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0."
+description: "Maintained Android, Android TV, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0."
 ---
 
 # Samples
@@ -90,7 +90,7 @@ D-pad controlled 3D viewer:
 
 ## Code Recipes
 
-Recipes for maintained Android, web and desktop workflows:
+Recipes for maintained Android, Android TV, web and desktop workflows:
 
 | Recipe | File | Topics |
 |---|---|---|
