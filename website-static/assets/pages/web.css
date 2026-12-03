@@ -4,7 +4,7 @@
 .web-hero__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
 .web-hero__badge{display:inline-block;padding:var(--space-8) var(--space-16);font:var(--web-small);text-transform:none;letter-spacing:0.1em;color:var(--primary);background:var(--surface);border-radius:var(--radius-card);margin-bottom:var(--space-24);}
 [data-theme="dark"] .web-hero__badge{background:var(--surface);}
-.web-hero__title{font:var(--web-body);letter-spacing:-0.04em;background:var(--surface);margin-bottom:var(--space-16);}
+.web-hero__title{font:var(--web-body);letter-spacing:-0.04em;margin-bottom:var(--space-16);}
 .web-hero__subtitle{font:var(--web-body);color:var(--text-dim);max-width:640px;margin:0 auto calc(var(--space-4) * 10);}
 .web-hero__actions{display:flex;flex-wrap:wrap;gap:var(--space-16);justify-content:center;margin-bottom:var(--space-48);}
 .web-hero__btn{display:inline-flex;align-items:center;gap:var(--space-8);font:var(--web-small);padding:var(--space-16) calc(var(--space-4) * 7);border-radius:var(--radius-full);transition:transform var(--d-base) var(--ease), box-shadow var(--d-base);}
