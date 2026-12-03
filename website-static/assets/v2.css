@@ -40,7 +40,7 @@
 
 @layer base {
 
-:root{--grid:calc(var(--space-32) * 40);--gutter:var(--space-16);--section-y:calc(var(--space-48) * 2);--header-h:calc(var(--space-32) * 2);--ease:cubic-bezier(.2,.8,.2,1);--ease-out:var(--ease);--ease-inout:var(--ease);--d-fast:100ms;--d-base:200ms;--d-slow:300ms;--d-reveal:400ms;--d-stage:500ms;--md-sys-state-hover-opacity:8%;--md-sys-state-pressed-opacity:10%;--shot-width:calc(var(--space-48) * 8);--code-bg:var(--surface);--code-fg:var(--text);--code-muted:var(--text-dim);--code-flash:var(--surface-raised);--syn-key:var(--primary);--syn-fn:var(--text);--syn-str:var(--success);--syn-num:var(--warning);--syn-com:var(--text-dim);--tok-keyword:var(--primary);--tok-string:var(--success);--tok-number:var(--warning);--tok-type:var(--text);--tok-function:var(--primary)}
+:root{--grid:var(--size-page-max);--gutter:var(--space-16);--section-y:calc(var(--space-48) * 2);--header-h:calc(var(--space-32) * 2);--ease:cubic-bezier(.2,.8,.2,1);--ease-out:var(--ease);--ease-inout:var(--ease);--d-fast:100ms;--d-base:200ms;--d-slow:300ms;--d-reveal:400ms;--d-stage:500ms;--md-sys-state-hover-opacity:8%;--md-sys-state-pressed-opacity:10%;--shot-width:calc(var(--space-48) * 8);--code-bg:var(--surface);--code-fg:var(--text);--code-muted:var(--text-dim);--code-flash:var(--surface-raised);--syn-key:var(--primary);--syn-fn:var(--text);--syn-str:var(--success);--syn-num:var(--warning);--syn-com:var(--text-dim);--tok-keyword:var(--primary);--tok-string:var(--success);--tok-number:var(--warning);--tok-type:var(--text);--tok-function:var(--primary)}
 @font-face {
   font-family: "Inter";
   font-style: normal;

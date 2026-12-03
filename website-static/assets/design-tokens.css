@@ -66,6 +66,7 @@
   --size-state-disc: 72px;
   --size-row: 116px;
   --size-content-max: 480px;
+  --size-page-max: 1280px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
   --font-web: "Inter", ui-sans-serif, system-ui, sans-serif;

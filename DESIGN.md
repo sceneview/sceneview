@@ -69,7 +69,7 @@ Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 1. **New page, screen or component:** a mock-up first, in a Claude "Design" canvas built on this
    system. Thomas approves the canvas. Then code.
    **A change that only reuses what exists** goes straight to code.
-2. Code uses tokens only. Sites import the generated `tokens.css`; apps the generated `DesignTokens`.
+2. Code uses tokens only. Sites import the generated `design-tokens.css`; apps the generated `DesignTokens`.
 3. The PR attaches captures of **every page or every screen it touches and every page that shares
    its stylesheet**, at 375×812 and 1440×900 (sites) or phone (apps), light and dark.
 4. `check-coherence` is green. Another agent reviews the captures blind, against this file: no P1 or P2.
