@@ -148,7 +148,7 @@ function checkPage(file) {
   for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
     .replace(/<[^>]*>/g, blank);
-  for (const m of visible.matchAll(/\b(?:stunning|seamless|next-gen|cutting-edge|unleash|elevate|ultimate|revolutionary|game-changer|world-class|haute couture)\b/gi))
+  for (const m of visible.matchAll(/\b(?:stunning|seamless|next-gen|cutting-edge|unleash|elevate|ultimate(?! Ears)|revolutionary|game-changer|world-class|haute couture)\b/gi))
     report(file, source, m.index, 'superlative in visible copy');
   // No manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
