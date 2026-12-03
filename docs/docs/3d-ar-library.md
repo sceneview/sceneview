@@ -23,7 +23,7 @@ apps, Philips Hue, Medal and IKEA.
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
-| Web | script tags or `npm install sceneview-web` | `SceneView.modelViewer("canvas-id", "model.glb")` |
+| Web | script tags or `npm install sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
 
 ---

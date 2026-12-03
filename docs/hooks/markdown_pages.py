@@ -50,7 +50,7 @@ def on_post_page(output, page, config, **kwargs):
 FULL_NOTES = "https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md"
 # Entries about the project's own machinery, not the SDK or its apps.
 MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Tests?|Build|Internal|Release(?: process)?|QA|Agents?|Docs tooling|Website tooling|Maintainers?)\b", re.I)
-MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\.claude/|memory-backup-|\bgit (?:checkout|revert|reset)\b")
+MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|\b(?:samples|mcp|tools|gpt|scripts|\.github|\.codex-plugin|\.claude)/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)")
 
 
 def first_sentence(text):
@@ -76,7 +76,7 @@ def highlight(bullet):
     text = " ".join(re.split(r"\n[ \t]+[-*] ", bullet)[0].split())[2:]
     titled = re.match(r"\*\*(.+?)\*\*\s*(.*)", text)
     label = re.sub(r"[*`]", "", titled[1]).strip() if titled else ""
-    if MAINTAINER_LABEL.match(label or text):
+    if MAINTAINER_LABEL.match(label or text) or MAINTAINER_DETAIL.search(label or ""):
         return None
     rest = titled[2].strip() if titled else ""
     if titled and label.endswith(":") and rest:
@@ -103,7 +103,8 @@ def public_section(section):
     lines.append(without_references(heading))
     for block in re.finditer(r"(?m)^(### [^\n]+)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
         if block[1]:
-            category = without_references(block[1])
+            # "### Added — detail of one batch" keeps only its category.
+            category = re.sub(r"\s+[—–]\s+.*$", "", without_references(block[1]))
             continue
         sentence = highlight(block[0])
         if sentence:

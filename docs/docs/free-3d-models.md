@@ -311,7 +311,7 @@ SceneView {
 ### Web
 
 ```javascript
-SceneView.modelViewer("canvas",
+sceneview.modelViewer("canvas",
     "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb"
 );
 ```
