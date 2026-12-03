@@ -8,10 +8,9 @@ import kotlin.math.sqrt
  * What `camera_stream_flat.mat` does to a camera texel, on the CPU: `inverseViewTonemapSRGB(c, true)`
  * of `sceneview/src/main/materials/include/view_tone_map_inverse.fs` (#5219, #5231).
  *
- * Exact sRGB EOTF, to Filament's Rec.2020 working space, the inverse Filmic per channel there, back
- * to Rec.709, clipped at 0. Filament's ColorGrading tone-maps in Rec.2020, so inverting the curve
- * channel by channel in Rec.709 is exact for greys only: a `#66B0F5` sky came out `#93B2FA`.
- * `ArOverlayColourChainTest` checks the matrices against the include and grades with them.
+ * Exact sRGB EOTF, Rec.2020, inverse Filmic on luminance (EVILS), back to Rec.709,
+ * clipped at 0. This matches createARView's luminanceScaling(true) and preserves camera
+ * chromaticity under translucent black shadows. ArOverlayColourChainTest checks the chain.
  */
 internal object CameraChainReplay {
 
@@ -32,9 +31,15 @@ internal object CameraChainReplay {
     /** The sRGB-encoded camera colour [srgb] (r, g, b in 0..1) as it lands in the HDR buffer. */
     fun cameraToBuffer(srgb: FloatArray): FloatArray {
         val working = REC709_TO_REC2020 * FloatArray(3) { srgbToLinearExact(srgb[it]) }
-        val scene = REC2020_TO_REC709 * FloatArray(3) { inverseFilmic(working[it]) }
+        val l = luminance(working)
+        if (l <= 0f) return FloatArray(3)
+        val scene = REC2020_TO_REC709 * FloatArray(3) { working[it] * inverseFilmic(l) / l }
         return FloatArray(3) { max(scene[it], 0f) }
     }
+
+    /** Filament 1.77.3's Rec.2020 luminance weights (ColorSpaceUtils.h). */
+    val LUMINANCE_REC2020 = floatArrayOf(0.2627002f, 0.6779981f, 0.0593017f)
+    fun luminance(c: FloatArray) = c.indices.sumOf { (c[it] * LUMINANCE_REC2020[it]).toDouble() }.toFloat()
 
     operator fun Array<FloatArray>.times(v: FloatArray) =
         FloatArray(3) { r -> this[r][0] * v[0] + this[r][1] * v[1] + this[r][2] * v[2] }

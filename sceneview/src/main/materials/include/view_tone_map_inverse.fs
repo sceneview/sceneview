@@ -45,6 +45,26 @@ vec3 viewInverseFilmic(vec3 x) {
     return (0.03 - 0.59 * x - sqrt(0.0009 + 1.3702 * x - 1.0127 * x * x)) / (-5.02 + 4.86 * x);
 }
 
+// Filament v1.77.3: filament/src/details/ColorGrading.cpp, luminanceScaling / hdrColorAt,
+// and filament/src/ColorSpaceUtils.h, LUMINANCE_Rec2020. Builder.toneMapper(Filmic) leaves
+// the legacy toneMapping selector at ACES_LEGACY: Rec.709 -> Rec.2020 -> EVILS -> Rec.709
+// -> clamp -> exact sRGB OETF. Grading exposure defaults to 0 EV; no extra scale to undo.
+const vec3 VIEW_INVERSE_LUMINANCE_REC2020 = vec3(0.2627002, 0.6779981, 0.0593017);
+
+// Exact inverse of Filmic + luminanceScaling(true) for displayable working-space colour o.
+// EVILS sets chromaRatio = x / max(x), then adds white reserves only when
+// F(L(x)) > L(chromaRatio). For x = o * Finv(L(o)) / L(o), F(L(x)) = L(o), whereas
+// L(chromaRatio) = L(o) / max(o) >= L(o), since 0 <= max(o) <= 1. Thus reserves are
+// zero and EVILS reduces to x * F(L(x)) / L(x), proving this inverse (black by continuity).
+// A black translucent shadow scales x uniformly and stays in this no-reserves branch.
+vec3 viewInverseFilmicLuminance(vec3 o) {
+    float luminance = dot(o, VIEW_INVERSE_LUMINANCE_REC2020);
+    if (luminance <= 0.0) {
+        return vec3(0.0);
+    }
+    return o * (viewInverseFilmic(vec3(luminance)).x / luminance);
+}
+
 // ---- Inverse of ToneMapper.PBRNeutralToneMapper (Khronos PBR Neutral, #4595) ----
 
 // The forward curve's highlight compression at scene peak p: (new peak, desaturation).
@@ -100,14 +120,13 @@ vec3 inversePbrNeutral(vec3 o) {
 }
 
 // sRGB-encoded colour -> scene-linear Rec.709 colour that the View displays as that colour.
-// `filmic`: the View tone-maps with ToneMapper.Filmic (createARView), otherwise PBR Neutral
+// `filmic`: Filmic + luminanceScaling(true) (createARView), otherwise PBR Neutral
 // (createView, the default).
 //
-// Exact for in-gamut colours. A vivid colour whose preimage needs a negative Rec.709 channel
-// cannot be shown as it is: the colour buffer holds no negative value.
-//  - Filmic: that channel is clipped at zero. A strong blue's or a cyan's red then lands a few
-//    steps above its source, and the most vivid cyans and azures further: #00FFFF shows about
-//    (223, 249, 254). Never further than the per-channel Rec.709 inverse it replaced.
+// Exact for in-gamut colours. The buffer must never hold a negative Rec.709 channel.
+//  - Filmic + EVILS: a positive scalar preserves the Rec.709 gamut; the max below only
+//    removes matrix-rounding negatives. #00FFFF now shows (0, 255, 255), versus
+//    (223, 249, 254) with the old per-channel Rec.2020 inverse + per-channel Filmic.
 //  - PBR Neutral: clipping alone did worse than the per-channel Rec.709 inverse there, which
 //    falls back on #4595's bisection for those colours (#00FFFF showed (150, 254, 254) instead
 //    of (0, 233, 233)). So the result blends toward that inverse, fully once the negative channel
@@ -116,7 +135,7 @@ vec3 inverseViewTonemapSRGB(vec3 srgb, bool filmic) {
     vec3 linear = viewInverseSrgbToLinear(srgb);
     vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;
     if (filmic) {
-        return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmic(working), vec3(0.0));
+        return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmicLuminance(working), vec3(0.0));
     }
     vec3 scene = VIEW_INVERSE_REC2020_TO_REC709 * inversePbrNeutral(working);
     float lowest = min(scene.r, min(scene.g, scene.b));

@@ -125,6 +125,7 @@ class ToneMapInverseContractTest {
             "vec3 viewInverseSrgbToLinear(vec3 srgb)",
             "vec3 inversePbrNeutral(vec3 o)",
             "vec3 viewInverseFilmic(vec3 x)",
+            "vec3 viewInverseFilmicLuminance(vec3 o)",
             "vec3 inverseViewTonemapSRGB(vec3 srgb, bool filmic)",
         ).forEach { assertTrue("the include defines $it", shared.contains(it)) }
         // No Filament built-in: splat.mat includes it in a vertex block, where they do not exist.
@@ -144,7 +145,7 @@ class ToneMapInverseContractTest {
                 "vec3 linear = viewInverseSrgbToLinear(srgb);",
                 "vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;",
                 "if (filmic) {",
-                "return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmic(working), vec3(0.0));",
+                "return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmicLuminance(working), vec3(0.0));",
                 "}",
                 "vec3 scene = VIEW_INVERSE_REC2020_TO_REC709 * inversePbrNeutral(working);",
                 "float lowest = min(scene.r, min(scene.g, scene.b));",
@@ -233,8 +234,8 @@ class ToneMapInverseContractTest {
         return colours.drop(1)
     }
 
-    // Filament's ColorGrading tone-maps in Rec.2020: scene Rec.709 -> Rec.2020, the curve per
-    // channel there, back to Rec.709. Row-major here; the material has them column-major.
+    // Filament grades in Rec.2020. AR uses luminance Filmic; the historical counterexamples
+    // retain per-channel Filmic. Row-major here; the material has them column-major.
     private val rec709ToRec2020 = arrayOf(
         doubleArrayOf(0.6274040, 0.3292820, 0.0433136),
         doubleArrayOf(0.0690970, 0.9195400, 0.0113612),
@@ -264,6 +265,12 @@ class ToneMapInverseContractTest {
             val shader = shaderMatrix(name)
             for (r in 0..2) for (c in 0..2) assertEquals("$name[$r][$c]", rows[r][c], shader[r][c], 0.0)
         }
+        val weights = Regex("const vec3 VIEW_INVERSE_LUMINANCE_REC2020 = vec3\\(([^)]*)\\);")
+            .find(shared)!!.groupValues[1].split(',').map { it.trim().toDouble() }
+        assertEquals("Rec.2020 has three luminance weights", 3, weights.size)
+        for (c in 0..2) assertEquals("Rec.2020 luminance[$c]", luminanceWeights[c], weights[c], 0.0)
+        assertTrue("EVILS inverse scales by inverse luminance", shared.contains(
+            "return o * (viewInverseFilmic(vec3(luminance)).x / luminance);"))
         // And the two undo each other, so a typo copied into both tables cannot pass either.
         for (c in 0..2) {
             val unit = DoubleArray(3) { if (it == c) 1.0 else 0.0 }
@@ -283,7 +290,7 @@ class ToneMapInverseContractTest {
     private fun passThroughScene(srgb: IntArray, filmic: Boolean): DoubleArray {
         val linear = DoubleArray(3) { srgbToLinear(srgb[it] / 255.0) }
         val working = rec709ToRec2020.times(linear)
-        if (filmic) return rec2020ToRec709.times(inverseFilmicCurve(working)).map { max(it, 0.0) }.toDoubleArray()
+        if (filmic) return rec2020ToRec709.times(inverseLuminanceFilmic(working)).map { max(it, 0.0) }.toDoubleArray()
         val scene = rec2020ToRec709.times(inversePbrNeutral(working))
         val lowest = scene.min()
         if (lowest >= 0.0) return scene
@@ -298,19 +305,38 @@ class ToneMapInverseContractTest {
         return if (filmic) inverseFilmicCurve(linear) else inversePbrNeutral(linear)
     }
 
+    // Filament v1.77.3 ColorGrading.cpp::luminanceScaling, including white reserves.
+    private val luminanceWeights = doubleArrayOf(0.2627002, 0.6779981, 0.0593017)
+    private fun luminance(c: DoubleArray) = c.indices.sumOf { c[it] * luminanceWeights[it] }
+
+    private fun luminanceFilmic(c: DoubleArray): DoubleArray {
+        val peak = c.max()
+        if (peak <= 0.0) return DoubleArray(3)
+        val out = filmic(luminance(c))
+        val ratio = c.map { maxOf(it / peak, 0.0) }.toDoubleArray()
+        val ratioL = luminance(ratio)
+        val reserves = ratio.map { 1.0 - it }.toDoubleArray()
+        val difference = maxOf(out - ratioL, 0.0)
+        val scaledDifference = difference / maxOf(luminance(reserves), java.lang.Float.MIN_NORMAL.toDouble())
+        val scale = (out - difference) / maxOf(ratioL, java.lang.Float.MIN_NORMAL.toDouble())
+        return DoubleArray(3) { scale * ratio[it] + scaledDifference * reserves[it] }
+    }
+
+    private fun inverseLuminanceFilmic(c: DoubleArray): DoubleArray {
+        val l = luminance(c)
+        if (l <= 0.0) return DoubleArray(3)
+        return c.map { it * inverseFilmic(l) / l }.toDoubleArray()
+    }
+
     private fun filmicCurve(c: DoubleArray) = c.map { filmic(it) }.toDoubleArray()
     private fun inverseFilmicCurve(c: DoubleArray) = c.map { inverseFilmic(it) }.toDoubleArray()
 
-    /**
-     * Each class shows its legend byte to the rounding, but a channel darker than 0x30 may land up
-     * to 16 steps above it: VEHICLE's and WATER's red would need a negative scene value under
-     * Filmic, which the colour buffer cannot hold (the material clips it at zero).
-     */
+    /** EVILS preserves the gamut in AR; PBR Neutral retains its clipped-channel tolerance. */
     private fun assertShownAsLegend(view: String, shown: (IntArray) -> List<Int>) {
         semanticsLegend().forEachIndexed { i, legend ->
             val got = shown(legend)
             for (c in 0..2) {
-                val tolerance = if (legend[c] < 0x30) 16 else 1
+                val tolerance = if (view.startsWith("PBR") && legend[c] < 0x30) 16 else 1
                 assertTrue(
                     "$view, class ${i + 1}: legend ${legend.toList()}, shown $got (tolerance $tolerance)",
                     abs(got[c] - legend[c]) <= tolerance
@@ -322,7 +348,7 @@ class ToneMapInverseContractTest {
     @Test
     fun `semantics overlay shows its legend colours in an AR view`() {
         assertShownAsLegend("Filmic (createARView)") { legend ->
-            graded(passThroughScene(legend, filmic = true)) { filmicCurve(it) }
+            graded(passThroughScene(legend, filmic = true)) { luminanceFilmic(it) }
         }
     }
 
@@ -364,9 +390,8 @@ class ToneMapInverseContractTest {
         chart.forEach { source ->
             val shown = graded(passThroughScene(source, filmic), curve)
             for (c in 0..2) {
-                // A channel that would need a negative scene value is clipped at zero (a strong
-                // blue's and a cyan's red under Filmic): it lands a few steps above its source.
-                val tolerance = if (source[c] < 0x30) 16 else 1
+                // PBR Neutral may still need a clipped negative scene channel; EVILS does not.
+                val tolerance = if (!filmic && source[c] < 0x30) 16 else 1
                 assertTrue(
                     "$view: source ${source.toList()}, shown $shown (tolerance $tolerance)",
                     abs(shown[c] - source[c]) <= tolerance
@@ -377,7 +402,7 @@ class ToneMapInverseContractTest {
 
     @Test
     fun `a saturated chart passes through unchanged in an AR view`() {
-        assertChartPassesThrough("Filmic (createARView)", filmic = true) { filmicCurve(it) }
+        assertChartPassesThrough("Filmic (createARView)", filmic = true) { luminanceFilmic(it) }
     }
 
     @Test
@@ -397,9 +422,8 @@ class ToneMapInverseContractTest {
     // ---- Vivid colours outside what the View can show (#5219 review) ----
 
     /**
-     * Vivid cyans and azures need a negative Rec.709 channel to be shown as they are, which the
-     * colour buffer cannot hold: no inverse displays them unchanged. What matters is that the
-     * Rec.2020 inverse never shows them worse than the per-channel Rec.709 one it replaced. Under
+     * PBR Neutral's vivid cyans and azures can need a negative Rec.709 channel; its fallback
+     * must never show them worse than the per-channel Rec.709 inverse it replaced. Under
      * PBR Neutral, clipping alone did: #00FFFF went from (0, 233, 233) to (150, 254, 254).
      */
     private val vivid = listOf(0x00FFFF, 0x00E5FF, 0x00B0FF, 0x00D4FF, 0x18FFFF)
@@ -419,7 +443,7 @@ class ToneMapInverseContractTest {
 
     @Test
     fun `no colour shows worse than with the Rec 709 inverse in an AR view`() {
-        assertNeverWorseThanPer709("Filmic (createARView)", filmic = true) { filmicCurve(it) }
+        assertNeverWorseThanPer709("Filmic (createARView)", filmic = true) { luminanceFilmic(it) }
     }
 
     @Test
@@ -438,11 +462,15 @@ class ToneMapInverseContractTest {
     }
 
     @Test
-    fun `vivid cyans in an AR view are clipped, nearer their source than before`() {
-        // #00FFFF: (223, 249, 254) against (245, 255, 255) with the per-channel Rec.709 inverse.
+    fun `vivid cyan in an AR view round-trips without a negative buffer channel`() {
+        // Current main's per-channel Rec.2020 inverse needed a negative red, clipped to zero:
+        // it displayed #00FFFF as (223, 249, 254). Luminance scaling preserves the whole gamut.
         val source = intArrayOf(0x00, 0xFF, 0xFF)
-        val now = graded(passThroughScene(source, filmic = true)) { filmicCurve(it) }
-        assertEquals(listOf(223, 249, 254), now)
-        assertEquals(listOf(245, 255, 255), graded(per709Scene(source, filmic = true)) { filmicCurve(it) })
+        val scene = passThroughScene(source, filmic = true)
+        assertTrue(scene.all { it >= 0.0 })
+        assertEquals(listOf(0, 255, 255), graded(scene) { luminanceFilmic(it) })
+        val working = rec709ToRec2020.times(hex(0x00FFFF))
+        val oldScene = rec2020ToRec709.times(inverseFilmicCurve(working)).map { max(it, 0.0) }.toDoubleArray()
+        assertEquals(listOf(223, 249, 254), graded(oldScene) { filmicCurve(it) })
     }
 }
