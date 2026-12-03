@@ -44,8 +44,6 @@ Search finds demos across the catalogue.
     sheet, or opens a pre-filled GitHub issue in the browser. See the
     [Privacy Policy](https://sceneview.dev/privacy.html) for the full data flow.
 
-See [End of life](end-of-life.md) for Apple, Flutter and React Native.
-
 ### Web Demo
 
 **`samples/web-demo/`** — Filament.js with experimental XR controls
@@ -89,8 +87,6 @@ D-pad controlled 3D viewer:
 ```bash
 ./gradlew :samples:android-tv-demo:assembleDebug
 ```
-
-See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Code Recipes
 
