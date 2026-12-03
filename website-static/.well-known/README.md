@@ -99,5 +99,6 @@ curl -I https://sceneview.dev/.well-known/assetlinks.json
 # → Content-Type: application/json
 
 curl -I https://sceneview.dev/.well-known/apple-app-site-association
-# → Content-Type: application/json   (NOT text/plain)
+# → Content-Type: application/octet-stream (served by GitHub Pages for an
+#   extension-less file). Apple accepts it; text/plain would not be.
 ```

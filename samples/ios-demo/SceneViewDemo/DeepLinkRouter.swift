@@ -50,8 +50,9 @@ enum DeepLinkRouter {
     static let hostHttps: String = "sceneview.dev"
 
     /// The site's previous host. It now answers 301 to `hostHttps`, so Apple can no
-    /// longer verify it and the entitlements no longer declare it. Links already shared
-    /// with it are still parsed.
+    /// longer verify it and the entitlements no longer declare it, so iOS never hands it
+    /// to the app: an old link goes through the website's `/open` fallback page. Parsing
+    /// it stays for URLs passed explicitly (simctl, QA).
     static let hostHttpsLegacy: String = "sceneview.github.io"
 
     /// Path prefix on the Universal Links host.

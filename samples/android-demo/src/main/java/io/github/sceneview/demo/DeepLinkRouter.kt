@@ -42,8 +42,8 @@ internal object DeepLinkRouter {
     /**
      * The site's previous host. It now answers 301 to [HOST_HTTPS], so it can no longer be
      * verified (Android does not follow redirects for `assetlinks.json`) and the manifest no
-     * longer declares it. Links already shared with it are still parsed, should one reach
-     * the app (an older install, a chooser).
+     * longer declares it, so the system never routes it here: an old link goes through the
+     * website's `/open` fallback page. Parsing it stays for explicit intents (adb, QA).
      */
     const val HOST_HTTPS_LEGACY: String = "sceneview.github.io"
 

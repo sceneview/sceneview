@@ -42,11 +42,11 @@ xcrun simctl openurl booted sceneview://demo/model-viewer
 This is what the `.claude/scripts/ios-device-qa.sh` capture flow (parallel to
 the Android one) uses to script through every demo for screenshot automation.
 
-### Universal Link (works on device once App-Links verification ships)
+### Universal Link
 
-`https://sceneview.dev/open?demo=<id>` resolves to the same registry
-once the App-Links / `apple-app-site-association` file is signed and
-deployed. From mobile Safari today the URL opens the SwiftUI app router
+`https://sceneview.dev/open?demo=<id>` resolves to the same registry,
+verified against `https://sceneview.dev/.well-known/apple-app-site-association`
+(`applinks:sceneview.dev` in both entitlements). From mobile Safari the URL opens the SwiftUI app router
 in-browser (`sceneview.dev/open/index.html` redirects to the App Store
 listing if the app isn't installed); from the simulator:
 

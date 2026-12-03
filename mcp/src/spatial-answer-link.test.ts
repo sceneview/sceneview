@@ -23,7 +23,7 @@ describe("spatial answer links", () => {
     const spec = buildSpatialAnswerSpec(desk);
     expect(spec).toEqual(expected);
     const url = new URL(spatialAnswerUrl(spec));
-    expect(url.origin + url.pathname).toBe("https://sceneview.github.io/open");
+    expect(url.origin + url.pathname).toBe("https://sceneview.dev/open");
     expect(url.searchParams.get("demo")).toBe("spatial-answer");
     expect(decode(url.searchParams.get("answer")!)).toEqual(expected);
   });

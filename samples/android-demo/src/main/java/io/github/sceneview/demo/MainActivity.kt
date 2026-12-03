@@ -110,8 +110,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Latest demo id parsed from a deep-link intent (`sceneview://demo/<id>`
-     * today, `https://sceneview.dev/open?demo=<id>` once App-Links
-     * verification ships). Updated from both `onCreate` (cold start) and
+     * or the verified App-Link `https://sceneview.dev/open?demo=<id>`). Updated from both `onCreate` (cold start) and
      * [onNewIntent] (warm start with the activity already in the
      * background). The Compose UI observes this and navigates when it
      * sees a non-null value, then resets it via [consumePendingDemo] so

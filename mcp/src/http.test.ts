@@ -158,7 +158,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
       label: "Desk",
       sizeCm: [80, 75, 40],
       placement: "floor",
-      url: expect.stringContaining("https://sceneview.github.io/open?demo=spatial-answer&answer="),
+      url: expect.stringContaining("https://sceneview.dev/open?demo=spatial-answer&answer="),
     });
   });
 
