@@ -6,10 +6,9 @@
 
 
 .platforms-hero__container{position:relative;z-index:10;max-width:var(--grid);margin:0 auto;}
-.platforms-hero__badge{display:inline-flex;align-items:center;gap:var(--space-8);font:var(--web-small);letter-spacing:0.08em;text-transform:none;background:var(--surface);padding:var(--space-8) calc(var(--space-4) * 5);border-radius:var(--radius-card);margin-bottom:var(--space-24);}
 .platforms-hero__badge .material-symbols-outlined{font:var(--web-small);}
 .platforms-hero__title{margin-bottom:calc(var(--space-4) * 5);}
-.platforms-hero__description{font:var(--web-body);opacity:0.9;max-width:640px;margin:0 auto calc(var(--space-4) * 10);}
+.platforms-hero__description{font:var(--web-body);opacity:0.9;max-width:640px;margin:0 0 calc(var(--space-4) * 10);}
 .platforms-hero__stats{display:flex;justify-content:center;gap:var(--space-48);flex-wrap:wrap;}
 .platforms-hero__stat{display:flex;flex-direction:column;align-items:center;gap:var(--space-4);}
 .platforms-hero__stat-number{font:var(--web-body);letter-spacing:-0.03em;}
@@ -17,12 +16,8 @@
 .platforms-section{max-width:var(--grid);margin:0 auto;padding:calc(var(--space-4) * 20) var(--gutter);}
 .platforms-section__header{text-align:left;margin-bottom:calc(var(--space-4) * 14);}
 .platforms-section__title{margin-bottom:var(--space-12);}
-.platforms-section__subtitle{max-width:560px;margin:0 auto;}
-.platforms-grid{display:grid;grid-template-columns:repeat(3, 1fr);gap:var(--space-24);}
-.platform-card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-32) calc(var(--space-4) * 7);display:flex;flex-direction:column;gap:var(--space-16);transition:transform var(--d-base) var(--ease),
-                        box-shadow var(--d-base) var(--ease);}
-.platform-card:hover{transform:translateY(-4px);}
-.platform-card--featured{grid-column:span 2;}
+.platforms-section__subtitle{max-width:560px;margin:0 0;}
+.platforms-grid{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:var(--space-24);}
 .platform-card__header{display:flex;align-items:center;gap:var(--space-12);}
 .platform-card__icon{width:48px;height:48px;border-radius:var(--radius-card);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .platform-card__icon--android{background:var(--surface);color:var(--text);}
@@ -38,11 +33,6 @@
 .platform-card__info{flex:1;}
 .platform-card__name{font:var(--web-body);color:var(--text);letter-spacing:-0.02em;}
 .platform-card__renderer{font:var(--web-body);color:var(--text-dim);}
-.platform-card__badge{font:var(--web-small);text-transform:none;letter-spacing:0.08em;padding:var(--space-4) var(--space-12);border-radius:var(--radius-card);white-space:nowrap;}
-.platform-card__badge--stable{background:var(--surface);color:var(--text-dim);}
-.platform-card__badge--alpha{background:var(--surface);color:var(--text-dim);}
-.platform-card__badge--beta{background:var(--surface);color:var(--text-dim);}
-.platform-card__badge--planned{background:var(--surface);color:var(--text-dim);}
 .platform-card__description{font:var(--web-body);color:var(--text-dim);}
 .platform-card__code{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-16) calc(var(--space-4) * 5);overflow-x:auto;}
 .platform-card__code pre{margin:0;font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
@@ -57,7 +47,7 @@
 .architecture-section__container{max-width:var(--grid);margin:0 auto;}
 .architecture-section__header{text-align:left;margin-bottom:calc(var(--space-4) * 14);}
 .architecture-section__title{margin-bottom:var(--space-12);}
-.architecture-section__subtitle{max-width:600px;margin:0 auto;}
+.architecture-section__subtitle{max-width:600px;margin:0 0;}
 .architecture-diagram{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:var(--space-24);}
 .architecture-diagram__layer{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-24) calc(var(--space-4) * 7);text-align:left;}
 .architecture-diagram__layer--core{border-color:var(--primary);border-width:2px;}
@@ -84,26 +74,16 @@
 .platforms-cta__title{margin-bottom:var(--space-16);}
 .platforms-cta__description{font:var(--web-body);opacity:0.9;margin-bottom:var(--space-32);}
 .platforms-cta__actions{display:flex;justify-content:center;gap:var(--space-16);flex-wrap:wrap;}
-.platforms-cta__btn{display:inline-flex;align-items:center;gap:var(--space-8);padding:var(--space-16) calc(var(--space-4) * 7);border-radius:var(--radius-full);transition:transform var(--d-base) var(--ease),
-                        box-shadow var(--d-base);}
-.platforms-cta__btn:active{transform:scale(0.95);}
-.platforms-cta__btn--primary:hover{transform:scale(1.05);}
-.platforms-cta__btn--outline{border:2px solid var(--hairline);}
-@media (max-width: 1024px) {.platforms-grid{grid-template-columns:repeat(2, 1fr);}
-.platform-card--featured{grid-column:span 2;}}
+@media (max-width: 1024px) {.platforms-grid{grid-template-columns:repeat(2, minmax(0, 1fr));}}
 @media (max-width: 768px) {.platforms-grid{grid-template-columns:1fr;}
-.platform-card--featured{grid-column:span 1;}
 .architecture-diagram__branches{grid-template-columns:1fr;}
 .platforms-hero__stats{gap:var(--space-32);}
 .platforms-hero{padding:calc(var(--space-4) * 18) var(--gutter) calc(var(--space-4) * 14);}
-.platforms-section,
-            .comparison-section{padding:calc(var(--space-4) * 14) var(--gutter);}}
+.platforms-section{padding:calc(var(--space-4) * 14) var(--gutter);}.comparison-section{padding:calc(var(--space-4) * 14) var(--gutter);}}
 @media (max-width: 600px) {.platforms-hero__stats{gap:var(--space-24);}
 .platforms-hero__stat-number{font:var(--web-body);}
-.platform-card{padding:var(--space-24) calc(var(--space-4) * 5);}
 .nav__links{display:none;}
 .nav__hamburger--mobile{display:flex;}}
 @media (max-width: 480px) {.comparison-table{font:var(--web-body);}
-.comparison-table th,
-            .comparison-table td{padding:var(--space-12) var(--space-16);}}
+.comparison-table th{padding:var(--space-12) var(--space-16);}.comparison-table td{padding:var(--space-12) var(--space-16);}}
 }

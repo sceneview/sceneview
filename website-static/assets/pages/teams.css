@@ -17,10 +17,9 @@ width: 100%; min-width: 0; background: var(--surface); color: var(--text); borde
 .teams-form textarea:focus-visible {
 outline: 2px solid var(--accent); outline-offset: 5px;
 }
-.teams-form .button {
-margin-top:var(--space-24); width: 100%;
-}
-.docs-links p .text-link,.teams-contact p .text-link {
+.docs-links p .text-link{
+font-size: inherit;
+}.teams-contact p .text-link {
 font-size: inherit;
 }
 @media(max-width:700px) {

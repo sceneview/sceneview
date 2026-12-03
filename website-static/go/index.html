@@ -148,15 +148,15 @@
 
     <!-- Quick links -->
     <div class="quick-links">
-      <a class="quick-link" href="/go/github">GitHub</a>
-      <a class="quick-link" href="/go/discord">Discord</a>
-      <a class="quick-link" href="/go/npm">npm</a>
-      <a class="quick-link" href="/go/sponsor">Sponsor</a>
-      <a class="quick-link" href="/go/mcp">MCP</a>
-      <a class="quick-link" href="/go/chatgpt">ChatGPT</a>
-      <a class="quick-link" href="/go/claude">Claude</a>
-      <a class="quick-link" href="/go/codex">Codex</a>
-      <a class="quick-link" href="/go/web">Web Demo</a>
+      <a class="quick-link btn btn--secondary" href="/go/github">GitHub</a>
+      <a class="quick-link btn btn--secondary" href="/go/discord">Discord</a>
+      <a class="quick-link btn btn--secondary" href="/go/npm">npm</a>
+      <a class="quick-link btn btn--secondary" href="/go/sponsor">Sponsor</a>
+      <a class="quick-link btn btn--secondary" href="/go/mcp">MCP</a>
+      <a class="quick-link btn btn--secondary" href="/go/chatgpt">ChatGPT</a>
+      <a class="quick-link btn btn--secondary" href="/go/claude">Claude</a>
+      <a class="quick-link btn btn--secondary" href="/go/codex">Codex</a>
+      <a class="quick-link btn btn--secondary" href="/go/web">Web Demo</a>
     </div>
   </div>
 
@@ -184,7 +184,7 @@
       };
 
       function makeButton(text, href, icon) {
-        return '<a class="cta" href="' + href + '">' + (icon || '') + text + '</a>';
+        return '<a class="cta btn btn--secondary" href="' + href + '">' + (icon || '') + text + '</a>';
       }
 
       var playIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';

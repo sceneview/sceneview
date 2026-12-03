@@ -89,7 +89,7 @@
         </div>
 
         <!-- AI assistant chat window -->
-        <div class="ai3d-window">
+        <div class="ai3d-window card">
           <div class="ai3d-window__titlebar">
             <div class="ai3d-window__dots">
               <span></span><span></span><span></span>
@@ -130,10 +130,10 @@
             </div>
 
             <!-- Preview Side -->
-            <div class="ai3d-preview">
+            <div class="ai3d-preview media">
               <div class="ai3d-preview__label">Preview</div>
-              <div id="viewer-1" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
-              <div class="ai3d-preview__badge">Rendered by SceneView</div>
+              <div id="viewer-1" class="scene-slot media" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy">
+                <div class="ai3d-preview__badge badge">Rendered by SceneView</div></div>
             </div>
           </div>
         </div>
@@ -152,9 +152,9 @@
         <div class="ai3d-examples__grid">
 
           <!-- Example 1: Product Viewer -->
-          <div class="example-card">
-            <div class="example-card__viewer">
-              <div id="viewer-2" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/WaterBottle.webp" alt="WaterBottle rendered from the model" loading="lazy"></div>
+          <div class="example-card card">
+            <div class="example-card__viewer media">
+              <div id="viewer-2" class="scene-slot media" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/WaterBottle.webp" alt="WaterBottle rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -169,7 +169,7 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre><code><span class="kw">Scene</span>(
+                <pre class="code"><code><span class="kw">Scene</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = <span class="fn">rememberEngine</span>(),
     modelLoader = <span class="fn">rememberModelLoader</span>(engine),
@@ -193,9 +193,9 @@
           </div>
 
           <!-- Example 2: Sneakers / E-Commerce -->
-          <div class="example-card">
-            <div class="example-card__viewer">
-              <div id="viewer-3" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="MaterialsVariantsShoe rendered from the model" loading="lazy"></div>
+          <div class="example-card card">
+            <div class="example-card__viewer media">
+              <div id="viewer-3" class="scene-slot media" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="MaterialsVariantsShoe rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -210,7 +210,7 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre><code><span class="kw">Scene</span>(
+                <pre class="code"><code><span class="kw">Scene</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = <span class="fn">rememberEngine</span>(),
     modelLoader = <span class="fn">rememberModelLoader</span>(engine),
@@ -235,9 +235,9 @@
           </div>
 
           <!-- Example 3: Animated Character -->
-          <div class="example-card">
-            <div class="example-card__viewer">
-              <div id="viewer-4" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/Fox.webp" alt="Fox rendered from the model" loading="lazy"></div>
+          <div class="example-card card">
+            <div class="example-card__viewer media">
+              <div id="viewer-4" class="scene-slot media" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/Fox.webp" alt="Fox rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -252,7 +252,7 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre><code><span class="kw">Scene</span>(
+                <pre class="code"><code><span class="kw">Scene</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = <span class="fn">rememberEngine</span>(),
     modelLoader = <span class="fn">rememberModelLoader</span>(engine),
@@ -274,9 +274,9 @@
           </div>
 
           <!-- Example 4: AR Furniture Placement -->
-          <div class="example-card">
-            <div class="example-card__viewer">
-              <div id="viewer-5" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
+          <div class="example-card card">
+            <div class="example-card__viewer media">
+              <div id="viewer-5" class="scene-slot media" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -291,7 +291,7 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre><code><span class="kw">ARScene</span>(
+                <pre class="code"><code><span class="kw">ARScene</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = <span class="fn">rememberEngine</span>(),
     modelLoader = <span class="fn">rememberModelLoader</span>(engine),
@@ -331,17 +331,17 @@
         </div>
 
         <div class="ai3d-how__steps">
-          <div class="ai3d-step">
+          <div class="ai3d-step card">
 
             <h3 class="ai3d-step__title">Describe your scene</h3>
             <p class="ai3d-step__desc">Tell your assistant what you want in plain language. A product viewer, an AR experience, a data visualization &mdash; anything 3D.</p>
           </div>
-          <div class="ai3d-step">
+          <div class="ai3d-step card">
 
             <h3 class="ai3d-step__title">Your assistant generates code</h3>
             <p class="ai3d-step__desc">Through the SceneView MCP server, the assistant reads the API reference, the samples and the best practices before it writes anything. The Compose code comes out correct on the first try.</p>
           </div>
-          <div class="ai3d-step">
+          <div class="ai3d-step card">
 
             <h3 class="ai3d-step__title">See it live in 3D</h3>
             <p class="ai3d-step__desc">The generated scene renders instantly. Orbit, zoom, and interact. Deploy to Android, iOS, Web, or any supported platform.</p>
@@ -353,27 +353,27 @@
     <!-- ===== CTA ===== -->
     <section class="ai3d-cta reveal">
       <div class="ai3d-cta__container">
-        <div class="ai3d-cta__card">
+        <div class="ai3d-cta__card card">
           <div class="ai3d-cta__left">
             <h2 class="ai3d-cta__title">Start building with AI&nbsp;+&nbsp;3D</h2>
             <p class="ai3d-cta__desc">Add the SceneView MCP to your AI assistant and start generating 3D scenes in seconds.</p>
             <div class="ai3d-cta__actions actions">
-              <a href="https://github.com/sceneview/sceneview#install" class="ai3d-cta__btn ai3d-cta__btn--white button">
+              <a href="https://github.com/sceneview/sceneview#install" class="ai3d-cta__btn ai3d-cta__btn--white button btn btn--secondary">
 
                 Get Started
               </a>
-              <a href="https://github.com/sceneview/sceneview" class="ai3d-cta__btn ai3d-cta__btn--glass button" target="_blank" rel="noopener">
+              <a href="https://github.com/sceneview/sceneview" class="ai3d-cta__btn ai3d-cta__btn--glass button btn btn--secondary" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
                 View on GitHub
               </a>
-              <a href="/" class="ai3d-cta__btn ai3d-cta__btn--glass button">
+              <a href="/" class="ai3d-cta__btn ai3d-cta__btn--glass button btn btn--secondary">
 
                 Back to Home
               </a>
             </div>
           </div>
           <div class="ai3d-cta__right">
-            <div class="ai3d-cta__terminal">
+            <div class="ai3d-cta__terminal card">
               <div class="ai3d-cta__terminal-titlebar">
                 <div class="ai3d-cta__terminal-dots">
                   <span></span><span></span><span></span>

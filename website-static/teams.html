@@ -54,8 +54,8 @@
 <h1>Your app runs SceneView.<br><em>Work with its maintainers.</em></h1>
 <p>When a migration, a blocking crash or a new 3D feature can't wait for the issue tracker, the people who maintain SceneView can do the work with your team. Same open source SDK, same Apache 2.0 license.</p>
 <div class="actions">
-<a class="button primary" href="#contact">Describe your project</a>
-<a class="button" href="/docs/upgrading-from-2-3/">Upgrading from 2.3</a></div>
+<a class="button primary btn btn--primary" href="#contact">Describe your project</a>
+<a class="button btn btn--secondary" href="/docs/upgrading-from-2-3/">Upgrading from 2.3</a></div>
 <p class="note">Every request gets a written scope and a quote. Nothing is sold by the hour from a price list.</p></section>
 <section class="section sponsor-work">
 <div>
@@ -90,11 +90,11 @@
 <p class="note">Please don't send credentials, keys or confidential source code in a first message.</p></div>
 <form class="teams-form" id="teams-form" action="mailto:hello@sceneview.dev" method="post" enctype="text/plain">
 <label for="teams-company">Company</label>
-<input id="teams-company" name="company" autocomplete="organization" required>
+<input id="teams-company" name="company" autocomplete="organization" required class="field">
 <label for="teams-app">App or product (store link or name)</label>
-<input id="teams-app" name="app" placeholder="https://play.google.com/store/apps/details?id=…">
+<input id="teams-app" name="app" placeholder="https://play.google.com/store/apps/details?id=…" class="field">
 <label for="teams-version">SceneView version today</label>
-<select id="teams-version" name="version">
+<select id="teams-version" name="version" class="field">
 <option>2.x</option>
 <option>3.x</option>
 <option>4.x</option>
@@ -102,14 +102,14 @@
 <option>Not using it yet</option>
 <option>Not sure</option></select>
 <label for="teams-need">What you need</label>
-<select id="teams-need" name="need">
+<select id="teams-need" name="need" class="field">
 <option>Upgrade or support</option>
 <option>A custom 3D or AR feature</option>
 <option>Company sponsorship</option>
 <option>Something else</option></select>
 <label for="teams-details">Details and timing</label>
 <textarea id="teams-details" name="details" rows="6" placeholder="What should work, on which devices, and by when?"></textarea>
-<button class="button primary" type="submit">Open the email</button>
+<button class="button primary btn btn--secondary" type="submit">Open the email</button>
 <p class="note" id="teams-status" role="status"></p></form></section></main>
 
 <script>

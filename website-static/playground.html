@@ -88,7 +88,7 @@
 
 <h2>Make it yours.</h2>
 <label for="model-choice">Sample model</label>
-<select id="model-choice">
+<select id="model-choice" class="field">
 <option value="dragon" data-src="/web-demo/models/animated_dragon.glb" data-author="LasquetiSpice" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29">Animated Dragon</option>
 <option value="rover" data-src="/web-demo/models/perseverance_rover.glb" data-author="NASA/JPL-Caltech" data-license="NASA Media Usage Guidelines (no endorsement implied; insignia removed)" data-source="https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Mars%202020%20Perseverance%20Rover">NASA Perseverance Rover</option>
 <option value="dji" data-src="/web-demo/models/dji_mavic_3_v2.glb" data-author="aurumjuda747" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b">DJI Mavic 3</option>
@@ -107,15 +107,15 @@
 <button type="button" data-model="phoenix" aria-pressed="false" disabled>Phoenix</button>
 <button type="button" data-model="icosahedron" aria-pressed="false" disabled>3MF</button></div>
 <label for="clip-choice">Animation clip</label>
-<select id="clip-choice" disabled>
+<select id="clip-choice" disabled class="field">
 <option>Loading clips…</option></select>
 <form id="model-form">
 <label for="model-url">Model URL</label>
-<input id="model-url" name="url" type="url" placeholder="https://…/model.glb" required>
+<input id="model-url" name="url" type="url" placeholder="https://…/model.glb" required class="field">
 <p class="note">GLB, glTF or 3MF. The host must allow CORS requests.</p>
-<button class="button primary" type="submit">Load model</button></form>
+<button class="button primary btn btn--primary" type="submit">Load model</button></form>
 <div class="upload">
-<label class="button" for="model-file">Choose a local GLB or 3MF</label>
+<label class="button btn btn--secondary" for="model-file">Choose a local GLB or 3MF</label>
 <input id="model-file" type="file" accept=".glb,.3mf" class="file-input">
 <p class="note">Or drop a file onto the scene. Files stay in your browser.</p></div>
 <button class="text-link" id="share-scene" type="button">Copy scene link</button>
@@ -129,7 +129,7 @@
 <div class="code-block">
 <div class="code-bar"><span>JavaScript · self-hosted viewer</span>
 <button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" aria-label="JavaScript · self-hosted viewer code sample"><code><span class="tok-keyword">const</span> viewer = <span class="tok-keyword">await</span> <span class="tok-type">SceneView</span>.<span class="tok-function">modelViewer</span>(
+<pre tabindex="0" aria-label="JavaScript · self-hosted viewer code sample" class="code"><code><span class="tok-keyword">const</span> viewer = <span class="tok-keyword">await</span> <span class="tok-type">SceneView</span>.<span class="tok-function">modelViewer</span>(
   <span class="tok-string">"canvas"</span>,
   <span class="tok-string">"https://example.com/model.glb"</span>,
   { autoRotate: <span class="tok-keyword">true</span> }

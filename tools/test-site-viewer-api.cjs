@@ -14,7 +14,7 @@ const pages = ['index.html','playground.html','docs.html','production.html','spo
 const decode = text => text.replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
 const plain = text => decode(text.replace(/<[^>]*>/g, ''));
 const attrs = text => Object.fromEntries([...text.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]));
-const options = [...read('playground.html').match(/<select id="model-choice">([\s\S]*?)<\/select>/)[1].matchAll(/<option([^>]*)>(.*?)<\/option>/g)].map(m => ({...attrs(m[1]), label:plain(m[2])}));
+const options = [...read('playground.html').match(/<select id="model-choice"[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option([^>]*)>(.*?)<\/option>/g)].map(m => ({...attrs(m[1]), label:plain(m[2])}));
 function* scripts(dir) {
   for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
     if (entry.isDirectory()) yield* scripts(path.join(dir, entry.name));

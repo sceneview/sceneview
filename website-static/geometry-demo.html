@@ -58,7 +58,7 @@
   <div class="loading-text">Loading scene...</div>
 </div>
 
-<div class="geometry-stage">
+<div class="geometry-stage media">
 <img class="geometry-poster" src="/assets/demos/geometry.webp" alt="Procedural architecture rendered in the Geometry Demo" width="750" height="270">
 <canvas id="c"></canvas>
 </div>
@@ -73,8 +73,8 @@
   <button data-scene="landscape" onclick="loadScene('landscape')">Landscape</button>
 </div>
 
-<div class="controls">
-  <select id="shapeType">
+<div class="controls card">
+  <select id="shapeType" class="field">
     <option value="cube">Cube</option>
     <option value="sphere">Sphere</option>
     <option value="cylinder">Cylinder</option>
@@ -86,17 +86,17 @@
   <input type="color" id="shapeColor" title="Shape color">
   <label>Metal <input type="range" class="slider" id="metalSlider" min="0" max="100" value="20"></label>
   <label>Rough <input type="range" class="slider" id="roughSlider" min="0" max="100" value="40"></label>
-  <button class="add-btn button" onclick="addUserShape()">+ Add Shape</button>
-  <button class="reset-btn button" onclick="loadScene(currentPreset)">Reset</button>
+  <button class="add-btn button btn btn--primary" onclick="addUserShape()">+ Add Shape</button>
+  <button class="reset-btn button btn btn--secondary" onclick="loadScene(currentPreset)">Reset</button>
   <div class="ai-row">
     <span class="ai-label">Build this in</span>
-    <button class="ai-btn button" id="aiCopy" type="button" title="Copy the prompt to your clipboard — works with any assistant">
+    <button class="ai-btn button btn btn--secondary" id="aiCopy" type="button" title="Copy the prompt to your clipboard — works with any assistant">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span id="aiCopyText">Copy prompt</span>
     </button>
-    <a class="ai-btn button" id="aiChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener" title="Open ChatGPT with this prompt">ChatGPT</a>
-    <a class="ai-btn button" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener" title="Open Claude with this prompt">Claude</a>
-    <a class="ai-btn button" id="aiCodex" href="codex://new" rel="noopener">Codex</a>
+    <a class="ai-btn button btn btn--secondary" id="aiChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener" title="Open ChatGPT with this prompt">ChatGPT</a>
+    <a class="ai-btn button btn btn--secondary" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener" title="Open Claude with this prompt">Claude</a>
+    <a class="ai-btn button btn btn--secondary" id="aiCodex" href="codex://new" rel="noopener">Codex</a>
     <p class="ai-note">Copy works anywhere. ChatGPT and Claude open in a new tab;
       Codex opens the desktop app, which has to be installed.</p>
   </div>
@@ -105,9 +105,11 @@
 <div class="badge">Powered by <a href="https://sceneview.github.io" target="_blank">SceneView</a> — Procedural 3D Geometry</div>
 
 <script>
+// Initialize the swatch even while mobile visitors keep the poster.
+document.getElementById('shapeColor').value = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
 SVSceneGate.run('c', () => {
   document.querySelector('.geometry-stage').classList.add('geometry-live');
-  document.getElementById('shapeColor').value = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+
 // SceneView Geometry Renderer — procedural 3D shapes with PBR shading
 // Zero dependencies, pure WebGL2, embeddable anywhere a single HTML file runs
 

@@ -108,8 +108,8 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 
-<section class="chapter hero" id="scene" data-cam="hero" data-side="left" data-universe="sceneview" aria-label="SceneView and the apps built on it">
-<div class="hero-card">
+<section class="chapter hero page-intro" id="scene" data-cam="hero" data-side="left" data-universe="sceneview" aria-label="SceneView and the apps built on it">
+<div class="hero-card card">
 <!-- universes -->
 <div class="universes" role="tablist" aria-label="SceneView and the apps built on it">
 <button type="button" role="tab" id="tab-sceneview" aria-controls="panel-sceneview" aria-selected="true" data-universe="sceneview"><span class="dot" aria-hidden="true"></span>SceneView</button>
@@ -121,8 +121,8 @@
 <h1 class="hero-title">Make room <em>for another dimension.</em></h1>
 <p class="lead">SceneView is the declarative 3D and AR SDK for Jetpack Compose. Filament renders it, ARCore puts it in the room, and the same scene runs on the web and the desktop.</p>
 <div class="actions hero-actions">
-<a class="button primary" href="/docs/quickstart/" data-track="hero-quickstart">Read the quickstart</a>
-<a class="button" href="/playground.html" data-track="hero-playground">Open the playground</a></div>
+<a class="button primary btn btn--primary" href="/docs/quickstart/" data-track="hero-quickstart">Read the quickstart</a>
+<a class="button btn btn--secondary" href="/playground.html" data-track="hero-playground">Open the playground</a></div>
 <p class="hero-meta"><span>Android <b>Stable</b></span><span>Web + Desktop <b>Alpha</b></span><span>Apache 2.0</span></p></div>
 <!-- the three apps below are built on SceneView: the scene stays, only the colours change -->
 <div class="hero-panel" role="tabpanel" id="panel-armv" aria-labelledby="tab-armv" hidden>
@@ -130,21 +130,21 @@
 <h2 class="hero-title">Open any 3D file. <em>Put it in your room.</em></h2>
 <p class="lead">3D AR Model Viewer opens GLB, STL and OBJ files, places them on your floor at real size with ARCore, and creates 3D models from a photo, a drawing or a sentence.</p>
 <div class="actions hero-actions">
-<a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-armv-play">Get it on Google Play</a></div>
+<a class="button primary btn btn--secondary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-armv-play">Get it on Google Play</a></div>
 <p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
 <div class="hero-panel" role="tabpanel" id="panel-wif" aria-labelledby="tab-wif" hidden>
 
 <h2 class="hero-title">Will that sofa fit? <em>Check before moving day.</em></h2>
 <p class="lead">Will It Fit shows furniture at the size you enter in a live 3D room, with dimension lines on the floor, then sets it on your own floor at real size in AR.</p>
 <div class="actions hero-actions">
-<a class="button primary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-wif-play">Get it on Google Play</a></div>
+<a class="button primary btn btn--secondary" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview.github.io%26utm_medium%3Dhero" data-track="hero-wif-play">Get it on Google Play</a></div>
 <p class="hero-meta"><span>Android</span><span>ARCore</span><span>Rendered by SceneView</span></p></div>
 <div class="hero-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop" hidden>
 
 <h2 class="hero-title">Product photos <em>to 3D and AR.</em></h2>
 <p class="lead">Turn one product photo into a textured 3D model, set its real dimensions, approve it and publish it as native product media, with AR on iOS and Android.</p>
 <div class="actions hero-actions">
-<a class="button primary" href="/shopify/" data-track="hero-shopify">See the storefront app</a></div>
+<a class="button primary btn btn--secondary" href="/shopify/" data-track="hero-shopify">See the storefront app</a></div>
 <p class="hero-meta"><span>Storefront</span><span>iOS Quick Look</span><span>Android WebXR</span></p></div>
 <!-- /universes -->
 <p class="hero-credit"><span class="hud" aria-hidden="true"><span class="hud-live">Live</span><span>Filament.js · WebGL2</span><span><b data-hud="fps">--</b> fps</span><span class="hud-place" data-hud="place">Photo studio loft</span></span> <span class="credit">Online furniture · <a href="/credits.html">Rivet sofa, lamp and armchair, Amazon Berkeley Objects, CC BY 4.0 · Christmas Photo Studio 07, Sergej Majboroda, CC0 · Floors, Poly Haven, CC0</a></span></p></div>
@@ -157,7 +157,7 @@
 
 <section class="chapter stop compose-chapter" data-cam="compose" data-side="left">
 <img class="chapter-poster" src="/models/platforms/thumbnails/rivet_aiden_armchair.webp" alt="Rivet armchair rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
-<div class="chapter-copy">
+<div class="chapter-copy card">
 
 <h2>An armchair is <em>just</em> a&nbsp;composable.</h2>
 <p>Furniture stores use SceneView to put a chair in your living room before you buy it. In code, the chair is a <code>ModelNode</code> inside <code>SceneView { }</code>: loading, lifecycle and disposal follow your UI. The glTF is in metres, so the chair arrives at its real size.</p>
@@ -167,7 +167,7 @@
 <section class="chapter stop light-chapter" data-cam="light" data-side="left">
 <img class="chapter-poster" src="/models/platforms/thumbnails/peugeot_2008.webp" alt="Peugeot 2008 rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
 <div class="chapter-grid">
-<div class="chapter-copy">
+<div class="chapter-copy card">
 
 <h2>Paint that knows <em>where it is parked.</em></h2>
 <p>Public builds of myAudi, My Porsche and My CUPRA include SceneView. Every SceneView scene is drawn by Filament, Google’s physically based renderer: clear coat, glass and chrome lit by a real place, the same on a phone and in this tab. Move the car.</p>
@@ -188,7 +188,7 @@
 
 <section class="chapter stop web-chapter" data-cam="web" data-side="right">
 <img class="chapter-poster" src="/models/platforms/thumbnails/air_jordan_1.webp" alt="Air Jordan 1 in the product studio" width="1200" height="960" loading="lazy" decoding="async">
-<div class="chapter-copy">
+<div class="chapter-copy card">
 
 <h2>A product page that <em>turns.</em></h2>
 <p>This page is SceneView for the web: Filament compiled to WebAssembly, drawing glTF through WebGL2. The sneakers and the camera are files the Android demo ships too. Each set downloads as you scroll towards it, inside a budget picked for your device.</p>
@@ -196,13 +196,13 @@
 <div><dt>Runtime</dt><dd>Filament.js · WebGL2</dd></div>
 <div><dt>Loading</dt><dd>Progressive, per device tier</dd></div></dl>
 <div class="actions">
-<a class="button" href="/playground.html">Open the playground</a>
+<a class="button btn btn--secondary" href="/playground.html">Open the playground</a>
 <a class="text-link" href="/docs/quickstart-web/">Web quickstart</a></div></div>
 </section>
 
 <section class="chapter stop kitchen-chapter" data-cam="kitchen" data-side="left">
 <img class="chapter-poster" src="/models/platforms/thumbnails/kitchenaid_stand_mixer.webp" alt="KitchenAid mixer rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
-<div class="chapter-copy">
+<div class="chapter-copy card">
 
 <h2>Will it fit <em>on the&nbsp;table?</em></h2>
 <p>ARSceneView brings ARCore into the same declarative tree: planes, anchors, depth and light estimation, written as composables. That is how a shopper checks a stand mixer against a real table, at its real size, before ordering it.</p>
@@ -227,7 +227,7 @@
 
 <section class="chapter stop lineage-chapter" data-cam="lineage" data-side="left">
 <img class="chapter-poster" src="/models/platforms/thumbnails/vespa_et3.webp" alt="Vespa ET3 rendered with SceneView" width="1200" height="960" loading="lazy" decoding="async">
-<div class="chapter-copy">
+<div class="chapter-copy card">
 
 <h2>Sceneform stopped. <em>The scene didn’t.</em></h2>
 <p>Google archived Sceneform in 2020. SceneView carried its ideas forward and rebuilt them for Compose, on current versions of Filament and ARCore. Still shipping a Sceneform app? The migration guide maps each concept to its SceneView equivalent.</p>
@@ -250,7 +250,7 @@
 <div class="code-block" role="tabpanel" id="code-compose" aria-labelledby="code-tab-compose">
 <div class="code-bar"><span>ArmchairScreen.kt</span>
 <button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" aria-label="Jetpack Compose code sample"><code><span class="tok-type">SceneView</span>(
+<pre tabindex="0" aria-label="Jetpack Compose code sample" class="code"><code><span class="tok-type">SceneView</span>(
     modifier = <span class="tok-type">Modifier</span>.<span class="tok-function">fillMaxSize</span>()
 ) {
     <span class="tok-function">rememberModelInstance</span>(
@@ -267,7 +267,7 @@
 <div class="code-block" role="tabpanel" id="code-web" aria-labelledby="code-tab-web" hidden>
 <div class="code-bar"><span>index.html</span>
 <button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" aria-label="Web code sample"><code>&lt;<span class="tok-keyword">canvas</span> id=<span class="tok-string">"viewer"</span>&gt;&lt;/<span class="tok-keyword">canvas</span>&gt;
+<pre tabindex="0" aria-label="Web code sample" class="code"><code>&lt;<span class="tok-keyword">canvas</span> id=<span class="tok-string">"viewer"</span>&gt;&lt;/<span class="tok-keyword">canvas</span>&gt;
 &lt;<span class="tok-keyword">script</span> src=<span class="tok-string">"https://sceneview.github.io/js/filament/filament.js"</span>&gt;&lt;/<span class="tok-keyword">script</span>&gt;
 &lt;<span class="tok-keyword">script</span> src=<span class="tok-string">"https://sceneview.github.io/js/sceneview.js"</span>&gt;&lt;/<span class="tok-keyword">script</span>&gt;
 &lt;<span class="tok-keyword">script</span>&gt;
@@ -293,7 +293,7 @@
 <p>Any MCP client (Claude, Cursor, VS Code) takes the config below. SceneView also publishes an <code>llms.txt</code> reference, so assistants generate today’s declarative API instead of a five-year-old tutorial.</p>
 <div class="terminal" role="group" aria-label="MCP client configuration">
 <div class="terminal-bar"><span>mcp.json</span><button type="button" data-copy-text="{&quot;mcpServers&quot;: {&quot;sceneview&quot;: {&quot;command&quot;: &quot;npx&quot;, &quot;args&quot;: [&quot;-y&quot;, &quot;sceneview-mcp&quot;]}}}">Copy config</button></div>
-<pre tabindex="0"><code>{
+<pre tabindex="0" class="code"><code>{
   <span class="tok-string">"mcpServers"</span>: {
     <span class="tok-string">"sceneview"</span>: {
       <span class="tok-string">"command"</span>: <span class="tok-string">"npx"</span>,
@@ -302,7 +302,7 @@
   }
 }</code></pre></div>
 <div class="actions">
-<a class="button" href="/llms.txt">Read llms.txt</a>
+<a class="button btn btn--secondary" href="/llms.txt">Read llms.txt</a>
 <a class="text-link" href="/docs/ai-context/">Setup guide</a></div></div></div>
 </section>
 
@@ -318,17 +318,17 @@
 <section class="band work-band" aria-labelledby="work-title">
 <h2 class="visually-hidden" id="work-title">Work with SceneView</h2>
 <div class="work-cards">
-<article class="work-card">
+<article class="work-card card">
 
 <h3>Your app runs SceneView. <em>Work with its maintainers.</em></h3>
 <p>Upgrades from 2.x, a blocking crash, or a 3D feature built for your product, done with the people who maintain the SDK. Every request gets a written scope; paid work is invoiced by Open Source Collective.</p>
-<a class="button primary" href="/teams.html" data-track="work-teams">Describe your project</a></article>
-<article class="work-card">
+<a class="button primary btn btn--secondary" href="/teams.html" data-track="work-teams">Describe your project</a></article>
+<article class="work-card card">
 
 <h3>Keep it <em>open.</em></h3>
 <p>Sponsorship funds shared maintenance of the SDK your app depends on: releases, Filament and ARCore upgrades, issues and docs. Every transaction is public.</p>
 <div class="actions">
-<a class="button" href="https://opencollective.com/sceneview">Open Collective</a>
+<a class="button btn btn--secondary" href="https://opencollective.com/sceneview">Open Collective</a>
 <a class="text-link" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a></div></article></div>
 </section>
 </div>

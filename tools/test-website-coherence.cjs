@@ -6,12 +6,13 @@ const {tmpdir} = require('node:os');
 const {join, resolve} = require('node:path');
 const {spawnSync} = require('node:child_process');
 const nav = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
-function check({css = '', copy = '', head = '', body = ''} = {}) {
+function check({css = '', pageCss = '', copy = '', head = '', body = ''} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
   try {
     mkdirSync(join(dir, 'tools')); mkdirSync(join(dir, 'assets'));
     copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(dir, 'tools/check-coherence.mjs'));
     writeFileSync(join(dir, 'assets/v2.css'), css);
+    if (pageCss) writeFileSync(join(dir, 'assets/page.css'), pageCss);
     writeFileSync(join(dir, 'index.html'), `<html><head><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`);
     const result = spawnSync(process.execPath, [join(dir, 'tools/check-coherence.mjs')], {encoding:'utf8'});
     return {code:result.status, output:result.stdout + result.stderr};
@@ -67,6 +68,28 @@ for (const [label, css, diagnostic] of [
   assert.ok(result.output.includes(diagnostic), result.output);
 });
 test('coherence accepts flat cards, floating shadows, edge-to-edge frames and explicit code typography', () => {
-  const result = check({css:'.card{box-shadow: none;border-radius:var(--radius-card)} .toast{box-shadow:0 4px var(--outline)} .scene-frame{width:100vw;border-radius:0} pre{font:var(--web-code);font-variant-ligatures:none;white-space:pre;overflow-x:auto}'});
+  const result = check({css:'/* Components — START. */ .card{box-shadow: none;border-radius:var(--radius-card)} /* Components — END. */ .toast{box-shadow:0 4px var(--outline)} .scene-frame{width:100vw;border-radius:0} pre{font:var(--web-code);font-variant-ligatures:none;white-space:pre;overflow-x:auto}'});
   assert.equal(result.code, 0, result.output);
+});
+
+for (const name of ['card', 'product-card', 'button', 'page-button', 'btn', 'vp-btn', 'field', 'url-field', 'vp-input', 'theme-button', 'cta']) {
+  test(`coherence rejects local component definition .${name}`, () => {
+    for (const fixture of [{css:`.${name}{padding:var(--space-12)}`}, {pageCss:`@media(max-width:820px){.${name}:hover{width:100%}}`}]) {
+      const result = check(fixture);
+      assert.equal(result.code, 1, result.output);
+      assert.match(result.output, /must be defined in the Components section/);
+    }
+  });
+}
+test('coherence allows component definitions only inside entry Components section', () => {
+  assert.equal(check({css:'/* Components — START. */ @layer components {.card{padding:var(--space-24)} .btn{width:auto} .field{border-radius:var(--radius-full)}} /* Components — END. */'}).code, 0);
+  assert.equal(check({pageCss:'/* Components — START. */ .card{width:100%} /* Components — END. */'}).code, 1);
+});
+test('coherence allows documented unique controls and component child typography', () => {
+  assert.equal(check({pageCss:'.btn-icon{color:var(--text)} .file-input{opacity:0} .product-card h2{color:var(--text)} .product-card__title{margin:0}'}).code, 0);
+});
+
+test('coherence checks all subjects of functional selector lists', () => {
+  assert.equal(check({pageCss:':is(.new-card, .content){padding:var(--space-12)}'}).code, 1);
+  assert.equal(check({pageCss:'.content:has(.card){display:grid}'}).code, 0);
 });

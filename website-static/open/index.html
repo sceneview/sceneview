@@ -63,7 +63,7 @@
       </p>
     </div>
 
-    <section id="spatial-card" class="spatial-card" hidden aria-label="Spatial answer">
+    <section id="spatial-card" class="spatial-card card" hidden aria-label="Spatial answer">
       <h2 id="spatial-label"></h2>
       <p id="spatial-dimensions"></p>
       <p>Opens at real scale in the SceneView app on Android</p>
@@ -73,22 +73,22 @@
       <h1 id="mobile-title">Open in SceneView Demo</h1>
       <p>If the app didn't open automatically, install it and try again.</p>
       <div class="actions">
-        <a id="btn-retry" class="btn btn-primary button" href="#">Try opening the app again</a>
-        <a id="btn-store" class="btn button" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
-        <a class="btn button" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
+        <a id="btn-retry" class="btn btn-primary button btn--primary" href="#">Try opening the app again</a>
+        <a id="btn-store" class="btn button btn--secondary" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
       </div>
     </div>
 
     <div id="content-desktop" class="platform-detected">
       <h1 id="desktop-title">Scan with your phone</h1>
       <p>This page opens a SceneView demo on your phone. Scan the QR code with your iPhone or Android device:</p>
-      <div class="qr-section section">
+      <div class="qr-section section card">
         <h2 id="qr-demo-name">SceneView demo</h2>
         <div id="qr"></div>
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
 
@@ -103,7 +103,7 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn button" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
 
@@ -112,13 +112,13 @@
         <strong>Missing or unknown demo id.</strong><br>
         Open this page with <code class="url">?demo=&lt;id&gt;</code> — for
         example <code class="url">?demo=ar-rerun</code> — or with
-        <code class="url">?url=&lt;model&gt;</code> to view a
+        <code class="url nowrap">?url=&lt;model&gt;</code> to view a
         <code class="url">.3mf</code>, <code class="url">.glb</code> or
         <code class="url">.gltf</code> right here.
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
       </div>
     </div>
   </main>

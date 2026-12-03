@@ -1,3 +1,71 @@
+# PR 1 — One of each (implementation pass 4)
+
+Implemented on the current agent branch, 2026-12-03. This section supersedes earlier implementation status below. Read `DESIGN.md` and `relecture-gemini-pr1-passe3.md`. `llms.txt` is absent from this sparse checkout. No browser, staging, commit, push, publication or PR action was performed, as explicitly requested for this pass.
+
+## Shared components
+
+- **`website-static/assets/v2.css`:** a delimited **Components** section in the final `components` cascade layer owns `.page-intro`, `.card`, `.btn` / `.btn--primary` / `.btn--secondary`, `.field`, `.badge`, `.media` and `.code`. Existing semantic classes remain as script/layout hooks. Their component layout rules moved into this section; their alternate fills, borders, padding, radii, shadows and CTA typography were removed. The shared header theme control also moved here rather than remaining a checker exception.
+- **`website-static/assets/pages/*.css`, `assets/home.css`, `assets/chrome.css`, `shopify/shopify.css`, `assets/site.css`:** removed the former component definitions. Remaining page rules arrange content, scene controls, media and component children. This includes less obvious card/action aliases such as `app-sdk`, `tip`, `plan`, `chapter-copy`, `cta` and `quick-link`. Guide steps and FAQ disclosures reuse `.card`.
+- **Public HTML:** attached the shared classes to cards, CTA links/buttons, URL inputs, selects, status/licence badges, media frames and preformatted code. Repeated CTA hooks remain intact; the canonical primary class is assigned at most once per document. Live viewer model titles and detected-platform states remain application content rather than marketing introductions.
+- **`website-static/tools/check-coherence.mjs`:** definitions of card/button/field classes outside the marked entry-sheet section now fail, including page aliases, nested media rules and functional selectors. Component-child typography such as `.card h2` remains permitted. The explicit exception map has one justification per control: visually hidden file upload, scene-toolbar icon controls, and official store/browser artwork. The checker remains a source heuristic, not a computed-style audit.
+- **`tools/test-website-coherence.cjs`:** tests reject definitions in entry/page CSS, attempted page-local Components markers and functional-selector bypasses. **`tools/test-site-viewer-api.cjs`:** accepts additional attributes on the model select, so attaching `.field` does not break the existing runtime contract fixture.
+
+## Blind review, point by point
+
+All entries below describe source changes; visual acceptance remains pending the parent capture audit.
+
+| Review | Correction |
+| --- | --- |
+| P1.1 Geometry mobile | Scene/canvas/poster remain in `.geometry-stage`; controls are a full-width static card below it. Removed local fixed positioning and translation. Component-layer flow rules apply before and after activation. Existing real `assets/demos/geometry.webp` and scene-gate “View in 3D” consent are retained. The colour input initializes from the generated primary role **before** the engine consent callback, so it is populated on mobile too. |
+| P1.2 Works today | `.uc-pill` and its former variants use `.badge`: text-dim on surface-raised, with no inherited opacity or pale status fill. Calculated role contrast is **5.33:1 dark / 8.04:1 light**. |
+| P2.1 Platforms grid | Removed featured-card column spanning, switched every column to `minmax(0,1fr)`, kept responsive equal columns and gap 12. |
+| P2.2 Geometry desktop | Same static, full-width controls row below the bounded stage; no translated floating panel across the scene. |
+| P2.3 Credits licences | Licence links use the same neutral `.badge`, with the same measured contrasts; cobalt fill removed. |
+| P2.4 Playground URL | Text/URL inputs and selects use the same capsule `.field`; disabled text retains text-dim at full opacity. |
+| P2.5 AI preview | Both preview and inner scene slot use media geometry. “Rendered by SceneView” moved inside the scene slot, inset by space-12. |
+| P2.6 Web demo | `.media` fills the available width; removed the 720 px maximum on the live-demo frame. Shared media radius and clipping apply. |
+| P2.7 Web code | `.code` has equal space-24 padding, internal horizontal scrolling, preserved lines and a max-content code child. |
+| P2.8 Production | One column below 480 px; brand headings use manual hyphenation, normal word breaking and normal overflow wrapping. |
+| P2.9 Intros/subsections | Shared introduction puts heading and body on the left in the same column, max 62ch. Removed centred subtitle margins and the narrow centred Privacy/Companies content widths and Credits note. |
+| P2.10 Home active dot | Uses on-inverse against inverse: **17.20:1 dark / 17.06:1 light**. |
+| P2.11 CTA geometry | Capsule, size-action height, automatic width, left-aligned label/arrow with a fixed token gap; mobile retains that contract even in column action groups. |
+| P2.12 Card geometry | Shared surface, 1 px hairline, radius-card, space-24 padding, no shadow or branded fill. Shared card grids use gap 12. |
+| P3.1 Inline links | One component-layer underline rule covers prose links, table/list/definition content and `.text-link`. Buttons and badges retain their own interactive shape. Existing DEPRECATION.md is linked. |
+| P3.2 Intro top spacing | Shared space-48 top / space-32 bottom padding; Sponsors and Scene Lab now use `.page-intro` too. |
+| P3.3 Select chevron | `.field` explicitly retains the native select arrow with inset end padding and theme colour-scheme. Geometry’s select uses the same class. |
+| P3.4 Disabled text | Shared `.field:disabled` uses text-dim without opacity reduction, overriding the old 0.45 opacity. |
+| P3.5 URL parameter | `?url=<model>` carries `.nowrap` in Open; the shared rule wins over its old URL wrapping treatment. |
+| P3.6 Web wording/code | Removed the initial empty code line and contradictory “Two lines” comment; replaced “The lightest way” with “Add interactive 3D models to your website.” |
+| P3.7 Poster/units | Scene Lab mobile stage matches the poster’s 5:4 ratio, with top object alignment rather than a square letterbox. Credits model sizes use a nonbreaking space before MB. |
+
+## Verification
+
+Actual output from the completed checks:
+
+```text
+Website coherence OK (39 public pages, 40 stylesheets).
+# tests 49
+# pass 49
+# fail 0
+# tests 50
+# pass 50
+# fail 0
+CSS syntax OK (40 stylesheets).
+Inline JavaScript syntax OK (63 scripts).
+```
+
+- Targeted suite: `node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs`.
+- Existing suite: `test-website.cjs`, `test-hero-fit.cjs`, `test-model-input.cjs`, `test-site-viewer-api.cjs`. Direct execution here reports 48 passes and two missing-asset fixture failures. All **50** pass from the already existing `/private/tmp/sceneview-site-tests` directory with `SITE_ASSET_ROOT` pointing there. Its tools/site links resolve to this checkout; no fixture or sparse-checkout configuration was changed.
+- Every stylesheet was parsed recursively with the existing tinycss2 installation at `/private/tmp/sceneview-css-tools`. Classic inline scripts were compiled with Node `vm.Script`.
+- WCAG luminance calculations used the actual generated token values for both themes. They establish the stated role-pair contrasts; they do not measure browser pixels.
+- `git diff --check` passes. No SDK code changed or SDK build ran. Generated design tokens, DESIGN.md, model assets and generated changelogs were not edited.
+
+**Parent verification:** rerun the light/dark capture matrix at 375×812 and 1440×900 for every page sharing v2.css. Verify Geometry before/after consent, scene-slot labels, native select arrows, long licence badges, Home layout/selection, right-edge code scrolling and the Scene Lab poster. No screenshot or computed-layout result is claimed here. The static checker cannot prove viewport primary-action counts, text fit or all selector-cascade effects.
+
+**Device actions:** none. No ADB commands, package installs/uninstalls/launches, device/emulator starts/stops, or server changes.
+
+---
+
 # PR 1 — Gemini pass 2 corrections (implementation pass 3)
 
 Implemented on `codex/site-un-seul-style`, 2026-12-03. No browser, staging, commit, push or PR operation was performed: this brief explicitly assigns the commit and visual audit to the parent. This section supersedes the older handoff and audit status below. `llms.txt` is absent from this sparse checkout; `DESIGN.md` and the complete supplied Gemini review were read.

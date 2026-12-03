@@ -23,7 +23,48 @@ function localPath(url, from) {
   const path = resolve(url.startsWith('/') ? root : dirname(from), `.${url.startsWith('/') ? url : '/' + url}`.split(/[?#]/)[0]);
   return path.startsWith(root + sep) ? path : null;
 }
+// Only these page-specific controls are exempt from the shared CTA contract.
+const componentExceptions = new Map([
+  ['file-input', 'Visually hidden file-upload trigger in Playground; never a text field.'],
+  ['icon-btn', 'Icon-only control in the legacy scene toolbar; no text CTA equivalent.'],
+  ['btn-icon', 'AR replay toolbar icon; distinct from labelled page actions.'],
+  ['store-badge', 'Official store artwork link in the AR replay page.'],
+  ['sc-badge', 'Official app-store artwork in the sample-app catalogue.'],
+  ['sc-badge--browser', 'Browser-platform artwork in that same catalogue.'],
+]);
+function subjectCompound(selector) {
+  selector = selector.replace(/:(?:not|has)\([^()]*\)/g, '');
+  let depth = 0, start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    if ('(['.includes(selector[i])) depth++;
+    else if (')]'.includes(selector[i])) depth--;
+    else if (!depth && /[\s>+~]/.test(selector[i])) start = i + 1;
+  }
+  return selector.slice(start);
+}
+function isComponentClass(name) {
+  return ['platform','app-sdk','sc-testers','ai3d-step','ai3d-cta__terminal','tip','pkg','qr-section','controls','chapter-copy','plan','cta','quick-link','cta-mobile'].includes(name) || /(?:^|[-_])(?:card|btn|button|field|input)(?:--[\w-]+|-primary|-share)?$/.test(name) || ['card','btn','button','field'].includes(name);
+}
+function componentDefinitions(file, source) {
+  const start = source.indexOf('/* Components — START.');
+  const end = source.indexOf('/* Components — END.');
+  const inEntry = file === resolve(root, 'assets/v2.css');
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, blank);
+  for (const m of css.matchAll(/[^{}]+\{([^{}]*)\}/g)) {
+    const selector = m[0].slice(0, m[0].indexOf('{'));
+    if (inEntry && start >= 0 && end > start && m.index >= start && m.index < end) continue;
+    // Only the subject compound defines a component; .card h2 styles content.
+    for (const part of selector.split(/,(?![^()]*\))/)) {
+      const subject = subjectCompound(part.trim());
+      for (const c of subject.matchAll(/\.([\w-]+)/g)) {
+        if (isComponentClass(c[1]) && !componentExceptions.has(c[1]))
+          report(file, source, m.index, `component .${c[1]} must be defined in the Components section of v2.css`);
+      }
+    }
+  }
+}
 function cssRules(file, source, css = source) {
+  componentDefinitions(file, css);
   css = css.replace(/\/\*[\s\S]*?\*\//g, blank);
   if (file === resolve(root, 'assets/design-tokens.css')) return;
   for (const m of css.matchAll(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\([^)]*\)/gi))

@@ -72,22 +72,22 @@
 
     <!-- ===== AT A GLANCE ===== -->
     <div class="companies-glance reveal fact-grid" role="list">
-      <div class="companies-glance__item" role="listitem">
+      <div class="companies-glance__item card" role="listitem">
 
         <span class="companies-glance__value">Apache-2.0</span>
         <span class="companies-glance__label">Commercial and closed-source use allowed. The MCP server is MIT.</span>
       </div>
-      <div class="companies-glance__item" role="listitem">
+      <div class="companies-glance__item card" role="listitem">
 
         <span class="companies-glance__value">No telemetry</span>
         <span class="companies-glance__label">No analytics, no accounts. One documented web default, below.</span>
       </div>
-      <div class="companies-glance__item" role="listitem">
+      <div class="companies-glance__item card" role="listitem">
 
         <span class="companies-glance__value">Android stable</span>
         <span class="companies-glance__label">Web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life.</span>
       </div>
-      <div class="companies-glance__item" role="listitem">
+      <div class="companies-glance__item card" role="listitem">
 
         <span class="companies-glance__value">Ships every week</span>
         <span class="companies-glance__label">On Maven Central, npm, pub.dev and Swift Package Manager.</span>
@@ -100,13 +100,13 @@
       <!-- The funding call. Generic on purpose: no company is named here. Open Collective
            first, GitHub Sponsors second, nothing else. Same message as the home page (#fund)
            and the README's Sponsors section: edit the three together. -->
-      <section id="sponsor" class="companies-fund" aria-labelledby="sponsor-title">
+      <section id="sponsor" class="companies-fund card" aria-labelledby="sponsor-title">
 
         <h2 id="sponsor-title">Support the library your product uses</h2>
         <p>If SceneView is part of your product, consider supporting its maintenance. Recurring contributions fund bug fixes, Filament updates, documentation and releases. Small teams are welcome, and every amount helps.</p>
         <p>Open Source Collective, the fiscal host, issues the invoice and the receipt. Sponsor tiers add your logo and link if you want public recognition. Sponsorship supports shared maintenance; it does not include a support contract or priority on issues.</p>
         <div class="companies-sponsor">
-          <a class="companies-button" href="https://opencollective.com/sceneview" target="_blank" rel="noopener">Support SceneView on Open Collective</a>
+          <a class="companies-button btn btn--secondary" href="https://opencollective.com/sceneview" target="_blank" rel="noopener">Support SceneView on Open Collective</a>
           <a href="https://github.com/sponsors/sceneview" target="_blank" rel="noopener">or through GitHub Sponsors</a>
         </div>
         <p>Questions about SceneView in your product: <a href="mailto:hello@sceneview.dev">hello@sceneview.dev</a>.</p>
@@ -147,13 +147,13 @@
               <tr><th scope="col">Platform</th><th scope="col">Status</th><th scope="col">Built on</th></tr>
             </thead>
             <tbody>
-              <tr><td>Android</td><td><span class="companies-status companies-status--stable">Stable</span></td><td>Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
-              <tr><td>Android TV</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Compose TV, Filament.</td></tr>
-              <tr><td>iOS, macOS, visionOS</td><td><span class="companies-status companies-status--eol">end of life</span></td><td>SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
-              <tr><td>Web</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Filament.js on WebGL2 / WASM.</td></tr>
-              <tr><td>Compose Multiplatform</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Viewer subset, no AR.</td></tr>
-              <tr><td>Desktop (JVM)</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Compose Desktop, Filament.</td></tr>
-              <tr><td>Flutter, React Native</td><td><span class="companies-status companies-status--eol">end of life</span></td><td>Native bridges to the Android and Apple SDKs.</td></tr>
+              <tr><td>Android</td><td><span class="companies-status companies-status--stable badge">Stable</span></td><td>Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
+              <tr><td>Android TV</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Compose TV, Filament.</td></tr>
+              <tr><td>iOS, macOS, visionOS</td><td><span class="companies-status companies-status--eol badge">end of life</span></td><td>SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
+              <tr><td>Web</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Filament.js on WebGL2 / WASM.</td></tr>
+              <tr><td>Compose Multiplatform</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Viewer subset, no AR.</td></tr>
+              <tr><td>Desktop (JVM)</td><td><span class="companies-status companies-status--alpha badge">Alpha</span></td><td>Compose Desktop, Filament.</td></tr>
+              <tr><td>Flutter, React Native</td><td><span class="companies-status companies-status--eol badge">end of life</span></td><td>Native bridges to the Android and Apple SDKs.</td></tr>
             </tbody>
           </table>
         </div>

@@ -106,28 +106,26 @@
 
       <h1 class="web-hero__title">One Line 3D for the Web</h1>
       <p class="web-hero__subtitle lead">
-        The lightest way to add interactive 3D models to any website.
+        Add interactive 3D models to your website.
         One script tag. One function call. Powered by the same Filament engine as Android SceneView.
       </p>
 
       <div class="web-hero__actions actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary button">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button btn btn--primary">
 
           Get started
         </a>
-        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline button" target="_blank" rel="noopener">
+        <a href="https://github.com/sceneview/sceneview/tree/main/sceneview-web" class="web-hero__btn web-hero__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
 
           GitHub
         </a>
-        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline button" target="_blank" rel="noopener">
+        <a href="https://www.npmjs.com/package/sceneview-web" class="web-hero__btn web-hero__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
 
           npm
         </a>
       </div>
 
-      <pre class="web-hero__code"><code>
-<span class="syn-comment">&lt;!-- That's it. Two lines. --&gt;</span>
-<span class="syn-tag">&lt;script</span> src="<span class="syn-string">https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js</span>"<span class="syn-tag">&gt;&lt;/script&gt;</span>
+      <pre class="web-hero__code code"><code><span class="syn-tag">&lt;script</span> src="<span class="syn-string">https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js</span>"<span class="syn-tag">&gt;&lt;/script&gt;</span>
 <span class="syn-tag">&lt;script&gt;</span> <span class="syn-fn">SceneView.modelViewer</span>(<span class="syn-string">"canvas"</span>, <span class="syn-string">"model.glb"</span>) <span class="syn-tag">&lt;/script&gt;</span>
 </code></pre>
     </div>
@@ -143,13 +141,13 @@
         </p>
       </div>
 
-      <div class="web-demo__canvas-wrap">
+      <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
           <p role="status">Loading the Toy Car model…</p>
         </div>
         <img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="Toy Car rendered from the model">
         <canvas id="demoCanvas"></canvas>
-        <div class="web-demo__badge">
+        <div class="web-demo__badge badge">
 
           Filament.js WASM
         </div>
@@ -243,7 +241,7 @@
       </div>
 
       <div class="web-features__grid">
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">Filament.js WASM</h3>
           <p class="web-feature-card__text">
@@ -252,7 +250,7 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
@@ -261,7 +259,7 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">One function call</h3>
           <p class="web-feature-card__text">
@@ -270,7 +268,7 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">WebXR ready</h3>
           <p class="web-feature-card__text">
@@ -279,7 +277,7 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">~70 KB gzipped</h3>
           <p class="web-feature-card__text">
@@ -288,7 +286,7 @@
           </p>
         </div>
 
-        <div class="web-feature-card reveal app-card">
+        <div class="web-feature-card reveal app-card card">
 
           <h3 class="web-feature-card__title">PBR materials</h3>
           <p class="web-feature-card__text">
@@ -309,22 +307,22 @@
       </div>
 
       <div class="web-install__grid">
-        <div class="web-install-card reveal">
+        <div class="web-install-card reveal card">
           <div class="web-install-card__label">CDN (fastest)</div>
           <div class="web-install-card__code">&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;</div>
         </div>
 
-        <div class="web-install-card reveal">
+        <div class="web-install-card reveal card">
           <div class="web-install-card__label">npm</div>
           <div class="web-install-card__code">npm install sceneview-web</div>
         </div>
 
-        <div class="web-install-card reveal">
+        <div class="web-install-card reveal card">
           <div class="web-install-card__label">ES Module import</div>
           <div class="web-install-card__code">import SceneView from "sceneview-web";</div>
         </div>
 
-        <div class="web-install-card reveal">
+        <div class="web-install-card reveal card">
           <div class="web-install-card__label">Script tag + init</div>
           <div class="web-install-card__code">&lt;canvas id="viewer"&gt;&lt;/canvas&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;
@@ -347,7 +345,7 @@
       </div>
 
       <div class="web-api__grid">
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">SceneView.modelViewer</div>
           <div class="web-api-card__sig">modelViewer(canvasOrId, modelUrl, options?)</div>
           <p class="web-api-card__desc">
@@ -357,7 +355,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">SceneView.create</div>
           <div class="web-api-card__sig">create(canvasOrId, options?)</div>
           <p class="web-api-card__desc">
@@ -369,7 +367,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.loadModel</div>
           <div class="web-api-card__sig">loadModel(url) &rarr; Promise</div>
           <p class="web-api-card__desc">
@@ -378,7 +376,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.setAutoRotate</div>
           <div class="web-api-card__sig">setAutoRotate(enabled)</div>
           <p class="web-api-card__desc">
@@ -387,7 +385,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.setCameraDistance</div>
           <div class="web-api-card__sig">setCameraDistance(distance)</div>
           <p class="web-api-card__desc">
@@ -396,7 +394,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.getCameraOrbit / setCameraOrbit</div>
           <div class="web-api-card__sig">setCameraOrbit({ angle, height, radius, target, fov })</div>
           <p class="web-api-card__desc">
@@ -405,7 +403,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.frameModel</div>
           <div class="web-api-card__sig">frameModel({ fill })</div>
           <p class="web-api-card__desc">
@@ -415,7 +413,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.setRenderMode / requestRender</div>
           <div class="web-api-card__sig">setRenderMode('continuous' | 'onDemand')</div>
           <p class="web-api-card__desc">
@@ -425,7 +423,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.onFrame</div>
           <div class="web-api-card__sig">onFrame(callback) &rarr; unsubscribe</div>
           <p class="web-api-card__desc">
@@ -434,7 +432,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.loadEnvironment</div>
           <div class="web-api-card__sig">loadEnvironment(ktxUrl, intensity?) &rarr; Promise</div>
           <p class="web-api-card__desc">
@@ -443,7 +441,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.addLight</div>
           <div class="web-api-card__sig">addLight({type, color, intensity, direction, position, falloff})</div>
           <p class="web-api-card__desc">
@@ -453,7 +451,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.clearLights</div>
           <div class="web-api-card__sig">clearLights() &rarr; viewer</div>
           <p class="web-api-card__desc">
@@ -462,7 +460,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.createBox / Sphere / Cylinder</div>
           <div class="web-api-card__sig">createBox(center, [w,h,d], [r,g,b,a])</div>
           <p class="web-api-card__desc">
@@ -471,7 +469,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.playAnimation</div>
           <div class="web-api-card__sig">playAnimation(index=0, loop=true)</div>
           <p class="web-api-card__desc">
@@ -480,7 +478,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.setBloom</div>
           <div class="web-api-card__sig">setBloom(true | false | {strength, resolution, threshold})</div>
           <p class="web-api-card__desc">
@@ -489,7 +487,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.createText / Image / Video</div>
           <div class="web-api-card__sig">createText({text, fontSize, color, position, billboard})</div>
           <p class="web-api-card__desc">
@@ -498,7 +496,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.clearScene</div>
           <div class="web-api-card__sig">clearScene() &rarr; viewer</div>
           <p class="web-api-card__desc">
@@ -507,7 +505,7 @@
           </p>
         </div>
 
-        <div class="web-api-card reveal">
+        <div class="web-api-card reveal card">
           <div class="web-api-card__name">viewer.dispose</div>
           <div class="web-api-card__sig">dispose()</div>
           <p class="web-api-card__desc">
@@ -532,28 +530,28 @@
       </div>
 
       <div class="web-compat__grid">
-        <div class="web-compat-card reveal">
+        <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Chrome</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
+        <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Firefox</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
+        <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Edge</div>
-          <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
         </div>
 
-        <div class="web-compat-card reveal">
+        <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Safari</div>
-          <div class="web-compat-card__status web-compat-card__status--partial">WebGL2 (15.2+)</div>
+          <div class="web-compat-card__status web-compat-card__status--partial badge">WebGL2 (15.2+)</div>
         </div>
       </div>
     </div>

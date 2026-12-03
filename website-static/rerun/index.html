@@ -63,7 +63,7 @@
     </div>
 
     <div class="toolbar">
-      <button class="btn button" id="btn-download" title="Download .rrd recording" hidden>
+      <button class="btn button btn--secondary" id="btn-download" title="Download .rrd recording" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
           <polyline points="7 10 12 15 17 10"/>
@@ -72,7 +72,7 @@
         <span class="btn-label">Download</span>
       </button>
 
-      <button class="btn button" id="btn-embed" title="Copy embed snippet" hidden>
+      <button class="btn button btn--secondary" id="btn-embed" title="Copy embed snippet" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="16 18 22 12 16 6"/>
           <polyline points="8 6 2 12 8 18"/>
@@ -80,7 +80,7 @@
         <span class="btn-label">Embed</span>
       </button>
 
-      <button class="btn btn-primary button" id="btn-share" title="Copy share link">
+      <button class="btn btn-primary button btn--primary" id="btn-share" title="Copy share link">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/>
           <polyline points="16 6 12 2 8 6"/>
@@ -89,7 +89,7 @@
         <span class="btn-label">Share</span>
       </button>
 
-      <a class="btn button" id="btn-open-in-app" href="/open/?demo=ar-rerun" target="_blank" rel="noopener" title="Open the 3D Scan demo on your phone">
+      <a class="btn button btn--secondary" id="btn-open-in-app" href="/open/?demo=ar-rerun" target="_blank" rel="noopener" title="Open the 3D Scan demo on your phone">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
           <line x1="12" y1="18" x2="12.01" y2="18"/>
@@ -97,7 +97,7 @@
         <span class="btn-label">Open in app</span>
       </a>
 
-      <button class="btn btn-icon button" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
+      <button class="btn btn-icon button btn--secondary" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
         </svg>
@@ -253,7 +253,7 @@
           </div>
           <div class="empty-grid">
 
-            <div class="panel primary">
+            <div class="panel primary card">
 
               <h2 class="panel-title">Capture a session on your phone</h2>
               <p class="panel-body">Open the 3D Scan demo in the SceneView app, record an AR session, then save &amp; share it.</p>
@@ -261,7 +261,7 @@
               <div class="qr-wrap" id="qr"><div class="qr-skeleton"></div></div>
               <p class="qr-caption">Scan with your phone camera</p>
 
-              <a class="cta-mobile" id="cta-mobile" href="${escapeHtml(OPEN_URL)}">
+              <a class="cta-mobile btn btn--secondary" id="cta-mobile" href="${escapeHtml(OPEN_URL)}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
                   <line x1="12" y1="18" x2="12.01" y2="18"/>
@@ -287,7 +287,7 @@
               </div>
             </div>
 
-            <div class="panel">
+            <div class="panel card">
 
               <h2 class="panel-title">Drop a <code>.rrd</code> file</h2>
               <p class="panel-body">Or paste an https link to one. Its host has to let other websites read the file (CORS).</p>
@@ -303,7 +303,7 @@
               </label>
 
               <div class="url-row">
-                <input type="url" id="url-input" placeholder="https://example.com/session.rrd" autocomplete="off" spellcheck="false" />
+                <input type="url" id="url-input" placeholder="https://example.com/session.rrd" autocomplete="off" spellcheck="false" / class="field">
                 <button type="button" id="url-load">Load</button>
               </div>
             </div>

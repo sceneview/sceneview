@@ -7,13 +7,10 @@
 .credits-hero__lead{font:var(--web-body);color:var(--text-dim);}
 .credits-content{max-width:var(--grid);margin:0 auto;padding:var(--space-16) var(--gutter) calc(var(--space-4) * 20);}
 .credits-content a{color:var(--primary);}
-.credits-note{max-width:720px;margin:0 auto var(--space-32);font:var(--web-small);color:var(--text-dim);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);padding:calc(var(--space-4) * 5) var(--space-24);}
 .credits-note p + p{margin-top:var(--space-8);}
 .credits-summary{font:var(--web-body);color:var(--text-dim);text-align:left;margin-bottom:var(--space-24);}
 .credits-summary strong{color:var(--text);}
 .credits-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:var(--space-16);list-style:none;padding:0;}
-.credits-card{display:flex;gap:var(--space-16);align-items:flex-start;padding:var(--space-16);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-card);}
-[data-theme="dark"] .credits-card{background:var(--surface);}
 .credits-card__thumb{flex-shrink:0;width:72px;height:72px;border-radius:var(--radius-media);object-fit:contain;background:var(--surface);}
 .credits-card__thumb--empty{background:var(--surface);}
 .credits-card__body{min-width:0;}
@@ -21,8 +18,6 @@
 .credits-card__name a{color:var(--text);}
 .credits-card__name a:hover{color:var(--primary);text-decoration:underline;}
 .credits-card__author{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-8);overflow-wrap:anywhere;}
-.credits-card__license{display:inline-block;font:var(--web-body);padding:0 var(--space-8);border-radius:var(--radius-card);background:var(--primary);color:var(--on-primary);}
-.credits-content a.credits-card__license{color:var(--page);}
 .credits-card__files{margin-top:var(--space-8);font:var(--web-body);color:var(--text-dim);overflow-wrap:anywhere;}
 .credits-card__files code{font:var(--web-code);font-variant-ligatures:none;}
 @media (max-width: 768px) {.credits-hero{padding:var(--space-48) 0 var(--space-24);}

@@ -95,7 +95,7 @@
     <div class="platforms-grid">
 
       <!-- Android -->
-      <div class="platform-card platform-card--featured reveal">
+      <div class="platform-card platform-card--featured reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--android">
             <img src="assets/brand/android.svg" alt="" class="platform-card__icon-img">
@@ -104,11 +104,11 @@
             <div class="platform-card__name">Android</div>
             <div class="platform-card__renderer">Jetpack Compose + Filament</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--stable">Stable</span>
+          <span class="platform-card__badge platform-card__badge--stable badge">Stable</span>
         </div>
         <p class="platform-card__description">Full 3D and AR support via Jetpack Compose. Declarative scene graph with composable nodes. ARCore integration for augmented reality.</p>
         <div class="platform-card__code">
-          <pre><span class="code-comment">// 3D Scene</span>
+          <pre class="code"><span class="code-comment">// 3D Scene</span>
 <span class="code-function">SceneView</span> {
     <span class="code-keyword">val</span> model = <span class="code-function">rememberModelInstance</span>(modelLoader, <span class="code-string">"models/robot.glb"</span>)
     model?.<span class="code-function">let</span> { <span class="code-function">ModelNode</span>(it) }
@@ -119,13 +119,13 @@
     <span class="code-function">AnchorNode</span>(anchor) { <span class="code-function">ModelNode</span>(model) }
 }</pre>
         </div>
-        <div class="platform-card__viewer">
+        <div class="platform-card__viewer media">
           <div id="sv-viewer-1" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="ToyCar rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
       <!-- iOS -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--ios">
             <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
@@ -134,11 +134,11 @@
             <div class="platform-card__name">iOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
+          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
         </div>
         <p class="platform-card__description">Native SwiftUI views with RealityKit rendering. SPM integration in one line. ARKit for augmented reality.</p>
         <div class="platform-card__code">
-          <pre><span class="code-function">SceneView</span> {
+          <pre class="code"><span class="code-function">SceneView</span> {
     <span class="code-function">ModelNode</span>(
         url: <span class="code-string">"robot.usdz"</span>
     )
@@ -150,13 +150,13 @@
     }
 }</pre>
         </div>
-        <div class="platform-card__viewer">
+        <div class="platform-card__viewer media">
           <div id="sv-viewer-2" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="SunglassesKhronos rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
       <!-- macOS -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--macos">
             <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
@@ -165,11 +165,11 @@
             <div class="platform-card__name">macOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
+          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
         </div>
         <p class="platform-card__description">Same SceneViewSwift API on macOS. Desktop-class 3D experiences with native Metal rendering via RealityKit.</p>
         <div class="platform-card__code">
-          <pre><span class="code-comment">// Same API as iOS</span>
+          <pre class="code"><span class="code-comment">// Same API as iOS</span>
 <span class="code-function">SceneView</span> {
     <span class="code-function">ModelNode</span>(
         url: <span class="code-string">"product.usdz"</span>
@@ -179,7 +179,7 @@
       </div>
 
       <!-- visionOS -->
-      <div class="platform-card platform-card--featured reveal">
+      <div class="platform-card platform-card--featured reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--visionos">
             <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
@@ -188,11 +188,11 @@
             <div class="platform-card__name">visionOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
+          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
         </div>
         <p class="platform-card__description">Apple Vision Pro spatial computing. Immersive spaces, hand tracking, and spatial anchors. RealityKit is the only path to visionOS.</p>
         <div class="platform-card__code">
-          <pre><span class="code-comment">// Immersive space on Vision Pro</span>
+          <pre class="code"><span class="code-comment">// Immersive space on Vision Pro</span>
 <span class="code-function">ImmersiveSpace</span> {
     <span class="code-function">RealityView</span> { content <span class="code-keyword">in</span>
         content.<span class="code-function">add</span>(
@@ -201,13 +201,13 @@
     }
 }</pre>
         </div>
-        <div class="platform-card__viewer">
+        <div class="platform-card__viewer media">
           <div id="sv-viewer-3" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MosquitoInAmber.webp" alt="MosquitoInAmber rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
       <!-- Web -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--web">
             <img src="assets/brand/html5.svg" alt="" class="platform-card__icon-img">
@@ -216,22 +216,22 @@
             <div class="platform-card__name">Web</div>
             <div class="platform-card__renderer">Kotlin/JS + Filament.js</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--alpha">Alpha</span>
+          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
         </div>
         <p class="platform-card__description">Same Filament engine as Android, running in the browser via WebAssembly. WebGL2 rendering with WebXR AR/VR support.</p>
         <div class="platform-card__code">
-          <pre><span class="code-function">SceneView</span>.<span class="code-function">modelViewer</span>(
+          <pre class="code"><span class="code-function">SceneView</span>.<span class="code-function">modelViewer</span>(
     <span class="code-string">'canvas-id'</span>,
     <span class="code-string">'models/robot.glb'</span>
 )</pre>
         </div>
-        <div class="platform-card__viewer">
+        <div class="platform-card__viewer media">
           <div id="sv-viewer-5" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="GameBoyClassic rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
       <!-- Android TV -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--tv">
             <img src="assets/brand/android.svg" alt="" class="platform-card__icon-img">
@@ -240,24 +240,24 @@
             <div class="platform-card__name">Android TV</div>
             <div class="platform-card__renderer">Compose TV + Filament</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--alpha">Alpha</span>
+          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
         </div>
         <p class="platform-card__description">D-pad navigation, model cycling, auto-rotation. Big-screen 3D experiences optimized for living rooms.</p>
         <div class="platform-card__code">
-          <pre><span class="code-comment">// Same SceneView composable</span>
+          <pre class="code"><span class="code-comment">// Same SceneView composable</span>
 <span class="code-function">SceneView</span>(
     modifier = Modifier
         .<span class="code-function">focusable</span>()
         .<span class="code-function">onKeyEvent</span> { <span class="code-comment">/* D-pad */</span> }
 ) { <span class="code-function">ModelNode</span>(model) }</pre>
         </div>
-        <div class="platform-card__viewer">
+        <div class="platform-card__viewer media">
           <div id="sv-viewer-4" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/CarConcept.webp" alt="CarConcept rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
       <!-- Desktop -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--desktop">
             <img src="assets/brand/jetbrains.svg" alt="" class="platform-card__icon-img">
@@ -266,13 +266,13 @@
             <div class="platform-card__name">Desktop</div>
             <div class="platform-card__renderer">Compose Desktop (Filament)</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--alpha">Alpha</span>
+          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
         </div>
         <p class="platform-card__description">The <code>SceneViewer</code> composable from <code>sceneview-compose</code>, rendered by Filament through filament-kmp (JDK 21+). Viewer subset only: model, orbit camera, light, environment, tap hit-testing. No AR.</p>
       </div>
 
       <!-- Flutter -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--flutter">
             <img src="assets/brand/flutter.svg" alt="" class="platform-card__icon-img">
@@ -281,11 +281,11 @@
             <div class="platform-card__name">Flutter</div>
             <div class="platform-card__renderer">PlatformView bridge</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
+          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
         </div>
         <p class="platform-card__description">Flutter plugin with PlatformView wrapping native SceneView on Android (Filament) and iOS (RealityKit).</p>
         <div class="platform-card__code">
-          <pre><span class="code-function">SceneViewWidget</span>(
+          <pre class="code"><span class="code-function">SceneViewWidget</span>(
     model: <span class="code-string">'models/robot.glb'</span>,
     autoRotate: <span class="code-keyword">true</span>,
 )</pre>
@@ -293,7 +293,7 @@
       </div>
 
       <!-- React Native -->
-      <div class="platform-card reveal">
+      <div class="platform-card reveal card">
         <div class="platform-card__header">
           <div class="platform-card__icon platform-card__icon--react-native">
             <img src="assets/brand/react.svg" alt="" class="platform-card__icon-img">
@@ -302,11 +302,11 @@
             <div class="platform-card__name">React Native</div>
             <div class="platform-card__renderer">Fabric bridge</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
+          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
         </div>
         <p class="platform-card__description">React Native Turbo Module with Fabric component bridging to native SceneView on Android and iOS.</p>
         <div class="platform-card__code">
-          <pre>&lt;<span class="code-function">SceneView</span>
+          <pre class="code">&lt;<span class="code-function">SceneView</span>
     model={<span class="code-string">"models/robot.glb"</span>}
     autoRotate={<span class="code-keyword">true</span>}
 /&gt;</pre>
@@ -398,7 +398,7 @@
             <td>Filament</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--stable">Stable</span></td>
+            <td><span class="platform-card__badge platform-card__badge--stable badge">Stable</span></td>
             <td>Jetpack Compose</td>
           </tr>
           <tr>
@@ -411,7 +411,7 @@
             <td>RealityKit</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -424,7 +424,7 @@
             <td>RealityKit</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -437,7 +437,7 @@
             <td>RealityKit</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -450,7 +450,7 @@
             <td>Filament.js</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
+            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
             <td>Kotlin/JS</td>
           </tr>
           <tr>
@@ -463,7 +463,7 @@
             <td>Filament</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
+            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
             <td>Compose Desktop</td>
           </tr>
           <tr>
@@ -476,7 +476,7 @@
             <td>Filament</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha">Alpha</span></td>
+            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
             <td>Compose TV</td>
           </tr>
           <tr>
@@ -489,7 +489,7 @@
             <td>Native</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
             <td>PlatformView</td>
           </tr>
           <tr>
@@ -502,7 +502,7 @@
             <td>Native</td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
             <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
             <td>Fabric</td>
           </tr>
         </tbody>
@@ -516,11 +516,11 @@
       <h2 class="platforms-cta__title">Start Building Today</h2>
       <p class="platforms-cta__description">Add 3D to Android, web and Compose Multiplatform desktop apps in minutes.</p>
       <div class="platforms-cta__actions actions">
-        <a href="/docs.html" class="platforms-cta__btn platforms-cta__btn--primary button" target="_blank" rel="noopener">
+        <a href="/docs.html" class="platforms-cta__btn platforms-cta__btn--primary button btn btn--primary" target="_blank" rel="noopener">
 
           Documentation
         </a>
-        <a href="https://github.com/sceneview/sceneview" class="platforms-cta__btn platforms-cta__btn--outline button" target="_blank" rel="noopener">
+        <a href="https://github.com/sceneview/sceneview" class="platforms-cta__btn platforms-cta__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
 
           View on GitHub
         </a>

@@ -92,7 +92,7 @@
       <div class="sc-section__header">
         <h2 class="sc-section__title">Sample Apps</h2>
         <p class="sc-section__sub">Try the maintained Android and web demos. Retained Apple demos have no new builds. All open source.</p>
-        <div class="sc-testers">
+        <div class="sc-testers card">
           <h3>Help test the demos</h3>
           <p>Install the Android demo, record your screen while you use a demo, and tell us what breaks or confuses you: <a href="https://github.com/sceneview/sceneview/issues/new?labels=user-feedback">open an issue</a> with the recording attached, or send it from the app (any demo, Settings, then Send feedback).</p>
         </div>
@@ -101,8 +101,8 @@
       <div class="sc-apps-grid app-grid">
 
         <!-- Android Demo -->
-        <div class="sc-app-card app-card">
-          <div class="sc-app-card__visual">
+        <div class="sc-app-card app-card card">
+          <div class="sc-app-card__visual media">
             <!-- Android phone SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 220 400" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="10" y="10" width="200" height="380" rx="28" fill="#1a1a2e" stroke="var(--color-outline-variant)" stroke-width="2"/>
@@ -165,8 +165,8 @@
         </div>
 
         <!-- iOS Demo -->
-        <div class="sc-app-card app-card">
-          <div class="sc-app-card__visual">
+        <div class="sc-app-card app-card card">
+          <div class="sc-app-card__visual media">
             <!-- iPhone SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 220 400" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="10" y="10" width="200" height="380" rx="32" fill="#1a1a2e" stroke="var(--color-outline-variant)" stroke-width="2"/>
@@ -223,8 +223,8 @@
         </div>
 
         <!-- Web Demo -->
-        <div class="sc-app-card app-card">
-          <div class="sc-app-card__visual">
+        <div class="sc-app-card app-card card">
+          <div class="sc-app-card__visual media">
             <!-- Browser SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 360 240" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="5" y="5" width="350" height="230" rx="12" fill="#1a1a2e" stroke="var(--color-outline-variant)" stroke-width="2"/>
@@ -281,8 +281,8 @@
         </div>
 
         <!-- Android TV Demo -->
-        <div class="sc-app-card app-card">
-          <div class="sc-app-card__visual">
+        <div class="sc-app-card app-card card">
+          <div class="sc-app-card__visual media">
             <!-- TV SVG mockup -->
             <svg class="sc-device-svg" viewBox="0 0 360 240" fill="none" xmlns="http://www.w3.org/2000/svg">
               <!-- TV body -->
@@ -335,8 +335,8 @@
       <div class="sc-live-grid app-grid">
 
         <!-- Web demo -->
-        <a href="/web-demo/" class="sc-live-card">
-          <div class="sc-live-card__visual">
+        <a href="/web-demo/" class="sc-live-card card">
+          <div class="sc-live-card__visual media">
             <!-- Browser window with a 3D model -->
             <svg class="sc-device-svg" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <rect x="10" y="10" width="380" height="180" rx="12" fill="var(--color-surface-container-high)" stroke="var(--color-outline)" stroke-width="1"/>
@@ -369,8 +369,8 @@
         </a>
 
         <!-- Procedural Geometry -->
-        <a href="/geometry-demo.html" class="sc-live-card">
-          <div class="sc-live-card__visual">
+        <a href="/geometry-demo.html" class="sc-live-card card">
+          <div class="sc-live-card__visual media">
             <!-- Geometric shapes illustration -->
             <svg class="sc-device-svg" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
               <!-- Background grid -->
@@ -432,7 +432,7 @@
       <div class="sc-platforms-grid">
 
         <!-- Android Phone -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 60 110" fill="none"><rect x="2" y="2" width="56" height="106" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="14" width="48" height="82" fill="var(--color-surface-container-high)"/><rect x="20" y="5" width="20" height="6" rx="3" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="100" width="20" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.3"/><polygon points="30,35 42,42 42,56 30,63 18,56 18,42" fill="var(--color-primary)" opacity="0.3"/><polygon points="30,35 42,42 30,49 18,42" fill="var(--color-primary)" opacity="0.5"/></svg>
           </div>
@@ -442,7 +442,7 @@
         </div>
 
         <!-- Android Tablet -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 100 75" fill="none"><rect x="2" y="2" width="96" height="71" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="8" width="88" height="57" fill="var(--color-surface-container-high)"/><circle cx="50" cy="4.5" r="1.5" fill="var(--color-outline-variant)" opacity="0.4"/><polygon points="50,25 62,32 62,46 50,53 38,46 38,32" fill="var(--color-primary)" opacity="0.3"/><polygon points="50,25 62,32 50,39 38,32" fill="var(--color-primary)" opacity="0.5"/></svg>
           </div>
@@ -452,7 +452,7 @@
         </div>
 
         <!-- Android TV -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 80" fill="none"><rect x="5" y="2" width="100" height="60" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="9" y="6" width="92" height="52" fill="var(--color-surface-container-high)"/><rect x="35" y="62" width="40" height="3" rx="1.5" fill="var(--color-outline-variant)"/><rect x="45" y="65" width="20" height="12" rx="2" fill="var(--color-outline-variant)" opacity="0.5"/><polygon points="55,20 70,28 70,44 55,52 40,44 40,28" fill="var(--color-primary)" opacity="0.3"/><polygon points="55,20 70,28 55,36 40,28" fill="var(--color-primary)" opacity="0.5"/></svg>
           </div>
@@ -462,7 +462,7 @@
         </div>
 
         <!-- Android XR -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 60" fill="none"><rect x="5" y="12" width="100" height="36" rx="18" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><circle cx="38" cy="30" r="12" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="1"/><circle cx="72" cy="30" r="12" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="1"/><circle cx="38" cy="30" r="5" fill="var(--color-primary)" opacity="0.25"/><circle cx="72" cy="30" r="5" fill="var(--color-primary)" opacity="0.25"/><line x1="0" y1="30" x2="5" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5"/><line x1="105" y1="30" x2="110" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5"/></svg>
           </div>
@@ -472,7 +472,7 @@
         </div>
 
         <!-- iPhone -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 60 110" fill="none"><rect x="2" y="2" width="56" height="106" rx="10" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="14" width="48" height="82" fill="var(--color-surface-container-high)"/><rect x="20" y="5" width="20" height="6" rx="3" fill="var(--color-outline-variant)" opacity="0.5"/><rect x="20" y="100" width="20" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.3"/><polygon points="30,35 42,42 42,56 30,63 18,56 18,42" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="30,35 42,42 30,49 18,42" fill="var(--color-tertiary)" opacity="0.5"/></svg>
           </div>
@@ -482,7 +482,7 @@
         </div>
 
         <!-- iPad -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 100 75" fill="none"><rect x="2" y="2" width="96" height="71" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="8" width="88" height="57" fill="var(--color-surface-container-high)"/><circle cx="50" cy="4.5" r="1.5" fill="var(--color-outline-variant)" opacity="0.4"/><polygon points="50,25 62,32 62,46 50,53 38,46 38,32" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="50,25 62,32 50,39 38,32" fill="var(--color-tertiary)" opacity="0.5"/></svg>
           </div>
@@ -492,7 +492,7 @@
         </div>
 
         <!-- Mac -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 85" fill="none"><rect x="10" y="2" width="90" height="58" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="14" y="6" width="82" height="50" fill="var(--color-surface-container-high)"/><path d="M30 60 L80 60 L90 72 L20 72 Z" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="72" width="70" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.6"/><polygon points="55,20 67,27 67,41 55,48 43,41 43,27" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="55,20 67,27 55,34 43,27" fill="var(--color-tertiary)" opacity="0.5"/></svg>
           </div>
@@ -502,7 +502,7 @@
         </div>
 
         <!-- Apple Vision Pro -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 60" fill="none"><path d="M10 20 Q10 10 25 10 L85 10 Q100 10 100 20 L100 40 Q100 50 85 50 L25 50 Q10 50 10 40 Z" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="22" y="18" width="26" height="24" rx="6" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="0.8"/><rect x="62" y="18" width="26" height="24" rx="6" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="0.8"/><circle cx="35" cy="30" r="6" fill="var(--color-tertiary)" opacity="0.2"/><circle cx="75" cy="30" r="6" fill="var(--color-tertiary)" opacity="0.2"/><line x1="3" y1="30" x2="10" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5" stroke-linecap="round"/><line x1="100" y1="30" x2="107" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5" stroke-linecap="round"/></svg>
           </div>
@@ -512,7 +512,7 @@
         </div>
 
         <!-- Web Browser -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 75" fill="none"><rect x="5" y="2" width="100" height="71" rx="6" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="5" y="2" width="100" height="16" rx="6" fill="var(--color-surface-container-highest)"/><rect x="5" y="12" width="100" height="6" fill="var(--color-surface-container-highest)"/><circle cx="15" cy="10" r="3" fill="#ff5f57"/><circle cx="25" cy="10" r="3" fill="#febc2e"/><circle cx="35" cy="10" r="3" fill="#28c840"/><rect x="45" y="7" width="50" height="6" rx="3" fill="var(--color-surface-container)" opacity="0.5"/><rect x="9" y="18" width="92" height="51" fill="var(--color-surface-container-high)"/><polygon points="55,30 67,37 67,51 55,58 43,51 43,37" fill="var(--color-primary)" opacity="0.3"/><polygon points="55,30 67,37 55,44 43,37" fill="var(--color-primary)" opacity="0.5"/></svg>
           </div>
@@ -522,7 +522,7 @@
         </div>
 
         <!-- Desktop -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 110 85" fill="none"><rect x="10" y="2" width="90" height="58" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="14" y="6" width="82" height="50" fill="var(--color-surface-container-high)"/><path d="M30 60 L80 60 L90 72 L20 72 Z" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="72" width="70" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.6"/><rect x="30" y="22" width="50" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.15"/><rect x="30" y="32" width="35" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.1"/><rect x="30" y="42" width="45" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.08"/><text x="55" y="40" text-anchor="middle" font-size="7" fill="var(--color-on-surface-variant)" font-family="Inter, sans-serif">Filament</text></svg>
           </div>
@@ -532,7 +532,7 @@
         </div>
 
         <!-- Flutter -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 80 80" fill="none">
               <!-- Flutter bird logo stylized -->
@@ -548,7 +548,7 @@
         </div>
 
         <!-- React Native -->
-        <div class="sc-platform-card">
+        <div class="sc-platform-card card">
           <div class="sc-platform-card__device">
             <svg class="sc-device-svg" viewBox="0 0 80 80" fill="none">
               <!-- React atom logo stylized -->
