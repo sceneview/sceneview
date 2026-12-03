@@ -46,7 +46,7 @@ export const CAR_MODELS: Record<string, CarModel> = {
     category: "test-model",
     source: "Sketchfab — sayedgamal655 (CC BY)",
     sourceUrl: "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
-    format: "GLB (ready for SceneView: https://sceneview.github.io/models/platforms/moto_helmet_v2.glb)",
+    format: "GLB (ready for SceneView: https://sceneview.dev/models/platforms/moto_helmet_v2.glb)",
     license: "CC BY 4.0",
     description: "Motorcycle helmet with glossy shell paint and a tinted visor — a PBR material reference for automotive surfaces (metallic, roughness, normal maps). Credit sayedgamal655.",
     tags: ["helmet", "motorcycle", "pbr", "reference", "material-test"],

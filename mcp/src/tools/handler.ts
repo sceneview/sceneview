@@ -589,7 +589,7 @@ export async function dispatchTool(
               `                directional()`,
               `                intensity(100_000.0)`,
               `            }`,
-              `            model("https://sceneview.github.io/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
+              `            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
               `            autoRotate()`,
               `        },`,
               `        onReady = { sceneView ->`,

@@ -38,8 +38,9 @@ describe("widget resource registry", () => {
 
   it("declares the CSP the host needs: SceneView CDN + the model hosts", () => {
     expect(WIDGET_UI_META.prefersBorder).toBe(true);
-    expect(WIDGET_UI_META.csp.resourceDomains).toEqual(["https://sceneview.github.io"]);
+    expect(WIDGET_UI_META.csp.resourceDomains).toEqual(["https://sceneview.dev"]);
     expect(WIDGET_UI_META.csp.connectDomains).toEqual([
+      "https://sceneview.dev",
       "https://sceneview.github.io",
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
@@ -56,7 +57,7 @@ describe("widget resource registry", () => {
     expect(contents).not.toBeNull();
     expect(contents?.mimeType).toBe(MCP_APP_MIME_TYPE);
     expect(contents?.text).toBe(WIDGET_3D_VIEWER_HTML);
-    expect(contents?._meta.ui.csp.resourceDomains).toContain("https://sceneview.github.io");
+    expect(contents?._meta.ui.csp.resourceDomains).toContain("https://sceneview.dev");
   });
 
   it("returns null for an unknown widget URI", () => {
@@ -68,10 +69,10 @@ describe("widget resource registry", () => {
 describe("3D viewer widget HTML", () => {
   it("loads the pinned primary scripts only after the WASM probe", () => {
     expect(WIDGET_3D_VIEWER_HTML).toContain(
-      `FILAMENT_URL = "https://sceneview.github.io/js/filament/filament.js?v=${LATEST_SCENEVIEW_RELEASE}"`
+      `FILAMENT_URL = "https://sceneview.dev/js/filament/filament.js?v=${LATEST_SCENEVIEW_RELEASE}"`
     );
     expect(WIDGET_3D_VIEWER_HTML).toContain(
-      `SCENEVIEW_URL = "https://sceneview.github.io/js/sceneview.js?v=${LATEST_SCENEVIEW_RELEASE}"`
+      `SCENEVIEW_URL = "https://sceneview.dev/js/sceneview.js?v=${LATEST_SCENEVIEW_RELEASE}"`
     );
     expect(WIDGET_3D_VIEWER_HTML).not.toMatch(/<script src=/);
     const choose = WIDGET_3D_VIEWER_HTML.slice(
@@ -106,7 +107,7 @@ describe("3D viewer widget HTML", () => {
     expect(WIDGET_3D_VIEWER_HTML).toContain("factory.create(targetCanvas");
     expect(WIDGET_3D_VIEWER_HTML).toContain("instance.loadModel(url)");
     expect(WIDGET_3D_VIEWER_HTML).toContain(
-      'IBL_URL = "https://sceneview.github.io/environments/neutral_ibl.ktx"'
+      'IBL_URL = "https://sceneview.dev/environments/neutral_ibl.ktx"'
     );
   });
 
@@ -240,7 +241,7 @@ describe("Open in AR action", () => {
 
   it("draws the desktop QR in the browser with SceneView's own vendored encoder", () => {
     const html = WIDGET_3D_VIEWER_HTML;
-    const qrSrc = `https://sceneview.github.io/js/qrcode-vendor.js?v=${LATEST_SCENEVIEW_RELEASE}`;
+    const qrSrc = `https://sceneview.dev/js/qrcode-vendor.js?v=${LATEST_SCENEVIEW_RELEASE}`;
     expect(html).toContain(`QRCODE_JS_URL = "${qrSrc}"`);
     // Same origin as every other widget script: the CSP gains no domain.
     expect(WIDGET_UI_META.csp.resourceDomains.some((d) => qrSrc.startsWith(`${d}/`))).toBe(true);
@@ -297,13 +298,13 @@ describe("view_3d_model tool", () => {
 
   it("returns structuredContent + the widget pointer on the result", async () => {
     const result = await dispatchTool("view_3d_model", {
-      modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+      modelUrl: "https://sceneview.dev/models/Astronaut.glb",
       title: "Astronaut",
       autoRotate: false,
     });
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual({
-      modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+      modelUrl: "https://sceneview.dev/models/Astronaut.glb",
       title: "Astronaut",
       autoRotate: false,
       ar: true,

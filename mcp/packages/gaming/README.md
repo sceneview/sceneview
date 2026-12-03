@@ -3,7 +3,7 @@
 > **Archived.** `gaming-3d-mcp` is deprecated on npm and no longer maintained. For SceneView
 > code generation, use [`sceneview-mcp`](../../README.md) instead.
 
-**Gaming 3D MCP — give any AI assistant everything it needs to build character viewers, level editors, physics games, particle effects, and 3D inventories with [SceneView](https://sceneview.github.io) on Android.**
+**Gaming 3D MCP — give any AI assistant everything it needs to build character viewers, level editors, physics games, particle effects, and 3D inventories with [SceneView](https://sceneview.dev) on Android.**
 
 Every tool returns Kotlin code written against the SceneView 4.53.0 APIs (Jetpack Compose, `rememberModelInstance`, `ModelNode`, `PhysicsNode`, `LightNode` with its `type` and the named `apply` parameter) — ready to drop into an Android project.
 
@@ -59,11 +59,11 @@ claude mcp add gaming-3d -- npx gaming-3d-mcp
 
 ## Built on SceneView
 
-[SceneView](https://sceneview.github.io) is an open-source 3D & AR SDK for Android (Jetpack Compose + Filament) and iOS (SwiftUI + RealityKit).
+[SceneView](https://sceneview.dev) is an open-source 3D & AR SDK for Android (Jetpack Compose + Filament) and iOS (SwiftUI + RealityKit).
 
 ## Links
 
-- SceneView: https://sceneview.github.io
+- SceneView: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - MCP Registry: https://registry.modelcontextprotocol.io
 

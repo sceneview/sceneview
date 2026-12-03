@@ -8,7 +8,7 @@ describe("buildPreviewUrl", () => {
     const result = buildPreviewUrl({
       modelUrl: "https://example.com/model.glb",
     });
-    expect(result.previewUrl).toContain("sceneview.github.io/preview?");
+    expect(result.previewUrl).toContain("sceneview.dev/preview?");
     expect(result.previewUrl).toContain("model=https%3A%2F%2Fexample.com%2Fmodel.glb");
     expect(result.modelUrl).toBe("https://example.com/model.glb");
     expect(result.hasCode).toBe(false);
@@ -132,12 +132,12 @@ describe("validatePreviewInput", () => {
 describe("formatPreviewResponse", () => {
   it("includes the preview URL and model URL", () => {
     const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.github.io/preview?model=x",
+      previewUrl: "https://sceneview.dev/preview?model=x",
       modelUrl: "https://example.com/model.glb",
       hasCode: false,
       title: "3D Model Preview",
     });
-    expect(text).toContain("https://sceneview.github.io/preview?model=x");
+    expect(text).toContain("https://sceneview.dev/preview?model=x");
     expect(text).toContain("https://example.com/model.glb");
     expect(text).toContain("3D Model Preview");
     expect(text).not.toContain("companion panel");
@@ -145,7 +145,7 @@ describe("formatPreviewResponse", () => {
 
   it("mentions companion panel when code is included", () => {
     const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.github.io/preview?model=x&code=y",
+      previewUrl: "https://sceneview.dev/preview?model=x&code=y",
       modelUrl: "https://example.com/model.glb",
       hasCode: true,
       title: "SceneView Code Preview",
@@ -155,7 +155,7 @@ describe("formatPreviewResponse", () => {
 
   it("includes SceneView branding", () => {
     const text = formatPreviewResponse({
-      previewUrl: "https://sceneview.github.io/preview?model=x",
+      previewUrl: "https://sceneview.dev/preview?model=x",
       modelUrl: "https://example.com/model.glb",
       hasCode: false,
       title: "Test",

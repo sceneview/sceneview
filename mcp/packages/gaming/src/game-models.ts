@@ -37,7 +37,7 @@ export const GAME_MODELS: Record<string, GameModel> = {
     category: "creature",
     source: "Sketchfab — NORBERTO-3D (CC BY)",
     sourceUrl: "https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042",
-    format: "GLB (https://sceneview.github.io/web-demo/models/phoenix_bird.glb)",
+    format: "GLB (https://sceneview.dev/web-demo/models/phoenix_bird.glb)",
     license: "CC BY 4.0",
     description: "Animated phoenix with a flying loop and PBR feathers. Ideal for testing SceneView rendering and animation. Credit NORBERTO-3D.",
     tags: ["phoenix", "bird", "creature", "animated", "fantasy", "pbr"],

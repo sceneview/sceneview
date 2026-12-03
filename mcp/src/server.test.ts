@@ -161,7 +161,7 @@ describe("show_in_space MCP resource delivery", () => {
         {
           type: "text",
           text: expect.stringContaining(
-            "Desk: 80 × 75 × 40 cm — https://sceneview.github.io/open?demo=spatial-answer&answer="
+            "Desk: 80 × 75 × 40 cm — https://sceneview.dev/open?demo=spatial-answer&answer="
           ),
         },
       ]);

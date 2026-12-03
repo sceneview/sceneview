@@ -46,4 +46,4 @@
 
 - npm: https://www.npmjs.com/package/gaming-3d-mcp
 - GitHub: https://github.com/sceneview/sceneview
-- SceneView: https://sceneview.github.io
+- SceneView: https://sceneview.dev
