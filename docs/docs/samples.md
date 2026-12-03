@@ -5,7 +5,7 @@ description: "Maintained Android, web and Compose Multiplatform desktop samples.
 
 # Samples
 
-Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
+Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 One unified showcase app per platform. Clone the repo and run:
 

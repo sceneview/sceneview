@@ -1,8 +1,10 @@
 # Android XR Integration
 
-!!! warning "Status: Planned / Experimental"
-    Android XR support is planned. The Jetpack XR SDK is in **beta** (not yet stable).
-    APIs may change. This page documents the integration strategy for SceneView + Android XR.
+!!! warning "Status: preview, opt-in"
+    SceneView ships hand and face tracking for Android XR in `io.github.sceneview.ar.xr`, built against
+    `androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them.
+    Unit tests cover these nodes and the Android demo has a face tracking screen. The spatial panel
+    integration below is a strategy, not a shipped API. Jetpack XR itself is not stable yet.
 
 ## What is Android XR?
 
@@ -10,13 +12,14 @@ Android XR is Google's platform for XR headsets (like Samsung Project Moohan) an
 It extends the Android platform with spatial capabilities: 3D scene graphs, passthrough AR,
 spatial audio, hand tracking, and immersive environments.
 
-The developer toolkit is the **Jetpack XR SDK**, which includes:
+The developer toolkit is the **Jetpack XR SDK**. SceneView itself only uses ARCore for XR; the other
+libraries are for your own XR app:
 
 | Library | Purpose | Artifact |
 |---|---|---|
 | **Jetpack SceneCore** | 3D scene graph, entities, environments | `androidx.xr.scenecore:scenecore:1.0.0-beta02` |
 | **Compose for XR** | Spatial Compose composables | `androidx.xr.compose:compose:1.0.0-beta01` |
-| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.0.0-beta02` |
+| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.1.0-alpha02` (the version SceneView compiles against) |
 | **XR Runtime** | Session management, capabilities | `androidx.xr.runtime:runtime:1.0.0-beta02` |
 
 ## How it relates to SceneView
@@ -54,7 +57,7 @@ dependencies {
     // SceneView
     implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 
-    // Jetpack XR
+    // Jetpack XR, for your own XR app (SceneView does not depend on these)
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta02")
     implementation("androidx.xr.compose:compose:1.0.0-beta01")
 }
@@ -332,10 +335,10 @@ dependencies {
     // — or for AR —
     implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
-    // Jetpack XR SDK
+    // Jetpack XR SDK, for your own XR app (SceneView does not depend on SceneCore or Compose for XR)
     implementation("androidx.xr.scenecore:scenecore:1.0.0-beta02")
     implementation("androidx.xr.compose:compose:1.0.0-beta01")
-    implementation("androidx.xr.arcore:arcore:1.0.0-beta02")  // optional: spatial anchors, planes
+    implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")  // optional: spatial anchors, planes
 }
 ```
 

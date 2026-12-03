@@ -85,13 +85,6 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 19,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.0.0-beta02` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
     "line": 20,
     "version": "1.0.0-beta02",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
@@ -124,13 +117,6 @@
     "version": "1.0.0-beta01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 346,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.0.0-beta02\")  // optional: spatial anchors, planes"
   },
   {
     "file": "docs/docs/architecture.md",
@@ -222,13 +208,6 @@
     "version": "4.68.0",
     "context": "SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
-    "file": "docs/docs/faq.md",
-    "line": 202,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` are standard SwiftUI views backed by `UIView`. Flutter can wrap them via `PlatformView`, React Native via a Fabric component, and KMP Compose via `UIKitView`. See the [Architecture page](architecture.md) for details."
   },
   {
     "file": "docs/docs/migration.md",
@@ -607,13 +586,6 @@
     "version": "4.18.0",
     "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
     "context": "The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0)."
-  },
-  {
-    "file": "docs/docs/sceneform-replacement.md",
-    "line": 118,
-    "version": "4.68.0",
-    "context": "and ARKit, but is end of life at 4.68.0; see [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
     "file": "docs/docs/showcase.md",
@@ -1720,5 +1692,40 @@
     "version": "4.68.0",
     "context": "Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](/docs/end-of-life/).",
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
+  },
+  {
+    "file": "docs/docs/cheatsheet.md",
+    "line": 544,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet."
+  },
+  {
+    "file": "docs/docs/faq.md",
+    "line": 195,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "are end of life: 4.68.0 is the last release, and published versions stay installable. See"
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 5,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "`androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 22,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.1.0-alpha02` (the version SceneView compiles against) |"
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 341,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")  // optional: spatial anchors, planes"
   }
 ]

@@ -539,6 +539,6 @@ for the iOS maturity detail.
 
 ---
 
-## Apple platforms
+## Apple, Flutter and React Native
 
-Building for iOS, macOS, or visionOS? See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/).
+End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet.

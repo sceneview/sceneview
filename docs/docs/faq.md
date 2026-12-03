@@ -187,23 +187,13 @@ Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal
 
 ---
 
-## Apple Platforms (iOS / macOS / visionOS)
+## Apple, Flutter and React Native
 
-### Does SceneView support iOS?
+### Does SceneView support iOS, Flutter or React Native?
 
-SceneViewSwift (v4.68.0) is end of life; no new releases. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md). The retained package provides a native SwiftUI library powered by RealityKit and ARKit. It supports iOS 18+, macOS 15+, and visionOS 2+. Install via Swift Package Manager. See the [End of life](/docs/end-of-life/).
-
-### What model formats work on iOS?
-
-RealityKit natively supports **USDZ** and **Reality** files. If you have a `.glb` file, convert it using Apple's [Reality Converter](https://developer.apple.com/augmented-reality/tools/) or the `usdzconvert` command-line tool.
-
-### Can I use SceneViewSwift from Flutter or React Native?
-
-The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` are standard SwiftUI views backed by `UIView`. Flutter can wrap them via `PlatformView`, React Native via a Fabric component, and KMP Compose via `UIKitView`. See the [Architecture page](architecture.md) for details.
-
-### Is AR available on macOS and visionOS?
-
-`ARSceneView` (AR with camera feed) is iOS-only because it uses `ARView` from ARKit. `SceneView` (3D without camera AR) works on all three Apple platforms. On visionOS, RealityKit provides its own spatial computing APIs.
+No longer. SceneViewSwift (iOS, macOS, visionOS), `flutter_sceneview` and `@sceneview-sdk/react-native`
+are end of life: 4.68.0 is the last release, and published versions stay installable. See
+[End of life](end-of-life.md) for what keeps working and how to move on.
 
 ---
 

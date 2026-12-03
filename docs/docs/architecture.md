@@ -1,6 +1,6 @@
 # Architecture
 
-Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
+Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 How SceneView turns declarative UI composables into real-time 3D and AR experiences,
 from your Kotlin code all the way down to the GPU.
