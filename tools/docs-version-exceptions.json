@@ -498,45 +498,10 @@
   },
   {
     "file": "docs/docs/platforms.md",
-    "line": 10,
-    "version": "4.68.0",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 21,
+    "line": 24,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 22,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 23,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 27,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 28,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
+    "context": "| **iOS, macOS, visionOS, Flutter, React Native** | RealityKit / Filament | SwiftUI, Flutter, React Native | \u2014 | [End of life](end-of-life.md): 4.68.0 is the last release |"
   },
   {
     "file": "docs/docs/quickstart-flutter.md",

@@ -496,13 +496,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 
 .uc-code .code-card{min-width:0;}
 
-.uc-fold{min-width:0;}
-
-.uc-fold .code-card{margin:0 var(--space-16) var(--space-16);}
-
-@media (max-width: 768px) {
-.uc-fold .code-card{margin:0 var(--space-8) var(--space-8);}
-}}/* Layout from assets/pages/view.css; appearance is shared below. */
+}/* Layout from assets/pages/view.css; appearance is shared below. */
 
 @scope (:root:has(body[data-sheet-view])) {
 .vp-sample{display:flex;flex-direction:column;overflow:hidden;}
@@ -935,3 +929,17 @@ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;backgrou
 body [data-oc-tiers], body [data-oc-members] { display:flex; flex-wrap:wrap; gap:var(--space-16); }
 body [data-oc-tiers]>* { flex:1 1 calc(var(--space-48) * 5); }
 body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
+/* Demos index and the way back to it (passe 16). */
+.crumbs{margin:0 0 var(--space-8);font:var(--web-small);}
+.crumbs a{color:var(--text-dim);text-decoration:none;}
+.crumbs a:hover{color:var(--text);text-decoration:underline;}
+.demo-grid{padding:0;border-top:0;gap:var(--space-16);}
+.demo-grid .demo-shot.demo-shot--wide{object-fit:contain;}
+.demo-grid .demo-shot+h3{margin-top:var(--space-16);}
+.demos-list{border-top:0;padding-top:0;padding-bottom:var(--space-48);}
+.demo-grid .demo-shot{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:var(--surface-raised);}
+/* /shopify/ is an app page: its own header, not the SDK navigation (passe 16). */
+.masthead--app .brand img{display:block;border-radius:var(--radius-media);}
+.masthead--app nav{display:flex;align-items:center;gap:var(--space-16);margin-left:auto;font:var(--web-small);}
+.masthead--app nav a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
+.masthead--app nav a:hover{color:var(--text);}

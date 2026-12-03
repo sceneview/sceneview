@@ -18,7 +18,7 @@ for (const part of ['header', 'footer']) {
 const header = read('docs/overrides/partials/header.html');
 check(header.includes('"partials/search.html"'), 'Material search must remain available');
 const links = [...header.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1].matchAll(/href="([^"]+)"/g) || []].map(m=>m[1]);
-check(JSON.stringify(links) === JSON.stringify(['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html']), 'Docs must use the five shared site links');
+check(JSON.stringify(links) === JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/sponsors.html']), 'Docs must use the five shared site links');
 check(/href="\/docs\/" aria-current="page"/.test(header), 'Docs link must be active');
 check(read('docs/overrides/main.html').includes('/assets/theme.js'), 'Docs must load the shared theme controller');
 check(/text:\s*Inter\s*\n\s*code:\s*JetBrains Mono/.test(config), 'Only Inter and JetBrains Mono are allowed');

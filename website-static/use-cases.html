@@ -55,7 +55,7 @@
 <button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
-<a href="/playground.html">Playground</a>
+<a href="/demos/">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
@@ -70,6 +70,7 @@
 
         <h1 class="uc-hero__title">Room scan with SceneView</h1>
         <p class="uc-hero__lead lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
+        <p>This page covers room scans. The documentation lists <a href="/docs/use-cases/">other use cases</a> and the guides behind them.</p>
 
         <nav class="uc-index" aria-label="Room scan examples">
           <a class="uc-index__item card" href="#remember-the-room">
@@ -127,7 +128,7 @@
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li>The SDK plays the recording back through the camera view. The 3D room you can turn around in the picture is demo code you can copy, not one SDK call.</li>
-                <li>On iPhone the SDK records a video of the walk and nothing more. The iPhone demo has its own scan and 3D replay, also as sample code.</li>
+                <li>On iPhone, where the SDK is <a href="/docs/end-of-life/">end of life</a>, it records a video of the walk and nothing more. The iPhone demo has its own scan and 3D replay, also as sample code.</li>
                 <li>The file the Android code records plays back on Android phones, not on an iPhone.</li>
               </ul>
             </div>
@@ -175,50 +176,6 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold card">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">No new releases</a>. Retained example: record a video of the walk. There is no replay on iPhone in the SDK.</span></summary>
-          <div class="code-card code-card--swift card">
-            <div class="code-card__header">
-              <div class="code-card__lang-wrap">
-                <img src="assets/brand/swift.svg" alt="" width="16" height="16" class="code-card__lang-logo">
-                <span class="code-card__lang">Swift (SwiftUI)</span>
-              </div>
-              <div class="code-card__dots">
-              <span class="code-card__dot code-card__dot--grey"></span>
-              <span class="code-card__dot code-card__dot--grey"></span>
-              <span class="code-card__dot code-card__dot--grey"></span>
-              </div>
-            </div>
-            <div class="code-card__body">
-<pre class="code"><code><span class="syn-purple">import</span> <span class="syn-pink">SwiftUI</span>
-<span class="syn-purple">import</span> <span class="syn-pink">SceneViewSwift</span>
-
-<span class="syn-purple">struct</span> <span class="syn-pink">RoomMemory</span>: <span class="syn-pink">View</span> {
-    <span class="syn-orange">@StateObject</span> <span class="syn-purple">private</span> <span class="syn-purple">var</span> recorder = <span class="syn-pink">ARRecorder</span>()
-    <span class="syn-orange">@State</span> <span class="syn-purple">private</span> <span class="syn-purple">var</span> video: <span class="syn-pink">URL</span>?
-
-    <span class="syn-purple">var</span> body: <span class="syn-purple">some</span> <span class="syn-pink">View</span> {
-        <span class="syn-pink">ARSceneView</span>(planeDetection: .horizontal)
-            .<span class="syn-blue-light">overlay</span>(alignment: .bottom) {
-                <span class="syn-pink">VStack</span> {
-                    <span class="syn-pink">Button</span>(recorder.isRecording ? <span class="syn-green-light">"Stop"</span> : <span class="syn-green-light">"Scan"</span>) {
-                        <span class="syn-pink">Task</span> {
-                            <span class="syn-purple">if</span> recorder.isRecording {
-                                video = <span class="syn-purple">try</span>? <span class="syn-purple">await</span> recorder.<span class="syn-blue-light">stopRecording</span>()
-                            } <span class="syn-purple">else</span> {
-                                <span class="syn-purple">try</span>? <span class="syn-purple">await</span> recorder.<span class="syn-blue-light">startRecording</span>()
-                            }
-                        }
-                    }
-                    <span class="uc-syn-comment">// A video of the walk, to keep or to send.</span>
-                    <span class="syn-purple">if</span> <span class="syn-purple">let</span> video { <span class="syn-pink">ShareLink</span>(<span class="syn-green-light">"Keep the video"</span>, item: video) }
-                }
-            }
-    }
-}</code></pre>
-            </div>
-          </div>
-          </details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRerunDemo.kt" target="_blank" rel="noopener">ARRerunDemo.kt</a>
@@ -333,59 +290,6 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold card">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> the same figure from ARKit, which tells the floor apart from tables and seats.</span></summary>
-          <div class="code-card code-card--swift card">
-            <div class="code-card__header">
-              <div class="code-card__lang-wrap">
-                <img src="assets/brand/swift.svg" alt="" width="16" height="16" class="code-card__lang-logo">
-                <span class="code-card__lang">Swift (SwiftUI)</span>
-              </div>
-              <div class="code-card__dots">
-              <span class="code-card__dot code-card__dot--grey"></span>
-              <span class="code-card__dot code-card__dot--grey"></span>
-              <span class="code-card__dot code-card__dot--grey"></span>
-              </div>
-            </div>
-            <div class="code-card__body">
-<pre class="code"><code><span class="syn-purple">import</span> <span class="syn-pink">ARKit</span>
-<span class="syn-purple">import</span> <span class="syn-pink">SwiftUI</span>
-<span class="syn-purple">import</span> <span class="syn-pink">SceneViewSwift</span>
-
-<span class="syn-purple">extension</span> <span class="syn-pink">ARPlaneAnchor</span> {
-    <span class="uc-syn-comment">/// Surface of one detected patch, in m², from its outline.</span>
-    <span class="syn-purple">var</span> area: <span class="syn-pink">Float</span> {
-        <span class="syn-purple">let</span> corners = geometry.boundaryVertices
-        <span class="syn-purple">var</span> twice: <span class="syn-pink">Float</span> = <span class="syn-orange">0</span>
-        <span class="syn-purple">for</span> i <span class="syn-purple">in</span> corners.indices {
-            <span class="syn-purple">let</span> j = (i + <span class="syn-orange">1</span>) % corners.count
-            twice += corners[i].x * corners[j].z - corners[j].x * corners[i].z
-        }
-        <span class="syn-purple">return</span> <span class="syn-blue-light">abs</span>(twice) / <span class="syn-orange">2</span>
-    }
-}
-
-<span class="syn-purple">struct</span> <span class="syn-pink">FloorArea</span>: <span class="syn-pink">View</span> {
-    <span class="syn-orange">@State</span> <span class="syn-purple">private</span> <span class="syn-purple">var</span> squareMetres: <span class="syn-pink">Float</span> = <span class="syn-orange">0</span>
-
-    <span class="syn-purple">var</span> body: <span class="syn-purple">some</span> <span class="syn-pink">View</span> {
-        <span class="syn-pink">ARSceneView</span>(planeDetection: .horizontal)
-            .onFrame { frame, _ <span class="syn-purple">in</span>
-                <span class="uc-syn-comment">// ARKit names what each surface is: keep the floor, skip tables and seats.</span>
-                <span class="syn-purple">let</span> floor = frame.anchors
-                    .compactMap { $<span class="syn-orange">0</span> <span class="syn-purple">as</span>? <span class="syn-pink">ARPlaneAnchor</span> }
-                    .filter { $<span class="syn-orange">0</span>.classification == .floor }
-                    .<span class="syn-blue-light">reduce</span>(<span class="syn-pink">Float</span>(<span class="syn-orange">0</span>)) { $<span class="syn-orange">0</span> + $<span class="syn-orange">1</span>.area }
-                <span class="syn-pink">Task</span> { <span class="syn-orange">@MainActor</span> <span class="syn-purple">in</span> squareMetres = floor }
-            }
-            .<span class="syn-blue-light">overlay</span>(alignment: .bottom) {
-                <span class="syn-pink">Text</span>(<span class="syn-pink">String</span>(format: <span class="syn-green-light">"%.1f m² of floor seen"</span>, squareMetres))
-            }
-    }
-}</code></pre>
-            </div>
-          </div>
-          </details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">RoomMeasure.kt</a>
@@ -509,7 +413,6 @@
 }</code></pre>
             </div>
           </div>
-          <details class="uc-fold card"><summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span>SwiftUI (end of life)</span></summary><p> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p></details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">Room outline and lengths</a>
@@ -539,9 +442,10 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
-<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>

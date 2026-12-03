@@ -1,6 +1,85 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page moved — SceneView</title><meta http-equiv="refresh" content="0;url=/playground.html"><link rel="canonical" href="https://sceneview.dev/playground.html"><meta name="robots" content="noindex"><script>location.replace("/playground.html" + location.search + location.hash);</script>
-<meta property="og:url" content="https://sceneview.dev/playground.html">
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Demos — SceneView</title>
+<meta name="description" content="Try SceneView in the browser: the Playground, the web demo, a viewer for your own GLB, glTF or 3MF link, procedural geometry, and the apps and samples built with SceneView.">
+<link rel="canonical" href="https://sceneview.dev/demos/">
+<meta property="og:title" content="Demos — SceneView">
+<meta property="og:description" content="Try SceneView in the browser: the Playground, the web demo, a viewer for your own GLB, glTF or 3MF link, procedural geometry, and the apps and samples built with SceneView.">
 <meta property="og:image" content="https://sceneview.dev/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/demos/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<meta name="twitter:title" content="Demos — SceneView">
+<meta name="twitter:description" content="Try SceneView in the browser: the Playground, the web demo, a viewer for your own GLB, glTF or 3MF link, procedural geometry, and the apps and samples built with SceneView.">
 <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
-</head><body><p>The demos moved to the playground. <a href="/playground.html">Open the SceneView playground</a>.</p></body></html>
+<meta name="twitter:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/v2.js" defer></script><script src="/assets/site-data.js" defer></script></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/" aria-current="page">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+<main id="main">
+<section class="page-intro">
+<h1>Demos</h1>
+<p>Try SceneView in the browser. These demos run on SceneView Web, which is Alpha; the Android SDK is the stable target.</p>
+</section>
+<section class="section demos-list" aria-label="Demos">
+<div class="app-grid demo-grid">
+<article class="card"><a href="/playground.html"><img class="app-shot demo-shot" src="/assets/posters/dragon-web.webp" width="320" height="320" loading="lazy" alt="An animated dragon rendered by SceneView Web"><h3>Playground</h3></a><p>Pick a model and a lighting preset, open your own file, and copy the code for the scene.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot demo-shot" src="/assets/demos/web-catalogue.webp" width="1440" height="900" loading="lazy" alt="The SceneView web demo with its model catalogue"><h3>Web demo</h3></a><p>The SceneView web sample: models, geometry, lights, animation, text, environments, physics and audio. Alpha.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot demo-shot" src="/assets/home/vp-car.webp" width="1200" height="960" loading="lazy" alt="A car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file, or pick a sample model, and view it in 3D.</p></article>
+<article class="card"><a href="/geometry-demo.html"><img class="app-shot demo-shot demo-shot--wide" src="/assets/demos/geometry.webp" width="750" height="270" loading="lazy" alt="Procedural buildings and trees on a grid"><h3>Geometry</h3></a><p>Scenes built from procedural shapes with physically based materials.</p></article>
+<article class="card"><a href="/showcase.html"><img class="app-shot demo-shot" src="/assets/demos/android-demo-1.jpg" width="1080" height="2304" loading="lazy" alt="The SceneView Android demo showing a helmet model"><h3>Showcase</h3></a><p>The SceneView sample apps for Android and the web, with captures and where to get them.</p></article>
+</div></section>
+<section class="section" aria-labelledby="tools-title"><h2 id="tools-title">Tools</h2><p>For developers who debug AR sessions or tune how scenes load.</p>
+<div class="app-grid demo-grid">
+<article class="card"><a href="/rerun/"><h3>AR session viewer</h3></a><p>Replay an AR debug session recorded with SceneView, from a link to its file. Powered by Rerun.</p></article>
+<article class="card"><a href="/scene-lab.html"><h3>Scene loading lab</h3></a><p>Measure how scenes with several models load: timings, bytes, triangles and frame time.</p></article>
+</div></section>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>
