@@ -785,7 +785,7 @@ const space = {
   sizeCm: [80, 75, 40],
   placement: "floor",
   dimensionSource: "user",
-  url: "https://sceneview.dev/open?demo=spatial-answer&answer=example",
+  url: "https://sceneview.github.io/open?demo=spatial-answer&answer=example",
 };
 describe("show_in_space drawing and host lifecycle", () => {
   it.each([

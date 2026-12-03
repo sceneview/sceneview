@@ -44,11 +44,11 @@ Inside the app, tap the "Save & Share" button to ask this sidecar to flush
 the current recording and print its path and viewing instructions. The sidecar prints:
 
     [rerun-bridge] saved 1234 events -> /home/you/.sceneview/recordings/2026-05-06_23-30-12.rrd
-    [rerun-bridge] view locally -> drop the .rrd file on https://sceneview.dev/rerun/
-    [rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd with CORS enabled, then share https://sceneview.dev/rerun/?url=<encoded-public-url>
+    [rerun-bridge] view locally -> drop the .rrd file on https://sceneview.github.io/rerun/
+    [rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd with CORS enabled, then share https://sceneview.github.io/rerun/?url=<encoded-public-url>
 
 To share, host the .rrd at a public https address that ends in .rrd and pass
-it to https://sceneview.dev/rerun/?url=<encoded-url>. The host has to
+it to https://sceneview.github.io/rerun/?url=<encoded-url>. The host has to
 allow cross-origin requests (CORS): a public GitHub repository's
 raw.githubusercontent.com link and GitHub Pages do, a GitHub release asset
 does not (checked 2026-10-13); an R2 or S3 bucket does with a CORS rule.
@@ -89,7 +89,7 @@ APPLICATION_ID = "sceneview-ar-debug"
 POINT_COLOR = (255, 150, 60)
 TRAIL_COLOR = (120, 220, 160)
 DEFAULT_SAVE_DIR = Path.home() / ".sceneview" / "recordings"
-SHARE_BASE_URL = "https://sceneview.dev/rerun/"
+SHARE_BASE_URL = "https://sceneview.github.io/rerun/"
 
 
 def _quat(xyzw: list[float]) -> rr.Quaternion:

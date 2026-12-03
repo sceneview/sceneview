@@ -79,5 +79,5 @@ export function encodeSpatialAnswer(spec: SpatialAnswerSpec): string {
 }
 
 export function spatialAnswerUrl(spec: SpatialAnswerSpec): string {
-  return `https://sceneview.dev/open?demo=spatial-answer&answer=${encodeSpatialAnswer(spec)}`;
+  return `https://sceneview.github.io/open?demo=spatial-answer&answer=${encodeSpatialAnswer(spec)}`;
 }
