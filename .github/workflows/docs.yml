@@ -36,6 +36,12 @@ on:
     paths:
       - 'docs/**'
       - 'website-static/**'
+      - 'gradle.properties'
+      - 'tools/prepare-site.py'
+      - 'tools/test-home-journey.cjs'
+      - 'tools/test-site-consistency.cjs'
+      - 'tools/test-docs-changelog.py'
+      - 'DEPRECATION.md'
       - 'assets/manifest.json'
       - 'tools/fetch-assets.sh'
       - 'tools/test-website.cjs'
@@ -105,6 +111,9 @@ jobs:
 
       - name: Generate static website sitemap
         run: python3 tools/generate-sitemap.py
+
+      - name: Resolve static website version
+        run: python3 tools/prepare-site.py
 
       # ── 1. Copy static website (marketing site — root) ─────────────────
       - name: Assemble site root from static HTML
@@ -177,7 +186,9 @@ jobs:
       - name: Test static website regressions
         env:
           SITE_ROOT: site
-        run: node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs
+        run: |
+          node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          python3 tools/test-docs-changelog.py
 
       # ── 2. Build MkDocs (technical docs — /docs/) ───────────────────────
       - uses: actions/setup-python@v7
@@ -208,7 +219,7 @@ jobs:
           # `sceneview.github.io/migration/`, which is a 404. Compare
           # `docs/docs/llms.txt`, a genuine generated mirror: it is
           # `.gitignore`d (line 193), which is how a mirror is marked here.
-          cp CHANGELOG.md docs/docs/changelog.md 2>/dev/null || true
+          # markdown_pages.py generates a changelog index and one page per minor release.
           cp CONTRIBUTING.md docs/docs/contributing.md 2>/dev/null || true
 
       # Mirror root `llms.txt` into `docs/docs/llms.txt` so mkdocs serves the

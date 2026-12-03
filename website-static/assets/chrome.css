@@ -8,7 +8,7 @@ body .masthead{position:relative;inset:auto;z-index:30;background:var(--page);co
 body .site-footer{display:block;position:relative;max-width:var(--grid);width:100%;margin:auto;padding:var(--space-48) var(--gutter) calc(var(--space-4) * 7);background:var(--page);color:var(--text);border-top:1px solid var(--hairline);font:var(--web-small);}
 .site-footer .footer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-32);padding-bottom:var(--space-32);}
 .site-footer .brand small{display:block;font:var(--web-small);color:var(--text-dim);margin-top:var(--space-8);}
-.site-footer .footer-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-24);}
+.site-footer .footer-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-24);}
 .site-footer .footer-links div{display:flex;flex-direction:column;gap:var(--space-8);}
 .site-footer .footer-links p{margin:0 0 var(--space-4);font:var(--web-small);text-transform:none;letter-spacing:0;color:var(--text);}
 .site-footer .footer-links a{font:var(--web-small);color:var(--text-dim);text-decoration:none;}
@@ -123,3 +123,32 @@ body[data-sheet-geometry-demo] .chip{border-radius:var(--radius-card);}
 body .platform-card__icon-img{display:block;width:32px;height:32px;object-fit:contain;flex:none;}
 body .comparison-table__platform-img{display:inline-block;width:20px;height:20px;vertical-align:middle;}
 body :is(.credits-grid,.sc-apps-grid,.sc-live-grid){padding-inline:0;}
+.masthead .header-github{display:inline-flex;align-items:center;gap:var(--space-4);font:var(--web-small);color:var(--text);white-space:nowrap;}
+@media(max-width:820px){.masthead .header-github{margin-left:auto;margin-right:var(--space-16);}.masthead .header-github [data-github-stars]{max-width:7ch;overflow:hidden;}}
+
+/* Shared navigation: one row, an explicit menu on narrow screens. */
+body .masthead .nav-toggle{display:none;margin-left:0;}
+@media(max-width:820px){
+ body .masthead .nav-shell{flex-wrap:wrap;gap:var(--space-8);padding-block:var(--space-12);}
+ body .masthead .nav-toggle{display:inline-flex;order:1;}
+ body .masthead .header-github{order:2;margin:0 0 0 auto;}
+ body .masthead #theme-toggle{order:3;margin:0;}
+ body .masthead nav[aria-label="Main navigation"]{display:none;order:5;width:100%;margin:0;}
+ body .masthead .menu-open nav[aria-label="Main navigation"]{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:var(--space-16);}
+ body .masthead .docs-drawer{order:4;}
+}
+body[data-sheet-rerun]{background:var(--page);padding:0;}
+body[data-sheet-rerun] .session-bar{height:auto;min-height:0;flex-wrap:wrap;padding:var(--space-16) var(--gutter);}
+body[data-sheet-rerun] .toolbar{flex-wrap:wrap;}
+body[data-sheet-rerun] .splash{min-height:0;padding:var(--space-24) 0;background:var(--page);}
+body[data-sheet-rerun] #viewer[hidden]{display:none;}
+body[data-sheet-rerun] .empty{max-height:none;overflow:visible;}
+body[data-sheet-rerun]>.site-footer{border-radius:0;background:var(--page);}
+body .app-capture{display:block;width:100%;max-height:640px;object-fit:contain;object-position:left;border-radius:var(--radius-media);}
+body .app-capture-figure{margin:var(--space-24) 0;}
+body .app-capture-figure figcaption{font:var(--web-small);color:var(--text-dim);margin-top:var(--space-8);}
+
+/* Theme control is shared with the documentation. */
+body .masthead button{font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--text);border:1px solid var(--outline);border-radius:var(--radius-full);padding:var(--space-8) var(--space-12);min-height:40px;background:var(--page);cursor:pointer;}
+
+body[data-sheet-geometry-demo] .geometry-toolbar{width:100%;display:flex;flex-wrap:wrap;gap:var(--space-12);}

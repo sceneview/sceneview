@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com https://api.github.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <script>
     (function() {
       try {
@@ -20,23 +20,22 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <script src="/assets/support.js" defer></script>
     <title>SceneView — Maintained and Retired Platforms</title>
-    <meta name="description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at 4.68.0.">
+    <meta name="description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at {{SCENEVIEW_EOL_VERSION}}.">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://sceneview.github.io/platforms-showcase.html">
+    <link rel="canonical" href="https://sceneview.dev/platforms-showcase.html">
     <meta property="og:title" content="SceneView — Maintained and Retired Platforms">
-    <meta property="og:description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at 4.68.0.">
+    <meta property="og:description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at {{SCENEVIEW_EOL_VERSION}}.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://sceneview.github.io/platforms-showcase.html">
-    <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+    <meta property="og:url" content="https://sceneview.dev/platforms-showcase.html">
+    <meta property="og:image" content="https://sceneview.dev/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="SceneView — 3D for Android, web and desktop">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="SceneView — Maintained and Retired Platforms">
-    <meta name="twitter:description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at 4.68.0.">
-    <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+    <meta name="twitter:description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at {{SCENEVIEW_EOL_VERSION}}.">
+    <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
     <meta property="og:site_name" content="SceneView">
     <meta property="og:locale" content="en_US">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -48,7 +47,7 @@
 
 <script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
-</head>
+<script src="/assets/site-data.js" defer></script></head>
 <body data-sheet-platforms-showcase>
 <div class="platforms-page">
 
@@ -56,494 +55,31 @@
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
-  <main>
-  <!-- ===== HERO ===== -->
-  <section class="platforms-hero page-intro">
-
-    <div class="platforms-hero__container reveal">
-
-      <h1 class="platforms-hero__title">Maintained and retired platforms</h1>
-      <p class="platforms-hero__description">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
-      <div class="platforms-hero__stats">
-        <div class="platforms-hero__stat">
-          <div class="platforms-hero__stat-number">3</div>
-          <div class="platforms-hero__stat-label">Maintained targets</div>
-        </div>
-        <div class="platforms-hero__stat">
-          <div class="platforms-hero__stat-number">Apache 2.0</div>
-          <div class="platforms-hero__stat-label">License</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== PLATFORM CARDS ===== -->
-  <section class="platforms-section section">
-    <div class="platforms-section__header reveal">
-      <h2 class="platforms-section__title">Platform availability</h2>
-      <p class="platforms-section__subtitle lead">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.</p>
-    </div>
-
-    <div class="platforms-grid">
-
-      <!-- Android -->
-      <div class="platform-card platform-card--featured reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--android">
-            <img src="assets/brand/android.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">Android</div>
-            <div class="platform-card__renderer">Jetpack Compose + Filament</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--stable badge">Stable</span>
-        </div>
-        <p class="platform-card__description">Full 3D and AR support via Jetpack Compose. Declarative scene graph with composable nodes. ARCore integration for augmented reality.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-comment">// 3D Scene</span>
-<span class="code-function">SceneView</span> {
-    <span class="code-keyword">val</span> model = <span class="code-function">rememberModelInstance</span>(modelLoader, <span class="code-string">"models/robot.glb"</span>)
-    model?.<span class="code-function">let</span> { <span class="code-function">ModelNode</span>(it) }
-}
-
-<span class="code-comment">// AR Scene</span>
-<span class="code-function">ARSceneView</span> {
-    <span class="code-function">AnchorNode</span>(anchor) { <span class="code-function">ModelNode</span>(model) }
-}</pre>
-        </div>
-        <div class="platform-card__viewer media">
-          <div id="sv-viewer-1" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="ToyCar rendered from the model" loading="lazy"></div>
-        </div>
-      </div>
-
-      <!-- iOS -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--ios">
-            <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">iOS</div>
-            <div class="platform-card__renderer">SwiftUI + RealityKit</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
-        </div>
-        <p class="platform-card__description">Native SwiftUI views with RealityKit rendering. SPM integration in one line. ARKit for augmented reality.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-function">SceneView</span> {
-    <span class="code-function">ModelNode</span>(
-        url: <span class="code-string">"robot.usdz"</span>
-    )
-}
-
-<span class="code-function">ARSceneView</span> {
-    <span class="code-function">AnchorNode</span>(anchor) {
-        <span class="code-function">ModelNode</span>(url: <span class="code-string">"robot.usdz"</span>)
-    }
-}</pre>
-        </div>
-        <div class="platform-card__viewer media">
-          <div id="sv-viewer-2" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="SunglassesKhronos rendered from the model" loading="lazy"></div>
-        </div>
-      </div>
-
-      <!-- macOS -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--macos">
-            <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">macOS</div>
-            <div class="platform-card__renderer">SwiftUI + RealityKit</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
-        </div>
-        <p class="platform-card__description">Same SceneViewSwift API on macOS. Desktop-class 3D experiences with native Metal rendering via RealityKit.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-comment">// Same API as iOS</span>
-<span class="code-function">SceneView</span> {
-    <span class="code-function">ModelNode</span>(
-        url: <span class="code-string">"product.usdz"</span>
-    )
-}</pre>
-        </div>
-      </div>
-
-      <!-- visionOS -->
-      <div class="platform-card platform-card--featured reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--visionos">
-            <svg class="platform-card__icon-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">visionOS</div>
-            <div class="platform-card__renderer">SwiftUI + RealityKit</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
-        </div>
-        <p class="platform-card__description">Apple Vision Pro spatial computing. Immersive spaces, hand tracking, and spatial anchors. RealityKit is the only path to visionOS.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-comment">// Immersive space on Vision Pro</span>
-<span class="code-function">ImmersiveSpace</span> {
-    <span class="code-function">RealityView</span> { content <span class="code-keyword">in</span>
-        content.<span class="code-function">add</span>(
-            <span class="code-function">ModelEntity</span>(named: <span class="code-string">"scene.usdz"</span>)
-        )
-    }
-}</pre>
-        </div>
-        <div class="platform-card__viewer media">
-          <div id="sv-viewer-3" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MosquitoInAmber.webp" alt="MosquitoInAmber rendered from the model" loading="lazy"></div>
-        </div>
-      </div>
-
-      <!-- Web -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--web">
-            <img src="assets/brand/html5.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">Web</div>
-            <div class="platform-card__renderer">Kotlin/JS + Filament.js</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
-        </div>
-        <p class="platform-card__description">Same Filament engine as Android, running in the browser via WebAssembly. WebGL2 rendering with WebXR AR/VR support.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-function">SceneView</span>.<span class="code-function">modelViewer</span>(
-    <span class="code-string">'canvas-id'</span>,
-    <span class="code-string">'models/robot.glb'</span>
-)</pre>
-        </div>
-        <div class="platform-card__viewer media">
-          <div id="sv-viewer-5" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="GameBoyClassic rendered from the model" loading="lazy"></div>
-        </div>
-      </div>
-
-      <!-- Android TV -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--tv">
-            <img src="assets/brand/android.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">Android TV</div>
-            <div class="platform-card__renderer">Compose TV + Filament</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
-        </div>
-        <p class="platform-card__description">D-pad navigation, model cycling, auto-rotation. Big-screen 3D experiences optimized for living rooms.</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-comment">// Same SceneView composable</span>
-<span class="code-function">SceneView</span>(
-    modifier = Modifier
-        .<span class="code-function">focusable</span>()
-        .<span class="code-function">onKeyEvent</span> { <span class="code-comment">/* D-pad */</span> }
-) { <span class="code-function">ModelNode</span>(model) }</pre>
-        </div>
-        <div class="platform-card__viewer media">
-          <div id="sv-viewer-4" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/CarConcept.webp" alt="CarConcept rendered from the model" loading="lazy"></div>
-        </div>
-      </div>
-
-      <!-- Desktop -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--desktop">
-            <img src="assets/brand/jetbrains.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">Desktop</div>
-            <div class="platform-card__renderer">Compose Desktop (Filament)</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span>
-        </div>
-        <p class="platform-card__description">The <code>SceneViewer</code> composable from <code>sceneview-compose</code>, rendered by Filament through filament-kmp (JDK 21+). Viewer subset only: model, orbit camera, light, environment, tap hit-testing. No AR.</p>
-      </div>
-
-      <!-- Flutter -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--flutter">
-            <img src="assets/brand/flutter.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">Flutter</div>
-            <div class="platform-card__renderer">PlatformView bridge</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
-        </div>
-        <p class="platform-card__description">Flutter plugin with PlatformView wrapping native SceneView on Android (Filament) and iOS (RealityKit).</p>
-        <div class="platform-card__code">
-          <pre class="code"><span class="code-function">SceneViewWidget</span>(
-    model: <span class="code-string">'models/robot.glb'</span>,
-    autoRotate: <span class="code-keyword">true</span>,
-)</pre>
-        </div>
-      </div>
-
-      <!-- React Native -->
-      <div class="platform-card reveal card">
-        <div class="platform-card__header">
-          <div class="platform-card__icon platform-card__icon--react-native">
-            <img src="assets/brand/react.svg" alt="" class="platform-card__icon-img">
-          </div>
-          <div class="platform-card__info">
-            <div class="platform-card__name">React Native</div>
-            <div class="platform-card__renderer">Fabric bridge</div>
-          </div>
-          <span class="platform-card__badge platform-card__badge--planned badge">end of life</span>
-        </div>
-        <p class="platform-card__description">React Native Turbo Module with Fabric component bridging to native SceneView on Android and iOS.</p>
-        <div class="platform-card__code">
-          <pre class="code">&lt;<span class="code-function">SceneView</span>
-    model={<span class="code-string">"models/robot.glb"</span>}
-    autoRotate={<span class="code-keyword">true</span>}
-/&gt;</pre>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ===== ARCHITECTURE ===== -->
-  <section class="architecture-section section">
-    <div class="architecture-section__container">
-      <div class="architecture-section__header reveal">
-        <h2 class="architecture-section__title">Architecture</h2>
-        <p class="architecture-section__subtitle lead">Shared logic in Kotlin Multiplatform, native renderer per platform. No compromise on performance.</p>
-      </div>
-
-      <div class="architecture-diagram reveal">
-        <div class="architecture-diagram__layer architecture-diagram__layer--core">
-          <div class="architecture-diagram__layer-label">Shared Core (KMP)</div>
-          <div class="architecture-diagram__layer-title">sceneview-core</div>
-          <div class="architecture-diagram__layer-desc">math, collision, geometry, animations, physics</div>
-        </div>
-
-        <div class="architecture-diagram__connector">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Next layer"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
-        </div>
-
-        <div class="architecture-diagram__branches">
-          <div class="architecture-diagram__layer">
-            <div class="architecture-diagram__layer-label">Android Renderer</div>
-            <div class="architecture-diagram__layer-title">sceneview</div>
-            <div class="architecture-diagram__layer-desc">Filament + Jetpack Compose</div>
-          </div>
-          <div class="architecture-diagram__layer">
-            <div class="architecture-diagram__layer-label">Apple Renderer</div>
-            <div class="architecture-diagram__layer-title">SceneViewSwift</div>
-            <div class="architecture-diagram__layer-desc">RealityKit + SwiftUI</div>
-          </div>
-        </div>
-
-        <div class="architecture-diagram__connector">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Next layer"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
-        </div>
-
-        <div class="architecture-diagram__branches">
-          <div class="architecture-diagram__layer">
-            <div class="architecture-diagram__layer-label">UI Layer</div>
-            <div class="architecture-diagram__layer-title">Compose UI</div>
-            <div class="architecture-diagram__layer-desc">SceneView { }, ARSceneView { }</div>
-          </div>
-          <div class="architecture-diagram__layer">
-            <div class="architecture-diagram__layer-label">UI Layer</div>
-            <div class="architecture-diagram__layer-title">SwiftUI</div>
-            <div class="architecture-diagram__layer-desc">SceneView { }, ARSceneView { }</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== COMPARISON TABLE ===== -->
-  <section class="comparison-section section">
-    <div class="comparison-section__header reveal">
-      <h2 class="comparison-section__title">Feature comparison</h2>
-      <p class="comparison-section__subtitle lead">What each platform supports today</p>
-    </div>
-
-    <div class="comparison-table reveal">
-      <table>
-        <thead>
-          <tr>
-            <th>Platform</th>
-            <th>Renderer</th>
-            <th>3D</th>
-            <th>AR</th>
-            <th>Status</th>
-            <th>Framework</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/android.svg" alt="" class="comparison-table__platform-img">
-                Android
-              </div>
-            </td>
-            <td>Filament</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--stable badge">Stable</span></td>
-            <td>Jetpack Compose</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <svg class="comparison-table__platform-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-                iOS
-              </div>
-            </td>
-            <td>RealityKit</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
-            <td>SwiftUI</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <svg class="comparison-table__platform-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-                macOS
-              </div>
-            </td>
-            <td>RealityKit</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
-            <td>SwiftUI</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <svg class="comparison-table__platform-img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill="currentColor" d="M97.905 67.885c.174 18.8 16.494 25.057 16.674 25.137-.138.44-2.607 8.916-8.597 17.669-5.178 7.568-10.553 15.108-19.018 15.266-8.318.152-10.993-4.934-20.504-4.934-9.508 0-12.479 4.776-20.354 5.086-8.172.31-14.395-8.185-19.616-15.724C15.822 94.961 7.669 66.8 18.616 47.791c5.438-9.44 15.158-15.417 25.707-15.571 8.024-.153 15.598 5.398 20.503 5.398 4.902 0 14.106-6.676 23.782-5.696 4.051.169 15.421 1.636 22.722 12.324-.587.365-13.566 7.921-13.425 23.639M82.272 21.719c4.338-5.251 7.258-12.563 6.462-19.836-6.254.251-13.816 4.167-18.301 9.416-4.02 4.647-7.54 12.087-6.591 19.216 6.971.54 14.091-3.542 18.43-8.796"/></svg>
-                visionOS
-              </div>
-            </td>
-            <td>RealityKit</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
-            <td>SwiftUI</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/html5.svg" alt="" class="comparison-table__platform-img">
-                Web
-              </div>
-            </td>
-            <td>Filament.js</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
-            <td>Kotlin/JS</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/jetbrains.svg" alt="" class="comparison-table__platform-img">
-                Desktop
-              </div>
-            </td>
-            <td>Filament</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
-            <td>Compose Desktop</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/android.svg" alt="" class="comparison-table__platform-img">
-                Android TV
-              </div>
-            </td>
-            <td>Filament</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__dash" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Unavailable"><path d="M5 12h14"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--alpha badge">Alpha</span></td>
-            <td>Compose TV</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/flutter.svg" alt="" class="comparison-table__platform-img">
-                Flutter
-              </div>
-            </td>
-            <td>Native</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
-            <td>PlatformView</td>
-          </tr>
-          <tr>
-            <td>
-              <div class="comparison-table__platform">
-                <img src="assets/brand/react.svg" alt="" class="comparison-table__platform-img">
-                React Native
-              </div>
-            </td>
-            <td>Native</td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><svg class="comparison-table__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Supported"><path d="M5 12l4 4L19 6"/></svg></td>
-            <td><span class="platform-card__badge platform-card__badge--planned badge">end of life</span></td>
-            <td>Fabric</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- ===== CTA ===== -->
-  <section class="platforms-cta">
-    <div class="platforms-cta__container reveal">
-      <h2 class="platforms-cta__title">Start building today</h2>
-      <p class="platforms-cta__description">Add 3D to Android, web and Compose Multiplatform desktop apps in minutes.</p>
-      <div class="platforms-cta__actions actions">
-        <a href="/docs.html" class="platforms-cta__btn platforms-cta__btn--primary button btn btn--primary" target="_blank" rel="noopener">
-
-          Documentation
-        </a>
-        <a href="https://github.com/sceneview/sceneview" class="platforms-cta__btn platforms-cta__btn--outline button btn btn--secondary" target="_blank" rel="noopener">
-
-          View on GitHub
-        </a>
-      </div>
-    </div>
-  </section>
-
-  </main>
+  <main class="page"><h1>Platform support</h1><p>Android is Stable. Web and Compose Multiplatform desktop are Alpha.</p><p>Apple, Flutter and React Native packages are end of life at {{SCENEVIEW_EOL_VERSION}}.</p><div class="actions"><a class="btn btn--primary" href="/docs/platforms/">Platform documentation</a><a class="btn btn--secondary" href="/showcase.html">Demo apps</a></div></main>
 
   <!-- ===== FOOTER ===== -->
   <footer class="site-footer">
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
 </div>
 

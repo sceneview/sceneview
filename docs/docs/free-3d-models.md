@@ -273,9 +273,9 @@ https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Av
 
 # Hosted by SceneView, CC-BY-4.0: credit the author
 # Motorcycle Helmet by sayedgamal655
-https://sceneview.github.io/models/platforms/moto_helmet_v2.glb
+https://sceneview.dev/models/platforms/moto_helmet_v2.glb
 # Phoenix Bird by NORBERTO-3D (animated)
-https://sceneview.github.io/web-demo/models/phoenix_bird.glb
+https://sceneview.dev/web-demo/models/phoenix_bird.glb
 ```
 
 ---

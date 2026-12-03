@@ -10,7 +10,7 @@ The web demo runs SceneView Web (Filament.js, WebGL2) in any recent browser: a 3
 viewer, Sketchfab search, procedural geometry, a physics scene, HDR environments and
 WebXR on devices that support it.
 
-<a href="https://sceneview.github.io/web-demo/" class="md-button md-button--primary">Open the web demo</a>
+<a href="https://sceneview.dev/web-demo/" class="md-button md-button--primary">Open the web demo</a>
 
 ---
 

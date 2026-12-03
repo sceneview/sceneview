@@ -23,7 +23,7 @@ I'm building with SceneView — the Compose-native 3D & AR SDK for Android.
 - Load models with rememberModelInstance(modelLoader, "models/file.glb")
 - LightNode uses named parameter: apply = { intensity(...) }
 - All Filament calls must be on the main thread
-- Full API reference: https://sceneview.github.io/llms.txt
+- Full API reference: https://sceneview.dev/llms.txt
 ```
 
 ## MCP server
@@ -81,8 +81,8 @@ your tool reads, or point your assistant at `llms.txt`.
 
 For AI system prompts, use:
 
-- **Compact**: `https://sceneview.github.io/llms-full.txt` (~15 kB, fits most context windows)
-- **Complete**: `https://sceneview.github.io/llms.txt` (full API reference, and an index of these docs at the top)
+- **Compact**: `https://sceneview.dev/llms-full.txt` (~15 kB, fits most context windows)
+- **Complete**: `https://sceneview.dev/llms.txt` (full API reference, and an index of these docs at the top)
 - **MCP resource**: `sceneview://api` (served by sceneview-mcp)
 
 Yes, the names are the reverse of the [llmstxt.org](https://llmstxt.org)

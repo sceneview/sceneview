@@ -127,7 +127,7 @@ fun XRSceneViewPanel() {
     but it has **not** been shown to run inside a `SpatialPanel` on an Android XR headset. For
     headset tracking today, use SceneView's Jetpack XR nodes instead: `XrHandNode` (hand
     tracking) and `XrFaceNode` (face tracking), documented in
-    [`llms.txt`](https://sceneview.github.io/llms.txt) under *Jetpack XR Extensions*.
+    [`llms.txt`](https://sceneview.dev/llms.txt) under *Jetpack XR Extensions*.
 
 This combines SceneView's `ARSceneView {}` with XR passthrough.
 Inside a Compose for XR hierarchy the Jetpack XR `Session` is provided by `LocalSession`

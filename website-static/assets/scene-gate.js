@@ -48,7 +48,7 @@
       poster.alt = `${name} rendered from the model`; poster.decoding = 'async';
       slot.prepend(poster);
     }
-    const needsGesture = catalogue++ > 0;
+    const needsGesture = catalogue++ > 0 || slot.hasAttribute('data-scene-manual');
     await wait(target, needsGesture);
     queue = queue.catch(() => {}).then(async () => {
       if (active) {
@@ -71,6 +71,8 @@
       return viewer;
     }).catch(error => {
       slot.classList.remove('scene-live');
+      slot.querySelector('canvas')?.remove();
+      slot.querySelector('.scene-error')?.remove();
       const status = document.createElement('p'); status.className = 'scene-error';
       status.textContent = 'The model could not load. Reload to try again.'; slot.append(status);
       console.warn('SceneView preview:', error);

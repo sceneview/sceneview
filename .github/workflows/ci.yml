@@ -386,6 +386,11 @@ jobs:
               - 'website-static/**'
               - 'tools/test-website-coherence.cjs'
               - 'tools/test-scene-gate.cjs'
+              - 'tools/test-site-consistency.cjs'
+              - 'tools/test-docs-changelog.py'
+              - 'tools/prepare-site.py'
+              - 'DEPRECATION.md'
+              - 'CHANGELOG.md'
             website-sitemap:
               - '.github/workflows/ci.yml'
               - 'tools/generate-sitemap.py'
@@ -683,7 +688,8 @@ jobs:
         run: |
           node website-static/tools/check-coherence.mjs
           node tools/check-docs-coherence.mjs
-          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs
+          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          python3 tools/test-docs-changelog.py
 
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until

@@ -7,8 +7,6 @@ description: "Maintained Android, web and Compose Multiplatform desktop samples.
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 One unified showcase app per platform. Clone the repo and run:
 
 ```bash
@@ -59,7 +57,7 @@ and the `llms.txt` demo list from those fragments, so the catalog never drifts.
     permissions** (no recording, no foreground service) and never uploads
     anything itself: the user sends the report through the Android share
     sheet, or opens a pre-filled GitHub issue in the browser. See the
-    [Privacy Policy](https://sceneview.github.io/privacy.html) for the full data flow.
+    [Privacy Policy](https://sceneview.dev/privacy.html) for the full data flow.
 
 ### iOS Demo — end of life at 4.69.7
 

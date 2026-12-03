@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https:; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://api.github.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <!-- This page's address can hold a recording's link (`?url=`), possibly a signed one. A page
        of this site opened from here would otherwise receive that address as its referrer, and
        report it to the site's analytics. Other hosts already got the origin alone; with this,
@@ -22,7 +22,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="AR Session — SceneView">
   <meta property="og:description" content="Interactive AR debug session viewer.">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
 
@@ -30,20 +30,22 @@
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/theme.js"></script>
-</head>
+<script src="/assets/site-data.js" defer></script></head>
 <body data-sheet-rerun>
 
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
-<section class="session-bar">
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+<section class="session-bar" aria-label="Recording tools">
 
 
     <div class="session-meta" id="session-meta">
@@ -85,16 +87,10 @@
         </svg>
         <span class="btn-label">Open in app</span>
       </a>
-
-      <button class="btn btn-icon button btn--secondary theme-toggle" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-        </svg>
-      </button>
     </div>
   </section>
 
-  <div id="viewer"></div>
+  <div id="viewer" hidden></div>
 
   <div class="splash" id="splash">
     <div class="spinner"></div>
@@ -132,7 +128,7 @@
         ? `<div class="error-icon">⚠️</div><div class="error-title">${escapeHtml(msg.title || 'Error')}</div><div class="error-detail">${escapeHtml(msg.detail || '')}</div>`
         : msg;
     };
-    const hideSplash = () => $('splash').classList.add('hidden');
+    const hideSplash = () => { $('viewer').hidden = false; $('splash').classList.add('hidden'); };
     const showLoadError = (err) => {
       console.error(err);
       showSplash({ title: 'Failed to load session', detail: err.message || String(err) }, true);
@@ -226,7 +222,7 @@
       // store fallback. We point the QR at it (rather than the custom
       // scheme directly) so the chain works for users who haven't
       // installed the app yet.
-      const OPEN_URL = 'https://sceneview.github.io/open?demo=ar-rerun';
+      const OPEN_URL = 'https://sceneview.dev/open?demo=ar-rerun';
       const PLAY_URL = 'https://play.google.com/store/apps/details?id=io.github.sceneview.demo';
       const APP_STORE_URL = 'https://apps.apple.com/us/app/sceneview/id6761329763';
 
@@ -234,7 +230,7 @@
         <div class="empty">
           <div class="empty-head">
             <h1>AR session viewer</h1>
-            <p>Replay AR sessions captured with <a href="https://sceneview.github.io/" class="inline-20">SceneView</a>, or capture a fresh one from your phone — powered by the Rerun web viewer.</p>
+            <p>Replay AR sessions captured with <a href="https://sceneview.dev/" class="inline-20">SceneView</a>, or capture a fresh one from your phone — powered by the Rerun web viewer.</p>
           </div>
           <div class="empty-grid">
 
@@ -260,13 +256,6 @@
                   <span>
                     <span class="store-line1">Get it on</span>
                     <span class="store-line2">Google Play</span>
-                  </span>
-                </a>
-                <a class="store-badge" href="${escapeHtml(APP_STORE_URL)}" target="_blank" rel="noopener">
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 12.04c-.03-2.71 2.21-4.01 2.31-4.07-1.26-1.84-3.22-2.09-3.91-2.12-1.66-.17-3.24.98-4.09.98-.85 0-2.15-.95-3.54-.92-1.82.03-3.5 1.06-4.43 2.69-1.89 3.28-.48 8.13 1.36 10.79.9 1.3 1.97 2.76 3.36 2.71 1.35-.05 1.86-.87 3.49-.87 1.63 0 2.09.87 3.51.84 1.45-.03 2.37-1.32 3.26-2.63 1.03-1.51 1.45-2.97 1.47-3.05-.03-.01-2.82-1.08-2.85-4.27zM14.4 4.13c.74-.9 1.24-2.16 1.1-3.42-1.07.04-2.36.71-3.13 1.6-.69.79-1.29 2.07-1.13 3.3 1.19.09 2.41-.6 3.16-1.48z"/></svg>
-                  <span>
-                    <span class="store-line1">Download on the</span>
-                    <span class="store-line2">App Store</span>
                   </span>
                 </a>
               </div>
@@ -385,6 +374,7 @@
       const startViewer = async () => {
         viewerTheme = pageTheme();
         try {
+          $('viewer').hidden = false;
           await viewer.start(rrdUrl, $('viewer'), {
             hide_welcome_screen: true,
             // The canvas fills `#viewer`, and the viewer follows its size from there on.
@@ -610,13 +600,12 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

@@ -8,13 +8,6 @@
   },
   {
     "file": "docs/docs/3d-ar-library.md",
-    "line": 10,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/3d-ar-library.md",
     "line": 15,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
@@ -155,13 +148,6 @@
   },
   {
     "file": "docs/docs/architecture.md",
-    "line": 5,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/architecture.md",
     "line": 230,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
@@ -180,13 +166,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "description: \"End of life at 4.68.0. Complete API reference for SceneViewSwift node types, views, materials, physics, and AR features on Apple platforms.\""
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 7,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/cheatsheet-ios.md",
@@ -218,24 +197,10 @@
   },
   {
     "file": "docs/docs/codelabs/codelab-3d-swiftui.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/codelabs/codelab-3d-swiftui.md",
     "line": 45,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "3. Set the version rule to **Exact Version** `4.68.0`."
-  },
-  {
-    "file": "docs/docs/codelabs/codelab-ar-swiftui.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/codelabs/codelab-ar-swiftui.md",
@@ -285,13 +250,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "- **#help** \u2014 Ask questions about SceneView (Android, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 10,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/compose-multiplatform.md",
@@ -558,104 +516,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` are standard SwiftUI views backed by `UIView`. Flutter can wrap them via `PlatformView`, React Native via a Fabric component, and KMP Compose via `UIKitView`. See the [Architecture page](architecture.md) for details."
-  },
-  {
-    "file": "docs/docs/formats.md",
-    "line": 10,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Open-source 3D & AR SDK maintained for Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0.\""
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 13,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 18,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| iOS, macOS, visionOS \u2014 end of life at 4.68.0 | SwiftUI, RealityKit, ARKit | [Quickstart (Apple)](quickstart-ios.md) |"
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 22,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| Flutter \u2014 end of life at 4.68.0 | Native bridge to Android and iOS | [Quickstart (Flutter)](quickstart-flutter.md) |"
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 23,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| React Native \u2014 end of life at 4.68.0 | Native bridge to Android and iOS | [Quickstart (React Native)](quickstart-react-native.md) |"
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 63,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "=== \"Swift (end of life at 4.68.0)\""
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 66,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "// Package.swift: .package(url: \"https://github.com/sceneview/sceneview\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 117,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "=== \"SwiftUI (end of life at 4.68.0)\""
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 121,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": ".package(url: \"https://github.com/sceneview/sceneview\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 146,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "=== \"Swift (iOS, end of life at 4.68.0)\""
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 169,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- [3D with SwiftUI \u2014 end of life at 4.68.0](codelabs/codelab-3d-swiftui.md): Build a 3D model viewer on iOS/macOS using SceneViewSwift, RealityKit, and orbit camera."
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 170,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- [AR with SwiftUI \u2014 end of life at 4.68.0](codelabs/codelab-ar-swiftui.md): Detect planes with ARKit and tap to place 3D objects in the real world on iOS."
-  },
-  {
-    "file": "docs/docs/index.md",
-    "line": 190,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "Android uses Filament (high-performance C++ via JNI). Web uses Filament.js (WebAssembly). The end-of-life Apple package (4.68.0) used RealityKit."
   },
   {
     "file": "docs/docs/migration.md",
@@ -1037,13 +897,6 @@
   },
   {
     "file": "docs/docs/quickstart-flutter.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/quickstart-flutter.md",
     "line": 18,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
@@ -1065,13 +918,6 @@
   },
   {
     "file": "docs/docs/quickstart-ios.md",
-    "line": 7,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/quickstart-ios.md",
     "line": 48,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
@@ -1083,13 +929,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": ".package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/quickstart-react-native.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/quickstart-react-native.md",
@@ -1183,13 +1022,6 @@
     "context": "Verified by source inspection at 4.76.0; these snippets were not compiled or run on a device."
   },
   {
-    "file": "docs/docs/recipes/blender-pipeline.md",
-    "line": 10,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
     "file": "docs/docs/recipes/glb-animation-studio-relight.md",
     "line": 99,
     "version": "4.76.0",
@@ -1209,13 +1041,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "description: \"End of life at 4.68.0. Make SceneViewSwift demos look hand-crafted: wrap-around HDR skybox, physically-based materials with chrome-mirror reflections, and a one-line Apple AR Quick Look entry point.\""
-  },
-  {
-    "file": "docs/docs/recipes/ios-visual-polish.md",
-    "line": 8,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/recipes/migrate-2x-to-4x.md",
@@ -1254,13 +1079,6 @@
   },
   {
     "file": "docs/docs/samples-ios.md",
-    "line": 8,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
-  },
-  {
-    "file": "docs/docs/samples-ios.md",
     "line": 16,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
@@ -1272,13 +1090,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "description: \"Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 10,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/samples.md",
@@ -1321,13 +1132,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "and ARKit, but is end of life at 4.68.0; see [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):"
-  },
-  {
-    "file": "docs/docs/showcase.md",
-    "line": 7,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
     "file": "docs/docs/showcase.md",
@@ -2455,12 +2259,5 @@
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.4 | `FileLoader.httpLoader` \u2192 `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |"
-  },
-  {
-    "file": "docs/docs/visionos-spatial.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   }
 ]

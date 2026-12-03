@@ -60,3 +60,30 @@ test('the default occupancy is 0.88 and brings the camera closer than the previo
 test('invalid viewports cannot produce a broken camera', () => {
   for (const aspect of [0, -1, NaN]) assert.throws(() => fit(envelope, aspect));
 });
+
+const roverEnvelope = JSON.parse(readFileSync('website-static/assets/rover-bounds.json'));
+test('rover framing envelope belongs to the deployed model and covers every animation clip', () => {
+  const bytes = readFileSync(roverEnvelope.source);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), roverEnvelope.sha256);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+  assert.equal(roverEnvelope.clips.length, gltf.animations.length);
+  assert.equal(roverEnvelope.sampleRate, 120);
+  assert.equal(roverEnvelope.conservativeRigid, true);
+});
+test('the rover animation envelope fits at every orbit angle on phone and desktop', () => {
+  for (const aspect of [375/440, 1440/900]) {
+    const camera = fit(roverEnvelope, aspect);
+    const tangent = Math.tan(camera.fov * Math.PI / 360);
+    for (let yaw = 0; yaw < 360; yaw++) {
+      const a = yaw * Math.PI / 180;
+      for (let corner=0; corner<8; corner++) {
+        const x=(corner&1 ? roverEnvelope.max[0] : roverEnvelope.min[0])-camera.target[0];
+        const y=(corner&2 ? roverEnvelope.max[1] : roverEnvelope.min[1])-camera.target[1];
+        const z=(corner&4 ? roverEnvelope.max[2] : roverEnvelope.min[2])-camera.target[2];
+        const depth=camera.radius-Math.sin(a)*x-Math.cos(a)*z;
+        assert.ok(Math.abs((Math.cos(a)*x-Math.sin(a)*z)/(depth*tangent*aspect))<=.880001);
+        assert.ok(Math.abs(y/(depth*tangent))<=.880001);
+      }
+    }
+  }
+});

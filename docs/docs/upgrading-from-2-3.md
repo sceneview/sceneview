@@ -29,7 +29,7 @@ older than the 1.68.2 of 2.3.2 to 2.3.4.
 | SceneView 2.x | SceneView 4.x |
 |---|---|
 | `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |
-| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.github.io/` |
+| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
@@ -475,4 +475,4 @@ section 1.8). Nothing to change in your code.
 
 ## Help with the upgrade
 
-Stuck on a step, or want the upgrade done with your team? Questions go to [GitHub Discussions](https://github.com/sceneview/sceneview/discussions). For paid help on your own app (an upgrade from 2.x, a blocking crash, a custom feature), see [SceneView for teams](https://sceneview.github.io/teams.html).
+Stuck on a step, or want the upgrade done with your team? Questions go to [GitHub Discussions](https://github.com/sceneview/sceneview/discussions). For paid help on your own app (an upgrade from 2.x, a blocking crash, a custom feature), see [SceneView for teams](https://sceneview.dev/teams.html).

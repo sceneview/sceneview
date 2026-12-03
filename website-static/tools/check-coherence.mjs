@@ -150,7 +150,7 @@ function checkPage(file) {
   for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== 1)
     report(file, source, 0, `public pages require one ${tag}`);
   const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
-  if (JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html']))
+  if (JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html']))
     report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.

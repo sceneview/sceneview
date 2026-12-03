@@ -4,8 +4,6 @@ description: "End of life at 4.68.0. Set up SceneViewSwift in your Xcode project
 ---
 # Quickstart — Apple Platforms
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 
 !!! tip "Looking for Android?"
     See the [Android Quickstart](quickstart.md) for Jetpack Compose setup.

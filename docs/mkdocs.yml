@@ -2,7 +2,7 @@ site_name: SceneView
 site_description: "SceneView: open-source 3D and AR for Android (Jetpack Compose, Filament, ARCore), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0. The maintained successor to Google Sceneform."
 # The docs are deployed under /docs/ (docs.yml builds into site/docs). site_url must say so,
 # or every canonical link and docs/sitemap.xml entry points to a 404 at the site root.
-site_url: https://sceneview.github.io/docs/
+site_url: https://sceneview.dev/docs/
 repo_url: https://github.com/sceneview/sceneview
 repo_name: sceneview/sceneview
 edit_uri: edit/main/docs/docs/
@@ -58,15 +58,11 @@ nav:
   - Get Started:
     - Which 3D & AR library: 3d-ar-library.md
     - Quickstart: quickstart.md
-    - Quickstart (Apple — end of life): quickstart-ios.md
     - Quickstart (Web): quickstart-web.md
     - Quickstart (TV): quickstart-tv.md
-    - Quickstart (Flutter — end of life): quickstart-flutter.md
-    - Quickstart (React Native — end of life): quickstart-react-native.md
     - Sceneform replacement: sceneform-replacement.md
     - Platforms: platforms.md
     - API Cheatsheet: cheatsheet.md
-    - API Cheatsheet (Apple): cheatsheet-ios.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
     - Recipes:
@@ -77,7 +73,6 @@ nav:
       - Migrate 2.x and 3.x to 4.x: recipes/migrate-2x-to-4x.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
-      - iOS visual polish: recipes/ios-visual-polish.md
       - Sketchfab streaming: recipes/sketchfab-streaming.md
       - Demo settings sheet: recipes/demo-settings-sheet.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
@@ -87,7 +82,6 @@ nav:
     - Architecture: architecture.md
     - Compose Multiplatform: compose-multiplatform.md
     - Android XR: android-xr.md
-    - visionOS Spatial Computing: visionos-spatial.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
     - Performance: performance.md
@@ -103,8 +97,6 @@ nav:
     - codelabs/index.md
     - 3D with Compose: codelabs/codelab-3d-compose.md
     - AR with Compose: codelabs/codelab-ar-compose.md
-    - 3D with SwiftUI (end of life): codelabs/codelab-3d-swiftui.md
-    - AR with SwiftUI (end of life): codelabs/codelab-ar-swiftui.md
     - Dynamic Sky: codelabs/guide-dynamic-sky.md
     - Lines & Text: codelabs/guide-lines-text.md
     - Physics: codelabs/guide-physics.md
@@ -112,11 +104,20 @@ nav:
   - API:
     - API (3D — sceneview): https://github.com/sceneview/sceneview/tree/main/sceneview
     - API (AR — arsceneview): https://github.com/sceneview/sceneview/tree/main/arsceneview
-    - llms.txt (AI-first reference): https://sceneview.github.io/llms.txt
+    - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
   - Samples:
     - Samples: samples.md
-    - Samples (Apple): samples-ios.md
     - Try the Demo: try.md
+  - End of life:
+    - Quickstart (Apple — end of life): quickstart-ios.md
+    - Quickstart (Flutter — end of life): quickstart-flutter.md
+    - Quickstart (React Native — end of life): quickstart-react-native.md
+    - API Cheatsheet (Apple): cheatsheet-ios.md
+    - iOS visual polish: recipes/ios-visual-polish.md
+    - visionOS Spatial Computing: visionos-spatial.md
+    - 3D with SwiftUI (end of life): codelabs/codelab-3d-swiftui.md
+    - AR with SwiftUI (end of life): codelabs/codelab-ar-swiftui.md
+    - Samples (Apple): samples-ios.md
   - Community:
     - Community: community.md
     - Contribute: contributing.md
@@ -132,7 +133,7 @@ nav:
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
   # docs had no way back to sceneview.github.io but the browser's back button.
-  homepage: https://sceneview.github.io/
+  homepage: https://sceneview.dev/
   analytics:
     provider: google
     # GA4 Property: SceneView Website | Stream ID: 14357002837

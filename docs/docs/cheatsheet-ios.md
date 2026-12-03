@@ -4,8 +4,6 @@ description: "End of life at 4.68.0. Complete API reference for SceneViewSwift n
 ---
 # API Cheatsheet — Apple Platforms
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 
 A quick reference for SceneViewSwift's most-used APIs. Print it, pin it, keep it next to your keyboard.
 
@@ -707,8 +705,8 @@ model?.stopAllAnimations()
 | `rememberCameraManipulator()` | `.cameraControls(.orbit)` view modifier |
 | `AnchorNode(anchor)` | `AnchorNode.world(position:)` |
 | `PhysicsNode(node, mass)` | `PhysicsNode.dynamic(entity, mass:)` |
-| `SpatialAudioNode { }` composable (v4.12.0+, `#1900`) | `SpatialAudioNode.spatial(named:falloff:loop:)` — see [Spatial Audio & Haptic parity](#spatial-audio--haptic-parity-1900-1901) below |
-| `rememberHapticFeedback()` (v4.12.0+, `#1901`) | `SceneViewHaptic()` — see [Spatial Audio & Haptic parity](#spatial-audio--haptic-parity-1900-1901) below |
+| `SpatialAudioNode { }` composable (v4.12.0+, `#1900`) | `SpatialAudioNode.spatial(named:falloff:loop:)` — see [Spatial Audio & Haptic parity](#spatial-audio-haptic-parity-1900-1901) below |
+| `rememberHapticFeedback()` (v4.12.0+, `#1901`) | `SceneViewHaptic()` — see [Spatial Audio & Haptic parity](#spatial-audio-haptic-parity-1900-1901) below |
 
 ### Spatial Audio & Haptic parity (#1900, #1901)
 

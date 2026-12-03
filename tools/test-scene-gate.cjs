@@ -9,6 +9,7 @@ function fixture(criterion = 'desktop') {
   function element(tag = 'div') {
     const node = {tag, children:[], events:{}, parentElement:null, className:'',
       classList:{add(){},remove(){}},
+      hasAttribute(name){return name === 'data-scene-manual' && !!node.manual;},
       matches(selector){return selector === 'canvas' ? tag === 'canvas' : selector === '[data-scene-slot]' && node.slot;},
       querySelector(selector){return node.children.find(child => selector === '.' + child.className);},
       append(child){child.remove(); child.parentElement=node; node.children.push(child);},
@@ -103,4 +104,12 @@ test('Scene Lab completion distinguishes failure, partial failure, abort and suc
     [{aborted:true,failed:[]},'Aborted'],
     [{aborted:false,failed:[]},'Scene complete']
   ]) assert.equal(runInNewContext(expression, {stats}), expected);
+});
+
+test('AI previews retain their real poster on desktop until explicitly activated', async () => {
+  const f=fixture();f.slots[0].manual=true;
+  const pending=f.gate.modelViewer('a','/SheenChair.glb');
+  await tick();assert.deepEqual(f.requests,[]);assert.equal(f.live(),0);
+  assert.ok(f.slots[0].children.some(node=>node.tag==='img'));
+  f.click(0);await pending;assert.equal(f.live(),1);
 });

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.github.com; base-uri 'self'; object-src 'none'">
   <script>
     (function() {
       try {
@@ -22,18 +22,18 @@
   <title>SceneView for companies — license, data, maturity, releases</title>
   <meta name="description" content="What a company needs to evaluate SceneView: Apache-2.0 license, no telemetry in the SDK, platform maturity, release cadence, versioning, security reporting and third-party notices.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sceneview.github.io/companies.html">
+  <link rel="canonical" href="https://sceneview.dev/companies.html">
   <meta property="og:title" content="SceneView for companies">
   <meta property="og:description" content="Apache-2.0, no telemetry in the SDK, Android stable, other platforms alpha, a release every few days. The facts a company checks before adopting SceneView.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/companies.html">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:url" content="https://sceneview.dev/companies.html">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="SceneView for companies">
   <meta name="twitter:description" content="License, data collection, platform maturity, release cadence and security reporting, on one page.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
@@ -45,20 +45,22 @@
 
 <script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
 
-</head>
+<script src="/assets/site-data.js" defer></script></head>
 <body data-sheet-companies>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main class="companies-page">
 
@@ -89,8 +91,8 @@
       </div>
       <div class="companies-glance__item card" role="listitem">
 
-        <span class="companies-glance__value">Ships every week</span>
-        <span class="companies-glance__label">On Maven Central, npm, pub.dev and Swift Package Manager.</span>
+        <span class="companies-glance__value">Published releases</span>
+        <span class="companies-glance__label">Android on Maven Central; web and MCP on npm.</span>
       </div>
     </div>
 
@@ -127,7 +129,7 @@
       <section id="data" aria-labelledby="data-title">
         <h2 id="data-title">What the SDK sends over the network</h2>
         <p><strong>No analytics, no telemetry, no advertising identifiers and no accounts.</strong> The SDK opens network connections only for the URLs your app gives it, such as a model to load.</p>
-        <p><strong>One exception, on the web.</strong> <code>sceneview-web</code> fetches its default lighting environment from <code>sceneview.github.io</code> when a viewer starts. To avoid that request, host the environment yourself: with the Kotlin/JS builder, <code>environment(iblUrl, skyboxUrl)</code> or <code>noEnvironment()</code> skip the default; with the JavaScript API, <code>viewer.setEnvironment(url)</code> replaces it once the viewer is running.</p>
+        <p><strong>One exception, on the web.</strong> <code>sceneview-web</code> fetches its default lighting environment from <code>sceneview.dev</code> when a viewer starts. To avoid that request, host the environment yourself: with the Kotlin/JS builder, <code>environment(iblUrl, skyboxUrl)</code> or <code>noEnvironment()</code> skip the default; with the JavaScript API, <code>viewer.setEnvironment(url)</code> replaces it once the viewer is running.</p>
         <p><strong>Android permissions</strong> declared by the libraries and merged into your manifest:</p>
         <ul>
           <li><code>INTERNET</code> (<code>sceneview</code>), to load models from a URL.</li>
@@ -135,7 +137,7 @@
           <li><code>CAMERA</code> (<code>arsceneview</code> only), for augmented reality.</li>
         </ul>
         <p><strong>Platform AR services.</strong> On Android, AR runs on Google Play Services for AR (ARCore), under Google&rsquo;s terms. On Apple platforms, AR uses ARKit and RealityKit on the device.</p>
-        <p class="companies-source">This page is about the SDK. The sceneview.github.io website itself uses Google Analytics, as described in the <a href="/privacy.html">privacy policy</a>.</p>
+        <p class="companies-source">This page is about the SDK. The sceneview.dev website itself uses Google Analytics, as described in the <a href="/privacy.html">privacy policy</a>.</p>
       </section>
 
       <section id="platforms" aria-labelledby="platforms-title">
@@ -193,11 +195,9 @@
 
       <section id="adoption" aria-labelledby="adoption-title">
         <h2 id="adoption-title">Where it shows up</h2>
-        <p>SceneView has more than 1,300 stars on GitHub, and over 500 public repositories declare it as a dependency.</p>
-        <p><strong>Used in production:</strong> the Google Play builds of <a href="https://play.google.com/store/apps/details?id=com.volkswagen.weconnect" target="_blank" rel="noopener">Volkswagen</a>, <a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" target="_blank" rel="noopener">myAudi</a>, <a href="https://play.google.com/store/apps/details?id=de.porsche.one" target="_blank" rel="noopener">My Porsche</a>, <a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" target="_blank" rel="noopener">My CUPRA</a>, <a href="https://play.google.com/store/apps/details?id=com.philips.lighting.hue2" target="_blank" rel="noopener">Philips Hue</a> (checked November 17, 2026), <a href="https://play.google.com/store/apps/details?id=tv.medal.recorder" target="_blank" rel="noopener">Medal</a> and <a href="https://play.google.com/store/apps/details?id=com.ingka.ikea.app" target="_blank" rel="noopener">IKEA (Kreativ)</a> contain SceneView, the open-source apps <a href="https://github.com/proto-at-block/bitkey" target="_blank" rel="noopener">Bitkey</a> by Block and <a href="https://github.com/willowtreeapps/vocable-android" target="_blank" rel="noopener">Vocable</a> by WillowTree declare it in their build files, and the <a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" target="_blank" rel="noopener">GeneXus Augmented Reality module</a> and the <a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" target="_blank" rel="noopener">TruVideo camera SDK</a> depend on it on Maven Central (the others checked November 9, 2026). Crash reports from apps live on Google Play also reach its <a href="https://github.com/sceneview/sceneview/issues" target="_blank" rel="noopener">issue tracker</a>. Shipping SceneView under its Apache 2.0 license is not an endorsement of SceneView by these companies, nor of these companies by SceneView.</p>
-        <p><strong>Confirmed by the team</strong> (November and December 2026): <a href="https://www.wikiloc.com/" target="_blank" rel="noopener">Wikiloc</a>, in <a href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid" target="_blank" rel="noopener">Wikiloc - Trails of the World</a>; <a href="https://www.forty.co.il/" target="_blank" rel="noopener">Forty</a>, pregnancy and cycle tracker, on <a href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum" target="_blank" rel="noopener">Google Play</a> and the <a href="https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033" target="_blank" rel="noopener">App Store</a>; Lascade, in <a href="https://play.google.com/store/apps/details?id=com.lascade.measure" target="_blank" rel="noopener">AR Measure Tape: SmartRuler</a>; and Arte, in <a href="https://play.google.com/store/apps/details?id=in.xrconnect.gallerypreview" target="_blank" rel="noopener">Arte: 3D Art Gallery Studio</a>.</p>
-        <p><strong>Your team ships SceneView?</strong> Write to <a href="mailto:hello@sceneview.dev?subject=Our%20app%20ships%20SceneView">hello@sceneview.dev</a> with the app's name. It goes into the <a href="https://github.com/sceneview/sceneview#used-in" target="_blank" rel="noopener">Used in</a> list once you've approved the line, and you can reach the maintainer directly when something breaks.</p>
-        <p class="companies-source">Source: <a href="https://github.com/search?q=%22io.github.sceneview%3A%22%20-org%3Asceneview%20-user%3AThomasGorisse&amp;type=code" target="_blank" rel="noopener">GitHub code search: <code>"io.github.sceneview:" -org:sceneview -user:ThomasGorisse</code></a>, checked on <time datetime="2026-11-20">November 20, 2026</time>. GitHub counts matching files; repositories are deduplicated for the adoption claim above.</p>
+        <p>Apps and projects whose builds include SceneView. These dependency observations are not endorsements.</p>
+        <div class="app-grid" data-apps><a href="/production.html">Explore the adoption record</a></div>
+        <p>Google Play builds were checked in November 2026; public projects declare the dependency in their build files. <a href="https://github.com/sceneview/sceneview#used-in">Project adoption record</a>.</p>
       </section>
 
       <section id="contact" aria-labelledby="contact-title">
@@ -220,15 +220,14 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 </body>

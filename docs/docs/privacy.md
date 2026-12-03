@@ -6,7 +6,7 @@ description: "Where the SceneView privacy policy lives: the SDK collects nothing
 # Privacy Policy
 
 The full, current privacy policy is published at
-**[sceneview.github.io/privacy.html](https://sceneview.github.io/privacy.html)**. It is the
+**[sceneview.github.io/privacy.html](https://sceneview.dev/privacy.html)**. It is the
 only version the app stores link to; this page is a summary.
 
 - **SceneView SDK** — collects nothing. The library has no analytics or crash-reporting

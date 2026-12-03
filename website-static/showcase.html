@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com https://api.github.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <script>
     (function() {
       try {
@@ -20,23 +20,22 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <script src="/assets/support.js" defer></script>
   <title>Showcase — SceneView 3D & AR SDK</title>
   <meta name="description" content="See SceneView in action: interactive demos, downloadable sample apps for Android, iOS, Web, and TV. Explore 3D and AR across every platform.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sceneview.github.io/showcase.html">
+  <link rel="canonical" href="https://sceneview.dev/showcase.html">
   <meta property="og:title" content="Showcase — SceneView 3D & AR SDK">
   <meta property="og:description" content="Interactive demos and downloadable sample apps for Android, iOS, Web, and TV. Explore SceneView 3D and AR across every platform.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://sceneview.github.io/showcase.html">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:url" content="https://sceneview.dev/showcase.html">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView 3D &amp; AR SDK showcase">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Showcase — SceneView 3D &amp; AR SDK">
   <meta name="twitter:description" content="Interactive demos and downloadable sample apps. Explore SceneView across every platform.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
@@ -46,8 +45,8 @@
     "@type": "CollectionPage",
     "name": "SceneView Showcase",
     "description": "Interactive demos and downloadable sample apps for Android, iOS, Web, and TV.",
-    "url": "https://sceneview.github.io/showcase.html",
-    "isPartOf": { "@type": "WebSite", "name": "SceneView", "url": "https://sceneview.github.io/" }
+    "url": "https://sceneview.dev/showcase.html",
+    "isPartOf": { "@type": "WebSite", "name": "SceneView", "url": "https://sceneview.dev/" }
   }
   </script>
 
@@ -61,20 +60,22 @@
 
 <script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
 
-</head>
+<script src="/assets/site-data.js" defer></script></head>
 <body data-sheet-showcase>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main>
 
@@ -120,34 +121,9 @@
             </div>
           </div>
         </div>
-
-        <!-- iOS Demo -->
+<!-- Web Demo -->
         <div class="sc-app-card app-card card">
-
-          <div class="sc-app-card__body">
-            <div class="sc-app-card__top-row">
-              <span class="sc-app-card__name">iOS Demo</span>
-              <a href="https://github.com/sceneview/sceneview/tree/main/samples/ios-demo" target="_blank" rel="noopener" class="sc-app-card__github">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
-                Source
-              </a>
-            </div>
-            <p class="sc-app-card__desc">end of life; no new builds. SwiftUI app with 3 tabs &mdash; Showcase, AR View and About &mdash; and 35 interactive demos. Powered by RealityKit.</p>
-            <div class="sc-app-card__actions actions">
-              <a href="https://apps.apple.com/us/app/sceneview/id6761329763" class="sc-badge" target="_blank" rel="noopener">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
-                <div>
-                  <span class="sc-badge__text-top">Download on the</span>
-                  <span class="sc-badge__text-bottom">App Store</span>
-                </div>
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <!-- Web Demo -->
-        <div class="sc-app-card app-card card">
-          <div class="sc-app-card__visual media"><img src="/models/platforms/thumbnails/ToyCar.webp" alt="SceneView sample rendered from a real scene" loading="lazy"></div>
+          <div class="sc-app-card__visual media"><img src="/assets/demos/runs-on-web.jpg" alt="SceneView web demo showing a car in its model viewer" loading="lazy"></div>
           <div class="sc-app-card__body">
             <div class="sc-app-card__top-row">
               <span class="sc-app-card__name">Web Demo</span>
@@ -156,9 +132,9 @@
                 Source
               </a>
             </div>
-            <p class="sc-app-card__desc">Browser-based 3D viewer with Filament.js (WebAssembly). Supports WebXR for AR and VR experiences right in the browser.</p>
+            <p class="sc-app-card__desc">Browser-based 3D viewer with Filament.js (WebAssembly). Web is Alpha; browser support varies.</p>
             <div class="sc-app-card__actions actions">
-              <a href="https://sceneview.github.io/web.html" class="sc-badge sc-badge--browser" target="_blank" rel="noopener">
+              <a href="https://sceneview.dev/web.html" class="sc-badge sc-badge--browser" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                 <div>
                   <span class="sc-badge__text-top">TRY IT</span>
@@ -168,29 +144,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Android TV Demo -->
-        <div class="sc-app-card app-card card">
-
-          <div class="sc-app-card__body">
-            <div class="sc-app-card__top-row">
-              <span class="sc-app-card__name">Android TV Demo</span>
-              <a href="https://github.com/sceneview/sceneview/tree/main/samples/android-tv-demo" target="_blank" rel="noopener" class="sc-app-card__github">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
-                Source
-              </a>
-            </div>
-            <p class="sc-app-card__desc">Optimized for big screens with D-pad navigation, model cycling, and auto-rotation. Built with Compose TV + Filament.</p>
-            <div class="sc-app-card__actions actions">
-              <span class="inline-0">Sideload from source</span>
-            </div>
-          </div>
-        </div>
-
-      </div>
-        <div class="sc-testers card">
-          <h3>Help test the demos</h3>
-          <p>Install the Android demo, record your screen while you use a demo, and tell us what breaks or confuses you: <a href="https://github.com/sceneview/sceneview/issues/new?labels=user-feedback">open an issue</a> with the recording attached, or send it from the app (any demo, Settings, then Send feedback).</p>
         </div>
     </div>
   </section>
@@ -207,7 +160,7 @@
 
         <!-- Web demo -->
         <a href="/web-demo/" class="sc-live-card card">
-          <div class="sc-live-card__visual media"><img src="/models/platforms/thumbnails/ToyCar.webp" alt="SceneView sample rendered from a real scene" loading="lazy"></div>
+          <div class="sc-live-card__visual media"><img src="/assets/demos/runs-on-web.jpg" alt="SceneView web demo showing a car in its model viewer" loading="lazy"></div>
           <div class="sc-live-card__body">
             <h3 class="sc-live-card__name">Web demo</h3>
             <p class="sc-live-card__desc">SceneView Web in your browser, with nothing to install: a 3D model viewer, Sketchfab search, procedural geometry, a physics scene, HDR environments and WebXR.</p>
@@ -235,152 +188,6 @@
     </div>
   </section>
 
-  <!-- ===== PLATFORM GALLERY ===== -->
-  <section class="sc-section section">
-    <div class="sc-container">
-      <div class="sc-section__header">
-        <h2 class="sc-section__title">Platform gallery</h2>
-        <p class="sc-section__sub">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.</p>
-      </div>
-
-      <div class="sc-platforms-grid">
-
-        <!-- Android Phone -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 60 110" fill="none"><rect x="2" y="2" width="56" height="106" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="14" width="48" height="82" fill="var(--color-surface-container-high)"/><rect x="20" y="5" width="20" height="6" rx="3" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="100" width="20" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.3"/><polygon points="30,35 42,42 42,56 30,63 18,56 18,42" fill="var(--color-primary)" opacity="0.3"/><polygon points="30,35 42,42 30,49 18,42" fill="var(--color-primary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Android Phone</div>
-          <div class="sc-platform-card__info">Compose + Filament</div>
-          <span class="sc-status sc-status--stable">Stable</span>
-        </div>
-
-        <!-- Android Tablet -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 100 75" fill="none"><rect x="2" y="2" width="96" height="71" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="8" width="88" height="57" fill="var(--color-surface-container-high)"/><circle cx="50" cy="4.5" r="1.5" fill="var(--color-outline-variant)" opacity="0.4"/><polygon points="50,25 62,32 62,46 50,53 38,46 38,32" fill="var(--color-primary)" opacity="0.3"/><polygon points="50,25 62,32 50,39 38,32" fill="var(--color-primary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Android Tablet</div>
-          <div class="sc-platform-card__info">Compose + Filament</div>
-          <span class="sc-status sc-status--stable">Stable</span>
-        </div>
-
-        <!-- Android TV -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 80" fill="none"><rect x="5" y="2" width="100" height="60" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="9" y="6" width="92" height="52" fill="var(--color-surface-container-high)"/><rect x="35" y="62" width="40" height="3" rx="1.5" fill="var(--color-outline-variant)"/><rect x="45" y="65" width="20" height="12" rx="2" fill="var(--color-outline-variant)" opacity="0.5"/><polygon points="55,20 70,28 70,44 55,52 40,44 40,28" fill="var(--color-primary)" opacity="0.3"/><polygon points="55,20 70,28 55,36 40,28" fill="var(--color-primary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Android TV</div>
-          <div class="sc-platform-card__info">Compose TV + Filament</div>
-          <span class="sc-status sc-status--alpha">Alpha</span>
-        </div>
-
-        <!-- Android XR -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 60" fill="none"><rect x="5" y="12" width="100" height="36" rx="18" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><circle cx="38" cy="30" r="12" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="1"/><circle cx="72" cy="30" r="12" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="1"/><circle cx="38" cy="30" r="5" fill="var(--color-primary)" opacity="0.25"/><circle cx="72" cy="30" r="5" fill="var(--color-primary)" opacity="0.25"/><line x1="0" y1="30" x2="5" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5"/><line x1="105" y1="30" x2="110" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Android XR</div>
-          <div class="sc-platform-card__info">Compose XR + SceneCore</div>
-          <span class="sc-status sc-status--soon">Coming Soon</span>
-        </div>
-
-        <!-- iPhone -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 60 110" fill="none"><rect x="2" y="2" width="56" height="106" rx="10" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="14" width="48" height="82" fill="var(--color-surface-container-high)"/><rect x="20" y="5" width="20" height="6" rx="3" fill="var(--color-outline-variant)" opacity="0.5"/><rect x="20" y="100" width="20" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.3"/><polygon points="30,35 42,42 42,56 30,63 18,56 18,42" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="30,35 42,42 30,49 18,42" fill="var(--color-tertiary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">iPhone</div>
-          <div class="sc-platform-card__info">SwiftUI + RealityKit — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-        <!-- iPad -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 100 75" fill="none"><rect x="2" y="2" width="96" height="71" rx="8" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="6" y="8" width="88" height="57" fill="var(--color-surface-container-high)"/><circle cx="50" cy="4.5" r="1.5" fill="var(--color-outline-variant)" opacity="0.4"/><polygon points="50,25 62,32 62,46 50,53 38,46 38,32" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="50,25 62,32 50,39 38,32" fill="var(--color-tertiary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">iPad</div>
-          <div class="sc-platform-card__info">SwiftUI + RealityKit — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-        <!-- Mac -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 85" fill="none"><rect x="10" y="2" width="90" height="58" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="14" y="6" width="82" height="50" fill="var(--color-surface-container-high)"/><path d="M30 60 L80 60 L90 72 L20 72 Z" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="72" width="70" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.6"/><polygon points="55,20 67,27 67,41 55,48 43,41 43,27" fill="var(--color-tertiary)" opacity="0.3"/><polygon points="55,20 67,27 55,34 43,27" fill="var(--color-tertiary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Mac</div>
-          <div class="sc-platform-card__info">SwiftUI + RealityKit — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-        <!-- Apple Vision Pro -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 60" fill="none"><path d="M10 20 Q10 10 25 10 L85 10 Q100 10 100 20 L100 40 Q100 50 85 50 L25 50 Q10 50 10 40 Z" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="22" y="18" width="26" height="24" rx="6" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="0.8"/><rect x="62" y="18" width="26" height="24" rx="6" fill="var(--color-surface-container-high)" stroke="var(--color-outline-variant)" stroke-width="0.8"/><circle cx="35" cy="30" r="6" fill="var(--color-tertiary)" opacity="0.2"/><circle cx="75" cy="30" r="6" fill="var(--color-tertiary)" opacity="0.2"/><line x1="3" y1="30" x2="10" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5" stroke-linecap="round"/><line x1="100" y1="30" x2="107" y2="30" stroke="var(--color-outline-variant)" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Apple Vision Pro</div>
-          <div class="sc-platform-card__info">SwiftUI + RealityKit — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-        <!-- Web Browser -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 75" fill="none"><rect x="5" y="2" width="100" height="71" rx="6" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="5" y="2" width="100" height="16" rx="6" fill="var(--color-surface-container-highest)"/><rect x="5" y="12" width="100" height="6" fill="var(--color-surface-container-highest)"/><circle cx="15" cy="10" r="3" fill="#ff5f57"/><circle cx="25" cy="10" r="3" fill="#febc2e"/><circle cx="35" cy="10" r="3" fill="#28c840"/><rect x="45" y="7" width="50" height="6" rx="3" fill="var(--color-surface-container)" opacity="0.5"/><rect x="9" y="18" width="92" height="51" fill="var(--color-surface-container-high)"/><polygon points="55,30 67,37 67,51 55,58 43,51 43,37" fill="var(--color-primary)" opacity="0.3"/><polygon points="55,30 67,37 55,44 43,37" fill="var(--color-primary)" opacity="0.5"/></svg>
-          </div>
-          <div class="sc-platform-card__name">Web Browser</div>
-          <div class="sc-platform-card__info">Kotlin/JS + Filament.js</div>
-          <span class="sc-status sc-status--alpha">Alpha</span>
-        </div>
-
-        <!-- Desktop -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 110 85" fill="none"><rect x="10" y="2" width="90" height="58" rx="4" fill="var(--color-surface-container)" stroke="var(--color-outline-variant)" stroke-width="1.5"/><rect x="14" y="6" width="82" height="50" fill="var(--color-surface-container-high)"/><path d="M30 60 L80 60 L90 72 L20 72 Z" fill="var(--color-outline-variant)" opacity="0.4"/><rect x="20" y="72" width="70" height="3" rx="1.5" fill="var(--color-outline-variant)" opacity="0.6"/><rect x="30" y="22" width="50" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.15"/><rect x="30" y="32" width="35" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.1"/><rect x="30" y="42" width="45" height="6" rx="3" fill="var(--color-on-surface-variant)" opacity="0.08"/><text x="55" y="40" text-anchor="middle" font-size="7" fill="var(--color-on-surface-variant)" font-family="Inter, sans-serif">Filament</text></svg>
-          </div>
-          <div class="sc-platform-card__name">Desktop</div>
-          <div class="sc-platform-card__info">Compose Desktop</div>
-          <span class="sc-status sc-status--alpha">Alpha</span>
-        </div>
-
-        <!-- Flutter -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 80 80" fill="none">
-              <!-- Flutter bird logo stylized -->
-              <polygon points="20,40 40,20 50,20 30,40 50,60 40,60" fill="var(--color-primary)" opacity="0.4"/>
-              <polygon points="30,40 50,20 60,20 40,40 60,60 50,60" fill="var(--color-primary)" opacity="0.6"/>
-              <polygon points="40,40 60,20 60,30 45,45" fill="var(--color-primary)" opacity="0.3"/>
-              <polygon points="40,40 60,60 60,50 45,45" fill="var(--color-primary)" opacity="0.3"/>
-            </svg>
-          </div>
-          <div class="sc-platform-card__name">Flutter</div>
-          <div class="sc-platform-card__info">PlatformView bridge — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-        <!-- React Native -->
-        <div class="sc-platform-card card">
-          <div class="sc-platform-card__device">
-            <svg class="sc-device-svg" viewBox="0 0 80 80" fill="none">
-              <!-- React atom logo stylized -->
-              <circle cx="40" cy="40" r="5" fill="var(--color-primary)" opacity="0.6"/>
-              <ellipse cx="40" cy="40" rx="28" ry="10" fill="none" stroke="var(--color-primary)" stroke-width="1.5" opacity="0.4"/>
-              <ellipse cx="40" cy="40" rx="28" ry="10" fill="none" stroke="var(--color-primary)" stroke-width="1.5" opacity="0.4" transform="rotate(60, 40, 40)"/>
-              <ellipse cx="40" cy="40" rx="28" ry="10" fill="none" stroke="var(--color-primary)" stroke-width="1.5" opacity="0.4" transform="rotate(120, 40, 40)"/>
-            </svg>
-          </div>
-          <div class="sc-platform-card__name">React Native</div>
-          <div class="sc-platform-card__info">Fabric bridge — end of life</div>
-          <span class="sc-status sc-status--placeholder">End of life</span>
-        </div>
-
-      </div>
-    </div>
-  </section>
-
   </main>
 
   <!-- ===== FOOTER ===== -->
@@ -388,15 +195,14 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
 
   <script src="script.js"></script>
 </body>

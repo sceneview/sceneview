@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com https://api.github.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -17,31 +17,33 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
-  <meta property="og:image" content="https://sceneview.github.io/og-image.png">
+  <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Open in SceneView Demo">
   <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android or iOS — or view it right here in your browser.">
-  <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+  <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/theme.js"></script>
-</head>
+<script src="/assets/site-data.js" defer></script></head>
 <body data-sheet-open><header class="masthead">
 <div class="nav-shell">
 <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
 <nav aria-label="Main navigation">
 <a href="/">Home</a>
 <a href="/playground.html">Playground</a>
-<a href="/docs.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
   <main>
 
     <div id="content-loading">
@@ -64,20 +66,20 @@
       <div class="actions">
         <a id="btn-retry" class="btn btn-primary button btn--primary" href="#">Try opening the app again</a>
         <a id="btn-store" class="btn button btn--secondary" href="#" target="_blank" rel="noopener">Install SceneView Demo</a>
-        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Back to sceneview.github.io</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Back to sceneview.dev</a>
       </div>
     </div>
 
     <div id="content-desktop" class="platform-detected">
       <h1 id="desktop-title">Scan with your phone</h1>
-      <p>This page opens a SceneView demo on your phone. Scan the QR code with your iPhone or Android device:</p>
+      <p>This page opens a SceneView demo on your phone. Scan the QR code with an Android device. The Apple SDK and demo are retired; you can view models in the browser:</p>
       <div class="qr-section section card">
         <h2 id="qr-demo-name">SceneView demo</h2>
         <div id="qr"></div>
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
 
@@ -92,13 +94,13 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
 
     <div id="content-invalid" class="platform-detected">
-      <div class="err">
-        <strong>Missing or unknown demo id.</strong><br>
+      <div>
+        <strong>Choose a model or demo</strong><br>
         Open this page with <code class="url">?demo=&lt;id&gt;</code> — for
         example <code class="url">?demo=ar-rerun</code> — or with
         <code class="url nowrap">?url=&lt;model&gt;</code> to view a
@@ -107,7 +109,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button btn--secondary" href="https://sceneview.github.io/">Browse SceneView</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">AR recording demo</a>
       </div>
     </div>
   </main>
@@ -256,7 +258,7 @@
       prepareAppButtons(demoId, true);
       show('content-mobile');
       if (isAndroid) window.location.href = appSchemeUrl(demoId);
-    } else if (isMobile) {
+    } else if (isAndroid) {
       attemptOpenInApp(demoId);
     } else {
       renderDesktopQrPanel(demoId);
@@ -283,17 +285,13 @@
 
     function prepareAppButtons(id, android) {
       const schemeUrl = appSchemeUrl(id);
-      const storeUrl = android
-        ? `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE_ID}`
-        : APP_STORE_URL;
+      const storeUrl = `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE_ID}`;
 
       // Pre-render the manual buttons so they're ready when the timeout
       // fires — feels more responsive than a layout shift mid-redirect.
       document.getElementById('btn-retry').setAttribute('href', schemeUrl);
       document.getElementById('btn-store').setAttribute('href', storeUrl);
-      document.getElementById('btn-store').textContent = android
-        ? 'Install on Google Play'
-        : 'Open the App Store';
+      document.getElementById('btn-store').textContent = 'Install on Google Play';
       document.getElementById('mobile-title').textContent =
         `Open ${humanReadable(id)} in SceneView Demo`;
 
@@ -560,13 +558,12 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
-<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
-
-<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
-<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a></div>
+<div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+</div></div>
 <div class="footer-bottom"><span>Open source · Apache 2.0</span>
 <div>
 <a href="/privacy.html">Privacy</a>
-<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

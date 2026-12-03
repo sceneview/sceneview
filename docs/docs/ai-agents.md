@@ -5,7 +5,7 @@ description: "One-step setup for SceneView 4.x in Claude Code, Codex, Cursor, Ge
 
 # Use SceneView with your AI coding agent
 
-Give your coding agent the SceneView 4.x Compose API, rules, and MCP tools so it writes compilable 3D and AR code on the first try. Every option below uses the same `sceneview-mcp` server (`npx -y sceneview-mcp`) and the same 4.x API contract (`https://sceneview.github.io/llms.txt`).
+Give your coding agent the SceneView 4.x Compose API, rules, and MCP tools so it writes compilable 3D and AR code on the first try. Every option below uses the same `sceneview-mcp` server (`npx -y sceneview-mcp`) and the same 4.x API contract (`https://sceneview.dev/llms.txt`).
 
 SceneView targets Android (Jetpack Compose), the web and Compose Multiplatform desktop. **On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
 
@@ -115,5 +115,5 @@ Paste [`agents/AGENTS-snippet.md`](https://github.com/sceneview/sceneview/blob/m
 
 For tool access (API lookup, samples, `validate_code`), connect `npx -y sceneview-mcp` in your client — see [AI-Assisted Development](ai-development.md#per-tool-setup) for per-client JSON paths. For assistants without MCP support, point them at:
 
-- Complete API reference: `https://sceneview.github.io/llms.txt`
-- Compact overview (~15 kB): `https://sceneview.github.io/llms-full.txt`
+- Complete API reference: `https://sceneview.dev/llms.txt`
+- Compact overview (~15 kB): `https://sceneview.dev/llms-full.txt`

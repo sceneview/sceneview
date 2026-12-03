@@ -54,21 +54,21 @@ test('all main pages retain discovery, analytics and correct production metadata
     for (const tag of ['<script src="/assets/analytics.js"></script>', '<link rel="llms" href="/llms.txt"', '<link rel="llms-full" href="/llms-full.txt"', '<meta name="mcp-server" content="npx -y sceneview-mcp">', 'Content-Security-Policy', 'og:site_name', 'og:locale', 'og:url', 'twitter:title', 'twitter:description', 'apple-touch-icon']) assert.ok(head.includes(tag), `${file}: ${tag}`);
     const image = file==='index.html' ? 'og-2026-11.png' : 'og-image.png';
     assert.ok(fs.existsSync(path.join(root,image)));
-    assert.ok(head.includes(`property="og:image" content="https://sceneview.github.io/${image}"`));
-    assert.ok(head.includes(`name="twitter:image" content="https://sceneview.github.io/${image}"`));
+    assert.ok(head.includes(`property="og:image" content="https://sceneview.dev/${image}"`));
+    assert.ok(head.includes(`name="twitter:image" content="https://sceneview.dev/${image}"`));
   }
   const schemas = [...read('index.html').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
   const app = schemas.find(schema=>schema['@type']==='SoftwareApplication');
-  assert.equal(app.softwareVersion, sdk.SceneView.version);
+  assert.ok([sdk.SceneView.version, '{{SCENEVIEW_VERSION}}'].includes(app.softwareVersion));
   assert.equal(app.operatingSystem, 'Android, Web, Desktop (Compose Multiplatform)');
   assert.equal(app.license, 'https://github.com/sceneview/sceneview/blob/main/LICENSE');
   assert.ok(!('offers' in app), 'Public structured data must contain no prices');
 });
 
-test('four relight controls on both pages reference existing KTX1 cubemaps', () => {
+test('Playground relight controls reference existing KTX1 cubemaps', () => {
   // The home moves its car between four real places; the playground keeps its studio set.
   const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','studio','circuit','daylight']};
-  for (const file of pages.slice(0,2)) {
+  for (const file of ['playground.html']) {
     const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>/g)].map(m=>attrs(m[1]));
     assert.deepEqual(presets.map(p=>p['data-environment']), expected[file]);
     for (const preset of presets) {
@@ -80,7 +80,7 @@ test('four relight controls on both pages reference existing KTX1 cubemaps', () 
 });
 
 test('gallery files, quick controls and attribution match manifest/catalogue', () => {
-  const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','vespa_et3.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb','printed-icosahedron.3mf'];
+  const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','vespa_et3.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb'];
   assert.deepEqual(options.map(o=>o['data-src'].split('/').at(-1)), expected);
   const manifest=JSON.parse(fs.readFileSync('assets/manifest.json')).files;
   const catalogue=JSON.parse(fs.readFileSync('assets/catalog.json')).models;
@@ -90,7 +90,7 @@ test('gallery files, quick controls and attribution match manifest/catalogue', (
     const physicalSource = path.join(process.env.SITE_ASSET_ROOT || '.', source);
     assert.ok(fs.existsSync(physicalSource), physicalSource);
     if (source.endsWith('.glb')) assert.equal(fs.readFileSync(physicalSource).subarray(0,4).toString(), 'glTF', source);
-    assert.match(read('playground.html'), new RegExp(`data-model="${option.value}"`));
+    assert.doesNotMatch(read('playground.html'), /class="model-pills"/);
     const entry=manifest.find(e=>e.path===source) || catalogue.find(e=>e.id===path.basename(url,'.glb'));
     if (entry?.license.startsWith('CC-BY')) {
       assert.equal(option['data-author'], entry.author);
@@ -120,12 +120,10 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
       assert.ok(ratio >= 4.5, `${theme} ${name}: ${ratio}`);
     }
   }
-  for (const file of pages.slice(0,2)) {
-    const code=read(file).match(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/)[1];
-    assert.match(code,/class="tok-/);
-    if (file==='playground.html') new Script(`async function example() { ${plain(code)} }`);
-    else assert.match(plain(code), /rememberModelInstance\([\s\S]*"models\/rivet_aiden_armchair.glb"[\s\S]*ModelNode\(/);
-  }
+  assert.match(read('index.html'), /id="home-scene-code"/);
+  assert.match(read('index.html'), /rememberModelInstance\(modelLoader, "models\/SheenChair.glb"\)/);
+  assert.match(read('playground.html'), /id="playground-code"/);
+  assert.match(read('assets/spatial.js'), /sceneCode.textContent =/);
   assert.match(css,/pre\{[^}]*overflow:auto/);
   assert.match(css,/\.compose-section>\*[^}]*min-width:0/);
 });
@@ -143,18 +141,18 @@ function element(dataset={}) {
 async function fixture() {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Dragon · LasquetiSpice · CC BY 4.0',href:'https://sketchfab.com/dragon'});
-  const status=element(), error=element(), detail=element();error.querySelector=()=>detail;
+  const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
   const motion=element(),reset=element(),retry=element(),relightStatus=element();
   const presets=['neutral','studio','circuit','daylight'].map((name,i)=>Object.assign(element({environment:name,ibl:['/environments/neutral_ibl.ktx','/environments/studio_showroom_dark_ibl.ktx','/environments/circuit_ibl.ktx','/environments/studio_showroom_light_ibl.ktx'][i]}),{textContent:name}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
-  const choice=Object.assign(element(),{options:domOptions,value:'dragon',add(option){this.options.push(option);},querySelector(){return null;}});
+  const choice=Object.assign(element(),{options:domOptions,value:'dragon',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
   Object.defineProperty(choice,'selectedOptions',{get(){return this.options.filter(o=>o.value===this.value);}});
-  const clip=Object.assign(element(),{replaceChildren(){},add(){}});
+  const clip=Object.assign(element(),{options:[],replaceChildren(){this.options=[];},add(option){this.options.push(option);}});
   const classes=new Set();
   const stage=Object.assign(element({viewer:'playground',environment:'neutral'}),{
     classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)},
-    querySelector(selector){return {'canvas':canvas,'.stage-status':status,'.scene-error':error,'[data-action="motion"]':motion,'[data-action="reset"]':reset,'[data-action="retry"]':retry,'[data-model-credit]':credit,'.relight-status':relightStatus}[selector];},
+    querySelector(selector){return {'canvas':canvas,'.scene-poster':poster,'.stage-status':status,'.scene-error':error,'[data-action="motion"]':motion,'[data-action="reset"]':reset,'[data-action="retry"]':retry,'[data-model-credit]':credit,'.relight-status':relightStatus}[selector];},
     querySelectorAll(){return presets;},
   });
   const calls=[],envRequests=[],pageEvents={};
@@ -168,12 +166,12 @@ async function fixture() {
   viewer.loadEnvironment=(...args)=>{calls.push(['loadEnvironment',...args]);return new Promise((resolve,reject)=>envRequests.push({resolve,reject}));};
   const win={addEventListener(type,callback){pageEvents[type]=callback;}};
   let resize, observed;
-  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip}[id] || null)},location:{origin:'https://sceneview.github.io',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.github.io',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async()=>({ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]})}),navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>url}};
   runInNewContext(read('assets/hero-fit.js'),scope);scope.SVHeroFit=win.SVHeroFit;
   await runInNewContext(read('assets/spatial.js'),scope);
-  return {stage,canvas,credit,choice,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,failModel(){modelFailure=true;}};
+  return {stage,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,failModel(){modelFailure=true;}};
 }
 
 test('resize refits the observed canvas at its real size, including a tall mobile row',async()=>{
@@ -261,17 +259,36 @@ test('preset clicks call real environment API; latest wins and failures retain t
   assert.equal(f.stage.dataset.environment,'circuit');assert.match(f.relightStatus.textContent,/could not load/);
 });
 
-test('gallery select, quick pills and shared model URLs update selection and attribution',async()=>{
+test('single gallery selector and shared model URLs update selection, code and attribution',async()=>{
   const f=await fixture();
   f.choice.value='canon';await f.choice.emit('change');await new Promise(setImmediate);
   assert.equal(f.choice.value,'canon');assert.match(f.credit.textContent,/fahadratul · CC BY 4.0/);
-  f.pills[6].emit('click');await new Promise(setImmediate);
+  f.choice.value='phoenix';await f.choice.emit('change');await new Promise(setImmediate);
   assert.equal(f.choice.value,'phoenix');assert.match(f.credit.textContent,/NORBERTO-3D/);
-  assert.equal(f.pills[6].attributes['aria-pressed'],'true');
+  assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
+  assert.match(f.sceneCode.textContent, /viewer.setCameraOrbit/);
+  assert.match(f.sceneCode.textContent, /viewer.setOrbitLimits/);
   await f.win.__spatial.load('https://sceneview.github.io/web-demo/models/vespa_et3.glb');
   assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
   await f.win.__spatial.load('/models/printed-icosahedron.3mf');
-  assert.equal(f.choice.value,'icosahedron');assert.equal(f.credit.hidden,true);
+  assert.equal(f.choice.value,'custom');assert.equal(f.credit.hidden,true);
   f.failModel();await f.win.__spatial.load('/missing.glb');
   assert.equal(f.stage.dataset.loaded,undefined);assert.equal(f.detail.textContent,'HTTP 404');
+});
+
+test('search filters one selector while preserving the visible scene and custom selection', async()=>{
+  const f=await fixture();
+  await f.search.emit('input',{target:{value:'camera'}});
+  assert.ok(f.choice.options.some(option=>option.value==='dragon'));
+  assert.equal(f.choice.value,'dragon');
+  assert.ok(f.choice.options.length < 7);
+  assert.match(f.sceneCode.textContent,/animated_dragon.glb/);
+  await f.win.__spatial.load('/web-demo/models/canon_eos_rp_v2.glb');
+  assert.equal(f.choice.value,'canon');
+  assert.match(f.sceneCode.textContent,/canon_eos_rp_v2.glb/);
+  assert.equal(f.clip.options[0].textContent,'Animation 1');
+  await f.win.__spatial.load('https://example.com/custom.glb');
+  await f.search.emit('input',{target:{value:'rover'}});
+  assert.equal(f.choice.value,'custom');
+  assert.ok(f.choice.options.some(option=>option.value==='custom'));
 });

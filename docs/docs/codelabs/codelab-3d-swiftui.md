@@ -1,7 +1,5 @@
 # CodeLab: Your first 3D scene with SceneViewSwift
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 **Time:** ~15 minutes
 **Level:** Beginner (requires Swift + SwiftUI basics)
 **What you'll build:** A 3D model viewer with orbit camera, environment lighting, and tap interaction

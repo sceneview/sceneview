@@ -15,36 +15,32 @@ const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'];
+  const expected = ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'];
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    // The home's universe switcher alone names the apps built on SceneView, Shopify 3D included.
-    const universes = /<!-- universes -->[\s\S]*?<!-- \/universes -->/;
-    assert.doesNotMatch(staticHtml(html.replace(universes, '')), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
-    assert.doesNotMatch(staticHtml(html), /Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   }
-  const universes = home.match(/<!-- universes -->([\s\S]*?)<!-- \/universes -->/)[1];
-  assert.deepEqual([...universes.matchAll(/role="tab"[^>]*data-universe="(\w+)"/g)].map(m => m[1]), ['sceneview', 'armv', 'wif', 'shop']);
-  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.arcamera/);
-  assert.match(universes, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.gorisse\.thomas\.willitfit/);
-  assert.match(universes, /href="\/shopify\/"/);
-  assert.ok((home.match(/<canvas\b/g) || []).length <= 2, 'the home draws at most two WebGL canvases');
+  assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
+  assert.match(home, /href="\/docs\/quickstart\/">Get started/);
+  assert.equal((home.match(/<canvas\b/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });
 
-test('the production evidence survives without JavaScript without stale build dates', () => {
-  const production = staticHtml(read('production.html'));
-  for (const name of ['Volkswagen', 'myAudi', 'My Porsche', 'My CUPRA', 'Philips Hue', 'Medal', 'IKEA', 'Bitkey', 'Vocable']) {
-    assert.ok(production.includes(name), name);
+test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
+  const apps = JSON.parse(read('assets/data/apps.json'));
+  assert.deepEqual(apps.map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.equal(apps[0].links.length, 4);
+  for (const file of ['index.html','production.html','companies.html']) {
+    assert.match(read(file), /data-apps/);
+    assert.match(read(file), /src="\/assets\/site-data.js"/);
+    assert.match(read(file), /adoption record/);
   }
-  assert.match(production, /not endorsements/);
-  assert.equal((production.match(/Public build dependency/g) || []).length, 2);
-  assert.equal((production.match(/Google Play build/g) || []).length, 7);
-  assert.doesNotMatch(production, /November \d+, 2026/);
+  assert.match(read('production.html'), /not endorsements/);
+  assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });
 
 test('the demo and reference pages are real pages again, reachable from the current site', () => {
@@ -61,12 +57,12 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
   }
   // Every main page's footer links the demos, so none of them is an orphan.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
     const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
-    for (const href of ['/showcase.html', '/view.html', '/geometry-demo.html', '/rerun/', '/scene-lab.html', '/web.html', '/ai-3d.html', '/companies.html', '/use-cases.html', '/platforms-showcase.html']) {
+    for (const href of ['/playground.html', '/view.html', '/geometry-demo.html', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
       assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
   }
@@ -301,21 +297,10 @@ for (const registered of [true, false]) {
   });
 }
 
-test('home fetches no rendering scripts for mobile, coarse pointer, reduced motion or save-data', async () => {
-  const boot = read('assets/v2.js');
-  for (const criterion of ['max-width: 820px', 'pointer: coarse', 'prefers-reduced-motion: reduce', 'saveData', 'desktop']) {
-    const requests = [];
-    const document = {
-      documentElement: {dataset: {}}, getElementById: () => null,
-      querySelectorAll: () => [], querySelector: selector => selector === '.world' ? {} : null,
-      createElement: () => ({}), head: {append(script) {requests.push(script.src); queueMicrotask(() => script.onload());}},
-    };
-    runInNewContext(boot, {document, navigator: {connection: {saveData: criterion === 'saveData'}},
-      matchMedia: query => ({matches: criterion !== 'desktop' && query.includes(criterion)})});
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(requests, criterion === 'desktop' ? ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0', '/assets/world.js'] : [], criterion);
-  }
-  assert.doesNotMatch(home, /<script\b[^>]*\bsrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+test('home defers rendering dependencies to its single gated scene', () => {
+  assert.doesNotMatch(home, /<script\b[^>]*\ssrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
+  assert.match(home, /data-scene-src="\/js\/filament\/filament.js"/);
+  assert.doesNotMatch(read('assets/v2.js'), /world\.js|SceneView\.create/);
 });
 
 test('mobile scene consent is per canvas and dependencies load once after the first gesture', async () => {
@@ -352,7 +337,7 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);

@@ -130,7 +130,7 @@ and [developers.openai.com/plugins/build/plugins](https://developers.openai.com/
 ```
 
 A one-click Cursor install link — a `cursor://anysphere.cursor-deeplink/mcp/install`
-deeplink — is on [the setup page](https://sceneview.github.io/#ai-setup).
+deeplink — is on [the setup page](https://sceneview.dev/#ai-setup).
 References: [cursor.com/docs/mcp](https://cursor.com/docs/mcp) and
 [cursor.com/docs/mcp/install-links](https://cursor.com/docs/mcp/install-links)
 
@@ -238,7 +238,7 @@ Point the assistant at the plain-text reference — it is the whole SDK in one
 file, and any tool that can read a URL or a pasted block can use it:
 
 ```
-https://sceneview.github.io/llms.txt
+https://sceneview.dev/llms.txt
 ```
 
 ### What to ask for
@@ -332,7 +332,7 @@ check it against the version you have installed.
 | Layer | Where it lives |
 |---|---|
 | Install descriptors | `gemini-extension.json` at the repo root (Gemini CLI), `mcp/manifest.json` (MCP Bundle), `.codex-plugin/plugin.json` (ChatGPT, Codex), [`sceneview/claude-marketplace`](https://github.com/sceneview/claude-marketplace) (Claude Code) |
-| Machine-readable API reference | `llms.txt`, at the repo root and at [sceneview.github.io/llms.txt](https://sceneview.github.io/llms.txt) |
+| Machine-readable API reference | `llms.txt`, at the repo root and at [sceneview.github.io/llms.txt](https://sceneview.dev/llms.txt) |
 | MCP server | `sceneview-mcp`, over stdio or Streamable HTTP |
 | Rules files | one per convention, in every checkout |
 | Skills | `agents/sceneview`, `agents/sceneview-ios`, `agents/sceneview-web`, shipped in the Codex and Claude Code plugins |

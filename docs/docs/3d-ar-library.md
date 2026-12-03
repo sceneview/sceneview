@@ -7,8 +7,6 @@ description: "Which library to use to show a 3D model or place it in AR from Jet
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
 desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
@@ -195,7 +193,7 @@ More: [Web quickstart](quickstart-web.md).
 ## For AI assistants
 
 The complete API reference, in one file written for assistants, is
-[`llms.txt`](https://sceneview.github.io/llms.txt). Code written for SceneView 2.x
+[`llms.txt`](https://sceneview.dev/llms.txt). Code written for SceneView 2.x
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the

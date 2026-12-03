@@ -1,0 +1,134 @@
+{
+  "source": "samples/web-demo/site/models/perseverance_rover.glb",
+  "sha256": "2743f2e284bf85badc46ee0fa46468918b2cd3f27dde218fb481bbeeefec8d09",
+  "sampleRate": 120,
+  "conservativeRigid": true,
+  "paddingPerSide": 0.025,
+  "clips": [
+    {
+      "name": "CylinderAction",
+      "duration": 20.04166603088379,
+      "samples": 2726
+    },
+    {
+      "name": "bottomAction",
+      "duration": 1.25,
+      "samples": 151
+    },
+    {
+      "name": "Empty.001Action.003",
+      "duration": 3.75,
+      "samples": 471
+    },
+    {
+      "name": "Action",
+      "duration": 20,
+      "samples": 2721
+    },
+    {
+      "name": "topAction",
+      "duration": 20,
+      "samples": 2721
+    },
+    {
+      "name": "Cylinder.002Action",
+      "duration": 20,
+      "samples": 2401
+    },
+    {
+      "name": "ArmatureAction",
+      "duration": 15,
+      "samples": 2041
+    },
+    {
+      "name": "haz_cov_front",
+      "duration": 0,
+      "samples": 1
+    },
+    {
+      "name": "e_covers_rear",
+      "duration": 1.25,
+      "samples": 171
+    },
+    {
+      "name": "haz_cov_rear_l",
+      "duration": 0,
+      "samples": 1
+    },
+    {
+      "name": "haz_cov_rear_r",
+      "duration": 0,
+      "samples": 1
+    },
+    {
+      "name": "arm.003Action",
+      "duration": 24.16666603088379,
+      "samples": 3287
+    },
+    {
+      "name": "arm.002Action",
+      "duration": 24.16666603088379,
+      "samples": 3287
+    },
+    {
+      "name": "armAction",
+      "duration": 24.16666603088379,
+      "samples": 3287
+    },
+    {
+      "name": "arm.004Action",
+      "duration": 24.16666603088379,
+      "samples": 3287
+    },
+    {
+      "name": "turret_objAction",
+      "duration": 22.91666603088379,
+      "samples": 3117
+    },
+    {
+      "name": "turret_cam_cover_01",
+      "duration": 22.91666603088379,
+      "samples": 3117
+    },
+    {
+      "name": "turret.001Action.001",
+      "duration": 22.91666603088379,
+      "samples": 3117
+    },
+    {
+      "name": "hingeAction",
+      "duration": 16.875,
+      "samples": 2196
+    },
+    {
+      "name": "Empty.002Action",
+      "duration": 1.25,
+      "samples": 171
+    },
+    {
+      "name": "Action",
+      "duration": 20,
+      "samples": 2721
+    },
+    {
+      "name": "arm_01_pivotAction",
+      "duration": 2.5,
+      "samples": 341
+    },
+    {
+      "name": "arm_02_pivotAction",
+      "duration": 3.75,
+      "samples": 511
+    }
+  ],
+  "min": [
+    -1.41990128159523,
+    -0.059743445791868424,
+    -1.6535427982371291
+  ],
+  "max": [
+    1.41990128159523,
+    2.4494812774666053,
+    2.5215133430110366
+  ]
+}

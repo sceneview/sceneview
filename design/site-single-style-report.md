@@ -841,3 +841,156 @@ Each occurrence is listed, including repeated versions on one line. The JSON inv
 | `docs/docs/upgrading-from-2-3.md:473` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
 | `docs/docs/upgrading-from-2-3.md:474` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
 | `docs/docs/visionos-spatial.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+
+## Pass 8 — SDK homepage and developer journey (2026-12-03)
+
+Implemented locally; no commit or publication, as requested by the pass-specific brief. Automated checks are green. Visual acceptance is still open: no viewport/theme screenshot matrix or blind screenshot review was possible. Browser inventory returned `The browser access host is unavailable`; the native fallback returned `Computer Use was not approved to use Google Chrome`. The independent reviewer reviewed code only.
+
+1. **Hero and common header.** `website-static/index.html` now introduces the Android open source SDK in one sentence, with a real night-circuit render, `Get started` linking directly to `/docs/quickstart/`, GitHub and a copyable Gradle dependency. Removed the app switcher and hero credits. The existing footer links discreetly to `/credits.html`. `tools/prepare-site.py` reads only `gradle.properties` → `VERSION_NAME`, substitutes `{{SCENEVIEW_VERSION}}` in HTML (including structured data) and generates `/version.json`. `.github/workflows/docs.yml` runs it before copying `website-static/` to `site/`; version changes trigger deployment. `assets/site-data.js` uses the JSON fallback for unresolved install text and disables Copy until a valid version is available. Stars come from GitHub's public API, cached in `sessionStorage`; an error leaves the GitHub link without a count. The common header on all static pages and `docs/overrides/partials/header.html` has the same GitHub icon/count; the five navigation links are unchanged. Restricted CSPs allow that API host.
+2. **The code is the scene.** `assets/home-demo.js` restores the chair / fox / toy-car experiment from the old homepage concept, using the current SDK. One canvas, beside the Compose snippet; a native range input changes the actual model transform and the copyable `scaleToUnits` literal. Selection updates the model path, poster and accessible canvas label. The snippet explicitly sets `centerOrigin = Position(0f, 0f, 0f)` to match the browser transform; Fox uses its first animation in both previews. Desktop engine requests wait for intersection. Mobile, coarse pointers, reduced motion and Save-Data wait for the existing `View in 3D` consent gate. Executed tests invoke the real SDK's mouse and touch control handlers and verify orbit changes, rather than relying on an image or CSS. This does not constitute a real GPU/browser gesture test.
+3. **Honest interactions.** Removed the old static chapters and inactive relight buttons that said “Move the car”, “Walk round it”, “A product page that turns”, or “Each set downloads as you scroll”. The hero is explicitly captioned as a render. Only the model/code section promises a live scene. Videos offer native playback controls.
+4. **Images and scans.** Removed the Peugeot/automotive-brand mismatch, the Vespa/Sceneform pairing and the mixer/table claim. Two existing scan MP4s are restored with `controls muted playsinline preload="none"` and real posters. They never autoplay, including on Save-Data. Extracted and inspected frames from both 12-second videos; they show a terrace and a kitchen reconstruction. No duplicate adjacent chapter images remain. Complete homepage image inventory follows below.
+5. **One adoption record.** `assets/data/apps.json` is the single list consumed by Home, Production and Companies through `assets/site-data.js`. It uses names and dependency observations already present in the repository: Volkswagen Group apps (one entry, four logos/links), Philips Hue, IKEA, Medal, Bitkey, Vocable, GeneXus Augmented Reality and TruVideo camera SDK. Existing Production logos are reused. Vocable now uses its own app icon from its public repository; provenance is recorded in `assets/brand/used-in/vocable-logo-source.txt`. Team-confirmed entries without supplied logos were not added. The renderer includes source/store links and evidence categories; failed data loading or disabled JS leaves an adoption-record link. The previous no-JS full-list expectation was intentionally changed to this fallback because the requested list is loaded from one JSON source.
+6. **Android demo.** The homepage uses the existing Google Play badge asset and existing `io.github.sceneview.demo` store URL. No App Store badge. The Playground and quickstart also link onward to that Android demo.
+7. **Where SceneView fits.** Three concise rows compare its role with Filament, Unity and Three.js; the full explanation links to `/docs/comparison/`. Android stable and web Alpha remain explicit.
+8. **Playground.** Removed duplicate model pills; one model selector remains, with search that rebuilds its options while preserving the currently displayed model. A real poster is present before engine loading. Removed the Icosahedron sample because it had no matching poster; URL/local-file 3MF loading remains supported. `assets/spatial.js` updates the code after successful loading, with the displayed model URL, lighting, animation, camera and orbit limits; loading/failure states do not present old scene code as current. Internal animation names are shown as readable `Animation 1`, etc. Import/share/motion/reset controls wait for activation. The rover camera now fits a generated union of its 23 animation envelopes, sampled at 120 Hz, rather than a rest-pose box. `assets/rover-bounds.json` was produced by `tools/generate-hero-bounds.mjs`, whose optional source/destination/rate and conservative rigid-box mode preserve the original dragon defaults. Tests bind the rover envelope to the deployed GLB SHA-256 and project its bounds through every orbit angle at phone and desktop aspects. `/view.html` is linked as “61 real products in 3D”.
+9. **Journey.** Home → `/docs/quickstart/`; the quickstart's Next steps now links to `/playground.html`; Playground → Android demo. Home also links directly to the Playground, Android demo and `/view.html`. Changes to other pages are limited to the requested common GitHub header and its API CSP permission; broader content/doc repairs remain for pass 9.
+
+### Homepage image inventory
+
+Paths below are relative to `website-static/`. Model credits remain in `/credits.html`; no generated credit entries were edited.
+
+| File | What it shows | Accompanying text |
+| --- | --- | --- |
+| `assets/home/hero-circuit-1280.webp` | Red concept car on a wet, illuminated night circuit | “3D and AR for Jetpack Compose”; caption: “A glTF scene rendered with SceneView Web. Web is Alpha.” |
+| `assets/home/vp-chair.webp` | Orange upholstered Sheen Chair | “The code is the scene”; selector “Sheen chair”; code path `models/SheenChair.glb` |
+| `assets/home/vp-fox.webp` | Low-poly orange fox | Same section, after choosing “Fox”; code path `models/Fox.glb` |
+| `assets/home/vp-car.webp` | Green toy car above red fabric | Same section, after choosing “Toy car”; code path `models/ToyCar.glb` |
+| `assets/brand/used-in/volkswagen-logo.svg` | Volkswagen logo | “Volkswagen Group apps” / “Volkswagen on Google Play” |
+| `assets/brand/used-in/audi-logo.svg` | Audi rings | Same group / “myAudi on Google Play” |
+| `assets/brand/used-in/porsche-logo.svg` | Porsche wordmark | Same group / “My Porsche on Google Play” |
+| `assets/brand/used-in/cupra-logo.svg` | CUPRA mark | Same group / “My CUPRA on Google Play” |
+| `assets/brand/used-in/philips-hue-logo.svg` | Philips Hue logo | “Philips Hue”; Google Play build |
+| `assets/brand/used-in/ikea-wordmark-black.svg` | IKEA logo | “IKEA”; Google Play build |
+| `assets/brand/used-in/medal-logo-black.svg` | Medal logo | “Medal”; Google Play build |
+| `assets/brand/used-in/bitkey-logo-black.svg` | Bitkey logo | “Bitkey”; Public build dependency |
+| `assets/brand/used-in/vocable-logo.png` | Vocable app icon, green speech mark on purple | “Vocable”; Public build dependency |
+| `assets/brand/used-in/genexus-logo-white.svg` | GeneXus logo | “GeneXus Augmented Reality”; Maven Central dependency |
+| `assets/brand/used-in/truvideo-logo-white.svg` | TruVideo logo | “TruVideo camera SDK”; Maven Central dependency |
+| `assets/brand/stores/google-play-badge-trimmed.png` | Official Google Play badge | “Try 3D and AR on Android”; accessible name “Get the SceneView demo on Google Play” |
+| `assets/demos/scan-terrace-dark.webp` | Terrace reconstruction, video poster | “A terrace scan captured with the demo on a Pixel 9, replayed in the browser. Tap play to watch.” Video: `assets/demos/scan-terrace-dark.mp4` |
+| `assets/demos/scan-kitchen-dark.webp` | Kitchen reconstruction, video poster | “A kitchen scan replayed as a cutaway in SceneView Web. Tap play to watch.” Video: `assets/demos/scan-kitchen-dark.mp4` |
+
+### Verification and intentional test changes
+
+Real outputs:
+
+```text
+node website-static/tools/check-coherence.mjs
+Website coherence OK (39 public pages, 40 stylesheets).
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (61 Markdown pages; 352 documented historical/external version occurrences).
+
+node --test tools/test-*.cjs
+# tests 134
+# pass 134
+# fail 0
+
+SITE_ROOT=/private/tmp/sceneview-pass8-preview node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs
+# tests 61
+# pass 61
+# fail 0
+
+Static website version: 4.79.0
+Compiled 61 inline classic scripts.
+```
+
+The full suite ran from the existing `/private/tmp/sceneview-pass7-tests` fixture directory with `SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests`. Its `tools`, `website-static`, docs and version-property links read this checkout; its supplied catalogue/manifest and sample GLBs cover files absent from the sparse checkout. The build-prepared suite used copied root HTML in `/private/tmp/sceneview-pass8-preview`, prepared with the actual Python build step; its assets link to this checkout. No fixture assets were rewritten. Direct sparse-checkout runs initially reported the already-known missing manifest/dragon files, as well as obsolete content expectations that were then updated. `git diff --check` passes. Node syntax checks pass for all three changed/new runtime modules; 61 inline classic scripts were compiled. Both scan videos report `duration=12.000000`.
+
+`tools/test-website.cjs` intentionally replaces universe-switcher assertions with the single-scene/developer-navigation contract and checks the shared JSON adoption list plus its static fallback. `tools/test-site-viewer-api.cjs` intentionally drops homepage relight/pill/old-code/removed-Icosahedron expectations, accepts the build version token in source metadata, and tests current scene code, search and retained custom-file loading. Existing contrast/API checks remain. `tools/test-hero-fit.cjs` adds rover provenance and framing checks. `tools/test-home-journey.cjs` adds build/fallback version, API/cache/failure stars, lazy/consent lifecycle, actual scale transforms, real SDK mouse/touch handlers and the raw five-page content contract. Both CI workflows run the new journey tests.
+
+The read-only independent code review found pivot, Fox animation, copied camera settings, poster, quickstart navigation and pre-consent control issues; these were corrected. It provided no visual approval. Actual GPU rendering, browser-native video playback, responsive layout at 375×812 and 1440×900, both themes, and the blind capture review remain unverified. A temporary local server returned HTTP 200 and was then stopped after browser access failed. No Android builds were needed.
+
+Device actions: **none**. No ADB commands, installations, uninstallations, launches, device starts/stops, emulator changes or ADB-server changes. No commit, push or PR operation was performed.
+
+## Pass 9 — site consistency, broken entry points and documentation (2026-12-03)
+
+This pass preserves the staged pass 8 work. It changes shared chrome and the explicitly requested home/Playground links and metadata, not their product journey or scene design. No commit, push, deployment or PR creation was performed: the pass-specific instruction says **do not commit**.
+
+### Point-by-point result
+
+| Brief | Changes and evidence | Verification limit |
+|---|---|---|
+| 1. One site | All public pages use the same five navigation destinations, icon theme control, mobile menu and footer. MkDocs imports the actual generated tokens and `chrome.css`, with its section/search controls in a toolbar below the header. Rerun has one theme switch, a recording toolbar, no reserved viewer height before a recording opens, and matching page/footer backgrounds. Geometry controls now precede the scene. Scene Lab retains its tool bar below the shared header. Showcase drops the retired iOS card and the entire empty Platform gallery; surviving cards use real Android/web/geometry captures. AI quote squares and chat avatars are removed. Donation scripts, CSS and all imports are removed; Sponsors remains the funding destination. | Responsive appearance and GPU rendering have not been approved visually. |
+| 2. Nothing broken | AI previews require explicit activation and retain their real poster beforehand. `/open/` explains demo/model parameters and links examples; its empty state no longer uses error styling. `/view.html?url=` retains the existing `showEmpty()` path, covered by regression tests. Public footers omit Scene Lab and Rerun; the demo list has direct Playground, View, Geometry and Web links. Lab progress names the primary Fox instead of implying that the displayed Fox is a sofa. The changelog is generated from root `CHANGELOG.md` into **87 minor-version pages and a 3,523-character index**, retaining every release heading; **50 relative repository links** become absolute GitHub source links. Contributing links receive the same repair at build time. Material's GitHub source widget is replaced with a plain link, as is the shared header's client-side stats lookup. Documentation tables scroll within their container and retain whole code terms. | HTTP 200 checks and the strict docs build verify local routes; no claim of a live external link crawl or interactive browser validation. |
+| 3. Platform truth | Read the tracked `DEPRECATION.md` blob, materialized unchanged in this sparse checkout, and cross-checked `CHANGELOG.md`. **SDK packages: 4.68.0. Apple demo app: 4.69.7.** Android is Stable; web and desktop are Alpha. Apple/Flutter/React Native docs are grouped under End of life; the full repeated notice remains only on Platforms. Removed Apple store promotions and retired platform tiles. Companies names Maven Central/npm, not retired publication targets. WebXR wording distinguishes the actual Kotlin/JS `WebXRSession` APIs from the site's plain JavaScript viewer, which does not expose XR sessions. Public code examples name `SceneView.modelViewer()`. Retirement values in visible static copy are build tokens resolved from `DEPRECATION.md`. | WebXR browser/device behavior was not exercised. Internal `SVSceneGate` runtime calls remain intentionally: they enforce poster/consent behavior, and are not documented as SDK API. |
+| 4. One Docs entry | Every main “Docs” link goes to `/docs/`. `/docs.html` redirects to `/docs/platforms/` and retains an accessible fallback link. The MkDocs landing page is a short target selector and developer reference index; its duplicate marketing pitch and archived-platform installation tabs are removed. | Hosting must publish the assembled root plus `/docs/`, as the existing workflow does. |
+| 5. Footer | One footer content across public pages and MkDocs: Samples, API reference, Migration guide, Contributing, Discord, Changelog, Credits, Privacy, the four demos, Sponsors and Production. No internal tools, “All demos” misdirection, or selective “Made with SceneView” app list. | External API-reference hosting is not built by this documentation-only check. |
+| 6. App pages | Added existing real app captures to Shopify, photo-to-3D Shopify, furniture fit, and Android AI/AR app pages. Shopify's large decorative cube is replaced by its actual product-review capture. WebP sizes: **Shopify 15,814 bytes; Will It Fit 40,022 bytes; 3D AR Viewer 55,776 bytes**. Four pages reuse three relevant source captures. Exact source paths and processing are recorded in `website-static/assets/apps/SOURCES.md`. | These are retained app captures, not fresh device captures from this session. |
+| 7. Copy | Public website/reference links and visible hostnames use `sceneview.dev`. Companies no longer claims weekly releases on retired registries or shows a stale last-check version/date. Production says “See the dependency”. AI copy asks users to review/test generated code. The exclusive Compose-library claim is replaced by the verifiable “an open-source Compose-native 3D and AR library for Kotlin”. `/go/` offers explicit Android, browser and docs choices, without detection or automatic redirect. `/go/ios/` explains retirement. | The actual default environment CDN hostname is retained where Companies describes the implementation. Domain routing is a separate owner decision below. |
+| 8. Small P3 fixes | A collapsed mobile Menu replaces the second navigation row. Theme is an icon with an accessible label updated by the shared theme controller. The contradictory “One scene. Three surfaces.” heading was already absent in pass 8; the maintained target list has three entries. | Actual 375×812 and 1440×900 layout remains unverified. |
+
+### Files changed in this pass
+
+- `website-static/**/*.html`: shared header/footer destinations, icon theme controls and mobile Menu; `sceneview.dev` links/metadata. Home and Playground changes are limited to those requested common elements.
+- `website-static/rerun/index.html`, `open/index.html`, `geometry-demo.html`, `scene-lab.html`: tool-specific startup, empty-state, toolbar and progress corrections described above.
+- `website-static/showcase.html`, `platforms-showcase.html`, `ai-3d.html`, `web.html`, `companies.html`, `production.html`, `go/index.html`, `go/ios/index.html`: remove empty/retired material, clarify platform/API copy and human entry paths.
+- `website-static/shopify/index.html`, `furniture-fit-stairs-doors.html`, `photo-to-3d-shopify.html`, `ai-3d-ar-app-android.html`, and `assets/apps/*`: app screenshots, text alternatives and provenance.
+- `website-static/assets/chrome.css`, `v2.css`, `site-data.js`, `scene-gate.js`: shared menu/footer styling, removal of donation CSS, removal of GitHub API calls while preserving install-version/adoption-data behavior, explicit poster activation. `support.js` and `support.css` are deleted.
+- `docs/overrides/partials/header.html`, `footer.html`, new `source.html`, and `docs/overrides/main.html`: shared chrome, docs toolbar, simple GitHub source link and public-domain metadata.
+- `docs/docs/stylesheets/extra.css`: imports canonical tokens/chrome instead of copied definitions; adapts Material controls/tables.
+- `docs/docs/index.md`, `docs/mkdocs.yml`: developer entry index and archive navigation. Other changed Markdown guides remove duplicate EOL banners, repair repository links or normalize public URLs; `showcase.md` also removes the exclusivity claim. The generated `CHANGELOG.md` was not edited.
+- `docs/hooks/markdown_pages.py`: virtual index/minor-release pages, preserved Markdown alternates and repository links. `.github/workflows/docs.yml` no longer copies the entire changelog into a single page.
+- `llms.txt`: public website hostname. `tools/prepare-site.py`: retirement-version tokens read from canonical policy, alongside the existing current-release token.
+- `tools/docs-version-exceptions.json`: remove exceptions whose obsolete banner/index lines were deleted. `tools/check-docs-coherence.mjs` and `website-static/tools/check-coherence.mjs`: `/docs/` navigation contract; generated Contributing is excluded from handwritten-version checking like the generated changelog.
+- Tests: update navigation/domain/widget expectations in `test-website.cjs`, `test-site-viewer-api.cjs`, `test-home-journey.cjs`, `test-website-coherence.cjs`, `test-scene-gate.cjs`; add `test-site-consistency.cjs` and `test-docs-changelog.py`. Both CI workflows run the new regressions and watch their inputs.
+- `changelog.d/site-consistency-and-docs.md`: change fragment. This report is appended without replacing the earlier passes.
+
+### Actual verification output
+
+```text
+node website-static/tools/check-coherence.mjs
+Website coherence OK (39 public pages, 39 stylesheets).
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (61 Markdown pages; 323 documented historical/external version occurrences).
+
+SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests node --test tools/test-*.cjs
+# tests 139
+# pass 139
+# fail 0
+
+python3 tools/test-docs-changelog.py
+Ran 3 tests
+OK
+
+SITE_ROOT=/private/tmp/sceneview-pass9-preview SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+# tests 65
+# pass 65
+# fail 0
+
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib /private/tmp/sceneview-pass9-venv/bin/mkdocs build --strict -f docs/mkdocs.yml -d /private/tmp/sceneview-pass9-docs
+INFO - Documentation built in 14.22 seconds
+
+Static website version: 4.79.0
+All static release and retirement tokens resolved.
+Compiled 60 inline classic scripts.
+```
+
+Local HTTP checks returned **200** for `/`, `/open/`, `/view.html?url=`, `/go/`, `/docs/`, `/docs/platforms/`, `/docs/changelog/` and `/docs/changelog/4.79/`.
+
+The full JavaScript suite uses the existing sparse-checkout fixture directory `/private/tmp/sceneview-pass7-tests`: its tool/site/docs symlinks read this checkout and its sample GLBs come from the retained asset fixture. The prepared suite uses copied HTML with build tokens resolved. Both workflow YAML files parse. `git diff --check` passes. Initial failures exposed stale `/docs.html` fixture expectations and an incomplete mock DOM; these were corrected, with an added desktop manual-preview regression. Direct source runs also hit sample GLBs absent from the sparse checkout; the supplied asset fixture was used rather than skipping the tests. No Android/Gradle build is relevant to these site/doc changes.
+
+### Independent review and browser limitation
+
+An independent read-only source review found and prompted corrections to the remaining Material GitHub widget, copied docs chrome, Rerun's hidden initialization container and old visible hostnames. A second source review confirmed those fixes. This is **source review, not blind visual approval**.
+
+The attempted Chrome headless process exited with `SIGABRT` before a page opened. The CUA browser inventory reported `The browser access host is unavailable`; the native Chrome fallback returned `Computer Use was not approved to use Google Chrome`. Consequently no new responsive page screenshots, actual GPU-rendered scenes, touch/drag behavior or blind screenshot review can be claimed. These remain required before visual sign-off under `DESIGN.md`. This pass does not claim that the design PR is ready to merge.
+
+### Decisions for Thomas — not made in this pass
+
+1. **Canonical public hosting:** should `sceneview.dev` remain in the address bar? The visible text and canonical metadata now use it, but the externally managed `sceneview.dev → sceneview.github.io` redirect/DNS configuration was not changed. Decide whether to remove that redirect and make `.dev` the serving domain, or explicitly retain the redirect.
+2. **Long-term home for app marketing pages:** retain the four app pages on the SDK site, or make the studio hub the canonical product home and redirect these URLs? This pass improves the requested pages in place; it does not choose a migration or remove their content.
+
+Device actions: **none**. No ADB commands; no installs, uninstalls, launches, starts or stops on the Pixel 9, Pixel 4a, emulator or ADB server. The only attempted application launch was the failed desktop Chrome QA process.

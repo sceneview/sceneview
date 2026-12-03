@@ -8,7 +8,6 @@
   const motion = stage.querySelector('[data-action="motion"]');
   const clipChoice = document.getElementById('clip-choice');
   const modelChoice = document.getElementById('model-choice');
-  const modelPills = [...document.querySelectorAll('[data-model]')];
   const heroModelBtns = [...stage.querySelectorAll('[data-hero-src]')].filter(el => el.dataset && el.dataset.heroSrc);
   const stageTitle = stage.querySelector('.stage-title');
   const presets = [...stage.querySelectorAll('[data-environment][data-ibl]')];
@@ -19,15 +18,51 @@
   // The playground dragon read too dark on the neutral studio (01/12 QA): a brighter IBL there only.
   const IBL_INTENSITY = stage.dataset.viewer === 'playground' ? 46000 : 32000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let viewer, bounds, dragonBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
-  let resizeObserver, preparedURL, environmentGeneration = 0;
+  let viewer, bounds, dragonBounds, roverBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
+  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits;
+  const sceneCode = document.getElementById('playground-code');
+  function updateSceneCode() {
+    if (!sceneCode || !sceneLoaded) return;
+    const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
+    const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
+    sceneCode.textContent = `// Include /js/filament/filament.js and /js/sceneview.js first.
+${converted ? '// Include /assets/model-input.js to pack glTF resources or convert 3MF.\n' : ''}const viewer = await SceneView.create("canvas", {
+  transparent: true, fov: 32, autoRotate: ${!paused},
+  iblUrl: ${JSON.stringify(stage.querySelector('[aria-pressed="true"][data-ibl]')?.dataset.ibl || '/environments/neutral_ibl.ktx')},
+  iblIntensity: ${IBL_INTENSITY}, lightIntensity: 90000
+});
+await viewer.loadModel(${converted ? `await SVModelInput.prepare(${source})` : source});
+viewer.setCameraOrbit(${JSON.stringify(fittedOrbit)});
+viewer.setOrbitLimits(${JSON.stringify(fittedLimits)});${paused ? '' : `\nviewer.playAnimation(${clip}, true);`}`;
+  }
+  const poster = stage.querySelector('.scene-poster');
+  const modelOptions = modelChoice ? [...modelChoice.options] : [];
+  const posters = {dragon:'/assets/posters/dragon.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/models/platforms/thumbnails/phoenix_bird.webp'};
+  document.getElementById('model-search')?.addEventListener('input', event => {
+    const term = event.target.value.trim().toLowerCase();
+    const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
+    const matches = modelOptions.filter(option => option.textContent.toLowerCase().includes(term));
+    const visible = modelOptions.filter(option => option.value === selected || matches.includes(option));
+    if (selectedOption && !visible.includes(selectedOption)) visible.unshift(selectedOption);
+    modelChoice.replaceChildren(...visible);
+    modelChoice.value = selected;
+    const result = document.getElementById('model-search-status');
+    if (result) result.textContent = `${matches.length} matching samples. The current model stays selected.`;
+  });
+  modelChoice?.addEventListener('change', () => {
+    const option = modelChoice.selectedOptions[0];
+    pendingURL = option?.dataset.src;
+    if (poster && posters[option?.value]) {poster.src = posters[option.value]; poster.alt = `${option.textContent}, selected sample model`;}
+    if (viewer && pendingURL) load(pendingURL);
+  });
   const params = new URLSearchParams(location.search);
   const sharedURL = params.get('url') || params.get('model') || params.get('src');
   paused ||= params.get('rotate') === 'false' || params.get('autorotate') === 'false';
   stage.querySelector('[data-action="retry"]').addEventListener('click', () => location.reload());
   function message(text) { status.textContent = text; }
   function fail(reason) {
-    stage.classList.remove('is-ready'); delete stage.dataset.loaded; message(''); error.hidden = false;
+    sceneLoaded = false; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message(''); error.hidden = false;
+    if (sceneCode) sceneCode.textContent = 'The scene did not load. Choose a sample or retry to show its code.';
     error.querySelector('.error-detail').textContent = reason?.message || 'The scene could not load. Check WebGL2 support and the model URL.';
   }
   function fit(reset = false) {
@@ -36,13 +71,17 @@
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
     const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
-    viewer.setCameraOrbit({ ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) });
-    viewer.setOrbitLimits({ minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius });
+    fittedOrbit = { ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) };
+    viewer.setCameraOrbit(fittedOrbit);
+    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius };
+    viewer.setOrbitLimits(fittedLimits);
+    updateSceneCode();
   }
   function motionState() {
     if (!viewer) return;
     viewer.setAutoRotate(!paused);
     if (paused) viewer.stopAnimation(); else viewer.playAnimation(clip, true);
+    updateSceneCode();
     motion.setAttribute('aria-pressed', String(paused));
     motion.textContent = paused ? 'Resume motion' : 'Pause motion';
   }
@@ -54,8 +93,10 @@
   }
   async function load(url) {
     const request = ++generation;
+    sceneLoaded = false;
     try {
       currentURL = safeURL(url);
+      if (sceneCode) sceneCode.textContent = 'Loading the selected scene…';
       error.hidden = true; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message('Loading the scene…');
       const isDragon = new URL(currentURL).pathname === dragonURL && new URL(currentURL).origin === location.origin;
       if (!isDragon) viewer.setOrbitLimits({ minHeight: null, maxHeight: null, minRadius: 0.001, maxRadius: 10000 });
@@ -65,18 +106,25 @@
       preparedURL = isDragon ? undefined : renderURL;
       try { await viewer.loadModel(renderURL); } finally { if (previous) URL.revokeObjectURL(previous); }
       if (disposed || request !== generation) return;
-      bounds = isDragon ? dragonBounds : viewer._assetBox(viewer._asset);
+      const isRover = new URL(currentURL).pathname === '/web-demo/models/perseverance_rover.glb' && new URL(currentURL).origin === location.origin;
+      if (isRover && !roverBounds) {
+        const response = await fetch('/assets/rover-bounds.json');
+        if (!response.ok) throw new Error('The rover animation envelope could not load.');
+        roverBounds = await response.json();
+      }
+      if (disposed || request !== generation) return;
+      bounds = isDragon ? dragonBounds : isRover ? roverBounds : viewer._assetBox(viewer._asset);
       fit(true);
       const animator = viewer._animator;
       const count = animator?.getAnimationCount() || 0;
       if (clipChoice) {
         clipChoice.replaceChildren();
-        for (let i = 0; i < count; i++) clipChoice.add(new Option(animator.getAnimationName(i) || `Clip ${i + 1}`, String(i)));
+        for (let i = 0; i < count; i++) clipChoice.add(new Option(`Animation ${i + 1}`, String(i)));
         if (!count) clipChoice.add(new Option('No animation clips', '0'));
         clipChoice.disabled = count === 0;
       }
       clip = 0; motionState();
-      const sample = modelChoice && [...modelChoice.options].find(option => option.dataset.src && new URL(option.dataset.src, location.origin).href === currentURL);
+      const sample = modelChoice && modelOptions.find(option => option.dataset.src && new URL(option.dataset.src, location.origin).href === currentURL);
       const heroSample = heroModelBtns.find(btn => new URL(btn.dataset.heroSrc, location.origin).href === currentURL);
       credit.hidden = !isDragon && !sample?.dataset.author && !heroSample?.dataset.author;
       if (sample?.dataset.author) {
@@ -91,13 +139,13 @@
       canvas.setAttribute('aria-label', `${sample?.textContent || heroSample?.dataset.label || (isDragon ? 'Animated dragon' : 'Your model')} rendered in 3D. Drag horizontally to orbit.`);
       await viewer.whenReady();
       if (disposed || request !== generation) return;
-      stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
-      message('Scene ready'); viewer.requestRender();
+      sceneLoaded = true; stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
+      message('Scene ready'); updateSceneCode(); viewer.requestRender();
       if (modelChoice) {
         modelChoice.querySelector('[value="custom"]')?.remove();
+        if (sample && ![...modelChoice.options].includes(sample)) modelChoice.add(sample);
         if (!sample) modelChoice.add(new Option('Your model', 'custom'));
         modelChoice.value = sample?.value || 'custom';
-        modelPills.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.model === sample?.value)));
       }
     } catch (reason) { if (request === generation && !disposed) { fail(reason); console.error('SceneView scene failed', reason); } }
   }
@@ -112,7 +160,7 @@
       lightIntensity: 90000, renderMode: 'onDemand', initTimeoutMs: 20000
     });
     viewer.setPixelRatio(1.5);
-    await load(sharedURL || dragonURL);
+    await load(sharedURL || pendingURL || dragonURL);
     stage.dataset.relightLoaded = 'neutral';
     presets.forEach(button => {
       button.disabled = false;
@@ -126,7 +174,7 @@
           stage.dataset.environment = button.dataset.environment;
           stage.dataset.relightLoaded = button.dataset.environment;
           presets.forEach(preset => preset.setAttribute('aria-pressed', String(preset === button)));
-          relightStatus.textContent = `${button.textContent} lighting ready.`;
+          relightStatus.textContent = `${button.textContent} lighting ready.`; updateSceneCode();
         } catch (reason) {
           if (!disposed && request === environmentGeneration) {
             stage.dataset.relightLoaded = stage.dataset.environment;
@@ -142,18 +190,8 @@
     motion.addEventListener('click', () => { paused = !paused; motionState(); });
     reduced.addEventListener('change', event => { paused = event.matches; motionState(); });
     stage.querySelector('[data-action="reset"]').addEventListener('click', () => fit(true));
-    clipChoice?.addEventListener('change', () => { clip = Number(clipChoice.value); viewer.playAnimation(clip, true); if (paused) { paused = false; motionState(); } });
-    modelChoice?.addEventListener('change', () => {
-      const url = modelChoice.selectedOptions[0]?.dataset.src;
-      if (url) load(url);
-    });
-    modelPills.forEach(button => {
-      button.disabled = false;
-      button.addEventListener('click', () => {
-        const option = [...modelChoice.options].find(option => option.value === button.dataset.model);
-        if (option) load(option.dataset.src);
-      });
-    });
+    clipChoice?.addEventListener('change', () => { clip = Number(clipChoice.value); viewer.playAnimation(clip, true); if (paused) { paused = false; motionState(); } updateSceneCode(); });
+
     heroModelBtns.forEach(button => {
       button.disabled = false;
       button.addEventListener('click', () => load(button.dataset.heroSrc));
@@ -179,6 +217,13 @@
       const url = new URL('/playground.html', location.origin); url.searchParams.set('url', currentURL);
       try { await navigator.clipboard.writeText(url.href); output.textContent = 'Scene link copied.'; } catch { output.textContent = url.href; }
     });
+    for (const id of ['model-url','model-file','load-model','share-scene']) {
+      const control = document.getElementById(id); if (control) control.disabled = false;
+    }
+    motion.disabled = false;
+    stage.querySelector('[data-action="reset"]').disabled = false;
+    const activationNote = document.getElementById('model-activation-note');
+    if (activationNote) activationNote.hidden = true;
     // Read-only seam for reproducible browser QA; no runtime dependency on it.
     window.__spatial = { viewer, get bounds() { return bounds; }, fit, load };
     window.addEventListener('pagehide', () => {

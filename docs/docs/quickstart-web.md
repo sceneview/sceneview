@@ -164,14 +164,14 @@ environment(
 
 ## A scene of several models on a phone budget
 
-The script-tag viewer (`https://sceneview.github.io/js/sceneview.js`, global `SceneView`,
+The script-tag viewer (`https://sceneview.dev/js/sceneview.js`, global `SceneView`,
 not the `sceneview-web` package above) loads a whole set — one primary model, props, an
 environment — and keeps it smooth on a mid-range phone:
 
 ```html
 <canvas id="viewer" style="width:100%;aspect-ratio:4/3"></canvas>
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
-<script src="https://sceneview.github.io/js/sceneview.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/sceneview.js"></script>
 <script>
   SceneView.create('viewer', { autoRotate: false }).then(function (sv) {
     var scene = sv.loadScene({

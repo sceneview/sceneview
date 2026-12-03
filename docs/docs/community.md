@@ -52,7 +52,7 @@ first to avoid duplicates.
 ## Contributing
 
 We welcome contributions of all kinds — code, documentation, samples, and bug reports.
-See the [Contributing Guide](contributing.md) for how to get started, including the
+See the [Contributing Guide](https://github.com/sceneview/sceneview/blob/main/contributing.md) for how to get started, including the
 AI-assisted workflow.
 
 ---
@@ -79,7 +79,7 @@ SceneView is free and open source (Apache 2.0), funded by its users.
 
 **[Sponsor on Open Collective](https://opencollective.com/sceneview)** · or through [GitHub Sponsors](https://github.com/sponsors/sceneview)
 
-[How sponsorship works](https://sceneview.github.io/sponsors.html): the tiers, what
+[How sponsorship works](https://sceneview.dev/sponsors.html): the tiers, what
 each one includes, and what a sponsorship does not buy.
 
 ---
