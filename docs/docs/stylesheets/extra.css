@@ -1,124 +1,190 @@
-/* Roles copied from website-static/assets/design-tokens.css.
- * MkDocs deploys independently and cannot import the site sheet.
- * Refresh both schemes from that generated file when tokens change. */
-:root, [data-md-color-scheme="default"] {
-  --md-primary-fg-color: #005BC1; /* primary */
-  --md-primary-fg-color--light: #005BC1; /* primary */
-  --md-primary-fg-color--dark: #005BC1; /* primary */
-  --md-primary-bg-color: #FFFFFF; /* on-primary */
-  --md-primary-bg-color--light: #FFFFFF; /* on-primary */
-  --md-accent-fg-color: #005BC1; /* primary */
-  --md-accent-bg-color: #FFFFFF; /* on-primary */
-  --md-default-bg-color: #FFFFFF; /* page */
-  --md-default-fg-color: #1A1A2E; /* text */
-  --md-default-fg-color--light: #3D4654; /* text-dim */
-  --md-default-fg-color--lighter: #5C6370; /* text-faint */
-  --md-default-fg-color--lightest: #D6DAE0; /* hairline */
-  --md-code-bg-color: #F1F3F5; /* surface */
-  --md-code-fg-color: #1A1A2E; /* text */
-  --md-typeset-a-color: #1346D1; /* brand-sceneview-text */
-  --md-typeset-table-color: #D6DAE0; /* hairline */
-  --md-footer-bg-color: #F1F3F5; /* surface */
-  --md-footer-bg-color--dark: #E9ECEF; /* surface-raised */
-  --md-footer-fg-color: #1A1A2E; /* text */
-  --md-footer-fg-color--light: #3D4654; /* text-dim */
-  --md-footer-fg-color--lighter: #5C6370; /* text-faint */
-  --sv-surface-container: #F1F3F5;
-  --md-text-font: "Inter";
-  --md-code-font: "JetBrains Mono";
-  --md-accent-fg-color--transparent: color-mix(in srgb, var(--md-accent-fg-color) 10%, transparent);
+/* Roles copied from website-static/assets/design-tokens.css; refresh when generated tokens change. */
+:root {
+  color-scheme: dark;
+  --page: #0D1117;
+  --surface: #1B212D;
+  --surface-raised: #2C3546;
+  --sheet: #1B212D;
+  --text: #F3F4F6;
+  --text-dim: #A4ABB7;
+  --text-faint: #8B95A6;
+  --outline: #8B95A6;
+  --hairline: #46516A;
+  --primary: #7D9BFF;
+  --on-primary: #0D1117;
+  --accent: #7D9BFF;
+  --inverse: #F3F4F6;
+  --on-inverse: #0D1117;
+  --success: #56D364;
+  --warning: #F59E0B;
+  --danger: #FFB4AB;
+  --on-danger: #690005;
+  --danger-container: #93000A;
+  --on-danger-container: #FFDAD6;
+  --recording: #B3261E;
+  --on-recording: #FFFFFF;
+  --stage: #0B0F16;
+  --scene-glass: rgba(16,20,28,0.84);
+  --scene-edge: #8B95A6;
+  --on-scene: #FFFFFF;
+  --on-scene-dim: #C9D0DC;
+  --ar-scrim: rgba(0,0,0,0.88);
+  --on-ar: #FFFFFF;
+  --on-ar-dim: rgba(255,255,255,0.72);
+  --ar-accent: #A4C1FF;
+  --ar-success: #56D364;
+  --scrim: rgba(0,0,0,0.60);
+  --ar-warning: #F59E0B;
+  --brand-sceneview: #7D9BFF;
+  --brand-sceneview-text: #7D9BFF;
+  --brand-armv: #D98E5F;
+  --brand-armv-text: #D98E5F;
+  --brand-wif: #E5714F;
+  --brand-wif-text: #E5714F;
+  --brand-shopify: #3FBF85;
+  --brand-shopify-text: #3FBF85;
+  --shadow-float: 0 4px 12px rgba(0,0,0,0.4);
+  --shadow-sheet: 0 12px 40px rgba(0,0,0,0.5);
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --radius-full: 999px;
+  --radius-media: 12px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --size-target: 48px;
+  --size-action: 56px;
+  --size-bar: 48px;
+  --size-dock: 64px;
+  --size-top-bar: 56px;
+  --size-nav-bar: 64px;
+  --size-icon: 24px;
+  --size-state-disc: 72px;
+  --size-row: 116px;
+  --size-content-max: 480px;
+  --size-page-max: 1280px;
+  --font-web: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+  --web-display: 600 48px/52px var(--font-web);
+  --web-display-tracking: -0.025em;
+  --web-title: 600 30px/36px var(--font-web);
+  --web-title-tracking: -0.015em;
+  --web-headline: 600 19px/26px var(--font-web);
+  --web-body: 400 17px/28px var(--font-web);
+  --web-small: 500 14px/20px var(--font-web);
+  --web-code: 400 14px/22px var(--font-code);
 }
-[data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #A4C1FF; /* primary */
-  --md-primary-fg-color--light: #A4C1FF; /* primary */
-  --md-primary-fg-color--dark: #A4C1FF; /* primary */
-  --md-primary-bg-color: #002F64; /* on-primary */
-  --md-primary-bg-color--light: #002F64; /* on-primary */
-  --md-accent-fg-color: #A4C1FF; /* primary */
-  --md-accent-bg-color: #002F64; /* on-primary */
-  --md-default-bg-color: #0D1117; /* page */
-  --md-default-fg-color: #F3F4F6; /* text */
-  --md-default-fg-color--light: #A4ABB7; /* text-dim */
-  --md-default-fg-color--lighter: #8B95A6; /* text-faint */
-  --md-default-fg-color--lightest: #46516A; /* hairline */
-  --md-code-bg-color: #1B212D; /* surface */
-  --md-code-fg-color: #F3F4F6; /* text */
-  --md-typeset-a-color: #7D9BFF; /* brand-sceneview-text */
-  --md-typeset-table-color: #46516A; /* hairline */
-  --md-footer-bg-color: #1B212D; /* surface */
-  --md-footer-bg-color--dark: #2C3546; /* surface-raised */
-  --md-footer-fg-color: #F3F4F6; /* text */
-  --md-footer-fg-color--light: #A4ABB7; /* text-dim */
-  --md-footer-fg-color--lighter: #8B95A6; /* text-faint */
-  --sv-surface-container: #1B212D;
-  --md-text-font: "Inter";
-  --md-code-font: "JetBrains Mono";
-  --md-accent-fg-color--transparent: color-mix(in srgb, var(--md-accent-fg-color) 10%, transparent);
-}
-/* Top app bar (M3): `surface` at rest, `surface-container` once content scrolls under
- * it. Elevation is read from the tint, not from a shadow. */
-.md-header,
-.md-tabs {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
-}
-.md-header--shadow,
-.md-header--shadow + .md-container .md-tabs {
-  background-color: var(--sv-surface-container);
-  box-shadow: none;
-}
-/* Drawer repository block: Material paints it in primary-dark; M3 keeps it a surface. */
-.md-nav__source {
-  background-color: var(--sv-surface-container);
-  color: var(--md-default-fg-color);
-}
-.md-header__button.md-logo img { height: 1.3rem; }
-.md-nav--primary .md-nav__title[for="__drawer"] {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
-}
-/* Nested drawer headers: Material paints them in a grey tint; M3 keeps them a surface. */
-@media screen and (max-width: 76.234375em) {
-  .md-nav--primary .md-nav__title:not([for="__drawer"]) {
-    background-color: var(--sv-surface-container);
-    color: var(--md-default-fg-color);
-  }
-}
-.md-tabs__link { color: var(--md-default-fg-color--light); opacity: 1; }
-.md-tabs__item--active .md-tabs__link,
-.md-tabs__link:hover,
-.md-tabs__link:focus { color: var(--md-typeset-a-color); }
-@media screen and (min-width: 60em) {
-  .md-search__form { background-color: var(--sv-surface-container); }
-  .md-search__form:hover { background-color: var(--sv-surface-container); }
-  .md-search__input,
-  .md-search__input::placeholder,
-  .md-search__input ~ .md-search__icon { color: var(--md-default-fg-color--light); }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #FFFFFF;
+  --surface: #F1F3F5;
+  --surface-raised: #E9ECEF;
+  --sheet: #FFFFFF;
+  --text: #1A1A2E;
+  --text-dim: #3D4654;
+  --text-faint: #5C6370;
+  --outline: #6B7587;
+  --hairline: #D6DAE0;
+  --primary: #1346D1;
+  --on-primary: #FFFFFF;
+  --accent: #1346D1;
+  --inverse: #1A1A2E;
+  --on-inverse: #FFFFFF;
+  --success: #166534;
+  --warning: #805400;
+  --danger: #BA1A1A;
+  --on-danger: #FFFFFF;
+  --danger-container: #FFDAD6;
+  --on-danger-container: #410002;
+  --recording: #B3261E;
+  --on-recording: #FFFFFF;
+  --stage: #0B0F16;
+  --scene-glass: rgba(255,255,255,0.90);
+  --scene-edge: #6B7587;
+  --on-scene: #1A1A2E;
+  --on-scene-dim: #3D4654;
+  --ar-scrim: rgba(0,0,0,0.88);
+  --on-ar: #FFFFFF;
+  --on-ar-dim: rgba(255,255,255,0.72);
+  --ar-accent: #A4C1FF;
+  --ar-success: #56D364;
+  --scrim: rgba(0,0,0,0.60);
+  --ar-warning: #F59E0B;
+  --brand-sceneview: #1346D1;
+  --brand-sceneview-text: #1346D1;
+  --brand-armv: #B86A3C;
+  --brand-armv-text: #94522A;
+  --brand-wif: #C64220;
+  --brand-wif-text: #A8361A;
+  --brand-shopify: #0B6E41;
+  --brand-shopify-text: #0B6E41;
+  --shadow-float: 0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+  --shadow-sheet: 0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
 }
 
-/* Headlines take on-surface at M3 weight 400 instead of Material for MkDocs' light grey 300. */
-.md-typeset h1 {
-  color: var(--md-default-fg-color);
-  font-weight: 400;
+:root { --grid:var(--size-page-max); --gutter:var(--space-16); --md-text-font:"Inter"; --md-code-font:"JetBrains Mono"; }
+[data-md-color-scheme] {
+  --md-primary-fg-color:var(--primary); --md-primary-fg-color--light:var(--primary); --md-primary-fg-color--dark:var(--primary);
+  --md-primary-bg-color:var(--on-primary); --md-primary-bg-color--light:var(--on-primary);
+  --md-default-bg-color:var(--page); --md-default-fg-color:var(--text);
+  --md-default-fg-color--light:var(--text-dim); --md-default-fg-color--lighter:var(--text-faint); --md-default-fg-color--lightest:var(--hairline);
+  --md-accent-fg-color:var(--accent); --md-accent-bg-color:var(--on-primary);
+  --md-accent-fg-color--transparent:color-mix(in srgb,var(--accent) 10%,transparent);
+  --md-code-bg-color:var(--surface); --md-code-fg-color:var(--text); --md-typeset-a-color:var(--brand-sceneview-text);
+  --md-typeset-table-color:var(--hairline); --md-footer-bg-color:var(--page); --md-footer-fg-color:var(--text);
 }
 
-/* M3 common buttons are fully rounded. */
-.md-typeset .md-button { border-radius: 100rem; }
+/* Header and footer: copie de website-static/assets/chrome.css. */
+body .masthead{position:relative;inset:auto;z-index:30;background:var(--page);color:var(--text);border-bottom:1px solid var(--hairline);backdrop-filter:none;}
+.masthead .nav-shell{max-width:var(--grid);margin:auto;padding:var(--space-16) var(--gutter);min-height:72px;display:flex;align-items:center;gap:var(--space-24);flex-wrap:wrap;}
+.masthead .brand{display:inline-flex;align-items:center;gap:var(--space-8);font:var(--web-small);letter-spacing:-.02em;color:var(--text);text-decoration:none;}.site-footer .brand{display:inline-flex;align-items:center;gap:var(--space-8);font:var(--web-small);letter-spacing:-.02em;color:var(--text);text-decoration:none;}
+.masthead .mark{width:24px;height:26px;flex:none;}.site-footer .mark{width:24px;height:26px;flex:none;}
+.masthead nav[aria-label="Main navigation"]{position:static;display:flex;align-items:center;gap:var(--space-16);margin-left:auto;background:none;border:0;box-shadow:none;font:var(--web-small);}
+.masthead nav[aria-label="Main navigation"] a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
+.masthead nav[aria-label="Main navigation"] a:hover{color:var(--text);}.masthead nav[aria-label="Main navigation"] a[aria-current]{color:var(--text);}
+body .site-footer{display:block;position:relative;max-width:var(--grid);width:100%;margin:auto;padding:var(--space-48) var(--gutter) calc(var(--space-4) * 7);background:var(--page);color:var(--text);border-top:1px solid var(--hairline);font:var(--web-small);}
+.site-footer .footer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-32);padding-bottom:var(--space-32);}
+.site-footer .brand small{display:block;font:var(--web-small);color:var(--text-dim);margin-top:var(--space-8);}
+.site-footer .footer-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-24);}
+.site-footer .footer-links div{display:flex;flex-direction:column;gap:var(--space-8);}
+.site-footer .footer-links p{margin:0 0 var(--space-4);font:var(--web-small);text-transform:none;letter-spacing:0;color:var(--text);}
+.site-footer .footer-links a{font:var(--web-small);color:var(--text-dim);text-decoration:none;}
+.site-footer .footer-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--space-16);border-top:1px solid var(--hairline);padding-top:calc(var(--space-4) * 5);font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--text-dim);}
+.site-footer .footer-bottom>div{display:flex;gap:calc(var(--space-4) * 5);}
+@media(max-width:820px){.masthead .nav-shell{gap:0;min-height:0;}
+.masthead nav[aria-label="Main navigation"]{order:3;width:100%;justify-content:space-between;gap:var(--space-8);margin:var(--space-12) 0 0;border-top:1px solid var(--hairline);}
+.masthead nav[aria-label="Main navigation"] a{font:var(--web-small);padding:var(--space-12) 0;}
+.site-footer .footer-top{flex-direction:column;}
+.site-footer .footer-links{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));}}
 
-/* Top app bar title: M3 Title Large is weight 400. */
-.md-header__topic:first-child { font-weight: 400; }
-
-/* M3 tabs: the active indicator is primary. */
-.js .md-typeset .tabbed-labels::before { background: var(--md-typeset-a-color); }
-
-/* M3 outlined button: the border takes the outline role, the label stays primary. */
-.md-typeset .md-button:not(.md-button--primary) { border-color: var(--md-default-fg-color--lighter); }
-
-/* On phones, code blocks keep the 16 dp page margin and their corners on every page
- * (Material for MkDocs runs top-level blocks edge to edge, tabbed ones not). */
-@media screen and (max-width: 44.984375em) {
-  .md-content__inner > pre,
-  .md-content__inner > .highlight { margin: 1em 0; }
-  .md-content__inner > pre code,
-  .md-content__inner > .highlight > pre > code { border-radius: .1rem; }
+/* Theme control: copie de website-static/assets/v2.css. */
+.masthead .theme-button{font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--text-dim);border:1px solid var(--hairline);border-radius:var(--radius-full);padding:var(--space-8) var(--space-12);min-height:40px;background:var(--page);}
+.masthead .theme-button{margin-left:auto;}
+body .masthead .theme-button{border-color:var(--outline);color:var(--text);}
+/* Material retains its search dialog, drawer and generated reference layout. */
+body { background:var(--page); color:var(--text); }
+.masthead { flex-shrink:0; }
+.masthead .nav-shell { box-sizing:border-box; width:100%; }
+.masthead .theme-button { cursor:pointer; font:var(--web-small); text-decoration:none; }
+.masthead .docs-drawer { display:none; margin-left:var(--space-8); }
+.masthead .md-search { color:var(--text); }
+.site-footer { box-sizing:border-box; }
+.md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+.md-typeset h1 { color:var(--text); font-weight:600; }
+.md-typeset .md-button { border-radius:var(--radius-full); }
+.md-typeset pre { font-variant-ligatures:none; }
+::selection { background:var(--inverse); color:var(--on-inverse); }
+@media (min-width:60em) {
+  .masthead .md-search { position:absolute; right:var(--gutter); top:var(--space-16); }
+  .masthead .md-search:not(:focus-within) { visibility:hidden; pointer-events:none; }
+  [data-md-toggle="search"]:checked ~ .masthead .md-search { visibility:visible; pointer-events:auto; }
+}
+@media (max-width:76.234375em) { .masthead .docs-drawer { display:inline-flex; } }
+@media (max-width:820px) {
+  .masthead .nav-shell { gap:var(--space-8); }
+  .masthead .theme-button { padding:var(--space-8); }
 }

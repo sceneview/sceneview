@@ -1,11 +1,11 @@
 ---
 title: Load and animate a GLB with lighting presets
-description: A compact Jetpack Compose GLB viewer with looping animation, key and fill lights, quality presets and optional HDR lighting in SceneView 4.76.0.
+description: A compact Jetpack Compose GLB viewer with looping animation, key and fill lights, quality presets and optional HDR lighting in SceneView {{ sceneview_version }}.
 ---
 
 # Load and animate a GLB with lighting presets
 
-Add `implementation("io.github.sceneview:sceneview:4.76.0")` to an Android
+Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to an Android
 Compose app using the [supported toolchain](../quickstart.md). Put an animated
 GLB at `app/src/main/assets/models/animated.glb`. An HTTPS URL also works.
 

@@ -1,6 +1,6 @@
 ---
 title: Share scene content between Android mobile and Jetpack XR
-description: Reuse SceneScope model content in mobile 3D, ARCore placement and an experimental Jetpack XR hand-position preview with SceneView 4.76.0.
+description: Reuse SceneScope model content in mobile 3D, ARCore placement and an experimental Jetpack XR hand-position preview with SceneView {{ sceneview_version }}.
 ---
 
 # Share scene content between Android mobile and Jetpack XR
@@ -22,7 +22,7 @@ entities. Its API was inspected in 4.76.0; it has not been verified on a headset
 
 ## Shared content and mobile hosts
 
-Use `implementation("io.github.sceneview:arsceneview:4.76.0")`, which includes
+Use `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")`, which includes
 3D. Follow the [Android setup](../quickstart.md) for the toolchain and AR
 manifest. Put a GLB at `app/src/main/assets/models/model.glb`.
 

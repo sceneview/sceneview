@@ -82,18 +82,26 @@ test('sponsor destinations are Open Collective first and GitHub Sponsors second'
   assert.deepEqual(destinations, ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
 });
 
-test('theme selection follows the query, saved choice and system in that order', () => {
+test('shared theme persists across site and Material and follows query, saved choice, system', () => {
   const system = { matches: true, addEventListener(event, callback) { this.change = callback; } };
-  let saved = 'light';
-  const context = { document: { documentElement: { dataset: {} } }, location: { search: '?theme=dark' }, localStorage: { getItem: () => saved }, matchMedia: () => system, URLSearchParams };
+  let saved = 'light'; const events = {}, windowEvents = {}, button = {setAttribute(name,value){this[name]=value;}};
+  const document = {documentElement:{dataset:{}}, body:{dataset:{},hasAttribute:()=>true},
+    querySelectorAll:()=>[button], addEventListener:(name,cb)=>events[name]=cb};
+  const location = {search:'?theme=dark',href:'https://example.test/docs/?theme=dark'};
+  const context = {document, location, window:{addEventListener:(name,cb)=>windowEvents[name]=cb},
+    localStorage:{getItem:()=>saved,setItem:(key,value)=>{assert.equal(key,'sceneview-theme');saved=value;}},
+    history:{replaceState(a,b,url){location.search=url.search;location.href=url.href;}}, matchMedia:()=>system, URLSearchParams, URL};
   runInNewContext(read('assets/theme.js'), context);
-  assert.equal(context.document.documentElement.dataset.theme, 'dark');
-  context.location.search = '?theme=light'; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'light');
-  context.location.search = ''; saved = 'dark'; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'dark');
-  saved = undefined; system.matches = false; system.change();
-  assert.equal(context.document.documentElement.dataset.theme, 'light');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(document.body.dataset.mdColorScheme, 'slate');
+  events.click({target:{closest:()=>button}});
+  assert.equal(saved, 'light'); assert.equal(location.search, '?theme=light');
+  assert.equal(document.body.dataset.mdColorScheme, 'default');
+  events.DOMContentLoaded(); assert.equal(document.documentElement.dataset.theme, 'light');
+  location.search=''; saved='dark'; windowEvents.storage({key:'sceneview-theme'});
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  saved=undefined; system.matches=false; system.change();
+  assert.equal(document.documentElement.dataset.theme, 'light');
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {

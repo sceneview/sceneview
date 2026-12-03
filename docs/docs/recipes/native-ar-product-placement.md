@@ -1,6 +1,6 @@
 ---
 title: Native Android AR product placement
-description: Place a GLB at its authored size inside a Jetpack Compose screen using SceneView 4.76.0 and ARCore, without a Scene Viewer intent.
+description: Place a GLB at its authored size inside a Jetpack Compose screen using SceneView {{ sceneview_version }} and ARCore, without a Scene Viewer intent.
 ---
 
 # Native Android AR product placement
@@ -11,7 +11,7 @@ automatically places the model on a detected horizontal surface, then supports
 drag, twist and pinch. Coaching, contact shadows, permission recovery and ARCore
 availability UI belong to the embedded scene.
 
-Add `implementation("io.github.sceneview:arsceneview:4.76.0")` and follow the
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and follow the
 [Android setup](../quickstart.md) for the toolchain and AR manifest. Put a
 self-contained GLB in `app/src/main/assets/models/`, or supply an HTTPS URL.
 

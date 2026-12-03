@@ -189,6 +189,16 @@ test('resize refits the observed canvas at its real size, including a tall mobil
   }
 });
 
+test('a temporarily hidden canvas defers camera fit until its width returns', async () => {
+  const f=await fixture();
+  const before=f.calls.filter(c=>c[0]==='setCameraOrbit').length;
+  f.canvas.clientWidth=0;
+  assert.doesNotThrow(()=>f.resize());
+  assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').length,before);
+  f.canvas.clientWidth=375; f.resize();
+  assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').length,before+1);
+});
+
 test('QA analytics routing matches only the three analytics domains and their subdomains',()=>{
   for (const domain of ['google-analytics.com','googletagmanager.com','analytics.google.com']) {
     assert.equal(isAnalyticsURL(`https://${domain}/collect`),true);

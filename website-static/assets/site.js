@@ -333,16 +333,7 @@
     if (document.readyState === 'complete') doc.classList.add('is-loaded');
     else on(window, 'load', function () { doc.classList.add('is-loaded'); });
 
-    /* Theme */
-    // Dark-first obsidian studio default (head inline script sets data-theme="dark" unless light was picked).
     var mqDark = matchMedia('(prefers-color-scheme: dark)');
-    function effectiveTheme() { return doc.dataset.theme || 'dark'; }
-    function labelTheme() { $$('.theme-toggle').forEach(function (b) { b.setAttribute('aria-label', effectiveTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }); }
-    $$('.theme-toggle').forEach(function (b) {
-      on(b, 'click', function () { var next = effectiveTheme() === 'dark' ? 'light' : 'dark'; doc.dataset.theme = next; store('sceneview-theme', next); labelTheme(); });
-    });
-    labelTheme();
-    on(mqDark, 'change', labelTheme);
 
     /* Mobile sheet, with a focus trap */
     var sheet = $('#menu'), opener = null;

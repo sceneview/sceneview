@@ -1,6 +1,6 @@
 ---
 title: Migrate SceneView 2.x and 3.x to 4.x
-description: Replace Scene and childNodes with SceneView node composables, asynchronous model loading and declarative AR anchors in SceneView 4.76.0.
+description: Replace Scene and childNodes with SceneView node composables, asynchronous model loading and declarative AR anchors in SceneView {{ sceneview_version }}.
 ---
 
 # Migrate SceneView 2.x and 3.x to 4.x
@@ -14,9 +14,9 @@ The main change is ownership: Compose declares and removes nodes. Replace
 Choose the 3D dependency, or the AR dependency which includes 3D:
 
 ```kotlin
-implementation("io.github.sceneview:sceneview:4.76.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 // For AR, use this instead:
-// implementation("io.github.sceneview:arsceneview:4.76.0")
+// implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 Use minSdk 24+, compileSdk 37, AGP 9.4.0+, Kotlin 2.3+ and JVM target 21.
@@ -26,7 +26,7 @@ Follow the [setup guide](../quickstart.md), including the AR manifest when neede
 
 The old shape was `val nodes = rememberNodes { ... }` followed by
 `Scene(childNodes = nodes)`. Those compatibility APIs still exist, deprecated,
-in 4.76.0. The replacement is a complete composable:
+in {{ sceneview_version }}. The replacement is a complete composable:
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +92,7 @@ hit tests, keep anchors in Compose state and declare an `AnchorNode` per item
 with `key(anchor)`, as in the [measurement recipe](ar-measure-and-fit.md).
 Removing an item removes its node and detaches the anchor.
 
-| Existing code | 4.76.0 replacement |
+| Existing code | {{ sceneview_version }} replacement |
 |---|---|
 | `Scene(childNodes = nodes)` | `SceneView { ... }` |
 | `ARScene(childNodes = nodes)` | `ARSceneView { ... }` or `PlacementScene` |

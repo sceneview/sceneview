@@ -377,6 +377,11 @@ jobs:
               - 'CHANGELOG.md'
             # Exercise the deploy-time sitemap generator on fixtures and real HTML.
             website-coherence:
+              - 'docs/**'
+              - 'gradle.properties'
+              - 'tools/test-docs-coherence.cjs'
+              - 'tools/check-docs-coherence.mjs'
+              - 'tools/docs-version-exceptions.json'
               - '.github/workflows/ci.yml'
               - 'website-static/**'
               - 'tools/test-website-coherence.cjs'
@@ -677,7 +682,8 @@ jobs:
       - name: Check public website style coherence
         run: |
           node website-static/tools/check-coherence.mjs
-          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs
+          node tools/check-docs-coherence.mjs
+          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs
 
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until

@@ -32,6 +32,7 @@
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
+<script src="/assets/theme.js"></script>
 </head>
 <body data-sheet-preview><header class="masthead">
 <div class="nav-shell">
@@ -46,7 +47,7 @@
   <div class="header">
     <a href="/">SceneView</a>
     <div class="actions inline-23" id="actions">
-      <button class="btn btn-share button btn--secondary" id="share-btn" type="button">Share</button>
+      <button class="btn btn-share button btn--secondary" id="share-btn" type="button" disabled aria-describedby="share-reason">Share</button><span id="share-reason">Choose a model to share it.</span>
     </div>
   </div>
 
@@ -71,6 +72,8 @@
     var actions = document.getElementById('actions');
 
     if (modelUrl) {
+      document.getElementById('share-btn').disabled = false;
+      document.getElementById('share-reason').hidden = true;
       actions.classList.add('is-flex-visible');
       SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
 

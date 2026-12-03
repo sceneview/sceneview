@@ -7,6 +7,15 @@ matter removed): the docs use no include syntax, so nothing is left unresolved.
 """
 
 from pathlib import Path
+import re
+
+
+def on_page_read_source(page, config, **kwargs):
+    properties = (Path(__file__).resolve().parents[2] / "gradle.properties").read_text(encoding="utf-8")
+    version = re.search(r"^VERSION_NAME\s*=\s*(\S+)", properties, re.MULTILINE)
+    if not version:
+        raise ValueError("VERSION_NAME missing from gradle.properties")
+    return Path(page.file.abs_src_path).read_text(encoding="utf-8").replace("{{ sceneview_version }}", version.group(1))
 
 
 def _markdown_path(url: str) -> str:

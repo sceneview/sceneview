@@ -1,11 +1,11 @@
 ---
 title: AR distance measurement and clearance check
-description: Measure two tracked points and check a real-size bounding box against an ARCore plane in Jetpack Compose with SceneView 4.76.0.
+description: Measure two tracked points and check a real-size bounding box against an ARCore plane in Jetpack Compose with SceneView {{ sceneview_version }}.
 ---
 
 # AR distance measurement and clearance check
 
-Use `io.github.sceneview:arsceneview:4.76.0` in an Android Compose app. Follow
+Use `io.github.sceneview:arsceneview:{{ sceneview_version }}` in an Android Compose app. Follow
 the [Android setup](../quickstart.md) for the toolchain and AR manifest. These
 examples use the rear camera on an ARCore-supported device. Camera permission,
 ARCore availability and session lifecycle are handled by `ARSceneView`.

@@ -18,7 +18,7 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 ## Requirements
 
-SceneView 4.63.0 sets these floors on the app that depends on it.
+SceneView {{ sceneview_version }} sets these floors on the app that depends on it.
 
 | Setting | Value | Why |
 |---|---|---|
@@ -124,7 +124,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.79.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 }
 ```
 

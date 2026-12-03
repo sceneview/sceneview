@@ -379,3 +379,465 @@ Planned logical commits for the parent script:
 - `website-static/use-cases.html`
 - `website-static/view.html`
 - `website-static/web.html`
+
+
+## Pass 7 — MkDocs shares the site reference; pass 6 follow-up
+
+Scope: local changes on `codex/site-un-seul-style`. No commit, push or publication, as requested for this pass. Browser acceptance belongs to the parent's subsequent build served under `/docs/`; the changes below are implemented, not yet visually accepted.
+
+### Documentation
+
+1. `docs/overrides/partials/header.html` copies the site's logo, five links and Theme control, with Docs active. Material's search dialog remains accessible from Search. Sections opens the existing mobile drawer. `docs/mkdocs.yml` removes both navigation-tabs features; section navigation stays in the sidebar. Page URLs and the generated API tree are unchanged.
+2. `docs/overrides/partials/footer.html` copies the site's footer, including its link groups. No second Material footer is rendered.
+3. `docs/docs/stylesheets/extra.css` copies the generated dark/light roles, web typography, and shared chrome rules, with provenance comments. Material primary, background, foreground variants, accent, code, table and link colours refer to roles. The page uses `--page`; selection uses the inverse pair. Native-only font stacks are omitted. `docs/overrides/main.html` loads `/assets/theme.js`, provided by the surrounding site at deployment.
+4. `docs/hooks/markdown_pages.py` substitutes `{{ sceneview_version }}` from root `gradle.properties` / `VERSION_NAME` in `on_page_read_source`, before YAML metadata parsing. The HTML, descriptions and exported Markdown receive the same resolved version. Missing VERSION_NAME fails the build. Installation and current-release claims are tokenized, including stale quickstart and recipe recommendations. Frozen source-evidence links remain at their inspected revision.
+5. The anti-slop scan found two promotional descriptions in `free-3d-models.md`: “Stunning visual” becomes “Globe model”; “Next-gen space station” becomes “Lunar space station”. No section emoji or eyebrow remains. The ↔ in the Apple API-mapping heading expresses a relationship and is retained.
+6. `tools/check-docs-coherence.mjs` checks overrides, navigation, active Docs link, Material search, shared theme script, allowed font families, superlatives, section emoji, eyebrows, and all numeric release references. Exceptions require exact source context and a reason; stale exceptions fail. `tools/docs-version-exceptions.json` is the auditable historical/external inventory. `tools/test-docs-coherence.cjs` exercises acceptance and rejection, including stale current releases, missing chrome and historical references. `.github/workflows/ci.yml` runs the checker and tests in `website-coherence`, triggered by docs, version, checker or inventory changes.
+
+### Pass 6 findings
+
+| Finding | Implementation | Browser replay still required |
+|---|---|---|
+| NEW-01, P1 | Platform viewer frames with deferred controls use automatic height; the activation button remains in normal flow below the poster. | All five unique entries, both sizes and themes; button clipping and activation. |
+| NEW-02 | `assets/theme.js` owns theme initialization, persistence, accessible labels and toggling for the common header. All 16 missing routes load it. Duplicate handlers in `v2.js` / `site.js` and early initializers in Open / Rerun are removed. Rerun's local button delegates to it and a theme observer restarts its viewer. Material uses the same `sceneview-theme` choice and `data-theme`, synchronized to its body scheme. | Toggle and reload each route; navigate site → docs → site; Material search and drawer. |
+| NEW-03 | `#d-budget` wraps and permits long measured values to break. | Auto / Low detail at desktop and mobile widths. |
+| NEW-04 | View toast uses `--inverse` / `--on-inverse`. | Load the local 3MF and Copy link in both themes. |
+| NEW-05 | AI example activation buttons use secondary page/text roles. The hero retains the primary activation. | Scroll through every example at desktop width. |
+| NEW-06 | Preview Share starts disabled with “Choose a model to share it.” The reason is associated via `aria-describedby`; a model enables Share and hides the reason. | Empty state and valid model; native share delivery remains outside automated verification. |
+| P2.6 | Geometry's real capture is cropped inside a separate media frame, removing the black sky corners; the activation action stays outside that crop. No generated or recoloured imagery. | Light poster / frame continuity and useful crop at both sizes. |
+| P2.7 | Scene Lab's deferred fox poster uses a bottom-aligned 2:1 crop, removing the original image's large transparent top area. | Fox including feet and activation action at 375 px. |
+| P2.8 | Web failure overlay spans its full parent and uses `--radius-media`. | Force model failure and inspect overlay dimensions in both themes. |
+| P2.14 | The scoped AI window max-width of 1100 px is removed, aligning the window with the shared content grid. | Window and heading x positions at 1440 px. |
+| P3-01 | Showcase's scoped 640 px callout constraint and automatic horizontal margins are removed. | Callout aligns with the shared container and remains left aligned. |
+| One-off console exception | `assets/spatial.js` defers camera fit when canvas width or height is zero. A runtime regression test exercises hidden → visible resize. This addresses an invalid-aspect path; the original gesture sequence was not reproduced in a browser. | Repeat the original Playground interaction sequence and local-3MF replay. |
+
+### Verification actually run
+
+- `node website-static/tools/check-coherence.mjs`: `Website coherence OK (39 public pages, 40 stylesheets).` The checker now also requires the common theme script wherever the masthead appears, including short redirects.
+- `node tools/check-docs-coherence.mjs`: `Docs coherence OK (61 Markdown pages; 352 documented historical/external version occurrences).` Changelog is excluded.
+- `node --test tools/test-*.cjs` in the sparse checkout after the test updates: `# tests 124`, `# pass 122`, `# fail 2`. The only failures are missing `samples/web-demo/site/models/animated_dragon.glb` and `assets/manifest.json`.
+- The same test suite in `/private/tmp/sceneview-pass7-tests`, with `tools`, `website-static`, `docs` and `gradle.properties` linked to this checkout and the existing supplied fixture directories linked from `/private/tmp/sceneview-site-tests`, with `SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests`: `# tests 124`, `# pass 124`, `# fail 0`. Fixtures were not rewritten. This includes shared-theme persistence/Material synchronization and zero-width camera-fit regressions.
+- `/private/tmp/claude-501/docs-build/venv/bin/mkdocs build -f docs/mkdocs.yml -d /private/tmp/sceneview-pass7-docs`: exit 0, `Documentation built in 16.15 seconds`, MkDocs 1.6.1 / Material 9.8.2. The generated quickstart says `SceneView 4.79.0 sets these floors`. Build warnings: missing contributing.md in this sparse checkout; relative llms.txt link; absent cairosvg/PIL social-card dependencies; existing spatial-audio anchor links. No generated API source was edited.
+- Exact `website-coherence` test selection (`node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs`): `# tests 63`, `# pass 63`, `# fail 0`.
+- JavaScript syntax checks and `git diff --check`: exit 0.
+- No browser acceptance or new screenshots in this pass: the parent requested a subsequent browser verification of the assembled site. No SDK / Gradle build was needed or run.
+
+Device actions: none on Pixel 9 wireless, Pixel 4a `09291JEC223501` or `emulator-5554`; no install, uninstall, launch, start or stop. No adb server, emulator or Gradle daemon action. No browser process or local server started/stopped.
+
+### Every current-version replacement
+
+The tables below list source locations; multiple tokens on one line are counted individually. Historical “since” boundaries, frozen package versions and external requirements are not upgraded. The changelog is unchanged and intentionally outside this inventory.
+
+50 lines; 51 version tokens.
+
+| Source | Previous version(s) | Reason |
+|---|---|---|
+| `docs/docs/3d-ar-library.md:23` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:24` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:26` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:37` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:60` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:108` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:181` |  | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/3d-ar-library.md:182` |  | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/ai-context.md:17` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/ai-context.md:18` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/android-xr-emulator.md:127` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/android-xr.md:63` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/android-xr.md:339` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/android-xr.md:341` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/cheatsheet.md:19` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/cheatsheet.md:20` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/codelabs/codelab-3d-compose.md:32` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/codelabs/codelab-ar-compose.md:15` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/comparison.md:30` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/compose-multiplatform.md:16` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/index.md:36` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/index.md:98` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/index.md:107` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:670` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:671` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:674` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:675` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:874` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/migration.md:875` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/nodes.md:17` | 4.79.0, 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/platforms.md:49` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/platforms.md:93` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/quickstart-tv.md:12` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/quickstart.md:21` | 4.63.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/quickstart.md:127` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/android-mobile-jetpack-xr-bridge.md:3` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/android-mobile-jetpack-xr-bridge.md:25` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/ar-measure-and-fit.md:3` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/ar-measure-and-fit.md:8` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/glb-animation-studio-relight.md:3` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/glb-animation-studio-relight.md:8` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:3` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:17` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:19` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:29` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:95` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/native-ar-product-placement.md:3` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/recipes/native-ar-product-placement.md:14` | 4.76.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/sceneform-replacement.md:24` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+| `docs/docs/sceneform-replacement.md:25` | 4.79.0 | Current installation or release description; now `{{ sceneview_version }}`. |
+
+### Every retained numeric version occurrence
+
+Each occurrence is listed, including repeated versions on one line. The JSON inventory also stores exact source context for CI.
+
+| Source | Version | Reason |
+|---|---|---|
+| `docs/docs/3d-ar-library.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/3d-ar-library.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/3d-ar-library.md:15` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/3d-ar-library.md:27` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/3d-ar-library.md:29` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/3d-ar-library.md:134` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/ai-development.md:110` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/android-xr-emulator.md:23` | `35.6.7` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr-emulator.md:130` | `1.0.0-beta01` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr-emulator.md:133` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr-emulator.md:399` | `35.6.7` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr-emulator.md:402` | `8.9.1` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr-emulator.md:415` | `35.6.7` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:17` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:18` | `1.0.0-beta01` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:19` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:20` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:66` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:67` | `1.0.0-beta01` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:344` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:345` | `1.0.0-beta01` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/android-xr.md:346` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/architecture.md:5` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/architecture.md:230` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/cheatsheet-ios.md:2` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/cheatsheet-ios.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/cheatsheet-ios.md:7` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/cheatsheet-ios.md:21` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/cheatsheet-ios.md:857` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/cheatsheet-ios.md:858` | `1.0.0-beta02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/cheatsheet.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/codelab-3d-swiftui.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/codelab-3d-swiftui.md:45` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/codelab-ar-swiftui.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/codelab-ar-swiftui.md:34` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/guide-dynamic-sky.md:11` | `3.2.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/codelabs/guide-lines-text.md:11` | `3.2.0` | Historical introduction of physics or annotation geometry in SceneView 3.2.0. |
+| `docs/docs/codelabs/guide-physics.md:11` | `3.2.0` | Historical introduction of physics or annotation geometry in SceneView 3.2.0. |
+| `docs/docs/codelabs/index.md:13` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/codelabs/index.md:14` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/community.md:18` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/compose-multiplatform.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/compose-multiplatform.md:55` | `1.8.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:68` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:243` | `0.6.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:243` | `0.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:252` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:254` | `1.74.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:254` | `1.72.1` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:255` | `1.52.3` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:294` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:296` | `0.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:299` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:316` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:343` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/compose-multiplatform.md:363` | `1.8.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:11` | `0.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:13` | `0.7.3` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:14` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:15` | `1.79.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:18` | `1.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:23` | `0.4.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:26` | `0.6.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:52` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:84` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:85` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:87` | `0.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:90` | `0.6.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:92` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:93` | `1.79.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:93` | `0.9.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:97` | `0.6.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:128` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:146` | `1.72.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:152` | `0.7.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:153` | `0.6.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:179` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/desktop-filament.md:208` | `0.3.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/faq.md:12` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/faq.md:202` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/formats.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:13` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:18` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:22` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:23` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:63` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:66` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:117` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:121` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:146` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:169` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:170` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/index.md:190` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/migration.md:3` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:3` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:11` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:11` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:21` | `4.69.6` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:21` | `4.69.7` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:27` | `4.54.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:106` | `4.53.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:111` | `4.53.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:131` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:354` | `4.15.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:391` | `4.11.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:445` | `4.4.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:532` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:533` | `4.68.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:550` | `4.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:607` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:611` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:673` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:678` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:682` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:682` | `3.6.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:691` | `1.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:699` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:701` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:716` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:734` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:752` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:775` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:795` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:801` | `4.54.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:833` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:851` | `3.6.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:870` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:871` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:1096` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:1131` | `1.10.5` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:1132` | `1.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:1161` | `1.77.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/migration.md:1161` | `1.57.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/performance.md:419` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/platforms.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:21` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:22` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:23` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:27` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:28` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:55` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:63` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:113` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:119` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:125` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/platforms.md:131` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-flutter.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-flutter.md:18` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-ios.md:2` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-ios.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-ios.md:7` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-ios.md:48` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-ios.md:54` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-react-native.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-react-native.md:11` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/quickstart-tv.md:13` | `1.0.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/quickstart.md:27` | `9.4.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/quickstart.md:27` | `9.5.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/quickstart.md:28` | `2.4.21` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/quickstart.md:32` | `4.18.0` | Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain. |
+| `docs/docs/recipes.md:9` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes.md:11` | `4.63.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/recipes.md:13` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/android-mobile-jetpack-xr-bridge.md:21` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/android-mobile-jetpack-xr-bridge.md:84` | `1.1.0-alpha02` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/recipes/android-mobile-jetpack-xr-bridge.md:155` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/ar-measure-and-fit.md:242` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/blender-pipeline.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/recipes/glb-animation-studio-relight.md:99` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/ios-visual-polish.md:2` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/recipes/ios-visual-polish.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/recipes/ios-visual-polish.md:8` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:22` | `9.4.0` | External dependency, toolchain requirement or recorded external verification; not the SceneView release. |
+| `docs/docs/recipes/migrate-2x-to-4x.md:113` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/recipes/native-ar-product-placement.md:106` | `4.76.0` | Frozen source link or source-inspection evidence; changing it would claim unperformed verification. |
+| `docs/docs/samples-ios.md:2` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples-ios.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples-ios.md:8` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples-ios.md:16` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:10` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:64` | `4.69.7` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:66` | `4.69.7` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:133` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/samples.md:146` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/sceneform-replacement.md:29` | `4.18.0` | Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain. |
+| `docs/docs/sceneform-replacement.md:118` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/showcase.md:7` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/showcase.md:64` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/showcase.md:182` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |
+| `docs/docs/troubleshooting.md:80` | `4.28.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:3` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:3` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:3` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:10` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:10` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:10` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:13` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:13` | `2.3.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:14` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:14` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:14` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:16` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:16` | `1.66.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:16` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:16` | `1.51.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:17` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:18` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:21` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:21` | `3.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:21` | `1.56.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:22` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:22` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:22` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:31` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:31` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:65` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:65` | `1.56.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:65` | `1.48.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:65` | `2.0.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:66` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:66` | `1.66.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:66` | `1.51.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:66` | `2.2.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:67` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:67` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:67` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:67` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:68` | `2.3.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:68` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:68` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:68` | `2.2.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:69` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:69` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:69` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:69` | `2.2.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:70` | `3.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:70` | `1.56.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:70` | `1.53.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:70` | `2.1.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:71` | `4.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:71` | `1.71.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:71` | `1.53.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:71` | `2.3.20` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:72` | `4.67.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:72` | `1.77.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:72` | `1.57.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:72` | `2.4.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:81` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:81` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:81` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:87` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:88` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:91` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:92` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:101` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:101` | `2.0.21` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:101` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:102` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:104` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:104` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:108` | `1.17.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:109` | `8.9.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:130` | `1.56.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:130` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:132` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:132` | `1.66.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:133` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:133` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:138` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:139` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:139` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:139` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:139` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:140` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:141` | `1.66.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:141` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:144` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:156` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:169` | `1.48.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:169` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:171` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:171` | `1.51.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:171` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:171` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:171` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:172` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:174` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:176` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:176` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:176` | `3.0.0-alpha04` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:182` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:187` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:187` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:210` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:212` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:212` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:213` | `2.3.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:231` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:235` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:263` | `2.3.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:268` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:278` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:280` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:281` | `2.3.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:283` | `4.40.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:290` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:294` | `4.67.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:300` | `9.4.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:309` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:310` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:313` | `4.67.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:314` | `4.67.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:317` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:317` | `1.77.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:317` | `1.52.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:317` | `1.57.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:320` | `1.77.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:325` | `3.0.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:404` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:406` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:424` | `4.38.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:429` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:429` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:429` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:429` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:431` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:435` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:435` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:453` | `4.40.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:463` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:463` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:463` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:464` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:464` | `8.9.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:465` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:465` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:465` | `1.68.2` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:466` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:467` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:468` | `2.3.0` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:468` | `2.3.1` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:469` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:470` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:470` | `1.77.3` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:471` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:472` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:473` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/upgrading-from-2-3.md:474` | `2.3.4` | Historical migration boundary, API introduction or dependency comparison. |
+| `docs/docs/visionos-spatial.md:3` | `4.68.0` | Frozen end-of-life package or sample release; must not track current Android releases. |

@@ -116,6 +116,8 @@ function checkStylesheet(url, from, source, offset) {
 }
 function checkPage(file) {
   const source = readFileSync(file, 'utf8');
+  if (source.includes('<header class="masthead"') && !source.includes('src="/assets/theme.js"'))
+    report(file, source, 0, 'shared header requires /assets/theme.js');
   const html = source.replace(/<!--[\s\S]*?-->/g, blank);
   if (Buffer.byteLength(source) < 2048 && [...html.matchAll(/<meta\b[^>]*>/gi)].some(m => attributes(m[0])['http-equiv']?.toLowerCase() === 'refresh')) return;
   pages++;

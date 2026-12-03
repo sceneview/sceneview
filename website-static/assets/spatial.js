@@ -31,7 +31,7 @@
     error.querySelector('.error-detail').textContent = reason?.message || 'The scene could not load. Check WebGL2 support and the model URL.';
   }
   function fit(reset = false) {
-    if (!viewer || !bounds || !canvas.clientHeight) return;
+    if (!viewer || !bounds || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
     const isHero = stage.dataset.viewer === 'hero';
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);

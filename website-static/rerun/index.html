@@ -7,19 +7,7 @@
        report it to the site's analytics. Other hosts already got the origin alone; with this,
        every request and every link from this page does. -->
   <meta name="referrer" content="strict-origin">
-  <script>
-    (function() {
-      try {
-        var t = localStorage.getItem('sceneview-theme');
-        if (t !== 'dark' && t !== 'light') {
-          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', t);
-      } catch(e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
-    })();
-  </script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
@@ -41,6 +29,7 @@
 
 <link rel="stylesheet" href="/assets/v2.css">
 
+<script src="/assets/theme.js"></script>
 </head>
 <body data-sheet-rerun>
 
@@ -97,7 +86,7 @@
         <span class="btn-label">Open in app</span>
       </a>
 
-      <button class="btn btn-icon button btn--secondary" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
+      <button class="btn btn-icon button btn--secondary theme-toggle" id="btn-theme" title="Toggle dark / light mode" aria-label="Toggle theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
         </svg>
@@ -164,12 +153,8 @@
       document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     // Set by `bootViewer` once a viewer runs: it has to follow the page.
     let onPageThemeChange = null;
-    $('btn-theme').addEventListener('click', () => {
-      const next = pageTheme() === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      try { localStorage.setItem('sceneview-theme', next); } catch (e) { /* ignore */ }
-      if (onPageThemeChange) onPageThemeChange();
-    });
+    new MutationObserver(() => { if (onPageThemeChange) onPageThemeChange(); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // ─── Resolve session URL ───────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
