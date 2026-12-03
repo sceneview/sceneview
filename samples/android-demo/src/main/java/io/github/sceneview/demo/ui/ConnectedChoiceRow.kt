@@ -95,8 +95,11 @@ fun <T> ConnectedChoiceRow(
                 contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.sm),
                 colors = colors,
             ) {
+                // Segments take caption (13 sp / 500), like Measure's mode tabs: at the button's
+                // default label style (14 sp / 600) "Feature request" no longer fits a third.
                 Text(
                     text = label(option),
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
