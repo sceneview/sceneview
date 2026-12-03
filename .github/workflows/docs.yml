@@ -502,51 +502,31 @@ jobs:
           # Clean up key.
           rm -f ~/.ssh/deploy_key
 
-      # GitHub Pages' legacy auto-build on `sceneview/sceneview.github.io`
-      # does NOT fire for the push above. The deploy uses an SSH deploy key
-      # (`github-actions[bot]`), and GitHub deliberately skips the legacy
-      # Pages build for bot / deploy-key pushes to avoid recursive
-      # automation. The result: every `docs.yml` deploy lands new commits on
-      # `sceneview.github.io` but the live site is never rebuilt, so it
-      # silently drifts (#1826 — 13 days stuck on softwareVersion 4.0.9).
-      #
-      # Fix: force a build via the Pages REST API after every deploy.
-      #
-      # Auth: a PAT with `repo` scope. `PERSONAL_TOKEN` already exists as a
-      # repo secret (used for cross-repo automation) and is the default;
-      # `PAGES_REBUILD_TOKEN` is honoured first if a dedicated token is
-      # ever provisioned. NOTE: the `secrets` context is NOT allowed in a
-      # step `if:` expression — referencing it there makes the whole
-      # workflow file invalid ("Unrecognized named-value: 'secrets'"). The
-      # token presence check is done inside the `run:` script via
-      # `$PAGES_TOKEN` instead.
-      - name: Trigger GitHub Pages build (legacy auto-build skips bot pushes)
+  # The deploy push starts a legacy Pages build by itself (#1826 once saw it
+  # skipped, hence the old blind `POST /pages/builds` here). That POST,
+  # 30-60 s after the push, superseded the build in progress, and GitHub shows
+  # a superseded build as "Page build failed": about half of all Pages builds
+  # looked failed (19 of 39, 2026-11-26 → 2026-12-02), while the genuine
+  # failures were never retried. `pages-build-ensure.sh` waits for the build of
+  # the deployed commit, requests one only when none starts or it errored or
+  # hung (3 requests at most), and goes red when the commit is still not built.
+  #
+  # Own job, own concurrency group: it can wait up to ~40 min without holding
+  # `sceneview-github-io-deploy` (release.yml's API-docs deploy queues on it),
+  # and a newer deploy's check replaces an older one's.
+  pages-build:
+    name: Pages built the deployed commit
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: sceneview-github-io-pages-build
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Wait for the Pages build, retry it at most 3 times
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
-        run: |
-          if [ -z "$PAGES_TOKEN" ]; then
-            echo "::warning::No Pages rebuild token configured — skipping."
-            exit 0
-          fi
-          echo "Requesting a GitHub Pages build for sceneview/sceneview.github.io..."
-          HTTP=$(curl -sS -o /tmp/pages-build.json -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $PAGES_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/sceneview/sceneview.github.io/pages/builds)
-          echo "Pages build request HTTP $HTTP"
-          head -c 400 /tmp/pages-build.json || true
-          echo
-          # 201 Created is the success status for a queued build request.
-          if [ "$HTTP" != "201" ]; then
-            # NON-fatal (#2014): the deploy above already pushed the new site
-            # content — a failed Pages-REBUILD trigger must not red-light the
-            # docs workflow. A dead/expired PAGES_REBUILD_TOKEN PAT surfaces
-            # as a loud warning; renew the secret per #2014 to restore the
-            # auto-rebuild (HTTP 401 = bad credentials).
-            echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
-            echo "::warning::Deploy is unaffected; sceneview.github.io may show stale"
-            echo "::warning::content until PAGES_REBUILD_TOKEN is renewed ('pages:write')."
-            exit 0
-          fi
-          echo "Pages build queued — sceneview.github.io will rebuild shortly."
+        run: bash .github/scripts/pages-build-ensure.sh

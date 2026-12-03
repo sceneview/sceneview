@@ -915,8 +915,13 @@ jobs:
         # (`androidx.compose.ui:ui-test-manifest`). Fixed by declaring that
         # manifest entry directly in `samples/android-demo/src/main/AndroidManifest.xml`;
         # this task makes a regression of that fix fail a PR.
+        #
+        # `retry-on-429.sh`: Maven Central rate-limits hosted runners (HTTP
+        # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03). It
+        # reruns this command, at most 3 runs, only when the output shows a
+        # 429; a test failure is returned on the first run.
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew \
             :sceneview:testDebugUnitTest \
             :arsceneview:testDebugUnitTest \
             :sceneview-core:androidTest \
@@ -1201,10 +1206,14 @@ jobs:
       #   * results land under the demo's shared build dir (asserted below),
       #     not under `flutter/sceneview_flutter/android/build`.
       - name: Unit-test the Flutter plugin's Android Kotlin
+        # Rerun only on a Maven Central HTTP 429 (see the Unit tests step);
+        # RETRY_429_LOG keeps the last run's output for the assertion below.
+        env:
+          RETRY_429_LOG: ${{ runner.temp }}/flutter-android-test.log
         run: |
-          set -o pipefail
-          ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
-            --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/flutter-android-test.log"
+          bash .github/scripts/retry-on-429.sh \
+            ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
+            --console=plain --stacktrace
 
       # A green Gradle exit is not proof a test ran: an emptied or moved test
       # source set makes the task NO-SOURCE and the build succeeds. Count the
