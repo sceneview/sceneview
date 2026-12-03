@@ -143,10 +143,11 @@ class ToneMapInverseContractTest {
         assertEquals(
             listOf(
                 "vec3 linear = viewInverseSrgbToLinear(srgb);",
-                "vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;",
                 "if (filmic) {",
-                "return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmicLuminance(working), vec3(0.0));",
+                "vec3 working = VIEW_INVERSE_DISPLAY_TO_GRADING * linear;",
+                "return max(VIEW_INVERSE_GRADING_TO_MATERIAL * viewInverseFilmicLuminance(working), vec3(0.0));",
                 "}",
+                "vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;",
                 "vec3 scene = VIEW_INVERSE_REC2020_TO_REC709 * inversePbrNeutral(working);",
                 "float lowest = min(scene.r, min(scene.g, scene.b));",
                 "if (lowest >= 0.0) {",
@@ -247,6 +248,59 @@ class ToneMapInverseContractTest {
         doubleArrayOf(-0.0181508, -0.1005789, 1.1187297),
     )
 
+    // Filament v1.77.3 ColorSpaceUtils.h constants, column-major as in the C++ source.
+    // Derive the forward transforms independently of the shader's inverse constants.
+    private fun columns(vararg v: Double) =
+        Array(3) { r -> DoubleArray(3) { c -> v[c * 3 + r] } }
+
+    private fun multiply(a: Array<DoubleArray>, b: Array<DoubleArray>) =
+        Array(3) { r -> DoubleArray(3) { c -> (0..2).sumOf { a[r][it] * b[it][c] } } }
+
+    private val xyzTo709 = columns(
+        3.2404542, -0.9692660, 0.0556434,
+        -1.5371385, 1.8760108, -0.2040259,
+        -0.4985314, 0.0415560, 1.0572252,
+    )
+    private val rec709ToXyz = columns(
+        0.4124560, 0.2126730, 0.0193339,
+        0.3575760, 0.7151520, 0.1191920,
+        0.1804380, 0.0721750, 0.9503040,
+    )
+    private val rec2020ToXyz = columns(
+        0.6369530, 0.2626983, 0.0,
+        0.1446169, 0.6780088, 0.0280731,
+        0.1688558, 0.0592929, 1.0608272,
+    )
+    private val xyzTo2020 = columns(
+        1.7166634, -0.6666738, 0.0176425,
+        -0.3556733, 1.6164557, -0.0427770,
+        -0.2533681, 0.0157683, 0.9422433,
+    )
+    private val xyzToCat16 = columns(
+        0.401288, -0.250268, -0.002079,
+        0.650173, 1.204414, 0.048952,
+        -0.051461, 0.045854, 0.953127,
+    )
+    private val cat16ToXyz = columns(
+        1.862068, 0.387527, -0.015841,
+        -1.011255, 0.621447, -0.034123,
+        0.149187, -0.008974, 1.049964,
+    )
+    private val adaptation by lazy {
+        // ColorGrading.cpp::adaptationTransform({0,0}); polynomial y is not D65's 0.32902.
+        val x = 0.31271
+        val y = 2.87 * x - 3.0 * x * x - 0.275
+        val lms = xyzToCat16.times(doubleArrayOf(x / y, 1.0, (1.0 - x - y) / y))
+        val d65 = doubleArrayOf(0.975533, 1.016483, 1.084837)
+        val scale = Array(3) { r -> DoubleArray(3) { c -> if (r == c) d65[r] / lms[r] else 0.0 } }
+        multiply(multiply(multiply(xyzTo2020, cat16ToXyz), scale), multiply(xyzToCat16, rec2020ToXyz))
+    }
+    private val gradingA = multiply(xyzTo2020, rec709ToXyz)
+    private val filmicIn by lazy { multiply(adaptation, gradingA) }
+    private val filmicOut = multiply(xyzTo709, rec2020ToXyz)
+    private val displayToGrading by lazy { shaderMatrix("VIEW_INVERSE_DISPLAY_TO_GRADING") }
+    private val gradingToMaterial by lazy { shaderMatrix("VIEW_INVERSE_GRADING_TO_MATERIAL") }
+
     /** A `const mat3 <name> = mat3(...)` of the shared include, as the rows it multiplies by. */
     private fun shaderMatrix(name: String): Array<DoubleArray> {
         val body = Regex("const mat3 $name = mat3\\(([^)]*)\\);").find(shared)
@@ -271,7 +325,7 @@ class ToneMapInverseContractTest {
         for (c in 0..2) assertEquals("Rec.2020 luminance[$c]", luminanceWeights[c], weights[c], 0.0)
         assertTrue("EVILS inverse scales by inverse luminance", shared.contains(
             "return o * (viewInverseFilmic(vec3(luminance)).x / luminance);"))
-        // And the two undo each other, so a typo copied into both tables cannot pass either.
+        // Keep the PBR Neutral branch unchanged.
         for (c in 0..2) {
             val unit = DoubleArray(3) { if (it == c) 1.0 else 0.0 }
             val back = rec2020ToRec709.times(rec709ToRec2020.times(unit))
@@ -279,18 +333,38 @@ class ToneMapInverseContractTest {
         }
     }
 
+    @Test
+    fun `Filmic inverse matrices undo the source-derived B and D times A separately`() {
+        for ((name, forward) in listOf(
+            "VIEW_INVERSE_DISPLAY_TO_GRADING" to filmicOut,
+            "VIEW_INVERSE_GRADING_TO_MATERIAL" to filmicIn,
+        )) {
+            val inverse = shaderMatrix(name)
+            for (c in 0..2) {
+                val unit = DoubleArray(3) { if (it == c) 1.0 else 0.0 }
+                val back = forward.times(inverse.times(unit))
+                for (r in 0..2) assertEquals("$name round trip [$r][$c]", unit[r], back[r], 1e-9)
+            }
+        }
+        assertTrue("D65 adaptation must not be identity", abs(adaptation[2][2] - 1.0) > 0.0005)
+    }
+
     private fun Array<DoubleArray>.times(v: DoubleArray) =
         DoubleArray(3) { r -> (0..2).sumOf { this[r][it] * v[it] } }
 
     /** What the View shows for a scene colour, graded by [curve] in Rec.2020. */
-    private fun graded(scene: DoubleArray, curve: (DoubleArray) -> DoubleArray) =
-        bytes(rec2020ToRec709.times(curve(rec709ToRec2020.times(scene))))
+    private fun graded(scene: DoubleArray, filmic: Boolean = false, curve: (DoubleArray) -> DoubleArray): List<Int> {
+        val input = if (filmic) filmicIn else rec709ToRec2020
+        val output = if (filmic) filmicOut else rec2020ToRec709
+        return bytes(output.times(curve(input.times(scene))))
+    }
 
     /** `inverseViewTonemapSRGB` of `include/view_tone_map_inverse.fs`, line for line. */
     private fun passThroughScene(srgb: IntArray, filmic: Boolean): DoubleArray {
         val linear = DoubleArray(3) { srgbToLinear(srgb[it] / 255.0) }
+        if (filmic) return gradingToMaterial.times(inverseLuminanceFilmic(displayToGrading.times(linear)))
+            .map { max(it, 0.0) }.toDoubleArray()
         val working = rec709ToRec2020.times(linear)
-        if (filmic) return rec2020ToRec709.times(inverseLuminanceFilmic(working)).map { max(it, 0.0) }.toDoubleArray()
         val scene = rec2020ToRec709.times(inversePbrNeutral(working))
         val lowest = scene.min()
         if (lowest >= 0.0) return scene
@@ -331,7 +405,7 @@ class ToneMapInverseContractTest {
     private fun filmicCurve(c: DoubleArray) = c.map { filmic(it) }.toDoubleArray()
     private fun inverseFilmicCurve(c: DoubleArray) = c.map { inverseFilmic(it) }.toDoubleArray()
 
-    /** EVILS preserves the gamut in AR; PBR Neutral retains its clipped-channel tolerance. */
+    /** Analytic grading with buffer clipping; PBR Neutral retains its larger tolerance. */
     private fun assertShownAsLegend(view: String, shown: (IntArray) -> List<Int>) {
         semanticsLegend().forEachIndexed { i, legend ->
             val got = shown(legend)
@@ -348,7 +422,7 @@ class ToneMapInverseContractTest {
     @Test
     fun `semantics overlay shows its legend colours in an AR view`() {
         assertShownAsLegend("Filmic (createARView)") { legend ->
-            graded(passThroughScene(legend, filmic = true)) { luminanceFilmic(it) }
+            graded(passThroughScene(legend, filmic = true), filmic = true) { luminanceFilmic(it) }
         }
     }
 
@@ -388,9 +462,9 @@ class ToneMapInverseContractTest {
 
     private fun assertChartPassesThrough(view: String, filmic: Boolean, curve: (DoubleArray) -> DoubleArray) {
         chart.forEach { source ->
-            val shown = graded(passThroughScene(source, filmic), curve)
+            val shown = graded(passThroughScene(source, filmic), filmic, curve)
             for (c in 0..2) {
-                // PBR Neutral may still need a clipped negative scene channel; EVILS does not.
+                // PBR Neutral's approximation needs a larger tolerance on vivid low channels.
                 val tolerance = if (!filmic && source[c] < 0x30) 16 else 1
                 assertTrue(
                     "$view: source ${source.toList()}, shown $shown (tolerance $tolerance)",
@@ -435,8 +509,8 @@ class ToneMapInverseContractTest {
         val ramp = (0..255 step 15).toList()
         val cube = ramp.flatMap { r -> ramp.flatMap { g -> ramp.map { b -> intArrayOf(r, g, b) } } }
         (vivid + cube).forEach { source ->
-            val now = offBy(graded(passThroughScene(source, filmic), curve), source)
-            val before = offBy(graded(per709Scene(source, filmic), curve), source)
+            val now = offBy(graded(passThroughScene(source, filmic), filmic, curve), source)
+            val before = offBy(graded(per709Scene(source, filmic), filmic, curve), source)
             assertTrue("$view: ${source.toList()} is $now steps off, $before with the Rec.709 inverse", now <= before + 6)
         }
     }
