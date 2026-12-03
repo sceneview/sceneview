@@ -58,7 +58,10 @@
   <div class="loading-text">Loading scene...</div>
 </div>
 
+<div class="geometry-stage">
+<img class="geometry-poster" src="/assets/demos/geometry.webp" alt="Procedural architecture rendered in the Geometry Demo" width="750" height="270">
 <canvas id="c"></canvas>
+</div>
 <div class="info chip">Drag to orbit | Scroll to zoom | Add shapes below</div>
 <div class="title chip">Geometry Demo</div>
 <div class="shape-count chip" id="shapeCount"></div>
@@ -103,6 +106,7 @@
 
 <script>
 SVSceneGate.run('c', () => {
+  document.querySelector('.geometry-stage').classList.add('geometry-live');
   document.getElementById('shapeColor').value = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
 // SceneView Geometry Renderer — procedural 3D shapes with PBR shading
 // Zero dependencies, pure WebGL2, embeddable anywhere a single HTML file runs

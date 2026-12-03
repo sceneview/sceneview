@@ -31,7 +31,11 @@ for (const [label, fixture, diagnostic] of [
   ['manual version', {copy:'<code>sceneview:4.62.0</code>'}, 'handwritten version'],
   ['gradient text', {css:'h1{background-clip:text}'}, 'gradient text'],
   ['unsupported font', {css:'p{font-family:"Georgia"}'}, 'unsupported font-family'],
-  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);text-transform:uppercase}'}, 'uppercase code-family'],
+  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);text-transform:uppercase;letter-spacing:.03em}'}, 'uppercase labels'],
+  ['Inter eyebrow', {css:'.label{font-family:Inter;text-transform:uppercase;letter-spacing:.1em}'}, 'uppercase labels'],
+  ['pixel tracking', {css:'.label{text-transform:uppercase;letter-spacing:1px}'}, 'uppercase labels'],
+  ['material symbols', {body:'<span class="material-symbols-outlined">gavel</span>'}, 'icon-font classes'],
+  ['material icons', {body:"<span class='small material-icons'>devices</span>"}, 'icon-font classes'],
   ['two canvases', {body:'<canvas></canvas><canvas></canvas>'}, 'more than one eager viewer'],
   ['two model viewers', {body:'<model-viewer></model-viewer><model-viewer></model-viewer>'}, 'more than one eager viewer'],
   ['inline CSS', {body:'<p style="color:var(--text)">Text</p>'}, 'inline CSS'],
@@ -43,4 +47,8 @@ for (const [label, fixture, diagnostic] of [
 });
 test('coherence ignores scripts, metadata and HTML comments when checking visible copy', () => {
   assert.equal(check({head:'<meta name="description" content="stunning 1.2.3">',body:'<!-- stunning 1.2.3 --><script>const text="stunning 1.2.3";</script>'}).code, 0);
+});
+
+test('coherence allows uppercase with tracking at the limit and normal mixed-case labels', () => {
+  assert.equal(check({css:'.label{text-transform:uppercase;letter-spacing:.02em} .caption{letter-spacing:.1em}'}).code, 0);
 });

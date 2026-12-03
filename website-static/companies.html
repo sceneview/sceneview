@@ -73,22 +73,22 @@
     <!-- ===== AT A GLANCE ===== -->
     <div class="companies-glance reveal fact-grid" role="list">
       <div class="companies-glance__item" role="listitem">
-        <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="gavel">gavel</span>
+
         <span class="companies-glance__value">Apache-2.0</span>
         <span class="companies-glance__label">Commercial and closed-source use allowed. The MCP server is MIT.</span>
       </div>
       <div class="companies-glance__item" role="listitem">
-        <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="shield">shield</span>
+
         <span class="companies-glance__value">No telemetry</span>
         <span class="companies-glance__label">No analytics, no accounts. One documented web default, below.</span>
       </div>
       <div class="companies-glance__item" role="listitem">
-        <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="devices">devices</span>
+
         <span class="companies-glance__value">Android stable</span>
         <span class="companies-glance__label">Web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life.</span>
       </div>
       <div class="companies-glance__item" role="listitem">
-        <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="update">update</span>
+
         <span class="companies-glance__value">Ships every week</span>
         <span class="companies-glance__label">On Maven Central, npm, pub.dev and Swift Package Manager.</span>
       </div>
@@ -101,7 +101,7 @@
            first, GitHub Sponsors second, nothing else. Same message as the home page (#fund)
            and the README's Sponsors section: edit the three together. -->
       <section id="sponsor" class="companies-fund" aria-labelledby="sponsor-title">
-        <p class="companies-fund__eyebrow eyebrow">For companies shipping SceneView</p>
+
         <h2 id="sponsor-title">Support the library your product uses</h2>
         <p>If SceneView is part of your product, consider supporting its maintenance. Recurring contributions fund bug fixes, Filament updates, documentation and releases. Small teams are welcome, and every amount helps.</p>
         <p>Open Source Collective, the fiscal host, issues the invoice and the receipt. Sponsor tiers add your logo and link if you want public recognition. Sponsorship supports shared maintenance; it does not include a support contract or priority on issues.</p>
@@ -113,7 +113,7 @@
       </section>
 
       <section id="license" aria-labelledby="license-title">
-        <h2 id="license-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="gavel">gavel</span>License in plain words</h2>
+        <h2 id="license-title">License in plain words</h2>
         <p>SceneView is released under the <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>. In practice:</p>
         <ul>
           <li><strong>You can use it in commercial and closed-source apps</strong>, and modify it, without paying or asking.</li>
@@ -125,7 +125,7 @@
       </section>
 
       <section id="data" aria-labelledby="data-title">
-        <h2 id="data-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="shield">shield</span>What the SDK sends over the network</h2>
+        <h2 id="data-title">What the SDK sends over the network</h2>
         <p><strong>No analytics, no telemetry, no advertising identifiers and no accounts.</strong> The SDK opens network connections only for the URLs your app gives it, such as a model to load.</p>
         <p><strong>One exception, on the web.</strong> <code>sceneview-web</code> fetches its default lighting environment from <code>sceneview.github.io</code> when a viewer starts. To avoid that request, host the environment yourself: with the Kotlin/JS builder, <code>environment(iblUrl, skyboxUrl)</code> or <code>noEnvironment()</code> skip the default; with the JavaScript API, <code>viewer.setEnvironment(url)</code> replaces it once the viewer is running.</p>
         <p><strong>Android permissions</strong> declared by the libraries and merged into your manifest:</p>
@@ -139,7 +139,7 @@
       </section>
 
       <section id="platforms" aria-labelledby="platforms-title">
-        <h2 id="platforms-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="devices">devices</span>Platforms and maturity</h2>
+        <h2 id="platforms-title">Platforms and maturity</h2>
         <p>Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
         <div class="companies-table-wrap">
           <table class="companies-table comparison-table">
@@ -161,13 +161,13 @@
       </section>
 
       <section id="releases" aria-labelledby="releases-title">
-        <h2 id="releases-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="update">update</span>Release cadence</h2>
+        <h2 id="releases-title">Release cadence</h2>
         <p><strong>SceneView ships every week.</strong> Android and Compose Multiplatform artifacts are published on Maven Central, and the web package on npm. SwiftUI, Flutter and React Native have no new releases.</p>
         <p class="companies-source">Full history: <a href="https://github.com/sceneview/sceneview/releases" target="_blank" rel="noopener">GitHub releases</a> and the <a href="https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
       </section>
 
       <section id="support" aria-labelledby="support-title">
-        <h2 id="support-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="verified">verified</span>Versioning and support today</h2>
+        <h2 id="support-title">Versioning and support today</h2>
         <ul>
           <li><strong>Semantic versioning.</strong> A binary-compatibility check (<code>apiCheck</code>) runs in CI on pull requests that touch the Android libraries, so their public API cannot change by accident.</li>
           <li><strong>Deprecations before removals.</strong> Deprecated APIs carry a <code>ReplaceWith</code> hint your IDE can apply, and upgrades are documented in the <a href="https://github.com/sceneview/sceneview/blob/main/MIGRATION.md" target="_blank" rel="noopener">migration guide</a>.</li>
@@ -177,7 +177,7 @@
       </section>
 
       <section id="security" aria-labelledby="security-title">
-        <h2 id="security-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="lock">lock</span>Reporting a vulnerability</h2>
+        <h2 id="security-title">Reporting a vulnerability</h2>
         <p>Report security issues <strong>privately</strong>, never in a public issue, following the <a href="https://github.com/sceneview/sceneview/blob/main/.github/SECURITY.md" target="_blank" rel="noopener">security policy</a>. It lists the supported versions, what to include in a report and the coordinated disclosure process.</p>
         <!-- PRIVATE VULNERABILITY REPORTING SLOT — uncomment once "Private vulnerability
              reporting" is enabled in the repository's security settings
@@ -187,12 +187,12 @@
       </section>
 
       <section id="notices" aria-labelledby="notices-title">
-        <h2 id="notices-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="description">description</span>Third-party notices</h2>
+        <h2 id="notices-title">Third-party notices</h2>
         <p>The <a href="https://github.com/sceneview/sceneview/blob/main/NOTICE" target="_blank" rel="noopener">NOTICE</a> file credits the third-party code SceneView includes or derives from, with its license. Filament, Google&rsquo;s rendering engine, is used as published by Google. The authors and licenses of every sample 3D model are in <a href="https://github.com/sceneview/sceneview/blob/main/assets/CREDITS.md" target="_blank" rel="noopener">assets/CREDITS.md</a>.</p>
       </section>
 
       <section id="adoption" aria-labelledby="adoption-title">
-        <h2 id="adoption-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="apartment">apartment</span>Where it shows up</h2>
+        <h2 id="adoption-title">Where it shows up</h2>
         <p>SceneView has more than 1,300 stars on GitHub, and over 500 public repositories declare it as a dependency.</p>
         <p><strong>Used in production:</strong> the Google Play builds of <a href="https://play.google.com/store/apps/details?id=com.volkswagen.weconnect" target="_blank" rel="noopener">Volkswagen</a>, <a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" target="_blank" rel="noopener">myAudi</a>, <a href="https://play.google.com/store/apps/details?id=de.porsche.one" target="_blank" rel="noopener">My Porsche</a>, <a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" target="_blank" rel="noopener">My CUPRA</a>, <a href="https://play.google.com/store/apps/details?id=com.philips.lighting.hue2" target="_blank" rel="noopener">Philips Hue</a> (checked November 17, 2026), <a href="https://play.google.com/store/apps/details?id=tv.medal.recorder" target="_blank" rel="noopener">Medal</a> and <a href="https://play.google.com/store/apps/details?id=com.ingka.ikea.app" target="_blank" rel="noopener">IKEA (Kreativ)</a> contain SceneView, the open-source apps <a href="https://github.com/proto-at-block/bitkey" target="_blank" rel="noopener">Bitkey</a> by Block and <a href="https://github.com/willowtreeapps/vocable-android" target="_blank" rel="noopener">Vocable</a> by WillowTree declare it in their build files, and the <a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" target="_blank" rel="noopener">GeneXus Augmented Reality module</a> and the <a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" target="_blank" rel="noopener">TruVideo camera SDK</a> depend on it on Maven Central (the others checked November 9, 2026). Crash reports from apps live on Google Play also reach its <a href="https://github.com/sceneview/sceneview/issues" target="_blank" rel="noopener">issue tracker</a>. Shipping SceneView under its Apache 2.0 license is not an endorsement of SceneView by these companies, nor of these companies by SceneView.</p>
         <p><strong>Confirmed by the team</strong> (November and December 2026): <a href="https://www.wikiloc.com/" target="_blank" rel="noopener">Wikiloc</a>, in <a href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid" target="_blank" rel="noopener">Wikiloc - Trails of the World</a>; <a href="https://www.forty.co.il/" target="_blank" rel="noopener">Forty</a>, pregnancy and cycle tracker, on <a href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum" target="_blank" rel="noopener">Google Play</a> and the <a href="https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033" target="_blank" rel="noopener">App Store</a>; Lascade, in <a href="https://play.google.com/store/apps/details?id=com.lascade.measure" target="_blank" rel="noopener">AR Measure Tape: SmartRuler</a>; and Arte, in <a href="https://play.google.com/store/apps/details?id=in.xrconnect.gallerypreview" target="_blank" rel="noopener">Arte: 3D Art Gallery Studio</a>.</p>
@@ -201,7 +201,7 @@
       </section>
 
       <section id="contact" aria-labelledby="contact-title">
-        <h2 id="contact-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="forum">forum</span>Contact</h2>
+        <h2 id="contact-title">Contact</h2>
         <p>Technical questions happen in the open, on GitHub. For an invoice or a company sponsorship, write to <a href="mailto:hello@sceneview.dev">hello@sceneview.dev</a>.</p>
         <ul>
           <li><a href="https://github.com/sceneview/sceneview/discussions/categories/q-a" target="_blank" rel="noopener">GitHub Discussions</a> for questions, including an evaluation for your company.</li>

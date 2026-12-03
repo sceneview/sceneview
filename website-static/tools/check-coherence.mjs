@@ -29,8 +29,10 @@ function cssRules(file, source, css = source) {
   for (const m of css.matchAll(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\([^)]*\)/gi))
     report(file, source, m.index, 'literal colour is forbidden; use a generated role');
   for (const m of css.matchAll(/[^{}]+\{([^{}]*)\}/g)) {
-    if (/text-transform\s*:\s*uppercase/i.test(m[1]) && /(?:font-code|JetBrains Mono|monospace|web-code)/i.test(m[1]))
-      report(file, source, m.index, 'uppercase code-family labels are forbidden');
+    const tracking = m[1].match(/letter-spacing\s*:\s*([\d.]+)(em|rem|px)\b/i);
+    const wide = tracking && Number(tracking[1]) / (tracking[2].toLowerCase() === 'px' ? 16 : 1) > 0.02;
+    if (/text-transform\s*:\s*uppercase/i.test(m[1]) && wide)
+      report(file, source, m.index, 'uppercase labels with letter-spacing > 0.02em are forbidden');
   }
   for (const m of css.matchAll(/(?:-webkit-)?background-clip\s*:\s*text\b/gi))
     report(file, source, m.index, 'gradient text is forbidden');
@@ -63,6 +65,10 @@ function checkPage(file) {
   const html = source.replace(/<!--[\s\S]*?-->/g, blank);
   if (Buffer.byteLength(source) < 2048 && [...html.matchAll(/<meta\b[^>]*>/gi)].some(m => attributes(m[0])['http-equiv']?.toLowerCase() === 'refresh')) return;
   pages++;
+  for (const m of html.matchAll(/<[a-z][^>]*>/gi)) {
+    if (/material-(?:symbols|icons)/i.test(attributes(m[0]).class || ''))
+      report(file, source, m.index, 'icon-font classes are forbidden; use inline SVG');
+  }
   let base = false, sheets = 0;
   for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
     const a = attributes(m[0]);

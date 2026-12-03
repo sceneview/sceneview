@@ -227,3 +227,5 @@ to{opacity:1;transform:none;}}
 .home .media figcaption{display:block;max-width:none;width:100%;}
 .home .media figcaption b{display:inline;margin-right:var(--space-8);}}
 }
+
+@media(max-width:820px){.home .universes{grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;}.home .universes [role=tab]{min-width:0;white-space:normal;}.home .universes [role=tab]:nth-child(3){border-left:0;}.home .universes [role=tab]:nth-child(n+3){border-top:1px solid var(--outline);}}

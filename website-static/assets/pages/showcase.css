@@ -1,8 +1,6 @@
 /* Existing page rules, isolated in the shared stylesheet. */
 @scope (:root:has(body[data-sheet-showcase])) {
-.sc-hero{position:relative;padding:calc(var(--header-h) + calc(var(--space-4) * 20)) 0 calc(var(--space-4) * 20);text-align:left;overflow:hidden;}
-.sc-hero::before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:var(--surface);pointer-events:none;}
-[data-theme="dark"] .sc-hero::before{background:var(--surface);}
+.sc-hero{position:relative;padding:var(--space-48) 0 calc(var(--space-4) * 20);text-align:left;overflow:hidden;}
 .sc-hero__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
 .sc-hero__title{margin-bottom:var(--space-16);}
 .sc-hero__sub{font:var(--web-body);color:var(--text-dim);max-width:600px;margin:0 auto;}

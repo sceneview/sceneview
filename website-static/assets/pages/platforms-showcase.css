@@ -1,7 +1,7 @@
 /* Existing page rules, isolated in the shared stylesheet. */
 @scope (:root:has(body[data-sheet-platforms-showcase])) {
-.platforms-page{padding-top:var(--header-h);}
-.platforms-hero{position:relative;background:var(--hairline);color:var(--text);overflow:hidden;padding:calc(var(--space-4) * 24) var(--gutter) calc(var(--space-4) * 20);text-align:left;}
+.platforms-page{padding-top:0;}
+.platforms-hero{position:relative;background:var(--page);color:var(--text);overflow:hidden;padding:calc(var(--space-4) * 24) var(--gutter) calc(var(--space-4) * 20);text-align:left;}
 
 
 
@@ -79,7 +79,7 @@
 .comparison-table__platform .material-symbols-outlined{font:var(--web-body);color:var(--primary);}
 .comparison-table__check{color:var(--hairline);}
 .comparison-table__dash{color:var(--hairline);}
-.platforms-cta{background:var(--hairline);color:var(--text);padding:calc(var(--space-4) * 20) var(--gutter);text-align:left;}
+.platforms-cta{background:var(--page);color:var(--text);padding:calc(var(--space-4) * 20) var(--gutter);text-align:left;}
 .platforms-cta__container{max-width:640px;margin:0 auto;}
 .platforms-cta__title{margin-bottom:var(--space-16);}
 .platforms-cta__description{font:var(--web-body);opacity:0.9;margin-bottom:var(--space-32);}

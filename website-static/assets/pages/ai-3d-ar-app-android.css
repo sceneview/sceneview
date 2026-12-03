@@ -13,8 +13,7 @@
 .app-section{padding:calc(var(--space-4) * 10) 0;border-top:1px solid var(--hairline);}
 .app-section h2{margin-bottom:var(--space-16);}
 .app-steps{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-16);counter-reset:step;}
-.app-steps li{counter-increment:step;display:grid;grid-template-columns:36px 1fr;gap:var(--space-16);align-items:start;padding:calc(var(--space-4) * 5);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);}
-.app-steps li::before{content:counter(step);display:grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-card);font:var(--web-body);color:var(--primary);background:color-mix(in srgb, var(--primary) 12%, transparent);}
+.app-steps li{counter-increment:step;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-16);align-items:start;padding:calc(var(--space-4) * 5);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);}
 .app-steps h3{margin-bottom:var(--space-4);}
 .app-steps p, .app-list li, .app-faq p, .app-sdk p{color:var(--text-dim);font:var(--web-body);}
 .app-list{margin:0;padding-left:calc(var(--space-4) * 5);display:grid;gap:var(--space-12);}

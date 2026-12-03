@@ -1,3 +1,41 @@
+# PR 1 visual-audit corrections — 2026-12-03
+
+The nine audit items are implemented in the working tree of `codex/site-un-seul-style`. No commit, staging, push or PR action was attempted in this follow-up: the explicit brief assigns those steps to the parent. The earlier migration report is retained below as historical context.
+
+1. **Icon ligatures:** `companies.html`, `ai-3d.html`, `web.html` and `platforms-showcase.html` no longer contain Material icon classes. Decorative icons were removed because adjacent text already names their purpose. Comparison checks, dashes and architecture connectors use accessible inline SVGs, `currentColor`, 20 px. `tools/check-coherence.mjs` rejects any element class containing `material-symbols` or `material-icons`; regression fixtures cover both spellings and quote styles.
+2. **Web visibility:** `assets/pages/web.css` no longer paints an opaque, absolutely positioned `::before` over the hero. Its content is ordinary HTML and needs no JavaScript to become visible. Removed obsolete fixed-header spacing.
+3. **Mobile geometry:** `geometry-demo.html` wraps only the canvas and poster in `.geometry-stage`, so the activation button belongs to the scene frame. `assets/pages/geometry-demo.css` and the higher shared chrome layer place all information, presets, controls and attribution in normal flow at widths ≤820 px. The real poster is `assets/demos/geometry.webp` (20,080 bytes, 750×270), cropped from the existing desktop Geometry audit capture at `/private/tmp/claude-501/audit-pr1/dark/d-dark-localhost:8899_geometry-demo.png` (x450, y140, 750×270), excluding its UI. It is not the unrelated legacy `geometry.jpg`. Engine consent remains unchanged.
+4. **Empty frames:** `assets/pages/showcase.css` removes the opaque hero cover, exposing the actual title and introduction. `assets/scene-gate.css` keeps gallery canvases invisible until `.scene-live`, so a loading or missing model cannot cover the real poster. `assets/pages/ai-3d.css` bounds the chair preview with an explicit aspect ratio and removes the extra header offset; `ai-3d.html` removes the perpetual typing decoration. Existing model paths are unchanged.
+5. **Platforms:** `assets/pages/platforms-showcase.css` removes body header compensation and uses `--page` for the hero and CTA backgrounds. Shared header markup is retained.
+6. **Eyebrows:** removed eyebrow elements across the public HTML, including the AI/platform/Web hero badges and the playground stage label. The production section retains an ordinary heading and its accessible ID. Documentation maturity information now appears in body sentences. The checker rejects uppercase declarations with tracking greater than 0.02em regardless of family (including equivalent rem/px literals); tests cover Inter, mono and the allowed boundary. This static check cannot resolve inherited declarations across selectors.
+7. **Decoration:** `sponsors.html` and `assets/v2.css` remove the large cube and generated 01/02/03 prefixes; the work entries use one content column. `ai-3d.html` removes decorative step digits; the three app guide stylesheets remove numbered pseudo-element boxes.
+8. **Home selector:** `assets/home.css` uses two equal columns on mobile, allows labels to wrap and keeps every tab inside the available width.
+9. **Fonts:** `assets/v2.css` contains `button, input, select, textarea { font: inherit; }`. `assets/chrome.css` also overrides the viewer fallback's inline system font with `--web-small` and shared colour roles. Malformed adjacent declarations encountered in the shared button/activation overrides were repaired.
+
+`changelog.d/unreleased-site-single-style.md` records the audit fixes. No generated file, SDK source, model asset or external redirect was changed.
+
+Verification actually run:
+
+```text
+Website coherence OK (39 public pages, 40 stylesheets).
+# tests 27
+# pass 27
+# fail 0
+# tests 50
+# pass 50
+# fail 0
+Inline JavaScript syntax OK (63 scripts).
+CSS syntax OK (all site stylesheets).
+```
+
+The 27 tests are `node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs`. The existing four-file suite initially reported 48 passes and two ENOENT failures in the sparse checkout (dragon GLB and manifest absent). It then passed all 50 from the already prepared `/private/tmp/sceneview-site-tests` fixture directory with `SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests`; its `tools` and `website-static` links read this checkout. No sparse checkout expansion was performed. Inline classic scripts were compiled with Node's `vm.Script`; all CSS was parsed recursively with tinycss2. `git diff --check` passes.
+
+**Pending parent verification:** no browser was opened and no new screenshot matrix was produced, per the brief. The parent must rerun the 53-page light/dark audit at 375×812 and 1440×900, including no-JavaScript Web visibility, Geometry flow after activation, the chair poster during model loading/failure, header alignment and computed control/fallback fonts. These visual outcomes remain unverified locally. No SDK build was needed.
+
+**Device actions:** none. No ADB commands, package installs/uninstalls/launches, device or emulator starts/stops, or server changes.
+
+---
+
 # Single-style website migration
 
 This work extends the existing WIP on `codex/site-un-seul-style`. No SDK source, generated design tokens, redirect destinations or page URLs were changed. No push or PR creation was performed; the parent script owns those steps.
