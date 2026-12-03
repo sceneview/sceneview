@@ -49,6 +49,7 @@
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
+      <p class="note lab-hint" id="lab-hint">Tap <strong>View in 3D</strong> on the scene to start the measurement. The numbers below fill in as each step finishes; a dash means the step has not run yet.</p>
       <div class="key"><strong id="k-full">–</strong><span>full scene, ms after navigation</span></div>
       <h2>Device</h2>
       <dl>
@@ -70,7 +71,8 @@
         <div class="row"><dt>Frame time</dt><dd id="l-frame">–</dd></div>
       </dl>
       <h2>Models</h2>
-      <div class="table">
+      <p class="note" id="models-empty">Each model is listed here once it has loaded.</p>
+      <div class="table" id="models-table" hidden>
         <table class="stacked-table">
           <thead><tr><th scope="col" data-label="Entry">Entry</th><th scope="col" data-label="MB">MB</th><th scope="col" data-label="Triangles">Triangles</th><th scope="col" data-label="At, ms">At, ms</th></tr></thead>
           <tbody id="models"></tbody>
@@ -169,6 +171,8 @@
         return '<tr><td class="out" data-label="Entry">' + f.id + '</td><td class="out" colspan="3" data-label="Status">failed</td></tr>';
       }));
       $('models').innerHTML = rows.join('');
+      $('models-empty').hidden = rows.length > 0; $('models-table').hidden = rows.length === 0;
+      if (rows.length || stats.completeAt != null) $('lab-hint').hidden = true;
     }
 
     // Frame time: the gap between drawn frames. The steady figure is read over 5 s once

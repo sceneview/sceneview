@@ -107,13 +107,13 @@
 
 <label for="clip-choice">Animation clip</label>
 <span class="select-control"><select id="clip-choice" disabled class="field">
-<option>No model loaded yet</option></select></span>
-<p id="model-activation-note" class="note">Activate the 3D preview above to open your own model.</p>
+<option>Listed in the 3D view</option></select></span>
 <form id="model-form">
 <label for="model-url">Model URL</label>
 <input id="model-url" disabled name="url" type="url" placeholder="https://…/model.glb" required class="field">
 <p class="note">GLB, glTF or 3MF. The host must allow CORS requests.</p>
-<button class="button primary btn btn--primary" type="submit" id="load-model" disabled>Load model</button></form>
+<button class="button primary btn btn--primary" type="submit" id="load-model" disabled aria-describedby="model-activation-note">Load model</button>
+<p id="model-activation-note" class="note">Tap <strong>View in 3D</strong> on the scene above first: loading your own model, from a link or a file, needs the 3D view.</p></form>
 <div class="upload">
 <label class="button btn btn--secondary" for="model-file">Choose a local GLB or 3MF</label>
 <input id="model-file" disabled type="file" accept=".glb,.3mf" class="file-input">
