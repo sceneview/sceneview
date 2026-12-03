@@ -1,0 +1,2 @@
+<!-- category: Tests -->
+- CI: the site deploy and the release's API-docs deploy now wait for the GitHub Pages build of the deployed commit instead of superseding it with a second build (which showed about half of all Pages builds as failed), retries a build that errored or hung at most 3 times, and goes red if the site still did not rebuild. The Unit tests and Flutter plugin test steps rerun, at most 3 runs, when Maven Central answers HTTP 429 (#5437).

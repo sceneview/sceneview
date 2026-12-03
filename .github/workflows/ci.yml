@@ -159,6 +159,8 @@ jobs:
       app-store-scripts: ${{ steps.filter.outputs.app-store-scripts }}
       agent-rules-versions: ${{ steps.filter.outputs.agent-rules-versions }}
       play-store-scripts: ${{ steps.filter.outputs.play-store-scripts }}
+      # pages-build-ensure.sh and retry-on-429.sh — gates `ci-retry-scripts`.
+      ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
       # arsceneview, the AR demos and the replay bench — gates `ar-replay`.
       ar: ${{ steps.filter.outputs.ar }}
@@ -367,6 +369,13 @@ jobs:
               - 'pro/gpt-store/gpt-instructions.md'
               - 'agents/OPENAI-PLUGIN.md'
               - 'context7.json'
+            # The Pages-build check and the Maven 429 rerun, with their
+            # offline suite (stubbed curl/date/sleep, no network, no secrets).
+            ci-retry-scripts:
+              - '.github/workflows/ci.yml'
+              - '.github/scripts/pages-build-ensure.sh'
+              - '.github/scripts/retry-on-429.sh'
+              - '.github/scripts/test-pages-build-ensure.sh'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'
@@ -406,6 +415,7 @@ jobs:
             app-store-scripts=${{ steps.filter.outputs.app-store-scripts }}
             agent-rules-versions=${{ steps.filter.outputs.agent-rules-versions }}
             play-store-scripts=${{ steps.filter.outputs.play-store-scripts }}
+            ci-retry-scripts=${{ steps.filter.outputs.ci-retry-scripts }}
             website-sitemap=${{ steps.filter.outputs.website-sitemap }}
             ar=${{ steps.filter.outputs.ar }}
         run: |
@@ -598,6 +608,22 @@ jobs:
 
       - name: Run the offline App Store script tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
+
+  # Offline tests for the Pages-build check (docs.yml, release.yml) and the
+  # Maven Central 429 rerun (Unit tests, Flutter plugin tests).
+  ci-retry-scripts:
+    name: CI retry scripts tests
+    needs: changes
+    if: inputs.force-all || needs.changes.outputs.ci-retry-scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Run the offline retry-script tests
+        run: bash .github/scripts/test-pages-build-ensure.sh
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
@@ -793,7 +819,8 @@ jobs:
       # the Android source graph without separate library analyses.
       - name: Lint
         if: inputs.force-all || needs.changes.outputs.android == 'true'
-        run: ./gradlew :samples:android-demo:lintDebug --stacktrace
+        # Rerun only on a Maven Central HTTP 429 (job 144324229215, 03/12).
+        run: bash .github/scripts/retry-on-429.sh ./gradlew :samples:android-demo:lintDebug --stacktrace
 
       # detekt is applied to every Kotlin Android/KMP subproject in
       # build.gradle with a hand-tuned config (buildSrc/config/detekt/detekt.yml).
@@ -915,8 +942,13 @@ jobs:
         # (`androidx.compose.ui:ui-test-manifest`). Fixed by declaring that
         # manifest entry directly in `samples/android-demo/src/main/AndroidManifest.xml`;
         # this task makes a regression of that fix fail a PR.
+        #
+        # `retry-on-429.sh`: Maven Central rate-limits hosted runners (HTTP
+        # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03). It
+        # reruns this command, at most 3 runs, only when the output shows a
+        # 429; a test failure is returned on the first run.
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew \
             :sceneview:testDebugUnitTest \
             :arsceneview:testDebugUnitTest \
             :sceneview-core:androidTest \
@@ -1201,10 +1233,14 @@ jobs:
       #   * results land under the demo's shared build dir (asserted below),
       #     not under `flutter/sceneview_flutter/android/build`.
       - name: Unit-test the Flutter plugin's Android Kotlin
+        # Rerun only on a Maven Central HTTP 429 (see the Unit tests step);
+        # RETRY_429_LOG keeps the last run's output for the assertion below.
+        env:
+          RETRY_429_LOG: ${{ runner.temp }}/flutter-android-test.log
         run: |
-          set -o pipefail
-          ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
-            --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/flutter-android-test.log"
+          bash .github/scripts/retry-on-429.sh \
+            ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
+            --console=plain --stacktrace
 
       # A green Gradle exit is not proof a test ran: an emptied or moved test
       # source set makes the task NO-SOURCE and the build succeeds. Count the
