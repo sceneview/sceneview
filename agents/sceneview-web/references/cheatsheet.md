@@ -143,7 +143,7 @@ SceneView.create(canvas, configure = {
     noEnvironment()
     cameraControls(true)
     autoRotate(true)
-})
+}) { sceneView -> sceneView.startRendering() }
 ```
 
 ### `SceneView` instance methods (Kotlin/JS)
