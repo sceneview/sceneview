@@ -21,7 +21,7 @@ Artifacts unchanged: `io.github.sceneview:sceneview:4.79.0` for 3D-only,
 | Old (3.x) | New (4.x) |
 | --- | --- |
 | `modelLoader.createModel("model.glb")` (sync, blocks) | `rememberModelInstance(modelLoader, "model.glb")` (Composable, **nullable while loading**) |
-| `modelLoader.createModelInstance(model)` | `rememberModelInstance(modelLoader, instance)` |
+| `modelLoader.createModelInstance("models/model.glb")` | `rememberModelInstance(modelLoader, "models/model.glb")` |
 
 **Always handle the null:** the first recomposition pass returns `null`.
 

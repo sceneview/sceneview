@@ -75,7 +75,7 @@ SceneView.create(canvas, configure = {
         direction(0.6f, -1.0f, -0.8f)
     }
     environment("https://…/ibl.ktx", skyboxUrl = "https://…/sky.ktx")
-})
+}) { sceneView -> sceneView.startRendering() }
 ```
 
 ## 6. WebXR AR — render a glTF on a detected surface
