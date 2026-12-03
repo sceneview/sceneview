@@ -28,11 +28,11 @@ class DeepLinkSpatialAnswerTest {
     @Test fun answerIsRestrictedToSpatialAnswerAndTrustedRoutes() {
         for (link in listOf(
             "sceneview://demo/model-viewer?answer=test",
-            "https://sceneview.github.io/open?demo=model-viewer&answer=test",
+            "https://sceneview.dev/open?demo=model-viewer&answer=test",
             "sceneview://evil/spatial-answer?answer=test",
             "https://evil.example/open?demo=spatial-answer&answer=test",
-            "https://sceneview.github.io/other?demo=spatial-answer&answer=test",
-            "ftp://sceneview.github.io/open?demo=spatial-answer&answer=test",
+            "https://sceneview.dev/other?demo=spatial-answer&answer=test",
+            "ftp://sceneview.dev/open?demo=spatial-answer&answer=test",
         )) assertNull(link, DeepLinkRouter.parseAnswer(Uri.parse(link)))
         assertNull(DeepLinkRouter.parseAnswer(null))
     }

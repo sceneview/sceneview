@@ -2612,10 +2612,10 @@ private fun ShareResultBody(
             ) { Text("Copy path") }
         }
         Text(
-            "To view: drop the .rrd file onto sceneview.github.io/rerun/.\n\n" +
+            "To view: drop the .rrd file onto sceneview.dev/rerun/.\n\n" +
                 "To share: host the file at a public HTTPS address ending in .rrd, " +
                 "with cross-origin requests (CORS) allowed. Then send " +
-                "https://sceneview.github.io/rerun/?url=<encoded-public-url> " +
+                "https://sceneview.dev/rerun/?url=<encoded-public-url> " +
                 "using that address.",
             style = MaterialTheme.typography.bodySmall,
         )

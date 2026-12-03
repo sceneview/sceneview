@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Latest demo id parsed from a deep-link intent (`sceneview://demo/<id>`
-     * today, `https://sceneview.github.io/open?demo=<id>` once App-Links
+     * today, `https://sceneview.dev/open?demo=<id>` once App-Links
      * verification ships). Updated from both `onCreate` (cold start) and
      * [onNewIntent] (warm start with the activity already in the
      * background). The Compose UI observes this and navigates when it

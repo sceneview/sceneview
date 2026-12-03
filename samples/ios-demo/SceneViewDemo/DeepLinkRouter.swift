@@ -10,11 +10,12 @@ import Foundation
 ///    `Info.plist`, no Universal Links verification needed). The id is
 ///    the last path component.
 ///
-/// 2. **Verified Universal Links** (future) —
-///    `https://sceneview.github.io/open?demo=<id>`. Pulled from the
-///    `demo` query parameter. Will become live once
-///    `/.well-known/apple-app-site-association` ships on github.io with
-///    the published TEAM_ID + bundle id.
+/// 2. **Verified Universal Links** —
+///    `https://sceneview.dev/open?demo=<id>`. Pulled from the
+///    `demo` query parameter, verified against
+///    `https://sceneview.dev/.well-known/apple-app-site-association`.
+///    Links on the former host `sceneview.github.io` are still parsed
+///    (`hostHttpsLegacy`).
 ///
 /// The id must match an entry in `allowedDemos` — we don't blindly
 /// route to user-provided strings (closed registry, prevents trivial
@@ -45,8 +46,13 @@ enum DeepLinkRouter {
     /// Custom URL host. Only `demo` is supported today.
     static let hostCustom: String = "demo"
 
-    /// Hostname for verified Universal Links (future).
-    static let hostHttps: String = "sceneview.github.io"
+    /// Hostname for verified Universal Links.
+    static let hostHttps: String = "sceneview.dev"
+
+    /// The site's previous host. It now answers 301 to `hostHttps`, so Apple can no
+    /// longer verify it and the entitlements no longer declare it. Links already shared
+    /// with it are still parsed.
+    static let hostHttpsLegacy: String = "sceneview.github.io"
 
     /// Path prefix on the Universal Links host.
     static let pathHttps: String = "/open"
@@ -178,7 +184,7 @@ enum DeepLinkRouter {
             let last = url.lastPathComponent
             return (last.isEmpty || last == "/") ? nil : last
         case "https", "http":
-            guard url.host?.lowercased() == hostHttps else { return nil }
+            guard let host = url.host?.lowercased(), host == hostHttps || host == hostHttpsLegacy else { return nil }
             guard url.path.hasPrefix(pathHttps) else { return nil }
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let demo = comps?.queryItems?.first { $0.name == queryParam }?.value

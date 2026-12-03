@@ -111,7 +111,7 @@ enum OutboundTarget: String, Sendable {
         if host.hasSuffix("apps.apple.com") || host.hasSuffix("play.google.com") || url.scheme == "itms-apps" {
             return .store
         }
-        if host.hasSuffix("sceneview.github.io") || host.hasPrefix("docs.") || host.contains("developer.apple.com") {
+        if host.hasSuffix("sceneview.dev") || host.hasSuffix("sceneview.github.io") || host.hasPrefix("docs.") || host.contains("developer.apple.com") {
             return .docs
         }
         return .other

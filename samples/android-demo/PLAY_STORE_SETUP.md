@@ -122,7 +122,7 @@ with the importable CSV next to it.
 
 ### Privacy Policy
 
-Use the published policy at <https://sceneview.github.io/privacy.html> (source:
+Use the published policy at <https://sceneview.dev/privacy.html> (source:
 [`website-static/privacy.html`](../../website-static/privacy.html) — the only copy
 to edit).
 

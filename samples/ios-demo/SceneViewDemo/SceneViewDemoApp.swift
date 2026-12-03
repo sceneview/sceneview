@@ -23,7 +23,7 @@ extension NSColor {
 @main
 struct SceneViewDemoApp: App {
     /// Demo id parsed from a deep-link URL (`sceneview://demo/<id>` or, in the
-    /// future once Universal Links ship, `https://sceneview.github.io/open?demo=<id>`).
+    /// future once Universal Links ship, `https://sceneview.dev/open?demo=<id>`).
     /// Reset to `nil` after presentation so a config change doesn't replay it.
     @State private var pendingDeepLinkDemo: String?
 

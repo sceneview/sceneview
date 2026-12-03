@@ -44,14 +44,14 @@ the Android one) uses to script through every demo for screenshot automation.
 
 ### Universal Link (works on device once App-Links verification ships)
 
-`https://sceneview.github.io/open?demo=<id>` resolves to the same registry
+`https://sceneview.dev/open?demo=<id>` resolves to the same registry
 once the App-Links / `apple-app-site-association` file is signed and
 deployed. From mobile Safari today the URL opens the SwiftUI app router
-in-browser (`sceneview.github.io/open/index.html` redirects to the App Store
+in-browser (`sceneview.dev/open/index.html` redirects to the App Store
 listing if the app isn't installed); from the simulator:
 
 ```bash
-xcrun simctl openurl booted "https://sceneview.github.io/open?demo=ar-rerun"
+xcrun simctl openurl booted "https://sceneview.dev/open?demo=ar-rerun"
 ```
 
 ## Requirements

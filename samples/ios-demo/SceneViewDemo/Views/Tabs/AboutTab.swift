@@ -109,10 +109,10 @@ struct AboutTab: View {
         AboutGroup(title: "Learn") {
             AboutRow(icon: "book.fill", tint: SceneViewTokens.HomeColor.primary,
                      title: "Documentation", subtitle: "Guides, API reference, recipes",
-                     destination: .link(URL(string: "https://sceneview.github.io")))
+                     destination: .link(URL(string: "https://sceneview.dev")))
             AboutRow(icon: "cube.transparent", tint: SceneViewTokens.HomeColor.secondary,
                      title: "3D Playground", subtitle: "Try every feature in the browser",
-                     destination: .link(URL(string: "https://sceneview.github.io/playground.html")))
+                     destination: .link(URL(string: "https://sceneview.dev/playground.html")))
             AboutRow(icon: "chevron.left.forwardslash.chevron.right", tint: SceneViewTokens.HomeColor.tertiary,
                      title: "Source on GitHub", subtitle: "Code, issues and discussions",
                      destination: .link(URL(string: Self.repository)))

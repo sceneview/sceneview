@@ -12,10 +12,10 @@ import android.net.Uri
  *    AndroidManifest, no store verification needed). The id is the
  *    last path segment.
  *
- * 2. **Verified App-Links** (future) — `https://sceneview.github.io/open?demo=<id>`.
- *    Pulled from the `demo` query parameter. Will become live once
- *    `/.well-known/assetlinks.json` ships on github.io with the
- *    published Play Store keystore SHA-256.
+ * 2. **Verified App-Links** — `https://sceneview.dev/open?demo=<id>`.
+ *    Pulled from the `demo` query parameter, verified against
+ *    `https://sceneview.dev/.well-known/assetlinks.json`. Links on the
+ *    former host `sceneview.github.io` are still parsed ([HOST_HTTPS_LEGACY]).
  *
  * The id must match an entry in [registry] (defaults to [ALL_DEMOS]) —
  * we don't blindly navigate to user-provided strings, both because the
@@ -36,8 +36,20 @@ internal object DeepLinkRouter {
     /** Custom URL host. Only `demo` is supported today. */
     const val HOST_CUSTOM: String = "demo"
 
-    /** Hostname for verified App-Links (future). */
-    const val HOST_HTTPS: String = "sceneview.github.io"
+    /** Hostname for verified App-Links: the site that serves `/.well-known/assetlinks.json`. */
+    const val HOST_HTTPS: String = "sceneview.dev"
+
+    /**
+     * The site's previous host. It now answers 301 to [HOST_HTTPS], so it can no longer be
+     * verified (Android does not follow redirects for `assetlinks.json`) and the manifest no
+     * longer declares it. Links already shared with it are still parsed, should one reach
+     * the app (an older install, a chooser).
+     */
+    const val HOST_HTTPS_LEGACY: String = "sceneview.github.io"
+
+    /** True for [HOST_HTTPS] and [HOST_HTTPS_LEGACY], case-insensitive. */
+    fun isAppLinkHost(host: String?): Boolean =
+        host.equals(HOST_HTTPS, ignoreCase = true) || host.equals(HOST_HTTPS_LEGACY, ignoreCase = true)
 
     /** Path prefix on the App-Links host. */
     const val PATH_HTTPS: String = "/open"
@@ -577,7 +589,7 @@ internal object DeepLinkRouter {
                 data.lastPathSegment?.takeIf { it.isNotBlank() }
             }
             "https", "http" -> {
-                if (!data.host.equals(HOST_HTTPS, ignoreCase = true)) return null
+                if (!isAppLinkHost(data.host)) return null
                 if (data.path?.startsWith(PATH_HTTPS) != true) return null
                 data.getQueryParameter(QUERY_PARAM)?.takeIf { it.isNotBlank() }
             }

@@ -24,8 +24,8 @@ class RerunSaveUxTest {
         for (url in listOf(
             null,
             "file:///home/dev/recording.rrd",
-            "https://sceneview.github.io/rerun/?url=file%3A%2F%2F%2Fhome%2Fdev%2Fa.rrd",
-            "https://sceneview.github.io/rerun/?url=file:///home/dev/a.rrd",
+            "https://sceneview.dev/rerun/?url=file%3A%2F%2F%2Fhome%2Fdev%2Fa.rrd",
+            "https://sceneview.dev/rerun/?url=file:///home/dev/a.rrd",
         )) {
             assertEquals(null, rerunShareableViewerUrl(url))
         }
@@ -37,7 +37,7 @@ class RerunSaveUxTest {
             "https%3A%2F%2Fexample.com%2Frecording.rrd",
             "https://example.com/recording.rrd",
         )) {
-            val url = "https://sceneview.github.io/rerun/?url=$recording"
+            val url = "https://sceneview.dev/rerun/?url=$recording"
             assertEquals(url, rerunShareableViewerUrl(url))
         }
     }
@@ -47,12 +47,12 @@ class RerunSaveUxTest {
         for (url in listOf(
             "",
             "not a URL",
-            "https://sceneview.github.io/rerun/",
-            "https://sceneview.github.io/rerun/?url=%zz",
-            "https://sceneview.github.io/rerun/?url=http://example.com/recording.rrd",
-            "https://sceneview.github.io/rerun/?url=https:///recording.rrd",
-            "https://sceneview.github.io/rerun/?url=https://example.com/model.glb",
-            "http://sceneview.github.io/rerun/?url=https://example.com/recording.rrd",
+            "https://sceneview.dev/rerun/",
+            "https://sceneview.dev/rerun/?url=%zz",
+            "https://sceneview.dev/rerun/?url=http://example.com/recording.rrd",
+            "https://sceneview.dev/rerun/?url=https:///recording.rrd",
+            "https://sceneview.dev/rerun/?url=https://example.com/model.glb",
+            "http://sceneview.dev/rerun/?url=https://example.com/recording.rrd",
         )) {
             assertEquals(null, rerunShareableViewerUrl(url))
         }

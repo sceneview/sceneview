@@ -62,7 +62,7 @@ class OpenedModelIntentTest {
         )
         assertNull(
             OpenedModelIntent.modelUri(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://sceneview.github.io/open?demo=ar-placement"))
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://sceneview.dev/open?demo=ar-placement"))
             )
         )
     }

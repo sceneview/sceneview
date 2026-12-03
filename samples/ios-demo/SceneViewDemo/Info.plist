@@ -370,12 +370,12 @@
 	<key>SketchfabAPIKey</key>
 	<string>$(SKETCHFAB_API_KEY)</string>
 	<!--
-		Deep-link entry: scan a QR code on sceneview.github.io / README /
+		Deep-link entry: scan a QR code on sceneview.dev / README /
 		docs and land directly on the matching demo screen. Custom scheme
 		mirrors the Android intent-filter (`AndroidManifest.xml`).
 		See .claude/plans/rerun-deeplinks-and-qr.md for the full plan and
 		the verified-Universal-Links follow-up that needs a TEAM_ID +
-		`apple-app-site-association` published on github.io.
+		`apple-app-site-association` published on sceneview.dev.
 	-->
 	<key>CFBundleURLTypes</key>
 	<array>

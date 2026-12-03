@@ -245,7 +245,7 @@
             </intent-filter>
 
             <!--
-                Deep-link entry: scan a QR code on sceneview.github.io / README /
+                Deep-link entry: scan a QR code on sceneview.dev / README /
                 docs and land directly on the matching demo screen.
                 See website-static/.well-known/README.md for the verification
                 state and follow-up steps.
@@ -264,8 +264,11 @@
                 `website-static/.well-known/assetlinks.json`, which lists the
                 Play App Signing SHA-256 and the upload key.
 
-                Scope, deliberately narrow (#3366): host `sceneview.github.io`
-                AND path prefix `/open`. Never widen this to a bare
+                Scope, deliberately narrow (#3366): host `sceneview.dev`
+                AND path prefix `/open`. The former host `sceneview.github.io`
+                is NOT declared: it now answers 301 to sceneview.dev, Android
+                does not follow redirects for assetlinks.json, and on Android
+                11 and lower one unverifiable host makes the whole filter fail. Never widen this to a bare
                 `<data android:scheme="https" />` — a host-less https filter
                 makes the demo a candidate for every https link on the device
                 and it can win the chooser, stealing links (and taps) from
@@ -293,7 +296,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="sceneview.github.io" android:pathPrefix="/open" />
+                <data android:scheme="https" android:host="sceneview.dev" android:pathPrefix="/open" />
             </intent-filter>
 
             <!--

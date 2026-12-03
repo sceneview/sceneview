@@ -19,7 +19,7 @@
 	<true/>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>applinks:sceneview.github.io</string>
+		<string>applinks:sceneview.dev</string>
 	</array>
 </dict>
 </plist>
