@@ -1,182 +1,82 @@
-# SceneView Design
+# DESIGN.md — the one design reference
 
-The theme and its tokens for every SceneView surface: the website (`website-static/`), the
-docs (`docs/`), the Android demo (`samples/android-demo`), the iOS demo (`samples/ios-demo`),
-the other samples, store listings and videos.
+Read this before you touch any screen, page, stylesheet or theme. It is the same file in every
+repository (SceneView, its sites, 3D AR Viewer, Will It Fit, Shopify 3D). The source lives in
+`profile-private/design/` (`tokens.json` + this file); copies are generated, never edited in place.
+Visual catalogue: Claude Design System "SceneView Studio Design System" (mirror, read-only).
 
----
+## 1. What we are
 
-## Colour
+One studio, four products, one system. Each product keeps one signature colour; everything else
+is shared. We make tools people use, so the page or the screen is about the product working, not
+about us decorating it.
 
-### One source colour, generated roles
-
-Every colour role is generated from **one source colour, `#005BC1`**, scheme **Fidelity**,
-contrast level 0, with Google's
-[`@material/material-color-utilities`](https://www.npmjs.com/package/@material/material-color-utilities)
-(v0.4.0, `SchemeFidelity` + `MaterialDynamicColors`).
-
-Fidelity keeps the brand blue: `primary-container` is the source `#005BC1` itself in both
-themes, and `primary` is its AA tone `#004494` (light) / `#ADC6FF` (dark). Every `on-*` pair
-below reaches at least 4.5:1 on its matching ground (WCAG 2.2 formula on the hex values; the
-tightest is `on-primary-container` on `primary-container`, 4.55:1). Other combinations are not
-covered by that figure.
-
-| Role | Light | Dark |
-|---|---|---|
-| `primary` | `#004494` | `#ADC6FF` |
-| `on-primary` | `#FFFFFF` | `#002E69` |
-| `primary-container` | `#005BC1` | `#005BC1` |
-| `on-primary-container` | `#C9D9FF` | `#C9D9FF` |
-| `secondary` | `#4B5E86` | `#B3C6F4` |
-| `on-secondary` | `#FFFFFF` | `#1B3055` |
-| `secondary-container` | `#BBCFFD` | `#33466D` |
-| `on-secondary-container` | `#44587F` | `#A1B5E2` |
-| `tertiary` | `#7C2F00` | `#FFB595` |
-| `on-tertiary` | `#FFFFFF` | `#571E00` |
-| `tertiary-container` | `#A33F00` | `#A33F00` |
-| `on-tertiary-container` | `#FFCFBB` | `#FFCFBB` |
-| `error` | `#BA1A1A` | `#FFB4AB` |
-| `on-error` | `#FFFFFF` | `#690005` |
-| `error-container` | `#FFDAD6` | `#93000A` |
-| `on-error-container` | `#93000A` | `#FFDAD6` |
-| `surface-dim` | `#D8D9E2` | `#11131A` |
-| `surface` | `#F9F9FF` | `#11131A` |
-| `surface-bright` | `#F9F9FF` | `#373940` |
-| `surface-container-lowest` | `#FFFFFF` | `#0C0E14` |
-| `surface-container-low` | `#F2F3FC` | `#191B22` |
-| `surface-container` | `#ECEDF6` | `#1D2026` |
-| `surface-container-high` | `#E7E7F1` | `#272A31` |
-| `surface-container-highest` | `#E1E2EB` | `#32353C` |
-| `on-surface` | `#191B22` | `#E1E2EB` |
-| `on-surface-variant` | `#424753` | `#C2C6D5` |
-| `outline` | `#727784` | `#8C909E` |
-| `outline-variant` | `#C2C6D5` | `#424753` |
-| `inverse-surface` | `#2E3037` | `#E1E2EB` |
-| `inverse-on-surface` | `#EFF0F9` | `#2E3037` |
-| `inverse-primary` | `#ADC6FF` | `#005BC0` |
-| `scrim` | `#000000` | `#000000` |
-| `shadow` | `#000000` | `#000000` |
-| `surface-variant` | `#DEE2F1` | `#424753` |
-| `surface-tint` | `#005BC0` | `#ADC6FF` |
-| `primary-fixed` / `primary-fixed-dim` | `#D8E2FF` / `#ADC6FF` | same |
-| `on-primary-fixed` / `on-primary-fixed-variant` | `#001A41` / `#004493` | same |
-| `secondary-fixed` / `secondary-fixed-dim` | `#D8E2FF` / `#B3C6F4` | same |
-| `on-secondary-fixed` / `on-secondary-fixed-variant` | `#021A3F` / `#33466D` | same |
-| `tertiary-fixed` / `tertiary-fixed-dim` | `#FFDBCC` / `#FFB595` | same |
-| `on-tertiary-fixed` / `on-tertiary-fixed-variant` | `#351000` / `#7C2E00` | same |
-
-A Compose `lightColorScheme` / `darkColorScheme` call that omits a role fills it with the M3
-baseline purple, so every role, the `*-fixed` ones included, is set explicitly.
-
-**Semantic colours** (M3 custom colours, same utility, `customColor` unblended, so green stays
-green and orange stays orange):
-
-| Role | Light | Dark |
-|---|---|---|
-| `success` / `on-success` | `#006E2A` / `#FFFFFF` | `#73DC82` / `#003912` |
-| `success-container` / `on-success-container` | `#8FFA9B` / `#002108` | `#00531E` / `#8FFA9B` |
-| `warning` / `on-warning` | `#954A00` / `#FFFFFF` | `#FFB785` / `#502500` |
-| `warning-container` / `on-warning-container` | `#FFDCC6` / `#301400` | `#713700` / `#FFDCC6` |
-
-### Where the values live
-
-| Surface | File | Format |
-|---|---|---|
-| Web | `website-static/assets/tokens.css` | CSS custom properties named after the official M3 web tokens, `--md-sys-color-<role>`; light on `:root`, dark under `prefers-color-scheme: dark` and `[data-theme="dark"]`. Font stacks: `--md-ref-typeface-plain`, `--md-ref-typeface-code` |
-| Docs (MkDocs Material) | `docs/docs/stylesheets/extra.css` | The same values, mapped onto MkDocs Material's palette variables |
-| Android (Compose) | `samples/android-demo/src/main/java/io/github/sceneview/demo/theme/Color.kt` (values) and `theme/Theme.kt` (schemes) | `lightColorScheme(…)` / `darkColorScheme(…)` with every role above, read through `MaterialTheme.colorScheme.<role>`; `dynamicColor` defaults to `false` |
-| Android 3D scene | `samples/android-demo/src/main/java/io/github/sceneview/demo/SceneViewColors.kt` | Colours of materials inside a scene (floor, grid, props): scene content, not UI tokens |
-| Apple (SwiftUI) | `samples/ios-demo/SceneViewDemo/Theme.swift` | System colours plus one `AccentColor` asset: `primary` light `#004494`, dark `#ADC6FF`. SwiftUI's default white label on `#ADC6FF` is 1.7:1; `on-primary` (`#FFFFFF` light, `#002E69` dark) is the matching label colour |
-
----
-
-## Typography
-
-M3 type scale and the closest HIG text style:
-
-| M3 role | Size / line height (sp; web: px at 16 px root) | Weight | Closest HIG style |
+| Product | Brand token | Light | Dark |
 |---|---|---|---|
-| Display Large | 57 / 64 | 400 | — (web hero only) |
-| Display Medium | 45 / 52 | 400 | — |
-| Display Small | 36 / 44 | 400 | Large Title (34) |
-| Headline Large | 32 / 40 | 400 | — |
-| Headline Medium | 28 / 36 | 400 | Title 1 (28) |
-| Headline Small | 24 / 32 | 400 | Title 2 (22) |
-| Title Large | 22 / 28 | 400 | Title 3 (20) |
-| Title Medium | 16 / 24 | 500 | Headline (17, semibold) |
-| Title Small | 14 / 20 | 500 | Subheadline (15, semibold) |
-| Body Large | 16 / 24 | 400 | Body (17) |
-| Body Medium | 14 / 20 | 400 | Subheadline (15) |
-| Body Small | 12 / 16 | 400 | Footnote (13) |
-| Label Large | 14 / 20 | 500 | Callout (16) |
-| Label Medium | 12 / 16 | 500 | Caption 1 (12) |
-| Label Small | 11 / 16 | 500 | Caption 2 (11) |
+| SceneView (SDK, demo, sceneview.dev) | `brand-sceneview` | cobalt #1346D1 | #7D9BFF |
+| 3D AR Viewer (ARMV) | `brand-armv` | copper #B86A3C | #D98E5F |
+| Will It Fit (+ FitPrint) | `brand-wif` | terracotta #C64220 | #E5714F |
+| Shopify 3D | `brand-shopify` | emerald #0B6E41 | #3FBF85 |
 
----
+Themes: `sceneview-*` (apps, sceneview.dev, dark by default), `armv-*` (app), `studio-*`
+(thomasgorisse.github.io: paper #EEEBE5 / ink #1B1A17, light by default). Every theme has light and dark.
 
-## Elevation
+## 2. Rules that never bend
 
-M3 tonal elevation levels:
+1. **Roles, never hex.** Code names roles (`page`, `surface`, `text`, `text-dim`, `primary`,
+   `accent`, `brand-*`…). A literal colour in a component is a bug. Every fill owns its ink (`on-*`).
+2. **One brand colour per screen.** The brand marks the one main action or the product's name.
+   Selection is the inverse pair (`inverse` / `on-inverse`), never the brand colour.
+3. **Type.** Apps: the platform face (Roboto, SF Pro), eight styles (`display`, `title`, `headline`,
+   `body`, `label`, `caption`, `micro`, `figure`). Sites: Inter, six styles (`web-display` …
+   `web-code`), JetBrains Mono only for code and measured values. No serif, no display face, no
+   third family. A style comes from the theme; a `fontSize`, `fontFamily` or `font-family` written in a
+   screen is a bug.
+4. **One of each.** One header, one footer, one stylesheet per site. One sheet, one toast host,
+   one state view, one Back policy per app. A new variant is a change to this file first.
+5. **Shape.** Controls are capsules (`radius-full`), containers `radius-card` (20), sheets
+   `radius-sheet` (28), media in a card `radius-media` (12). Cards are flat; only what floats has a shadow.
+6. **Space** comes from the 4-point scale (`space-4` … `space-48`). Gutter 16, gap 12, sections 24+.
+7. **Contrast** is measured: 4.5:1 text, 3:1 icons, control edges and focus, in every theme.
 
-| Level | Role | Typical component |
-|---|---|---|
-| 0 | `surface` | Page, screen, top app bar at rest |
-| 1 | `surface-container-low` | Bottom sheet, elevated content area |
-| 2 | `surface-container` | Navigation bar / rail, menu, scrolled top app bar |
-| 3 | `surface-container-high` | Dialog, search bar, a card inside a sheet |
-| 4 | `surface-container-highest` | Filled card, filled text field, tile on a card |
+## 3. 3D and AR
 
----
+- 3D is there to prove the product works, never to decorate. It sits in a frame, on the page's own
+  ground (`stage` is dark only inside full-frame scene screens), never on a white box in a dark page.
+- Sites: at most one live canvas per page. On mobile (≤ 820 px, coarse pointer, reduced motion,
+  Save-Data) no 3D engine loads: a real poster (WebP ≤ 150 kB, rendered from the real model) and
+  "View in 3D" on tap. No scroll-driven 3D, no fixed full-screen canvas.
+- Apps: the scene comes first; chrome floats on `scene-glass` (over 3D) or `ar-scrim` (over the
+  camera, dark in every theme) and declares the rectangle it covers.
 
-## Shape and layout
+## 4. Banned (the slop list)
 
-M3 default corners:
+Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 
-|---|---|
-| Card | 12 dp (M3 medium) |
-| Bottom sheet (top corners), dialog | 28 dp (M3 extra-large) |
-| Buttons, FAB-like round controls, search bar | Full (pill) |
-| Chip, menu, small tile | 8 dp (M3 small) |
-| Text field (filled, top corners) | 4 dp (M3 extra-small) |
+- Gradient text (`background-clip: text`), purple-to-blue gradients, glow, glassmorphism outside scene chrome.
+- Centred hero blocks with a giant headline over nothing; `100vh` heroes; decorative "01 / 02 / 03".
+- Mono uppercase eyebrows with wide tracking; emoji as section markers; icon-in-a-rounded-square cards
+  in a 3×2 grid; a left accent bar on cards; the same radius and shadow on every block.
+- Pastel pill buttons in several colours; more than one primary button in view.
+- Superlatives in copy: stunning, seamless, next-gen, cutting-edge, unleash, elevate, ultimate,
+  revolutionary, game-changer, world-class, "haute couture". Say what it does, with a number.
+- AI-generated images on product pages. Every product visual is a real capture or a real model.
+- Version numbers typed by hand in a page (read them at build time) and dates that go stale.
+- Empty frames, bare spinners, sections that only make sense with an animation that no longer runs.
 
-- M3 window classes: compact < 600 dp, medium 600–839, expanded 840–1199, large ≥ 1200.
-  Default margins: 16 dp in compact, 24 dp from medium up.
-- M3 web motion tokens: standard / emphasized `cubic-bezier(0.2, 0, 0, 1)`, emphasized
-  decelerate `cubic-bezier(0.05, 0.7, 0.1, 1)`, emphasized accelerate
-  `cubic-bezier(0.3, 0, 0.8, 0.15)`.
+## 5. How a design change ships
 
----
+1. **New page, screen or component:** a mock-up first, in a Claude "Design" canvas built on this
+   system. Thomas approves the canvas. Then code.
+   **A change that only reuses what exists** goes straight to code.
+2. Code uses tokens only. Sites import the generated `tokens.css`; apps the generated `DesignTokens`.
+3. The PR attaches captures of **every page or every screen it touches and every page that shares
+   its stylesheet**, at 375×812 and 1440×900 (sites) or phone (apps), light and dark.
+4. `check-coherence` is green. Another agent reviews the captures blind, against this file: no P1 or P2.
+5. **One design PR open at a time, across all repositories.** Finish or close it before starting another.
 
-## Accessibility reference
+## 6. Changing this file
 
-- WCAG 2.2 AA: 4.5:1 for text, 3:1 for large text, icons and the boundary of a control
-  (1.4.3, 1.4.11); text resizable to 200 % (1.4.4); information not by colour alone (1.4.1);
-  visible focus (2.4.7); an accessible name for every control (4.1.2).
-- Minimum touch targets: 48 × 48 dp on Android (Material), 44 × 44 pt on Apple (HIG).
-- Reduced-motion settings: `prefers-reduced-motion` on the web, animator duration scale 0 on
-  Android, Reduce Motion on Apple.
-- AR coaching: `ARCoachingOverlayView` on Apple, the SDK's `ARCoachingOverlay` on Android.
-
----
-
-## 3D assets
-
-- Demo and website models are registered in `assets/catalog.json` (source, author, licence);
-  `CREDITS.md` is generated from it. New assets go through `tools/fetch-assets.sh --register`
-  and the `assets-v1` release (see `CLAUDE.md`).
-- Store listings, videos and the website are promotional use: an NC (non-commercial) licence
-  does not cover it, and an ND licence does not allow re-lighting or re-texturing.
-- Demo previews: `preview_<demo_id>_light.webp` and `preview_<demo_id>_dark.webp` in
-  `samples/android-demo/src/main/res/drawable-nodpi/`, 800 × 640 (5 : 4).
-
----
-
-## Logo files
-
-The mark is the isometric cube. Files: `branding/logo.svg`, `branding/logo-dark.svg`,
-`branding/app-icon-1024.svg`, `branding/npm-icon.svg`, `branding/feature-graphic.svg`,
-`website-static/favicon.svg`, `website-static/apple-touch-icon.svg`,
-`website-static/og-image.svg`, the Android launcher
-(`samples/android-demo/src/main/res/drawable/ic_launcher_foreground.xml`,
-`ic_sceneview_mark.xml`, `ic_sceneview_hero.xml`) and the TV banner
-(`samples/android-tv-demo/src/main/res/drawable/tv_banner.xml`).
+Edit `profile-private/design/` only: `tokens.json` for values, this file for rules (100 lines max).
+Run `node design/gen.mjs …` to regenerate, copy the outputs, then re-sync the Claude Design System.
+Never edit a generated copy. If a rule is missing, add it here before you work around it.
