@@ -1,6 +1,6 @@
 ---
 title: FAQ — SceneView 3D & AR SDK
-description: "SceneView questions: setup, formats, AR and performance for Android, the web and desktop, plus end-of-life package support."
+description: "SceneView questions: setup, formats, AR and performance for Android, Android TV, the web and desktop, plus end-of-life package support."
 ---
 
 # FAQ
@@ -9,7 +9,7 @@ description: "SceneView questions: setup, formats, AR and performance for Androi
 
 ### What is SceneView?
 
-SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).
+SceneView is a declarative 3D and AR SDK for Android, Android TV, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Android TV, web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).
 
 ### Is it free?
 

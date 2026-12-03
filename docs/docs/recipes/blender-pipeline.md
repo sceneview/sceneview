@@ -6,7 +6,7 @@ description: Export a GLB from Blender and load it on Android, web or desktop.
 # Blender → SceneView asset pipeline
 
 Export one GLB from Blender for Android, web and the Compose Multiplatform desktop viewer.
-Android is Stable; web and desktop are Alpha.
+Android is Stable; Android TV, web and desktop are Alpha.
 
 ## Step 1 — Export from Blender
 

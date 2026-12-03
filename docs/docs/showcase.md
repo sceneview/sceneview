@@ -58,8 +58,8 @@ Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its set
 
 ### Multi-platform trajectory
 
-Android, web and the Compose Multiplatform desktop viewer (`sceneview-compose`) are
-maintained; Android XR headsets are still on the roadmap. SceneViewSwift (iOS, macOS,
+Android, Android TV, web and the Compose Multiplatform desktop viewer (`sceneview-compose`)
+are maintained; Android XR is an opt-in preview (hand and face tracking), outside the supported platforms. SceneViewSwift (iOS, macOS,
 visionOS), Flutter and React Native are end of life at 4.68.0, with no new releases.
 
 ### AI-assisted development

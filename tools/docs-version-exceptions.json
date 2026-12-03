@@ -203,13 +203,6 @@
     "context": "The Apple demo app separately ended at 4.69.7. Existing installations keep working."
   },
   {
-    "file": "docs/docs/faq.md",
-    "line": 12,
-    "version": "4.68.0",
-    "context": "SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
     "file": "docs/docs/migration.md",
     "line": 3,
     "version": "4.0.0",
@@ -1720,5 +1713,12 @@
     "version": "1.1.0-alpha02",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")  // optional: spatial anchors, planes"
+  },
+  {
+    "file": "docs/docs/faq.md",
+    "line": 12,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "SceneView is a declarative 3D and AR SDK for Android, Android TV, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Android TV, web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md)."
   }
 ]
