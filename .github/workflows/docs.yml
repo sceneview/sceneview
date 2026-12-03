@@ -238,7 +238,7 @@ jobs:
       - name: Copy SEO and meta files
         run: |
           # Copy SEO files from docs if not in website-static
-          for f in CNAME llms.txt llms-full.txt; do
+          for f in llms.txt llms-full.txt; do
             [ ! -f "site/$f" ] && [ -f "docs/docs/$f" ] && cp "docs/docs/$f" "site/$f" || true
           done
           # Root llms.txt
@@ -311,6 +311,12 @@ jobs:
           echo "Root files: $(ls site/)"
           if [ "$FILE_COUNT" -lt 10 ]; then
             echo "::error::Site build produced fewer than 10 files. Aborting."
+            exit 1
+          fi
+          # sceneview.github.io must keep answering 200 itself (no custom
+          # domain): a CNAME file here would bring back the CORS-less 301.
+          if [ -f site/CNAME ]; then
+            echo "::error::site/CNAME would set a custom domain on sceneview.github.io. Aborting."
             exit 1
           fi
           # The landing page must own the root. The MkDocs docs site and
@@ -420,13 +426,14 @@ jobs:
           publish_branch: main
           publish_dir: ./site
           keep_files: false
-          # Custom domain: the site is served at https://sceneview.dev
-          # (Cloudflare-proxied DNS → GitHub Pages). peaceiris writes this as
-          # the deployed repo's `CNAME` file, which is what GitHub Pages reads
-          # for a branch (legacy) build. With `keep_files: false`, a CNAME
-          # added by hand on sceneview.github.io would be wiped by the next
-          # deploy, dropping the custom domain — so it must come from here.
-          cname: sceneview.dev
+          # No custom domain on purpose (no `cname:` → no CNAME file; with
+          # `keep_files: false` the deploy also removes any CNAME left there).
+          # sceneview.github.io must answer 200 itself: published SDKs
+          # (sceneview-web's default IBL, sample model URLs) fetch it
+          # cross-origin, and the 301 GitHub serves for a custom domain carries
+          # no CORS header. https://sceneview.dev is served by a Cloudflare
+          # Worker that relays sceneview.github.io; the Worker rewrites canonical URLs to
+          # sceneview.dev until the sources say so (#5427). See #5429 for the redirect setup this replaces.
           commit_message: "deploy: ${{ github.event.head_commit.message || github.sha }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
