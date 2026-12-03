@@ -420,6 +420,13 @@ jobs:
           publish_branch: main
           publish_dir: ./site
           keep_files: false
+          # Custom domain: the site is served at https://sceneview.dev
+          # (Cloudflare-proxied DNS → GitHub Pages). peaceiris writes this as
+          # the deployed repo's `CNAME` file, which is what GitHub Pages reads
+          # for a branch (legacy) build. With `keep_files: false`, a CNAME
+          # added by hand on sceneview.github.io would be wiped by the next
+          # deploy, dropping the custom domain — so it must come from here.
+          cname: sceneview.dev
           commit_message: "deploy: ${{ github.event.head_commit.message || github.sha }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
