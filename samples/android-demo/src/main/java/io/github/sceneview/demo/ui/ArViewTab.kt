@@ -520,7 +520,7 @@ internal fun ArLauncherScreen(
                 )
                 Text(
                     text = stringResource(R.string.ar_experiences_tagline),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -622,7 +622,7 @@ internal fun ArLauncherScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(ctaLabel, style = MaterialTheme.typography.titleMedium)
+                        Text(ctaLabel)
                     }
                     if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
                         TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {

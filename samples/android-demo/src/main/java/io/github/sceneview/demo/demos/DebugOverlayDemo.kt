@@ -416,7 +416,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                         } else {
                             stringResource(R.string.demo_debug_overlay_start, STRESS_TARGET)
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }

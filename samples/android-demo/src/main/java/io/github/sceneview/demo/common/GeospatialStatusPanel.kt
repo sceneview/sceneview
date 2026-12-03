@@ -195,7 +195,7 @@ fun DemoBottomOverlayScope.GeospatialStatusPanel(
             )
             Text(
                 text = action.label,
-                style = SceneViewTokens.Type.card,
+                style = SceneViewTokens.Type.label,
                 modifier = Modifier.padding(start = SceneViewTokens.Space.sm),
             )
         }

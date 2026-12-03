@@ -635,7 +635,7 @@ internal fun <T> MeasureModeTabs(
             ) {
                 Text(
                     text = label(option).uppercase(),
-                    style = Type.caption.copy(shadow = MeasureInk.tabShadow),
+                    style = (if (on) Type.label else Type.caption).copy(shadow = MeasureInk.tabShadow),
                     color = if (on) MeasureInk.text else MeasureInk.textMuted,
                 )
                 Box(
@@ -879,7 +879,7 @@ private fun SheetButton(icon: ImageVector, label: String, primary: Boolean, enab
     ) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = Type.card, color = ink)
+        Text(label, style = Type.label, color = ink)
     }
 }
 

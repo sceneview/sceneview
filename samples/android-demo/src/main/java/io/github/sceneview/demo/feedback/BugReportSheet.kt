@@ -281,7 +281,6 @@ fun BugReportSheet(
             ) {
                 Text(
                     stringResource(R.string.feedback_report_open_github),
-                    style = MaterialTheme.typography.titleMedium,
                 )
             }
             TextButton(

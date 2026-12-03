@@ -121,9 +121,9 @@ internal fun WhatsNewFeatureCard(
                         Text(stringResource(it).uppercase(), color = Color(0xFFB4C8FF),
                             style = MaterialTheme.typography.labelMedium)
                     }
-                    Text(title, style = MaterialTheme.typography.headlineSmall,
+                    Text(title, style = MaterialTheme.typography.titleMedium,
                         color = Color.White)
-                    Text(body, style = MaterialTheme.typography.bodyMedium, color = Color(0xD9FFFFFF), maxLines = 2)
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = Color(0xD9FFFFFF), maxLines = 2)
                 }
                 // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
                 Box(Modifier.fillMaxSize().pointerInput(primary.id) { detectTapGestures { onDemoClick(primary.id) } })

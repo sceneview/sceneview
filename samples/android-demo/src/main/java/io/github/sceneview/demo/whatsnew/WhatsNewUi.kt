@@ -167,7 +167,7 @@ fun WhatsNewSheet(
             )
             Text(
                 text = stringResource(R.string.whats_new_sheet_subtitle),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 

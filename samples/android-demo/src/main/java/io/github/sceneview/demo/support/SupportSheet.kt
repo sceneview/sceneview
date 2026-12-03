@@ -285,11 +285,11 @@ private fun SupportAsk(
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                ) { Text(stringResource(R.string.support_prompt_never)) }
+                ) { Text(stringResource(R.string.support_prompt_never), style = MaterialTheme.typography.labelLarge) }
                 TextButton(
                     onClick = onNotNow,
                     modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
-                ) { Text(stringResource(R.string.support_prompt_not_now)) }
+                ) { Text(stringResource(R.string.support_prompt_not_now), style = MaterialTheme.typography.labelLarge) }
             }
         }
     }

@@ -150,7 +150,7 @@ fun SpatialAnswer(
             ) {
                 Icon(Icons.Filled.ViewInAr, contentDescription = null)
                 Spacer(Modifier.width(SceneViewTokens.Space.sm))
-                Text(stringResource(R.string.spatial_view_ar), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.spatial_view_ar))
             }
         }
     }

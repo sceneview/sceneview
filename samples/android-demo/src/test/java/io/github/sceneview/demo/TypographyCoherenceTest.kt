@@ -51,6 +51,74 @@ class TypographyCoherenceTest {
     )
 
     @Test
+    fun `filled buttons use the theme label without local typography overrides`() {
+        val violations = sourceRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { file ->
+                filledButtonViolations(file.readText()).map { violation ->
+                    "${file.relativeTo(sourceRoot)}: $violation"
+                }
+            }.toList()
+        assertEquals("Let Button supply labelLarge:\n${violations.joinToString("\n")}", emptyList<String>(), violations)
+    }
+
+    @Test
+    fun `button audit handles nested callbacks and ignores quoted or commented code`() {
+        val source = """
+            // Button(onClick = {}) { Text("Example", style = Type.body) }
+            Button(onClick = { if (ready) { send() } }) {
+                Text("Send {example}", style = MaterialTheme.typography.titleMedium)
+            }
+            FilledTonalButton(onClick = {}) { Text("Open", fontWeight = FontWeight.Bold) }
+            Button(onClick = {}) { Text("Default") }
+            Button(onClick = {}) { Text("Label", style = SceneViewTokens.Type.label) }
+            OutlinedButton(onClick = {}) { Text("Other action", style = Type.body) }
+        """.trimIndent()
+        assertEquals(2, filledButtonViolations(source).size)
+    }
+
+    // Balance delimiters instead of stopping at the first closing callback brace.
+    // Comments and quoted strings are single tokens, so braces in copy cannot hide a label.
+    private fun filledButtonViolations(source: String): List<String> {
+        val tokens = kotlinTokens.findAll(source).toList()
+        fun endOf(start: Int, open: String, close: String): Int {
+            var depth = 1
+            var index = start + 1
+            while (index < tokens.size && depth > 0) {
+                when (tokens[index].value) {
+                    open -> depth++
+                    close -> depth--
+                }
+                index++
+            }
+            return index
+        }
+        val violations = mutableListOf<String>()
+        for (index in tokens.indices) {
+            if (tokens[index].value !in setOf("Button", "FilledTonalButton")) continue
+            if (tokens.getOrNull(index + 1)?.value != "(") continue
+            val content = endOf(index + 1, "(", ")")
+            if (tokens.getOrNull(content)?.value != "{") continue
+            val end = endOf(content, "{", "}")
+            for (text in content + 1 until end - 1) {
+                if (tokens[text].value != "Text" || tokens.getOrNull(text + 1)?.value != "(") continue
+                val textEnd = endOf(text + 1, "(", ")")
+                val arguments = source.substring(tokens[text + 1].range.last + 1, tokens[textEnd - 1].range.first)
+                for (assignment in labelOverrides.findAll(arguments)) {
+                    val property = assignment.groupValues[1]
+                    val value = assignment.groupValues[2].trim()
+                    if (property == "style" && value in setOf(
+                            "MaterialTheme.typography.labelLarge", "SceneViewTokens.Type.label", "Type.label",
+                        )) continue
+                    val line = source.take(tokens[text].range.first).count { it == '\n' } + 1
+                    violations += "line $line: $property = $value"
+                }
+            }
+        }
+        return violations
+    }
+
+    @Test
     fun `screens cannot introduce their own face size or tracking`() {
         val seen = mutableSetOf<Pair<String, String>>()
         val seenMonospace = mutableSetOf<String>()
@@ -154,6 +222,8 @@ class TypographyCoherenceTest {
     }
 
     private companion object {
+        val kotlinTokens = Regex("""//[^\n]*|/\*[\s\S]*?\*/|"{3}[\s\S]*?"{3}|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][A-Za-z_0-9]*|[(){}]""")
+        val labelOverrides = Regex("""\b(style|fontWeight|fontSize|fontFamily|letterSpacing)\s*=\s*([^,\n]+)""")
         val assignments = Regex("""\b(fontSize|fontFamily|letterSpacing)\s*=\s*(\S+)""")
         val googleFont = Regex("""\bGoogleFont\s*\(""")
         val textUnits = Regex("""\b\d+(?:\.\d+)?\.(?:sp|em)\b""")
