@@ -1,5 +1,7 @@
 # CodeLab: Your first 3D scene with SceneView
 
+![Android 3D model viewer](/assets/demos/android-demo-1.jpg)
+
 **Time:** ~25 minutes
 **Level:** Beginner (requires Kotlin + Jetpack Compose basics)
 **What you'll build:** A 3D model viewer with orbit camera, HDR lighting, and a double-tap-to-scale gesture
@@ -9,6 +11,7 @@
 ## Step 1 — What you'll build
 
 By the end of this codelab, you will have a fully working 3D scene that:
+
 - Loads a glTF 3D model asynchronously
 - Renders it with physically-based HDR lighting
 - Responds to orbit/zoom/pan gestures
@@ -40,12 +43,14 @@ Sync Gradle.
 Create `app/src/main/assets/models/` and put a `.glb` file inside it.
 
 For this codelab, use the **Toy Car** from the Khronos glTF sample assets (CC0):
+
 - Download: https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb
 - Save as: `app/src/main/assets/models/toy_car.glb`
 
 ### Add an HDR environment
 
 Download a sky HDR for ambient lighting:
+
 - Download: https://polyhaven.com/a/industrial_sunset_02_puresky (2K HDR, free)
 - Or use any equirectangular `.hdr` file
 - Save as: `app/src/main/assets/environments/sky_2k.hdr`
@@ -196,6 +201,7 @@ SceneView(
 ```
 
 Run the app. You can now:
+
 - **One-finger drag** → orbit around the model
 - **Pinch** → zoom in/out
 - **Two-finger drag** → pan

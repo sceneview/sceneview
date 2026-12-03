@@ -69,7 +69,7 @@ methods, no outdated patterns.
 
 ---
 
-## 46+ composable node types
+## composable node types
 
 | Category | Nodes |
 |---|---|
@@ -174,7 +174,7 @@ attach 3D objects to landmarks. Front-camera AR.
 
 | Metric | Value |
 |---|---|
-| **Node types** | 46+ composable nodes |
+| **Node types** | Composable scene nodes |
 | **Rendering** | Google Filament — PBR, 60fps mobile |
 | **AR backend** | ARCore — latest features |
 | **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |

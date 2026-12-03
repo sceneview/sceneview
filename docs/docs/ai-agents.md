@@ -13,20 +13,19 @@ SceneView targets Android (Jetpack Compose), the web and Compose Multiplatform d
 
 ## Claude Code
 
-Install the SceneView plugin from the marketplace (the Android and web skills; the plugin starts no server):
+Install the SceneView plugin from the marketplace (Android and Web skills plus the MCP server):
 
 ```text
 /plugin marketplace add sceneview/claude-marketplace
 /plugin install sceneview@sceneview
 ```
 
-Then add the MCP server for live tools such as `validate_code` and the samples:
+The plugin registers the MCP server. If you only need MCP tools without the skills,
+configure the server directly instead:
 
 ```bash
 claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 ```
-
-Add `-s user` to enable it across all projects (`~/.claude.json`), or `-s project` to write a shared `.mcp.json` at your repository root.
 
 ---
 
@@ -46,14 +45,6 @@ Or add the same entry from the CLI:
 codex mcp add sceneview -- npx -y sceneview-mcp
 ```
 
-To also install the bundled Codex plugin (skills + MCP server) from a local clone of `sceneview/sceneview`:
-
-```bash
-codex plugin marketplace add "$PWD"
-codex plugin add sceneview@sceneview-local
-```
-
-Pass an absolute path (`"$PWD"`): a relative path does not resolve. Inside a checkout of `sceneview/sceneview`, Codex also picks up the skills automatically via `.agents/skills/`.
 
 ---
 
@@ -88,7 +79,7 @@ Pass an absolute path (`"$PWD"`): a relative path does not resolve. Inside a che
 
 ## Gemini CLI
 
-Install the repository as a Gemini CLI extension (registers `sceneview-mcp` and loads `agents/AGENTS-snippet.md` via `gemini-extension.json`):
+Install the SceneView Gemini CLI extension to register the MCP server and API instructions:
 
 ```bash
 gemini extensions install https://github.com/sceneview/sceneview
@@ -109,11 +100,25 @@ Prefer not to clone the repository? Add `sceneview-mcp` directly to `~/.gemini/s
 
 ---
 
-## Any AGENTS.md tool (Junie, Cline, GitHub Copilot, Windsurf, …)
+## Other coding agents
 
-Paste [`agents/AGENTS-snippet.md`](https://github.com/sceneview/sceneview/blob/main/agents/AGENTS-snippet.md) into your project's `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`).
+Paste [SceneView project instructions](https://github.com/sceneview/sceneview/blob/main/agents/AGENTS-snippet.md) into your project's `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md`, or `.github/copilot-instructions.md`).
 
-For tool access (API lookup, samples, `validate_code`), connect `npx -y sceneview-mcp` in your client — see [AI-Assisted Development](ai-development.md#per-tool-setup) for per-client JSON paths. For assistants without MCP support, point them at:
+For tool access (API lookup, samples, `validate_code`), connect `npx -y sceneview-mcp` in your client. For assistants without MCP support, point them at:
 
 - Complete API reference: `https://sceneview.dev/llms.txt`
 - Compact overview (~15 kB): `https://sceneview.dev/llms-full.txt`
+
+## Reference and prompts
+
+The complete API reference is `https://sceneview.dev/llms.txt`; the compact linked
+index is `https://sceneview.dev/llms-full.txt`. You can provide these URLs directly
+when your assistant has no MCP support.
+
+For example: “Build an Android Compose screen using the current SceneView API that
+loads my GLB, shows loading and failure states, and supports orbit and zoom.”
+Specify the platform, model URL or asset path, and the interaction you need.
+
+The Claude plugin supplies Android and Web skills and registers the MCP server.
+Skills are instructions, while MCP exposes tools. Use either the plugin or a manual
+MCP setup to avoid duplicate server registrations.

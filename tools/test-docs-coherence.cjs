@@ -30,3 +30,12 @@ test('historical versions require an exact context and a reason',()=>{
  assert.equal(r.code,0,r.output);
 });
 test('missing chrome override fails',()=>{const r=check((write,dir)=>rmSync(join(dir,'docs/overrides/partials/footer.html')));assert.equal(r.code,1);assert.match(r.output,/Missing/);});
+
+for(const text of ['DemoScaffold','DemoSettings.qaMode','SketchfabAssetResolver','Integration notes for whoever writes the PR','This was not compiled or run','These were not compiled or run']) {
+ test(`public docs reject internal prose: ${text}`,()=>{const r=check(write=>write('docs/docs/example.md',text));assert.equal(r.code,1);assert.match(r.output,/internal implementation/);});
+}
+test('issue-shaped headings fail outside code',()=>{const r=check(write=>write('docs/docs/example.md','#3229 causes a heading'));assert.equal(r.code,1);assert.match(r.output,/issue number parsed/);});
+test('issue examples are allowed inside fenced code',()=>assert.equal(check(write=>write('docs/docs/example.md','```text\n#3229\n```')).code,0));
+for(const fence of ['```','~~~']) test(`monorepo install dependency fails in ${fence} fences`,()=>{const r=check(write=>write('docs/docs/example.md',fence+'kotlin\nimplementation(project(":sceneview-web"))\n'+fence));assert.equal(r.code,1);assert.match(r.output,/monorepo project dependency/);});
+test('published installation dependency is accepted',()=>assert.equal(check(write=>write('docs/docs/example.md','```kotlin\nimplementation("io.github.sceneview:sceneview:{{ sceneview_version }}")\n```')).code,0));
+test('internal docs are excluded from public checks',()=>assert.equal(check(write=>write('docs/docs/internal/decision.md','DemoScaffold\n#3229')).code,0));

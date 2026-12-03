@@ -104,9 +104,9 @@ DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
 Keying on the components means a recomposition that did **not** change a transform leaves the
 runtime node untouched — so a transform that a gesture or a frame-loop driver wrote directly on
 the node survives the recomposition
-([#2639](https://github.com/sceneview/sceneview/issues/2639)). The geometry/media nodes
+. The geometry/media nodes
 (`CubeNode`, `TextNode`, …) used the same unkeyed-`SideEffect` idiom until
-[#2653](https://github.com/sceneview/sceneview/issues/2653) migrated their transforms to this
+Their transforms use this
 component-keyed idiom too; their `SideEffect` now only carries diffed geometry/material updates
 (and idempotent text/bitmap setters).
 
@@ -358,45 +358,6 @@ Artifact: `io.github.sceneview:arsceneview`
 
 ---
 
-## Apple platforms (iOS, macOS, visionOS)
+## Retired platforms
 
-The Apple side (`SceneViewSwift/`) follows the same declarative philosophy but uses
-**RealityKit** instead of Filament, and **SwiftUI** instead of Jetpack Compose.
-
-```text
- ┌──────────────────────────────────────────────────┐
- │        Your App (Swift / SwiftUI)                 │
- ├──────────────────────────────────────────────────┤
- │   SceneViewSwift (SceneView, ARSceneView, nodes)  │
- ├──────────────────────────────────────────────────┤
- │        Apple RealityKit  (PBR rendering, Metal)   │
- ├──────────────────────────────────────────────────┤
- │     ARKit  (motion tracking, plane detection)     │
- │          ↑ only present on iOS                    │
- └──────────────────────────────────────────────────┘
-```
-
-| Layer | Role |
-|---|---|
-| **App** | Your SwiftUI views and state. You create `SceneView { }` or `ARSceneView()`. |
-| **SceneViewSwift** | Swift Package with `SceneView`, `ARSceneView`, all node types (`ModelNode`, `GeometryNode`, `LightNode`, etc.). Declarative API using SwiftUI view modifiers. |
-| **RealityKit** | Apple's native 3D engine. Handles PBR rendering, physics, spatial audio via Metal. |
-| **ARKit** | Apple's AR SDK. Camera tracking, plane detection, image recognition, face tracking. iOS only. |
-
-### Cross-framework consumption
-
-SceneViewSwift is the native rendering layer for all Apple platforms. Other frameworks
-consume it through their standard bridging mechanisms:
-
-| Framework | Bridge |
-|---|---|
-| Swift native | `import SceneViewSwift` via SPM |
-| Flutter | `PlatformView` wrapping `SceneView` / `ARSceneView` |
-| React Native | Turbo Module / Fabric component |
-| KMP Compose iOS | `UIKitView` wrapping the underlying UIView |
-
-### Shared logic via `sceneview-core`
-
-The Kotlin Multiplatform `sceneview-core` module provides shared algorithms (collision,
-triangulation, geometry generation, animations, physics) that both Android and Apple
-implementations can consume. On Apple, `sceneview-core` compiles to an XCFramework.
+See [End of life](end-of-life.md) for Apple, Flutter and React Native support.

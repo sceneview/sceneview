@@ -67,14 +67,8 @@ nav:
     - Model Formats: formats.md
     - Recipes:
       - Overview: recipes.md
-      - AR distance and clearance: recipes/ar-measure-and-fit.md
-      - Native AR product placement: recipes/native-ar-product-placement.md
-      - GLB animation and lighting: recipes/glb-animation-studio-relight.md
-      - Migrate 2.x and 3.x to 4.x: recipes/migrate-2x-to-4x.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
-      - Sketchfab streaming: recipes/sketchfab-streaming.md
-      - Demo settings sheet: recipes/demo-settings-sheet.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
@@ -90,8 +84,6 @@ nav:
     - Why SceneView: showcase.md
     - Use Cases: use-cases.md
     - Use with AI Coding Agents: ai-agents.md
-    - AI-Assisted Development: ai-development.md
-    - Use SceneView with AI Assistants: ai-context.md
     - vs. Alternatives: comparison.md
   - Codelabs:
     - codelabs/index.md
@@ -108,16 +100,7 @@ nav:
   - Samples:
     - Samples: samples.md
     - Try the Demo: try.md
-  - End of life:
-    - Quickstart (Apple — end of life): quickstart-ios.md
-    - Quickstart (Flutter — end of life): quickstart-flutter.md
-    - Quickstart (React Native — end of life): quickstart-react-native.md
-    - API Cheatsheet (Apple): cheatsheet-ios.md
-    - iOS visual polish: recipes/ios-visual-polish.md
-    - visionOS Spatial Computing: visionos-spatial.md
-    - 3D with SwiftUI (end of life): codelabs/codelab-3d-swiftui.md
-    - AR with SwiftUI (end of life): codelabs/codelab-ar-swiftui.md
-    - Samples (Apple): samples-ios.md
+  - End of life: end-of-life.md
   - Community:
     - Community: community.md
     - Contribute: contributing.md
@@ -166,6 +149,9 @@ extra:
 hooks:
   - hooks/markdown_pages.py
 
+exclude_docs: |
+  internal/
+
 plugins:
   - search
   - social
@@ -173,10 +159,7 @@ plugins:
 markdown_extensions:
   - admonition
   - pymdownx.details
-  - pymdownx.superfences:
-      custom_fences:
-        - name: kotlin
-          class: language-kotlin
+  - pymdownx.superfences
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span

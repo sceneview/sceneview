@@ -1121,3 +1121,115 @@ node --test tools/test-site-consistency.cjs tools/test-website-coherence.cjs too
 ```
 
 The coherence regression suite intentionally contains one old-hostname fixture to prove rejection; it is not public content. `git diff --check` passes. The branch remains `codex/site-un-seul-style`; no commit, push, CNAME or deployment workflow mutation was performed.
+
+## Pass 11 — public documentation for external developers
+
+Scope: content and rendering in the existing documentation. Earlier passes already replaced the `/docs.html` platform cards with a redirect to `/docs/platforms/`; that entry now reaches a Desktop Alpha section linking to a real setup guide. The shared static footer is unchanged. No commit, push or deployment was performed: this pass explicitly leaves the commit to the parent.
+
+### 1. Desktop and decision records
+
+`docs/docs/compose-multiplatform.md` is now an external-app guide: published Maven dependency using `{{ sceneview_version }}`, imported `SceneViewer`/`ModelSource.Url`, JDK 21 requirement, Alpha status, model-load error callback, supported viewer features, and a source-checkout command clearly scoped to running the sample. The prior decision text and obsolete node counts are retained only in Git history. Public signatures were inspected through `git show HEAD:sceneview-compose/src/commonMain/kotlin/io/github/sceneview/compose/{SceneViewer,ModelSource}.kt`; this sparse worktree does not contain those source directories on disk. The guide links to the desktop sample rather than describing proposed integration work.
+
+### 2. Removed pages and retained URLs
+
+All paths below are relative to `docs/docs/`. Each retired page remains a short title, sentence and destination link at its original URL, outside the sidebar. No redirect plugin was added. The removed text is recoverable from Git history; there is no duplicate internal copy in the build. `docs/mkdocs.yml` also explicitly excludes `internal/` should future contributor notes be placed there.
+
+| Retained short page | Destination |
+|---|---|
+| `desktop-filament.md` | `compose-multiplatform.md` — desktop Alpha setup and sample |
+| `filament-artifacts.md` | `performance.md` — supported material/performance guidance |
+| `recipes/demo-settings-sheet.md` | `integrations.md#material-3-material-design` |
+| `recipes/sketchfab-streaming.md` | `recipes.md#load-a-model-from-a-url` |
+| `recipes/ar-measure-and-fit.md` | `nodes.md#anchornode` |
+| `recipes/native-ar-product-placement.md` | `codelabs/codelab-ar-compose.md` |
+| `recipes/glb-animation-studio-relight.md` | `recipes.md#animation` |
+| `recipes/migrate-2x-to-4x.md` | `upgrading-from-2-3.md` |
+| `ai-development.md` | `ai-agents.md` |
+| `ai-context.md` | `ai-agents.md#reference-and-prompts` |
+| `quickstart-ios.md` | `end-of-life.md` |
+| `quickstart-flutter.md` | `end-of-life.md` |
+| `quickstart-react-native.md` | `end-of-life.md` |
+| `cheatsheet-ios.md` | `end-of-life.md` |
+| `visionos-spatial.md` | `end-of-life.md` |
+| `samples-ios.md` | `end-of-life.md` |
+| `recipes/ios-visual-polish.md` | `end-of-life.md` |
+| `codelabs/codelab-3d-swiftui.md` | `end-of-life.md` |
+| `codelabs/codelab-ar-swiftui.md` | `end-of-life.md` |
+
+The four recipes explicitly labelled as not compiled/run have had their unverified code removed, not silently relabelled as verified. Demo-only scaffold, QA settings and Sketchfab resolver code are gone. `try.md` loses the agent installation post-mortem and stale catalogue counts. The format roadmap issue table is removed. Public prose across `nodes.md`, `cheatsheet.md`, `architecture.md`, `performance.md`, `recipes.md`, `troubleshooting.md`, `migration.md` and `upgrading-from-2-3.md` no longer presents issue identifiers as reader instructions. `integrations.md`, `nodes.md` and `samples.md` use descriptive document-link labels instead of raw repository Markdown filenames. Contributor instructions and the generated changelog remain distinct contributor/history material.
+
+### 3. Contradictions resolved and sources
+
+| Question | Retained answer and source |
+|---|---|
+| Upgrade a 2.x application | Target the current 4.x release directly; do not install an intermediate 3.x. `migration.md` explains that its 2.x-to-3.x section records the historical Compose transition. `upgrading-from-2-3.md` distinguishes the historical 2.3.4 patch path from the current API migration. Source: existing upgrade guide and its 2.x-to-4.x mapping, consistent with root `llms.txt`. Root `MIGRATION.md` is absent from this checkout; the actual public migration source is `docs/docs/migration.md`. |
+| AI setup | `ai-agents.md` is the only setup reference. Keep `codex mcp add sceneview -- npx -y sceneview-mcp` and matching TOML; omit local-clone plugin commands from the external-app path. The Claude plugin includes Android and Web skills **and** registers MCP, so manual MCP configuration is an alternative, not a second mandatory registration. Source inspected: tracked `.claude-plugin/plugin.json` (`skills` and `mcpServers`) and `.codex-plugin/mcp.json`. `llms-full.txt` now links to this reference. |
+| Web API | `window.sceneview` is lowercase; use `createViewer`, await `loadModel`, then methods exported by `SceneViewJS`/`NodeHandle`. Do not mix the separate site helper's `SceneView` API into the npm package. Source inspected: tracked `sceneview-web/src/jsMain/kotlin/io/github/sceneview/web/{Main,SceneViewJS}.kt`, `sceneview-web/sceneview-web.d.ts`, and the release workflow's published bundle name. Remove the monorepo `implementation(project(...))` installation and the unrelated site-helper example. |
+| Node count | Remove the claim rather than invent a cross-platform count. Counts were inconsistent (27, 46+, 48+). `showcase.md`, `cheatsheet.md`, `platforms.md`, `try.md`, `llms-full.txt`, `manifest.json` and `structured-data.json` now describe node capabilities without a count. Historical changelog entries are untouched. |
+| Versions | Current Markdown dependency examples use `{{ sceneview_version }}`. Delete the obsolete release-specific recipe heading. Refresh exact historical/external exceptions to remove deleted text; 246 occurrences remain documented. Version-synchronized machine metadata and compact reference keep their existing release synchronization mechanism. |
+| Retired platforms | One `end-of-life.md` reference: SDKs frozen at 4.68.0 (November 2026), Apple demo separately at 4.69.7. Source: `DEPRECATION.md`. Remove installation sections from `platforms.md`, `3d-ar-library.md`, `samples.md` and the old Apple package-install instructions in `migration.md`; `architecture.md` points to the same policy. |
+
+The example URL `/models/helmet.glb` returned HTTP 404 in a real request and was replaced in the new Web and Desktop guides with the Khronos Toy Car GLB, verified HTTP 200 and identified as CC0. The versioned npm browser bundle also returned HTTP 200. This is URL/source validation, not a claim that the viewer was exercised in a browser.
+
+### 4–7. Markdown, code, mobile and images
+
+- `docs/mkdocs.yml`: remove the custom Kotlin fence that bypassed normal highlighting; use SuperFences with the installed Pygments Kotlin lexer. Generated HTML now contains keyword-token spans.
+- `codelabs/codelab-3d-compose.md`: separate prose from lists so Python Markdown renders actual list elements. General public-page cleanup fixes the same missing separators where present. Existing fenced `text` architecture diagrams stay fenced; the issue-shaped heading disappeared with the internal scaffold recipe.
+- `ar-recording.md`: list recording states as separate inline-code values so the table contains neither escaped pipes nor literal HTML entity text. The retired React Native table is no longer public setup.
+- `stylesheets/extra.css`: give highlighted code a dedicated top row for Copy, using existing spacing tokens. Retain the pass-7 horizontal-scroll table wrapper and non-breaking code cells for platform, comparison and privacy tables. There is no separate `arcamera-privacy` page in this checkout; `docs/privacy` is covered by the same table rule.
+- Add actual repository captures to `quickstart.md`, `recipes.md` (model loading), `nodes.md` (geometry), `quickstart-web.md`, and both Android codelabs. No generated image, pictogram or decorative SVG was added.
+- `use-cases.md`: replace seven hypothetical code examples, several of which relied on undeclared application helpers/materials, with five concrete integration paths, each illustrated by an existing real product/demo capture: Shopify product viewing, AR placement, room measurement, room capture inspection, and procedural geometry. Each case links to the public guide that explains its integration; there is no claim that a generic gallery image depicts an anatomy or face-filter application.
+
+### 8. Checker and verification
+
+`tools/check-docs-coherence.mjs` now rejects public demo internals, unverified-snippet disclaimers, issue-shaped headings outside fenced code, and monorepo project dependencies inside installation code fences. It additionally rejects `SketchfabAssetResolver`. Internal documentation is excluded. `tools/test-docs-coherence.cjs` covers positive and negative cases, including backtick/tilde fences, valid published installation and internal-page exclusion. `tools/docs-version-exceptions.json` removes stale entries from withdrawn pages and retains reasons for historical versions. The existing changelog fragment was extended; `CHANGELOG.md` and the generated API tree were not edited.
+
+Actual checks:
+
+```text
+node --test tools/test-docs-coherence.cjs
+# tests 21
+# pass 21
+# fail 0
+
+python3 tools/test-docs-changelog.py
+Ran 3 tests
+OK
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (62 Markdown pages; 246 documented historical/external version occurrences).
+
+cd /private/tmp/sceneview-pass7-tests
+node --test tools/test-site-consistency.cjs tools/test-website-coherence.cjs tools/test-home-journey.cjs tools/test-website.cjs tools/test-site-viewer-api.cjs tools/test-model-input.cjs
+# tests 95
+# pass 95
+# fail 0
+
+python3 tools/test_generate_sitemap.py
+Ran 8 tests
+OK
+```
+
+The site suites use the retained sparse-checkout fixture directory, whose source/tool symlinks resolve to this worktree and whose sample assets cover missing local GLBs. An initial run detected a one-page footer mismatch introduced while changing the Desktop link; that isolated change was removed so the shared footer contract is intact. The corrected 95-test run passes. The sitemap required regenerated last-modified values after compact-reference edits; `website-static/sitemap.xml` was regenerated with the existing tool.
+
+Visual verification is **blocked in this environment**: Chrome headless exits at launch with `SIGABRT` (`browserType.launch: Target page, context or browser has been closed`); the CUA fallback returns `The browser access host is unavailable`. No usable new captures were produced. Consequently, 375×812 and 1440×900 light/dark screenshots, pixel-level Copy/table verification, live browser execution of the Web snippet, and blind capture review remain unverified. Do not treat this pass as visual sign-off. The attempted capture matrix included every documentation source page, not just the changed guides; the failure occurred before a browser page opened. No Android/Gradle build is relevant to this documentation-only change.
+
+Device actions: **none**. No ADB commands, package install/uninstall/launch/start/stop, emulator lifecycle change or ADB-server change on Pixel 9, Pixel 4a or emulator-5554. The only started service was the owned local documentation HTTP preview, stopped after verification.
+
+Final build/link checks (generated site at `/private/tmp/sceneview-pass11-docs`):
+
+```text
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib /private/tmp/sceneview-pass9-venv/bin/mkdocs build --strict -f docs/mkdocs.yml -d /private/tmp/sceneview-pass11-docs
+INFO - Documentation built in 25.69 seconds (exit 0).
+
+python3 /private/tmp/pass11-links.py
+Generated docs: 152 HTML pages; 16374 local documentation links; 163 local images; 274 Kotlin highlight blocks; 0 broken targets.
+
+python3 tools/generate-sitemap.py --check
+Sitemap is up to date.
+
+git diff --check
+(no output; exit 0)
+```
+
+MkDocs emitted its existing Material end-of-life banner and informational notices for intentionally unlisted compatibility pages and absolute site asset URLs; no build warnings or missing-link/anchor diagnostics were introduced. The local link check resolves HTML targets, fragments and image files across the generated docs and existing static assets; it does not claim that every external website was tested. The last rendering inspection also caught and removed literal encoded pipe text in the recording-state table. The preview server owned by this pass has been stopped.

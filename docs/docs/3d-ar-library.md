@@ -99,7 +99,7 @@ container.addView(
 )
 ```
 
-## Kotlin / Compose Multiplatform (Android, iOS, desktop)
+## Kotlin / Compose Multiplatform (Android, desktop)
 
 ```kotlin
 // commonMain dependencies
@@ -118,59 +118,10 @@ fun ModelScreen() {
 }
 ```
 
-Filament renders it on Android and desktop (glTF / GLB), RealityKit on iOS (`.usdz`, which
-RealityKit reads instead of glTF). On iOS the app registers the renderer once
-(`SceneViewerBridge.factory`). `sceneview-compose` is a viewer: load, orbit, light, tap. For
-AR, use `arsceneview` on Android and `ARSceneView` on Apple.
-[Scope and the iOS setup](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/README.md).
+Filament renders GLB models on Android and desktop. This is a viewer subset;
+use `arsceneview` for Android AR. See [desktop setup](compose-multiplatform.md).
 
-## SwiftUI: a 3D model, and AR (iOS, macOS, visionOS)
-
-Swift Package Manager: `https://github.com/sceneview/sceneview.git`, product `SceneViewSwift`:
-
-```swift
-.package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")
-```
-
-```swift
-import SwiftUI
-import SceneViewSwift
-
-struct ModelScreen: View {
-    @State private var model: ModelNode?
-
-    var body: some View {
-        SceneView { root in
-            if let model { root.addChild(model.entity) }
-        }
-        .contentID(model != nil)      // re-run the builder once the model has loaded
-        .environment(.studio)
-        .cameraControls(.orbit)
-        .task { model = try? await ModelNode.load("helmet.usdz") }
-    }
-}
-```
-
-AR on iOS, tap a detected plane to place content:
-
-```swift
-struct ARContentView: View {
-    var body: some View {
-        ARSceneView(
-            planeDetection: .horizontal,
-            onTapOnPlane: { position, arView in
-                let cube = GeometryNode.cube(size: 0.1, color: .blue)
-                let anchor = AnchorNode.world(position: position)
-                anchor.add(cube.entity)
-                arView.scene.addAnchor(anchor.entity)
-            }
-        )
-        .ignoresSafeArea()
-    }
-}
-```
-
-The app's `Info.plist` needs `NSCameraUsageDescription`. More: [Apple quickstart](quickstart-ios.md).
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Web
 

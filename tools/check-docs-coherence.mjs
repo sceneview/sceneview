@@ -33,7 +33,7 @@ let pages=0, versions=0;
 function walk(dir) {
  for (const entry of readdirSync(dir,{withFileTypes:true})) {
   const file=resolve(dir,entry.name);
-  if(entry.isDirectory()) { walk(file); continue; }
+  if(entry.isDirectory()) { if(entry.name !== 'internal') walk(file); continue; }
   const name=relative(root,file).split('\\').join('/'), source=readFileSync(file,'utf8');
   if(entry.name.endsWith('.css')) {
    const css=source.replace(/\/\*[\s\S]*?\*\//g,'');
@@ -45,10 +45,15 @@ function walk(dir) {
   }
   if(!entry.name.endsWith('.md') || ['changelog.md','contributing.md'].includes(entry.name))continue;
   pages++;
+  check(!/DemoScaffold|DemoSettings|SketchfabAssetResolver|whoever writes the PR|(?:was|were) not compiled or run/i.test(source), `${name}: internal implementation or unverified snippet in public docs`);
+  for (const block of source.matchAll(/^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm)) {
+   check(!/(?:implementation|api|compileOnly)\s*\(\s*project\s*\(\s*["']?:sceneview-/.test(block[2]), `${name}: monorepo project dependency in installation block`);
+  }
   let fence=false;
   for(const [i,line] of source.split('\n').entries()) {
-   if(/^\s*```/.test(line))fence=!fence;
+   if(/^\s*(?:```|~~~)/.test(line))fence=!fence;
    if(!fence) {
+    check(!/^\s*#\d{3,}\b/.test(line), `${name}:${i+1}: issue number parsed as a heading`);
     check(!/\b(stunning|seamless|next-gen|cutting-edge|unleash|ultimate|revolutionary|game-changer|world-class|haute couture|elevate)\b/i.test(line), `${name}:${i+1}: superlative in copy`);
     check(!/^#{1,6}\s+[\p{Extended_Pictographic}]/u.test(line), `${name}:${i+1}: emoji section marker`);
     check(!/class=["'][^"']*eyebrow/.test(line), `${name}:${i+1}: eyebrow`);

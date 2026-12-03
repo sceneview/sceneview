@@ -151,7 +151,7 @@ fun MyARScreen() {
 
 ---
 
-## All Node Types (48+)
+## Node Types
 
 ### ModelNode — glTF/GLB Models
 ```kotlin
@@ -253,7 +253,7 @@ npx -y sceneview-mcp
 
 Add to your AI assistant's MCP configuration. The common shape is `mcpServers`;
 VS Code uses `servers`, Codex a `[mcp_servers.*]` TOML table. See
-https://sceneview.dev/#ai-setup for the exact file each client reads.
+https://sceneview.dev/docs/ai-agents/ for the exact file each client reads.
 ```json
 {
   "mcpServers": {

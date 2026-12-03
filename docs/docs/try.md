@@ -30,9 +30,6 @@ That's it. The script builds the demo app and installs it on your connected Andr
     - Android device with **USB debugging** enabled
     - **JDK 21+** installed (the demo and the libraries it builds compile to Java 21)
     - **adb** on your PATH (comes with Android Studio)
-    - Optional: Google's [`android` CLI](https://developer.android.com/tools/agents/android-cli)
-      for JSON UI dumps and LF/CRLF-safe screenshots. **Not for installing** —
-      see the warning below.
 
 The script targets the full `:samples:android-demo` showcase. Run
 `./tools/try-demo.sh --help` for its download option.
@@ -45,7 +42,7 @@ The script targets the full `:samples:android-demo` showcase. Run
 
 <div class="try-download-card">
 <h3>Android Demo</h3>
-<p>Full showcase: 3 tabs, 41 interactive demos, 48+ node types, animations, physics, post-processing.</p>
+<p>Full showcase: interactive 3D and AR demos, animations, physics, post-processing.</p>
 <a href="https://github.com/sceneview/sceneview/releases/latest/download/sceneview-android-demo.apk" class="md-button md-button--primary">
 Download APK
 </a>
@@ -54,7 +51,7 @@ Download APK
 
 <div class="try-download-card">
 <h3>All Platform Demos</h3>
-<p>APKs for Android, Android TV. The iOS demo builds from source; the web demo runs in the browser.</p>
+<p>APKs for Android, Android TV. The web demo runs in the browser.</p>
 <a href="https://github.com/sceneview/sceneview/releases/latest" class="md-button">
 Browse all APKs
 </a>
@@ -70,20 +67,6 @@ curl -fSL -o /tmp/sceneview-android-demo.apk \
   https://github.com/sceneview/sceneview/releases/latest/download/sceneview-android-demo.apk \
   && adb install -r /tmp/sceneview-android-demo.apk \
   && adb shell am start -n io.github.sceneview.demo/.MainActivity
-```
-
-> ⚠️ **Why not Google's [`android` CLI](https://developer.android.com/tools/agents/android-cli)?**
-> Its `android run` has a measured install no-op: it prints `App loaded:` /
-> `Debuggable: true`, rejects an activity the platform resolves fine, **and exits
-> 0 having installed nothing** — leaving the previous build on the device. Found
-> three times in this repo (#2796, #2854, #2990). The CLI is still the better
-> tool for screenshots and UI dumps; just not for installing.
-
-Confirm the install actually landed — an install step that reports success is
-not evidence the binary on the device is yours:
-
-```bash
-adb shell dumpsys package io.github.sceneview.demo | grep lastUpdateTime
 ```
 
 Or use the script's download mode (no build required):
@@ -124,7 +107,7 @@ Night, studio, warm, sunset, outdoor, autumn
 </div>
 
 <div class="try-feature">
-<strong>48+ node types</strong><br>
+<strong>Composable nodes</strong><br>
 Model, Light, Cube, Sphere, Text, Path, Video, View...
 </div>
 

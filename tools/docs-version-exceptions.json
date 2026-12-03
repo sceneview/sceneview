@@ -8,38 +8,24 @@
   },
   {
     "file": "docs/docs/3d-ar-library.md",
-    "line": 15,
+    "line": 13,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0."
   },
   {
     "file": "docs/docs/3d-ar-library.md",
+    "line": 25,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "| SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |"
+  },
+  {
+    "file": "docs/docs/3d-ar-library.md",
     "line": 27,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| SwiftUI \u2014 iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(\u2026)` |"
-  },
-  {
-    "file": "docs/docs/3d-ar-library.md",
-    "line": 29,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "| Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](quickstart-flutter.md), [React Native](quickstart-react-native.md) |"
-  },
-  {
-    "file": "docs/docs/3d-ar-library.md",
-    "line": 134,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": ".package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/ai-development.md",
-    "line": 110,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "(Compose), `sceneview-ios` (retained SwiftUI reference, end of life at 4.68.0) and `sceneview-web` (Filament.js / WebXR)."
   },
   {
     "file": "docs/docs/android-xr-emulator.md",
@@ -74,7 +60,7 @@
     "line": 402,
     "version": "8.9.1",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Build fails: `minCompileSdk` 36 | The Jetpack XR AARs declare `minCompileSdk=36` (and AGP 8.9.1+) in their AAR metadata \u2014 set `compileSdk = 36` or higher |"
+    "context": "| Build fails: `minCompileSdk` 36 | The Jetpack XR AARs declare `minCompileSdk=36` (and AGP 8.9.1+) in their AAR metadata — set `compileSdk = 36` or higher |"
   },
   {
     "file": "docs/docs/android-xr-emulator.md",
@@ -148,45 +134,10 @@
   },
   {
     "file": "docs/docs/architecture.md",
-    "line": 230,
+    "line": 228,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "says yes \u2014 which is the pre-4.38.0 behaviour verbatim."
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 2,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "title: API Cheatsheet \u2014 SceneView for iOS, macOS, visionOS \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"End of life at 4.68.0. Complete API reference for SceneViewSwift node types, views, materials, physics, and AR features on Apple platforms.\""
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 21,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": ".package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 857,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Hand tracking** | Not available \u2014 ARCore phones have no hand perception | `XrHandNode` over `androidx.xr.arcore` `Hand` perception. Foundation (`XrFeatures` gate) shipped in #1738; node tracked in [#1902](https://github.com/sceneview/sceneview/issues/1902) (preview, `1.0.0-beta02`) | Not available on iPhone/iPad \u2014 ARKit has no hand-tracking config; hand tracking is a visionOS-only `ARKit` provider | ARKit `HandTrackingProvider` + `ARKitSession` give per-joint skeletons in an `ImmersiveSpace`. **Not yet wrapped** by `SceneViewSwift` \u2014 tracked in [#1902](https://github.com/sceneview/sceneview/issues/1902); drop to raw `HandTrackingProvider` today | WebXR `hand-tracking` feature \u2014 tracked in [#1778](https://github.com/sceneview/sceneview/issues/1778) |"
-  },
-  {
-    "file": "docs/docs/cheatsheet-ios.md",
-    "line": 858,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Face tracking** | `AugmentedFaceNode` \u2014 front-camera, stable, includes the 468-point morphing face mesh | `XrFaceNode` over `androidx.xr.arcore` `Face` perception (headset, beta). Tracked in [#1903](https://github.com/sceneview/sceneview/issues/1903) (preview, `1.0.0-beta02`) | `AnchorNode.face()` \u2014 **shipped**. Wraps RealityKit `AnchorEntity(.face)` (`ARFaceTrackingConfiguration`); provides face *pose* only, **no mesh**. For the morphing-mesh overlay drop to a raw `ARFaceAnchor` + custom mesh entity | Same `AnchorNode.face()` path \u2014 `ARFaceTrackingConfiguration` runs on Vision Pro's front sensors | Not exposed by WebXR |"
+    "context": "says yes — which is the pre-4.38.0 behaviour verbatim."
   },
   {
     "file": "docs/docs/cheatsheet.md",
@@ -194,20 +145,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "!!! note \"Apple package: end of life at 4.68.0\""
-  },
-  {
-    "file": "docs/docs/codelabs/codelab-3d-swiftui.md",
-    "line": 45,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "3. Set the version rule to **Exact Version** `4.68.0`."
-  },
-  {
-    "file": "docs/docs/codelabs/codelab-ar-swiftui.md",
-    "line": 34,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "3. Version: **Exact Version** `4.68.0`"
   },
   {
     "file": "docs/docs/codelabs/guide-dynamic-sky.md",
@@ -220,295 +157,57 @@
     "file": "docs/docs/codelabs/guide-lines-text.md",
     "line": 11,
     "version": "3.2.0",
-    "context": "SceneView 3.2.0 adds three geometry primitives for annotation and visualization:",
-    "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0."
+    "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0.",
+    "context": "SceneView 3.2.0 adds three geometry primitives for annotation and visualization:"
   },
   {
     "file": "docs/docs/codelabs/guide-physics.md",
     "line": 11,
     "version": "3.2.0",
-    "context": "SceneView 3.2.0 includes a lightweight, built-in physics simulation via `PhysicsNode`.",
-    "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0."
+    "reason": "Historical introduction of physics or annotation geometry in SceneView 3.2.0.",
+    "context": "SceneView 3.2.0 includes a lightweight, built-in physics simulation via `PhysicsNode`."
   },
   {
     "file": "docs/docs/codelabs/index.md",
     "line": 13,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| [3D with SwiftUI \u2014 end of life at 4.68.0](codelab-3d-swiftui.md) | Build a 3D model viewer on iOS/macOS using SceneViewSwift, RealityKit, and orbit camera. | 15 min |"
+    "context": "| [3D with SwiftUI — end of life at 4.68.0](codelab-3d-swiftui.md) | Build a 3D model viewer on iOS/macOS using SceneViewSwift, RealityKit, and orbit camera. | 15 min |"
   },
   {
     "file": "docs/docs/codelabs/index.md",
     "line": 14,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| [AR with SwiftUI \u2014 end of life at 4.68.0](codelab-ar-swiftui.md) | Detect planes with ARKit and tap to place 3D objects in the real world on iOS. | 15 min |"
+    "context": "| [AR with SwiftUI — end of life at 4.68.0](codelab-ar-swiftui.md) | Detect planes with ARKit and tap to place 3D objects in the real world on iOS. | 15 min |"
   },
   {
     "file": "docs/docs/community.md",
     "line": 18,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- **#help** \u2014 Ask questions about SceneView (Android, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
+    "context": "- **#help** — Ask questions about SceneView (Android, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
   },
   {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 55,
-    "version": "1.8.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "Compose Multiplatform for iOS has been stable since CMP 1.8.0 (May 2025), so a"
+    "file": "docs/docs/end-of-life.md",
+    "line": 4,
+    "version": "4.68.0",
+    "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
+    "context": "`@sceneview-sdk/react-native` are frozen at **4.68.0 (November 2026)**."
   },
   {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 68,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Desktop (JVM) | offscreen render \u2192 pipelined `readPixels` \u2192 Skia image | Filament, via Maven `filament-kmp` 0.9.0 (JNI, JDK 21+) | **implemented** \u2014 `SceneViewer` desktop actual |"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 243,
-    "version": "0.6.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "`jextract` up to 0.6.0; since 0.7.0 a C API generated from Filament's headers, called"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 243,
-    "version": "0.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "`jextract` up to 0.6.0; since 0.7.0 a C API generated from Filament's headers, called"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 252,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "changes in `0.3.0` alone) on the critical path."
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 254,
-    "version": "1.74.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "1.74.0 (`MATERIAL_VERSION` 74) while SceneView Android pins 1.72.1 (73) and web pins"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 254,
-    "version": "1.72.1",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "1.74.0 (`MATERIAL_VERSION` 74) while SceneView Android pins 1.72.1 (73) and web pins"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 255,
-    "version": "1.52.3",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "1.52.3 (52); the repo holds **28 committed `.filamat` blobs** across those tracks"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 294,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- **A JDK floor** on the desktop module, set by the binding taken. The `0.3.0` copy is"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 296,
-    "version": "0.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "copy taken at 0.7.0+ is JNI and needs JDK 17 (the Maven actual runs on 21 because of"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 299,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "for the `0.3.0` FFM copy \u2014 a pinned `jextract` early-access build."
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 316,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "restored and actually wired**. The `0.3.0` build-logic downloads Filament and `jextract`"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 343,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "3. **Desktop actual** \u2014 shipped via Maven `filament-kmp` 0.9.0 (`implementation`, never"
-  },
-  {
-    "file": "docs/docs/compose-multiplatform.md",
-    "line": 363,
-    "version": "1.8.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- [CMP 1.8.0 \u2014 iOS stable](https://blog.jetbrains.com/kotlin/2025/05/compose-multiplatform-1-8-0-released-compose-multiplatform-for-ios-is-stable-and-production-ready/)"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 11,
-    "version": "0.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> 0.7.0 the desktop binding calls Filament through JNI instead of Project Panama (FFM),"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 13,
-    "version": "0.7.3",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> only JDK 17. SceneView moved to 0.7.3 in"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 14,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> [#4518](https://github.com/sceneview/sceneview/pull/4518) and is on 0.9.0 (Filament"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 15,
-    "version": "1.79.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> 1.79.0) since [#4918](https://github.com/sceneview/sceneview/pull/4918). The `sceneview-compose`"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 18,
-    "version": "1.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> `dev.romainguy:kotlin-math` (`Float3`\u2026) as `api`, and kotlin-math 1.7.0+ ships JDK 21"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 23,
-    "version": "0.4.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> Maven `io.github.erkko68.filament:filament-compose:0.4.0` as `implementation` (never"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 26,
-    "version": "0.6.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "> binding, up to 0.6.0 \u2014 see the 2026-10-16 update above). See"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 52,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "filament-kmp 0.9.0 on Maven (JNI binding, offscreen readback \u2192 Skia). **JDK 21+**"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 84,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "Central (re-verified against `repo1.maven.org` at `0.9.0`, 2026-11-04; first written"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 85,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "against `0.3.0`, 2026-08-03):"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 87,
-    "version": "0.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- **Desktop/JVM via JNI (JDK 17+) since 0.7.0** over one generated `Fila*` C API,"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 90,
-    "version": "0.6.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "Up to 0.6.0 it was Project Panama (FFM, JDK 22+) from"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 92,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "**No macos-x64 (Intel Mac) natives** \u2014 re-confirmed 2026-11-04 at 0.9.0 (404 on Maven Central)."
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 93,
-    "version": "1.79.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- Wraps **Filament 1.79.0** at 0.9.0; modules mirror upstream"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 93,
-    "version": "0.9.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- Wraps **Filament 1.79.0** at 0.9.0; modules mirror upstream"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 97,
-    "version": "0.6.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "desktop and Android). Up to 0.6.0 the desktop bindings over that C layer were"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 128,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "the copy \u2014 at `0.3.0`, JDK 22+ and the CMake/`jextract` chain of the FFM binding,"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 146,
-    "version": "1.72.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "compiled with the `matc` **matching the desktop runtime** (1.72.0 under S1), which"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 152,
-    "version": "0.7.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "binding alone would allow 17 since filament-kmp 0.7.0 (JNI); kotlin-math's JDK 21"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 153,
-    "version": "0.6.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "bytecode is what holds the floor at 21. Under FFM (\u2264 0.6.0) it was 22+."
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 179,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- **A frozen 0.3.0 ages exactly like the churn it was meant to escape.** The spike is"
-  },
-  {
-    "file": "docs/docs/desktop-filament.md",
-    "line": 208,
-    "version": "0.3.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "`build-logic/src/main/kotlin/FilamentDownloads.kt` in the copy taken from `0.3.0` has two"
+    "file": "docs/docs/end-of-life.md",
+    "line": 8,
+    "version": "4.69.7",
+    "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
+    "context": "The Apple demo app separately ended at 4.69.7. Existing installations keep working."
   },
   {
     "file": "docs/docs/faq.md",
     "line": 12,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "SceneView is a declarative 3D and AR SDK for Android and Apple platforms. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables \u2014 the same way you write `Column { }` or `Row { }`. On iOS, macOS, and visionOS, SceneViewSwift provides the same declarative experience using SwiftUI and RealityKit. SwiftUI, Flutter and React Native are end of life at 4.68.0 and are not recommended for new code."
+    "context": "SceneView is a declarative 3D and AR SDK for Android and Apple platforms. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables — the same way you write `Column { }` or `Row { }`. On iOS, macOS, and visionOS, SceneViewSwift provides the same declarative experience using SwiftUI and RealityKit. SwiftUI, Flutter and React Native are end of life at 4.68.0 and are not recommended for new code."
   },
   {
     "file": "docs/docs/faq.md",
@@ -533,273 +232,245 @@
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 11,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "For a shorter path from 2.3.0\u20132.3.4, with the Filament and ARCore updates and the"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 11,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "For a shorter path from 2.3.0\u20132.3.4, with the Filament and ARCore updates and the"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 21,
+    "line": 23,
     "version": "4.69.6",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Replace `ARCameraPermissionRecovery.RequestWithSettings` (4.69.6 and 4.69.7) with"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 21,
+    "line": 23,
     "version": "4.69.7",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Replace `ARCameraPermissionRecovery.RequestWithSettings` (4.69.6 and 4.69.7) with"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 27,
+    "line": 29,
     "version": "4.54.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.53.x to 4.54.0 (Android) \u2014 `rememberMediaPlayer` returns a `MediaPlayerState`"
+    "context": "## SceneView 4.53.x to 4.54.0 (Android) — `rememberMediaPlayer` returns a `MediaPlayerState`"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 106,
+    "line": 108,
     "version": "4.53.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Through 4.53.0 the two getters used two conventions. `rotation` is ZYX and reads back what was"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 111,
+    "line": 113,
     "version": "4.53.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Written `rotation` (no parent) | `worldRotation` through 4.53.0 | `worldRotation` now |"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 131,
+    "line": 133,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.37.x to 4.38.0 (Android) \u2014 `isRendering` replaced by `frameRatePolicy`"
+    "context": "## SceneView 4.37.x to 4.38.0 (Android) — `isRendering` replaced by `frameRatePolicy`"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 354,
+    "line": 356,
     "version": "4.15.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.14.x to 4.15.1 (iOS) \u2014 native Apple camera modes added to `CameraControlMode`"
+    "context": "## SceneView 4.14.x to 4.15.1 (iOS) — native Apple camera modes added to `CameraControlMode`"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 391,
+    "line": 393,
     "version": "4.11.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.10.x to 4.11.0 (Android) \u2014 `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`"
+    "context": "## SceneView 4.10.x to 4.11.0 (Android) — `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 445,
+    "line": 447,
     "version": "4.4.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.3.x to 4.4.0 (iOS) \u2014 true camera motion + skybox renders + mirror retired"
+    "context": "## SceneView 4.3.x to 4.4.0 (iOS) — true camera motion + skybox renders + mirror retired"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 532,
-    "version": "4.0.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "- .package(url: \"https://github.com/sceneview/sceneview-swift.git\", from: \"4.0.0\")"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 533,
-    "version": "4.68.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "+ .package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 550,
+    "line": 540,
     "version": "4.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.2.x to 4.3.0 (iOS) \u2014 silent-stub modes now active"
+    "context": "## SceneView 4.2.x to 4.3.0 (iOS) — silent-stub modes now active"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 607,
+    "line": 597,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "## SceneView 3.6.x to 4.0.0 (Release Candidate)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 611,
+    "line": 601,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.0.0 is a **strictly additive** release for the SDK side. Existing 3.6.x code compiles and runs unchanged. The version bump reflects two new capabilities, not breaking changes."
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 673,
+    "line": 663,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// After (4.0.0)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 678,
+    "line": 668,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "`4.0.0` and every later 4.x release are on Maven Central \u2014 use the current version shown above."
+    "context": "`4.0.0` and every later 4.x release are on Maven Central — use the current version shown above."
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 682,
+    "line": 672,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "During the 4.0.0 release candidate, the 4.x line of the [`sceneview-mcp`](https://www.npmjs.com/package/sceneview-mcp) npm package shipped under the `@next` tag while `@latest` stayed on `3.6.4`. That is over: `@latest` is now on the 4.x line (with the Rerun integration docs), so the plain package name is all you need:"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 682,
+    "line": 672,
     "version": "3.6.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "During the 4.0.0 release candidate, the 4.x line of the [`sceneview-mcp`](https://www.npmjs.com/package/sceneview-mcp) npm package shipped under the `@next` tag while `@latest` stayed on `3.6.4`. That is over: `@latest` is now on the 4.x line (with the Rerun integration docs), so the plain package name is all you need:"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 691,
+    "line": 681,
     "version": "1.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "There is also a **new** [`rerun-3d-mcp`](https://www.npmjs.com/package/rerun-3d-mcp) package (`@latest = 1.0.0`) that generates the Rerun integration boilerplate on demand:"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 699,
+    "line": 689,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "## SceneView 3.5.x to 3.6.0"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 701,
+    "line": 691,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "SceneView 3.6.0 simplifies the API surface so that AI assistants and developers can write correct"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 716,
+    "line": 706,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// After (3.6.0)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 734,
+    "line": 724,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// After (3.6.0)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 752,
+    "line": 742,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (3.6.0) \u2014 all geometry nodes have the full trio"
+    "context": "// After (3.6.0) — all geometry nodes have the full trio"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 775,
+    "line": 765,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// After (3.6.0)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 795,
+    "line": 785,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (3.6.0) \u2014 one-liner"
+    "context": "// After (3.6.0) — one-liner"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 801,
+    "line": 791,
     "version": "4.54.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "!!! note \"Changed in 4.54.0\""
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 833,
+    "line": 823,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (3.6.0) \u2014 declarative"
+    "context": "// After (3.6.0) — declarative"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 851,
+    "line": 841,
     "version": "3.6.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (3.6.0) \u2014 fluent chaining"
+    "context": "// After (3.6.0) — fluent chaining"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 870,
+    "line": 860,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:sceneview:2.3.0\")"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 871,
+    "line": 861,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:2.3.0\")"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 1096,
+    "line": 1087,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Bump dependency to `4.0.0` | Update `build.gradle` |"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 1131,
+    "line": 1122,
     "version": "1.10.5",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation \"androidx.compose.ui:ui:1.10.5\""
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 1132,
+    "line": 1123,
     "version": "1.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation \"androidx.compose.material3:material3:1.3.2\""
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 1161,
+    "line": 1152,
     "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "SceneView's native dependencies are already built for it: Filament (1.77.3) and ARCore (1.57.0)"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 1161,
+    "line": 1152,
     "version": "1.57.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "SceneView's native dependencies are already built for it: Filament (1.77.3) and ARCore (1.57.0)"
   },
   {
     "file": "docs/docs/performance.md",
-    "line": 419,
+    "line": 417,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "**Since 4.38.0 this is the default and there is nothing to configure.** A `SceneView` used to"
@@ -823,119 +494,35 @@
     "line": 21,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
+    "context": "| **iOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
   },
   {
     "file": "docs/docs/platforms.md",
     "line": 22,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
+    "context": "| **macOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
   },
   {
     "file": "docs/docs/platforms.md",
     "line": 23,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
+    "context": "| **visionOS** | RealityKit | SwiftUI | `SceneViewSwift` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
   },
   {
     "file": "docs/docs/platforms.md",
     "line": 27,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
+    "context": "| **Flutter** | Filament / RealityKit | PlatformView | `flutter/sceneview_flutter` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
   },
   {
     "file": "docs/docs/platforms.md",
     "line": 28,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life \u2014 [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 55,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "## iOS / macOS / visionOS \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 63,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- **Install**: `.package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")`"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 113,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "## Flutter \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 119,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- **Install**: `flutter_sceneview: 4.68.0` in pubspec.yaml ([pub.dev](https://pub.dev/packages/flutter_sceneview) \u2014 the packages named `sceneview` / `sceneview_flutter` are unrelated third-party uploads)"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 125,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "## React Native \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/platforms.md",
-    "line": 131,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "- **Install**: `npm install @sceneview-sdk/react-native@4.68.0`"
-  },
-  {
-    "file": "docs/docs/quickstart-flutter.md",
-    "line": 18,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "flutter_sceneview: 4.68.0"
-  },
-  {
-    "file": "docs/docs/quickstart-ios.md",
-    "line": 2,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "title: Apple Quickstart \u2014 SceneView for iOS, macOS, visionOS \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/quickstart-ios.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"End of life at 4.68.0. Set up SceneViewSwift in your Xcode project in 10 minutes. Build a 3D model viewer with orbit camera and environment lighting using SwiftUI and RealityKit.\""
-  },
-  {
-    "file": "docs/docs/quickstart-ios.md",
-    "line": 48,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "3. Set the version rule to **Exact Version** `4.68.0`."
-  },
-  {
-    "file": "docs/docs/quickstart-ios.md",
-    "line": 54,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": ".package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
-  },
-  {
-    "file": "docs/docs/quickstart-react-native.md",
-    "line": 11,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "npm install @sceneview-sdk/react-native@4.68.0"
+    "context": "| **React Native** | Filament / RealityKit | Fabric | `react-native/react-native-sceneview` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |"
   },
   {
     "file": "docs/docs/quickstart-tv.md",
@@ -946,52 +533,31 @@
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 27,
+    "line": 29,
     "version": "9.4.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 27,
+    "line": 29,
     "version": "9.5.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 28,
+    "line": 30,
     "version": "2.4.21",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 32,
+    "line": 34,
     "version": "4.18.0",
     "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
     "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
-  },
-  {
-    "file": "docs/docs/recipes.md",
-    "line": 9,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "The standalone recipes below target **SceneView 4.76.0** and use Jetpack Compose."
-  },
-  {
-    "file": "docs/docs/recipes.md",
-    "line": 11,
-    "version": "4.63.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "that verification. The older inline cookbook examples target **SceneView 4.63.0**."
-  },
-  {
-    "file": "docs/docs/recipes.md",
-    "line": 13,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "## Android Compose recipes for 4.76.0"
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
@@ -1015,74 +581,18 @@
     "context": "All snippets were verified by source inspection at 4.76.0; none were compiled or run on a device."
   },
   {
-    "file": "docs/docs/recipes/ar-measure-and-fit.md",
-    "line": 242,
+    "file": "docs/docs/recipes.md",
+    "line": 11,
     "version": "4.76.0",
     "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "Verified by source inspection at 4.76.0; these snippets were not compiled or run on a device."
+    "context": "The standalone recipes below target **SceneView 4.76.0** and use Jetpack Compose."
   },
   {
-    "file": "docs/docs/recipes/glb-animation-studio-relight.md",
-    "line": 99,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "Verified by source inspection at 4.76.0; these snippets were not compiled or run on a device."
-  },
-  {
-    "file": "docs/docs/recipes/ios-visual-polish.md",
-    "line": 2,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "title: iOS visual-polish pipeline \u2014 HDR skybox + PBR materials + AR Quick Look \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/recipes/ios-visual-polish.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"End of life at 4.68.0. Make SceneViewSwift demos look hand-crafted: wrap-around HDR skybox, physically-based materials with chrome-mirror reflections, and a one-line Apple AR Quick Look entry point.\""
-  },
-  {
-    "file": "docs/docs/recipes/migrate-2x-to-4x.md",
-    "line": 22,
-    "version": "9.4.0",
+    "file": "docs/docs/recipes.md",
+    "line": 13,
+    "version": "4.63.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "Use minSdk 24+, compileSdk 37, AGP 9.4.0+, Kotlin 2.3+ and JVM target 21."
-  },
-  {
-    "file": "docs/docs/recipes/migrate-2x-to-4x.md",
-    "line": 113,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "Verified by source inspection at 4.76.0; these snippets were not compiled or run on a device."
-  },
-  {
-    "file": "docs/docs/recipes/native-ar-product-placement.md",
-    "line": 106,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "Verified by source inspection at 4.76.0; this snippet was not compiled or run on a device."
-  },
-  {
-    "file": "docs/docs/samples-ios.md",
-    "line": 2,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "title: Samples \u2014 SceneView for iOS, macOS, visionOS \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/samples-ios.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"End of life at 4.68.0. SwiftUI + RealityKit sample code for SceneViewSwift: model viewer, geometry shapes, camera controls, AR tap-to-place, physics, audio, text, reflections, and 30+ more demos.\""
-  },
-  {
-    "file": "docs/docs/samples-ios.md",
-    "line": 16,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": ".package(url: \"https://github.com/sceneview/sceneview.git\", exact: \"4.68.0\")"
+    "context": "that verification. The older inline cookbook examples target **SceneView 4.63.0**."
   },
   {
     "file": "docs/docs/samples.md",
@@ -1090,34 +600,6 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "description: \"Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 64,
-    "version": "4.69.7",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "### iOS Demo \u2014 end of life at 4.69.7"
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 66,
-    "version": "4.69.7",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "**`samples/ios-demo/`** \u2014 No new builds after 4.69.7, SwiftUI"
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 133,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "### Flutter Demo \u2014 end of life at 4.68.0"
-  },
-  {
-    "file": "docs/docs/samples.md",
-    "line": 146,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "### React Native Demo \u2014 end of life at 4.68.0"
   },
   {
     "file": "docs/docs/sceneform-replacement.md",
@@ -1135,603 +617,561 @@
   },
   {
     "file": "docs/docs/showcase.md",
-    "line": 64,
+    "line": 62,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "visionOS), Flutter and React Native are end of life at 4.68.0, with no new releases."
   },
   {
     "file": "docs/docs/showcase.md",
-    "line": 182,
+    "line": 180,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "| **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |"
   },
   {
     "file": "docs/docs/troubleshooting.md",
-    "line": 80,
+    "line": 79,
     "version": "4.28.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 3,
+    "line": 11,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Move an Android app from SceneView 2.3.0 or 2.3.1 to 2.3.4, then to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR.\""
+    "context": "1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 3,
+    "line": 11,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Move an Android app from SceneView 2.3.0 or 2.3.1 to 2.3.4, then to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR.\""
+    "context": "1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 3,
+    "line": 11,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Move an Android app from SceneView 2.3.0 or 2.3.1 to 2.3.4, then to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR.\""
+    "context": "1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 10,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "1. **2.3.0 / 2.3.1 \u2192 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 10,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "1. **2.3.0 / 2.3.1 \u2192 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 10,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "1. **2.3.0 / 2.3.1 \u2192 2.3.4.** Same API family: a dependency bump, newer build floors and a few"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 13,
+    "line": 14,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "`Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 13,
+    "line": 14,
     "version": "2.3.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "`Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 14,
+    "line": 15,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 14,
+    "line": 15,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 14,
+    "line": 15,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 16,
+    "line": 17,
     "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 16,
-    "version": "1.66.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 16,
-    "version": "1.68.2",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 16,
-    "version": "1.51.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 17,
+    "version": "1.66.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 17,
+    "version": "1.68.2",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 17,
+    "version": "1.51.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 18,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 18,
+    "line": 19,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2. **2.3.4 \u2192 4.x.** The Compose-only API. More work, covered here in summary and in detail in the"
+    "context": "2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 21,
+    "line": 22,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 21,
+    "line": 22,
     "version": "3.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 21,
+    "line": 22,
     "version": "1.56.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 22,
+    "line": 23,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "older than the 1.68.2 of 2.3.2 to 2.3.4."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 22,
+    "line": 23,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "older than the 1.68.2 of 2.3.2 to 2.3.4."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 22,
+    "line": 23,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "older than the 1.68.2 of 2.3.2 to 2.3.4."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 31,
+    "line": 32,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 31,
+    "line": 32,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 65,
+    "line": 66,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | 1.56.0 | 1.48.0 | 2.0.21 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 65,
+    "line": 66,
     "version": "1.56.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | 1.56.0 | 1.48.0 | 2.0.21 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 65,
+    "line": 66,
     "version": "1.48.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | 1.56.0 | 1.48.0 | 2.0.21 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 65,
+    "line": 66,
     "version": "2.0.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | 1.56.0 | 1.48.0 | 2.0.21 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 66,
+    "line": 67,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.1 | 1.66.0 | 1.51.0 | 2.2.21 | Materials regenerated, Fuel 3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 66,
+    "line": 67,
     "version": "1.66.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.1 | 1.66.0 | 1.51.0 | 2.2.21 | Materials regenerated, Fuel 3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 66,
+    "line": 67,
     "version": "1.51.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.1 | 1.66.0 | 1.51.0 | 2.2.21 | Materials regenerated, Fuel 3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 66,
+    "line": 67,
     "version": "2.2.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.1 | 1.66.0 | 1.51.0 | 2.2.21 | Materials regenerated, Fuel 3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 67,
+    "line": 68,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.2 | 1.68.2 | 1.52.0 | 2.3.0 | `keepScreenOn` moves to the view |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 67,
+    "line": 68,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.2 | 1.68.2 | 1.52.0 | 2.3.0 | `keepScreenOn` moves to the view |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 67,
+    "line": 68,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.2 | 1.68.2 | 1.52.0 | 2.3.0 | `keepScreenOn` moves to the view |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 67,
+    "line": 68,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.2 | 1.68.2 | 1.52.0 | 2.3.0 | `keepScreenOn` moves to the view |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 68,
+    "line": 69,
     "version": "2.3.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.3 | 1.68.2 | 1.52.0 | 2.2.21 | Kotlin back to 2.2.x for older toolchains |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 68,
+    "line": 69,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.3 | 1.68.2 | 1.52.0 | 2.2.21 | Kotlin back to 2.2.x for older toolchains |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 68,
+    "line": 69,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.3 | 1.68.2 | 1.52.0 | 2.2.21 | Kotlin back to 2.2.x for older toolchains |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 68,
+    "line": 69,
     "version": "2.2.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.3 | 1.68.2 | 1.52.0 | 2.2.21 | Kotlin back to 2.2.x for older toolchains |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 69,
+    "line": 70,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 69,
+    "line": 70,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 69,
+    "line": 70,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 69,
+    "line": 70,
     "version": "2.2.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 70,
+    "line": 71,
     "version": "3.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 70,
+    "line": 71,
     "version": "1.56.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 70,
+    "line": 71,
     "version": "1.53.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 70,
+    "line": 71,
     "version": "2.1.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 71,
+    "line": 72,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 71,
+    "line": 72,
     "version": "1.71.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 71,
+    "line": 72,
     "version": "1.53.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 71,
+    "line": 72,
     "version": "2.3.20",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 72,
+    "line": 73,
     "version": "4.67.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 72,
+    "line": 73,
     "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 72,
+    "line": 73,
     "version": "1.57.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 72,
+    "line": 73,
     "version": "2.4.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 81,
+    "line": 82,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## Step 1 \u2014 2.3.0 / 2.3.1 to 2.3.4"
+    "context": "## Step 1 — 2.3.0 / 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 81,
+    "line": 82,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## Step 1 \u2014 2.3.0 / 2.3.1 to 2.3.4"
+    "context": "## Step 1 — 2.3.0 / 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 81,
+    "line": 82,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## Step 1 \u2014 2.3.0 / 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 87,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:sceneview:2.3.0\")"
+    "context": "## Step 1 — 2.3.0 / 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 88,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:arsceneview:2.3.0\")"
+    "context": "implementation(\"io.github.sceneview:sceneview:2.3.0\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 91,
-    "version": "2.3.4",
+    "line": 89,
+    "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:sceneview:2.3.4\")"
+    "context": "implementation(\"io.github.sceneview:arsceneview:2.3.0\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 92,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "implementation(\"io.github.sceneview:sceneview:2.3.4\")"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 93,
+    "version": "2.3.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:2.3.4\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 101,
+    "line": 102,
     "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 101,
-    "version": "2.0.21",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 101,
-    "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 102,
+    "version": "2.0.21",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 102,
+    "version": "2.3.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "2.3.0 builds with Java/JVM target 17 and Kotlin 2.0.21. From 2.3.1, SceneView is compiled for"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 103,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "JVM 21 and depends on Kotlin 2.2, so the app that uses 2.3.4 needs:"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 104,
+    "line": 105,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Setting | 2.3.0 | 2.3.4 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 104,
+    "line": 105,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Setting | 2.3.0 | 2.3.4 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 108,
+    "line": 109,
     "version": "1.17.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| `compileSdk` with `arsceneview` | 35 | **36** (its `androidx.core` 1.17.0 requires it) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 109,
+    "line": 110,
     "version": "8.9.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Android Gradle Plugin with `arsceneview` | 8.x | **8.9.1 or newer** |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 130,
+    "line": 131,
     "version": "1.56.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 1.3 Filament 1.56.0 \u2192 1.68.2"
+    "context": "### 1.3 Filament 1.56.0 → 1.68.2"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 130,
+    "line": 131,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 1.3 Filament 1.56.0 \u2192 1.68.2"
+    "context": "### 1.3 Filament 1.56.0 → 1.68.2"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 132,
+    "line": 133,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "SceneView 2.3.1 moved to Filament 1.66.0 and regenerated every bundled `.filamat` with the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 132,
+    "line": 133,
     "version": "1.66.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "SceneView 2.3.1 moved to Filament 1.66.0 and regenerated every bundled `.filamat` with the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 133,
+    "line": 134,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ([#640](https://github.com/sceneview/sceneview/pull/640)); 2.3.2 moved to 1.68.2"
+    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 133,
+    "line": 134,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ([#640](https://github.com/sceneview/sceneview/pull/640)); 2.3.2 moved to 1.68.2"
+    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 138,
+    "line": 139,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "[Filament 1.68.2 release](https://github.com/google/filament/releases/tag/v1.68.2): the bundled"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 139,
+    "line": 140,
     "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 139,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 139,
-    "version": "2.3.2",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 139,
-    "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
   },
@@ -1740,82 +1180,96 @@
     "line": 140,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Filament does not load a material built for another version. This applies coming from 2.3.1 too:"
+    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 140,
+    "version": "2.3.2",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 140,
+    "version": "2.3.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "materials go from material version 56 in 2.3.0 to 66 in 2.3.1 and 68 in 2.3.2 to 2.3.4, and"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 141,
+    "version": "2.3.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Filament does not load a material built for another version. This applies coming from 2.3.1 too:"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 142,
     "version": "1.66.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "a material compiled for Filament 1.66.0 does not load in 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 141,
+    "line": 142,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "a material compiled for Filament 1.66.0 does not load in 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 144,
+    "line": 145,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "of the returned bundle, as SceneView's `EnvironmentLoader` does since 2.3.1:"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 156,
+    "line": 157,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "**Textures you build yourself.** SceneView 2.3.1 added `Texture.Usage.GEN_MIPMAPPABLE` to the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 169,
+    "line": 170,
     "version": "1.48.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 1.4 ARCore 1.48.0 \u2192 1.52.0"
+    "context": "### 1.4 ARCore 1.48.0 → 1.52.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 169,
+    "line": 170,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 1.4 ARCore 1.48.0 \u2192 1.52.0"
+    "context": "### 1.4 ARCore 1.48.0 → 1.52.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 171,
+    "line": 172,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 171,
+    "line": 172,
     "version": "1.51.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 171,
+    "line": 172,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 171,
+    "line": 172,
     "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 171,
-    "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
   },
@@ -1824,440 +1278,447 @@
     "line": 172,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "2.3.1 ships ARCore 1.51.0, and 2.3.2 to 2.3.4 ship 1.52.0. No SceneView API change comes with"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 173,
+    "version": "1.52.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "it. If your build declares `com.google.ar:core` itself, use 1.52.0 or above."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 174,
+    "line": 175,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 1.5 `FileLoader.fuelManager` \u2192 `FileLoader.httpLoader` (2.3.1)"
+    "context": "### 1.5 `FileLoader.fuelManager` → `FileLoader.httpLoader` (2.3.1)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 176,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 176,
+    "line": 177,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 176,
+    "line": 177,
+    "version": "2.3.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 177,
     "version": "3.0.0-alpha04",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 182,
+    "line": 183,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// Before (2.3.0) \u2014 Fuel 2"
+    "context": "// Before (2.3.0) — Fuel 2"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 187,
+    "line": 188,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (2.3.1 to 2.3.4) \u2014 Fuel 3, backed by OkHttp"
+    "context": "// After (2.3.1 to 2.3.4) — Fuel 3, backed by OkHttp"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 187,
+    "line": 188,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (2.3.1 to 2.3.4) \u2014 Fuel 3, backed by OkHttp"
+    "context": "// After (2.3.1 to 2.3.4) — Fuel 3, backed by OkHttp"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 210,
+    "line": 211,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "### 1.6 Keep-screen-on (2.3.2)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 212,
+    "line": 213,
     "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "In 2.3.0 and 2.3.1, `SceneView` set `FLAG_KEEP_SCREEN_ON` on the whole Activity window when it"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 212,
-    "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "In 2.3.0 and 2.3.1, `SceneView` set `FLAG_KEEP_SCREEN_ON` on the whole Activity window when it"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 213,
+    "version": "2.3.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "In 2.3.0 and 2.3.1, `SceneView` set `FLAG_KEEP_SCREEN_ON` on the whole Activity window when it"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 214,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 231,
+    "line": 232,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "### 1.7 A failed ARCore update no longer crashes the app (2.3.4)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 235,
+    "line": 236,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "process. Since 2.3.4 that frame's AR update is skipped and logged once, the scene keeps"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 263,
+    "line": 264,
     "version": "2.3.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "`Engine.destroyRenderer()` and `Engine.flushAndWait()` wait for the same queue. Up to 2.3.3,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 268,
+    "line": 269,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "**What 2.3.4 fixes.** For a `SceneView` or `ARSceneView` that creates its own engine (the default"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 278,
+    "line": 279,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Upgrading to 2.3.4 is enough for this path; no code change is needed."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 280,
+    "line": 281,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "**What 2.3.4 does not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 281,
+    "line": 282,
     "version": "2.3.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "shared engine, wait exactly as in 2.3.3: `rememberEngine()` and the other `remember*` helpers still"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 283,
+    "line": 284,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Compose screens, the fix is in **4.40.0 and later**"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 290,
+    "line": 291,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## Step 2 \u2014 2.3.4 to 4.x"
+    "context": "## Step 2 — 2.3.4 to 4.x"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 294,
+    "line": 295,
     "version": "4.67.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.x raises the floor of the app that depends on it. For 4.67.0:"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 300,
+    "line": 301,
     "version": "9.4.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Android Gradle Plugin | 9.4.0 or newer |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 309,
+    "line": 310,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:sceneview:2.3.4\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 310,
+    "line": 311,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:2.3.4\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 313,
+    "line": 314,
     "version": "4.67.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:sceneview:4.67.0\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 314,
+    "line": 315,
     "version": "4.67.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:4.67.0\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 317,
+    "line": 318,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 2.2 Filament 1.68.2 \u2192 1.77.3, ARCore 1.52.0 \u2192 1.57.0"
+    "context": "### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 317,
+    "line": 318,
     "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 2.2 Filament 1.68.2 \u2192 1.77.3, ARCore 1.52.0 \u2192 1.57.0"
+    "context": "### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 317,
+    "line": 318,
     "version": "1.52.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 2.2 Filament 1.68.2 \u2192 1.77.3, ARCore 1.52.0 \u2192 1.57.0"
+    "context": "### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 317,
+    "line": 318,
     "version": "1.57.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "### 2.2 Filament 1.68.2 \u2192 1.77.3, ARCore 1.52.0 \u2192 1.57.0"
+    "context": "### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 320,
+    "line": 321,
     "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "[Filament 1.77.3](https://github.com/google/filament/releases/tag/v1.77.3), and drop or raise any"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 325,
+    "line": 326,
     "version": "3.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Since 3.0.0 there is no `FrameLayout` subclass to inflate from XML or build with a `Context`; in"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 404,
+    "line": 405,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "### 2.5 Rendering on demand (4.38.0)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 406,
+    "line": 407,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "A 2.3.x scene drew a frame on every display refresh for as long as it was shown. Since 4.38.0 the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 424,
+    "line": 425,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "See [SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 429,
+    "line": 430,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 429,
+    "line": 430,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 429,
+    "line": 430,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 429,
+    "line": 430,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 431,
+    "line": 432,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "`FileLoader.loadFileBuffer` throws again, as in 2.3.0: put back the `try`/`catch` if you replaced"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 435,
+    "line": 436,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// Before (2.3.1 to 2.3.4)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 435,
+    "line": 436,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "// Before (2.3.1 to 2.3.4)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 453,
+    "line": 454,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed,"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 463,
+    "line": 464,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 / 2.3.1 | Bump to 2.3.4 | 1.1 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 463,
+    "line": 464,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 / 2.3.1 | Bump to 2.3.4 | 1.1 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 463,
+    "line": 464,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 / 2.3.1 | Bump to 2.3.4 | 1.1 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 464,
+    "line": 465,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | JVM target 21, Kotlin 2.1+; with `arsceneview`, `compileSdk` 36 and AGP 8.9.1+ | 1.2 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 464,
+    "line": 465,
     "version": "8.9.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 | JVM target 21, Kotlin 2.1+; with `arsceneview`, `compileSdk` 36 and AGP 8.9.1+ | 1.2 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 465,
+    "line": 466,
     "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 465,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 465,
-    "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 466,
-    "version": "2.3.0",
+    "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.0 | `KTX1Loader.create*(\u2026)` \u2192 `.indirectLight` / `.skybox` | 1.3 |"
+    "context": "| 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 466,
+    "version": "1.68.2",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| 2.3.0 / 2.3.1 | Recompile your own `.filamat` for Filament 1.68.2 | 1.3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 467,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.0 | `FileLoader.fuelManager` \u2192 `FileLoader.httpLoader`; failed URL loads return `null` | 1.5 |"
+    "context": "| 2.3.0 | `KTX1Loader.create*(…)` → `.indirectLight` / `.skybox` | 1.3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 468,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.0 / 2.3.1 | Turn keep-screen-on off per view if needed | 1.6 |"
+    "context": "| 2.3.0 | `FileLoader.fuelManager` → `FileLoader.httpLoader`; failed URL loads return `null` | 1.5 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 468,
-    "version": "2.3.1",
+    "line": 469,
+    "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.0 / 2.3.1 | Turn keep-screen-on off per view if needed | 1.6 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 469,
+    "version": "2.3.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| 2.3.0 / 2.3.1 | Turn keep-screen-on off per view if needed | 1.6 |"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 470,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.4 | Raise `compileSdk`, AGP, Kotlin and JVM target | 2.1 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 470,
+    "line": 471,
     "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 470,
-    "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| 2.3.4 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 471,
-    "version": "2.3.4",
+    "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | Views \u2192 composables, hosted in `ComposeView` if needed | 2.3 |"
+    "context": "| 2.3.4 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 472,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | `Scene` / `childNodes` \u2192 `SceneView { }` | 2.4 |"
+    "context": "| 2.3.4 | Views → composables, hosted in `ComposeView` if needed | 2.3 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 473,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | Animation driven from `onFrame` \u2192 `FrameRatePolicy.Continuous()` | 2.5 |"
+    "context": "| 2.3.4 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 474,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | `FileLoader.httpLoader` \u2192 `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |"
+    "context": "| 2.3.4 | Animation driven from `onFrame` → `FrameRatePolicy.Continuous()` | 2.5 |"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 475,
+    "version": "2.3.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| 2.3.4 | `FileLoader.httpLoader` → `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |"
   }
 ]

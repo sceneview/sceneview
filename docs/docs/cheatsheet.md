@@ -1,6 +1,6 @@
 ---
 title: API Cheatsheet — SceneView Android
-description: "Complete API reference for SceneView's 48+ node types, composables, resource loading, camera controls, gestures, and AR features on Android."
+description: "Complete API reference for SceneView's composable node types, composables, resource loading, camera controls, gestures, and AR features on Android."
 ---
 
 # API Cheatsheet
@@ -112,7 +112,7 @@ Android options.
 request. It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
 or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
 centers, and a 0.25–3 m interaction range. No reticle: the detected surfaces show while the
-object looks for one and while it is moved, then fade once it stands (`state.guide`, #5209).
+object looks for one and while it is moved, then fade once it stands (`state.guide`).
 
 ```kotlin
 import io.github.sceneview.ar.*
@@ -248,12 +248,12 @@ ARSceneView(
     },
     sessionFeatures = setOf(),  // e.g., Session.Feature.FRONT_CAMERA
     // fillLightNode = null,     // v4.3.0+: pass null to disable the dual-light AR baseline
-    cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops (#1179)
+    cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
     // playbackDataset = file,      // v4.5+: deterministic replay from a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
     onSessionUpdated = { session, frame -> },
-    onSessionFailure = { failure ->     // v4.11+: typed exhaustive when (#1759)
+    onSessionFailure = { failure ->     // v4.11+: typed exhaustive when
         when (failure) {
             is ARSessionFailure.ArCoreNotInstalled -> { /* install ARCore */ }
             is ARSessionFailure.CameraNotAvailable -> { /* camera busy — close other camera apps */ }
@@ -326,7 +326,7 @@ Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, heigh
 
 `cameraExposure` is Filament's **absolute exposure scale** (the single-`Float` `setExposure`
 overload — `1.0 ≈ ISO 100 ≈ EV 0`). It is **NOT a signed EV-stop bias**: negative values clamp
-to zero and render a fully black framebuffer (#1179). Realistic range is roughly `0.05`–`16`.
+to zero and render a fully black framebuffer. Realistic range is roughly `0.05`–`16`.
 
 ```kotlin
 // Brighten a too-dark camera preview
@@ -525,16 +525,16 @@ allows `https://sceneview.dev`.
 
 ## Spatial Audio & Haptic — cross-platform availability
 
-v4.12.0 shipped Spatial Audio (#1900) and Haptic Feedback (#1901). Both have
+v4.12.0 shipped Spatial Audio and Haptic Feedback. Both have
 real implementations on **all three platforms** — they are *not* Android-only —
 each using the platform-native audio / vibration backend:
 
 | Feature | Android | Web (`sceneview-web`) | iOS |
 |---|---|---|---|
-| **Spatial Audio** | `SpatialAudioNode { }` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). The web Spatial Audio demo (#1944) uses this API. | `SpatialAudioNode.spatial(...)` |
+| **Spatial Audio** | `SpatialAudioNode { }` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). The web Spatial Audio demo uses this API. | `SpatialAudioNode.spatial(...)` |
 | **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` / `sharpness` are accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
 
-See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](cheatsheet-ios.md#spatial-audio-haptic-parity-1900-1901)
+See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](cheatsheet-ios.md)
 for the iOS maturity detail.
 
 ---

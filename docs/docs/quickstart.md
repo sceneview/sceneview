@@ -5,6 +5,8 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 # Quickstart
 
+![SceneView Android model viewer](/assets/demos/android-demo-1.jpg)
+
 **Time:** ~10 minutes |
 **Goal:** Go from an empty Android Studio project to a 3D model you can orbit with touch gestures.
 

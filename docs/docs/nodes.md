@@ -5,6 +5,8 @@ description: "Every node composable of SceneView and ARSceneView on Android: wha
 
 # SceneView nodes — complete reference
 
+![Procedural geometry rendered with SceneView](/assets/demos/geometry.webp)
+
 A scannable, AI-first reference for every node type exposed by `SceneView` and `ARSceneView` on Android. Each section answers four questions:
 
 1. **What is it?** — one line
@@ -175,7 +177,7 @@ instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
 
 - Returns `null` while the first load is in progress — **always handle the null case**.
 - Triggers recomposition when ready.
-- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
+- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch .
 - Automatically disposed when the composable leaves the tree.
 - File path is relative to `src/main/assets/`.
 - For remote URLs (or `file://` / `content://`), use `rememberModelInstance(modelLoader, fileLocation = "https://…")`. A positional location with a scheme is routed to the same overload.
@@ -234,12 +236,10 @@ Because the effect body runs only when a declared component changes, a **bare** 
 (one where `rotation` never changed) never re-applies the declared value — so a rotation a
 gesture (`NodeGestureDelegate`) or a frame-loop driver (physics, animation, camera-follow) wrote
 directly on the runtime node **survives** the recomposition. Reverting this back to an unkeyed
-`SideEffect` reintroduces [#2639](https://github.com/sceneview/sceneview/issues/2639) (a
-gesture-rotated model snapping back to its declared rotation) — the geometry/media nodes
+`SideEffect` makes a gesture-rotated model snap back to its declared rotation — the geometry/media nodes
 (`CubeNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ImageNode`,
 `BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `ShapeNode`, plus `LightNode`'s
-position) carried exactly that unkeyed idiom until
-[#2653](https://github.com/sceneview/sceneview/issues/2653) migrated them. The keys are the
+position) use keyed transform effects. The keys are the
 individual scalar components, not the `Float3` wrapper.
 
 **Non-transform parameters** still flow through an unkeyed `SideEffect`, which is correct for
@@ -264,9 +264,9 @@ Key consequences:
 
 - **A declared `position` / `rotation` / `scale` is applied only when it actually changes** — on
   every node composable, a runtime transform a gesture or frame driver wrote is not clobbered by
-  an unrelated recomposition (#2639, #2653).
+  an unrelated recomposition.
 - **Changing geometry parameters (`size`, `radius`, `stacks`, …) triggers `updateGeometry()`** under the hood — a O(vertex count) rebuild. Cheap for small meshes, not free.
-- **The collision shape follows the geometry.** `updateGeometry()` re-derives `collisionShape` from the new bounding box, so a resized node picks at the size it renders at (#3194). If you assign `node.collisionShape` yourself, that collider is yours and is never overwritten — including a deliberate `null`, which keeps the node unpickable. Call `updateCollisionShape()` to hand it back to the automatic refresh.
+- **The collision shape follows the geometry.** `updateGeometry()` re-derives `collisionShape` from the new bounding box, so a resized node picks at the size it renders at. If you assign `node.collisionShape` yourself, that collider is yours and is never overwritten — including a deliberate `null`, which keeps the node unpickable. Call `updateCollisionShape()` to hand it back to the automatic refresh.
 - **Changing the `modelInstance` reference rebuilds the node** — use the same instance when toggling props.
 - **Never call `node.destroy()` manually** — let the composable's `NodeLifecycle` do it.
 
@@ -419,7 +419,7 @@ Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world l
     touches to it. The node forwards them itself: the scene's picking hit is converted to a
     view pixel and the whole `DOWN → MOVE → UP` stream is dispatched into the embedded
     hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work
-    ([#2845](https://github.com/sceneview/sceneview/issues/2845)).
+    .
 
     As on screen, a gesture the content **consumes** never reaches the scene gesture
     listener or the camera manipulator — and a Material `Surface`/`Card` consumes touches
@@ -898,7 +898,7 @@ Overrides the scene's indirect light (IBL) with a baked `Environment` inside a s
 
 When several zones hold the camera, the highest `priority` wins (on a tie, the probe added most recently). When none does, the scene goes back to its current environment, so a dark/light toggle made while a probe was active is honoured. Environment changes never override an active probe.
 
-In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently ([#4939](https://github.com/sceneview/sceneview/issues/4939)). A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
+In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently . A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
 
 ```kotlin
 val scene = rememberScene(engine)
@@ -1322,8 +1322,8 @@ LightNode(
 | `ModelNode(scaleToUnits = 1f, scale = Scale(2f))` | `scale` is silently ignored | Pick one — they are mutually exclusive |
 | Using `MeshNode` for loaded glTF content | No animations, no PBR textures | Use `ModelNode` with `rememberModelInstance` |
 | Not handling `rememberModelInstance` returning `null` | Conditional branches crash at launch | Use `?.let { }` or `if (instance != null)` guards |
-| Showing a loading state on `null` and switching locations | No loading gap — the previous instance is returned until the new one loads ([#3900](https://github.com/sceneview/sceneview/issues/3900)) | Wrap the call in `key(location) { rememberModelInstance(...) }` so `null` is observed during the switch |
-| glTF with WebP-encoded textures (`EXT_texture_webp`) | Model loads/animates but renders untextured; Logcat shows `Missing texture provider for image/webp` | Android and the web build both convert embedded WebP textures automatically, and Android also converts separate `.webp` files beside a `.gltf` — the message survives only for those on the web; re-encode them to PNG/JPEG/KTX2 ([#2305](https://github.com/sceneview/sceneview/issues/2305), [#3085](https://github.com/sceneview/sceneview/issues/3085), [details](troubleshooting.md#model-loads-but-renders-untextured-webp-textures)) |
+| Showing a loading state on `null` and switching locations | No loading gap — the previous instance is returned until the new one loads  | Wrap the call in `key(location) { rememberModelInstance(...) }` so `null` is observed during the switch |
+| glTF with WebP-encoded textures (`EXT_texture_webp`) | Model loads/animates but renders untextured; Logcat shows `Missing texture provider for image/webp` | Android and the web build both convert embedded WebP textures automatically, and Android also converts separate `.webp` files beside a `.gltf` — the message survives only for those on the web; re-encode them to PNG/JPEG/KTX2 ([details](troubleshooting.md#model-loads-but-renders-untextured-webp-textures)) |
 | Calling `node.destroy()` manually | Use-after-free, crashes on recomposition | Let the composable own the lifecycle |
 
 ---
@@ -1331,6 +1331,6 @@ LightNode(
 ## See also
 
 - [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the machine-readable API surface consumed by `sceneview-mcp`
-- [`DESIGN.md`](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `Scene`
+- [Design system](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `Scene`
 - [Samples](samples.md) — runnable apps for every platform
 - [sceneview-mcp](https://www.npmjs.com/package/sceneview-mcp) — MCP server that exposes this reference to any MCP client

@@ -18,7 +18,7 @@ The replayed session re-runs deterministically: hit-tests return the same result
 
 | API | Purpose |
 |---|---|
-| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE \| RECORDING \| ERROR`. |
+| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE`, `RECORDING` or `ERROR`. |
 | `rememberARRecorder()` | Composable factory that auto-stops on dispose. |
 | `ARSceneView(playbackDataset = file)` | Replay an MP4 captured by `ARRecorder`. Snapshotted at session creation. |
 

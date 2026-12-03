@@ -5,12 +5,14 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 
 # Recipes / Cookbook
 
+![Model loading and controls in the Android demo](/assets/demos/android-demo-2.jpg)
+
 Copy-paste patterns for the most common SceneView tasks.
 The standalone recipes below target **SceneView 4.76.0** and use Jetpack Compose.
 Their APIs were checked against the source tree; the pages state the limits of
 that verification. The older inline cookbook examples target **SceneView 4.63.0**.
 
-## Android Compose recipes for 4.76.0
+## Android Compose recipes
 
 - [AR distance measurement and clearance check](recipes/ar-measure-and-fit.md)
 - [Native Android AR product placement](recipes/native-ar-product-placement.md)
@@ -411,7 +413,7 @@ cameraManipulator = rememberCameraManipulator(
     `autoCenterContent = false` so authored world positions survive (the framing distance
     then becomes `|orbitHomePosition − contentCentre|`). Both readings coincide when the
     target is the origin — which is why every example on this page looks fine and why the
-    discrepancy went unnoticed until [#2873](https://github.com/sceneview/sceneview/issues/2873).
+    discrepancy is hidden in origin-centred examples.
 
     There is no built-in gesture that returns the camera to `orbitHomePosition`:
     `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to

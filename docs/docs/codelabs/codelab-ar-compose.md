@@ -1,5 +1,7 @@
 # CodeLab: AR with Jetpack Compose — SceneView
 
+![A model placed in AR](/assets/demos/ar-demo.jpg)
+
 **Time:** ~20 minutes
 **Prerequisites:** Complete the [3D CodeLab](codelab-3d-compose.md) first, or have basic SceneView knowledge
 **What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world

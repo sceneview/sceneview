@@ -1,2 +1,4 @@
 <!-- category: Fixed -->
 Completed the sceneview.dev site consistency pass: documented Incident, 2.3 LTS and Sceneform migration diagnostic support through Open Source Collective; restored live sponsorship tiers and supporters with static fallbacks; completed public-domain metadata and sitemap coverage; linked browser demos and real app captures from the home page; added viewer examples and a sample Rerun recording; aligned public contact and footer links.
+
+Reworked the public documentation for external developers: replaced Desktop decision records with Alpha viewer setup, consolidated AI setup and retired-platform guidance, removed demo-only and unverified recipes while retaining their URLs, corrected Web exports and migration guidance, restored Kotlin highlighting and mobile code spacing, added real demo captures, and extended documentation coherence checks.

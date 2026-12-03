@@ -74,8 +74,7 @@ Filament's Android prebuilt ships `gltfio` with WebP support compiled out, and F
 registers no `image/webp` texture provider either, so on their own neither can decode glTF
 textures encoded as `EXT_texture_webp` (`image/webp`): they log
 `Missing texture provider for image/webp` while the model renders untextured
-([#2305](https://github.com/sceneview/sceneview/issues/2305) on Android,
-[#3085](https://github.com/sceneview/sceneview/issues/3085) on the web).
+on Android and the web.
 
 **SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`
 re-encodes WebP textures to PNG with Android's own decoder before handing the asset to Filament;

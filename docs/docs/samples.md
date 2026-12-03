@@ -59,22 +59,7 @@ and the `llms.txt` demo list from those fragments, so the catalog never drifts.
     sheet, or opens a pre-filled GitHub issue in the browser. See the
     [Privacy Policy](https://sceneview.dev/privacy.html) for the full data flow.
 
-### iOS Demo — end of life at 4.69.7
-
-**`samples/ios-demo/`** — No new builds after 4.69.7, SwiftUI
-
-4-tab SwiftUI app:
-
-- **Explore tab**: multi-source model streaming — Sketchfab / Icosa Gallery /
-  Poly Haven (#2700, parity with the Android online gallery). Browse + search work
-  for every catalog; in-app 3D rendering is USDZ-based (Sketchfab) today — the
-  glTF-native CC catalogs show an honest "3D preview coming soon" viewer state
-  until RealityKit can load glTF.
-- **AR tab**: ARKit surface detection and model placement
-- **Samples tab**: Feature gallery
-- **About tab**: Platform info, version, and GitHub links
-
-Open `samples/ios-demo/` in Xcode and run.
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ### Web Demo
 
@@ -83,8 +68,7 @@ Open `samples/ios-demo/` in Xcode and run.
 Browser 3D viewer with:
 
 - Filament.js WASM rendering (same engine as Android)
-- Models tab: source-agnostic multi-source catalog (#2722, parity with the
-  Android online gallery / iOS Explore) — curated SceneView samples, Icosa Gallery and
+- Models tab: source-agnostic multi-source catalog — curated SceneView samples, Icosa Gallery and
   Poly Haven (keyless CC catalogs, rendered in-app), Sketchfab when an API
   key is configured
 - WebXR AR/VR support ("Enter AR" / "Enter VR" buttons)
@@ -128,29 +112,7 @@ D-pad controlled 3D viewer:
 ./gradlew :samples:android-tv-demo:assembleDebug
 ```
 
-### Flutter Demo — end of life at 4.68.0
-
-**`samples/flutter-demo/`** — PlatformView bridge
-
-Native SceneView rendering inside Flutter:
-
-- Android: ComposeView + Scene composable
-- iOS: SceneViewerHostView + SceneViewSwift (the shared 3D host; AR keeps its own view)
-
-```bash
-cd samples/flutter-demo && flutter run
-```
-
-### React Native Demo — end of life at 4.68.0
-
-**`samples/react-native-demo/`** — Fabric bridge
-
-Native SceneView rendering inside React Native:
-
-- Android: ViewManager + Scene composable
-- iOS: RCTViewManager + SceneViewSwift
-
----
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Code Recipes
 
@@ -158,14 +120,14 @@ Markdown recipes with side-by-side Kotlin and Swift code:
 
 | Recipe | File | Topics |
 |---|---|---|
-| Model Viewer | `samples/recipes/model-viewer.md` | Load glTF, HDR environment, orbit camera |
-| Ground Shadow Catcher | `samples/recipes/ground-shadow-catcher.md` | Invisible contact-shadow floor, FL2+ flat-quad hardening |
-| Contact Shadow | `samples/recipes/contact-shadow.md` | Procedural grounding pool — works on walls (Floor / Wall / TableTop) |
-| AR Tap-to-Place | `samples/recipes/ar-tap-to-place.md` | Plane detection, anchor placement |
-| Point & Ask | `samples/recipes/point-and-ask.md` | AR frame capture, Gemini Nano on-device (ML Kit GenAI Prompt API), availability gating, answers anchored in world space |
-| Physics | `samples/recipes/physics.md` | Rigid body, gravity, collision, bounce |
-| Procedural Geometry | `samples/recipes/procedural-geometry.md` | Cubes, spheres, custom shapes |
-| Text Labels | `samples/recipes/text-labels.md` | 3D text, billboards, tap interaction |
+| Model Viewer | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md) | Load glTF, HDR environment, orbit camera |
+| Ground Shadow Catcher | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md) | Invisible contact-shadow floor, FL2+ flat-quad hardening |
+| Contact Shadow | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md) | Procedural grounding pool — works on walls (Floor / Wall / TableTop) |
+| AR Tap-to-Place | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md) | Plane detection, anchor placement |
+| Point & Ask | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md) | AR frame capture, Gemini Nano on-device (ML Kit GenAI Prompt API), availability gating, answers anchored in world space |
+| Physics | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md) | Rigid body, gravity, collision, bounce |
+| Procedural Geometry | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md) | Cubes, spheres, custom shapes |
+| Text Labels | [Source recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md) | 3D text, billboards, tap interaction |
 
 ---
 

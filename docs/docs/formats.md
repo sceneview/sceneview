@@ -64,7 +64,7 @@ glTF path.
 
 The Android demo declares `ACTION_VIEW` and `ACTION_SEND` filters for `.3mf`, `.glb` and
 `.gltf`, so it appears in the app chooser and the share sheet
-([#3510](https://github.com/sceneview/sceneview/pull/3510)). Two things the platform forces,
+. Two things the platform forces,
 if you do the same in your own app:
 
 - **Sniff the bytes, not the metadata.** A `.3mf` sent through the share sheet arrives with
@@ -104,22 +104,10 @@ if (ThreeMfLoader.isThreeMf(bytes)) {
 
 ---
 
-## Roadmap
+## Format support
 
-The 3MF parser is deliberately dependency-free so the same shape carries the rest of the
-formats a print or scan pipeline emits. These are tracked and **not yet shipped** — check
-the issue before relying on one:
-
-| Format | Issue |
-|---|---|
-| STL (binary + ASCII) | [#3486](https://github.com/sceneview/sceneview/issues/3486) |
-| PLY (mesh, vertex colours) | [#3487](https://github.com/sceneview/sceneview/issues/3487) |
-| OBJ + MTL | [#3488](https://github.com/sceneview/sceneview/issues/3488) |
-| One `ModelFormat` entry point (`supportedFormats`, `unit`, typed errors) | [#3489](https://github.com/sceneview/sceneview/issues/3489) |
-| Open-with for every format in the Android demo | [#3490](https://github.com/sceneview/sceneview/issues/3490) |
-| Every format on the web (`loadModel`, `/open`, the `view_3d_model` widget) | [#3491](https://github.com/sceneview/sceneview/issues/3491) |
-
----
+Use the support table above for formats available on each target. Convert an
+unsupported model to GLB for Android or Web before loading it.
 
 ## See also
 

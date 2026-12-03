@@ -43,7 +43,7 @@ SceneView uses **native renderers per platform** for the best performance and to
 
 The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore (augmented reality) in Jetpack Compose composables.
 
-- **3D**: `SceneView { }` composable with 48+ node types
+- **3D**: `SceneView { }` composable with composable node types
 - **AR**: `ARSceneView { }` with plane detection, image tracking, face mesh, cloud anchors, geospatial
 - **Min SDK**: 24 (Android 7.0)
 - **Install**: `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")`
@@ -52,19 +52,7 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 
 ---
 
-## iOS / macOS / visionOS — end of life at 4.68.0
-
-SceneViewSwift provides a native SwiftUI library powered by RealityKit and ARKit. Distributed as a Swift Package.
-
-- **3D**: `SceneView { }` with ModelNode, GeometryNode, LightNode, and more
-- **AR**: `ARSceneView()` with plane detection and tap-to-place (iOS only)
-- **Formats**: USDZ / Reality / USD through RealityKit; STL, OBJ, PLY and 3MF through `MeshAsset`. **No glTF / GLB** — RealityKit does not read it; convert with `tools/convert-usdz.sh`. See [Model formats](formats.md).
-- **Min versions**: iOS 18+, macOS 15+, visionOS 2+
-- **Install**: `.package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")`
-
-[:octicons-arrow-right-24: Apple Quickstart](quickstart-ios.md)
-
----
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Web
 
@@ -73,7 +61,7 @@ SceneView Web uses **Filament.js** -- the same Filament rendering engine as Andr
 - **Rendering**: Same PBR quality as Android
 - **WebXR**: AR/VR support via WebXR API
 - **Format**: glTF 2.0 / GLB (same as Android)
-- **Install**: `npm install sceneview-web` or use the Kotlin/JS Gradle module
+- **Install**: `npm install sceneview-web`
 
 [:octicons-arrow-right-24: Web Quickstart](quickstart-web.md)
 
@@ -94,7 +82,7 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 - **Sample**: `samples/desktop-demo/` — run it with `./gradlew :samples:desktop-demo:run`
 
 [:octicons-arrow-right-24: Compose Multiplatform](compose-multiplatform.md) ·
-[Desktop Filament decision record](desktop-filament.md)
+[Desktop setup and sample](compose-multiplatform.md)
 
 ---
 
@@ -110,29 +98,7 @@ SceneView works on Android TV using the same Filament renderer as mobile. The `S
 
 ---
 
-## Flutter — end of life at 4.68.0
-
-A Flutter plugin that bridges to native SceneView rendering on both Android (Filament) and iOS (RealityKit) via PlatformView.
-
-- **Android**: `ComposeView` hosting `SceneView { }` composable
-- **iOS**: `SceneViewerHostView`, the shared `SceneViewSwift` host, for the 3D path; AR keeps its own platform view
-- **Install**: `flutter_sceneview: 4.68.0` in pubspec.yaml ([pub.dev](https://pub.dev/packages/flutter_sceneview) — the packages named `sceneview` / `sceneview_flutter` are unrelated third-party uploads)
-
-[:octicons-arrow-right-24: Flutter Quickstart](quickstart-flutter.md)
-
----
-
-## React Native — end of life at 4.68.0
-
-A React Native module that bridges to native SceneView rendering on both Android (Filament) and iOS (RealityKit) via Fabric components.
-
-- **Android**: `SimpleViewManager` with `ComposeView` hosting `SceneView { }`
-- **iOS**: `RCTViewManager` with `SceneViewerHostView`, the shared `SceneViewSwift` host, for the 3D path; AR keeps its own platform view
-- **Install**: `npm install @sceneview-sdk/react-native@4.68.0`
-
-[:octicons-arrow-right-24: React Native Quickstart](quickstart-react-native.md)
-
----
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Architecture
 
