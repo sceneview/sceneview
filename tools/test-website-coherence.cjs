@@ -1,0 +1,46 @@
+// Exercise CI diagnostics against isolated, disposable public-page fixtures.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync} = require('node:fs');
+const {tmpdir} = require('node:os');
+const {join, resolve} = require('node:path');
+const {spawnSync} = require('node:child_process');
+const nav = ['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
+function check({css = '', copy = '', head = '', body = ''} = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
+  try {
+    mkdirSync(join(dir, 'tools')); mkdirSync(join(dir, 'assets'));
+    copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(dir, 'tools/check-coherence.mjs'));
+    writeFileSync(join(dir, 'assets/v2.css'), css);
+    writeFileSync(join(dir, 'index.html'), `<html><head><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`);
+    const result = spawnSync(process.execPath, [join(dir, 'tools/check-coherence.mjs')], {encoding:'utf8'});
+    return {code:result.status, output:result.stdout + result.stderr};
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+}
+test('coherence accepts semantic colours, calculated CSS mixes and code copy', () => {
+  assert.equal(check({css:'p{color:var(--text);background:color-mix(in srgb,var(--page) 90%,transparent)}',copy:'<code>ModelNode()</code>'}).code, 0);
+});
+for (const [label, fixture, diagnostic] of [
+  ['hex', {css:'p{color:#abcdef}'}, 'literal colour'],
+  ['rgb', {css:'p{color:rgb(10,20,30)}'}, 'literal colour'],
+  ['hsl', {css:'p{color:hsl(200 80% 30%)}'}, 'literal colour'],
+  ['legacy import', {css:'@import url("/assets/tokens.css");'}, 'legacy tokens.css/styles.css'],
+  ['legacy link', {head:'<link rel="stylesheet" href="styles.css">'}, 'legacy tokens.css/styles.css'],
+  ['second stylesheet', {head:'<link rel="stylesheet" href="/assets/v2.css">'}, 'load only'],
+  ['superlative', {copy:'<p>A stunning model</p>'}, 'superlative'],
+  ['manual version', {copy:'<code>sceneview:4.62.0</code>'}, 'handwritten version'],
+  ['gradient text', {css:'h1{background-clip:text}'}, 'gradient text'],
+  ['unsupported font', {css:'p{font-family:"Georgia"}'}, 'unsupported font-family'],
+  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);text-transform:uppercase}'}, 'uppercase code-family'],
+  ['two canvases', {body:'<canvas></canvas><canvas></canvas>'}, 'more than one eager viewer'],
+  ['two model viewers', {body:'<model-viewer></model-viewer><model-viewer></model-viewer>'}, 'more than one eager viewer'],
+  ['inline CSS', {body:'<p style="color:var(--text)">Text</p>'}, 'inline CSS'],
+  ['style block', {head:'<style>p{color:var(--text)}</style>'}, 'inline CSS'],
+]) test(`coherence rejects ${label}`, () => {
+  const result = check(fixture);
+  assert.equal(result.code, 1, result.output);
+  assert.ok(result.output.includes(diagnostic), result.output);
+});
+test('coherence ignores scripts, metadata and HTML comments when checking visible copy', () => {
+  assert.equal(check({head:'<meta name="description" content="stunning 1.2.3">',body:'<!-- stunning 1.2.3 --><script>const text="stunning 1.2.3";</script>'}).code, 0);
+});

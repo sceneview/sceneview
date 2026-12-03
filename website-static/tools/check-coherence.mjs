@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Public HTML and every local stylesheet it loads, including recursive @imports.
 // Short refresh redirects and generated docs/api trees are the only exclusions.
-import {readFileSync, readdirSync, statSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, resolve, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -25,6 +25,13 @@ function localPath(url, from) {
 }
 function cssRules(file, source, css = source) {
   css = css.replace(/\/\*[\s\S]*?\*\//g, blank);
+  if (file === resolve(root, 'assets/design-tokens.css')) return;
+  for (const m of css.matchAll(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\([^)]*\)/gi))
+    report(file, source, m.index, 'literal colour is forbidden; use a generated role');
+  for (const m of css.matchAll(/[^{}]+\{([^{}]*)\}/g)) {
+    if (/text-transform\s*:\s*uppercase/i.test(m[1]) && /(?:font-code|JetBrains Mono|monospace|web-code)/i.test(m[1]))
+      report(file, source, m.index, 'uppercase code-family labels are forbidden');
+  }
   for (const m of css.matchAll(/(?:-webkit-)?background-clip\s*:\s*text\b/gi))
     report(file, source, m.index, 'gradient text is forbidden');
   if (file !== resolve(root, 'assets/v2.css')) {
@@ -35,7 +42,7 @@ function cssRules(file, source, css = source) {
     // Remove complete var() expressions before splitting fallback family lists.
     let families = m[1].trim().replace(/\s*!important\s*$/i, '');
     while (/var\([^()]*\)/i.test(families)) families = families.replace(/var\(\s*--[^()]*\)/gi, '');
-    const allowed = /^(?:Inter|JetBrains Mono|serif|sans-serif|monospace|system-ui|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|cursive|fantasy|math|emoji|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
+    const allowed = /^(?:Inter|JetBrains Mono|sans-serif|monospace|system-ui|ui-sans-serif|ui-monospace|inherit|initial|unset|revert|revert-layer)$/i;
     if (families.split(',').map(f => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean).some(f => !allowed.test(f)))
       report(file, source, m.index, `unsupported font-family: ${m[1].trim()}`);
   }
@@ -44,7 +51,7 @@ function cssRules(file, source, css = source) {
   }
 }
 function checkStylesheet(url, from, source, offset) {
-  if (/(?:^|\/)styles\.css(?:[?#]|$)/i.test(url)) report(from, source, offset, 'styles.css is forbidden');
+  if (/(?:^|\/)(?:tokens|styles)\.css(?:[?#]|$)/i.test(url)) report(from, source, offset, 'legacy tokens.css/styles.css is forbidden');
   const file = localPath(url, from);
   if (!file || checkedCss.has(file)) return;
   checkedCss.add(file);
@@ -56,17 +63,33 @@ function checkPage(file) {
   const html = source.replace(/<!--[\s\S]*?-->/g, blank);
   if (Buffer.byteLength(source) < 2048 && [...html.matchAll(/<meta\b[^>]*>/gi)].some(m => attributes(m[0])['http-equiv']?.toLowerCase() === 'refresh')) return;
   pages++;
-  let base = false;
+  let base = false, sheets = 0;
   for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
     const a = attributes(m[0]);
     if (!a.href) continue;
-    if (/(?:^|\/)styles\.css(?:[?#]|$)/i.test(a.href)) report(file, source, m.index, 'styles.css is forbidden');
+    if (/(?:^|\/)(?:tokens|styles)\.css(?:[?#]|$)/i.test(a.href)) report(file, source, m.index, 'legacy tokens.css/styles.css is forbidden');
     if (a.rel?.toLowerCase().split(/\s+/).includes('stylesheet')) {
+      sheets++;
       if (a.href.split(/[?#]/)[0] === '/assets/v2.css') base = true;
       checkStylesheet(a.href, file, source, m.index);
     }
   }
+  if (sheets !== 1) report(file, source, 0, 'public pages must load only /assets/v2.css');
   if (!base) report(file, source, 0, 'missing /assets/v2.css stylesheet');
+  for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
+  const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
+    .replace(/<[^>]*>/g, blank);
+  for (const m of visible.matchAll(/\b(?:stunning|seamless|next-gen|cutting-edge|unleash|elevate|ultimate|revolutionary|game-changer|world-class|haute couture)\b/gi))
+    report(file, source, m.index, 'superlative in visible copy');
+  // No manual versions are exempt: installation snippets use build placeholders too.
+  for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
+  const canvases = [...html.matchAll(/<(?:canvas|model-viewer)\b/gi)];
+  if (canvases.length > 1) report(file, source, canvases[1].index, 'more than one eager viewer');
+  for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== 1)
+    report(file, source, 0, `public pages require one ${tag}`);
+  const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
+  if (JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs.html', '/production.html', '/sponsors.html']))
+    report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.
   const embedded = html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (whole, css, offset) => {
@@ -84,6 +107,9 @@ function walk(dir) {
     const file = resolve(dir, entry.name);
     if (entry.isDirectory()) walk(file);
     else if (entry.name.endsWith('.html')) checkPage(file);
+    else if (entry.name.endsWith('.css') && !checkedCss.has(file)) {
+      checkedCss.add(file); cssRules(file, readFileSync(file, 'utf8'));
+    }
   }
 }
 walk(root);
