@@ -20,7 +20,7 @@
  *    parameters so the page can be opened directly for a manual preview.
  *
  * The renderer is **SceneView.js + Filament.js**, the same WebGL2/WASM stack
- * that powers `sceneview-web` and the sceneview.github.io playground. A
+ * that powers `sceneview-web` and the sceneview.dev playground. A
  * WASM-free glTF renderer is loaded lazily as a compatibility path for stricter hosts.
  * Filament remains the primary renderer wherever the host permits it.
  *
@@ -119,7 +119,7 @@ export const WIDGET_SHOW_IN_SPACE_URI = "ui://widget/show-in-space.html";
  *
  *  - `resourceDomains` — where `<script>`, styles, fonts and images may load
  *    from (SceneView.js, Filament.js and the neutral IBL all live on
- *    sceneview.github.io).
+ *    sceneview.dev).
  *  - `connectDomains` — where `fetch`/XHR may go: the model URLs users are
  *    most likely to pass (SceneView sample assets, raw GitHub, model-viewer's
  *    public GLBs, Sketchfab downloads, jsDelivr) plus the AR camera API.
@@ -127,9 +127,9 @@ export const WIDGET_SHOW_IN_SPACE_URI = "ui://widget/show-in-space.html";
 export const WIDGET_UI_META = {
   prefersBorder: true,
   csp: {
-    resourceDomains: ["https://sceneview.github.io"],
+    resourceDomains: ["https://sceneview.dev"],
     connectDomains: [
-      "https://sceneview.github.io",
+      "https://sceneview.dev",
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
       "https://media.sketchfab.com",
@@ -157,7 +157,7 @@ export const WIDGET_RESOURCE_META = {
   },
 } as const;
 
-const CDN_BASE = "https://sceneview.github.io";
+const CDN_BASE = "https://sceneview.dev";
 const FILAMENT_JS_URL = `${CDN_BASE}/js/filament/filament.js?v=${LATEST_SCENEVIEW_RELEASE}`;
 const SCENEVIEW_JS_URL = `${CDN_BASE}/js/sceneview.js?v=${LATEST_SCENEVIEW_RELEASE}`;
 /**
@@ -452,7 +452,7 @@ function buildWidgetHtml(space: boolean): string {
   <div id="stage">
     <div id="header">
       <div id="heading"><strong id="title">${space ? "See it at real size" : "SceneView 3D Viewer"}</strong><span id="real-size" hidden></span></div>
-      <span id="brand">Powered by <a href="https://sceneview.github.io" target="_blank" rel="noopener">SceneView</a></span>
+      <span id="brand">Powered by <a href="https://sceneview.dev" target="_blank" rel="noopener">SceneView</a></span>
     </div>
     <div id="preview">
     <div id="canvas-wrap">
@@ -556,12 +556,18 @@ function buildWidgetHtml(space: boolean): string {
           }) || typeof sc.label !== "string" || (sc.placement !== "floor" && sc.placement !== "table")) return null;
           try {
             var link = new URL(sc.url);
-            if (link.origin !== "https://sceneview.github.io" || link.pathname !== "/open" ||
+            if ((link.origin !== "https://sceneview.dev" && link.origin !== "https://sceneview.github.io") || link.pathname !== "/open" ||
                 link.searchParams.get("demo") !== "spatial-answer" || !link.searchParams.get("answer")) return null;
           } catch (e) { return null; }
           return sc;
         }
         if (typeof sc.modelUrl !== "string" || !sc.modelUrl) return null;
+        // The former site host answers with a cross-origin 301 that carries no
+        // CORS header, so a model URL written before the move is read from
+        // sceneview.dev directly.
+        if (sc.modelUrl.indexOf("https://sceneview.github.io/") === 0) {
+          sc = Object.assign({}, sc, { modelUrl: "https://sceneview.dev/" + sc.modelUrl.slice(28) });
+        }
         return sc;
       }
 

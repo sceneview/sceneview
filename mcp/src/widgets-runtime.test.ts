@@ -13,7 +13,7 @@ const WIDGET_FALLBACK_SOURCE = readFileSync(
   new URL("../browser/widget-fallback.js", import.meta.url),
   "utf8"
 );
-const fallbackUrl = `https://sceneview.github.io/js/widget-fallback.js?v=${LATEST_SCENEVIEW_RELEASE}`;
+const fallbackUrl = `https://sceneview.dev/js/widget-fallback.js?v=${LATEST_SCENEVIEW_RELEASE}`;
 
 import {
   readWidgetResource,
@@ -477,11 +477,26 @@ describe("widget renderer selection", () => {
     const h = harness();
     try {
       h.deliver();
-      h.deliver({ ...model, modelUrl: "https://sceneview.github.io/new.glb", title: "New model" });
+      h.deliver({ ...model, modelUrl: "https://sceneview.dev/new.glb", title: "New model" });
       await flush();
       expect(h.primaryFactory).toHaveBeenCalledOnce();
-      expect(h.primary.loadModel).toHaveBeenCalledWith("https://sceneview.github.io/new.glb");
+      expect(h.primary.loadModel).toHaveBeenCalledWith("https://sceneview.dev/new.glb");
       expect(h.elements.get("title").textContent).toBe("New model");
+    } finally {
+      h.close();
+    }
+  });
+  it("reads a model URL on the former site host from sceneview.dev", async () => {
+    const h = harness();
+    try {
+      h.deliver({
+        ...model,
+        modelUrl: "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb?v=1",
+      });
+      await flush();
+      expect(h.primary.loadModel).toHaveBeenCalledWith(
+        "https://sceneview.dev/models/platforms/moto_helmet_v2.glb?v=1"
+      );
     } finally {
       h.close();
     }
@@ -590,7 +605,7 @@ describe("fallback resource packaging", () => {
     expect(WIDGET_3D_VIEWER_HTML).not.toContain("Permission is hereby granted");
     expect(WIDGET_FALLBACK_JS).toContain("Permission is hereby granted");
     expect(WIDGET_UI_META.csp).not.toHaveProperty("wasmUnsafeEval");
-    expect(WIDGET_UI_META.csp.resourceDomains).toEqual(["https://sceneview.github.io"]);
+    expect(WIDGET_UI_META.csp.resourceDomains).toEqual(["https://sceneview.dev"]);
   });
   it("declares blob and data fetches for converted GLBs and embedded textures in both CSP spellings", () => {
     const meta = readWidgetResource(WIDGET_3D_VIEWER_URI)?._meta;
@@ -785,9 +800,27 @@ const space = {
   sizeCm: [80, 75, 40],
   placement: "floor",
   dimensionSource: "user",
-  url: "https://sceneview.github.io/open?demo=spatial-answer&answer=example",
+  url: "https://sceneview.dev/open?demo=spatial-answer&answer=example",
 };
 describe("show_in_space drawing and host lifecycle", () => {
+  it.each([
+    ["https://sceneview.dev/open?demo=spatial-answer&answer=example", true],
+    ["https://sceneview.github.io/open?demo=spatial-answer&answer=example", true],
+    ["http://sceneview.dev/open?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev.evil.com/open?demo=spatial-answer&answer=example", false],
+    ["https://evil.sceneview.dev/open?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev/opened?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev/open?demo=other&answer=example", false],
+  ])("draws only for a spatial-answer link on the site: %s", async (url, drawn) => {
+    const h = harness({ space: true, width: 800, height: 460 });
+    try {
+      h.deliver({ ...space, url });
+      await flush();
+      expect(h.paths.length > 0).toBe(drawn);
+    } finally {
+      h.close();
+    }
+  });
   it.each([
     { sizeCm: [80, 75, 40], placement: "floor" },
     { sizeCm: [220, 85, 95], placement: "floor" },

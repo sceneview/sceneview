@@ -128,14 +128,14 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     const body = await rpc("tools/call", {
       name: "view_3d_model",
       arguments: {
-        modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+        modelUrl: "https://sceneview.dev/models/Astronaut.glb",
         title: "Astronaut",
       },
     });
     expect(body.error).toBeUndefined();
     expect(body.result?.isError).toBeFalsy();
     expect(body.result?.structuredContent).toEqual({
-      modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+      modelUrl: "https://sceneview.dev/models/Astronaut.glb",
       title: "Astronaut",
       autoRotate: true,
       ar: true,
@@ -158,7 +158,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
       label: "Desk",
       sizeCm: [80, 75, 40],
       placement: "floor",
-      url: expect.stringContaining("https://sceneview.github.io/open?demo=spatial-answer&answer="),
+      url: expect.stringContaining("https://sceneview.dev/open?demo=spatial-answer&answer="),
     });
   });
 
@@ -224,7 +224,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(contents[0]?.text).toContain("factory.create(");
     expect(contents[0]?.text).toContain("instance.loadModel(url)");
     expect(contents[0]?._meta?.ui?.prefersBorder).toBe(true);
-    expect(contents[0]?._meta?.ui?.csp?.resourceDomains).toEqual(["https://sceneview.github.io"]);
+    expect(contents[0]?._meta?.ui?.csp?.resourceDomains).toEqual(["https://sceneview.dev"]);
     expect(contents[0]?._meta?.ui?.csp?.connectDomains).toContain("https://media.sketchfab.com");
   });
 
