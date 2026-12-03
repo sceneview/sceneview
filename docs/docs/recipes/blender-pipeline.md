@@ -27,8 +27,7 @@ fun CarViewer() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
+        modelLoader = modelLoader
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1.0f)

@@ -893,8 +893,7 @@ SceneView(
 val modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb")
 
 SceneView(
-    modifier = Modifier.fillMaxSize(),
-    cameraManipulator = rememberCameraManipulator()
+    modifier = Modifier.fillMaxSize()
 ) {
     modelInstance?.let { instance ->
         ModelNode(modelInstance = instance, scaleToUnits = 1.0f)

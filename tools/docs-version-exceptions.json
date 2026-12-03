@@ -504,13 +504,6 @@
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
   },
   {
-    "file": "docs/docs/quickstart-tv.md",
-    "line": 13,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation \"androidx.tv:tv-material:1.0.0\""
-  },
-  {
     "file": "docs/docs/quickstart.md",
     "line": 29,
     "version": "9.4.0",

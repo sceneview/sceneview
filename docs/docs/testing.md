@@ -14,11 +14,12 @@ class SceneViewModel : ViewModel() {
     var selectedModel by mutableStateOf("helmet")
         private set
 
-    var isAnimating by mutableStateOf(true)
+    var currentAnimation by mutableStateOf("Idle")
         private set
 
     fun selectModel(name: String) { selectedModel = name }
-    fun toggleAnimation() { isAnimating = !isAnimating }
+    fun startWalking() { currentAnimation = "Walk" }
+    fun stopWalking() { currentAnimation = "Idle" }
 }
 
 // Test
@@ -37,9 +38,21 @@ fun `selecting a model updates state`() {
 
 ## Compose UI testing
 
-Use `composeTestRule` to test the Compose UI around your scene — buttons, sliders, model pickers. You can't render the actual 3D scene in instrumented tests (no GPU in CI), but you can verify that state changes propagate.
+Test the Compose UI around your scene — buttons, sliders, model pickers — with
+`composeTestRule`, on the JVM with Robolectric or on a device. Leave `SceneView` out of the
+composable under test: the picker below changes the ViewModel, and the scene reads it.
+Import `createComposeRule` from `androidx.compose.ui.test.junit4.v2` (the `junit4` one is
+deprecated in current Compose).
 
 ```kotlin
+@Composable
+fun ModelPickerUI(viewModel: SceneViewModel) {
+    Row {
+        Button(onClick = { viewModel.selectModel("helmet") }) { Text("Helmet") }
+        Button(onClick = { viewModel.selectModel("sword") }) { Text("Sword") }
+    }
+}
+
 @get:Rule
 val composeTestRule = createComposeRule()
 
@@ -79,29 +92,37 @@ For 3D visual testing, use on-device screenshot tests with [Shot](https://github
 
 ## Instrumented testing
 
-For on-device tests that exercise the full rendering pipeline:
+The scene itself renders only where there is a GPU: a device, or an emulator with GPU
+acceleration. This test runs there (`androidTest`); it puts the picker and the scene on
+screen, checks that the scene is shown, then switches the model through the picker.
 
 ```kotlin
 @get:Rule
-val composeTestRule = createAndroidComposeRule<MainActivity>()
+val composeTestRule = createComposeRule()
 
 @Test
-fun sceneRendersWithoutCrash() {
-    // Just verify the SceneView composable does not throw
+fun sceneShowsAndPickerSwitchesModel() {
+    val vm = SceneViewModel()
+    composeTestRule.setContent {
+        val engine = rememberEngine()
+        val modelLoader = rememberModelLoader(engine)
+        Column {
+            ModelPickerUI(viewModel = vm)
+            SceneView(
+                modifier = Modifier.fillMaxWidth().height(300.dp).testTag("scene"),
+                engine = engine,
+                modelLoader = modelLoader
+            ) {
+                rememberModelInstance(modelLoader, "models/${vm.selectedModel}.glb")
+                    ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
+            }
+        }
+    }
+
+    composeTestRule.onNodeWithTag("scene").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sword").performClick()
     composeTestRule.waitForIdle()
-    // If we get here, the scene initialized successfully
-}
-
-@Test
-fun tappingPlacesModel() {
-    // Wait for scene to initialize
-    composeTestRule.waitForIdle()
-
-    // Simulate a tap
-    composeTestRule.onRoot().performClick()
-
-    // Verify state changed (model placed)
-    // Check via ViewModel or test tag
+    assertEquals("sword", vm.selectedModel)
 }
 ```
 
@@ -117,11 +138,11 @@ fun tappingPlacesModel() {
 | Check | CI-safe? | Tool |
 |---|---|---|
 | Unit tests (state logic) | Yes | JUnit |
-| Compose UI tests | Yes | `composeTestRule` |
+| Compose UI tests (without the scene) | Yes, with Robolectric | `composeTestRule` |
 | Lint / ktlint | Yes | `./gradlew lint` |
 | Build verification | Yes | `./gradlew assembleDebug` |
 | Screenshot tests (UI only) | Yes | Paparazzi/Roborazzi |
-| 3D rendering tests | No (needs GPU) | On-device only |
+| Scene tests (instrumented) | No (needs a GPU) | Device or GPU emulator |
 | AR tests | No (needs camera) | Physical device only |
 
 ### Sample CI config
@@ -146,18 +167,6 @@ jobs:
 
 ## Testing patterns
 
-### Mock the model loader
-
-For tests that need a `ModelInstance`, create a fake:
-
-```kotlin
-// In test
-val fakeInstance = mockk<ModelInstance>(relaxed = true)
-
-// Pass to composable under test
-ModelNode(modelInstance = fakeInstance, scaleToUnits = 1.0f)
-```
-
 ### Test animation state transitions
 
 ```kotlin
@@ -177,16 +186,31 @@ fun `animation toggles between walk and idle`() {
 
 ### Test AR anchor lifecycle
 
+Keep the anchor in a ViewModel, and fake the ARCore `Anchor` with
+[MockK](https://mockk.io) (`testImplementation("io.mockk:mockk:…")`):
+
 ```kotlin
+class ARViewModel : ViewModel() {
+    var currentAnchor by mutableStateOf<Anchor?>(null)
+        private set
+
+    val hasPlacedModel: Boolean get() = currentAnchor != null
+
+    fun placeAnchor(anchor: Anchor) { currentAnchor = anchor }
+    fun clearAnchor() { currentAnchor?.detach(); currentAnchor = null }
+}
+
 @Test
 fun `clearing anchor removes placed model`() {
     val vm = ARViewModel()
+    val anchor = mockk<Anchor>(relaxed = true)
 
-    vm.placeAnchor(mockAnchor)
+    vm.placeAnchor(anchor)
     assertTrue(vm.hasPlacedModel)
 
     vm.clearAnchor()
     assertFalse(vm.hasPlacedModel)
     assertNull(vm.currentAnchor)
+    verify { anchor.detach() }
 }
 ```

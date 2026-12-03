@@ -127,7 +127,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
@@ -144,8 +143,7 @@ class MainActivity : ComponentActivity() {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
-                modelLoader = modelLoader,
-                cameraManipulator = rememberCameraManipulator(),
+                modelLoader = modelLoader
             ) {
                 rememberModelInstance(modelLoader, "models/toy_car.glb")
                     ?.let { instance ->
@@ -168,7 +166,7 @@ That is the entire app. Here is what each piece does:
 | `rememberEngine()` | Creates the Filament rendering engine (one per screen) |
 | `rememberModelLoader(engine)` | Loads glTF/GLB models from assets |
 | `rememberEnvironmentLoader(engine)` | Loads HDR environment maps for lighting |
-| `rememberCameraManipulator()` | Adds built-in orbit, pan, and zoom touch gestures |
+| `cameraManipulator` | Optional: `SceneView` orbits, pans and zooms by default; pass `rememberCameraManipulator(…)` to tune it, `null` to turn gestures off |
 | `SceneView { }` | The 3D viewport composable — nodes go inside the trailing lambda |
 | `rememberModelInstance(...)` | Asynchronously loads a model; returns `null` until ready or after a failure |
 | `ModelNode(...)` | Places the loaded model in the scene |
