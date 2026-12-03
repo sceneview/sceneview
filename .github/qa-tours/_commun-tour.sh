@@ -3,7 +3,11 @@
 OUT=${SORTIE:-/tmp/tour}; mkdir -p "$OUT"
 a() { adb shell "$@"; }
 pause() { sleep "$1"; }
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot $1"; }
+# An "isn't responding" dialog (slow CI emulator) is noted then dismissed with Wait, so the tour goes on.
+anr_wait() { local xy; xy=$(center_of "Wait" 2>/dev/null) || return 0; [ -n "$xy" ] || return 0
+  a uiautomator dump /sdcard/tour-ui.xml >/dev/null 2>&1; a cat /sdcard/tour-ui.xml 2>/dev/null | grep -q "responding" || return 0
+  echo "ANR : Wait"; a input tap $xy; sleep 2; }
+shot() { anr_wait; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot $1"; }
 read -r W H < <(a wm size | sed -E 's/.* ([0-9]+)x([0-9]+).*/\1 \2/')
 center_of() {
   a uiautomator dump /sdcard/tour-ui.xml >/dev/null 2>&1

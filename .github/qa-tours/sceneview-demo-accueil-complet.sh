@@ -16,7 +16,7 @@ for _ in 1 2 3 4 5; do up; pause 1.5; done; shot 03-vitrine-bas
 for _ in 1 2 3 4 5 6; do down 250; pause 0.6; done; pause 2
 tap_text "Search demos"; pause 2; a input text shadow; pause 2; shot 04-recherche
 a input keyevent KEYCODE_MOVE_END; for _ in 1 2 3 4 5 6; do a input keyevent 67; done; a input text zzzz; pause 2; shot 05-recherche-vide
-tap_text "Close search"; pause 2; back; pause 1
+tap_text "Close search"; pause 2
 tap_text "What's new"; pause 3; shot 06-whatsnew; up; pause 2; up; pause 2; back; pause 3
 tap_text "More options"; pause 2; shot 07-menu; back; pause 1
 tap_text "Support SceneView"; pause 3; shot 08-support; back; pause 2
