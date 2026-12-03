@@ -81,6 +81,6 @@ fun ARPlacementScreen() {
 
 ## Reference and MCP server
 
-- Full API reference: <https://sceneview.github.io/llms.txt>
-- Compact overview (~15 kB): <https://sceneview.github.io/llms-full.txt>
+- Full API reference: <https://sceneview.dev/llms.txt>
+- Compact overview (~15 kB): <https://sceneview.dev/llms-full.txt>
 - MCP server (API lookup, samples, code validation): `npx -y sceneview-mcp`

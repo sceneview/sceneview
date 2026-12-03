@@ -122,7 +122,7 @@ internal object WebPTextureTranscoder {
                     "textures to PNG " +
                     "or JPEG, e.g. `npx @gltf-transform/cli optimize model.glb out.glb " +
                     "--texture-compress png`. " +
-                    "See https://sceneview.github.io/docs/troubleshooting/"
+                    "See https://sceneview.dev/docs/troubleshooting/"
         )
     }
 
@@ -304,7 +304,7 @@ internal object WebPTextureTranscoder {
                 TAG,
                 "The WebP texture $failed could not be decoded, so it will render untextured: " +
                         "Filament's Android build ships no image/webp decoder. Re-encode it to " +
-                        "PNG or JPEG. See https://sceneview.github.io/docs/troubleshooting/"
+                        "PNG or JPEG. See https://sceneview.dev/docs/troubleshooting/"
             )
         }
     ): Buffer {

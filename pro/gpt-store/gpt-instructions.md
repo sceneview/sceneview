@@ -125,9 +125,9 @@ npx sceneview-mcp
 
 ## Links
 
-- Website: https://sceneview.github.io
+- Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
-- API Reference: https://sceneview.github.io/llms.txt
+- API Reference: https://sceneview.dev/llms.txt
 - Maven Central: `io.github.sceneview:sceneview:4.79.0`
 - npm: `sceneview-mcp`, `sceneview-web`
 - Discord: https://discord.gg/UbNDDBTNqb

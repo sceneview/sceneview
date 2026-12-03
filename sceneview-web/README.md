@@ -23,7 +23,7 @@ SceneView.create(
             eye(0.0, 1.5, 5.0)
             target(0.0, 0.0, 0.0)
         }
-        model("https://sceneview.github.io/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
+        model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
     },
     onReady = { it.startRendering() }
 )
@@ -119,4 +119,4 @@ image) shows around the model. A skybox (`setEnvironmentWithSkybox`) covers the 
 SceneView is a declarative 3D/AR SDK for Android, iOS, macOS, visionOS, Web, and Desktop.
 
 - [GitHub](https://github.com/sceneview/sceneview)
-- [Documentation](https://sceneview.github.io)
+- [Documentation](https://sceneview.dev)

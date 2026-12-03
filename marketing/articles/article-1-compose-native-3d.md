@@ -128,7 +128,7 @@ Each platform uses its native renderer — no cross-compiled runtime. The API mi
 
 SceneView is designed so that AI assistants generate correct code on the first try:
 
-- **[llms.txt](https://sceneview.github.io/llms.txt)** — 3000-line machine-readable API reference
+- **[llms.txt](https://sceneview.dev/llms.txt)** — 3000-line machine-readable API reference
 - **[MCP Server](https://www.npmjs.com/package/sceneview-mcp)** — 28 tools for Claude/Cursor (install: `npx sceneview-mcp`)
 - **Copilot/Cursor/Windsurf rules** — IDE-specific code generation patterns
 
@@ -149,7 +149,7 @@ implementation("io.github.sceneview:arsceneview:4.51.0")   // 3D + AR
 ```
 
 - [GitHub](https://github.com/sceneview/sceneview) (more than 1,300 stars on GitHub)
-- [Full API Reference](https://sceneview.github.io/llms.txt)
+- [Full API Reference](https://sceneview.dev/llms.txt)
 - [MCP Server](https://www.npmjs.com/package/sceneview-mcp)
 - [Discord](https://discord.gg/sceneview)
 

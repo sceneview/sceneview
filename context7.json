@@ -51,6 +51,6 @@
     "Load a model with rememberModelInstance(modelLoader, \"models/x.glb\"); it is null while loading. Never call modelLoader.createModel* or materialLoader.* from a background coroutine: Filament calls run on the main thread.",
     "The app module needs compileSdk 37, minSdk 24, AGP 9.4.0 or newer, Kotlin 2.3 or newer and JVM target 21. On AGP 8 or compileSdk 36, use 4.18.0.",
     "SceneViewSwift (iOS, macOS, visionOS), the Flutter plugin and the React Native package are end of life at 4.68.0: do not start new code on them.",
-    "The full API reference for agents is https://sceneview.github.io/llms.txt."
+    "The full API reference for agents is https://sceneview.dev/llms.txt."
   ]
 }

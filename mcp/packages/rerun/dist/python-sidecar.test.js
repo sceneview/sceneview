@@ -44,7 +44,7 @@ describe("generatePythonSidecar", () => {
     });
     it("includes share base URL", () => {
         const src = generatePythonSidecar();
-        expect(src).toContain('SHARE_BASE_URL = "https://sceneview.github.io/rerun/"');
+        expect(src).toContain('SHARE_BASE_URL = "https://sceneview.dev/rerun/"');
     });
     it("honours a custom share base URL", () => {
         const src = generatePythonSidecar({ shareBaseUrl: "https://example.dev/v/" });
@@ -94,10 +94,10 @@ describe("local save protocol (sample and generated sidecars)", () => {
                     const instructions = result.stdout.split("\n").filter((line) => line.startsWith("[rerun-bridge] view locally ->") ||
                         line.startsWith("[rerun-bridge] to share ->"));
                     expect(instructions).toHaveLength(2);
-                    expect(instructions[0]).toContain("drop the .rrd file on https://sceneview.github.io/rerun/");
+                    expect(instructions[0]).toContain("drop the .rrd file on https://sceneview.dev/rerun/");
                     expect(instructions[1]).toContain("public HTTPS address ending in .rrd");
                     expect(instructions[1]).toContain("CORS");
-                    expect(instructions[1]).toContain("https://sceneview.github.io/rerun/?url=<encoded-public-url>");
+                    expect(instructions[1]).toContain("https://sceneview.dev/rerun/?url=<encoded-public-url>");
                     const ackLine = result.stdout.split("\n").find((line) => line.startsWith("ACK="));
                     if (mode === "explicit") {
                         expect(JSON.parse(ackLine.slice(4))).toEqual({

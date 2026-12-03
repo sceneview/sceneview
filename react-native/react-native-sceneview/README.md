@@ -6,7 +6,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![GitHub](https://img.shields.io/badge/GitHub-sceneview%2Fsceneview-black)](https://github.com/sceneview/sceneview)
 
-React Native bindings for [SceneView](https://sceneview.github.io) — 3D and AR scenes powered by Filament (Android) and RealityKit (iOS).
+React Native bindings for [SceneView](https://sceneview.dev) — 3D and AR scenes powered by Filament (Android) and RealityKit (iOS).
 
 > **Status:** End of life at 4.68.0; no new releases. Historical validation — 3D model loading works on both platforms. AR scene is
 > functional on Android. The iOS native bridge is CI-verified against the real

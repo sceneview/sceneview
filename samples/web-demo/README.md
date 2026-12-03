@@ -50,7 +50,7 @@ Also:
   `model_select`, `tab_click`, `ar_enter` and `cta_click` ("Use it in your
   app") events; a no-op where `gtag` is absent (local runs, tests).
 - **Update snackbar** — surfaces a "Reload to update" prompt when
-  `sceneview.github.io/version.json` reports a newer build.
+  `sceneview.dev/version.json` reports a newer build.
 
 ## Run
 

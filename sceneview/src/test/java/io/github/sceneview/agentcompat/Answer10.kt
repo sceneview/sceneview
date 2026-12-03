@@ -100,7 +100,7 @@ fun Network3DViewer(
             // Left out: it lists the left-out `modelNode`.
             // childNodes = listOf(modelNode),
             // Optional: Provide an HDR environment for realistic lighting
-            // environment = environmentLoader.createHDREnvironment("https://sceneview.github.io/assets/environments/syferfontein_18d_clear_1k.hdr")
+            // environment = environmentLoader.createHDREnvironment("https://sceneview.dev/assets/environments/syferfontein_18d_clear_1k.hdr")
         )
 
         // Overlay UI based on the current state
@@ -128,7 +128,7 @@ fun Network3DViewer(
 
 @Composable
 fun MainScreen() {
-    val sampleModelUrl = "https://sceneview.github.io/assets/models/DamagedHelmet.glb"
+    val sampleModelUrl = "https://sceneview.dev/assets/models/DamagedHelmet.glb"
 
     Network3DViewer(
         modelUrl = sampleModelUrl,
