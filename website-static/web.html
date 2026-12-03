@@ -26,8 +26,6 @@
   <meta name="keywords" content="SceneView Web, 3D web, JavaScript 3D, Filament.js, WASM 3D, glTF viewer, GLB viewer, lightweight 3D, model viewer, web 3D library">
   <meta name="author" content="SceneView">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#005bc1">
-
   <link rel="canonical" href="https://sceneview.github.io/web.html">
 
   <meta property="og:title" content="SceneView Web — One Line 3D for the Web">
@@ -47,7 +45,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="SceneView Web — 3D for the Web">
 
-  
+
 
   <!-- Filament.js v1.72.1 WASM engine (required by SceneView Web) — version pinned by
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
@@ -58,9 +56,9 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  
 
-  
+
+
 
   <script type="application/ld+json">
   {
@@ -83,11 +81,11 @@
     "programmingLanguage": "JavaScript"
   }
   </script>
-  
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/web.css">
+
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
 </head>
-<body>
+<body data-sheet-web>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
@@ -147,11 +145,12 @@
 
       <div class="web-demo__canvas-wrap">
         <div class="web-demo__loading" id="demoLoading">
-          <div class="web-demo__spinner"></div>
+          <p role="status">Loading the Toy Car model…</p>
         </div>
+        <img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="Toy Car rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge">
-          <span class="material-symbols-outlined" style="font-size: 14px; vertical-align: middle;" data-icon="bolt">bolt</span>
+          <span class="material-symbols-outlined inline-1" data-icon="bolt">bolt</span>
           Filament.js WASM
         </div>
       </div>
@@ -240,7 +239,7 @@
     <div class="web-features__container">
       <div class="web-features__header">
         <h2 class="web-features__title">Features</h2>
-        <div class="web-features__accent-bar"></div>
+
       </div>
 
       <div class="web-features__grid">
@@ -547,7 +546,7 @@
       <div class="web-compat__grid">
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
+            <span class="material-symbols-outlined inline-2" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Chrome</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -555,7 +554,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
+            <span class="material-symbols-outlined inline-3" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Firefox</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -563,7 +562,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--accent);" data-icon="public">public</span>
+            <span class="material-symbols-outlined inline-4" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Edge</div>
           <div class="web-compat-card__status web-compat-card__status--supported">Fully supported</div>
@@ -571,7 +570,7 @@
 
         <div class="web-compat-card reveal">
           <div class="web-compat-card__icon">
-            <span class="material-symbols-outlined" style="font-size: 2.5rem; color: var(--muted);" data-icon="public">public</span>
+            <span class="material-symbols-outlined inline-5" data-icon="public">public</span>
           </div>
           <div class="web-compat-card__name">Safari</div>
           <div class="web-compat-card__status web-compat-card__status--partial">WebGL2 (15.2+)</div>
@@ -586,7 +585,7 @@
       <div class="web-powered__inner">
         Powered by
         <span class="web-powered__tag">
-          <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="bolt">bolt</span>
+          <span class="material-symbols-outlined inline-6" data-icon="bolt">bolt</span>
           Filament.js WASM
         </span>
         &mdash; the same engine behind Android SceneView
@@ -624,10 +623,10 @@
         ).then(function() {
           if (loading) loading.classList.add('hidden');
         }).catch(function() {
-          if (loading) loading.innerHTML = '<p style="color:rgba(255,255,255,0.5);font-size:13px;">Could not load demo. Try a WebGL2-capable browser.</p>';
+          if (loading) loading.innerHTML = '<p class="inline-7">Could not load demo. Try a WebGL2-capable browser.</p>';
         });
       } catch(e) {
-        if (loading) loading.innerHTML = '<p style="color:rgba(255,255,255,0.5);font-size:13px;">Could not load demo. Try a WebGL2-capable browser.</p>';
+        if (loading) loading.innerHTML = '<p class="inline-8">Could not load demo. Try a WebGL2-capable browser.</p>';
       }
     })();
   </script>

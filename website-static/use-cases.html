@@ -35,20 +35,19 @@
   <meta name="twitter:title" content="3D Scan use cases — SceneView">
   <meta name="twitter:description" content="Replay a room later, read how much floor it covers, draw its outline: what works today and the code behind it.">
   <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-  <meta name="theme-color" content="#005bc1">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  
-  
-  
+
+
+
 <script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/use-cases.css">
+
 </head>
-<body>
+<body data-sheet-use-cases>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
@@ -73,17 +72,17 @@
 
         <nav class="uc-index" aria-label="Use cases on this page">
           <a class="uc-index__item" href="#remember-the-room">
-            <span class="uc-index__num">1</span>
+
             <span class="uc-index__title">Remember how the room looked</span>
             <span class="uc-index__who">A tenant on the day they get the keys.</span>
           </a>
           <a class="uc-index__item" href="#floor-area">
-            <span class="uc-index__num">2</span>
+
             <span class="uc-index__title">How much floor does this room cover?</span>
             <span class="uc-index__who">A floor fitter who needs a first figure for a quote.</span>
           </a>
           <a class="uc-index__item" href="#room-outline">
-            <span class="uc-index__num">3</span>
+
             <span class="uc-index__title">A room outline for a listing</span>
             <span class="uc-index__who">An estate agent who wants a shape next to the photos.</span>
           </a>
@@ -95,13 +94,13 @@
 
       <!-- ===== 1. REMEMBER THE ROOM ===== -->
       <article class="uc-case section" id="remember-the-room">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">1</span>
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">Remember how the room looked</h2>
             <p class="uc-case__who">A tenant gets the keys to an empty flat and wants to keep how each room looked that day, to look at again when they move out.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top">
           <figure class="uc-shot">
@@ -178,7 +177,7 @@
             </div>
           </div>
           <details class="uc-fold">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life at 4.68.0):</strong> <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">No new releases</a>. Retained example: record a video of the walk. There is no replay on iPhone in the SDK.</span></summary>
+            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">No new releases</a>. Retained example: record a video of the walk. There is no replay on iPhone in the SDK.</span></summary>
           <div class="code-card code-card--swift">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
@@ -233,13 +232,13 @@
 
       <!-- ===== 2. FLOOR AREA ===== -->
       <article class="uc-case section" id="floor-area">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">2</span>
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">How much floor does this room cover?</h2>
             <p class="uc-case__who">A floor fitter visiting a customer wants a first figure for the quote before getting the tape measure out.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top uc-case__top--wide">
           <div class="uc-case__side">
@@ -339,7 +338,7 @@
             </div>
           </div>
           <details class="uc-fold">
-            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life at 4.68.0):</strong> the same figure from ARKit, which tells the floor apart from tables and seats.</span></summary>
+            <summary><img src="assets/brand/swift.svg" alt="" width="16" height="16" class="uc-fold__logo"><span><strong>SwiftUI (end of life):</strong> the same figure from ARKit, which tells the floor apart from tables and seats.</span></summary>
           <div class="code-card code-card--swift">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
@@ -402,13 +401,13 @@
 
       <!-- ===== 3. ROOM OUTLINE ===== -->
       <article class="uc-case section" id="room-outline">
-        <header class="uc-case__head">
-          <span class="uc-case__num" aria-hidden="true">3</span>
+        <div class="uc-case__head">
+
           <div>
             <h2 class="uc-case__title">A room outline for a listing</h2>
             <p class="uc-case__who">An estate agent wants the shape of the living room, with its two lengths, to put next to the photos.</p>
           </div>
-        </header>
+        </div>
 
         <div class="uc-case__top uc-case__top--wide">
           <figure class="uc-shot">
@@ -517,7 +516,7 @@
 }</code></pre>
             </div>
           </div>
-          <p class="uc-code__intro"><strong>SwiftUI (end of life at 4.68.0):</strong> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p>
+          <p class="uc-code__intro"><strong>SwiftUI (end of life):</strong> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">RoomMeasure.kt (outline and lengths)</a>

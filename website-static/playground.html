@@ -16,8 +16,6 @@
 <link rel="icon" href="/favicon.svg">
 <meta name="author" content="SceneView">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
 <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
 <meta name="ai-ready" content="true">
@@ -38,8 +36,9 @@
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/v2.css">
 <script src="/assets/v2.js" defer></script>
-<script src="/js/filament/filament.js" defer></script>
-<script src="/js/sceneview.js?v=4.79.0" defer></script>
+<script src="/assets/scene-gate.js"></script>
+<script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
+<script type="text/plain" data-scene-src="/js/sceneview.js?v=4.79.0"></script>
 <script src="/assets/hero-fit.js" defer></script>
 <script src="/assets/model-input.js" defer></script>
 <script src="/assets/spatial.js" defer></script></head>
@@ -64,6 +63,7 @@
 <div class="spatial-stage lab-stage" data-viewer="playground" data-environment="neutral">
 <div class="scene-viewport">
 <div class="stage-grid" aria-hidden="true"></div><span class="stage-label">SCENE INSPECTOR <span class="muted">/ FILAMENT · WEBGL2</span></span>
+<img class="scene-poster playground-poster" src="/assets/posters/dragon.webp" alt="Animated dragon rendered with SceneView">
 <canvas id="spatial-canvas" aria-label="Animated dragon rendered in 3D. Drag horizontally to orbit." tabindex="0"></canvas>
 <div class="stage-status" role="status">Loading the scene…</div>
 <div class="scene-error" hidden>

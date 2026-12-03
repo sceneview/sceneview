@@ -102,6 +102,7 @@
     } catch (reason) { if (request === generation && !disposed) { fail(reason); console.error('SceneView scene failed', reason); } }
   }
   try {
+    if (window.SVSceneGate) { await SVSceneGate.wait(canvas); await SVSceneGate.load(); }
     const response = await fetch('/assets/dragon-bounds.json');
     if (!response.ok) throw new Error('The animation envelope could not load.');
     dragonBounds = await response.json();

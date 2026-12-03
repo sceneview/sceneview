@@ -28,7 +28,6 @@
   <title>AR Session Viewer — SceneView</title>
   <meta name="description" content="View and share AR debug sessions captured with SceneView. Powered by Rerun.io.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#005bc1">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
   <!-- Open Graph (will be overwritten by JS once metadata loaded) -->
@@ -39,17 +38,24 @@
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
 
-  
-<link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/rerun.css">
-</head>
-<body>
 
-  <header>
-    <a class="brand" href="https://sceneview.github.io/" title="SceneView home">
-      <span class="brand-mark" aria-hidden="true">SV</span>
-      <span class="brand-text">SceneView</span>
-    </a>
+<link rel="stylesheet" href="/assets/v2.css">
+
+</head>
+<body data-sheet-rerun>
+
+  <header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/playground.html">Playground</a>
+<a href="/docs.html">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme">Theme <span aria-hidden="true">◐</span></button></div></header>
+<section class="session-bar">
+
 
     <div class="session-meta" id="session-meta">
       <div class="session-title" id="session-title">AR Session Viewer</div>
@@ -97,7 +103,7 @@
         </svg>
       </button>
     </div>
-  </header>
+  </section>
 
   <div id="viewer"></div>
 
@@ -243,7 +249,7 @@
         <div class="empty">
           <div class="empty-head">
             <h1>AR Session Viewer</h1>
-            <p>Replay AR sessions captured with <a href="https://sceneview.github.io/" style="color: var(--color-primary); text-decoration: none;">SceneView</a>, or capture a fresh one from your phone — powered by the Rerun web viewer.</p>
+            <p>Replay AR sessions captured with <a href="https://sceneview.github.io/" class="inline-20">SceneView</a>, or capture a fresh one from your phone — powered by the Rerun web viewer.</p>
           </div>
           <div class="empty-grid">
 
@@ -325,7 +331,7 @@
           .then((svg) => { $('qr').innerHTML = svg; })
           .catch((e) => {
             console.error('QR render failed', e);
-            $('qr').innerHTML = '<p style="font-size:11px;color:var(--color-on-surface-variant);padding:8px;text-align:center">QR unavailable — use the install buttons below.</p>';
+            $('qr').innerHTML = '<p class="inline-21">QR unavailable — use the install buttons below.</p>';
           });
       }
 
@@ -579,7 +585,7 @@
       // A file opened from this device has no link an embed could point at.
       embed.hidden = rrdUrl.startsWith('blob:');
       embed.addEventListener('click', () => {
-        const snippet = `<iframe src="${location.href}" style="width:100%;height:480px;border:0;border-radius:8px" allow="fullscreen"></iframe>`;
+        const snippet = `<iframe src="${location.href}" allow="fullscreen" class="inline-22"></iframe>`;
         copyToClipboard(snippet, 'Embed snippet copied');
       });
 
@@ -608,13 +614,24 @@
     function fallbackCopy(text, done) {
       const ta = document.createElement('textarea');
       ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.className = 'clipboard-helper';
       document.body.appendChild(ta);
       ta.select();
       try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ }
       ta.remove();
     }
   </script>
-</body>
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs.html">Docs</a><a href="/playground.html">Playground</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI + 3D</a><a href="/llms.txt">llms.txt</a><a href="/changelog/">Changelog</a></div>
+<div><p>Try it</p><a href="/showcase.html">All demos</a><a href="/view.html">Open a 3D model</a><a href="/geometry-demo.html">Geometry</a><a href="/rerun/">AR session viewer</a><a href="/scene-lab.html">Scene loading lab</a></div>
+
+<div><p>Community</p><a href="https://github.com/sceneview/sceneview">Source on GitHub</a><a href="https://github.com/sceneview/sceneview/discussions">Discussions</a><a href="/sponsors.html">Sponsors</a><a href="/companies.html">For companies</a><a href="/use-cases.html">3D scan use cases</a><a href="/platforms-showcase.html">Platforms</a></div>
+<div><p>Made with SceneView</p><a href="https://thomasgorisse.github.io/arcamera/">3D AR Viewer</a><a href="https://thomasgorisse.github.io/willitfit/">Will It Fit</a></div></div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Model credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

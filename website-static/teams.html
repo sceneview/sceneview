@@ -16,8 +16,6 @@
 <link rel="icon" href="/favicon.svg">
 <meta name="author" content="SceneView">
 <meta name="robots" content="index, follow">
-<meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
 <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
 <meta name="ai-ready" content="true">
@@ -113,14 +111,7 @@
 <textarea id="teams-details" name="details" rows="6" placeholder="What should work, on which devices, and by when?"></textarea>
 <button class="button primary" type="submit">Open the email</button>
 <p class="note" id="teams-status" role="status"></p></form></section></main>
-<style>
-.teams-contact{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:start}.teams-contact>*{min-width:0}
-.teams-form label{display:block;font-size:.875rem;margin:18px 0 8px}.teams-form label:first-child{margin-top:0}
-.teams-form textarea{width:100%;min-width:0;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;font:inherit;font-size:.875rem;resize:vertical}
-.teams-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:5px}.teams-form .button{margin-top:24px;width:100%}
-.docs-links p .text-link,.teams-contact p .text-link{font-size:inherit}
-@media(max-width:700px){.teams-contact{grid-template-columns:1fr;gap:30px}}
-</style>
+
 <script>
 (function () {
   var form = document.getElementById('teams-form');

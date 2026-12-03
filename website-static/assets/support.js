@@ -236,9 +236,7 @@
     if (started) return;
     if (!preview) { sync(); if (blocked()) return; }
     started = true;
-    // The stylesheet is fetched only for the visitors who will see the card.
-    var css = el('link', { rel: 'stylesheet', href: '/assets/support.css' });
-    css.onload = function () {
+    {
       // Another tab may have shown the card, or been told "never", while this one waited.
       if (!preview) { sync(); if (blocked()) return; }
       build();
@@ -252,8 +250,7 @@
       document.addEventListener('keydown', onKey, true);
       if (!preview) { state.shown = Date.now(); persist(); }
       track('support_prompt_view', { trigger: trigger, page_views: preview ? 0 : state.pv });
-    };
-    document.head.appendChild(css);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);

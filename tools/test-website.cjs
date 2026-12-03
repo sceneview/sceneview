@@ -328,7 +328,7 @@ test('mobile scene consent is per canvas and dependencies load once after the fi
   const second = window.SVSceneGate.run(b, () => started.push('b'));
   assert.deepEqual(requests, []);
   assert.deepEqual(started, []);
-  assert.equal(a.parentElement.children[0].textContent, 'Voir en 3D');
+  assert.equal(a.parentElement.children[0].textContent, 'View in 3D');
   a.parentElement.children[0].click(); await first;
   assert.deepEqual(requests, ['/js/filament/filament.js','/js/sceneview.js']);
   assert.deepEqual(started, ['a']);
@@ -348,10 +348,10 @@ test('both site generations share static chrome and every home poster fits the b
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
-  for (const stylesheet of ['assets/v2.css','assets/site.css','styles.css']) {
-    assert.match(read(stylesheet), /@import url\('\/assets\/tokens.css'\)/);
-    assert.match(read(stylesheet), /@import url\('\/assets\/chrome.css'\)/);
-  }
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css'\)/);
+  assert.doesNotMatch(read('assets/v2.css'), /url\(['"]?[^)]*\/tokens\.css/);
+
 });
 
 test('demo dependency placeholders and resource hints cannot fetch the renderer before consent', () => {

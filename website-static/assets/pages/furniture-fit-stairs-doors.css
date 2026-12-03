@@ -1,94 +1,33 @@
-/* Page layout; typography and colour roles come from v2.css. */
-.app-page {
-padding-top: var(--header-h); color: var(--fg);
-}
-.app-wrap {
-max-width: 920px; margin: 0 auto; padding: 0 var(--gutter);
-}
-.app-hero {
-padding: 72px 0 48px;
-}
-.app-eyebrow {
-font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: none; color: var(--accent); margin-bottom: 12px;
-}
-.app-hero h1 {
-margin-bottom: 20px; max-width: 22ch;
-}
-.app-lead {
-font-size: 1.125rem; line-height: 1.65; color: var(--muted); max-width: 66ch;
-}
-.app-actions {
-display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px;
-}
-.app-btn {
-display: inline-flex; align-items: center; padding: 14px 26px; border-radius: 0; text-decoration: none; border: 2px solid var(--line); transition: transform var(--d-base) var(--ease);
-}
-.app-btn:hover {
-transform: scale(1.02);
-}
-.app-btn--primary {
-border-color: var(--accent);
-}
-.app-section {
-padding: 40px 0; border-top: 1px solid var(--line);
-}
-.app-section h2 {
-margin-bottom: 18px;
-}
-.app-steps {
-list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; counter-reset: step;
-}
-.app-steps li {
-counter-increment: step; display: grid; grid-template-columns: 36px 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 0; background: var(--surface); border: 1px solid var(--line);
-}
-.app-steps li::before {
-content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 0; font-weight: 800; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.app-steps h3 {
-margin-bottom: 4px;
-}
-.app-steps p, .app-list li, .app-faq p, .app-sdk p {
-color: var(--muted); line-height: 1.65;
-}
-.app-list {
-margin: 0; padding-left: 20px; display: grid; gap: 12px;
-}
-.app-list strong {
-color: var(--fg);
-}
-.app-faq {
-display: grid; gap: 12px;
-}
-.app-faq details {
-border: 1px solid var(--line); border-radius: 0; background: var(--surface); padding: 16px 20px;
-}
-.app-faq summary {
-font-weight: 700; cursor: pointer; line-height: 1.45;
-}
-.app-faq details p {
-margin-top: 10px;
-}
-.app-sdk {
-padding: 24px; border-radius: 0; background: var(--surface); border: 1px solid var(--line);
-}
-.app-sdk h2 {
-margin-bottom: 8px;
-}
-.app-sdk a {
-color: var(--accent); font-weight: 600;
-}
-.app-cta {
-padding: 48px 0 72px; border-top: 1px solid var(--line);
-}
-.app-cta p {
-color: var(--muted); max-width: 60ch; line-height: 1.6;
-}
-@media (max-width: 600px) {
-.app-hero {
-padding: 48px 0 32px;
-}
-.app-btn {
-width: 100%; justify-content: center;
-}
-
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-furniture-fit-stairs-doors])) {
+.app-page{padding-top:var(--header-h);color:var(--text);}
+.app-wrap{max-width:920px;margin:0 auto;padding:0 var(--gutter);}
+.app-hero{padding:calc(var(--space-4) * 18) 0 var(--space-48);}
+.app-eyebrow{font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--primary);margin-bottom:var(--space-12);}
+.app-hero h1{margin-bottom:calc(var(--space-4) * 5);max-width:22ch;}
+.app-lead{font:var(--web-body);color:var(--text-dim);max-width:66ch;}
+.app-actions{display:flex;flex-wrap:wrap;gap:var(--space-12);margin-top:calc(var(--space-4) * 7);}
+.app-btn{display:inline-flex;align-items:center;padding:var(--space-16) var(--space-24);border-radius:var(--radius-full);text-decoration:none;border:2px solid var(--hairline);transition:transform var(--d-base) var(--ease);}
+.app-btn:hover{transform:scale(1.02);}
+.app-btn--primary{border-color:var(--primary);}
+.app-section{padding:calc(var(--space-4) * 10) 0;border-top:1px solid var(--hairline);}
+.app-section h2{margin-bottom:var(--space-16);}
+.app-steps{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-16);counter-reset:step;}
+.app-steps li{counter-increment:step;display:grid;grid-template-columns:36px 1fr;gap:var(--space-16);align-items:start;padding:calc(var(--space-4) * 5);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);}
+.app-steps li::before{content:counter(step);display:grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-card);font:var(--web-body);color:var(--primary);background:color-mix(in srgb, var(--primary) 12%, transparent);}
+.app-steps h3{margin-bottom:var(--space-4);}
+.app-steps p, .app-list li, .app-faq p, .app-sdk p{color:var(--text-dim);font:var(--web-body);}
+.app-list{margin:0;padding-left:calc(var(--space-4) * 5);display:grid;gap:var(--space-12);}
+.app-list strong{color:var(--text);}
+.app-faq{display:grid;gap:var(--space-12);}
+.app-faq details{border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--surface);padding:var(--space-16) calc(var(--space-4) * 5);}
+.app-faq summary{font:var(--web-body);cursor:pointer;}
+.app-faq details p{margin-top:var(--space-8);}
+.app-sdk{padding:var(--space-24);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);}
+.app-sdk h2{margin-bottom:var(--space-8);}
+.app-sdk a{color:var(--primary);font:var(--web-body);}
+.app-cta{padding:var(--space-48) 0 calc(var(--space-4) * 18);border-top:1px solid var(--hairline);}
+.app-cta p{color:var(--text-dim);max-width:60ch;font:var(--web-body);}
+@media (max-width: 600px) {.app-hero{padding:var(--space-48) 0 var(--space-32);}
+.app-btn{width:100%;justify-content:center;}}
 }

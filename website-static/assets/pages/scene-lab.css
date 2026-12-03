@@ -1,112 +1,38 @@
-/* Page layout; typography and colour roles come from v2.css. */
-* {
-box-sizing: border-box;
-}
-html, body {
-margin: 0;
-}
-body {
-background: var(--bg); color: var(--text); font: 400 14px/20px var(--font-sans); -webkit-font-smoothing: antialiased;
-}
-.bar {
-display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; min-height: 64px; padding: var(--s-2) var(--s-4); background: var(--bg);
-}
-.bar h1 {
-flex: 1 1 auto; margin: 0; font: 400 22px/28px var(--font-sans);
-}
-.seg {
-display: inline-flex; height: 40px; border: 1px solid var(--outline); border-radius: 0; overflow: hidden;
-}
-.seg a {
-display: inline-flex; align-items: center; justify-content: center; min-width: 56px; padding: 0 var(--s-3); color: var(--text); font: 500 14px/20px var(--font-sans); text-decoration: none;
-}
-.seg a + a {
-border-left: 1px solid var(--outline);
-}
-.seg a[aria-current="true"] {
-background: var(--surface);
-}
-.seg a:focus-visible {
-outline: 2px solid var(--accent); outline-offset: -4px;
-}
-main {
-display: grid; gap: var(--s-4); padding: 0 var(--s-4) var(--s-5);
-}
-@media (min-width: 900px) {
-main {
-grid-template-columns: minmax(0, 1fr) 380px; align-items: start;
-}
-
-}
-.stage {
-position: relative; aspect-ratio: 4 / 3; border-radius: 0; overflow: hidden; background: var(--bg);
-}
-@media (max-width: 899px) {
-.stage {
-aspect-ratio: 1 / 1;
-}
-
-}
-.stage canvas {
-position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
-}
-.poster {
-position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity var(--d-base) linear; pointer-events: none;
-}
-.poster.gone {
-opacity: 0;
-}
-.status {
-position: absolute; left: var(--s-3); bottom: var(--s-3); margin: 0; padding: var(--s-1) var(--s-3); border-radius: 0; background: var(--surface); color: var(--fg); font: 500 12px/16px var(--font-sans);
-}
-.panel {
-background: var(--surface-1); border-radius: 0; padding: var(--s-2) 0;
-}
-.panel h2 {
-margin: 0; padding: var(--s-3) var(--s-4) var(--s-1); color: var(--text-2); font: 500 14px/20px var(--font-sans);
-}
-dl {
-margin: 0;
-}
-.row {
-display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); min-height: 40px; padding: var(--s-2) var(--s-4);
-}
-.row dt {
-color: var(--text);
-}
-.row dd {
-margin: 0; text-align: right; color: var(--text); font-variant-numeric: tabular-nums;
-}
-.row dd small {
-display: block; color: var(--text-3); font: 400 12px/16px var(--font-sans);
-}
-.key {
-display: flex; align-items: baseline; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-3);
-}
-.key strong {
-font: 400 36px/44px var(--font-sans); font-variant-numeric: tabular-nums;
-}
-.key span {
-color: var(--text-2); font: 500 12px/16px var(--font-sans);
-}
-table {
-width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums;
-}
-th, td {
-padding: var(--s-2) var(--s-4); text-align: right; white-space: nowrap;
-}
-th:first-child, td:first-child {
-text-align: left;
-}
-th {
-color: var(--text-2); font: 500 12px/16px var(--font-sans);
-}
-tbody tr {
-border-top: 1px solid var(--hairline);
-}
-td.out {
-color: var(--text-3);
-}
-.table {
-overflow-x: auto;
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-scene-lab])) {
+*{box-sizing:border-box;}
+html, body{margin:0;}
+body{background:var(--page);color:var(--text);font:var(--web-body);-webkit-font-smoothing:antialiased;}
+.bar{display:flex;align-items:center;gap:var(--space-16);flex-wrap:wrap;min-height:64px;padding:var(--space-8) var(--space-16);background:var(--page);}
+.bar h1{flex:1 1 auto;margin:0;font:var(--web-display);}
+.seg{display:inline-flex;height:40px;border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden;}
+.seg a{display:inline-flex;align-items:center;justify-content:center;min-width:56px;padding:0 var(--space-12);color:var(--text);font:var(--web-body);text-decoration:none;}
+.seg a + a{border-left:1px solid var(--outline);}
+.seg a[aria-current="true"]{background:var(--surface);}
+.seg a:focus-visible{outline:2px solid var(--primary);outline-offset:-4px;}
+main{display:grid;gap:var(--space-16);padding:0 var(--space-16) var(--space-24);}
+@media (min-width: 900px) {main{grid-template-columns:minmax(0, 1fr) 380px;align-items:start;}}
+.stage{position:relative;aspect-ratio:4 / 3;border-radius:var(--radius-card);overflow:hidden;background:var(--page);}
+@media (max-width: 899px) {.stage{aspect-ratio:1 / 1;}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+.poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity var(--d-base) linear;pointer-events:none;}
+.poster.gone{opacity:0;}
+.status{position:absolute;left:var(--space-12);bottom:var(--space-12);margin:0;padding:var(--space-4) var(--space-12);border-radius:var(--radius-card);background:var(--surface);color:var(--text);font:var(--web-body);}
+.panel{background:var(--surface);border-radius:var(--radius-card);padding:var(--space-8) 0;}
+.panel h2{margin:0;padding:var(--space-12) var(--space-16) var(--space-4);color:var(--text-dim);font:var(--web-title);}
+dl{margin:0;}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-16);min-height:40px;padding:var(--space-8) var(--space-16);}
+.row dt{color:var(--text);}
+.row dd{margin:0;text-align:right;color:var(--text);font-variant-numeric:tabular-nums;}
+.row dd small{display:block;color:var(--text-faint);font:var(--web-small);}
+.key{display:flex;align-items:baseline;gap:var(--space-8);padding:var(--space-8) var(--space-16) var(--space-12);}
+.key strong{font:var(--web-body);font-variant-numeric:tabular-nums;}
+.key span{color:var(--text-dim);font:var(--web-body);}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+th, td{padding:var(--space-8) var(--space-16);text-align:right;white-space:nowrap;}
+th:first-child, td:first-child{text-align:left;}
+th{color:var(--text-dim);font:var(--web-body);}
+tbody tr{border-top:1px solid var(--hairline);}
+td.out{color:var(--text-faint);}
+.table{overflow-x:auto;}
 }

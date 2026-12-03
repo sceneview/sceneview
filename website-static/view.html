@@ -34,19 +34,18 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#005bc1">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  
-  
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/view.css">
+
+
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
 </head>
-<body>
+<body data-sheet-view>
 
   <header class="masthead">
 <div class="nav-shell">
@@ -194,7 +193,7 @@
             <li><a class="vp-sample" data-sample="jbl_charge_speaker.glb" href="?url=https%3A%2F%2Fsceneview.github.io%2Fmodels%2Fplatforms%2Fjbl_charge_speaker.glb">
               <img src="/models/platforms/thumbnails/jbl_charge_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>JBL Charge speaker<small>18 cm</small></span></a></li>
             <li><a class="vp-sample" data-sample="ue_boom_speaker.glb" href="?url=https%3A%2F%2Fsceneview.github.io%2Fmodels%2Fplatforms%2Fue_boom_speaker.glb">
-              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>Ultimate Ears BOOM speaker<small>26 cm</small></span></a></li>
+              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span> Ears BOOM speaker<small>26 cm</small></span></a></li>
             <li><a class="vp-sample" data-sample="gopro_hero_8.glb" href="?url=https%3A%2F%2Fsceneview.github.io%2Fmodels%2Fplatforms%2Fgopro_hero_8.glb">
               <img src="/models/platforms/thumbnails/gopro_hero_8.webp" alt="" width="256" height="256" loading="lazy"><span>GoPro HERO8<small>6.6 cm</small></span></a></li>
             <li><a class="vp-sample" data-sample="canon_eos_rp_v2.glb" href="?url=https%3A%2F%2Fsceneview.github.io%2Fmodels%2Fplatforms%2Fcanon_eos_rp_v2.glb">
@@ -257,7 +256,7 @@
         <div class="vp-format">
           <strong>Share or generate a link</strong>
           <code>https://sceneview.github.io/view?url=&lt;encoded https link to a .glb, .gltf or .3mf&gt;</code>
-          Add <code style="display: inline;">&amp;usdz=&lt;link to a .usdz&gt;</code> to open AR on iPhone and iPad. The file's host must allow cross-origin requests (CORS).
+          Add <code class="inline-19">&amp;usdz=&lt;link to a .usdz&gt;</code> to open AR on iPhone and iPad. The file's host must allow cross-origin requests (CORS).
         </div>
       </section>
 
@@ -880,8 +879,7 @@
       var ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.className = 'clipboard-helper';
       document.body.appendChild(ta);
       ta.select();
       try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed — copy the address bar instead'); }

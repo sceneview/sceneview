@@ -37,20 +37,19 @@
     <meta name="twitter:title" content="SceneView — Maintained and Retired Platforms">
     <meta name="twitter:description" content="Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at 4.68.0.">
     <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-    <meta name="theme-color" content="#005bc1">
     <meta property="og:site_name" content="SceneView">
     <meta property="og:locale" content="en_US">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    
+
     <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
     <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
-    
-  
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/platforms-showcase.css">
+
+
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
 </head>
-<body>
+<body data-sheet-platforms-showcase>
 <div class="platforms-page">
 
   <!-- ===== NAVIGATION ===== -->
@@ -68,25 +67,18 @@
   <main>
   <!-- ===== HERO ===== -->
   <section class="platforms-hero page-intro">
-    <div class="platforms-hero__glow">
-      <div class="platforms-hero__glow--left"></div>
-      <div class="platforms-hero__glow--right"></div>
-    </div>
+
     <div class="platforms-hero__container reveal">
       <div class="platforms-hero__badge">
         <span class="material-symbols-outlined" data-icon="devices">devices</span>
         Platform Showcase
       </div>
       <h1 class="platforms-hero__title">Maintained and Retired Platforms</h1>
-      <p class="platforms-hero__description">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. 4.68.0 (November 2026) is the last release. No new releases. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
+      <p class="platforms-hero__description">Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
       <div class="platforms-hero__stats">
         <div class="platforms-hero__stat">
           <div class="platforms-hero__stat-number">3</div>
           <div class="platforms-hero__stat-label">Maintained targets</div>
-        </div>
-        <div class="platforms-hero__stat">
-          <div class="platforms-hero__stat-number">4.68.0</div>
-          <div class="platforms-hero__stat-label">Last retired release</div>
         </div>
         <div class="platforms-hero__stat">
           <div class="platforms-hero__stat-number">Apache 2.0</div>
@@ -131,7 +123,7 @@
 }</pre>
         </div>
         <div class="platform-card__viewer">
-          <canvas id="sv-viewer-1"></canvas>
+          <div id="sv-viewer-1" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="ToyCar rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
@@ -145,7 +137,7 @@
             <div class="platform-card__name">iOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span>
+          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
         </div>
         <p class="platform-card__description">Native SwiftUI views with RealityKit rendering. SPM integration in one line. ARKit for augmented reality.</p>
         <div class="platform-card__code">
@@ -162,7 +154,7 @@
 }</pre>
         </div>
         <div class="platform-card__viewer">
-          <canvas id="sv-viewer-2"></canvas>
+          <div id="sv-viewer-2" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="SunglassesKhronos rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
@@ -176,7 +168,7 @@
             <div class="platform-card__name">macOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span>
+          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
         </div>
         <p class="platform-card__description">Same SceneViewSwift API on macOS. Desktop-class 3D experiences with native Metal rendering via RealityKit.</p>
         <div class="platform-card__code">
@@ -199,7 +191,7 @@
             <div class="platform-card__name">visionOS</div>
             <div class="platform-card__renderer">SwiftUI + RealityKit</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span>
+          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
         </div>
         <p class="platform-card__description">Apple Vision Pro spatial computing. Immersive spaces, hand tracking, and spatial anchors. RealityKit is the only path to visionOS.</p>
         <div class="platform-card__code">
@@ -213,7 +205,7 @@
 }</pre>
         </div>
         <div class="platform-card__viewer">
-          <canvas id="sv-viewer-3"></canvas>
+          <div id="sv-viewer-3" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MosquitoInAmber.webp" alt="MosquitoInAmber rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
@@ -237,7 +229,7 @@
 )</pre>
         </div>
         <div class="platform-card__viewer">
-          <canvas id="sv-viewer-5"></canvas>
+          <div id="sv-viewer-5" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="GameBoyClassic rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
@@ -263,7 +255,7 @@
 ) { <span class="code-function">ModelNode</span>(model) }</pre>
         </div>
         <div class="platform-card__viewer">
-          <canvas id="sv-viewer-4"></canvas>
+          <div id="sv-viewer-4" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/CarConcept.webp" alt="CarConcept rendered from the model" loading="lazy"></div>
         </div>
       </div>
 
@@ -292,7 +284,7 @@
             <div class="platform-card__name">Flutter</div>
             <div class="platform-card__renderer">PlatformView bridge</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span>
+          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
         </div>
         <p class="platform-card__description">Flutter plugin with PlatformView wrapping native SceneView on Android (Filament) and iOS (RealityKit).</p>
         <div class="platform-card__code">
@@ -313,7 +305,7 @@
             <div class="platform-card__name">React Native</div>
             <div class="platform-card__renderer">Fabric bridge</div>
           </div>
-          <span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span>
+          <span class="platform-card__badge platform-card__badge--planned">end of life</span>
         </div>
         <p class="platform-card__description">React Native Turbo Module with Fabric component bridging to native SceneView on Android and iOS.</p>
         <div class="platform-card__code">
@@ -422,7 +414,7 @@
             <td>RealityKit</td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -435,7 +427,7 @@
             <td>RealityKit</td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="comparison-table__dash material-symbols-outlined" data-icon="remove">remove</span></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -448,7 +440,7 @@
             <td>RealityKit</td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
             <td>SwiftUI</td>
           </tr>
           <tr>
@@ -500,7 +492,7 @@
             <td>Native</td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
             <td>PlatformView</td>
           </tr>
           <tr>
@@ -513,7 +505,7 @@
             <td>Native</td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
             <td><span class="comparison-table__check material-symbols-outlined" data-icon="check_circle">check_circle</span></td>
-            <td><span class="platform-card__badge platform-card__badge--planned">End of life at 4.68.0</span></td>
+            <td><span class="platform-card__badge platform-card__badge--planned">end of life</span></td>
             <td>Fabric</td>
           </tr>
         </tbody>

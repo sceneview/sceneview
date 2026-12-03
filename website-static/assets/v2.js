@@ -58,8 +58,7 @@
 
   if (!document.querySelector('.world')) return;
   const still = matchMedia('(max-width: 820px), (pointer: coarse), (prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
-  if (still) return;
-  (async () => {
+  const start = () => (async () => {
     for (const src of ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0', '/assets/world.js']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
@@ -67,4 +66,10 @@
       });
     }
   })().catch(() => {}); // The still remains visible if loading fails.
+  const activate = document.querySelector('.home-activate');
+  if (still) {
+    if (activate) { activate.hidden = false; activate.addEventListener('click', () => { activate.hidden = true; document.querySelector('.world').classList.add('scene-opted-in'); start(); }, {once:true}); }
+    return;
+  }
+  start();
 })();

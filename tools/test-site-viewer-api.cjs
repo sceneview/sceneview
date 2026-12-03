@@ -106,15 +106,20 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
     const rgb=hex.match(/\w\w/g).map(c=>parseInt(c,16)/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
     return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
   };
-  const palettes=[...css.matchAll(/:root(?:\[data-theme=light\])?\{(--tok-[^}]+)\}/g)];
-  assert.equal(palettes.length,2);
-  palettes.forEach((palette,i)=>{
-    const background=luminance(i===0?'10151e':'edf1f7');
-    for (const [,name,color] of palette[1].matchAll(/--tok-(\w+):#([\da-f]{6})/g)) {
-      const foreground=luminance(color),ratio=(Math.max(foreground,background)+0.05)/(Math.min(foreground,background)+0.05);
-      assert.ok(ratio>=4.5,`${i ? 'light' : 'dark'} ${name}: ${ratio}`);
+  const generated = read('assets/design-tokens.css');
+  const dark = generated.split('@media')[0];
+  const light = generated.split(':root[data-theme="light"]')[1];
+  const aliases = [...css.matchAll(/--tok-(\w+):var\(--([\w-]+)\)/g)];
+  assert.equal(aliases.length, 5);
+  for (const [theme, palette] of [['dark', dark], ['light', light]]) {
+    const role = name => palette.match(new RegExp('--' + name + ':\\s*#([\\da-fA-F]{6})'))[1];
+    const background = luminance(role('surface'));
+    for (const [, name, token] of aliases) {
+      const foreground = luminance(role(token));
+      const ratio = (Math.max(foreground, background)+0.05)/(Math.min(foreground, background)+0.05);
+      assert.ok(ratio >= 4.5, `${theme} ${name}: ${ratio}`);
     }
-  });
+  }
   for (const file of pages.slice(0,2)) {
     const code=read(file).match(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/)[1];
     assert.match(code,/class="tok-/);

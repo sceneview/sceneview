@@ -1,49 +1,19 @@
-/* Page layout; typography and colour roles come from v2.css. */
-*, *::before, *::after {
-margin: 0; padding: 0; box-sizing: border-box;
-}
-:root {
-color-scheme: dark light;
-}
-body {
-font-family: var(--font-sans); background: var(--bg); color: var(--fg); min-height: 100vh; display: flex; align-items: center; justify-content: center;
-}
-body::before {
-content: ''; position: fixed; top: -40%; left: 50%; transform: translateX(-50%); width: 800px; height: 800px; background: var(--surface); pointer-events: none;
-}
-.page {
-position: relative; z-index: 1; text-align: left; padding: 2rem; max-width: 520px;
-}
-.icon {
-font-size: 3rem; margin-bottom: 1rem;
-}
-h1 {
-margin-bottom: 0.5rem;
-}
-.desc {
-color: var(--muted); margin-bottom: 1.5rem; font-size: 0.95rem; line-height: 1.6;
-}
-.cta {
-display: inline-flex; align-items: center; gap: 10px; padding: 14px 34px; border: 2px solid var(--line); border-radius: 0; font-size: 1rem; font-weight: 700; text-decoration: none; color: var(--fg); background: var(--surface); transition: transform 0.2s, box-shadow 0.2s;
-}
-.cta:hover {
-transform: translateY(-2px);
-}
-.tip {
-margin-top: 1.5rem; padding: 14px 20px; border-radius: 0; background: var(--surface); border: 1px solid var(--line); text-align: left; font-size: 0.82rem; color: var(--muted); line-height: 1.6;
-}
-.tip strong {
-color: var(--fg); font-weight: 600;
-}
-.tip code {
-color: var(--fg); font-family: var(--font-mono);
-}
-.note {
-color: var(--line); font-size: 0.8rem; margin-top: 1rem;
-}
-.fallback {
-margin-top: 2rem; color: var(--muted); font-size: 0.8rem;
-}
-.fallback a {
-color: var(--fg); text-decoration: underline;
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-go-claude])) {
+*, *::before, *::after{margin:0;padding:0;box-sizing:border-box;}
+:root{color-scheme:dark light;}
+body{font:var(--web-body);background:var(--page);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;}
+body::before{content:"";position:fixed;top:-40%;left:50%;transform:translateX(-50%);width:800px;height:800px;background:var(--surface);pointer-events:none;}
+.page{position:relative;z-index:1;text-align:left;padding:var(--space-32);max-width:520px;}
+.icon{font:var(--web-body);margin-bottom:var(--space-16);}
+h1{margin-bottom:var(--space-8);}
+.desc{color:var(--text-dim);margin-bottom:var(--space-24);font:var(--web-body);}
+.cta{display:inline-flex;align-items:center;gap:var(--space-8);padding:var(--space-16) var(--space-32);border:2px solid var(--hairline);border-radius:var(--radius-card);font:var(--web-body);text-decoration:none;color:var(--text);background:var(--surface);transition:transform 0.2s, box-shadow 0.2s;}
+.cta:hover{transform:translateY(-2px);}
+.tip{margin-top:var(--space-24);padding:var(--space-16) calc(var(--space-4) * 5);border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--hairline);text-align:left;font:var(--web-body);color:var(--text-dim);}
+.tip strong{color:var(--text);font:var(--web-body);}
+.tip code{color:var(--text);font:var(--web-code);}
+.note{color:var(--hairline);font:var(--web-small);margin-top:var(--space-16);}
+.fallback{margin-top:var(--space-32);color:var(--text-dim);font:var(--web-body);}
+.fallback a{color:var(--text);text-decoration:underline;}
 }

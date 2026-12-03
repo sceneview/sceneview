@@ -34,20 +34,19 @@
   <meta name="twitter:title" content="SceneView for companies">
   <meta name="twitter:description" content="License, data collection, platform maturity, release cadence and security reporting, on one page.">
   <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
-  <meta name="theme-color" content="#005bc1">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  
-  
-  
+
+
+
 <script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/companies.css">
+
 </head>
-<body>
+<body data-sheet-companies>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
@@ -68,7 +67,6 @@
       <div class="companies-hero__container">
         <h1 class="companies-hero__title reveal">SceneView for companies</h1>
         <p class="companies-hero__lead reveal lead">The facts a team checks before it adopts an SDK: the license, what the code sends over the network, which platforms are production-grade, how often it ships and where to report a vulnerability.</p>
-        <p class="companies-hero__updated reveal">Last checked: October 28, 2026 &middot; SceneView 4.62.0</p>
       </div>
     </section>
 
@@ -87,7 +85,7 @@
       <div class="companies-glance__item" role="listitem">
         <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="devices">devices</span>
         <span class="companies-glance__value">Android stable</span>
-        <span class="companies-glance__label">Web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life at 4.68.0.</span>
+        <span class="companies-glance__label">Web and desktop are Alpha. SwiftUI, Flutter and React Native are end of life.</span>
       </div>
       <div class="companies-glance__item" role="listitem">
         <span class="material-symbols-outlined companies-glance__icon" aria-hidden="true" data-icon="update">update</span>
@@ -142,7 +140,7 @@
 
       <section id="platforms" aria-labelledby="platforms-title">
         <h2 id="platforms-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="devices">devices</span>Platforms and maturity</h2>
-        <p>Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. 4.68.0 (November 2026) is the last release. No new releases. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
+        <p>Android (Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. SwiftUI (iOS, macOS, visionOS), Flutter and React Native are end of life. <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>.</p>
         <div class="companies-table-wrap">
           <table class="companies-table comparison-table">
             <thead>
@@ -151,11 +149,11 @@
             <tbody>
               <tr><td>Android</td><td><span class="companies-status companies-status--stable">Stable</span></td><td>Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
               <tr><td>Android TV</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Compose TV, Filament.</td></tr>
-              <tr><td>iOS, macOS, visionOS</td><td><span class="companies-status companies-status--eol">End of life at 4.68.0</span></td><td>SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
+              <tr><td>iOS, macOS, visionOS</td><td><span class="companies-status companies-status--eol">end of life</span></td><td>SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
               <tr><td>Web</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Filament.js on WebGL2 / WASM.</td></tr>
               <tr><td>Compose Multiplatform</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Viewer subset, no AR.</td></tr>
               <tr><td>Desktop (JVM)</td><td><span class="companies-status companies-status--alpha">Alpha</span></td><td>Compose Desktop, Filament.</td></tr>
-              <tr><td>Flutter, React Native</td><td><span class="companies-status companies-status--eol">End of life at 4.68.0</span></td><td>Native bridges to the Android and Apple SDKs.</td></tr>
+              <tr><td>Flutter, React Native</td><td><span class="companies-status companies-status--eol">end of life</span></td><td>Native bridges to the Android and Apple SDKs.</td></tr>
             </tbody>
           </table>
         </div>
@@ -164,7 +162,7 @@
 
       <section id="releases" aria-labelledby="releases-title">
         <h2 id="releases-title"><span class="material-symbols-outlined" aria-hidden="true" data-icon="update">update</span>Release cadence</h2>
-        <p><strong>SceneView ships every week.</strong> Android and Compose Multiplatform artifacts are published on Maven Central, and the web package on npm. SwiftUI, Flutter and React Native have no new releases after 4.68.0.</p>
+        <p><strong>SceneView ships every week.</strong> Android and Compose Multiplatform artifacts are published on Maven Central, and the web package on npm. SwiftUI, Flutter and React Native have no new releases.</p>
         <p class="companies-source">Full history: <a href="https://github.com/sceneview/sceneview/releases" target="_blank" rel="noopener">GitHub releases</a> and the <a href="https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
       </section>
 

@@ -24,7 +24,6 @@
   <title>AI-Powered 3D — SceneView</title>
   <meta name="description" content="See how an AI coding assistant generates interactive 3D content with SceneView. Live demos of AI-powered 3D model generation, procedural geometry, and AR experiences.">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#005bc1">
   <link rel="canonical" href="https://sceneview.github.io/ai-3d.html">
 
   <!-- Open Graph -->
@@ -45,7 +44,7 @@
   <meta name="twitter:description" content="See how an AI coding assistant generates interactive 3D content with SceneView MCP.">
   <meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
 
-  
+
 
   <!-- Filament.js v1.72.1 WASM engine (required by SceneView Web) — version pinned by
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
@@ -56,14 +55,14 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  
 
-  
-  
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/scene-gate.css"><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
-<link rel="stylesheet" href="/assets/pages/ai-3d.css">
+
+
+
+<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+
 </head>
-<body>
+<body data-sheet-ai-3d>
 
   <!-- ===== NAVIGATION ===== -->
   <header class="masthead">
@@ -84,7 +83,7 @@
       <div class="ai3d-hero__container">
         <div class="ai3d-hero__header">
           <div class="ai3d-hero__badge">
-            <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="auto_awesome">auto_awesome</span>
+            <span class="material-symbols-outlined inline-9" data-icon="auto_awesome">auto_awesome</span>
             AI-Powered 3D
           </div>
           <h1 class="ai3d-hero__title">Ask your assistant. Get 3D.</h1>
@@ -99,7 +98,7 @@
               <span></span><span></span><span></span>
             </div>
             <div class="ai3d-window__title">Your AI assistant &mdash; SceneView MCP</div>
-            <div style="width: 52px;"></div>
+            <div class="inline-10"></div>
           </div>
           <div class="ai3d-window__body">
             <!-- Chat Side -->
@@ -141,7 +140,7 @@
             <!-- Preview Side -->
             <div class="ai3d-preview">
               <div class="ai3d-preview__label">Preview</div>
-              <canvas id="viewer-1"></canvas>
+              <div id="viewer-1" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
               <div class="ai3d-preview__badge">Rendered by SceneView</div>
             </div>
           </div>
@@ -153,7 +152,7 @@
     <section class="ai3d-examples reveal">
       <div class="ai3d-examples__container">
         <div class="ai3d-examples__header">
-          <div class="ai3d-examples__accent-bar"></div>
+
           <h2 class="ai3d-examples__title">Try it yourself</h2>
           <p class="ai3d-examples__subtitle lead">Click any example to see what an assistant generates. Every 3D scene below is interactive &mdash; drag to orbit, scroll to zoom.</p>
         </div>
@@ -163,7 +162,7 @@
           <!-- Example 1: Product Viewer -->
           <div class="example-card">
             <div class="example-card__viewer">
-              <canvas id="viewer-2"></canvas>
+              <div id="viewer-2" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/WaterBottle.webp" alt="WaterBottle rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -174,7 +173,7 @@
               </div>
               <p class="example-card__desc">The assistant generates a product viewer with PBR materials, soft shadows, and auto-rotation. The model loads with camera orbit controls for a complete 360-degree view.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
-                <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="code">code</span>
+                <span class="material-symbols-outlined inline-11" data-icon="code">code</span>
                 View code
               </button>
               <div class="example-card__code">
@@ -204,7 +203,7 @@
           <!-- Example 2: Sneakers / E-Commerce -->
           <div class="example-card">
             <div class="example-card__viewer">
-              <canvas id="viewer-3"></canvas>
+              <div id="viewer-3" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="MaterialsVariantsShoe rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -215,7 +214,7 @@
               </div>
               <p class="example-card__desc">Perfect for e-commerce. The assistant loads a product model with material variants, letting customers inspect every angle before purchase.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
-                <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="code">code</span>
+                <span class="material-symbols-outlined inline-12" data-icon="code">code</span>
                 View code
               </button>
               <div class="example-card__code">
@@ -246,7 +245,7 @@
           <!-- Example 3: Animated Character -->
           <div class="example-card">
             <div class="example-card__viewer">
-              <canvas id="viewer-4"></canvas>
+              <div id="viewer-4" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/Fox.webp" alt="Fox rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -257,7 +256,7 @@
               </div>
               <p class="example-card__desc">The assistant loads an animated glTF model with skeletal animations playing automatically. Great for games, education, and interactive storytelling.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
-                <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="code">code</span>
+                <span class="material-symbols-outlined inline-13" data-icon="code">code</span>
                 View code
               </button>
               <div class="example-card__code">
@@ -285,7 +284,7 @@
           <!-- Example 4: AR Furniture Placement -->
           <div class="example-card">
             <div class="example-card__viewer">
-              <canvas id="viewer-5"></canvas>
+              <div id="viewer-5" class="scene-slot" data-scene-slot><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -296,7 +295,7 @@
               </div>
               <p class="example-card__desc">The assistant generates an ARScene with plane detection and tap-to-place. On supported devices, tap the AR icon to try it live.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
-                <span class="material-symbols-outlined" style="font-size: 16px;" data-icon="code">code</span>
+                <span class="material-symbols-outlined inline-14" data-icon="code">code</span>
                 View code
               </button>
               <div class="example-card__code">
@@ -334,7 +333,7 @@
     <section class="ai3d-how reveal">
       <div class="ai3d-how__container">
         <div class="ai3d-how__header">
-          <div class="ai3d-how__accent-bar"></div>
+
           <h2 class="ai3d-how__title">How it works</h2>
           <p class="ai3d-how__subtitle lead">Three steps from idea to interactive 3D scene.</p>
         </div>
@@ -363,13 +362,12 @@
     <section class="ai3d-cta reveal">
       <div class="ai3d-cta__container">
         <div class="ai3d-cta__card">
-          <div class="ai3d-cta__glow"></div>
           <div class="ai3d-cta__left">
             <h2 class="ai3d-cta__title">Start building with AI&nbsp;+&nbsp;3D</h2>
             <p class="ai3d-cta__desc">Add the SceneView MCP to your AI assistant and start generating 3D scenes in seconds.</p>
             <div class="ai3d-cta__actions actions">
               <a href="https://github.com/sceneview/sceneview#install" class="ai3d-cta__btn ai3d-cta__btn--white button">
-                <span class="material-symbols-outlined" style="font-size: 20px;" data-icon="rocket_launch">rocket_launch</span>
+                <span class="material-symbols-outlined inline-15" data-icon="rocket_launch">rocket_launch</span>
                 Get Started
               </a>
               <a href="https://github.com/sceneview/sceneview" class="ai3d-cta__btn ai3d-cta__btn--glass button" target="_blank" rel="noopener">
@@ -377,7 +375,7 @@
                 View on GitHub
               </a>
               <a href="/" class="ai3d-cta__btn ai3d-cta__btn--glass button">
-                <span class="material-symbols-outlined" style="font-size: 20px;" data-icon="home">home</span>
+                <span class="material-symbols-outlined inline-16" data-icon="home">home</span>
                 Back to Home
               </a>
             </div>
