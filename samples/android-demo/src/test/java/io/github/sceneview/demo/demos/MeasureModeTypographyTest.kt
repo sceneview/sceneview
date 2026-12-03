@@ -58,7 +58,7 @@ class MeasureModeTypographyTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
                 val layout = layouts.single()
-                val style = if (mode == active) Type.label else Type.caption
+                val style = Type.caption
                 assertEquals(style.fontSize, layout.layoutInput.style.fontSize)
                 assertEquals(style.fontWeight, layout.layoutInput.style.fontWeight)
                 assertFalse(

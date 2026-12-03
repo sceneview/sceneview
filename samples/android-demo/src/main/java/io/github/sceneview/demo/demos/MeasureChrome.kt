@@ -635,7 +635,8 @@ internal fun <T> MeasureModeTabs(
             ) {
                 Text(
                     text = label(option).uppercase(),
-                    style = (if (on) Type.label else Type.caption).copy(shadow = MeasureInk.tabShadow),
+                    // Active and idle modes share caption: at label (14 sp / 600) "Distance" overflows its tab.
+                    style = Type.caption.copy(shadow = MeasureInk.tabShadow),
                     color = if (on) MeasureInk.text else MeasureInk.textMuted,
                 )
                 Box(
