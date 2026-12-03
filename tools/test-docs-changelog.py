@@ -42,10 +42,13 @@ class ChangelogTests(unittest.TestCase):
         import re
         source = (Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text()
         pages = hook.changelog_pages(source)
-        headings = re.findall(r'^## (?:v)?\d+\.\d+.*$', source, re.M)
+        # Headings keep their version and date; issue numbers are dropped from the public view.
+        versions = re.findall(r'^## (v?\d+\.\d+(?:\.\d+)?)\b', source, re.M)
         output = '\n'.join(text for path, text in pages.items() if path != 'changelog.md')
-        for heading in headings:
-            self.assertEqual(output.count(heading+'\n'), source.count(heading+'\n'), heading)
+        for version in versions:
+            self.assertEqual(len(re.findall(r'^## ' + re.escape(version) + r'\b', output, re.M)),
+                             len(re.findall(r'^## ' + re.escape(version) + r'\b', source, re.M)), version)
+        self.assertNotRegex(output, r'#\d{3,}')
         self.assertGreater(len(pages), 50)
         self.assertLess(len(pages['changelog.md']), 22000)
 
@@ -59,8 +62,15 @@ class PublicMarkdownTests(unittest.TestCase):
         self.assertIn('<td data-label="Start here"><a href="/docs/quickstart-web/">Web quickstart</a>', result)
         self.assertEqual(result.count('class='), 1)
 
-    def test_two_column_tables_keep_native_layout(self):
-        table = '<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>'
+    def test_two_column_tables_stack_and_code_breaks_after_punctuation(self):
+        table = '<table><tr><th>Name</th><th>Value</th></tr><tr><td><code>io.github.x</code></td><td>B</td></tr></table>'
+        result = hook.label_table(table)
+        self.assertIn('class="stacked-table"', result)
+        self.assertIn('<td data-label="Value">B</td>', result)
+        self.assertIn('<code>io.<wbr>github.<wbr>x</code>', result)
+
+    def test_single_column_tables_keep_native_layout(self):
+        table = '<table><tr><th>Name</th></tr><tr><td>A</td></tr></table>'
         self.assertEqual(hook.label_table(table), table)
 
     def test_public_release_summaries_do_not_truncate_or_expose_agent_paths(self):

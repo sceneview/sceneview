@@ -852,8 +852,9 @@ body[data-sheet-platforms-showcase] .platforms-page>main { max-width:var(--grid)
 body[data-sheet-platforms-showcase] .platforms-page>main>* { max-width:62ch; }
 body .web-install__grid { grid-template-columns:minmax(0,1fr); max-width:none; }
 body[data-sheet-scene-lab] main { grid-template-columns:minmax(0,1fr) minmax(0,480px); }
-body[data-sheet-scene-lab] .table table { table-layout:fixed; }
-body[data-sheet-scene-lab] .table :is(th,td) { white-space:normal; overflow-wrap:break-word; text-align:left; }
+body[data-sheet-scene-lab] .table table { table-layout:auto; width:100%; }
+body[data-sheet-scene-lab] .table :is(th,td) { white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:none; text-align:left; }
+body[data-sheet-scene-lab] .table :is(th,td):not(:first-child) { white-space:nowrap; text-align:right; }
 body[data-sheet-preview]>.empty code { padding:var(--space-16); }
 body[data-sheet-preview]>.empty code+p { margin-top:var(--space-24); }
 body .credits-card__license.badge { white-space:normal; overflow-wrap:break-word; max-width:100%; height:auto; }
@@ -863,6 +864,9 @@ body [data-oc-tiers] .card { display:flex; flex-direction:column; gap:var(--spac
 body [data-oc-tiers] .card .btn { margin-top:auto; }
 body .production-logos { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; gap:var(--space-24); margin-block:var(--space-24); }
 body .production-logos img { width:100%; height:var(--space-48); object-fit:contain; }
+/* Same monochrome treatment as the adoption grid on /production: one ink per theme. */
+body .production-logos img { filter:grayscale(1) brightness(0) invert(1); opacity:.86; }
+[data-theme=light] body .production-logos img, [data-theme=light] .production-logos img { filter:grayscale(1) brightness(0); opacity:.9; }
 body .example-card__code-toggle { color:var(--primary); }
 body .vp-cats { display:flex; flex-wrap:wrap; overflow:visible; }
 body .vp-sample img { background:var(--surface-raised); }
@@ -927,3 +931,7 @@ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;backgrou
 .site-footer{background:var(--page);}
 }
 }
+/* Sponsor tiers and supporters: rows that fill, so no grid ends on an empty cell. */
+body [data-oc-tiers], body [data-oc-members] { display:flex; flex-wrap:wrap; gap:var(--space-16); }
+body [data-oc-tiers]>* { flex:1 1 calc(var(--space-48) * 5); }
+body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }

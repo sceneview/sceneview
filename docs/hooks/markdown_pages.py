@@ -47,63 +47,116 @@ def on_post_page(output, page, config, **kwargs):
     return output.replace("</head>", f"  {link}\n</head>", 1)
 
 
-def changelog_pages(source):
-    """Group the canonical release history by major/minor, repairing repository links."""
+FULL_NOTES = "https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md"
+# Entries about the project's own machinery, not the SDK or its apps.
+MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Tests?|Build|Internal|Release(?: process)?|QA|Agents?|Docs tooling|Website tooling|Maintainers?)\b", re.I)
+MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\.claude/|memory-backup-|\bgit (?:checkout|revert|reset)\b")
+
+
+def first_sentence(text):
+    """The first whole sentence; abbreviations such as "e.g." do not end it."""
+    guarded = re.sub(r"\b(e\.g|i\.e|vs|etc|approx|Inc|cf)\.", lambda m: m[0].replace(".", "\u2024"), text)
+    sentence = re.split(r"(?<=[.!?])\s+(?=[A-Z(])", guarded.strip())[0]
+    sentence = sentence.replace("\u2024", ".").strip()
+    return sentence if sentence.endswith((".", "!", "?")) else sentence + "."
+
+
+def without_references(text):
+    text = re.sub(r"\s*\((?:\[#\d+\]\([^)]*\)[,; ]*)+\)", "", text)
+    text = re.sub(r"\[#\d+\]\([^)]*\)", "", text)
+    text = re.sub(r"\s*\((?:#\d+[,; ]*)+\)", "", text)
+    text = re.sub(r"(?:\b(?:issue|PR|pull request|audit)\s+)?#\d+(?:\s+[A-Z]+-\d+(?:\.\.\.\d+)?)?", "", text)
+    text = re.sub(r"\bP[123]\s*[—–:-]\s*", "", text)
+    text = re.sub(r"\s*\(\s*(?:[–,;&]|and|\s)*\)", "", text)
+    return re.sub(r"\s{2,}", " ", text).replace(" .", ".").replace(" ,", ",").strip()
+
+
+def highlight(bullet):
+    """One complete sentence for a top-level release-note bullet, or None for maintainer detail."""
+    text = " ".join(re.split(r"\n[ \t]+[-*] ", bullet)[0].split())[2:]
+    titled = re.match(r"\*\*(.+?)\*\*\s*(.*)", text)
+    label = re.sub(r"[*`]", "", titled[1]).strip() if titled else ""
+    if MAINTAINER_LABEL.match(label or text):
+        return None
+    rest = titled[2].strip() if titled else ""
+    if titled and label.endswith(":") and rest:
+        sentence = label + " " + first_sentence(rest)
+    elif titled and len(label) < 45 and rest:
+        joiner = " " if rest[:1].islower() else ". "
+        sentence = label.rstrip(". ") + joiner + first_sentence(rest)
+    elif titled:
+        sentence = label.rstrip(". ") + "."
+    else:
+        sentence = first_sentence(text)
+    if titled and len(sentence) > 240:
+        sentence = label.rstrip(". :") + "."
+    sentence = without_references(sentence).replace("**", "")
+    if MAINTAINER_DETAIL.search(sentence) or len(sentence) < 12:
+        return None
+    return sentence
+
+
+def public_section(section):
+    """Headings stay; each top-level bullet becomes one complete highlight sentence."""
+    lines, category, kept = [], None, False
+    heading = section.splitlines()[0]
+    lines.append(without_references(heading))
+    for block in re.finditer(r"(?m)^(### [^\n]+)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
+        if block[1]:
+            category = without_references(block[1])
+            continue
+        sentence = highlight(block[0])
+        if sentence:
+            if category:
+                lines.append("\n" + category + "\n")
+                category = None
+            lines.append("- " + sentence)
+            kept = True
+    if not kept:
+        prose = [p for p in re.split(r"\n\s*\n", "\n".join(section.splitlines()[1:]).strip())
+                 if p.strip() and not p.lstrip().startswith(("#", "-", "|", "```"))]
+        sentence = without_references(first_sentence(" ".join(prose[0].split()))) if prose else ""
+        lines.append("\n" + (sentence if sentence and not MAINTAINER_DETAIL.search(sentence)
+                              else "Maintenance and stability updates."))
+    return repository_links("\n".join(lines) + "\n")
+
+
+def repository_links(text):
+    """Relative links in CHANGELOG.md point into the repository on GitHub."""
     import posixpath
+
+    def link(match):
+        target = match[1]
+        if target.startswith("#"):
+            return f"]({FULL_NOTES}{target})"
+        if re.match(r"(?:[a-z][\w+.-]*:|/)", target):
+            return match[0]
+        return f"](https://github.com/sceneview/sceneview/blob/main/{posixpath.normpath(target)})"
+
+    return re.sub(r"\]\(([^ )]+)\)", link, text)
+
+
+def changelog_pages(source):
+    """Group the release history by minor version as public highlights; full notes stay on GitHub."""
     groups = {}
     for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
         minor = f"{match[1]}.{match[2]}"
-        section = match[0]
-        # Private agent/tooling paths do not belong in the public release view.
-        paragraphs = re.split(r"\n\s*\n", section)
-        section = "\n\n".join(p for p in paragraphs if not re.search(r"\.claude/|memory-backup-|5th launch.*3rd sample", p))
-        section = re.sub(r"(#\d+`?)\s*[- ]\s*P[123]\b[- ]*", r"\1 ", section)
-        section = re.sub(r"\bP[123]\s*[—–:-]\s*", "", section)
-        # A truncated paragraph is replaced by its complete leading sentence.
-        def complete_paragraph(m):
-            paragraph = m[0]
-            if not re.search(r"(?:\.\.\.|…)\s*$", paragraph):
-                return paragraph
-            plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", paragraph)
-            title = re.match(r"- \*\*(.+?)\*\*", plain, re.S)
-            if title:
-                return "- " + title[1].rstrip(". ") + "."
-            sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", plain)
-            return sentences[0] if len(sentences) > 1 else "- Maintenance and stability updates."
-        section = re.sub(r"(?m)^- [^\n]*(?:\n[ \t]+[^\n]+)*", complete_paragraph, section)
-
-        def repository_link(link):
-            target = link[1]
-            if target.startswith("#"):
-                return f"](https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md{target})"
-            if re.match(r"(?:[a-z][\w+.-]*:|/)", target):
-                return link[0]
-            target = posixpath.normpath(target)
-            return f"](https://github.com/sceneview/sceneview/blob/main/{target})"
-
-        section = re.sub(r"\]\(([^ )]+)\)", repository_link, section)
-        groups.setdefault(minor, []).append(section)
-    pages = {f"changelog/{minor}.md": f"# SceneView {minor}.x\n\n[All versions](../changelog.md)\n\n" + "\n".join(sections)
+        groups.setdefault(minor, []).append(public_section(match[0]))
+    intro = (f"[All versions](../changelog.md) · [Full release notes on GitHub]({FULL_NOTES})\n\n"
+             "Highlights of each release. The full notes on GitHub list every change and pull request.\n\n")
+    pages = {f"changelog/{minor}.md": f"# SceneView {minor}.x\n\n" + intro + "\n".join(sections)
              for minor, sections in groups.items()}
     entries = []
     for minor, sections in groups.items():
         latest = sections[0]
-        heading = latest.splitlines()[0]
-        date = re.search(r"\d{4}-\d{2}-\d{2}", heading)
-        # Summarize the first actual release bullet; preserve repository links above.
-        bullet = re.search(r"^- (.+(?:\n[ \t]+[^\n]+)*)", latest, re.M)
-        summary = " ".join(bullet[1].split()) if bullet else "See the release notes for changes."
-        summary = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", summary)
+        date = re.search(r"\d{4}-\d{2}-\d{2}", latest.splitlines()[0])
+        bullet = re.search(r"^- (.+)$", latest, re.M)
+        summary = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", bullet[1]) if bullet else "Maintenance and stability updates."
         summary = re.sub(r"[*`]", "", summary)
-        summary = re.split(r"(?<=[.!?])\s+(?=[A-Z])", summary)[0]
-        if len(summary) > 220:
-            title = re.match(r"- \*\*(.+?)\*\*", bullet[0]) if bullet else None
-            summary = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title[1]) if title else "Maintenance and stability updates."
-        if not summary.endswith(('.', '!', '?')):
-            summary += "."
         entries.append(f"- [SceneView {minor}.x](changelog/{minor}.md) — {date[0] if date else 'Date not recorded in release history'}\n\n    {summary}")
-    pages["changelog.md"] = "# Changelog\n\nRelease history from the repository, grouped by minor version. Dates and summaries describe the latest patch in each group.\n\n" + "\n\n".join(entries) + "\n"
-
+    pages["changelog.md"] = ("# Changelog\n\nRelease highlights, grouped by minor version. Dates and summaries describe the latest "
+                             f"patch in each group. Every change and pull request is in the [full release notes on GitHub]({FULL_NOTES}).\n\n"
+                             + "\n\n".join(entries) + "\n")
     return pages
 
 
@@ -120,10 +173,16 @@ def on_files(files, config, **kwargs):
 
 
 def label_table(content):
-    """Attach each column heading without changing inline markup or copied text."""
+    """Attach each column heading; every table of two or more columns stacks on narrow screens."""
     from html import escape, unescape
     heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
-    if len(heads) <= 2:
+    # Long identifiers may break after API punctuation, never inside a word.
+    content = re.sub(r"(<code>)(.*?)(</code>)",
+                     lambda code: code[1] + "".join(
+                         part if part.startswith("<") else re.sub(r"([.(:=,/])", r"\1<wbr>", part)
+                         for part in re.split(r"(<[^>]+>)", code[2])) + code[3],
+                     content, flags=re.S)
+    if len(heads) < 2:
         return content
     labels = [escape(unescape(re.sub(r"<[^>]+>", "", h)).strip(), quote=True) for h in heads]
     if re.search(r'<table[^>]* class="', content):

@@ -138,20 +138,11 @@ maintains an idempotent `managedNodes` set to prevent double-add/remove.
 
 ### How the threading works in practice
 
-```text
-  ┌────────────────────┐      ┌──────────────────────┐
-  │   Dispatchers.IO   │      │   Main Thread         │
-  │                    │      │                      │
-  │  Read file bytes   │─────▶│  createModelInstance  │
-  │  (assets, network) │      │  (Filament JNI)      │
-  └────────────────────┘      │                      │
-                              │  SideEffect { ... }   │
-                              │  (property updates)   │
-                              │                      │
-                              │  withFrameNanos { }   │
-                              │  (render loop)        │
-                              └──────────────────────┘
-```
+- **`Dispatchers.IO`**: read the file bytes (assets, network).
+- **Main thread**, then:
+    - `createModelInstance` (Filament JNI);
+    - `SideEffect { … }` (property updates);
+    - `withFrameNanos { }` (render loop).
 
 **`rememberModelInstance`** demonstrates the correct pattern:
 
@@ -300,22 +291,10 @@ For AR scenes (`ARSceneView`), step 2 additionally:
 
 SceneView is split into two Gradle modules with a strict dependency direction:
 
-```text
- ┌─────────────────────┐         ┌─────────────────────────┐
- │     sceneview/       │◀────────│     arsceneview/         │
- │                     │ depends │                         │
- │  SceneView          │   on    │  ARSceneView            │
- │  SceneScope         │         │  ARSceneScope           │
- │  SceneNodeManager   │         │  ARCameraNode           │
- │  Node, ModelNode,   │         │  AnchorNode, PoseNode,  │
- │  LightNode, ...     │         │  AugmentedImageNode,    │
- │  ModelLoader        │         │  TrackableNode, ...     │
- │  Engine utilities   │         │  ArSession, ARCameraStream│
- │  CollisionSystem    │         │  LightEstimator         │
- │  CameraManipulator  │         │  PlaneRenderer          │
- └─────────────────────┘         └─────────────────────────┘
-    No ARCore dependency             Depends on ARCore SDK
-```
+| Module | Contains | Depends on |
+|---|---|---|
+| `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | No ARCore dependency |
+| `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ArSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
 
 ### `sceneview/` -- pure 3D
 

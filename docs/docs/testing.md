@@ -87,7 +87,7 @@ val composeTestRule = createAndroidComposeRule<MainActivity>()
 
 @Test
 fun sceneRendersWithoutCrash() {
-    // Just verify the Scene composable doesn't throw
+    // Just verify the SceneView composable does not throw
     composeTestRule.waitForIdle()
     // If we get here, the scene initialized successfully
 }

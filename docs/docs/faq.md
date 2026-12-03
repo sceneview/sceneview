@@ -117,7 +117,7 @@ LightNode(
 )
 ```
 
-Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as a Scene parameter.
+Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as the `mainLightNode` parameter of `SceneView`.
 
 ### What is `scaleToUnits`?
 
@@ -183,7 +183,7 @@ Approximately **5 MB** (native Filament libraries + Kotlin code). ARSceneView ad
 
 ### Can I share the Engine across screens?
 
-Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal) and pass it to each `Scene`. This avoids creating multiple Filament engines.
+Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal) and pass it to each `SceneView`. This avoids creating multiple Filament engines.
 
 ---
 
