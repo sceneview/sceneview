@@ -31,7 +31,7 @@ but always write the 4.x form below.
 | SceneView 2.x | SceneView 4.x (always write this) |
 |---|---|
 | `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | the two lines above |
-| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
+| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.github.io/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
@@ -57,7 +57,7 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `centerOrigin` and `autoAnimate`; `HitResult.createAnchorOrNull()` and `HitResult.isValid(…)` in
 `io.github.sceneview.ar.arcore`. Every `remember*` above is optional: `SceneView` and
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
-Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
+Before/after code for the main changes: `https://sceneview.github.io/docs/upgrading-from-2-3/`.
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Do not recommend them for new code. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
@@ -97,8 +97,8 @@ Bitkey (Block) and Vocable (WillowTree), and it is a dependency of the GeneXus A
 module and the TruVideo camera SDK. Lenskart ships Sceneform Maintained, SceneView's predecessor.
 
 **API reference (Dokka):** browse the full generated API docs at
-`https://sceneview.dev/api/sceneview/latest/sceneview/` (3D) and
-`https://sceneview.dev/api/sceneview/latest/arsceneview/` (AR). Each release
+`https://sceneview.github.io/api/sceneview/latest/sceneview/` (3D) and
+`https://sceneview.github.io/api/sceneview/latest/arsceneview/` (AR). Each release
 is also archived under `/api/sceneview/<version>/`.
 
 ---
@@ -106,12 +106,12 @@ is also archived under `/api/sceneview/<version>/`.
 This file is an index **and**, after the index, the complete reference. The
 llmstxt.org convention reserves the short linked index for `llms.txt` and the
 full content for `llms-full.txt`; here the two names are the other way round,
-and they stay that way on purpose. `https://sceneview.dev/llms.txt` has
+and they stay that way on purpose. `https://sceneview.github.io/llms.txt` has
 served the full reference since it was first published: the sitemap, the docs,
 `AGENTS.md`, the per-tool rule files and the `sceneview-mcp` package all point
 at it, and external indexes already cite it. Renaming would break every one of
 those for no reader's benefit, so the missing index is added here instead of
-replacing what the URL serves. `https://sceneview.dev/llms-full.txt`
+replacing what the URL serves. `https://sceneview.github.io/llms-full.txt`
 serves a ~15 kB compact overview for a small context window.
 
 ---
@@ -1085,10 +1085,10 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 </head>
 <body>
   <canvas id="viewer"></canvas>
-  <script src="https://sceneview.dev/js/filament/filament.js"></script>
-  <script src="https://sceneview.dev/js/sceneview.js"></script>
+  <script src="https://sceneview.github.io/js/filament/filament.js"></script>
+  <script src="https://sceneview.github.io/js/sceneview.js"></script>
   <script>
-    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', {
+    SceneView.modelViewer('viewer', 'https://sceneview.github.io/models/platforms/ToyCar.glb', {
       autoRotate: true,
       bloom: true,
       quality: 'high'
@@ -1098,7 +1098,7 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 </html>
 ```
 
-**Available CDN models** (all at `https://sceneview.dev/models/platforms/`):
+**Available CDN models** (all at `https://sceneview.github.io/models/platforms/`):
 AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, Avocado.glb,
 BarnLamp.glb, CarConcept.glb, ChronographWatch.glb,
 DamaskChair.glb, DishWithOlives.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
@@ -1109,7 +1109,7 @@ ferrari_f40.glb
 
 **Rules for artifacts:**
 - Always load filament.js BEFORE sceneview.js (via script tags, not import)
-- Use absolute URLs for models (`https://sceneview.dev/models/...`)
+- Use absolute URLs for models (`https://sceneview.github.io/models/...`)
 - Canvas must have explicit dimensions (100vw/100vh or fixed px)
 - Works in Chrome, Edge, Firefox (WebGL2 required)
 
@@ -1117,7 +1117,7 @@ ferrari_f40.glb
 ```html
 <script>
   SceneView.create('viewer', { quality: 'high' }).then(function(sv) {
-    sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
+    sv.loadModel('https://sceneview.github.io/models/platforms/Fox.glb');
     sv.setAutoRotate(true);
     sv.setBloom({ strength: 0.3, threshold: 0.8 });
     sv.setBackgroundColor(0.2, 0.2, 0.38);  // the colour as displayed: sRGB 0-1, here #333361
@@ -1129,7 +1129,7 @@ ferrari_f40.glb
 
 ### Hand-written `sceneview.js` — transparent canvas, orbit camera, render on demand
 
-`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
+`https://sceneview.github.io/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
 
 | | Hand-written `sceneview.js` | `sceneview-web` (npm) |
 |---|---|---|
@@ -1146,7 +1146,7 @@ const sv = await SceneView.create('viewer', {
   renderMode: 'onDemand',  // default: 'continuous'
   fov: 35
 });
-await sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
+await sv.loadModel('https://sceneview.github.io/models/platforms/Fox.glb');
 
 sv.getCameraOrbit();                 // { angle, height, radius, target: [x, y, z], fov } (a copy)
 sv.setCameraOrbit({ angle: 0.6 });   // chainable; redraws even when the loop is parked
@@ -1167,7 +1167,7 @@ off();                               // unsubscribe; dispose() also drops the li
 
 #### A whole lit scene (the homepage's night circuit)
 
-The same viewer lights and films a set, not only a model on a transparent canvas. The scene below is the one on `sceneview.dev` (`website-static/assets/scenes/circuit.js`): one GLB, its own environment map, seven lights, three lens effects.
+The same viewer lights and films a set, not only a model on a transparent canvas. The scene below is the one on `sceneview.github.io` (`website-static/assets/scenes/circuit.js`): one GLB, its own environment map, seven lights, three lens effects.
 
 ```js
 const sv = await SceneView.create('viewer', {

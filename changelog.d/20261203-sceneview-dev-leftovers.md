@@ -1,4 +1,0 @@
-<!-- category: Fixed -->
-- **sceneview-web: the default lighting loads again.** `DEFAULT_IBL_URL` pointed at `sceneview.github.io`, which now answers with a 301 to `sceneview.dev` that carries no CORS header, so the default environment fetch failed on every page. It now loads from `sceneview.dev`, like the rest of the links in the SDKs, samples, agent guides and package metadata. The Rerun viewer links (`RerunBridge` on Android and iOS, the rerun MCP package, `rerun-bridge.py`) move to `sceneview.dev/rerun/`.
-- **Website: `/web-demo/kotlin-bundle/` is no longer published.** It is the Playwright fixture for the compiled Kotlin/JS bundle, whose scripts are staged only in CI, so on the site it was a blank page with two 404 scripts.
-- **`sceneview-mcp` 4.5.3:** the direct `?modelUrl=` preview of the 3D widget also reads a model URL on the former site host from `sceneview.dev`.
