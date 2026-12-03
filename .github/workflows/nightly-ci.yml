@@ -90,6 +90,12 @@ jobs:
     name: Full CI (forced)
     needs: nightly-changes
     if: needs.nightly-changes.outputs.run-heavy == 'true'
+    # A called workflow cannot ask for more than its caller grants. `ci.yml`'s
+    # `ar-replay-verdict` reads PR labels, so without `pull-requests: read` here
+    # the whole nightly fails at startup and no job runs.
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/ci.yml
     with:
       force-all: ${{ github.event_name == 'workflow_dispatch' || needs.nightly-changes.outputs.base-sha == '' }}
