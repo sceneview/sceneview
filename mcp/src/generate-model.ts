@@ -118,7 +118,7 @@ export interface GenerateModelOptions {
 
 export interface GeneratedModel {
   taskId: string;
-  /** Direct GLB download URL. Expires ~5 minutes after generation. */
+  /** Direct GLB download URL. Temporary: ~5 minutes for Tripo, 3 days for Meshy. */
   modelUrl: string;
   /** Rendered preview image URL, when Tripo provides one. */
   previewImageUrl: string;
@@ -374,13 +374,6 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
         "Provide exactly one of `prompt` or `imageUrl`, not both. Use `prompt` for text→3D or `imageUrl` for image→3D.",
     };
   }
-  if (hasPrompt && prompt.length > MAX_PROMPT_LENGTH) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
-    };
-  }
   if (hasImage && !isHttpUrl(imageUrl)) {
     return {
       ok: false,
@@ -401,6 +394,15 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       : undefined;
   const provider: GenerateProvider | undefined =
     requested ?? (tripoKey ? "tripo" : runwareKey ? "trellis" : meshyKey ? "meshy" : undefined);
+
+  // Meshy's own, shorter limit is checked in generateWithMeshy.
+  if (hasPrompt && provider !== "meshy" && prompt.length > MAX_PROMPT_LENGTH) {
+    return {
+      ok: false,
+      code: "invalid_input",
+      message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
+    };
+  }
 
   if (provider === "meshy") {
     if (!meshyKey) return missingKeyError("meshy");
@@ -616,8 +618,9 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     : meshy
       ? MESHY_TIERS[m.quality].label
       : QUALITY_TIERS[m.quality].label;
-  const expiry =
-    trellis || meshy
+  const expiry = meshy
+    ? "Meshy keeps the files for 3 days after generation — download the file and self-host it"
+    : trellis
       ? "the download link is temporary — download the file NOW and self-host it"
       : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
   const lines: string[] = [

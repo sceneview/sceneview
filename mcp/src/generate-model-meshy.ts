@@ -1,26 +1,27 @@
 /**
  * Meshy — a BYOK provider behind `generate_3d_model`.
  *
- * Text→3D runs in two Meshy tasks on the same key:
- *   1. `preview` builds the untextured mesh from the prompt;
- *   2. `refine` textures that mesh (PBR maps), keyed by `preview_task_id`.
- * Image→3D is a single textured task.
+ * Both modes are one textured Meshy task on API v2:
+ *   - text→3D: `POST /openapi/v2/text-to-3d` with `should_texture: true`
+ *     (no `mode`: Meshy retires preview / refine on March 15, 2027);
+ *   - image→3D: `POST /openapi/v2/image-to-3d`.
  *
- * Quality tiers (Meshy model catalog and pricing, November 2026):
- *   - "fast" (default) → Meshy 6 Lite (`meshy-6-lite`), remeshed to ~30k
- *     triangles by default — 15 Meshy credits per model (text: 5 preview +
- *     10 refine; image: 15).
- *   - "hd" → Meshy 7.1 (`meshy-7.1`) — 30 credits per model (text: 20 + 10;
- *     image: 30).
+ * Quality tiers (Meshy model catalog and pricing, December 2026):
+ *   - "fast" (default) → Meshy 6 Lite geometry (`meshy-6-lite`, remeshed to
+ *     ~30k triangles by default) + Meshy 6 Lite texture — 15 Meshy credits
+ *     per model (5 mesh + 10 texture).
+ *   - "hd" → Meshy 7.1 geometry (`meshy-7.1`) + Meshy 7 texture — 30 credits
+ *     per model (20 mesh + 10 texture).
+ * Both texture models make PBR maps.
  *
- * API contract (docs.meshy.ai/en/api, November 2026):
- *   POST https://api.meshy.ai/openapi/v2/text-to-3d   (mode preview | refine)
- *   POST https://api.meshy.ai/openapi/v1/image-to-3d
- *   `Authorization: Bearer <key>`; a create returns `{ "result": "<task id>" }`.
- *   GET <same path>/<task id> polls the task: `status` is PENDING |
- *   IN_PROGRESS | SUCCEEDED | FAILED | CANCELED, the GLB is in
- *   `model_urls.glb`, a failure reason in `task_error.message`, and
- *   `consumed_credits` is 0 for a failed (refunded) task.
+ * API contract (docs.meshy.ai/api/v2, December 2026):
+ *   A create returns `202` with the task object (`id`, `status`, …). Every
+ *   task is read on `GET /openapi/v2/tasks/{id}`; `status` is PENDING |
+ *   IN_PROGRESS | SUCCEEDED | FAILED | CANCELED. On success the GLB is in
+ *   `output.model_urls.glb` and the preview in `output.thumbnail_url`; a
+ *   failed task carries `task_error` `{ type, code, message }`. A rejected
+ *   request returns `{ type, code, message, doc_url }`. `Retry-After` (seconds)
+ *   says when to poll next. Meshy keeps the files for 3 days.
  *
  * BYOK like the Tripo path: users bring their own `MESHY_API_KEY`
  * (meshy.ai/developers/keys). SceneView never ships, proxies or pays for a key.
@@ -31,23 +32,26 @@ import type { GenerateModelError, GenerateModelResult, GenerateQuality } from ".
 export const MESHY_API_BASE = "https://api.meshy.ai";
 export const MESHY_KEYS_URL = "https://www.meshy.ai/developers/keys";
 export const MESHY_TEXT_TO_3D_PATH = "/openapi/v2/text-to-3d";
-export const MESHY_IMAGE_TO_3D_PATH = "/openapi/v1/image-to-3d";
+export const MESHY_IMAGE_TO_3D_PATH = "/openapi/v2/image-to-3d";
+export const MESHY_TASKS_PATH = "/openapi/v2/tasks";
 /** Meshy's documented prompt limit (shorter than Tripo's 1024). */
 export const MESHY_MAX_PROMPT_LENGTH = 800;
 
 /**
- * Bounded polling caps. The whole generation (text→3D: preview + refine)
- * shares one deadline; beyond it the tool returns a `timeout` error.
+ * Per-tier models and polling caps. The task has one deadline; beyond it the
+ * tool returns a `timeout` error.
  */
 export const MESHY_TIERS = {
   fast: {
     aiModel: "meshy-6-lite",
+    textureModel: "meshy-6-lite",
     label: "fast (Meshy 6 Lite — remeshed, AR-ready)",
     timeoutMs: 300_000,
   },
   hd: {
     aiModel: "meshy-7.1",
-    label: "hd (Meshy 7.1 — detailed geometry, PBR textures)",
+    textureModel: "meshy-7",
+    label: "hd (Meshy 7.1 geometry, Meshy 7 PBR textures)",
     timeoutMs: 480_000,
   },
 } as const;
@@ -57,19 +61,32 @@ export const MESHY_LICENSE =
 
 export const MESHY_ATTRIBUTION = "Meshy (https://www.meshy.ai)";
 
-const DEFAULT_POLL_INTERVAL_MS = 3_000;
+/** Meshy's default wait between polls when `Retry-After` is missing. */
+const DEFAULT_POLL_INTERVAL_MS = 5_000;
+
+/** `task_error.type` values that a new attempt can fix without changing the input. */
+const TRANSIENT_TASK_ERRORS = new Set(["timeout", "service_unavailable", "server_error"]);
 
 interface MeshyTask {
   id?: string;
+  /** Text to 3D repeats `id` here for pre-v2 clients. */
+  result?: string;
   status?: string;
   progress?: number;
-  model_urls?: { glb?: string };
-  thumbnail_url?: string;
   consumed_credits?: number;
-  task_error?: { message?: string } | null;
+  output?: { model_urls?: { glb?: string }; thumbnail_url?: string } | null;
+  task_error?: { type?: string; code?: string | null; message?: string } | null;
 }
 
-type Call<T> = { ok: true; body: T } | { ok: false; error: GenerateModelError };
+interface MeshyErrorBody {
+  type?: unknown;
+  code?: unknown;
+  message?: unknown;
+}
+
+type Call<T> =
+  | { ok: true; body: T; retryAfterMs?: number }
+  | { ok: false; error: GenerateModelError; retryable: boolean; retryAfterMs?: number };
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,21 +96,13 @@ function fail(code: GenerateModelError["code"], message: string): GenerateModelE
   return { ok: false, code, message };
 }
 
-/** Build the text→3D `preview` task. Exported for tests. */
-export function buildMeshyPreviewBody(prompt: string, quality: GenerateQuality) {
+/** Build the one-call text→3D task. Exported for tests. */
+export function buildMeshyTextBody(prompt: string, quality: GenerateQuality) {
   return {
-    mode: "preview",
     prompt,
     ai_model: MESHY_TIERS[quality].aiModel,
-    target_formats: ["glb"],
-  };
-}
-
-/** Build the text→3D `refine` (texturing) task. Exported for tests. */
-export function buildMeshyRefineBody(previewTaskId: string) {
-  return {
-    mode: "refine",
-    preview_task_id: previewTaskId,
+    should_texture: true,
+    texture_model: MESHY_TIERS[quality].textureModel,
     enable_pbr: true,
     target_formats: ["glb"],
   };
@@ -105,36 +114,89 @@ export function buildMeshyImageBody(imageUrl: string, quality: GenerateQuality) 
     image_url: imageUrl,
     ai_model: MESHY_TIERS[quality].aiModel,
     should_texture: true,
+    texture_model: MESHY_TIERS[quality].textureModel,
     enable_pbr: true,
     target_formats: ["glb"],
   };
 }
 
-/** Map a non-OK Meshy HTTP response to a structured error. */
-function httpError(status: number, detail: string): GenerateModelError {
-  const suffix = detail ? `: ${detail}` : "";
+/** `Retry-After` in milliseconds, when Meshy sent a usable value. */
+function retryAfterMs(response: Response): number | undefined {
+  const raw = response.headers?.get?.("retry-after");
+  if (!raw) return undefined;
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+}
+
+/**
+ * Map a non-OK Meshy HTTP response to a structured error. Branches on the
+ * error `code` (v2), and always relays Meshy's own `message`.
+ */
+export function meshyHttpError(
+  status: number,
+  code: string,
+  message: string,
+  retryAfter?: number
+): GenerateModelError {
+  const detail = message ? `: ${message}` : "";
+  const what = `HTTP ${status}${code ? ` ${code}` : ""}${detail}`;
   if (status === 401) {
     return fail(
       "unauthorized",
-      `Meshy rejected the API key (HTTP 401${suffix}). Double-check it at ${MESHY_KEYS_URL}, or create a new one — keys look like "msy_...".`
+      `Meshy rejected the API key (${what}). Double-check it at ${MESHY_KEYS_URL}, or create a new one — keys look like "msy_...".`
     );
   }
   if (status === 402) {
-    return fail(
-      "unauthorized",
-      `Meshy refused the task (HTTP 402${suffix}): the account is out of credits, or its plan does not include API access. See ${MESHY_KEYS_URL}.`
-    );
+    const why =
+      code === "insufficient_credits"
+        ? "the account does not have enough credits"
+        : code === "credit_limit_reached"
+          ? "a member, workspace or API key credit limit was reached"
+          : code === "plan_upgrade_required"
+            ? "the account's plan does not allow this request"
+            : "the account is out of credits, reached a credit limit, or its plan does not allow API tasks";
+    return fail("unauthorized", `Meshy refused the task (${what}): ${why}. See ${MESHY_KEYS_URL}.`);
   }
-  if (status === 400 || status === 403) {
+  if (code.startsWith("moderation_blocked") && code !== "moderation_blocked_ip_filtering") {
     return fail(
       "invalid_input",
-      `Meshy rejected the request (HTTP ${status}${suffix}).${status === 403 ? " The prompt or image was blocked by content moderation." : ""}`
+      `Meshy's content moderation blocked the prompt or image (${what}). Change the input and try again.`
     );
   }
-  if (status === 429) {
-    return fail("rate_limited", "Meshy rate limit reached (HTTP 429). Wait a minute and retry.");
+  if (status === 403) {
+    const why =
+      code === "ip_not_authorized"
+        ? "the request came from an address outside the API key's IP allowlist"
+        : code === "moderation_blocked_ip_filtering"
+          ? "your organization's IP filtering blocked the input"
+          : code === "plan_upgrade_required"
+            ? "the account's plan does not allow this request"
+            : "the account is not allowed to make this request";
+    return fail("unauthorized", `Meshy refused the request (${what}): ${why}.`);
   }
-  return fail("bad_response", `Meshy returned HTTP ${status}${suffix}`);
+  if (status === 400 || status === 422) {
+    return fail("invalid_input", `Meshy rejected the request (${what}).`);
+  }
+  if (status === 429) {
+    if (code === "pending_task_limit_reached") {
+      return fail(
+        "rate_limited",
+        `Too many of your Meshy tasks are queued or running (${what}). Wait for one to finish, then retry.`
+      );
+    }
+    if (code === "concurrent_task_limit_reached") {
+      return fail(
+        "rate_limited",
+        `Meshy's limit for tasks running without credits was reached (${what}). Wait for a task to finish, or add credits.`
+      );
+    }
+    const wait =
+      retryAfter !== undefined
+        ? `Wait ${Math.ceil(retryAfter / 1000)}s and retry.`
+        : "Wait a moment and retry.";
+    return fail("rate_limited", `Meshy rate limit reached (${what}). ${wait}`);
+  }
+  return fail("bad_response", `Meshy returned ${what}`);
 }
 
 async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Call<T>> {
@@ -153,59 +215,88 @@ async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Ca
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
+      retryable: true,
       error: fail(
         "network",
         `Could not reach Meshy (${cause}). Check your internet connection and try again.`
       ),
     };
   }
+  const wait = retryAfterMs(response);
+  // 429 and 5xx are worth another poll; any other refusal is final.
+  const retryable = response.status === 429 || response.status >= 500;
   let parsed: unknown;
   try {
     parsed = await response.json();
   } catch (err) {
-    if (!response.ok) return { ok: false, error: httpError(response.status, "") };
+    if (!response.ok) {
+      return {
+        ok: false,
+        retryable,
+        retryAfterMs: wait,
+        error: meshyHttpError(response.status, "", "", wait),
+      };
+    }
     const cause = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: fail("bad_response", `Meshy returned invalid JSON: ${cause}`) };
+    return {
+      ok: false,
+      retryable: false,
+      error: fail("bad_response", `Meshy returned invalid JSON: ${cause}`),
+    };
   }
   if (!response.ok) {
-    const message = (parsed as { message?: unknown } | null)?.message;
-    const detail = typeof message === "string" ? message.slice(0, 300) : "";
-    return { ok: false, error: httpError(response.status, detail) };
+    const error = (parsed ?? {}) as MeshyErrorBody;
+    const code = typeof error.code === "string" ? error.code : "";
+    const message = typeof error.message === "string" ? error.message.slice(0, 300) : "";
+    return {
+      ok: false,
+      retryable,
+      retryAfterMs: wait,
+      error: meshyHttpError(response.status, code, message, wait),
+    };
   }
-  return { ok: true, body: parsed as T };
+  return { ok: true, body: parsed as T, retryAfterMs: wait };
 }
 
-/** Create a task and return its id. */
+/** Create a task and return its id with Meshy's suggested first wait. */
 async function submit(
   apiKey: string,
   path: string,
   body: unknown
-): Promise<{ ok: true; taskId: string } | GenerateModelError> {
-  const created = await call<{ result?: unknown }>(apiKey, path, body);
+): Promise<{ ok: true; taskId: string; retryAfterMs?: number } | GenerateModelError> {
+  const created = await call<MeshyTask>(apiKey, path, body);
   if (!created.ok) return created.error;
-  const taskId = created.body?.result;
+  const taskId = created.body?.id ?? created.body?.result;
   if (typeof taskId !== "string" || !taskId) {
     return fail("bad_response", "Meshy accepted the request but returned no task id.");
   }
-  return { ok: true, taskId };
+  return { ok: true, taskId, retryAfterMs: created.retryAfterMs };
 }
 
-/** Poll one task until it succeeds, fails, or the shared deadline passes. */
+/** Read the task on the Tasks route until it succeeds, fails, or the deadline passes. */
 async function waitFor(
   apiKey: string,
-  path: string,
   taskId: string,
+  firstWaitMs: number | undefined,
   deadline: number,
   timeoutMs: number,
   pollIntervalMs: number
 ): Promise<{ ok: true; task: MeshyTask } | GenerateModelError> {
+  const taskUrl = `${MESHY_API_BASE}${MESHY_TASKS_PATH}/${taskId}`;
   let lastStatus = "PENDING";
   let lastProgress = 0;
+  let waitMs = firstWaitMs ?? pollIntervalMs;
   for (;;) {
-    const poll = await call<MeshyTask>(apiKey, `${path}/${encodeURIComponent(taskId)}`);
+    await sleep(Math.max(0, Math.min(waitMs, deadline - Date.now())));
+    const poll = await call<MeshyTask>(apiKey, `${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`);
     if (!poll.ok) {
-      // A key that stops working is final; other hiccups are retried until the deadline.
-      if (poll.error.code === "unauthorized") return poll.error;
+      // Only rate limits, server errors and network failures are retried.
+      if (!poll.retryable) {
+        return {
+          ...poll.error,
+          message: `${poll.error.message}\n\nThis happened while checking Meshy task ${taskId}; the task may still finish and consume credits. Check it at GET ${taskUrl} with your key.`,
+        };
+      }
     } else {
       const task = poll.body ?? {};
       if (typeof task.progress === "number") lastProgress = task.progress;
@@ -213,10 +304,16 @@ async function waitFor(
         lastStatus = task.status;
         if (task.status === "SUCCEEDED") return { ok: true, task };
         if (task.status === "FAILED" || task.status === "CANCELED") {
-          const reason = task.task_error?.message;
+          const taskError = task.task_error ?? {};
+          const reason = taskError.message;
+          const kind = taskError.type ? ` (${taskError.type})` : "";
+          const next =
+            taskError.type && TRANSIENT_TASK_ERRORS.has(taskError.type)
+              ? "This is a temporary failure on Meshy's side: generate again."
+              : "Try rephrasing the prompt (or a clearer source image) and generate again.";
           return fail(
             "task_failed",
-            `Meshy task ${taskId} finalized with status "${task.status}"${reason ? `: ${reason}` : "."} Try rephrasing the prompt (or a clearer source image) and generate again.`
+            `Meshy task ${taskId} finalized with status "${task.status}"${kind}${reason ? `: ${reason}` : "."} ${next}`
           );
         }
       }
@@ -224,23 +321,11 @@ async function waitFor(
     if (Date.now() >= deadline) {
       return fail(
         "timeout",
-        `Meshy task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s (last status: "${lastStatus}", progress ${lastProgress}%). The generation may still complete and consume credits — retry later, or check it at https://www.meshy.ai.`
+        `Meshy task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s (last status: "${lastStatus}", progress ${lastProgress}%). It may still complete and consume credits — check it at GET ${taskUrl} with your key, or at https://www.meshy.ai, before generating again (a new request is a new paid task).`
       );
     }
-    await sleep(pollIntervalMs);
+    waitMs = poll.retryAfterMs ?? pollIntervalMs;
   }
-}
-
-/**
- * Appended to every error raised after a text→3D preview succeeded: the
- * preview task is already paid for, and its untextured mesh stays retrievable.
- */
-function previewNotice(previewTaskId: string, credits: number | undefined): string {
-  const paid =
-    typeof credits === "number"
-      ? `${credits} Meshy credit${credits === 1 ? "" : "s"} consumed`
-      : "credits already consumed";
-  return `The preview mesh was generated before this error — Meshy preview task ${previewTaskId} (${paid}). Its untextured GLB is still available: GET ${MESHY_API_BASE}${MESHY_TEXT_TO_3D_PATH}/${previewTaskId} with your key, or open the task at https://www.meshy.ai.`;
 }
 
 /**
@@ -266,86 +351,47 @@ export async function generateWithMeshy(options: {
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
   const deadline = Date.now() + timeoutMs;
-  let credits = 0;
-  let sawCredits = false;
-  const addCredits = (task: MeshyTask) => {
-    if (typeof task.consumed_credits === "number") {
-      credits += task.consumed_credits;
-      sawCredits = true;
-    }
-  };
 
-  let path: string;
-  let firstBody: unknown;
-  if (text) {
-    path = MESHY_TEXT_TO_3D_PATH;
-    firstBody = buildMeshyPreviewBody(options.prompt as string, options.quality);
-  } else {
-    path = MESHY_IMAGE_TO_3D_PATH;
-    firstBody = buildMeshyImageBody(options.imageUrl as string, options.quality);
-  }
+  const created = text
+    ? await submit(
+        options.apiKey,
+        MESHY_TEXT_TO_3D_PATH,
+        buildMeshyTextBody(options.prompt as string, options.quality)
+      )
+    : await submit(
+        options.apiKey,
+        MESHY_IMAGE_TO_3D_PATH,
+        buildMeshyImageBody(options.imageUrl as string, options.quality)
+      );
+  if (!created.ok) return created;
 
-  // ── 1. Text: preview mesh / image: the whole textured task ────────────────
-  const first = await submit(options.apiKey, path, firstBody);
-  if (!first.ok) return first;
-  const firstDone = await waitFor(
+  const done = await waitFor(
     options.apiKey,
-    path,
-    first.taskId,
+    created.taskId,
+    created.retryAfterMs,
     deadline,
     timeoutMs,
     pollIntervalMs
   );
-  if (!firstDone.ok) return firstDone;
-  addCredits(firstDone.task);
+  if (!done.ok) return done;
 
-  // ── 2. Text only: texture the preview mesh ────────────────────────────────
-  let taskId = first.taskId;
-  let finalTask = firstDone.task;
-  if (text) {
-    // The preview is finished and paid for from here on: every later error
-    // names it, so the mesh can still be retrieved from Meshy.
-    const previewCredits = firstDone.task.consumed_credits;
-    const afterPreview = (error: GenerateModelError): GenerateModelError => ({
-      ...error,
-      message: `${error.message}\n\n${previewNotice(first.taskId, previewCredits)}`,
-    });
-    const refine = await submit(options.apiKey, path, buildMeshyRefineBody(first.taskId));
-    if (!refine.ok) return afterPreview(refine);
-    const refineDone = await waitFor(
-      options.apiKey,
-      path,
-      refine.taskId,
-      deadline,
-      timeoutMs,
-      pollIntervalMs
-    );
-    if (!refineDone.ok) return afterPreview(refineDone);
-    addCredits(refineDone.task);
-    taskId = refine.taskId;
-    finalTask = refineDone.task;
-    if (typeof finalTask.model_urls?.glb !== "string" || !finalTask.model_urls.glb) {
-      return afterPreview(
-        fail("bad_response", `Meshy task ${taskId} succeeded but returned no GLB URL.`)
-      );
-    }
-  }
-
-  const modelUrl = finalTask.model_urls?.glb;
+  const task = done.task;
+  const modelUrl = task.output?.model_urls?.glb;
   if (typeof modelUrl !== "string" || !modelUrl) {
-    return fail("bad_response", `Meshy task ${taskId} succeeded but returned no GLB URL.`);
+    return fail("bad_response", `Meshy task ${created.taskId} succeeded but returned no GLB URL.`);
   }
+  const thumbnail = task.output?.thumbnail_url;
   return {
     ok: true,
     model: {
-      taskId,
+      taskId: created.taskId,
       modelUrl,
-      previewImageUrl: typeof finalTask.thumbnail_url === "string" ? finalTask.thumbnail_url : "",
+      previewImageUrl: typeof thumbnail === "string" ? thumbnail : "",
       quality: options.quality,
       modelVersion: tier.aiModel,
       mode: text ? "text" : "image",
       input: text ? (options.prompt as string) : (options.imageUrl as string),
-      creditsConsumed: sawCredits ? credits : null,
+      creditsConsumed: typeof task.consumed_credits === "number" ? task.consumed_credits : null,
       costUsd: null,
       provider: "meshy",
       license: MESHY_LICENSE,

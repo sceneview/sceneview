@@ -10,37 +10,54 @@ import {
 } from "./generate-model.js";
 import {
   buildMeshyImageBody,
-  buildMeshyPreviewBody,
-  buildMeshyRefineBody,
+  buildMeshyTextBody,
   generateWithMeshy,
   MESHY_API_BASE,
   MESHY_IMAGE_TO_3D_PATH,
+  MESHY_TASKS_PATH,
   MESHY_TEXT_TO_3D_PATH,
+  meshyHttpError,
 } from "./generate-model-meshy.js";
 import { buildParametricGlb } from "./generate-model-parametric.js";
 import { runGenerate3dModel } from "./generate-model-tool.js";
 
-function res(body: unknown, status = 200) {
+function res(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return {
     ok: status >= 200 && status < 300,
     status,
     statusText: "",
+    headers: new Headers(headers),
     json: async () => body,
   } as unknown as Response;
 }
 
 const TEXT_URL = `${MESHY_API_BASE}${MESHY_TEXT_TO_3D_PATH}`;
 const IMAGE_URL = `${MESHY_API_BASE}${MESHY_IMAGE_TO_3D_PATH}`;
-const GLB_URL = "https://assets.meshy.ai/tasks/refine-1/output/model.glb?Expires=1";
-const REFINE_DONE = {
-  id: "refine-1",
-  status: "SUCCEEDED",
-  progress: 100,
-  consumed_credits: 10,
-  thumbnail_url: "https://assets.meshy.ai/tasks/refine-1/output/preview.png",
-  model_urls: { glb: GLB_URL },
-  task_error: null,
-};
+const TASKS_URL = `${MESHY_API_BASE}${MESHY_TASKS_PATH}`;
+const GLB_URL = "https://assets.meshy.ai/tasks/task-1/output/model.glb?Expires=1";
+const THUMB_URL = "https://assets.meshy.ai/tasks/task-1/output/preview.png?Expires=1";
+
+/** A v2 create response: the task object, still PENDING. */
+function created(id: string, extra: Record<string, unknown> = {}) {
+  return { id, type: "image-to-3d", status: "PENDING", progress: 0, output: null, ...extra };
+}
+
+/** A v2 task that finished with a GLB. */
+function succeeded(id: string, credits = 15) {
+  return {
+    id,
+    status: "SUCCEEDED",
+    progress: 100,
+    consumed_credits: credits,
+    task_error: null,
+    output: { model_urls: { glb: GLB_URL }, thumbnail_url: THUMB_URL },
+  };
+}
+
+/** A v2 request error body. */
+function apiError(code: string, message: string, type = "invalid_input") {
+  return { type, code, message, doc_url: null };
+}
 
 function init(call: unknown[]): RequestInit {
   return (call[1] ?? {}) as RequestInit;
@@ -61,6 +78,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   for (const k of KEYS) {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
@@ -68,46 +86,42 @@ afterEach(() => {
 });
 
 describe("Meshy task bodies", () => {
-  it("preview uses the tier model and asks for GLB only", () => {
-    expect(buildMeshyPreviewBody("a chair", "fast")).toEqual({
-      mode: "preview",
+  it("text→3D is one textured call, without the retired preview/refine mode", () => {
+    expect(buildMeshyTextBody("a chair", "fast")).toEqual({
       prompt: "a chair",
       ai_model: "meshy-6-lite",
-      target_formats: ["glb"],
-    });
-    expect(buildMeshyPreviewBody("a chair", "hd").ai_model).toBe("meshy-7.1");
-  });
-
-  it("refine textures the preview with PBR maps", () => {
-    expect(buildMeshyRefineBody("p1")).toEqual({
-      mode: "refine",
-      preview_task_id: "p1",
+      should_texture: true,
+      texture_model: "meshy-6-lite",
       enable_pbr: true,
       target_formats: ["glb"],
     });
+    expect(buildMeshyTextBody("a chair", "fast")).not.toHaveProperty("mode");
+    expect(buildMeshyTextBody("a chair", "hd")).toMatchObject({
+      ai_model: "meshy-7.1",
+      texture_model: "meshy-7",
+    });
   });
 
-  it("image→3D is a single textured task", () => {
-    expect(buildMeshyImageBody("https://x/c.png", "hd")).toMatchObject({
+  it("image→3D sends the texture model Meshy now requires", () => {
+    expect(buildMeshyImageBody("https://x/c.png", "hd")).toEqual({
       image_url: "https://x/c.png",
       ai_model: "meshy-7.1",
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: true,
+      target_formats: ["glb"],
     });
+    expect(buildMeshyImageBody("https://x/c.png", "fast").texture_model).toBe("meshy-6-lite");
   });
 });
 
 describe("generateWithMeshy", () => {
-  it("text→3D: preview, poll, refine, poll; returns the GLB and summed credits", async () => {
+  it("text→3D: one create, then reads the task on the Tasks route", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(res({ result: "preview-1" }))
-      .mockResolvedValueOnce(res({ id: "preview-1", status: "IN_PROGRESS", progress: 40 }))
-      .mockResolvedValueOnce(
-        res({ id: "preview-1", status: "SUCCEEDED", consumed_credits: 5, model_urls: {} })
-      )
-      .mockResolvedValueOnce(res({ result: "refine-1" }))
-      .mockResolvedValueOnce(res(REFINE_DONE));
+      .mockResolvedValueOnce(res(created("task-1", { type: "text-to-3d", result: "task-1" }), 202))
+      .mockResolvedValueOnce(res({ id: "task-1", status: "IN_PROGRESS", progress: 40 }))
+      .mockResolvedValueOnce(res(succeeded("task-1")));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await generateWithMeshy({
@@ -120,36 +134,36 @@ describe("generateWithMeshy", () => {
     expect(result.ok).toBe(true);
     const m = (result as GenerateModelSuccess).model;
     expect(m).toMatchObject({
-      taskId: "refine-1",
+      taskId: "task-1",
       modelUrl: GLB_URL,
-      previewImageUrl: REFINE_DONE.thumbnail_url,
+      previewImageUrl: THUMB_URL,
       provider: "meshy",
       mode: "text",
       modelVersion: "meshy-6-lite",
       creditsConsumed: 15,
       costUsd: null,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[0][0]).toBe(TEXT_URL);
     expect(init(fetchMock.mock.calls[0]).method).toBe("POST");
     expect((init(fetchMock.mock.calls[0]).headers as Record<string, string>).Authorization).toBe(
       "Bearer msy_k"
     );
-    expect(bodyOf(fetchMock.mock.calls[0]).mode).toBe("preview");
-    expect(fetchMock.mock.calls[1][0]).toBe(`${TEXT_URL}/preview-1`);
-    expect(init(fetchMock.mock.calls[1]).method).toBe("GET");
-    expect(bodyOf(fetchMock.mock.calls[3])).toMatchObject({
-      mode: "refine",
-      preview_task_id: "preview-1",
+    expect(bodyOf(fetchMock.mock.calls[0])).toMatchObject({
+      prompt: "a red vintage armchair",
+      should_texture: true,
+      texture_model: "meshy-6-lite",
     });
-    expect(fetchMock.mock.calls[4][0]).toBe(`${TEXT_URL}/refine-1`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${TASKS_URL}/task-1`);
+    expect(init(fetchMock.mock.calls[1]).method).toBe("GET");
+    expect(fetchMock.mock.calls[2][0]).toBe(`${TASKS_URL}/task-1`);
   });
 
-  it("image→3D: one task on the image endpoint", async () => {
+  it("image→3D: one task on the v2 image endpoint, read on the Tasks route", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(res({ result: "img-1" }))
-      .mockResolvedValueOnce(res({ ...REFINE_DONE, id: "img-1", consumed_credits: 30 }));
+      .mockResolvedValueOnce(res(created("img-1"), 202))
+      .mockResolvedValueOnce(res(succeeded("img-1", 30)));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await generateWithMeshy({
@@ -166,161 +180,155 @@ describe("generateWithMeshy", () => {
     expect(m.creditsConsumed).toBe(30);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0][0]).toBe(IMAGE_URL);
-    expect(bodyOf(fetchMock.mock.calls[0]).image_url).toBe("https://example.com/chair.png");
+    expect(bodyOf(fetchMock.mock.calls[0])).toMatchObject({
+      image_url: "https://example.com/chair.png",
+      texture_model: "meshy-7",
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe(`${TASKS_URL}/img-1`);
   });
 
-  it("surfaces task_error.message on a FAILED task", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(res({ result: "img-1" }))
-        .mockResolvedValueOnce(
-          res({ id: "img-1", status: "FAILED", task_error: { message: "image has no object" } })
-        )
-    );
-    const result = await generateWithMeshy({
+  it("waits the Retry-After seconds Meshy sends before polling", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "7" }))
+      .mockResolvedValueOnce(res(succeeded("img-1")));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = generateWithMeshy({
       apiKey: "k",
       imageUrl: "https://example.com/c.jpg",
       quality: "fast",
       pollIntervalMs: 0,
     });
-    const error = result as GenerateModelError;
-    expect(error.code).toBe("task_failed");
-    expect(error.message).toContain("FAILED");
-    expect(error.message).toContain("image has no object");
+    await vi.advanceTimersByTimeAsync(6_900);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(200);
+    const result = await pending;
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the paid preview task in the error when the refine task fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(res({ result: "preview-1" }))
-        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED", consumed_credits: 5 }))
-        .mockResolvedValueOnce(res({ result: "refine-1" }))
-        .mockResolvedValueOnce(
-          res({ id: "refine-1", status: "FAILED", task_error: { message: "texturing failed" } })
-        )
-    );
-    const result = await generateWithMeshy({
-      apiKey: "k",
-      prompt: "a cup",
-      quality: "fast",
-      pollIntervalMs: 0,
-    });
-    const error = result as GenerateModelError;
-    expect(error.code).toBe("task_failed");
-    expect(error.message).toContain("texturing failed");
-    expect(error.message).toContain("preview task preview-1");
-    expect(error.message).toContain("5 Meshy credits consumed");
-    expect(error.message).toContain(`${TEXT_URL}/preview-1`);
-  });
-
-  it("keeps the paid preview task in every other error after the preview", async () => {
-    const afterPreview = () =>
-      vi
-        .fn()
-        .mockResolvedValueOnce(res({ result: "preview-1" }))
-        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED", consumed_credits: 5 }));
-    const run = (timeoutMs?: number) =>
-      generateWithMeshy({
+  it("surfaces task_error on a FAILED task and says when a retry can help", async () => {
+    const run = async (taskError: Record<string, unknown>) => {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValueOnce(res(created("img-1"), 202))
+          .mockResolvedValueOnce(res({ id: "img-1", status: "FAILED", task_error: taskError }))
+      );
+      return (await generateWithMeshy({
         apiKey: "k",
-        prompt: "a cup",
+        imageUrl: "https://example.com/c.jpg",
         quality: "fast",
         pollIntervalMs: 0,
-        timeoutMs,
-      });
+      })) as GenerateModelError;
+    };
 
-    // The refine task is refused (out of credits).
-    vi.stubGlobal(
-      "fetch",
-      afterPreview().mockResolvedValueOnce(res({ message: "No credits" }, 402))
-    );
-    const refused = (await run()) as GenerateModelError;
-    expect(refused.code).toBe("unauthorized");
-    expect(refused.message).toContain("preview task preview-1 (5 Meshy credits consumed)");
+    const bad = await run({ type: "invalid_input", code: null, message: "image has no object" });
+    expect(bad.code).toBe("task_failed");
+    expect(bad.message).toContain("FAILED");
+    expect(bad.message).toContain("image has no object");
+    expect(bad.message).toContain("clearer source image");
 
-    // The refine task runs past the deadline.
-    vi.stubGlobal(
-      "fetch",
-      afterPreview()
-        .mockResolvedValueOnce(res({ result: "refine-1" }))
-        .mockImplementation(async () =>
-          res({ id: "refine-1", status: "IN_PROGRESS", progress: 40 })
-        )
-    );
-    const late = (await run(5)) as GenerateModelError;
-    expect(late.code).toBe("timeout");
-    expect(late.message).toContain("preview task preview-1 (5 Meshy credits consumed)");
-
-    // The refine task succeeds without a GLB; the preview reported no credits.
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(res({ result: "preview-1" }))
-        .mockResolvedValueOnce(res({ id: "preview-1", status: "SUCCEEDED" }))
-        .mockResolvedValueOnce(res({ result: "refine-1" }))
-        .mockResolvedValueOnce(res({ id: "refine-1", status: "SUCCEEDED", model_urls: {} }))
-    );
-    const noGlb = (await run()) as GenerateModelError;
-    expect(noGlb.code).toBe("bad_response");
-    expect(noGlb.message).toContain("preview task preview-1 (credits already consumed)");
+    const busy = await run({ type: "service_unavailable", code: null, message: "try later" });
+    expect(busy.message).toContain("temporary failure on Meshy's side");
   });
 
-  it("does not mention a preview when the preview itself fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(res({ result: "preview-1" }))
-        .mockResolvedValueOnce(res({ id: "preview-1", status: "FAILED" }))
+  it("maps request errors by their v2 code and relays Meshy's message", () => {
+    const e401 = meshyHttpError(401, "api_key_invalid", "Invalid API key");
+    expect(e401.code).toBe("unauthorized");
+    expect(e401.message).toContain("Invalid API key");
+
+    expect(meshyHttpError(402, "insufficient_credits", "x").message).toContain(
+      "does not have enough credits"
     );
-    const result = await generateWithMeshy({
+    expect(meshyHttpError(402, "credit_limit_reached", "x").message).toContain("credit limit");
+
+    // 403 is moderation only when the code says so.
+    const moderated = meshyHttpError(403, "moderation_blocked_nsfw", "blocked");
+    expect(moderated.code).toBe("invalid_input");
+    expect(moderated.message).toContain("content moderation");
+    const ip = meshyHttpError(403, "ip_not_authorized", "1.2.3.4 is not allowed");
+    expect(ip.code).toBe("unauthorized");
+    expect(ip.message).toContain("IP allowlist");
+    expect(ip.message).toContain("1.2.3.4 is not allowed");
+    expect(ip.message).not.toContain("moderation");
+    expect(meshyHttpError(403, "plan_upgrade_required", "x").message).toContain("plan");
+    expect(meshyHttpError(403, "access_denied", "x").message).not.toContain("moderation");
+
+    // 429: a full task queue is not a "retry in a minute" case.
+    const queued = meshyHttpError(429, "pending_task_limit_reached", "Too many pending tasks");
+    expect(queued.code).toBe("rate_limited");
+    expect(queued.message).toContain("Wait for one to finish");
+    expect(queued.message).not.toMatch(/retry in|Wait \d+s/);
+    const fast = meshyHttpError(429, "rate_limit_exceeded", "slow down", 3_000);
+    expect(fast.message).toContain("Wait 3s and retry");
+  });
+
+  it("returns a refused create at once, with the code and message", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        res(apiError("insufficient_credits", "Not enough credits", "insufficient_credits"), 402)
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = (await generateWithMeshy({
       apiKey: "k",
       prompt: "a cup",
       quality: "fast",
-      pollIntervalMs: 0,
-    });
-    expect((result as GenerateModelError).message).not.toContain("preview mesh was generated");
+    })) as GenerateModelError;
+    expect(result.code).toBe("unauthorized");
+    expect(result.message).toContain("insufficient_credits");
+    expect(result.message).toContain("Not enough credits");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("maps HTTP 401 to unauthorized and 402 to an out-of-credits message", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res({ message: "Invalid API key" }, 401)));
-    const r401 = await generateWithMeshy({ apiKey: "k", prompt: "a cup", quality: "fast" });
-    expect((r401 as GenerateModelError).code).toBe("unauthorized");
-    expect((r401 as GenerateModelError).message).toContain("Invalid API key");
-
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res({ message: "No credits" }, 402)));
-    const r402 = await generateWithMeshy({ apiKey: "k", prompt: "a cup", quality: "fast" });
-    expect((r402 as GenerateModelError).message).toMatch(/out of credits/);
-  });
-
-  it("maps HTTP 429 to rate_limited", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res({}, 429)));
-    const result = await generateWithMeshy({ apiKey: "k", prompt: "a cup", quality: "fast" });
-    expect((result as GenerateModelError).code).toBe("rate_limited");
-  });
-
-  it("tolerates a transient poll error, then times out with the last progress", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
+  it("stops polling at once on a 400 or 404, and names the task", async () => {
+    for (const [status, code] of [
+      [404, "task_not_found"],
+      [400, "request_invalid"],
+    ] as const) {
+      const fetchMock = vi
         .fn()
-        .mockResolvedValueOnce(res({ result: "img-1" }))
-        .mockResolvedValueOnce(res({ message: "upstream" }, 502))
-        .mockResolvedValue(res({ id: "img-1", status: "IN_PROGRESS", progress: 70 }))
-    );
-    const result = await generateWithMeshy({
+        .mockResolvedValueOnce(res(created("img-1"), 202))
+        .mockResolvedValue(res(apiError(code, "nope", "not_found"), status));
+      vi.stubGlobal("fetch", fetchMock);
+      const result = (await generateWithMeshy({
+        apiKey: "k",
+        imageUrl: "https://example.com/c.jpg",
+        quality: "fast",
+        pollIntervalMs: 0,
+        timeoutMs: 60_000,
+      })) as GenerateModelError;
+      expect(result.code).not.toBe("timeout");
+      expect(result.message).toContain(code);
+      expect(result.message).toContain("Meshy task img-1");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("retries 429, 5xx and network errors while polling, then times out with the last progress", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("img-1"), 202))
+      .mockResolvedValueOnce(res({ message: "upstream" }, 502))
+      .mockResolvedValueOnce(res(apiError("rate_limit_exceeded", "slow", "rate_limited"), 429))
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockResolvedValue(res({ id: "img-1", status: "IN_PROGRESS", progress: 70 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = (await generateWithMeshy({
       apiKey: "k",
       imageUrl: "https://example.com/c.jpg",
       quality: "fast",
       pollIntervalMs: 0,
-      timeoutMs: 5,
-    });
-    expect((result as GenerateModelError).code).toBe("timeout");
-    expect((result as GenerateModelError).message).toContain("70%");
+      timeoutMs: 20,
+    })) as GenerateModelError;
+    expect(result.code).toBe("timeout");
+    expect(result.message).toContain("70%");
+    expect(result.message).toContain(`${TASKS_URL}/img-1`);
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(4);
   });
 
   it("refuses a prompt over Meshy's 800-character limit before any request", async () => {
@@ -340,8 +348,10 @@ describe("generateWithMeshy", () => {
       "fetch",
       vi
         .fn()
-        .mockResolvedValueOnce(res({ result: "img-1" }))
-        .mockResolvedValueOnce(res({ id: "img-1", status: "SUCCEEDED", model_urls: {} }))
+        .mockResolvedValueOnce(res(created("img-1"), 202))
+        .mockResolvedValueOnce(
+          res({ id: "img-1", status: "SUCCEEDED", output: { model_urls: {} } })
+        )
     );
     const result = await generateWithMeshy({
       apiKey: "k",
@@ -358,8 +368,8 @@ describe("generateModel — Meshy routing", () => {
     process.env.MESHY_API_KEY = "msy_k";
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(res({ result: "img-1" }))
-      .mockResolvedValueOnce(res({ ...REFINE_DONE, id: "img-1" }));
+      .mockResolvedValueOnce(res(created("img-1"), 202))
+      .mockResolvedValueOnce(res(succeeded("img-1")));
     vi.stubGlobal("fetch", fetchMock);
     const result = await generateModel({
       imageUrl: "https://example.com/c.jpg",
@@ -391,6 +401,22 @@ describe("generateModel — Meshy routing", () => {
     vi.stubGlobal("fetch", fetchMock);
     await generateModel({ prompt: "a robot", provider: "meshy" });
     expect(fetchMock.mock.calls[0][0]).toBe(TEXT_URL);
+  });
+
+  it("gives Meshy's own prompt limit, not Tripo's, for a long Meshy prompt", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const length of [900, 1100]) {
+      const result = (await generateModel({
+        prompt: "x".repeat(length),
+        provider: "meshy",
+      })) as GenerateModelError;
+      expect(result.code).toBe("invalid_input");
+      expect(result.message).toContain("Meshy accepts at most 800");
+      expect(result.message).not.toContain("Tripo");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('returns Meshy BYOK instructions for provider "meshy" without a key', async () => {
@@ -450,8 +476,9 @@ describe("generate_3d_model — Meshy output through the tool", () => {
     const glb = built.glb;
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(res({ result: "img-1" }))
-      .mockResolvedValueOnce(res({ ...REFINE_DONE, id: "img-1" }))
+      // Retry-After: 0 lets the first poll run at once.
+      .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "0" }))
+      .mockResolvedValueOnce(res(succeeded("img-1")))
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -480,13 +507,13 @@ describe("generate_3d_model — Meshy output through the tool", () => {
 });
 
 describe("formatGenerateResult — Meshy", () => {
-  it("shows the Meshy tier and credits, not Tripo's", () => {
+  it("shows the Meshy tier, credits and Meshy's 3-day file retention", () => {
     const text = formatGenerateResult({
       ok: true,
       model: {
-        taskId: "refine-1",
+        taskId: "task-1",
         modelUrl: GLB_URL,
-        previewImageUrl: REFINE_DONE.thumbnail_url,
+        previewImageUrl: THUMB_URL,
         quality: "hd",
         modelVersion: "meshy-7.1",
         mode: "text",
@@ -500,7 +527,8 @@ describe("formatGenerateResult — Meshy", () => {
     });
     expect(text).toContain("Meshy 7.1");
     expect(text).toContain("**Meshy credits consumed:** 30");
-    expect(text).toContain("temporary");
+    expect(text).toContain("3 days");
+    expect(text).not.toContain("5 minutes");
     expect(text).not.toContain("Tripo credits");
   });
 });
