@@ -1267,7 +1267,7 @@ def render_bundled_credits_html(scope: dict, index: dict[str, dict]) -> tuple[st
     out: list[str] = [WEBSITE_CREDITS_BEGIN]
     summary = " · ".join(f"{escape(lic)} × {n}" for lic, n in sorted(licenses.items(), key=lambda t: (-t[1], t[0])))
     out.append(f'{ind}<p class="credits-summary"><strong>{len(ordered)} models</strong> in {n_files} files · {summary}</p>')
-    out.append(f'{ind}<ul class="credits-grid">')
+    out.append(f'{ind}<ul class="credits-grid app-grid">')
     for c in ordered:
         e = c["entry"]
         name = escape(e.get("name") or e.get("id") or Path(c["files"][0][0]).name)
@@ -1277,7 +1277,7 @@ def render_bundled_credits_html(scope: dict, index: dict[str, dict]) -> tuple[st
         src = escape((e.get("sourceUrl") or "").strip(), quote=True)
         stem = Path(c["files"][0][0]).stem
         thumb = thumbs_dir / f"{stem}.webp"
-        out.append(f'{ind}  <li class="credits-card">')
+        out.append(f'{ind}  <li class="credits-card app-card card">')
         if thumb.is_file():
             thumb_url = f"/{scope['thumbnails']}/{thumb.name}"
             out.append(f'{ind}    <img class="credits-card__thumb" src="{thumb_url}" alt="" width="256" height="256" loading="lazy" decoding="async">')
@@ -1286,10 +1286,10 @@ def render_bundled_credits_html(scope: dict, index: dict[str, dict]) -> tuple[st
         out.append(f'{ind}    <div class="credits-card__body">')
         out.append(f'{ind}      <h3 class="credits-card__name"><a href="{src}" target="_blank" rel="noopener">{name}</a></h3>')
         out.append(f'{ind}      <p class="credits-card__author">by {author}</p>')
-        chip = (f'<a class="credits-card__license" href="{escape(lic_url, quote=True)}" target="_blank" rel="noopener license">{escape(lic)}</a>'
-                if lic_url else f'<span class="credits-card__license">{escape(lic)}</span>')
+        chip = (f'<a class="credits-card__license badge" href="{escape(lic_url, quote=True)}" target="_blank" rel="noopener license">{escape(lic)}</a>'
+                if lic_url else f'<span class="credits-card__license badge">{escape(lic)}</span>')
         out.append(f'{ind}      {chip}')
-        files = ", ".join(f"<code>{escape(Path(rel).name)}</code> ({human_size(size)})" for rel, size in sorted(c["files"]))
+        files = ", ".join(f"<code>{escape(Path(rel).name)}</code> ({human_size(size).replace(' ', '&nbsp;')})" for rel, size in sorted(c["files"]))
         out.append(f'{ind}      <p class="credits-card__files">{files}</p>')
         out.append(f'{ind}    </div>')
         out.append(f'{ind}  </li>')
