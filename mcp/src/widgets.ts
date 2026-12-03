@@ -130,9 +130,6 @@ export const WIDGET_UI_META = {
     resourceDomains: ["https://sceneview.dev"],
     connectDomains: [
       "https://sceneview.dev",
-      // The former host now 301s to sceneview.dev; it stays listed so a model
-      // URL written before the move can still be fetched through the redirect.
-      "https://sceneview.github.io",
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
       "https://media.sketchfab.com",
@@ -565,6 +562,12 @@ function buildWidgetHtml(space: boolean): string {
           return sc;
         }
         if (typeof sc.modelUrl !== "string" || !sc.modelUrl) return null;
+        // The former site host answers with a cross-origin 301 that carries no
+        // CORS header, so a model URL written before the move is read from
+        // sceneview.dev directly.
+        if (sc.modelUrl.indexOf("https://sceneview.github.io/") === 0) {
+          sc = Object.assign({}, sc, { modelUrl: "https://sceneview.dev/" + sc.modelUrl.slice(28) });
+        }
         return sc;
       }
 

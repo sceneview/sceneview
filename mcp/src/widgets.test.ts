@@ -41,7 +41,6 @@ describe("widget resource registry", () => {
     expect(WIDGET_UI_META.csp.resourceDomains).toEqual(["https://sceneview.dev"]);
     expect(WIDGET_UI_META.csp.connectDomains).toEqual([
       "https://sceneview.dev",
-      "https://sceneview.github.io",
       "https://raw.githubusercontent.com",
       "https://modelviewer.dev",
       "https://media.sketchfab.com",

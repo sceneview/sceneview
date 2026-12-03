@@ -486,6 +486,21 @@ describe("widget renderer selection", () => {
       h.close();
     }
   });
+  it("reads a model URL on the former site host from sceneview.dev", async () => {
+    const h = harness();
+    try {
+      h.deliver({
+        ...model,
+        modelUrl: "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb?v=1",
+      });
+      await flush();
+      expect(h.primary.loadModel).toHaveBeenCalledWith(
+        "https://sceneview.dev/models/platforms/moto_helmet_v2.glb?v=1"
+      );
+    } finally {
+      h.close();
+    }
+  });
   it("aborts a stale 3MF download and starts the latest GLB independently", async () => {
     let staleSignal: AbortSignal | undefined;
     const h = harness({
@@ -788,6 +803,24 @@ const space = {
   url: "https://sceneview.dev/open?demo=spatial-answer&answer=example",
 };
 describe("show_in_space drawing and host lifecycle", () => {
+  it.each([
+    ["https://sceneview.dev/open?demo=spatial-answer&answer=example", true],
+    ["https://sceneview.github.io/open?demo=spatial-answer&answer=example", true],
+    ["http://sceneview.dev/open?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev.evil.com/open?demo=spatial-answer&answer=example", false],
+    ["https://evil.sceneview.dev/open?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev/opened?demo=spatial-answer&answer=example", false],
+    ["https://sceneview.dev/open?demo=other&answer=example", false],
+  ])("draws only for a spatial-answer link on the site: %s", async (url, drawn) => {
+    const h = harness({ space: true, width: 800, height: 460 });
+    try {
+      h.deliver({ ...space, url });
+      await flush();
+      expect(h.paths.length > 0).toBe(drawn);
+    } finally {
+      h.close();
+    }
+  });
   it.each([
     { sizeCm: [80, 75, 40], placement: "floor" },
     { sizeCm: [220, 85, 95], placement: "floor" },
