@@ -778,7 +778,7 @@ if [ -d "$WEBSITE_DIR" ]; then
             # still not free to rot: anything older than the last tag means the
             # clone was never pulled, or the deploy is broken. Both are real.
             LAST_TAG_V=$(git -C "$REPO_ROOT" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//' || echo "")
-            LOCATIONS+=("sceneview.github.io/index.html (deployed after tag)")
+            LOCATIONS+=("sceneview.dev/index.html (deployed after tag)")
             VERSIONS+=("$V")
             if [ "$V" = "$SOURCE_VERSION" ] || { [ -n "$LAST_TAG_V" ] && [ "$V" = "$LAST_TAG_V" ]; }; then
                 STATUSES+=("OK")
@@ -1576,7 +1576,7 @@ if changed:
     fi
 
     # Fix website-static/version.json — the file served at
-    # sceneview.github.io/version.json that all auto-update clients poll.
+    # sceneview.dev/version.json that all auto-update clients poll.
     # Re-write via python so the JSON stays valid; also stamp a fresh
     # `build` timestamp so the deploy commit isn't a content no-op.
     if [ -f "$VERSION_JSON" ]; then

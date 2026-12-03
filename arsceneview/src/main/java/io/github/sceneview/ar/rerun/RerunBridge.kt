@@ -96,7 +96,7 @@ public constructor(
      *
      * `viewerUrl` is optional and only populated when a public HTTPS recording
      * address is known. The bundled sidecar saves locally and leaves it `null`.
-     * Drop the `.rrd` onto [the viewer](https://sceneview.github.io/rerun/) to
+     * Drop the `.rrd` onto [the viewer](https://sceneview.dev/rerun/) to
      * inspect it, or host it at a public HTTPS address ending in `.rrd` with
      * cross-origin requests (CORS) allowed, then share a viewer link to that address.
      */
@@ -402,7 +402,7 @@ public constructor(
      * positions — keep it bounded (e.g. last 600 samples) so the JSON
      * line doesn't grow without bound over long sessions.
      *
-     * The viewer at [`sceneview.github.io/rerun/`](https://sceneview.github.io/rerun/)
+     * The viewer at [`sceneview.dev/rerun/`](https://sceneview.dev/rerun/)
      * shows the trail under the camera entity, useful for spotting drift
      * or unusual operator motion patterns.
      */

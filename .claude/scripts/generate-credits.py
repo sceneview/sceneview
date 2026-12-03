@@ -208,12 +208,12 @@ BUNDLED_SCOPES = [
         "subdirs": ("models", "environments", "audio"),
         "out": "samples/web-demo/site/credits.json",
         "title": "Bundled Asset Credits — SceneView web demo",
-        "artefact": "the sceneview.github.io/web-demo deploy",
+        "artefact": "the sceneview.dev/web-demo deploy",
         "ignore_suffixes": (".md", ".json"),
         "format": "json",
     },
     # ── Website scope ────────────────────────────────────────────────────────
-    # sceneview.github.io serves the platform-showcase models from
+    # sceneview.dev serves the platform-showcase models from
     # `website-static/models/platforms` (fetched from the assets release, see
     # assets/manifest.json). Until this scope existed the site linked to the
     # repo's full-catalogue CREDITS.md, which did not name 26 of its 35 files.
@@ -229,8 +229,8 @@ BUNDLED_SCOPES = [
         "subdirs": ("models/platforms",),
         "ignore_dirs": ("thumbnails",),
         "out": "website-static/credits.html",
-        "title": "3D model credits — sceneview.github.io",
-        "artefact": "the sceneview.github.io website",
+        "title": "3D model credits — sceneview.dev",
+        "artefact": "the sceneview.dev website",
         "ignore_suffixes": (".md", ".json"),
         "format": "html",
         "thumbnails": "models/platforms/thumbnails",

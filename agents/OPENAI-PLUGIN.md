@@ -46,9 +46,9 @@ shared anonymous endpoint cannot hold them. The skills link to Apache-2.0 source
 - **Long description:** see `interface.longDescription` in the manifest — keep the two in
   sync by editing the manifest, this file only mirrors it.
 - **Category:** Developer Tools · **Capabilities:** Read
-- **Website:** <https://sceneview.github.io> · **Support:**
+- **Website:** <https://sceneview.dev> · **Support:**
   <https://github.com/sceneview/sceneview/issues>
-- **Privacy policy:** <https://sceneview.github.io/privacy> · **Terms:**
+- **Privacy policy:** <https://sceneview.dev/privacy> · **Terms:**
   <https://github.com/sceneview/sceneview/blob/main/mcp/TERMS.md>
 - **Logo:** `branding/exports/logo/logo-512.png` (512 px PNG, the manifest's `logo`);
   **composer icon:** `website-static/favicon-192.png`. One screenshot of the 3D widget

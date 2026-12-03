@@ -20,7 +20,7 @@ every expense is visible to anyone, without an account. GitHub Sponsors is there
 for people who would rather stay inside GitHub.
 
 The tiers, and what each one includes, are listed on the sponsors page of the
-website: [sceneview.github.io/sponsors.html](https://sceneview.github.io/sponsors.html).
+website: [sceneview.dev/sponsors.html](https://sceneview.dev/sponsors.html).
 That page is the one place where they are written down. This file does not
 restate them, so that the two cannot drift apart. Company tiers are monthly; a
 yearly payment by invoice can be arranged on request with Open Source
@@ -28,7 +28,7 @@ Collective, the fiscal host that holds SceneView's funds.
 
 ## Who is sponsoring
 
-The [sponsors page](https://sceneview.github.io/sponsors.html#sponsors) and the
+The [sponsors page](https://sceneview.dev/sponsors.html#sponsors) and the
 [README](../README.md#sponsors) show the companies and people who sponsor
 SceneView on Open Collective. Both lists are served by Open Collective and update
 on their own as soon as a contribution clears, so nobody has to edit a file. The

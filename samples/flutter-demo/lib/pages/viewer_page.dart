@@ -65,7 +65,7 @@ class _ViewerPageState extends State<ViewerPage> {
     // Motorcycle Helmet by sayedgamal655, CC-BY 4.0.
     _SampleModel(
       'Motorcycle Helmet',
-      'https://sceneview.github.io/models/platforms/moto_helmet_v2.glb',
+      'https://sceneview.dev/models/platforms/moto_helmet_v2.glb',
       Icons.sports_motorsports,
     ),
     _SampleModel('Avocado', 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Avocado/glTF-Binary/Avocado.glb', Icons.eco),

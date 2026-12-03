@@ -258,6 +258,12 @@ jobs:
           # loads no viewer at all.
           mkdir -p site/web-demo
           cp -r samples/web-demo/site/. site/web-demo/
+          # kotlin-bundle/ is the Playwright fixture for the compiled Kotlin/JS
+          # bundle: its sceneview-web.js + filament.js/.wasm are staged only by
+          # .claude/scripts/web-bundle-smoke.sh in CI, never here, so published
+          # it is a blank page whose two scripts 404. It is a test harness, not
+          # a demo: keep it off the site.
+          rm -rf site/web-demo/kotlin-bundle
           cp website-static/js/sceneview.js site/web-demo/js/sceneview.js
           [ -f site/web-demo/index.html ] || {
             echo "::error::site/web-demo/index.html missing — deploy would 404"; exit 1; }

@@ -26,7 +26,7 @@ export function generatePythonSidecar(options: PythonSidecarOptions = {}): strin
   const port = options.port ?? 9876;
   const recordingName = options.recordingName ?? "sceneview-bridge";
   const spawnViewer = options.spawnViewer ?? true;
-  const shareBaseUrl = options.shareBaseUrl ?? "https://sceneview.github.io/rerun/";
+  const shareBaseUrl = options.shareBaseUrl ?? "https://sceneview.dev/rerun/";
 
   if (port < 1 || port > 65535) {
     throw new Error(`Invalid port "${port}". Must be between 1 and 65535.`);

@@ -7,7 +7,7 @@ migration guide for one SceneView platform.
 
 For the user-facing per-tool setup page (Claude Code, Codex, Cursor, Gemini CLI,
 and `AGENTS.md` tools), see [`docs/docs/ai-agents.md`](../docs/docs/ai-agents.md)
-(published at <https://sceneview.github.io/docs/ai-agents/>).
+(published at <https://sceneview.dev/docs/ai-agents/>).
 
 ## User-project rule files and extension context
 

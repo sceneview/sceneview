@@ -76,10 +76,10 @@ filament.js MUST load before sceneview-web.js:
 
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 <script>
-  sceneview.modelViewer('viewer', 'https://sceneview.github.io/models/platforms/ToyCar.glb')
+  sceneview.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb')
     .then(function (sv) { sv.setAutoRotate(true); });
 </script>
 ```

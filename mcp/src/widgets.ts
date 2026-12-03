@@ -664,12 +664,12 @@ function buildWidgetHtml(space: boolean): string {
         });
         var modelUrl = p.get("modelUrl") || p.get("src");
         if (!modelUrl) return null;
-        return {
+        return normalise({
           modelUrl: modelUrl,
           title: p.get("title") || undefined,
           autoRotate: p.get("autoRotate") !== "false",
           alt: p.get("alt") || undefined,
-        };
+        });
       }
 
       // ── UI helpers ───────────────────────────────────────────────────────

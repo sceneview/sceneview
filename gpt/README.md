@@ -57,6 +57,6 @@ Import `openapi-schema.json` to enable live code validation and 3D preview gener
 
 ## Links
 - SDK: https://github.com/sceneview/sceneview
-- Website: https://sceneview.github.io
+- Website: https://sceneview.dev
 - MCP: https://www.npmjs.com/package/sceneview-mcp
-- Docs: https://sceneview.github.io/docs
+- Docs: https://sceneview.dev/docs

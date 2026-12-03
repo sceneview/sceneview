@@ -6,7 +6,7 @@
     "name": "SceneView",
     "url": "https://github.com/sceneview"
   },
-  "homepage": "https://sceneview.github.io",
+  "homepage": "https://sceneview.dev",
   "repository": "https://github.com/sceneview/sceneview",
   "license": "Apache-2.0",
   "keywords": [
@@ -37,9 +37,9 @@
     "capabilities": [
       "Read"
     ],
-    "websiteURL": "https://sceneview.github.io",
+    "websiteURL": "https://sceneview.dev",
     "supportURL": "https://github.com/sceneview/sceneview/issues",
-    "privacyPolicyURL": "https://sceneview.github.io/privacy",
+    "privacyPolicyURL": "https://sceneview.dev/privacy",
     "termsOfServiceURL": "https://github.com/sceneview/sceneview/blob/main/mcp/TERMS.md",
     "defaultPrompt": [
       "Build a Jetpack Compose screen that loads a .glb model with SceneView, orbit camera and a light.",

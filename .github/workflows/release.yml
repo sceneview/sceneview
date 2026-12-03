@@ -213,7 +213,7 @@ jobs:
     # could exhaust its 3 attempts.
     timeout-minutes: 45
     # Also behind the guard: this job pushes a versioned API-doc tree to the
-    # public `sceneview.github.io` site, so a refused release must not leave
+    # public `sceneview.dev` site, so a refused release must not leave
     # documentation for it standing.
     needs: [breaking-change-guard]
     if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
@@ -281,8 +281,8 @@ jobs:
       #   latest/arsceneview/index.html
       # Combined with `destination_dir: api/sceneview` + `keep_files: true`
       # in the deploy step, this produces:
-      #   sceneview.github.io/api/sceneview/<version>/sceneview/
-      #   sceneview.github.io/api/sceneview/latest/sceneview/
+      #   sceneview.dev/api/sceneview/<version>/sceneview/
+      #   sceneview.dev/api/sceneview/latest/sceneview/
       # See #1252.
       - name: Arrange Dokka HTML for gh-pages
         id: arrange-dokka
@@ -310,7 +310,7 @@ jobs:
           find aggregated-dokka -maxdepth 2 -type d | sort
 
       # Publish the versioned Dokka tree to the marketing-site repo
-      # `sceneview/sceneview.github.io` so `sceneview.github.io/api/sceneview/*`
+      # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`
       # finally serves a browseable API reference (was 404 since v4.3.3).
       #
       # Auth: SSH `deploy_key` (secrets.PAGES_DEPLOY_KEY) — the SAME deploy key
@@ -327,7 +327,7 @@ jobs:
       # Only runs on real tag pushes — on workflow_dispatch the working tree
       # may not match a published tag, so we skip to avoid mislabelling
       # `latest/`.
-      - name: Deploy Dokka to sceneview.github.io
+      - name: Deploy Dokka to sceneview.dev
         if: startsWith(github.ref, 'refs/tags/v')
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -344,7 +344,7 @@ jobs:
       # The SSH deploy-key push above does NOT trigger GitHub Pages' legacy
       # auto-build (bot/deploy-key pushes are deliberately skipped to avoid
       # recursive automation). Without this step a release lands fresh
-      # `/api/` docs on `sceneview.github.io` that the live site never
+      # `/api/` docs on `sceneview.dev` that the live site never
       # rebuilds — the same drift class as #1826. Force a build via the
       # Pages REST API. Mirrors the step in `docs.yml`.
       # NOTE: the `secrets` context is NOT allowed in a step `if:` expression
@@ -373,16 +373,16 @@ jobs:
           echo
           if [ "$HTTP" != "201" ]; then
             # NON-fatal (#2014): the Dokka deploy above already pushed the new
-            # docs to sceneview.github.io — a failed Pages-REBUILD trigger
+            # docs to sceneview.dev — a failed Pages-REBUILD trigger
             # must never red-light a release whose artifacts all published.
             # A dead/expired PAGES_REBUILD_TOKEN PAT surfaces as a loud
             # warning; renew the secret per #2014 to restore auto-rebuild.
             echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
-            echo "::warning::Release is unaffected; sceneview.github.io /api docs may"
+            echo "::warning::Release is unaffected; sceneview.dev /api docs may"
             echo "::warning::show a stale version until PAGES_REBUILD_TOKEN is renewed."
             exit 0
           fi
-          echo "Pages build queued — sceneview.github.io will rebuild shortly."
+          echo "Pages build queued — sceneview.dev will rebuild shortly."
 
   # ── npm authentication (#3302) ─────────────────────────────────────────────
   # Every npm publish from 4.32.0 to 4.39.0 failed: first E404 (a granular

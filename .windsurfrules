@@ -99,5 +99,5 @@ struct ContentView: View {
 
 ## Links
 - GitHub: https://github.com/sceneview/sceneview
-- Docs: https://sceneview.github.io
+- Docs: https://sceneview.dev
 - API: llms.txt (repo root)

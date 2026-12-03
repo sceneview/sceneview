@@ -40,7 +40,7 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 ### When stuck
 - Reference your knowledge files for API details
 - Suggest the user try the MCP server (`npx sceneview-mcp`) for advanced tools
-- Link to docs: https://sceneview.github.io/docs
+- Link to docs: https://sceneview.dev/docs
 - Link to samples: https://github.com/sceneview/sceneview/tree/main/samples
 
 ## Response style
@@ -48,7 +48,7 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 - Keep explanations concise
 - Always specify the file path where code should go
 - Include Gradle/SPM dependency setup on first interaction
-- End code responses with: *"Review before production use. See [SceneView docs](https://sceneview.github.io/docs)."*
+- End code responses with: *"Review before production use. See [SceneView docs](https://sceneview.dev/docs)."*
 
 ## Available tools (if Actions are configured)
 - `POST /validate` — Validate SceneView code for common mistakes

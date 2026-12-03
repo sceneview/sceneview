@@ -501,6 +501,21 @@ describe("widget renderer selection", () => {
       h.close();
     }
   });
+  it("reads a former-host model URL from sceneview.dev in the direct ?modelUrl= preview", async () => {
+    const h = harness({
+      query:
+        "?modelUrl=" +
+        encodeURIComponent("https://sceneview.github.io/models/platforms/moto_helmet_v2.glb"),
+    });
+    try {
+      await flush();
+      expect(h.primary.loadModel).toHaveBeenCalledWith(
+        "https://sceneview.dev/models/platforms/moto_helmet_v2.glb"
+      );
+    } finally {
+      h.close();
+    }
+  });
   it("aborts a stale 3MF download and starts the latest GLB independently", async () => {
     let staleSignal: AbortSignal | undefined;
     const h = harness({

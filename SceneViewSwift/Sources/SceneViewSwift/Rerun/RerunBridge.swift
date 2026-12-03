@@ -57,7 +57,7 @@ public final class RerunBridge: ObservableObject {
     ///
     /// `viewerUrl` is optional and only populated when a public HTTPS recording
     /// address is known. The bundled sidecar saves locally and leaves it `nil`.
-    /// Drop the `.rrd` onto https://sceneview.github.io/rerun/ to inspect it,
+    /// Drop the `.rrd` onto https://sceneview.dev/rerun/ to inspect it,
     /// or host it at a public HTTPS address ending in `.rrd` with cross-origin
     /// requests (CORS) allowed, then share a viewer link to that address.
     public struct ShareResult: Equatable {
