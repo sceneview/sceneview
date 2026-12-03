@@ -149,13 +149,12 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 
 The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.dev/` without JavaScript or WebGL gets the whole page.
 
-- [Home](https://sceneview.dev/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
+- [Home](https://sceneview.dev/): what SceneView is (an open source Android SDK for 3D and AR in Jetpack Compose), the copyable Gradle dependency, one interactive model next to the Compose code that produces it, browser demos, apps built with SceneView, apps in production, SceneView for Teams and Sponsors
 - [Playground](https://sceneview.dev/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
 - [Production](https://sceneview.dev/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
 - [Sponsors](https://sceneview.dev/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
 - [Asset credits](https://sceneview.dev/credits.html): author and licence of every 3D model the demos and the site use
-- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
-- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.dev/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.dev/furniture-fit-stairs-doors.html)
+- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/)), [SceneView for Shopify](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
 
 ---
 
