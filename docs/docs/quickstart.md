@@ -8,6 +8,17 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 **Time:** ~10 minutes |
 **Goal:** Go from an empty Android Studio project to a 3D model you can orbit with touch gestures.
 
+The scene you will write is one composable:
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+    rememberModelInstance(modelLoader, "models/toy_car.glb")
+        ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
+}
+```
+
+Check the requirements below, then follow Steps 1 to 5.
+
 ![SceneView Android model viewer](/assets/demos/android-demo-1.jpg)
 { .guide-portrait }
 
@@ -58,55 +69,6 @@ kotlin {
     }
 }
 ```
-
-### Permissions the SDK adds
-
-The `sceneview` library declares `INTERNET` (to load models from a URL) and `VIBRATE` (for
-haptic feedback); both merge into your app's manifest. They are normal permissions, granted at
-install time with no prompt. An app that does not want one removes it with
-`tools:node="remove"`:
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
-</manifest>
-```
-
-`arsceneview` also declares `CAMERA`, so an AR app does not need to declare it again.
-
-### AR manifest
-
-`arsceneview` declares `com.google.ar.core` as `optional` in its own manifest. It leaves the
-camera features to the app.
-
-- **AR Optional** (the app also works without AR): declare the AR camera and the camera as
-  optional features. Without them, the `CAMERA` permission implies a required camera.
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-</manifest>
-```
-
-- **AR Required** (the app cannot run without ARCore): override the library's value with
-  `tools:replace`. Without it, the manifest merger fails.
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
-    <application>
-        <meta-data
-            android:name="com.google.ar.core"
-            android:value="required"
-            tools:replace="android:value" />
-    </application>
-</manifest>
-```
-
----
 
 ## Step 1: Create a new project
 
@@ -268,6 +230,59 @@ fun ModelScreenWithLoading() {
 3. **Drag** to orbit around the model, **pinch** to zoom, and **two-finger drag** to pan.
 
 That is a production-quality, physically-based 3D viewer in under 30 lines of code.
+
+---
+
+## Permissions and AR manifest
+
+What the SDK adds to your merged manifest, and what an AR app declares.
+
+### Permissions the SDK adds
+
+The `sceneview` library declares `INTERNET` (to load models from a URL) and `VIBRATE` (for
+haptic feedback); both merge into your app's manifest. They are normal permissions, granted at
+install time with no prompt. An app that does not want one removes it with
+`tools:node="remove"`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
+</manifest>
+```
+
+`arsceneview` also declares `CAMERA`, so an AR app does not need to declare it again.
+
+### AR manifest
+
+`arsceneview` declares `com.google.ar.core` as `optional` in its own manifest. It leaves the
+camera features to the app.
+
+- **AR Optional** (the app also works without AR): declare the AR camera and the camera as
+  optional features. Without them, the `CAMERA` permission implies a required camera.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+</manifest>
+```
+
+- **AR Required** (the app cannot run without ARCore): override the library's value with
+  `tools:replace`. Without it, the manifest merger fails.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
+    <application>
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="required"
+            tools:replace="android:value" />
+    </application>
+</manifest>
+```
 
 ---
 

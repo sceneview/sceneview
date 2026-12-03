@@ -22,7 +22,7 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 
 ### Load a model from a URL
 
-The former Sketchfab streaming guide now uses this HTTPS loading pattern. Obtain a downloadable model URL from your asset provider first; this recipe does not implement Sketchfab authentication.
+Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
 It returns `null` while the file downloads, so always handle the null case.
