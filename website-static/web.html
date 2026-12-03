@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com https://api.github.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <script>
     (function() {
       try {
@@ -21,14 +21,14 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>SceneView Web — One Line 3D for the Web</title>
-  <meta name="description" content="SceneView Web: the lightest way to add 3D to any website. One script tag, one function call, powered by Filament.js WASM. ~70 KB gzipped.">
+  <meta name="description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="keywords" content="SceneView Web, 3D web, JavaScript 3D, Filament.js, WASM 3D, glTF viewer, GLB viewer, lightweight 3D, model viewer, web 3D library">
   <meta name="author" content="SceneView">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/web.html">
 
   <meta property="og:title" content="SceneView Web — One Line 3D for the Web">
-  <meta property="og:description" content="The lightest way to add 3D to any website. One script tag, one function call. ~70 KB gzipped library powered by Filament.js WASM.">
+  <meta property="og:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/web.html">
   <meta property="og:site_name" content="SceneView">
@@ -36,7 +36,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SceneView Web — One Line 3D for the Web">
-  <meta name="twitter:description" content="The lightest way to add 3D to any website. One script tag, one function call. ~70 KB gzipped library powered by Filament.js WASM.">
+  <meta name="twitter:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -64,7 +64,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "SceneView Web",
-    "description": "The lightest way to add 3D to any website. One script tag, one function call. Powered by Filament.js WASM.",
+    "description": "SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.",
     "url": "https://sceneview.dev/web.html",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Web",
@@ -97,7 +97,7 @@
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main>
@@ -105,10 +105,10 @@
   <section class="web-hero page-intro">
     <div class="web-hero__container">
 
-      <h1 class="web-hero__title">One line of 3D for the web</h1>
+      <h1 class="web-hero__title">3D for the web · Alpha</h1>
       <p class="web-hero__subtitle lead">
         Add interactive 3D models to your website.
-        One script tag. One function call. Powered by the same Filament engine as Android SceneView.
+        The Alpha web SDK uses Filament.js and WebAssembly. Test model loading and input in your target browsers.
       </p>
 
       <div class="web-hero__actions actions">
@@ -126,9 +126,14 @@
         </a>
       </div>
 
-      <pre class="web-hero__code code"><code><span class="syn-tag">&lt;script</span> src="<span class="syn-string">https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js</span>"<span class="syn-tag">&gt;&lt;/script&gt;</span>
-<span class="syn-tag">&lt;script&gt;</span> <span class="syn-fn">SceneView.modelViewer</span>(<span class="syn-string">"canvas"</span>, <span class="syn-string">"model.glb"</span>) <span class="syn-tag">&lt;/script&gt;</span>
-</code></pre>
+      <div class="code-block web-hero__code"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
+    await viewer.loadModel("model.glb");
+    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+  });
+&lt;/script&gt;</code></pre></div>
     </div>
   </section>
 
@@ -163,7 +168,7 @@
       <div class="web-compare__header">
         <h2 class="web-compare__title">Why SceneView Web?</h2>
         <p class="web-compare__subtitle lead">
-          Production-quality rendering at a fraction of the bundle size.
+          Web is Alpha. Compare the rendering engine and integration requirements.
           The same Filament engine that powers Android SceneView.
         </p>
       </div>
@@ -181,7 +186,7 @@
         <tbody>
           <tr>
             <td>Library size</td>
-            <td class="web-compare__highlight">~210 KB (~70 KB gzipped)</td>
+            <td class="web-compare__highlight">~210 KB (Browser bundle)</td>
             <td class="web-compare__dim">~600 KB</td>
             <td class="web-compare__dim">~200 KB</td>
           </tr>
@@ -193,7 +198,7 @@
           </tr>
           <tr>
             <td>PBR quality</td>
-            <td class="web-compare__highlight">Production (matches Android)</td>
+            <td class="web-compare__highlight">Filament PBR · Alpha</td>
             <td class="web-compare__dim">Good</td>
             <td class="web-compare__dim">Good</td>
           </tr>
@@ -246,7 +251,7 @@
 
           <h3 class="web-feature-card__title">Filament.js WASM</h3>
           <p class="web-feature-card__text">
-            Production-quality PBR rendering via Google Filament compiled to WebAssembly.
+            PBR rendering via Google Filament compiled to WebAssembly.
             The same engine powering Android SceneView, now in the browser.
           </p>
         </div>
@@ -264,7 +269,7 @@
 
           <h3 class="web-feature-card__title">One function call</h3>
           <p class="web-feature-card__text">
-            No boilerplate. Call <code>SceneView.modelViewer()</code> and get
+            No boilerplate. Call <code>sceneview.modelViewer()</code> and get
             orbit camera, auto-rotation, IBL lighting, and glTF/GLB loading out of the box.
           </p>
         </div>
@@ -280,9 +285,9 @@
 
         <div class="web-feature-card reveal app-card card">
 
-          <h3 class="web-feature-card__title">~70 KB gzipped</h3>
+          <h3 class="web-feature-card__title">Browser bundle</h3>
           <p class="web-feature-card__text">
-            The sceneview-web.js bundle is ~210 KB minified, ~70 KB gzipped.
+            The sceneview-web.js bundle is ~210 KB minified, Browser bundle.
             Filament WASM loads on demand.
           </p>
         </div>
@@ -307,33 +312,15 @@
         <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
       </div>
 
-      <div class="web-install__grid">
-        <div class="web-install-card reveal card">
-          <div class="web-install-card__label">CDN (fastest)</div>
-          <div class="web-install-card__code">&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;</div>
-        </div>
-
-        <div class="web-install-card reveal card">
-          <div class="web-install-card__label">npm</div>
-          <div class="web-install-card__code">npm install sceneview-web</div>
-        </div>
-
-        <div class="web-install-card reveal card">
-          <div class="web-install-card__label">ES Module import</div>
-          <div class="web-install-card__code">import SceneView from "sceneview-web";</div>
-        </div>
-
-        <div class="web-install-card reveal card">
-          <div class="web-install-card__label">Script tag + init</div>
-          <div class="web-install-card__code">&lt;canvas id="viewer"&gt;&lt;/canvas&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"&gt;&lt;/script&gt;
+<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import "sceneview-web";
+const sceneview = window.sceneview;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  SceneView.modelViewer("viewer", "model.glb", {
-    autoRotate: true
+  sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
+    await viewer.loadModel("model.glb");
+    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
   });
-&lt;/script&gt;</div>
-        </div>
-      </div>
+&lt;/script&gt;</code></pre></div></div><p class="note">Long code lines scroll horizontally. Focus a code block to scroll with the keyboard.</p>
     </div>
   </section>
 
@@ -342,181 +329,10 @@
     <div class="web-api__container">
       <div class="web-api__header">
         <h2 class="web-api__title">API reference</h2>
-        <p class="web-api__subtitle lead">A compact surface that covers model loading, primitives, lights, animation and AR.</p>
+        <p class="web-api__subtitle lead">The public sceneview-web package exports window.sceneview. Factory calls return promises. The live preview on this site uses a separate internal helper.</p>
       </div>
 
-      <div class="web-api__grid">
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">SceneView.modelViewer</div>
-          <div class="web-api-card__sig">modelViewer(canvasOrId, modelUrl, options?)</div>
-          <p class="web-api-card__desc">
-            All-in-one: creates a viewer, loads Filament.js from CDN,
-            loads your glTF/GLB model, sets up orbit camera and auto-rotation.
-            Returns a viewer instance.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">SceneView.create</div>
-          <div class="web-api-card__sig">create(canvasOrId, options?)</div>
-          <p class="web-api-card__desc">
-            Creates an empty viewer without loading a model.
-            Call <code>loadModel(url)</code> later. Useful when the model URL is dynamic.
-            Options include <code>transparent</code> (alpha canvas over the page),
-            <code>renderMode</code>, <code>autoRotate</code>, <code>fov</code>,
-            <code>backgroundColor</code> (sRGB 0&ndash;1, as displayed) and <code>iblUrl</code>.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.loadModel</div>
-          <div class="web-api-card__sig">loadModel(url) &rarr; Promise</div>
-          <p class="web-api-card__desc">
-            Loads a glTF or GLB model from any URL. Replaces the current model.
-            Returns a promise that resolves when the model is ready.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.setAutoRotate</div>
-          <div class="web-api-card__sig">setAutoRotate(enabled)</div>
-          <p class="web-api-card__desc">
-            Enables or disables automatic Y-axis rotation.
-            Pauses on user interaction, resumes after idle.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.setCameraDistance</div>
-          <div class="web-api-card__sig">setCameraDistance(distance)</div>
-          <p class="web-api-card__desc">
-            Sets the orbit camera distance from the model center.
-            Useful for controlling the initial zoom level.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.getCameraOrbit / setCameraOrbit</div>
-          <div class="web-api-card__sig">setCameraOrbit({ angle, height, radius, target, fov })</div>
-          <p class="web-api-card__desc">
-            Reads or moves the orbit camera: azimuth in radians, eye height, distance,
-            look-at point and vertical FOV. Every field is optional. Chainable.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.frameModel</div>
-          <div class="web-api-card__sig">frameModel({ fill })</div>
-          <p class="web-api-card__desc">
-            Re-centres the camera so the model covers at most a fraction of the view at any
-            orbit angle, for example <code>{ fill: 0.8 }</code>. Without options, reuses the
-            on-load framing.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.setRenderMode / requestRender</div>
-          <div class="web-api-card__sig">setRenderMode('continuous' | 'onDemand')</div>
-          <p class="web-api-card__desc">
-            <code>'onDemand'</code> stops drawing once nothing moves and wakes on input,
-            camera calls, scene changes or <code>requestRender()</code>. Saves battery on
-            pages with several viewers.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.onFrame</div>
-          <div class="web-api-card__sig">onFrame(callback) &rarr; unsubscribe</div>
-          <p class="web-api-card__desc">
-            Calls <code>callback(canvas)</code> after every drawn frame, while the image is
-            still readable: copy it with <code>drawImage</code> for reflections or thumbnails.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.loadEnvironment</div>
-          <div class="web-api-card__sig">loadEnvironment(ktxUrl, intensity?) &rarr; Promise</div>
-          <p class="web-api-card__desc">
-            Loads a KTX IBL environment for physically-based lighting and reflections.
-            Works with any KTX2 cubemap exported from cmgen or a baked HDR.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.addLight</div>
-          <div class="web-api-card__sig">addLight({type, color, intensity, direction, position, falloff})</div>
-          <p class="web-api-card__desc">
-            Adds a <code>directional</code>, <code>point</code>, or <code>spot</code>
-            light to the scene. Returns an entity handle you can pass to
-            <code>removeLight()</code>.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.clearLights</div>
-          <div class="web-api-card__sig">clearLights() &rarr; viewer</div>
-          <p class="web-api-card__desc">
-            Removes every light from the scene, including the default 3-point
-            studio rig. Use this when you want a fully custom lighting setup.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.createBox / Sphere / Cylinder</div>
-          <div class="web-api-card__sig">createBox(center, [w,h,d], [r,g,b,a])</div>
-          <p class="web-api-card__desc">
-            Procedural primitives built as inline glTF — no external model file needed.
-            Perfect for quick prototypes, physics placeholders, or ground planes.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.playAnimation</div>
-          <div class="web-api-card__sig">playAnimation(index=0, loop=true)</div>
-          <p class="web-api-card__desc">
-            Plays a glTF keyframe animation with full skinning and morph-target support.
-            Use <code>stopAnimation()</code> to return to the rest pose.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.setBloom</div>
-          <div class="web-api-card__sig">setBloom(true | false | {strength, resolution, threshold})</div>
-          <p class="web-api-card__desc">
-            Toggles the bloom post-processing effect for cinematic highlights
-            on emissive materials. Fine-tune strength and threshold for dramatic looks.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.createText / Image / Video</div>
-          <div class="web-api-card__sig">createText({text, fontSize, color, position, billboard})</div>
-          <p class="web-api-card__desc">
-            In-scene HUD elements: rich text billboards, 2D images, and looping
-            videos rendered as world-space quads.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.clearScene</div>
-          <div class="web-api-card__sig">clearScene() &rarr; viewer</div>
-          <p class="web-api-card__desc">
-            Removes all loaded models, primitives, and media nodes from the scene.
-            Lights, IBL, and camera are preserved.
-          </p>
-        </div>
-
-        <div class="web-api-card reveal card">
-          <div class="web-api-card__name">viewer.dispose</div>
-          <div class="web-api-card__sig">dispose()</div>
-          <p class="web-api-card__desc">
-            Cleans up all GPU resources, removes event listeners,
-            and stops the render loop. Call when removing the viewer.
-            Safe to call more than once; loads still in flight are cancelled
-            and their promises reject with an <code>AbortError</code>.
-          </p>
-        </div>
-      </div>
+<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in metres.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.destroy</h3><code class="web-api-card__sig">destroy()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
     </div>
   </section>
 
@@ -579,7 +395,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/desktop-filament/">Desktop quickstart</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
 <div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 </div></div>

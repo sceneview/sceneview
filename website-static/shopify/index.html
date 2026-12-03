@@ -36,9 +36,9 @@
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
-<main id="main">
+<main id="main"><p class="app-context">An app built with SceneView · <a href="/#built-with-sceneview">Built with SceneView</a></p>
 <section class="hero shopify-hero" aria-labelledby="hero-title">
 <div class="hero-copy">
 <div class="shopify-brand"><img src="/shopify/shopify3d-icon.svg" width="48" height="48" alt=""><span>SceneView <b>Shopify 3D</b></span></div>
@@ -81,7 +81,7 @@
 <div class="plans-grid"><article class="plan plan-free card" data-plan="fix" aria-labelledby="plan-free">
 <p class="plan-kicker">Start here · no card</p>
 <h3 id="plan-free">Android AR fix</h3>
-<p class="plan-price"><strong data-field="price">$0</strong><span>Free</span></p>
+<p class="plan-price"><strong data-field="price">$0</strong> <span>· Free</span></p>
 <ul>
 <li>Your existing native Shopify 3D models</li>
 <li>No product limit</li>
@@ -92,7 +92,7 @@
 </article><article class="plan card" data-plan="sceneview" aria-labelledby="plan-sceneview">
 <p class="plan-kicker">Photo to 3D</p>
 <h3 id="plan-sceneview">SceneView</h3>
-<p class="plan-price"><strong data-field="price">$49</strong><span>USD / 30 days</span></p>
+<p class="plan-price"><strong data-field="price">$49</strong> <span>/ 30 days</span></p>
 <ul>
 <li>7-day free trial</li>
 <li>Up to <strong data-field="products">10</strong> products with a live generated model</li>
@@ -103,7 +103,7 @@
 </article><article class="plan card" data-plan="pack" aria-labelledby="plan-pack">
 <p class="plan-kicker">Generation credits</p>
 <h3 id="plan-pack">Pack of 5</h3>
-<p class="plan-price"><strong data-field="price">$19</strong><span>USD one-time</span></p>
+<p class="plan-price"><strong data-field="price">$19</strong> <span>one-time</span></p>
 <ul>
 <li>5 Photo-to-3D results</li>
 <li>Approved on Shopify’s screen, including during the trial</li>
@@ -117,11 +117,11 @@
 <section class="section faq" aria-labelledby="faq-title">
 <div><h2 id="faq-title">A few good questions</h2><a class="text-link" href="https://3d.sceneview.dev/support">More support &amp; billing details</a></div>
 <div class="faq-list">
-<details><summary>Does it work on Android and iOS?</summary><p>Yes, on compatible devices. The free Online Store 2.0 app block restores Android Chrome WebXR AR for existing native Shopify 3D models and supports iOS Quick Look. Add it in a theme that supports app blocks. Native gallery rendering depends on your theme’s 3D media support.</p></details>
-<details><summary>What if the generated model is wrong?</summary><p>Inspect each model and its material checks before publishing. You can discard a result: up to 10 discards per billing period return their credit, and the app warns you before a discard would use one. Failed generations return their credit. Nothing goes live until you approve and publish.</p></details>
-<details><summary>Do I need 3D skills?</summary><p>No 3D studio or coding is needed. Choose a product photo, enter a measured height or width, check the result, and publish it as native Shopify 3D media. You provide the real measurement; the generated shape is an AI approximation.</p></details>
-<details><summary>Which products work best?</summary><p>Start with one solid, matte object on a plain background. Glass, chrome, shiny surfaces, open handles, and very thin parts can produce poor results. Review the shape and materials carefully before publishing.</p></details>
-<details><summary>How does billing work?</summary><p>The Android AR fix is free, with no card. The SceneView plan is one recurring Shopify charge of $49 USD every 30 days after a 7-day free trial; generation packs are $19 for 5 results, each approved on Shopify’s screen. Cancel from the Plan page; published models stay on your products as native Shopify media. See support for full billing details.</p></details>
+<details class="faq-item"><summary>Does it work on Android and iOS?</summary><p>Yes, on compatible devices. The free Online Store 2.0 app block restores Android Chrome WebXR AR for existing native Shopify 3D models and supports iOS Quick Look. Add it in a theme that supports app blocks. Native gallery rendering depends on your theme’s 3D media support.</p></details>
+<details class="faq-item"><summary>What if the generated model is wrong?</summary><p>Inspect each model and its material checks before publishing. You can discard a result: up to 10 discards per billing period return their credit, and the app warns you before a discard would use one. Failed generations return their credit. Nothing goes live until you approve and publish.</p></details>
+<details class="faq-item"><summary>Do I need 3D skills?</summary><p>No 3D studio or coding is needed. Choose a product photo, enter a measured height or width, check the result, and publish it as native Shopify 3D media. You provide the real measurement; the generated shape is an AI approximation.</p></details>
+<details class="faq-item"><summary>Which products work best?</summary><p>Start with one solid, matte object on a plain background. Glass, chrome, shiny surfaces, open handles, and very thin parts can produce poor results. Review the shape and materials carefully before publishing.</p></details>
+<details class="faq-item"><summary>How does billing work?</summary><p>The Android AR fix is free, with no card. The SceneView plan is one recurring Shopify charge of $49 USD every 30 days after a 7-day free trial; generation packs are $19 for 5 results, each approved on Shopify’s screen. Cancel from the Plan page; published models stay on your products as native Shopify media. See support for full billing details.</p></details>
 </div>
 </section>
 <section class="section shopify-finale" aria-labelledby="install-title"><img src="/shopify/shopify3d-icon.svg" width="64" height="64" alt=""><div><h2 id="install-title">Start with the free AR fix</h2><p>Use the models you have. Create the ones you need.</p></div><a class="button primary btn btn--secondary" href="https://3d.sceneview.dev">See the app</a></section>
@@ -130,7 +130,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/desktop-filament/">Desktop quickstart</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
 <div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 </div></div>

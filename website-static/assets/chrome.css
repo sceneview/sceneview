@@ -152,3 +152,8 @@ body .app-capture-figure figcaption{font:var(--web-small);color:var(--text-dim);
 body .masthead button{font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--text);border:1px solid var(--outline);border-radius:var(--radius-full);padding:var(--space-8) var(--space-12);min-height:40px;background:var(--page);cursor:pointer;}
 
 body[data-sheet-geometry-demo] .geometry-toolbar{width:100%;display:flex;flex-wrap:wrap;gap:var(--space-12);}
+
+/* Header geometry is shared by the static site and the generated docs. */
+body .masthead button{box-sizing:border-box;display:inline-flex;align-items:center;gap:var(--space-8);letter-spacing:0;line-height:20px;}
+body .masthead #theme-toggle{margin-left:0;}
+body .masthead nav[aria-label="Main navigation"] a::before{content:none;}

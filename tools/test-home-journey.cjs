@@ -19,7 +19,7 @@ test('release assembly resolves dependency and schema from VERSION_NAME and writ
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sceneview-version-test-'));
   try {
     fs.writeFileSync(path.join(dir,'index.html'), 'implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}") SDK EOL {{SCENEVIEW_EOL_VERSION}}; demo {{SCENEVIEW_APPLE_DEMO_VERSION}}');
-    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir],{encoding:'utf8'});
+    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir,'--deprecation',path.join(process.env.SITE_ASSET_ROOT || '.', 'DEPRECATION.md')],{encoding:'utf8',env:{...process.env,GITHUB_STARS:'1312'}});
     assert.equal(result.status,0,result.stderr);
     const version = fs.readFileSync('gradle.properties','utf8').match(/^VERSION_NAME=(.+)$/m)[1];
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'version.json'))).version,version);

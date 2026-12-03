@@ -36,7 +36,7 @@
     const seen = new Set();
     const cards = members.filter(row => {
       const key = row.profile || row.name;
-      if (row.role !== 'BACKER' || row.isActive === false || !row.name || seen.has(key)) return false;
+      if (['guest', 'sceneview for android', 'sceneview'].includes(row.name?.trim().toLowerCase()) || row.profile?.replace(/\/$/, '') === origin || row.role !== 'BACKER' || row.isActive === false || !row.name || seen.has(key)) return false;
       seen.add(key); return true;
     }).map(row => {
       const card = document.createElement('article'); card.className = 'card';

@@ -366,7 +366,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   const tiers = element(), members = element(), status = element();
   const responses = [
     {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
-    [{role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
+    [{role: 'BACKER', name: ' Guest '}, {role: 'BACKER', name: 'SceneView for Android'}, {role: 'BACKER', name: 'SceneView project', profile: 'https://opencollective.com/sceneview/'}, {role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
   ];
   await runInNewContext(read('assets/sponsors.js'), {
     URL, Intl, AbortSignal,

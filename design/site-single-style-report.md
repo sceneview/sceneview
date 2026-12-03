@@ -1,3 +1,66 @@
+# Pass 12a — site pages after the blind pass-11 review
+
+Status: source corrections and automated checks complete; **visual acceptance is still pending**. No commit, push or PR was made, as requested for this pass. No files under `docs/`, `samples/`, `.well-known/` or the generated `website-static/js/sceneview-web.js` bundle were changed.
+
+Read `DESIGN.md`, both supplied reviews, and all supplied site screenshots (`/private/tmp/claude-501/cap-p11/sceneview/*-{d,m}.jpg`) before editing the corresponding pages. Contact sheets used for inspection are `/private/tmp/p12-before-0.jpg` through `p12-before-7.jpg`; the Playground desktop crop was also inspected at full width. The table below distinguishes what was seen in those **before** captures from the resulting source changes. It does not claim that after captures were observed.
+
+## Point-by-point changes
+
+| Brief | Pages and files | Before capture → screen change implemented |
+|---|---|---|
+| 1 · C1 | All static headers, home GitHub action; `tools/prepare-site.py`, `.github/workflows/docs.yml` | Empty GitHub star spans → `{{GITHUB_STARS}}` is resolved once at build time from an explicit count or GitHub, optionally authenticated with `GITHUB_TOKEN`. Counts use compact rounding; invalid/unavailable/zero values remove the entire span. A live API read returned **1393**, displayed as **1.4k**. The workflow supplies its existing GitHub token. The browser does not fetch star data; GitHub was removed from static CSP connect sources. Rerun's existing interception of its third-party viewer's update request remains local and does not send that request. |
+| 2 · C2 | `assets/v2.css`, `assets/chrome.css`; all headers | The redundant Menu capsule was visible next to the five desktop links → the component layer now hides it above 820 px and retains the mobile menu. Shared chrome normalizes header button sizing, theme-button margin and current-link pseudo-elements. **Pixel equality with `/docs/quickstart/` has not been measured.** The docs template's empty star span remains a 12b integration concern; this pass does not edit docs. |
+| 3 · Web API | `web.html`, `playground.html`, `assets/spatial.js`, `tools/test-site-viewer-api.cjs` | Uppercase helper code and 18 incompatible API cards → lowercase `sceneview.createViewer`, promise-based loading, numeric `setCameraOrbit(theta, phi, distance)`, `setCameraTarget`, and `destroy`. Checked against the actual `sceneview-web` Main.kt registry and TypeScript declarations in the main repository/HEAD. Public snippets explain that the site's live preview uses a separate internal helper. Install cards now contain scrollable `pre/code` blocks and Copy buttons. The bundler example imports the package for its side effect, then reads `window.sceneview`. Intro says Alpha; the Android production-equivalence and bundle-size claims were removed. |
+| 4 · Docs entry | `docs.html` | Supported-platform detour → meta refresh and canonical point directly to `/docs/`, with a one-line fallback. The five navigation links and shared footer remain to preserve the existing contract. |
+| 5 · App identity | `shopify/index.html`, `photo-to-3d-shopify.html`, `furniture-fit-stairs-doors.html`, `ai-3d-ar-app-android.html`, home section anchor, `v2.css` | Four app pages appeared without context; Shopify had touching icon/text and concatenated prices → each opens with “An app built with SceneView” linking to `/#built-with-sceneview`. Visible package labels are replaced by “Android app”; store URLs retain their IDs. Shopify is the single app page. The photo article is short and links to it, without a repeated screenshot or prices. Shopify prices contain actual spaces (`$0 · Free`, `$49 / 30 days`, `$19 one-time`), icon gap is 16 px, main uses the shared width/gutter, and FAQs use the shared details treatment. |
+| 6 · Viewer roles | `demos/index.html`, `embed/index.html`, `preview/index.html`, `preview/embed.html`, `open/index.html`, `view.html`, `v2.css` | Demos duplicated Playground; embed had site chrome and two signatures; preview had two bars and no mobile gutter → Demos is a short directory linking to Playground and Showcase. Embed contains only the iframe viewer and one “Powered by SceneView” link. Preview retains only the main site header, uses the page ground and site gutters. Model viewers accept both `?model=` and `?url=`; old links remain valid. The coherence checker explicitly requires zero header/footer only for the iframe endpoint and retains the regular-page contract elsewhere. |
+| 7 · Layout | `ai-3d.html`, `production.html`, `companies.html`, `platforms-showcase.html`, `web.html`, `geometry-demo.html`, `scene-lab.html`, `go/*`; shared `v2.css` | AI preview was a narrow slice and mobile chat clipped → poster returns to normal 4:3 flow and chat has no maximum height. Production's heading appeared below its paragraph → explicit desktop grid rows place the heading first. Company action text can wrap inside its border and status pills cannot break inside words. Platform support gets the shared container/gutter. Web's badge leaves the activation control's position. Geometry attribution wraps as a single aligned group. Scene Lab grid children can shrink and its Models table has its own bordered scroll area. Go pages have 24 px flow spacing and wrapped action rows. **375/1440 overflow measurements are pending browser access.** |
+| 8 · C3 | `rerun/index.html`, `v2.css` | Second full-width recording toolbar, truncated URL and icon-only mobile action → recording controls now sit inside the page intro on the site grid; one page h1 remains. Share/Open in app keep labels on mobile. Loaded metadata can appear inside that intro. URL placeholder reads “Recording URL (.rrd)”, input wraps independently of Load, and Play badge has padding/margin. |
+| 9 · Showcase | `showcase.html`, `assets/demos/web-catalogue.webp`, `v2.css` | Duplicate dark car Web Demo with Sketchfab copy → one Web Demo card, linking to `/web-demo/`, uses the supplied current light capture showing the KitchenAid mixer and SceneView/Icosa Gallery/Poly Haven catalogues. Apple-demo sentence removed. Play action uses the same outlined button as other actions. The live section now contains Geometry only. **`samples/web-demo/site/` is not extracted in this worktree and was not edited; adding the Web Demo return link remains for its owner.** |
+| 10 · Contradictions | `companies.html`, `ai-3d.html`, `web.html` | Weekly-release claim and old Kotlin names → companies states “Releases are published without a fixed schedule,” consistent with the dated entries inspected in `CHANGELOG.md`; code names are `SceneView`/`ARSceneView`; Android TV stays Alpha. `/comparison/` is an existing redirect to `/docs/comparison/`, so its monthly-release claim and any conflicting docs platform labels must be reconciled in 12b. No docs source changed here. |
+| 11 · Public copy | `use-cases.html`, `scene-lab.html`, `companies.html`, `credits.html`, `assets/sponsors.js` | In-review issue notes, raw filenames, unexplained metrics and self/Guest sponsor entries → room page title is “Room scan — SceneView”, removes review/issue blocks and replaces the terrace bug log with measurement guidance. Third SwiftUI note is a disclosure like the others. Source links say what the code does. Scene Lab has a session-measurement intro and SceneView title suffix. Sponsor script filters Guest, the project name and the collective's own profile. Policy/support/governance/credit links use readable labels. The terminal output no longer has a shell prompt. |
+| 12 · Playground | `playground.html`, `assets/spatial.js`, `assets/posters/dragon-web.webp` | AR photograph and a pre-load placeholder → a real studio-rendered dragon thumbnail copied from the repository's Web Demo assets, plus useful public-package code before 3D activation. Generated orbit/target coordinates have at most three decimals, with numeric argument validation. Files requiring conversion get a clear GLB-export placeholder rather than a copyable internal converter call. The products link now explains that the gallery offers models to inspect. |
+| 13 · P3 | home, Teams, sponsors, app FAQ, privacy, credits, viewer; `v2.css` | Two-card home rows left an empty third column → two equal columns, one on mobile. Teams offers sit in three compact columns, one on mobile. Open Collective buttons use their label width. Adoption destination links are underlined. Open FAQ question gets the same surface/border/padding as closed questions. Home's “Open a model” uses an existing transparent car render; the white-backed Expressive Robot thumbnail is omitted from its credit entry while preserving its attribution. Viewer product thumbnails get the outline role as a mid-tone ground in dark mode so black objects remain readable. Privacy table terms do not split inside words and the table scrolls within its container. Web Demo product-thumbnail styling belongs to the unextracted sample and remains unchanged. |
+| C4 · Direct docs links | Shared static footers and legacy AI/SwiftUI entry links | Desktop quickstart now goes directly to `/docs/compose-multiplatform/`. Static links to retired SwiftUI codelabs go directly to the retirement policy; the AI entry goes to the reference-and-prompts section. No docs page was edited. |
+
+## Verification
+
+Actual output from the checks run for this pass:
+
+```text
+node website-static/tools/check-coherence.mjs
+Website coherence OK (39 public pages, 39 stylesheets).
+
+node tools/check-docs-coherence.mjs
+Docs coherence OK (62 Markdown pages; 246 documented historical/external version occurrences).
+
+SITE_ASSET_ROOT=/private/tmp/sceneview-site-tests node --test tools/test-*.cjs
+# tests 155
+# pass 155
+# fail 0
+
+python3 tools/test-prepare-site.py
+Ran 3 tests
+OK
+
+python3 tools/test_generate_sitemap.py
+Ran 8 tests
+OK
+
+git diff --check
+(no output; exit 0)
+```
+
+The JavaScript suite includes the five-link contract, internal-helper API checks, a new public-package example execution/argument check, model framing, renderer activation gating, tone mapping, sponsor self/Guest filtering and the existing model-conversion checks. Existing model/catalogue checks now consistently respect `SITE_ASSET_ROOT`, because this worktree omits the physical GLBs and asset manifests. No Gradle build or device test is relevant to the HTML/CSS/build-script changes.
+
+Browser QA was attempted through a locally assembled site at `http://127.0.0.1:8912`: Playwright's installed Chrome exited immediately with `SIGABRT` (`browserType.launch: Target page, context or browser has been closed`). The integrated browser then returned `The browser access host is unavailable`. Consequently there are **no new pass-12 screenshots, no observed pixel comparison, no measured overflow assertion and no blind after-review**. Logs: `/private/tmp/p12-browser.log`, `/private/tmp/p12-all-tests.log`, `/private/tmp/p12-public-tests.log`. The screenshot harness is `/private/tmp/p12-browser.cjs`; its intended cases are 375×812 and 1440×900, light and dark. This must run once browser access is available before visually accepting the pass. A Blender attempt to rerender the credits thumbnail also aborted; no generated result was used.
+
+Deferred to 12b: docs-only P1/P2 items, comparison/changelog content reached through docs redirects, docs-header star integration and pixel comparison, Android-TV labels inside docs. Local missing platform GLBs, raw local 404 and “preview could not load” artifacts were not treated as site defects.
+
+Device actions: **none**. No adb commands, installation, uninstallation, app launches, emulator operations or server start/stop on any device. Only the task's local HTTP preview was started and stopped.
+
+---
+
 # PR 1 pass 6 — source corrections, 2026-12-03
 
 This section is the current handoff; the older pass reports below are historical. The checkout was clean at the start. Changes remain unstaged and uncommitted, following the explicit pass-6 instruction. No push, publication or PR action was attempted.

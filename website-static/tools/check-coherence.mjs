@@ -154,10 +154,12 @@ function checkPage(file) {
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
   const canvases = [...html.matchAll(/<(?:canvas|model-viewer)\b/gi)];
   if (canvases.length > 1) report(file, source, canvases[1].index, 'more than one eager viewer');
-  for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== 1)
-    report(file, source, 0, `public pages require one ${tag}`);
+  // The documented iframe endpoint deliberately has no site chrome.
+  const iframe = relative(root, file).split(sep).join('/') === 'embed/index.html';
+  for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== (iframe ? 0 : 1))
+    report(file, source, 0, iframe ? `iframe must omit ${tag}` : `public pages require one ${tag}`);
   const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
-  if (JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html']))
+  if (!iframe && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/playground.html', '/docs/', '/production.html', '/sponsors.html']))
     report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.

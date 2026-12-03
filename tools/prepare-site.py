@@ -1,9 +1,35 @@
 #!/usr/bin/env python3
-"""Resolve static-site release placeholders from the canonical Gradle property."""
+"""Resolve release placeholders and GitHub stars before the static site deploys."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
+from urllib.request import Request, urlopen
+
+
+def github_stars():
+    """Resolve once per build; credentials never enter the generated HTML."""
+    raw = os.environ.get('GITHUB_STARS')
+    if raw is None:
+        headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'sceneview-site-build'}
+        if os.environ.get('GITHUB_TOKEN'):
+            headers['Authorization'] = 'Bearer ' + os.environ['GITHUB_TOKEN']
+        try:
+            request = Request('https://api.github.com/repos/sceneview/sceneview', headers=headers)
+            with urlopen(request, timeout=10) as response:
+                raw = json.load(response).get('stargazers_count')
+        except Exception:
+            return ''
+    try:
+        count = int(raw)
+        if count <= 0:
+            return ''
+        if count < 1000:
+            return str(count)
+        return f'{count / 1000:.1f}'.removesuffix('.0') + 'k'
+    except (ValueError, TypeError, OverflowError):
+        return ''
 
 
 def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md"):
@@ -16,13 +42,15 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
     demo_eol = re.search(r'^\| SceneView Demo for iOS[^\n]*?\| (\d+\.\d+\.\d+) \|', policy, re.M)
     if not sdk_eol or not demo_eol:
         raise ValueError('Missing canonical package/demo retirement versions in DEPRECATION.md')
-    replacements = {'{{SCENEVIEW_VERSION}}': version,
+    replacements = {'{{GITHUB_STARS}}': github_stars(),
+                    '{{SCENEVIEW_VERSION}}': version,
                     '{{SCENEVIEW_EOL_VERSION}}': sdk_eol[1],
                     '{{SCENEVIEW_APPLE_DEMO_VERSION}}': demo_eol[1]}
     for path in source.rglob('*.html'):
         text = path.read_text()
         for token, value in replacements.items():
             text = text.replace(token, value)
+        text = re.sub(r'<span\b[^>]*\bdata-github-stars[^>]*>\s*</span>', '', text)
         path.write_text(text)
     (source / 'version.json').write_text(json.dumps({'version': version}) + '\n')
     print(f'Static website version: {version}')

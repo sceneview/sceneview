@@ -38,6 +38,7 @@ on:
       - 'website-static/**'
       - 'gradle.properties'
       - 'tools/prepare-site.py'
+      - 'tools/test-prepare-site.py'
       - 'tools/test-home-journey.cjs'
       - 'tools/test-site-consistency.cjs'
       - 'tools/test-docs-changelog.py'
@@ -112,7 +113,12 @@ jobs:
       - name: Generate static website sitemap
         run: python3 tools/generate-sitemap.py
 
+      - name: Test build-time website data
+        run: python3 tools/test-prepare-site.py
+
       - name: Resolve static website version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/prepare-site.py
 
       # ── 1. Copy static website (marketing site — root) ─────────────────

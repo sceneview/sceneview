@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.github.com; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
   <script>
     (function() {
       try {
@@ -19,7 +19,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH). -->
   <script src="/assets/analytics.js"></script>
-  <title>3D Scan use cases — replay a room, floor area, room outline | SceneView</title>
+  <title>Room scan — SceneView</title>
   <meta name="description" content="Three things a 3D scan of a room, taken with a phone, is good for today with SceneView: replay a room later, read how much floor it covers, draw its outline. A picture and the smallest code for each.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/use-cases.html">
@@ -59,7 +59,7 @@
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
 <a href="/sponsors.html">Sponsors</a></nav>
-<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars></span></a>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
   <main class="uc-page">
@@ -71,7 +71,7 @@
         <h1 class="uc-hero__title">Three things a 3D scan of a room is good for</h1>
         <p class="uc-hero__lead lead">Walk around a room with a phone. SceneView keeps what the camera understood &mdash; the floor, the walls, the path you took &mdash; and can play it back. Here is what that gives you today: a picture from the demo app, what it does and does not do, and the smallest code behind it.</p>
 
-        <nav class="uc-index" aria-label="Use cases on this page">
+        <nav class="uc-index" aria-label="Room scan examples">
           <a class="uc-index__item card" href="#remember-the-room">
 
             <span class="uc-index__title">Remember how the room looked</span>
@@ -113,9 +113,7 @@
           </figure>
 
           <div class="uc-facts fact-grid">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live badge">Works today</span>
-            </div>
+
 
             <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
@@ -225,7 +223,7 @@
             <span class="uc-sources__label">Sample source</span>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRerunDemo.kt" target="_blank" rel="noopener">ARRerunDemo.kt</a>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunScan.kt" target="_blank" rel="noopener">RerunScan.kt</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">RerunReplayScene.kt</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">Recorded room replay</a>
             <a href="https://github.com/sceneview/sceneview/tree/main/samples/ios-demo/SceneViewDemo/Views/Demos/Rerun" target="_blank" rel="noopener">iOS demo: Rerun/</a>
           </p>
         </div>
@@ -250,16 +248,11 @@
             </div>
             <figcaption>The same replay, top of the screen. The last line is the room: two lengths and the floor they make.</figcaption>
           </figure>
-          <div class="uc-coming card">
-            <span class="uc-pill uc-pill--soon badge">In review, not in the app yet</span>
-            <p>A room size that holds steady while you are still scanning (<a href="https://github.com/sceneview/sceneview/pull/4399" target="_blank" rel="noopener">#4399</a>), and the room size in the iPhone demo (<a href="https://github.com/sceneview/sceneview/pull/4402" target="_blank" rel="noopener">#4402</a>).</p>
-          </div>
+
           </div>
 
           <div class="uc-facts fact-grid">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live badge">Works today, as an estimate</span>
-            </div>
+
 
             <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
@@ -273,7 +266,7 @@
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li>It is an estimate, never a surveyed figure. It grows as you walk, and floor hidden under a bed or a sofa is not counted until the camera has seen it.</li>
-                <li>The demo's rectangle reads right on the bundled room and too large on big or open spaces: a terrace of about 11.8 &times; 5.8 m read 19 &times; 8.6 m (<a href="https://github.com/sceneview/sceneview/issues/4328" target="_blank" rel="noopener">#4328</a>).</li>
+                <li>Room measurements are estimates. Check dimensions on site before making fitting decisions.</li>
                 <li>The rectangle is demo code to copy. The code below uses the SDK alone and counts the floor the camera has seen, which is a different, smaller figure.</li>
               </ul>
             </div>
@@ -420,10 +413,7 @@
           </figure>
 
           <div class="uc-facts fact-grid">
-            <div class="uc-status">
-              <span class="uc-pill uc-pill--live badge">On screen today</span>
-              <span class="uc-pill uc-pill--soon badge">No plan file</span>
-            </div>
+
 
             <div class="uc-block card">
               <h3 class="uc-block__title">What you get</h3>
@@ -517,12 +507,12 @@
 }</code></pre>
             </div>
           </div>
-          <p class="uc-code__intro"><strong>SwiftUI (end of life):</strong> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p>
+          <details class="uc-fold"><summary>SwiftUI (end of life)</summary><p> ARKit gives the same corners, <code>ARPlaneAnchor.geometry.boundaryVertices</code>, inside <code>ARSceneView.onFrame</code> as in the floor example above. There is no ready-made outline or room measure in SceneViewSwift today.</p></details>
           <p class="uc-sources">
             <span class="uc-sources__label">Sample source</span>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">RoomMeasure.kt (outline and lengths)</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">RerunReplayScene.kt</a>
-            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RerunExportFormat.kt" target="_blank" rel="noopener">RerunExportFormat.kt</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RoomMeasure.kt" target="_blank" rel="noopener">Room outline and lengths</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">Recorded room replay</a>
+            <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/internal/RerunExportFormat.kt" target="_blank" rel="noopener">Recording export format</a>
           </p>
         </div>
       </article>
@@ -547,7 +537,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/desktop-filament/">Desktop quickstart</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a></div>
 <div><p>Demos</p><a href="/playground.html">Playground</a><a href="/view.html">View</a><a href="/showcase.html">Showcase</a><a href="/geometry-demo.html">Geometry</a><a href="/web.html">Web</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 </div></div>

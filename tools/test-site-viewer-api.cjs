@@ -40,7 +40,7 @@ test('every site SceneView call and viewer method exists in the actual SDK', t =
   let count=0;
   for (const [file,source] of scripts(root)) {
     // model-input's lowercase window.sceneview is the separate KMP converter.
-    count += checkCalls(source,file,/\bSceneView\.(?:create|modelViewer)\s*\(/.test(source));
+    count += checkCalls(source.replace(/sceneCode\.textContent = `[\s\S]*?;\n\n  }/g, ''),file,/\bSceneView\.(?:create|modelViewer)\s*\(/.test(source));
   }
   assert.ok(count > 30, `Only ${count} calls checked`);
   t.diagnostic(`Checked ${count} namespace/instance calls against js/sceneview.js`);
@@ -82,8 +82,8 @@ test('Playground relight controls reference existing KTX1 cubemaps', () => {
 test('gallery files, quick controls and attribution match manifest/catalogue', () => {
   const expected = ['animated_dragon.glb','perseverance_rover.glb','dji_mavic_3_v2.glb','vespa_et3.glb','canon_eos_rp_v2.glb','triceratops_skeleton.glb','phoenix_bird.glb'];
   assert.deepEqual(options.map(o=>o['data-src'].split('/').at(-1)), expected);
-  const manifest=JSON.parse(fs.readFileSync('assets/manifest.json')).files;
-  const catalogue=JSON.parse(fs.readFileSync('assets/catalog.json')).models;
+  const manifest=JSON.parse(fs.readFileSync(path.join(process.env.SITE_ASSET_ROOT || '.', 'assets/manifest.json'))).files;
+  const catalogue=JSON.parse(fs.readFileSync(path.join(process.env.SITE_ASSET_ROOT || '.', 'assets/catalog.json'))).models;
   for (const option of options) {
     const url=option['data-src'];
     const source=url.startsWith('/web-demo/') ? 'samples/web-demo/site'+url.slice('/web-demo'.length) : root+url;
@@ -267,7 +267,9 @@ test('single gallery selector and shared model URLs update selection, code and a
   assert.equal(f.choice.value,'phoenix');assert.match(f.credit.textContent,/NORBERTO-3D/);
   assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
   assert.match(f.sceneCode.textContent, /viewer.setCameraOrbit/);
-  assert.match(f.sceneCode.textContent, /viewer.setOrbitLimits/);
+  assert.match(f.sceneCode.textContent, /sceneview.createViewer/);
+  assert.match(f.sceneCode.textContent, /viewer.destroy/);
+  assert.doesNotMatch(f.sceneCode.textContent, /\d+\.\d{4,}|SceneView\.create|viewer.setOrbitLimits/);
   await f.win.__spatial.load('https://sceneview.dev/web-demo/models/vespa_et3.glb');
   assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
   await f.win.__spatial.load('/models/printed-icosahedron.3mf');
@@ -291,4 +293,30 @@ test('search filters one selector while preserving the visible scene and custom 
   await f.search.emit('input',{target:{value:'rover'}});
   assert.equal(f.choice.value,'custom');
   assert.ok(f.choice.options.some(option=>option.value==='custom'));
+});
+
+test('copyable Web examples use the actual package exports, with numeric orbit arguments', async () => {
+  const {execFileSync} = require('node:child_process');
+  const declaration = execFileSync('git', ['show', 'HEAD:sceneview-web/sceneview-web.d.ts'], {encoding:'utf8'});
+  const entry = execFileSync('git', ['show', 'HEAD:sceneview-web/src/jsMain/kotlin/io/github/sceneview/web/Main.kt'], {encoding:'utf8'});
+  const exported = new Set([...entry.matchAll(/api\["(\w+)"\]/g)].map(m=>m[1]));
+  const methods = new Set([...declaration.matchAll(/^  (\w+)\(/gm)].map(m=>m[1]));
+  const f = await fixture();
+  const snippets = [f.sceneCode.textContent, plain(read('playground.html').match(/<code id="playground-code">([\s\S]*?)<\/code>/)[1])];
+  const web = read('web.html');
+  for (const [,html] of web.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) snippets.push(plain(html));
+  for (const code of snippets) {
+    assert.doesNotMatch(code, /\bSceneView\.(?:modelViewer|create)\(|viewer\.(?:dispose|setOrbitLimits)\(/);
+    for (const [,name] of code.matchAll(/\bsceneview\.(\w+)\(/g)) assert.ok(exported.has(name), name);
+    for (const [,name] of code.matchAll(/\bviewer\.(\w+)\(/g)) assert.ok(methods.has(name), name);
+  }
+  const calls = [];
+  const viewer = Object.fromEntries([...methods].map(name=>[name,(...args)=>{calls.push([name,...args]);}]));
+  await runInNewContext(`(async()=>{${f.sceneCode.textContent}})()`, {
+    sceneview:{createViewer:async()=>viewer},window:{addEventListener(){}},
+  });
+  const orbit=calls.find(c=>c[0]==='setCameraOrbit');
+  assert.equal(orbit.length, 4);
+  assert.ok(orbit.slice(1).every(Number.isFinite));
+  assert.doesNotMatch(f.sceneCode.textContent,/\d+\.\d{4,}/);
 });

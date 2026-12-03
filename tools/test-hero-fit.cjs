@@ -10,7 +10,7 @@ runInNewContext(readFileSync('website-static/assets/hero-fit.js', 'utf8'), conte
 const fit = context.SVHeroFit.fit;
 
 test('the baked animation envelope matches the actual deployed GLB', () => {
-  const bytes = readFileSync(envelope.source);
+  const bytes = readFileSync(require('node:path').join(process.env.SITE_ASSET_ROOT || '.', envelope.source));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), envelope.sha256);
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
   assert.equal(envelope.clips.length, gltf.animations.length);
@@ -63,7 +63,7 @@ test('invalid viewports cannot produce a broken camera', () => {
 
 const roverEnvelope = JSON.parse(readFileSync('website-static/assets/rover-bounds.json'));
 test('rover framing envelope belongs to the deployed model and covers every animation clip', () => {
-  const bytes = readFileSync(roverEnvelope.source);
+  const bytes = readFileSync(require('node:path').join(process.env.SITE_ASSET_ROOT || '.', roverEnvelope.source));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), roverEnvelope.sha256);
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
   assert.equal(roverEnvelope.clips.length, gltf.animations.length);

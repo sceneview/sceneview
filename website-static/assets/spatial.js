@@ -25,19 +25,22 @@
     if (!sceneCode || !sceneLoaded) return;
     const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
     const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
-    sceneCode.textContent = `// Include /js/filament/filament.js and /js/sceneview.js first.
-${converted ? '// Include /assets/model-input.js to pack glTF resources or convert 3MF.\n' : ''}const viewer = await SceneView.create("canvas", {
-  transparent: true, fov: 32, autoRotate: ${!paused},
-  iblUrl: ${JSON.stringify(stage.querySelector('[aria-pressed="true"][data-ibl]')?.dataset.ibl || '/environments/neutral_ibl.ktx')},
-  iblIntensity: ${IBL_INTENSITY}, lightIntensity: 90000
-});
-await viewer.loadModel(${converted ? `await SVModelInput.prepare(${source})` : source});
-viewer.setCameraOrbit(${JSON.stringify(fittedOrbit)});
-viewer.setOrbitLimits(${JSON.stringify(fittedLimits)});${paused ? '' : `\nviewer.playAnimation(${clip}, true);`}`;
+    const round = value => Number(value.toFixed(3));
+    const orbit = fittedOrbit;
+    const radius = orbit?.radius || 3;
+    const height = orbit ? orbit.height - orbit.target[1] : 1;
+    const distance = Math.hypot(radius, height);
+    sceneCode.textContent = `// Load the sceneview-web browser bundle first.
+${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await sceneview.createViewer("canvas");
+await viewer.loadModel(${converted ? '"converted-model.glb"' : source});
+viewer.setAutoRotate(${!paused});${orbit ? `\nviewer.setCameraTarget(${orbit.target.map(round).join(', ')});
+viewer.setCameraOrbit(${round(orbit.angle ?? 0.55)}, ${round(Math.acos(height / distance))}, ${round(distance)});` : ''}
+window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
+
   }
   const poster = stage.querySelector('.scene-poster');
   const modelOptions = modelChoice ? [...modelChoice.options] : [];
-  const posters = {dragon:'/assets/posters/dragon.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/models/platforms/thumbnails/phoenix_bird.webp'};
+  const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/models/platforms/thumbnails/phoenix_bird.webp'};
   document.getElementById('model-search')?.addEventListener('input', event => {
     const term = event.target.value.trim().toLowerCase();
     const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
