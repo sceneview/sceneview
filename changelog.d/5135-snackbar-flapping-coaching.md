@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Demo snackbars no longer blink when AR coaching flaps ([#5135](https://github.com/sceneview/sceneview/issues/5135)).** A message already on screen when an SDK or corner card comes up now keeps its place and its own timer, instead of being cut without an exit animation and shown again with a full timer once the card left — which made tracking-limited coaching blink it and TalkBack read it twice. Only a message that arrives while a card is up waits for it, and is still dropped after ten seconds.

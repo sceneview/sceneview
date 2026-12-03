@@ -419,6 +419,65 @@ class DemoScaffoldBottomBandTest {
     }
 
     @Test
+    fun snackbar_alreadyOnScreen_ridesOutFlappingCoaching() {
+        // #5135: the card used to take the host away, cutting the message, then gave it back
+        // with a fresh timer — a blink and a second TalkBack read on every flap. The host must
+        // stay while the card comes and goes.
+        val cue = mutableStateOf(ArGuidanceCue.NONE)
+        showResetSnackbar(bottomOverlay = null, scene = {
+            Box(Modifier.fillMaxSize()) { ARCoachingOverlay(cue = cue.value) }
+        })
+        composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
+        repeat(3) {
+            composeRule.runOnIdle { cue.value = ArGuidanceCue.TRACKING_LIMITED }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
+            composeRule.runOnIdle { cue.value = ArGuidanceCue.NONE }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
+        }
+    }
+
+    @Test
+    fun snackbar_releasedByACard_isNotCutWhenTheCardComesBack() {
+        val cue = mutableStateOf(ArGuidanceCue.SCAN)
+        showResetSnackbar(bottomOverlay = null, scene = {
+            Box(Modifier.fillMaxSize()) { ARCoachingOverlay(cue = cue.value) }
+        })
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertDoesNotExist()
+        composeRule.runOnIdle { cue.value = ArGuidanceCue.NONE }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
+        composeRule.runOnIdle { cue.value = ArGuidanceCue.TRACKING_LIMITED }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertExists()
+    }
+
+    @Test
+    fun snackbar_aSecondMessageRaisedUnderTheCard_stillWaits() {
+        val cue = mutableStateOf(ArGuidanceCue.NONE)
+        showResetSnackbar(bottomOverlay = null, scene = {
+            Box(Modifier.fillMaxSize()) { ARCoachingOverlay(cue = cue.value) }
+        })
+        composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
+        composeRule.runOnIdle { cue.value = ArGuidanceCue.TRACKING_LIMITED }
+        composeRule.waitForIdle()
+        // Let the first message end beside the card, then raise the same text again: a new
+        // message, which the card holds back.
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertDoesNotExist()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.RESET_ACTION).performScrollTo().performClick()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_CLOSE).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).assertDoesNotExist()
+        composeRule.runOnIdle { cue.value = ArGuidanceCue.NONE }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Demo reset — ready to try again").assertIsDisplayed()
+    }
+
+    @Test
     fun snackbar_aHandDraggedSheet_restoresTheStackRestingLineImmediately() {
         showResetSnackbar(
             bottomOverlay = { Box(Modifier.fillMaxWidth().height(360.dp).testTag(OVERLAY_PROBE)) },
