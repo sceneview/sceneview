@@ -25,9 +25,15 @@
 #   PAGES_POLL_SECONDS        delay between polls, default 20
 #   PAGES_START_GRACE_SECONDS how long to wait for a build of the commit to
 #                             appear before requesting one, default 120
-#   PAGES_BUILD_LIMIT_SECONDS how long one build may stay queued/building
-#                             before it counts as hung, default 720 (GitHub
-#                             stops a Pages build at 10 min)
+#   PAGES_BUILD_LIMIT_SECONDS how long one build may stay queued/building,
+#                             counted from its own created_at, before it
+#                             counts as hung, default 660 (GitHub stops a
+#                             Pages build at 10 min)
+#
+# An API read that fails (5xx, rate limit, timeout) never counts as "no
+# build": the grace clock only runs on readable answers, and an endpoint that
+# stays unreadable past PAGES_BUILD_LIMIT_SECONDS ends with a warning, exit 0,
+# rather than POSTing over a build that may be running.
 set -euo pipefail
 
 REPO="${PAGES_REPO:-sceneview/sceneview.github.io}"
@@ -35,7 +41,7 @@ API="${GITHUB_API_URL:-https://api.github.com}/repos/$REPO"
 MAX_REQUESTS="${PAGES_MAX_REQUESTS:-3}"
 POLL="${PAGES_POLL_SECONDS:-20}"
 START_GRACE="${PAGES_START_GRACE_SECONDS:-120}"
-BUILD_LIMIT="${PAGES_BUILD_LIMIT_SECONDS:-720}"
+BUILD_LIMIT="${PAGES_BUILD_LIMIT_SECONDS:-660}"
 
 if [ -z "${PAGES_TOKEN:-}" ]; then
   echo "::warning::No Pages token configured — cannot check that sceneview.github.io was rebuilt."
@@ -51,7 +57,12 @@ api() {
     -H "Accept: application/vnd.github+json" \
     -H "Authorization: Bearer $PAGES_TOKEN" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
-    "$@" || echo 000
+    "$@" || true
+}
+
+# ISO 8601 UTC → epoch seconds (GNU date on runners, BSD date on macOS).
+epoch() {
+  date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null || echo ""
 }
 
 head_sha() {
@@ -60,20 +71,24 @@ head_sha() {
   if [ "$code" = "200" ]; then jq -r '.sha // empty' "$BODY"; fi
 }
 
-TARGET="$(head_sha)"
+TARGET=""
+for _ in 1 2 3; do
+  TARGET="$(head_sha)"
+  [ -n "$TARGET" ] && break
+  sleep "$POLL"
+done
 if [ -z "$TARGET" ]; then
-  echo "::warning::Cannot read $REPO main with the Pages token — check PAGES_REBUILD_TOKEN (#2014)."
+  echo "::warning::Cannot read $REPO main with the Pages token after 3 tries — nothing checked; see PAGES_REBUILD_TOKEN (#2014)."
   exit 0
 fi
 echo "Deployed commit on $REPO: $TARGET"
 
 requests=0
 skip_url=""            # a build of TARGET already judged errored or hung
-phase_start="$(date +%s)"
+waited=0               # seconds of readable polls without a usable build
+unreadable=0           # seconds of polls where the builds endpoint failed
 
 while :; do
-  now="$(date +%s)"
-  elapsed=$((now - phase_start))
   need_request=0
 
   head="$(head_sha)"
@@ -83,13 +98,28 @@ while :; do
   fi
 
   code="$(api "$API/pages/builds/latest")"
-  url=""; commit=""; status=""; message=""
-  if [ "$code" = "200" ]; then
-    url="$(jq -r '.url // empty' "$BODY")"
-    commit="$(jq -r '.commit // empty' "$BODY")"
-    status="$(jq -r '.status // empty' "$BODY")"
-    message="$(jq -r '.error.message // empty' "$BODY")"
-  fi
+  url=""; commit=""; status=""; message=""; created=""
+  case "$code" in
+    200)
+      url="$(jq -r '.url // empty' "$BODY")"
+      commit="$(jq -r '.commit // empty' "$BODY")"
+      status="$(jq -r '.status // empty' "$BODY")"
+      message="$(jq -r '.error.message // empty' "$BODY")"
+      created="$(jq -r '.created_at // empty' "$BODY")"
+      unreadable=0
+      ;;
+    404) unreadable=0 ;;   # no build at all yet
+    *)
+      unreadable=$((unreadable + POLL))
+      if [ "$unreadable" -ge "$BUILD_LIMIT" ]; then
+        echo "::warning::$API/pages/builds/latest unreadable for ${unreadable}s (last HTTP ${code:-none}) — cannot confirm the Pages build of $TARGET."
+        exit 0
+      fi
+      echo "Pages builds endpoint answered HTTP ${code:-none}; polling again."
+      sleep "$POLL"
+      continue
+      ;;
+  esac
 
   if [ -n "$url" ] && [ "$commit" = "$TARGET" ] && [ "$url" != "$skip_url" ]; then
     case "$status" in
@@ -103,18 +133,25 @@ while :; do
         need_request=1
         ;;
       *)
-        if [ "$elapsed" -ge "$BUILD_LIMIT" ]; then
-          echo "::warning::Pages build of $TARGET still '$status' after ${elapsed}s."
+        start=""
+        [ -n "$created" ] && start="$(epoch "$created")"
+        age=$(( $(date +%s) - ${start:-$(date +%s)} ))
+        if [ "$age" -ge "$BUILD_LIMIT" ]; then
+          echo "::warning::Pages build of $TARGET still '$status' ${age}s after it was created."
           skip_url="$url"
           need_request=1
         else
-          echo "Pages build of $TARGET: $status (${elapsed}s)."
+          echo "Pages build of $TARGET: $status (${age}s)."
         fi
         ;;
     esac
-  elif [ "$elapsed" -ge "$START_GRACE" ]; then
-    echo "No new Pages build of $TARGET after ${elapsed}s."
-    need_request=1
+    waited=0
+  else
+    waited=$((waited + POLL))
+    if [ "$waited" -gt "$START_GRACE" ]; then
+      echo "No new Pages build of $TARGET after ${waited}s."
+      need_request=1
+    fi
   fi
 
   if [ "$need_request" = "1" ]; then
@@ -126,13 +163,13 @@ while :; do
     code="$(api -X POST "$API/pages/builds")"
     case "$code" in
       201) echo "Requested Pages build $requests/$MAX_REQUESTS." ;;
-      401|403)
+      401|403|404)
         echo "::warning::Pages build request refused (HTTP $code) — renew PAGES_REBUILD_TOKEN (#2014)."
         exit 0
         ;;
-      *) echo "::warning::Pages build request $requests/$MAX_REQUESTS failed (HTTP $code)." ;;
+      *) echo "::warning::Pages build request $requests/$MAX_REQUESTS failed (HTTP ${code:-none})." ;;
     esac
-    phase_start="$(date +%s)"
+    waited=0
   fi
 
   sleep "$POLL"

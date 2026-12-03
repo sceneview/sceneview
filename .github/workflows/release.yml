@@ -341,48 +341,29 @@ jobs:
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
 
-      # The SSH deploy-key push above does NOT trigger GitHub Pages' legacy
-      # auto-build (bot/deploy-key pushes are deliberately skipped to avoid
-      # recursive automation). Without this step a release lands fresh
-      # `/api/` docs on `sceneview.dev` that the live site never
-      # rebuilds — the same drift class as #1826. Force a build via the
-      # Pages REST API. Mirrors the step in `docs.yml`.
-      # NOTE: the `secrets` context is NOT allowed in a step `if:` expression
-      # (only `github`, `env`, `steps`, `inputs`, etc. are). Referencing
-      # `secrets.*` here makes the WHOLE workflow file invalid
-      # ("Unrecognized named-value: 'secrets'") and every release run fails
-      # at startup with 0 jobs. The token check is therefore done inside the
-      # `run:` script via `$PAGES_TOKEN` instead.
-      - name: Trigger GitHub Pages build (legacy auto-build skips bot pushes)
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+  # The Dokka push above starts a legacy Pages build by itself; the blind
+  # `POST /pages/builds` that used to follow it superseded that build (GitHub
+  # then shows it as "Page build failed") and never retried a genuine failure.
+  # Same check as docs.yml's `pages-build` job: wait for the build of the
+  # deployed commit, request one only when none starts or it errored or hung,
+  # 3 requests at most, red if the API docs still did not reach the site.
+  # Its own job so the wait never holds `sceneview-github-io-deploy`.
+  api-docs-pages-build:
+    name: Pages built the API docs
+    needs: publish-api-docs
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Wait for the Pages build, retry it at most 3 times
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
-        run: |
-          if [ -z "$PAGES_TOKEN" ]; then
-            echo "::warning::No Pages rebuild token configured — skipping."
-            exit 0
-          fi
-          echo "Requesting a GitHub Pages build for sceneview/sceneview.github.io..."
-          HTTP=$(curl -sS -o /tmp/pages-build.json -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $PAGES_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/sceneview/sceneview.github.io/pages/builds)
-          echo "Pages build request HTTP $HTTP"
-          head -c 400 /tmp/pages-build.json || true
-          echo
-          if [ "$HTTP" != "201" ]; then
-            # NON-fatal (#2014): the Dokka deploy above already pushed the new
-            # docs to sceneview.dev — a failed Pages-REBUILD trigger
-            # must never red-light a release whose artifacts all published.
-            # A dead/expired PAGES_REBUILD_TOKEN PAT surfaces as a loud
-            # warning; renew the secret per #2014 to restore auto-rebuild.
-            echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
-            echo "::warning::Release is unaffected; sceneview.dev /api docs may"
-            echo "::warning::show a stale version until PAGES_REBUILD_TOKEN is renewed."
-            exit 0
-          fi
-          echo "Pages build queued — sceneview.dev will rebuild shortly."
+        run: bash .github/scripts/pages-build-ensure.sh
 
   # ── npm authentication (#3302) ─────────────────────────────────────────────
   # Every npm publish from 4.32.0 to 4.39.0 failed: first E404 (a granular

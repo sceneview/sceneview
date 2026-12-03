@@ -14,8 +14,11 @@ mkdir -p "$WORK/bin"
 pass=0; fail=0
 
 # --- stubs -----------------------------------------------------------------
+# `date -u -d VALUE` (the script's created_at parser) echoes VALUE: the cases
+# give created_at directly as an epoch second on the fake clock.
 cat > "$WORK/bin/date" <<'EOF'
 #!/usr/bin/env bash
+if [ "${2:-}" = "-d" ]; then echo "$3"; exit 0; fi
 cat "$STUB_DIR/clock"
 EOF
 cat > "$WORK/bin/sleep" <<'EOF'
@@ -26,7 +29,8 @@ EOF
 #   …/commits/main       → next line of $STUB_DIR/head   (last line repeats)
 #   …/pages/builds/latest → next line of $STUB_DIR/latest (last line repeats)
 #   -X POST …/pages/builds → next line of $STUB_DIR/post, counted in posts
-# A `latest` line is "url commit status" or "none".
+# A `latest` line is "url commit status [created_epoch]", "none" (404) or
+# "down" (HTTP 500).
 cat > "$WORK/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 out=""; method=GET; url=""
@@ -54,7 +58,8 @@ case "$method $url" in
   "GET "*/pages/builds/latest)
     set -- $(next latest)
     if [ "$1" = none ]; then echo '{}' > "$out"; printf 404
-    else printf '{"url":"%s","commit":"%s","status":"%s"}' "$1" "$2" "$3" > "$out"; printf 200; fi ;;
+    elif [ "$1" = down ]; then echo '{}' > "$out"; printf 500
+    else printf '{"url":"%s","commit":"%s","status":"%s","created_at":"%s"}' "$1" "$2" "$3" "${4:-}" > "$out"; printf 200; fi ;;
   *) echo '{}' > "$out"; printf 500 ;;
 esac
 EOF
@@ -87,7 +92,13 @@ pages_case push-build-succeeds 0 0 "T" "b0 OLD built\nb1 T queued\nb1 T building
 pages_case slow-push-build-no-post 0 0 "T" "b1 T building\nb1 T building\nb1 T building\nb1 T building\nb1 T building\nb1 T building\nb1 T building\nb1 T building\nb1 T built"
 pages_case push-build-errored-then-retry 0 1 "T" "b1 T errored\nb1 T errored\nb2 T building\nb2 T built"
 pages_case no-build-starts 0 1 "T" "b0 OLD built\nb0 OLD built\nb0 OLD built\nb0 OLD built\nb0 OLD built\nb0 OLD built\nb0 OLD built\nb2 T built"
-pages_case hung-build 0 1 "T" "$(for _ in $(seq 40); do printf 'b1 T building\\n'; done)b2 T built"
+pages_case hung-build 0 1 "T" "$(for _ in $(seq 40); do printf 'b1 T building 1000\\n'; done)b2 T built"
+# A build created 100 s after the deploy and running 640 s is healthy: judged
+# by its own age (< 660 s), not by the 740 s this script has been waiting.
+pages_case late-healthy-build-not-superseded 0 0 "T" "$(for _ in $(seq 5); do printf 'b0 OLD built\\n'; done)$(for _ in $(seq 33); do printf 'b1 T building 1100\\n'; done)b1 T built"
+# An unreadable builds endpoint is not "no build": never POST over it.
+pages_case endpoint-down-no-post 0 0 "T" "down"
+pages_case endpoint-blip-then-built 0 0 "T" "down\ndown\nb1 T building\nb1 T built"
 pages_case always-errored 1 3 "T" "b1 T errored\nb1 T errored\nb2 T errored\nb3 T errored\nb4 T errored"
 pages_case newer-deploy-takes-over 0 0 "T\nT\nNEWER" "b1 T building"
 pages_case token-refused 0 1 "T" "b1 T errored" "401"
@@ -111,9 +122,10 @@ retry_case() { # NAME EXPECTED_EXIT EXPECTED_RUNS SCRIPT
 retry_case success 0 1 'echo x >> "$RUNS"; exit 0'
 retry_case test-failure-not-retried 1 1 'echo x >> "$RUNS"; echo "3 tests failed"; exit 1'
 retry_case 429-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; echo "> Received status code 429 from server: Too Many Requests"; exit 1'
-retry_case 429-always 1 3 'echo x >> "$RUNS"; echo "HTTP HEAD https://repo.maven.apache.org/x.jar status=429"; exit 1'
+retry_case 429-always 1 3 'echo x >> "$RUNS"; echo "> Received status code 429 from server: Too Many Requests"; exit 1'
+retry_case probe-429-only-not-retried 1 1 'echo x >> "$RUNS"; echo "HTTP HEAD https://repo.maven.apache.org/x.jar status=429"; echo "> Could not find x.jar"; exit 1'
 LOGF="$WORK/last.log"
-RETRY_429_LOG="$LOGF" retry_case log-keeps-last-run 0 2 'echo x >> "$RUNS"; n=$(wc -l < "$RUNS" | tr -d " "); echo "run $n"; [ "$n" -ge 2 ] && exit 0; echo "status code 429"; exit 1'
+RETRY_429_LOG="$LOGF" retry_case log-keeps-last-run 0 2 'echo x >> "$RUNS"; n=$(wc -l < "$RUNS" | tr -d " "); echo "run $n"; [ "$n" -ge 2 ] && exit 0; echo "Received status code 429"; exit 1'
 if [ "$(cat "$LOGF")" = "run 2" ]; then pass=$((pass + 1)); echo "ok   retry log holds only the last run"
 else fail=$((fail + 1)); echo "FAIL retry log: $(cat "$LOGF")"; fi
 

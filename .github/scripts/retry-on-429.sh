@@ -30,7 +30,10 @@ while :; do
   "$@" 2>&1 | tee "$log"
   status="${PIPESTATUS[0]}"
   [ "$status" -eq 0 ] && exit 0
-  if ! grep -qE 'status code 429|status=429|429 Too Many Requests' "$log"; then
+  # Gradle's own failure line only: the dependency-resolution diagnostics
+  # (setup-gradle) also print `status=429` for their probe, which must not
+  # turn an unrelated resolution failure into a rerun.
+  if ! grep -q 'Received status code 429' "$log"; then
     exit "$status"
   fi
   if [ "$run" -ge "$attempts" ]; then

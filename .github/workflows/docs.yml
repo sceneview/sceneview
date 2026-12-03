@@ -511,14 +511,14 @@ jobs:
   # the deployed commit, requests one only when none starts or it errored or
   # hung (3 requests at most), and goes red when the commit is still not built.
   #
-  # Own job, own concurrency group: it can wait up to ~40 min without holding
+  # Own job, own concurrency group: it can wait up to ~45 min without holding
   # `sceneview-github-io-deploy` (release.yml's API-docs deploy queues on it),
   # and a newer deploy's check replaces an older one's.
   pages-build:
     name: Pages built the deployed commit
     needs: deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     concurrency:
       group: sceneview-github-io-pages-build
       cancel-in-progress: true

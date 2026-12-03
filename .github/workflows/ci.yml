@@ -159,6 +159,8 @@ jobs:
       app-store-scripts: ${{ steps.filter.outputs.app-store-scripts }}
       agent-rules-versions: ${{ steps.filter.outputs.agent-rules-versions }}
       play-store-scripts: ${{ steps.filter.outputs.play-store-scripts }}
+      # pages-build-ensure.sh and retry-on-429.sh — gates `ci-retry-scripts`.
+      ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
       # arsceneview, the AR demos and the replay bench — gates `ar-replay`.
       ar: ${{ steps.filter.outputs.ar }}
@@ -367,6 +369,13 @@ jobs:
               - 'pro/gpt-store/gpt-instructions.md'
               - 'agents/OPENAI-PLUGIN.md'
               - 'context7.json'
+            # The Pages-build check and the Maven 429 rerun, with their
+            # offline suite (stubbed curl/date/sleep, no network, no secrets).
+            ci-retry-scripts:
+              - '.github/workflows/ci.yml'
+              - '.github/scripts/pages-build-ensure.sh'
+              - '.github/scripts/retry-on-429.sh'
+              - '.github/scripts/test-pages-build-ensure.sh'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'
@@ -406,6 +415,7 @@ jobs:
             app-store-scripts=${{ steps.filter.outputs.app-store-scripts }}
             agent-rules-versions=${{ steps.filter.outputs.agent-rules-versions }}
             play-store-scripts=${{ steps.filter.outputs.play-store-scripts }}
+            ci-retry-scripts=${{ steps.filter.outputs.ci-retry-scripts }}
             website-sitemap=${{ steps.filter.outputs.website-sitemap }}
             ar=${{ steps.filter.outputs.ar }}
         run: |
@@ -598,6 +608,22 @@ jobs:
 
       - name: Run the offline App Store script tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
+
+  # Offline tests for the Pages-build check (docs.yml, release.yml) and the
+  # Maven Central 429 rerun (Unit tests, Flutter plugin tests).
+  ci-retry-scripts:
+    name: CI retry scripts tests
+    needs: changes
+    if: inputs.force-all || needs.changes.outputs.ci-retry-scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Run the offline retry-script tests
+        run: bash .github/scripts/test-pages-build-ensure.sh
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
