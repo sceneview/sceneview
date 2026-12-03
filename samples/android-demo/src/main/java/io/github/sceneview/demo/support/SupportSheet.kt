@@ -338,7 +338,9 @@ private fun SupportTierTile(
     modifier: Modifier = Modifier,
 ) {
     val priceStyle = SceneViewTokens.Type.figure
-    val minPriceSize = MaterialTheme.typography.labelSmall.fontSize
+    // Shrink-to-fit floor, not a style: a long local price ("1 099,00 ₹") at 130 % font scale
+    // only fits a quarter-width tile below the scale's smallest size.
+    val minPriceSize = 10.sp
     Surface(
         modifier = modifier.selectable(
             selected = selected,
@@ -375,8 +377,6 @@ private fun SupportTierTile(
                 autoSize = TextAutoSize.StepBased(
                     minFontSize = minPriceSize,
                     maxFontSize = priceStyle.fontSize,
-                    // Select only micro or figure, without intermediate sizes.
-                    stepSize = (priceStyle.fontSize.value - minPriceSize.value).sp,
                 ),
             )
             Text(stringResource(offer.tier.labelRes), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)

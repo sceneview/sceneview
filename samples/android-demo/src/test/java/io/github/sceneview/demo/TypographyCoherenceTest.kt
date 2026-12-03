@@ -46,8 +46,11 @@ class TypographyCoherenceTest {
     )
 
     // Orbital's reticle is drawn into a Canvas, independently of Compose Text layout.
+    // SupportSheet's 10 sp is an auto-size floor for long local prices at large font scale,
+    // never a style: the price starts at `figure` and only shrinks when it cannot fit.
     private val canvasUnitExceptions = mapOf(
         "${packagePath}demos/OrbitalARDemo.kt" to setOf("14.sp"),
+        "${packagePath}support/SupportSheet.kt" to setOf("10.sp"),
     )
 
     @Test
