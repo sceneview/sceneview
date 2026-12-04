@@ -96,6 +96,10 @@ test('home media and main-page static content satisfy the visitor contract', () 
   const home=read('index.html'); assert.equal((home.match(/<canvas\b/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|apps.apple.com/);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
-  for(const video of home.matchAll(/<video([^>]*)>/g)){for(const attr of ['controls','muted','playsinline','poster=']) assert.ok(video[1].includes(attr));assert.doesNotMatch(video[1],/autoplay/);}
-  assert.equal((home.match(/<video\b/g)||[]).length,2);
+  assert.doesNotMatch(home, /<video\b|60\s*fps|scan-terrace|scan-kitchen/i);
+  assert.match(home, /hero-armchair\.webp" width="900" height="900"/);
+  assert.match(home, /android-ar-placement\.webp/);
+  assert.match(home, /google-play-badge-trimmed\.png/);
+  const hero=home.slice(home.indexOf('<section class="section sdk-intro">'),home.indexOf('id="code"'));
+  assert.doesNotMatch(hero, /data-install|Android <b>Stable/);
 });

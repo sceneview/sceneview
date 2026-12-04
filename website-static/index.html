@@ -87,7 +87,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-android-ar.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/hero-armchair.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/v2.js" defer></script>
@@ -116,18 +116,13 @@
 <section class="section sdk-intro">
 <div>
 <h1>3D and AR for Jetpack Compose</h1>
-<p class="lead">SceneView is an open source Android SDK for rendering 3D models with Filament and placing them in the real world with ARCore.</p>
+<p class="lead">Render 3D models with Filament and place them in the real world with ARCore. Open source, built for Android.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview">GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
-<div class="code-block install-line">
-<div class="code-bar"><span>build.gradle.kts</span><button type="button" data-copy>Copy</button></div>
-<pre tabindex="0"><code data-install>implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")</code></pre>
 </div>
-<p class="note">Android <b>Stable</b> · Android TV, Web + Desktop <b>Alpha</b> · Apache 2.0</p>
-</div>
-<figure class="media"><img src="/assets/home/hero-android-ar.webp" width="896" height="717" fetchpriority="high" alt="A room scanned with ARCore in the SceneView Android demo, seen from above in its Map view: the floor outline and two dimension lines reading 3.9 m and 3.8 m."><figcaption>An AR session in the SceneView Android demo, captured on a phone: the room's floor and size, measured with ARCore.</figcaption></figure>
+<figure class="media sdk-hero-object"><img src="/assets/home/hero-armchair.webp" width="900" height="900" fetchpriority="high" alt="Modern leather armchair, fully rendered with its shadow and ground in the SceneView Android demo."><figcaption>Model Viewer in the SceneView Android demo, captured on a phone. Armchair: <a href="https://polyhaven.com/a/modern_arm_chair_01">Poly Haven, CC0</a>.</figcaption></figure>
 </section>
 <section class="section" id="code">
 <h2>The code is the scene</h2>
@@ -173,14 +168,22 @@
 <p>Apps whose builds include SceneView, and projects that declare it as a dependency. These observations are not endorsements.</p>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <p><a href="/production.html">How these dependencies were checked</a></p></section>
-<section class="section" id="android-demo">
+<section class="section sdk-android" id="android-demo">
+<div>
 <h2>Try 3D and AR on Android</h2>
-<p>Install the open source demo to explore models, plane detection and room scans on a supported Android device.</p>
+<p>Explore 3D models and place them in your room with the open source SceneView demo.</p>
 <a class="play-badge" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="/assets/brand/stores/google-play-badge-trimmed.png" width="180" height="54" loading="lazy" alt="Get the SceneView demo on Google Play"></a>
-<div class="sdk-scan-layout">
-<figure class="media"><video controls muted playsinline preload="none" poster="/assets/demos/scan-terrace-dark.webp"><source src="/assets/demos/scan-terrace-dark.mp4" type="video/mp4"></video><figcaption>A terrace scan captured with the demo on a Pixel 9, replayed in the browser. Tap play to watch.</figcaption></figure>
-<figure class="media"><video controls muted playsinline preload="none" poster="/assets/demos/scan-kitchen-dark.webp"><source src="/assets/demos/scan-kitchen-dark.mp4" type="video/mp4"></video><figcaption>A kitchen scan replayed as a cutaway in SceneView Web. Tap play to watch.</figcaption></figure>
-</div></section>
+</div>
+<figure class="media sdk-ar-capture"><img src="/assets/home/android-ar-placement.webp" width="760" height="963" loading="lazy" alt="A brown armchair placed in AR on a rug in a real room, with the whole model and its feet visible."><figcaption>AR placement in the SceneView Android demo. Cropped from its Google Play listing capture.</figcaption></figure>
+</section>
+<section class="section sdk-install" aria-labelledby="install-title">
+<h2 id="install-title">Add SceneView to your app</h2>
+<div class="code-block install-line">
+<div class="code-bar"><span>build.gradle.kts</span><button type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code data-install>implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")</code></pre>
+</div>
+<p class="note">Android <b>Stable</b> · Android TV, Web + Desktop <b>Alpha</b> · Apache 2.0</p>
+</section>
 <section class="section">
 <h2>Where SceneView fits</h2>
 <table class="comparison-table"><tbody>
