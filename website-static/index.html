@@ -87,7 +87,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-car-concept.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/car-graphite-34.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/v2.js" defer></script>
@@ -97,6 +97,7 @@
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
 <script src="/assets/home-demo.js" defer></script>
+<script src="/assets/home-journey.js" defer></script>
 <script src="/assets/site-data.js" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -114,18 +115,56 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 <section class="section sdk-intro">
-<div>
+<div class="sdk-hero-copy">
 <h1>3D and AR for Jetpack Compose</h1>
-<p class="lead">Render 3D models with Filament and place them in the real world with ARCore. Open source, built for Android.</p>
+<p class="lead">Let people choose a finish, then place the model in their space without leaving your app.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview">GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
 <p class="note sdk-hero-proof">Android Stable · Apache 2.0 · Filament + ARCore</p>
 <div class="sdk-android-bar"><span>Try 3D and AR on Android</span><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Play Store</a></div>
-<p class="note sdk-hero-caption" id="hero-caption">Rendered live by SceneView Web in Chrome. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>: Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0).</p>
+<p class="note sdk-hero-caption" id="hero-caption">SceneView Web renders · AR montage. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> · Khronos (CC0), DGG (CC BY 4.0).</p>
 </div>
-<figure class="media sdk-hero-object" aria-describedby="hero-caption"><img src="/assets/home/hero-car-concept.webp" width="900" height="900" fetchpriority="high" alt="A graphite concept sports car seen from the front, its headlights lit, reflected on a dark floor."></figure>
+<div class="sdk-journey" data-home-journey data-mode="catalogue" data-finish="graphite" aria-describedby="hero-caption">
+<div class="sdk-phones">
+<article class="sdk-phone sdk-catalogue" aria-label="Android catalogue preview">
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><span>Android</span></div>
+<div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>Form / Catalogue</b><span>3D</span></div>
+<div class="sdk-catalogue-screen">
+<div class="sdk-product-render">
+<img data-car="graphite" src="/assets/home/car-graphite-34.webp" width="1500" height="1200" fetchpriority="high" alt="Graphite concept car in the catalogue app">
+<img data-car="pearl" src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt="Pearl concept car in the catalogue app" aria-hidden="true">
+</div>
+<div class="sdk-phone-sheet">
+<div class="sdk-product-title"><b>Concept</b><span data-finish-name>Graphite</span></div>
+<div class="sdk-finishes" role="group" aria-label="Choose a finish">
+<button type="button" data-finish="graphite" aria-pressed="true"><img src="/assets/home/car-graphite-34.webp" width="1500" height="1200" alt=""><span>Graphite</span></button>
+<button type="button" data-finish="pearl" aria-pressed="false"><img src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt=""><span>Pearl</span></button>
+</div>
+<button class="sdk-app-action" type="button" data-open-ar>View in your space <span aria-hidden="true">↗</span></button>
+</div>
+</div>
+<div class="sdk-mobile-ar" hidden></div>
+<div class="sdk-gesture" aria-hidden="true"></div>
+</article>
+<article class="sdk-phone sdk-ar-phone" aria-label="Android AR montage preview">
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><span>Android</span></div>
+<div class="sdk-ar-content">
+<div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>View in your space</b><span>AR</span></div>
+<div class="sdk-ar-scene">
+<img src="/assets/home/ar-scene.webp" width="900" height="1200" alt="Montage of the graphite concept car placed outdoors at a modern building">
+<div class="sdk-camera-chips"><span>Scale · 1:1</span><span>Montage</span></div>
+<span class="sdk-camera-caption">Graphite · AR placement preview</span>
+</div>
+<div class="sdk-phone-sheet"><div class="sdk-product-title"><b>Your space</b><span>Graphite</span></div><button class="sdk-app-action" type="button" data-back-catalogue>Back to catalogue <span aria-hidden="true">↶</span></button></div>
+</div>
+<div class="sdk-gesture" aria-hidden="true"></div>
+</article>
+</div>
+<div class="sdk-compose-line"><span data-journey-label>Choose a finish</span><code data-journey-code>SceneView { ModelNode(modelInstance = car) }</code></div>
+<p class="sdk-journey-status" role="status" aria-live="polite"></p>
+</div>
 </section>
 <section class="section" id="code">
 <h2>The code is the scene</h2>
