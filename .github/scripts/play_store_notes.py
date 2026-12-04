@@ -8,7 +8,7 @@ import re
 
 def release_notes(root: Path, version: str) -> str:
     """Read curated notes or the legacy changelog, capped at 500 UTF-16 units."""
-    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[A-Za-z0-9.-]+)?", version):
         raise ValueError(f"Invalid release version: {version}")
     base_version, _, suffix = version.partition("-")
     whatsnew = root / "samples/android-demo/whatsnew"
@@ -17,6 +17,14 @@ def release_notes(root: Path, version: str) -> str:
     # (`4.69.7-abcd1234`) is built from commits AFTER that tag, so it reads the
     # notes being written for the next release first.
     candidates = [whatsnew / base_version / "en-US.txt"]
+    if len(base_version.split(".")) == 4:
+        # Weekly builds prefer their own copy, then upcoming demo changes,
+        # then the underlying SDK release's curated notes / changelog.
+        base_version = ".".join(base_version.split(".")[:3])
+        candidates.extend([
+            whatsnew / "unreleased" / "en-US.txt",
+            whatsnew / base_version / "en-US.txt",
+        ])
     if suffix:
         candidates.insert(0, whatsnew / "unreleased" / "en-US.txt")
     source = next((c for c in candidates if c.is_file()), None)

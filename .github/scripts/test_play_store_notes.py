@@ -60,6 +60,25 @@ class PlayStoreNotesTest(unittest.TestCase):
         self.changelog("## v4.69.8\n- Newer release.\n")
         self.assertEqual(release_notes(self.root, "4.69.8"), "- Newer release.")
 
+    def test_four_part_weekly_notes_precedence(self):
+        self.curated("SDK release copy.")
+        self.changelog("## v4.69.7\n- Legacy SDK copy.\n")
+        weekly = self.source.parent.parent / "4.69.7.1/en-US.txt"
+        unreleased = self.source.parent.parent / "unreleased/en-US.txt"
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "SDK release copy.")
+        unreleased.parent.mkdir()
+        unreleased.write_text("Weekly changes.")
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "Weekly changes.")
+        weekly.parent.mkdir()
+        weekly.write_text("Specific weekly copy.")
+        result = self.run_script("4.69.7.1")
+        self.assertIn(f"Play Store notes source: {weekly}", result.stdout)
+        self.assertEqual((self.root / "whatsnew/whatsnew-en-US").read_text(), "Specific weekly copy.")
+        weekly.unlink()
+        unreleased.unlink()
+        self.source.unlink()
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "- Legacy SDK copy.")
+
     def test_missing_curated_file_uses_only_exact_changelog_section(self):
         self.changelog(
             "# Changelog\n## Unreleased\n- Future work.\n"
