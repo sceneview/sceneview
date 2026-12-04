@@ -261,7 +261,7 @@ class DemoRegistryIntegrityTest {
     }
 
     @Test
-    fun `every listed demo appears in exactly one category of the unfiltered catalogue`() {
+    fun `every listed demo appears once across Featured and unfiltered categories`() {
         for (xrDevice in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice)
             val top = homeTopSections(FEATURED_IDS)
@@ -269,19 +269,19 @@ class DemoRegistryIntegrityTest {
             val categories = DEMO_CATEGORIES.associateWith { category ->
                 catalogue.filter { id -> listed.single { it.id == id }.category == category }
             }
-            assertEquals(listed.map { it.id }, categories.values.flatten())
+            assertEquals(listed.map { it.id }.filterNot { it in top.featured }, categories.values.flatten())
             assertEquals(
                 listed.associate { it.id to 1 },
-                categories.values.flatten().groupingBy { it }.eachCount(),
+                (top.featured + categories.values.flatten()).groupingBy { it }.eachCount(),
             )
         }
     }
 
     @Test
-    fun `a featured demo is also in its permanent catalogue category`() {
+    fun `a featured demo appears in its category when searched`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false)
         val top = homeTopSections(FEATURED_IDS)
-        val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
+        val catalogue = top.catalogue(listed.map { it.id }, filtered = true)
         for (id in top.featured) {
             val demo = listed.single { it.id == id }
             val categoryIds = catalogue.filter { entry -> listed.single { it.id == entry }.category == demo.category }

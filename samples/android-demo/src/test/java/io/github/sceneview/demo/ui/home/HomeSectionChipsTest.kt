@@ -48,7 +48,6 @@ class HomeSectionChipsTest {
                             onQueryChange = {},
                             onDemoClick = {},
                             onBrowseOnlineClick = {},
-                            buildVersion = BUILD_VERSION,
                         )
                     }
                 }
@@ -88,8 +87,6 @@ class HomeSectionChipsTest {
     }
 
     private companion object {
-        const val BUILD_VERSION = "4.50.0"
-
         /**
          * A fixed catalogue, so a demo added or moved in the registry cannot change what
          * these tests see: the hero's page, then a Create section long enough to push the

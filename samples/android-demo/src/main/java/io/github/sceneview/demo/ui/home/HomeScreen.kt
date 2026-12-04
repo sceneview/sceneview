@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -103,7 +102,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
@@ -180,8 +178,6 @@ fun HomeScreen(
      * before that. Feeds the `search` event; defaulted so previews and snapshots ignore it.
      */
     onSearchSettled: (query: String, resultCount: Int) -> Unit = { _, _ -> },
-    /** Retained for callers that pin catalogue versions; What's new is now owned by About. */
-    buildVersion: String = BuildConfig.VERSION_NAME,
     /**
      * The ids this tab lists when nothing is searched: the 3D tab hands its own demos and
      * leaves the AR ones to the AR tab, so no demo is filed in two tabs (QA 29/11: "Showcase,
@@ -232,18 +228,20 @@ fun HomeScreen(
         DemoContainerTransform.armedId = id
         openDemo(id)
     }
-    // A header earns its row only when it separates something: a search whose results
-    // all sit in one category does not get a lone header above them.
-    val showSections = remember(visible) { visible.map { it.category }.distinct().size > 1 }
-
-    // Featured is a shortcut; every demo also keeps its permanent catalogue row.
+    // Featured owns its demos while browsing; a search still lists every match.
     val top = remember(byId, catalogueIds) {
         homeTopSections(
             featured = FEATURED_IDS.filter { it in byId && (catalogueIds == null || it in catalogueIds) },
         )
     }
     val featuredShelf = remember(top, byId) { top.featured.mapNotNull { byId[it] } }
-    val rows = visible
+    val rows = remember(visible, top, searching) {
+        val listed = top.catalogue(visible.map { it.id }, filtered = searching).toSet()
+        visible.filter { it.id in listed }
+    }
+    // A header earns its row only when it separates something: a search whose results
+    // all sit in one category does not get a lone header above them.
+    val showSections = remember(rows) { rows.map { it.category }.distinct().size > 1 }
     val scrolled by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 } }
 
     // The catalogue's one-shot entrance, played on arrival and never again under a thumb.
