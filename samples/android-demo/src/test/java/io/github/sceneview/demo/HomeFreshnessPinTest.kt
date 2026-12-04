@@ -4,7 +4,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The freshness chips ("New" / "Updated") and the "What's new" featured page on the
+ * The freshness list for the existing "What's new" sheet and hero page on the
  * Showcase tab, at a version pinned to the demo declarations rather than the build's
  * `VERSION_NAME` (#3666).
  *
@@ -13,13 +13,13 @@ import org.junit.Test
 class HomeFreshnessPinTest {
 
     @Test
-    fun the_pinned_version_still_badges_something_and_not_the_whole_grid() {
-        // A [PINNED_BUILD_VERSION] that resolves to a version badging *nothing* covers
-        // none of the freshness chips or the featured page; badging *everything* is the
+    fun the_pinned_version_still_selects_some_demos_for_whats_new() {
+        // A [PINNED_BUILD_VERSION] that resolves to a version selecting *nothing* covers
+        // none of the freshness list or the featured page; selecting *everything* is the
         // same blind spot from the other side.
         val marked = freshDemos(PHONE_DEMOS, PINNED_BUILD_VERSION)
         assertTrue(
-            "no demo is fresh at $PINNED_BUILD_VERSION — the freshness chips and the " +
+            "no demo is fresh at $PINNED_BUILD_VERSION — the freshness list and the " +
                 "\"What's new\" featured page show nothing",
             marked.isNotEmpty(),
         )

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -56,13 +54,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -71,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -89,6 +89,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
@@ -131,6 +133,11 @@ import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
+import io.github.sceneview.demo.whatsnew.WhatsNewRelease
+import io.github.sceneview.demo.whatsnew.WhatsNewSheet
+import io.github.sceneview.demo.whatsnew.loadWhatsNew
+import io.github.sceneview.demo.whatsnew.baseVersionOf
+import io.github.sceneview.demo.whatsnew.whatsNewSheetSections
 import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
@@ -201,14 +208,57 @@ fun RootScreen(
         onDispose { CurrentRootScreen.label = null }
     }
 
-    // Updates are available from the home action without interrupting app launch.
+    // About owns the update entry and its badge; opening acknowledges the pending build.
     val whatsNewSince = rememberWhatsNewSince()
     // Back from a sample opened in the sheet lands on the sheet again, not on a bare Home.
     val whatsNewSinceSheet = rememberReturningSheetState(contentReady = whatsNewSince.isLoaded)
+    // Keep the opened list after acknowledgement, including a trip into a demo and back.
+    var openedEntryIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var openedSeenVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val inspectionMode = LocalInspectionMode.current
+    val releases by produceState<List<WhatsNewRelease>?>(initialValue = null) {
+        value = if (inspectionMode) emptyList() else withContext(Dispatchers.IO) {
+            loadWhatsNew(context.assets)
+        }
+    }
+    val releaseSheet = rememberReturningSheetState(contentReady = releases != null)
+    var whatsNewRequested by rememberSaveable { mutableStateOf(false) }
+    val openWhatsNew: () -> Unit = { whatsNewRequested = true }
+    // A very early tap waits for the assets instead of opening an empty sheet.
+    LaunchedEffect(whatsNewRequested, whatsNewSince.isLoaded, releases != null) {
+        if (whatsNewRequested && whatsNewSince.isLoaded && releases != null) {
+            whatsNewRequested = false
+            if (whatsNewSince.hasUnseen) {
+                openedEntryIds = ArrayList(whatsNewSince.unseen.flatMap { it.entries }.map { it.id })
+                openedSeenVersion = whatsNewSince.seenVersion
+                whatsNewSinceSheet.open()
+                whatsNewSince.markSeen()
+            } else {
+                releaseSheet.open()
+            }
+        }
+    }
+    if (releaseSheet.isShown) {
+        val demos = rememberListedDemos()
+        WhatsNewSheet(
+            releases = releases.orEmpty(),
+            inReviewDemos = remember(demos) {
+                val fresh = io.github.sceneview.demo.freshDemos(demos, BuildConfig.VERSION_NAME)
+                fresh + demos.filter { it.status == io.github.sceneview.demo.DemoStatus.InReview && it !in fresh }
+            },
+            onDemoClick = { id ->
+                releaseSheet.leaveForSample()
+                Telemetry.nextOpenSource = OpenSource.Other
+                onDemoClick(id)
+            },
+            onDismiss = { releaseSheet.dismiss() },
+        )
+    }
     if (whatsNewSinceSheet.isShown) {
         WhatsNewSinceSheet(
-            sections = whatsNewSince.unseen,
-            seenVersion = whatsNewSince.seenVersion,
+            sections = whatsNewSheetSections(whatsNewSince.sections, openedEntryIds.toSet()),
+            seenVersion = openedSeenVersion,
             onDemoClick = { id ->
                 whatsNewSinceSheet.leaveForSample()
                 Telemetry.nextOpenSource = OpenSource.Other
@@ -345,12 +395,15 @@ fun RootScreen(
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
-                            // The badge rides the Showcase tab so a list left
-                            // pending stays visible from every tab, not only
-                            // from the one that hosts its entry point.
+                            // The existing unseen rule now points to About's update entry.
                             icon = {
-                                if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
-                                    BadgedBox(badge = { Badge() }) {
+                                if (tab == RootTab.About && whatsNewSince.hasUnseen) {
+                                    BadgedBox(badge = {
+                                        Badge(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.testTag("about-updates-badge"),
+                                        )
+                                    }) {
                                         Icon(tab.icon, contentDescription = null)
                                     }
                                 } else {
@@ -452,8 +505,6 @@ fun RootScreen(
                         onBrowseOnlineClick = { galleryOpen = true },
                         onSupportClick = { supportEntry = SupportSheetMode.Home },
                         onMenuSupportClick = { supportEntry = SupportSheetMode.Menu },
-                        hasUnseenWhatsNew = whatsNewSince.hasUnseen,
-                        onWhatsNewSinceClick = { whatsNewSinceSheet.open() },
                         showTeamCard = TeamCard.homeVisible,
                         onTeamCardMail = { TeamCard.mail(teamCardContext, TeamCardSurface.Home) },
                         onTeamCardDismiss = TeamCard::dismiss,
@@ -469,6 +520,7 @@ fun RootScreen(
                 RootTab.About -> AboutTabContent(
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
+                    onWhatsNewClick = openWhatsNew,
                 )
             }
             }
@@ -553,7 +605,11 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
+internal fun AboutTabContent(
+    onSupportClick: () -> Unit,
+    onWhatsNewClick: () -> Unit,
+    statusBand: Dp = 0.dp,
+) {
     val context = LocalContext.current
     val noBrowserMessage = stringResource(R.string.about_no_browser)
     val openLink: (String) -> Unit = { url ->
@@ -616,6 +672,17 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
         verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xl),
     ) {
         AboutIdentity()
+        AboutActionRow(
+            title = stringResource(
+                R.string.about_whats_new_version,
+                baseVersionOf(BuildConfig.VERSION_NAME).split('.').take(2).joinToString("."),
+            ),
+            subtitle = stringResource(R.string.whats_new_card_subtitle_fallback),
+            external = false,
+            outlined = true,
+            onClick = onWhatsNewClick,
+            modifier = Modifier.testTag("about-whats-new"),
+        )
         AboutSupportCard(onSupportInApp = onSupportClick)
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
@@ -866,15 +933,27 @@ private fun AboutRowDivider(startInset: Dp = SceneViewTokens.About.dividerInset)
  * chevron stays inside it (the feedback flow, the credits sheet).
  */
 @Composable
-private fun AboutActionRow(
-    icon: ImageVector,
+internal fun AboutActionRow(
     title: String,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
     external: Boolean = true,
+    outlined: Boolean = false,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (outlined) Modifier.clip(shape).border(
+                    SceneViewTokens.Home.cardOutlineWidth,
+                    MaterialTheme.colorScheme.outline,
+                    shape,
+                ) else Modifier,
+            )
+            .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
             .padding(
@@ -884,20 +963,24 @@ private fun AboutActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
     ) {
-        Icon(
+        if (icon != null) Icon(
             imageVector = icon,
-            // Decorative: the row merges its children, so the title below is already
-            // the accessible name. A description here would read it twice.
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(SceneViewTokens.About.rowIcon),
         )
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Icon(
             imageVector = if (external) {
                 Icons.AutoMirrored.Outlined.OpenInNew

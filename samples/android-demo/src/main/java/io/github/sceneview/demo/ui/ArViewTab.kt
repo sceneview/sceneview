@@ -76,9 +76,7 @@ import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.rememberListedDemos
-import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoEntry
-import io.github.sceneview.demo.freshness
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.DemoMediaCard
 import io.github.sceneview.demo.ui.home.FEATURED_MEDIA_ALIGNMENT
@@ -708,10 +706,9 @@ private fun LazyListScope.arDemoRows(
 
 /**
  * One row of the launcher's grid: [AR_GRID_COLUMNS] `DemoMediaCard`s — the Home's catalogue
- * card, preview picture on top and caption on the picture's own frosted glass — with the
+ * card, preview picture fading into the shared theme surface — with the
  * [SceneViewTokens.Home.gridGutter] gutter between them. The row's captions share one floor
- * (`rowPeers`), so its cards end level whatever their subtitles' length. A card carries the
- * same "New" / "Updated" marker as on the Home, from the same [freshness] rule.
+ * (`rowPeers`), so its cards end level whatever their subtitles' length.
  */
 @Composable
 private fun ArDemoRow(
@@ -728,7 +725,6 @@ private fun ArDemoRow(
                 demo = demo,
                 onClick = { onArDemoClick(demo.id) },
                 modifier = Modifier.weight(1f),
-                freshness = demo.freshness(BuildConfig.VERSION_NAME),
                 mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
                 rowPeers = { row },
             )
