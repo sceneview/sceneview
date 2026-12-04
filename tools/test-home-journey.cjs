@@ -97,7 +97,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|apps.apple.com/);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
   assert.doesNotMatch(home, /<video\b|60\s*fps|scan-terrace|scan-kitchen/i);
-  assert.match(home, /hero-car-concept\.webp" width="900" height="900"/);
+  assert.match(home, /car-graphite-34\.webp" width="1500" height="1200"/);
   assert.doesNotMatch(home, /armchair|android-ar-placement/i);
   assert.match(home, /google-play-badge-trimmed\.png/);
   const hero=home.slice(home.indexOf('<section class="section sdk-intro">'),home.indexOf('id="code"'));
@@ -127,4 +127,82 @@ test('showcase pages exclude retired seating models', () => {
     assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb/);
     assert.match(read(file), /CarConcept-graphite\.glb/);
   }
+});
+
+
+test('hero A presents two Android screens, honest AR labelling and render-based variants', () => {
+  const hero = read('index.html').split('<section class="section sdk-intro">')[1].split('<section class="section" id="code">')[0];
+  assert.equal((hero.match(/<article class="sdk-phone /g) || []).length, 2);
+  assert.match(hero, /sdk-catalogue/);
+  assert.match(hero, /sdk-ar-phone/);
+  assert.match(hero, /Scale · 1:1<\/span><span>Montage/);
+  assert.match(hero, /Let people choose a finish, then place the model in their space without leaving your app/);
+  for (const finish of ['graphite', 'pearl']) {
+    assert.match(hero, new RegExp(`<button[^>]*data-finish="${finish}"[^>]*><img src="/assets/home/car-${finish}-34\\.webp"`));
+    assert.ok(fs.statSync(path.join(root, `assets/home/car-${finish}-34.webp`)).size < 120000);
+  }
+  assert.ok(fs.statSync(path.join(root, 'assets/home/ar-scene.webp')).size < 120000);
+  assert.match(read('index.html'), /rel="preload" href="\/assets\/home\/car-graphite-34.webp" as="image"/);
+  assert.doesNotMatch(hero, /<canvas|<video|<iframe/);
+});
+
+function journeyFixture({mobile = false, reduced = false, native = false} = {}) {
+  const make = extra => element({style:{removeProperty(){},setProperty(){}}, ...extra});
+  const buttons = ['graphite', 'pearl'].map(finish => make({dataset:{finish}}));
+  const cars = buttons.map(b => make({dataset:{car:b.dataset.finish},getBoundingClientRect:()=>({x:0,y:0,width:200,height:200})}));
+  const code = make(), label = make(), status = make(), name = make(), open = make(), back = make();
+  const mobileScreen = make({hidden:true,append(){},querySelector:()=>back});
+  const nodes = {'.sdk-phones':make(),'.sdk-mobile-ar':mobileScreen,'.sdk-ar-content':{cloneNode:()=>({})},
+    '[data-journey-code]':code,'[data-journey-label]':label,'.sdk-journey-status':status,'[data-finish-name]':name,
+    '[data-open-ar]':open,'.sdk-mobile-ar [data-back-catalogue]':back,
+    '.sdk-mobile-ar .sdk-ar-scene':{querySelector:()=>make()},'.sdk-ar-phone .sdk-ar-scene':{querySelector:()=>make()}};
+  cars.forEach(car => nodes[`[data-car="${car.dataset.car}"]`] = car);
+  const journey = make({dataset:{mode:'catalogue',finish:'graphite'},querySelector:s=>nodes[s],querySelectorAll:s=>({'[data-finish]':buttons,'[data-car]':cars,'[data-open-ar]':[open],'[data-back-catalogue]':[back]})[s] || []});
+  let scheduled, nativeCalls = 0;
+  const media = new Map();
+  const document = {readyState:'complete',hidden:false,activeElement:null,documentElement:{style:{}},addEventListener(){},querySelector:()=>journey,querySelectorAll:()=>[]};
+  if (native) document.startViewTransition = update => {nativeCalls++;update();return {ready:Promise.resolve(),finished:Promise.resolve()};};
+  vm.runInNewContext(read('assets/home-journey.js'), {
+    document,window:{addEventListener(){}},
+    matchMedia:q=>{const m={matches:q.includes('reduced-motion')?reduced:q.includes('max-width')?mobile:!mobile,addEventListener(){}};media.set(q,m);return m;},
+    setTimeout:cb=>{scheduled=cb;return 1;},clearTimeout:()=>{scheduled=null;}
+  });
+  return {journey,buttons,cars,code,label,status,name,open,back,mobileScreen,media,
+    get scheduled(){return scheduled;},get nativeCalls(){return nativeCalls;}};
+}
+test('finish selection crossfades the catalogue and announces the actual selected render', () => {
+  const f = journeyFixture();
+  f.buttons[1].listeners.click();
+  assert.equal(f.journey.dataset.finish, 'pearl');
+  assert.equal(f.buttons[1]['aria-pressed'], 'true');
+  assert.equal(f.buttons[0]['aria-pressed'], 'false');
+  assert.equal(f.cars[1]['aria-hidden'], 'false');
+  assert.equal(f.name.textContent, 'Pearl');
+  assert.equal(f.scheduled, null);
+});
+test('mobile changes screens on tap and returns to catalogue with matching Compose code', async () => {
+  const f = journeyFixture({mobile:true});
+  assert.equal(f.scheduled, undefined);
+  await f.open.listeners.click();
+  assert.equal(f.journey.dataset.mode, 'ar');
+  assert.equal(f.mobileScreen.hidden, false);
+  assert.equal(f.code.textContent, 'ARSceneView { AnchorNode(anchor) { ModelNode(modelInstance = car) } }');
+  assert.match(f.status.textContent, /Montage|montage/);
+  await f.back.listeners.click();
+  assert.equal(f.mobileScreen.hidden, true);
+  assert.match(f.code.textContent, /^SceneView/);
+});
+test('desktop autoplays once; reduced motion uses static screens even with native transitions', async () => {
+  const desktop = journeyFixture({native:true});
+  await desktop.scheduled();await flush();
+  assert.equal(desktop.journey.dataset.mode, 'ar');
+  assert.equal(desktop.nativeCalls, 1);
+  assert.equal(desktop.scheduled, null);
+  const reduced = journeyFixture({reduced:true,native:true});
+  assert.equal(reduced.scheduled, undefined);
+  await reduced.open.listeners.click();await flush();
+  assert.equal(reduced.journey.dataset.mode, 'ar');
+  assert.equal(reduced.nativeCalls, 0);
+  assert.match(read('assets/v2.css'), /transition:opacity 250ms linear/);
+  assert.match(read('assets/v2.css'), /sdk-mobile-ar:not\(\[hidden\]\)\{display:block/);
 });
