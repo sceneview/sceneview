@@ -32,7 +32,6 @@ const componentExceptions = new Map([
   ['file-input', 'Visually hidden file-upload trigger in Playground; never a text field.'],
   ['icon-btn', 'Icon-only control in the legacy scene toolbar; no text CTA equivalent.'],
   ['btn-icon', 'AR replay toolbar icon; distinct from labelled page actions.'],
-  ['store-badge', 'Official store artwork link in the AR replay page.'],
   ['sc-badge', 'Official app-store artwork in the sample-app catalogue.'],
   ['sc-badge--browser', 'Browser-platform artwork in that same catalogue.'],
 ]);
