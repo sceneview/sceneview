@@ -49,15 +49,16 @@ internal data class ParkSlot(
 /**
  * The three remaining `park` slots, back row first. Order matches the visibility chips.
  *
- * The bench slot was retired with the seating models. The oaks, street lamp and fern retain
- * their positions and sizes; each uses its registered bundled fallback when streaming is unavailable.
+ * The bench slot was retired with the seating models. The oak sits 0.30 m behind the centre;
+ * the street lamp and fern retain their positions and sizes. Each uses its registered bundled
+ * fallback when streaming is unavailable.
  * Sizes are each model's largest axis, in metres at the display's maquette scale.
  *
  * Registry reordering does not move these places. Every retained uid must still resolve to a
  * park entry, which supplies the model and its visibility chip label.
  */
 internal val PARK_SLOTS = listOf(
-    ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
+    ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.30f, scale = 2.00f),
     ParkSlot(uid = "6881aa1e84b047d79860fa9297e05e22", x = 0.55f, z = 0.25f, scale = 1.10f),
     ParkSlot(uid = "42cb7fad10ba44ecbc9ae9cf5fdd63b6", x = -0.62f, z = 0.42f, scale = 0.45f),
 )
@@ -68,8 +69,9 @@ internal val PARK_SLOTS = listOf(
  * Wide enough that every slot's footprint is on grass and the formation can spin without a model
  * stepping off the edge. It is a round plinth on purpose: a disc turns into itself under "Spin
  * scene", so the ground never shows a corner sweeping round. At 1.6 m it outweighed the park it
- * carried, so it stops just past the farthest footprint (the fern, 0.75 m out) and lets the
- * canopies overhang. iOS uses the same radius.
+ * carried, so canopies may overhang. The streamed oak's feet (the lowest 8 % of its height)
+ * reach 0.63 m from its pivot at scale 2.0. With its slot 0.30 m out, their full rotation
+ * reaches at most 0.93 m, leaving 0.17 m of grass to the edge. iOS uses the same radius.
  */
 internal const val PARK_LAWN_RADIUS = 1.1f
 
@@ -111,8 +113,8 @@ internal data class ParkBounds(
  * The lawn ([PARK_LAWN_RADIUS]) is left out on purpose: it is ground, and ground running past the
  * frame edges reads as ground, where fitting the whole disc would push the park to the back.
  *
- * "Spin scene" turns the formation around the world origin. The oaks sit 0.45 m off it, so
- * during a spin the corners of their cube can brush the frame edges. That is accepted for a spin the
+ * "Spin scene" turns the formation around the world origin. The oak sits 0.30 m off it, so
+ * during a spin the corners of its cube can brush the frame edges. That is accepted for a spin the
  * user starts; framing the whole sweep would push the camera back for the resting view too.
  */
 internal val PARK_BOUNDS: ParkBounds = ParkBounds(

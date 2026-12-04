@@ -327,11 +327,11 @@ class DemoMathTest {
 
     @Test
     fun `rotateAroundCentre matches MultiModelDemo display layout`() {
-        // Pin the actual demo's 4 slot offsets at yaw=0 (the default) to lock in the
+        // Pin the actual demo's 3 slot offsets at yaw=0 (the default) to lock in the
         // visible layout. Since #2913 the formation is centred on the world origin
         // (`autoCenterContent = false`), so the offsets ARE the world coordinates:
-        // the oaks at z=-0.45, the front row between z=+0.25 and z=+0.42. The literals live in `parkSlotLayout` below, which is
-        // the single place the layout is pinned.
+        // the oak at z=-0.30, the front row between z=+0.25 and z=+0.42. The layout literals
+        // are pinned in the formation layout test below.
         for ((index, slot) in PARK_SLOTS.withIndex()) {
             val (rx, rz) = DemoMath.rotateAroundCentre(slot.x, slot.z, sceneYaw = 0f)
             // At yaw=0 the rotation is identity.
@@ -349,7 +349,7 @@ class DemoMathTest {
 
         assertEquals(
             listOf(
-                ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
+                ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.30f, scale = 2.00f),
                 ParkSlot(uid = "6881aa1e84b047d79860fa9297e05e22", x = 0.55f, z = 0.25f, scale = 1.10f),
                 ParkSlot(uid = "42cb7fad10ba44ecbc9ae9cf5fdd63b6", x = -0.62f, z = 0.42f, scale = 0.45f),
             ),
@@ -367,8 +367,32 @@ class DemoMathTest {
         assertEquals(1.10f, PARK_BOUNDS.maxX, eps)
         assertEquals(-1.00f, PARK_BOUNDS.minY, eps)
         assertEquals(1.00f, PARK_BOUNDS.maxY, eps)
-        assertEquals(-1.45f, PARK_BOUNDS.minZ, eps)
+        assertEquals(-1.30f, PARK_BOUNDS.minZ, eps)
         assertEquals(0.80f, PARK_BOUNDS.maxZ, eps)
+    }
+
+    @Test
+    fun `spinning oak feet keep at least fifteen centimetres of lawn margin`() {
+        // Measured on the streamed oak GLB at scaleToUnits=2.0 and centerOrigin=(0,-1,0):
+        // vertices in the lowest 8 % of its height reach 0.63 m from the model pivot.
+        val oak = PARK_SLOTS.first()
+        val sweptFeetRadius = hypot(oak.x, oak.z) + 0.63f
+        assertTrue("oak feet reach $sweptFeetRadius m", PARK_LAWN_RADIUS - sweptFeetRadius >= 0.15f)
+    }
+
+    @Test
+    fun `park feet stay separate throughout independent model rotation`() {
+        // Oak and lamp foot radii come from the streamed assets. Bound the fern conservatively
+        // by its entire scaleToUnits cube's horizontal half-diagonal, including every yaw.
+        val footRadii = listOf(0.63f, 0.10f, hypot(PARK_SLOTS[2].scale / 2f, PARK_SLOTS[2].scale / 2f))
+        for (i in PARK_SLOTS.indices) {
+            for (j in i + 1 until PARK_SLOTS.size) {
+                val a = PARK_SLOTS[i]
+                val b = PARK_SLOTS[j]
+                val gap = hypot(a.x - b.x, a.z - b.z) - footRadii[i] - footRadii[j]
+                assertTrue("slots $i and $j foot envelopes overlap: gap=$gap m", gap > 0f)
+            }
+        }
     }
 
     @Test
