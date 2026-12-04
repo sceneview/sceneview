@@ -48,12 +48,20 @@ class HomeSectionChipsTest {
                             onQueryChange = {},
                             onDemoClick = {},
                             onBrowseOnlineClick = {},
-                            buildVersion = BUILD_VERSION,
                         )
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun `a Featured shortcut keeps its separately tagged category row`() {
+        setUpHome()
+        rule.onNodeWithTag(HomeTestTags.featured(HERO_DEMO_ID)).assertIsDisplayed()
+        rule.onNodeWithTag(HomeTestTags.GRID)
+            .performScrollToNode(hasTestTag(HomeTestTags.row(HERO_DEMO_ID)))
+        rule.onNodeWithTag(HomeTestTags.row(HERO_DEMO_ID)).assertIsDisplayed()
     }
 
     @Test
@@ -88,8 +96,6 @@ class HomeSectionChipsTest {
     }
 
     private companion object {
-        const val BUILD_VERSION = "4.50.0"
-
         /**
          * A fixed catalogue, so a demo added or moved in the registry cannot change what
          * these tests see: the hero's page, then a Create section long enough to push the

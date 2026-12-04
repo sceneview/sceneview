@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -67,6 +69,8 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -233,6 +237,8 @@ data class DockItem(
      * and says why when tapped (Measure's Plan, #4765), where a disabled item would ignore the tap.
      */
     val dimmed: Boolean = false,
+    /** Show the accent's label beside its icon; other dock items keep their captions. */
+    val inlineLabel: Boolean = false,
 )
 
 /**
@@ -648,6 +654,7 @@ fun DemoScaffold(
     // dock item either, no dock is drawn at all and the bottom band reaches down to the gutter.
     actionsMenu: Boolean = false,
     loadingLabel: String? = null,
+    onSamples: (() -> Unit)? = null,
     chromeToggleOnTap: Boolean = false,
     // The demo's own overlays leave with the chrome on a scene tap (#4379). Off by default: a
     // status pill or a capture button is not chrome, and stays when the dock goes.
@@ -656,6 +663,8 @@ fun DemoScaffold(
     // Filming (a debug extra a demo reads): the identity row and the dock stay hidden whatever a
     // scene tap, TalkBack or QA mode says. The demo's own bands are its to keep or drop.
     chromeHidden: Boolean = false,
+    // Debug home poster capture: suppress drawing, retaining all measured framing bands.
+    qaCleanHomeFrame: Boolean = false,
     themedStage: Boolean = false,
     // The stage a themed demo draws in the same colours in both themes (3D Scan's result keeps
     // its capture's dark stage, 2026-11-13): the scene's ground, the ground under the status bar
@@ -815,6 +824,7 @@ fun DemoScaffold(
     )
 
     val chromeVisible = !focused && !chromeHidden && (chromeToggled || touchExploration || DemoSettings.qaMode)
+    val cleanHomeFrame = resolveQaCleanHomeFrame(qaCleanHomeFrame)
     // A demo that opted in (#4379) loses its overlays with the chrome: the scene gets the window.
     val overlaysShown = !overlaysFollowChrome || chromeVisible
 
@@ -1326,7 +1336,11 @@ fun DemoScaffold(
                     // Top band: the demo's own overlays below the identity row, then the
                     // chrome on top so scaffold controls always win the z-order.
                     if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
-                        Box(Modifier.matchParentSize().hiddenInFullScreen { focusAlpha }) {
+                        Box(
+                            Modifier.matchParentSize()
+                                .cleanHomeFrameOverlay(cleanHomeFrame)
+                                .hiddenInFullScreen { focusAlpha },
+                        ) {
                             DemoTopOverlay(
                                 reservedTop = identityRow,
                                 reservedBottom = dockBandClearance + navigationBarInset,
@@ -1340,7 +1354,11 @@ fun DemoScaffold(
                     // Bottom band: status pill + demo overlays stacked above the dock.
                     // The record pill and the consolidated card's mode pill close the stack,
                     // in that order, so the mode pill always sits just above the dock.
-                    Box(Modifier.matchParentSize().hiddenInFullScreen { focusAlpha }) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .cleanHomeFrameOverlay(cleanHomeFrame)
+                            .hiddenInFullScreen { focusAlpha },
+                    ) {
                         if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
                             DemoBottomOverlay(
                                 reservedBottom = dockClearance,
@@ -1390,15 +1408,17 @@ fun DemoScaffold(
                     }
 
                     DemoChrome(
+                        modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
                         visible = chromeVisible,
                         dockVisible = !settingsExpanded && !dockHidden,
                         title = title,
                         assetSource = assetSource,
                         onBack = onBack,
+                        onSamples = onSamples,
                         haptic = haptic,
                         dock = dock,
                         dockAccent = dockAccent,
-                        menu = if (actionsMenu) {
+                        menu = if (actionsMenu || onSamples != null) {
                             {
                                 DemoActionsMenu(
                                     haptic = haptic,
@@ -1406,12 +1426,13 @@ fun DemoScaffold(
                                     onRecord = recorder?.let { { toggleRecording() } },
                                     recording = recorder?.isRecording == true,
                                     onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
+                                    onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
                                 )
                             }
                         } else {
                             null
                         },
-                        controlsItem = if (actionsMenu) null else DockItem(
+                        controlsItem = if (actionsMenu || onSamples != null) null else DockItem(
                             icon = Icons.Outlined.Tune,
                             // The content description stays "Demo settings" verbatim —
                             // `DemoInteractionTest` and the band tests key on it. Only the
@@ -1715,6 +1736,7 @@ private fun BoxScope.DemoChrome(
     title: String,
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
+    onSamples: (() -> Unit)?,
     haptic: SceneViewHaptic,
     dock: List<DockItem>,
     dockAccent: DockItem?,
@@ -1724,18 +1746,20 @@ private fun BoxScope.DemoChrome(
     menu: (@Composable () -> Unit)? = null,
     onDockBandHeight: (Int) -> Unit,
     onDockWidth: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(SceneViewTokens.Motion.fade()),
         exit = fadeOut(SceneViewTokens.Motion.fade()),
-        modifier = Modifier.matchParentSize(),
+        modifier = modifier.matchParentSize(),
     ) {
         Box(Modifier.fillMaxSize()) {
             DemoIdentityRow(
                 title = title,
                 assetSource = assetSource,
                 onBack = onBack,
+                onSamples = onSamples,
                 haptic = haptic,
                 onFullScreen = onFullScreen,
                 onHeightChanged = onIdentityRowHeight,
@@ -1778,6 +1802,7 @@ private fun BoxScope.DemoIdentityRow(
     title: String,
     assetSource: AssetSourceState?,
     onBack: () -> Unit,
+    onSamples: (() -> Unit)?,
     haptic: SceneViewHaptic,
     onFullScreen: () -> Unit,
     onHeightChanged: (Int) -> Unit,
@@ -1801,108 +1826,118 @@ private fun BoxScope.DemoIdentityRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        GlassIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.cd_back_button),
-            onClick = onBack,
-        )
-        // Title and QA pill share what the back and full-screen buttons leave, so the
-        // full-screen button keeps the trailing corner on every demo (#4558).
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-        ) {
-            // The identity pill: full title in the tree, one line on screen.
-            val sourceLabel = assetSource?.let {
-                stringResource(
-                    when (it) {
-                        AssetSourceState.Streamed -> R.string.demo_source_streamed
-                        AssetSourceState.Streaming -> R.string.demo_source_streaming
-                        AssetSourceState.Bundled -> R.string.demo_source_bundled
-                    }
-                )
-            }
-            GlassPill(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .then(
-                        if (sourceLabel != null) {
-                            Modifier
-                                .testTag(DemoScaffoldTestTags.ASSET_SOURCE_CHIP)
-                                .semantics { contentDescription = "Asset source: $sourceLabel" }
-                        } else Modifier
-                    ),
+        if (onSamples != null) {
+            GlassActionPill(
+                icon = Icons.Outlined.GridView,
+                label = stringResource(R.string.home_samples),
+                onClick = onSamples,
+                modifier = Modifier.testTag("home-scene-samples"),
+            )
+            Spacer(Modifier.weight(1f))
+        } else {
+            GlassIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.cd_back_button),
+                onClick = onBack,
+            )
+            // Title and QA pill share what the back and full-screen buttons leave, so the
+            // full-screen button keeps the trailing corner on every demo (#4558).
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LocalStageChrome.current.onGlass,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // Measured first, so the title — the screen's name — takes the room it needs
-                    // and the source label gets what is left. The other way round, a 14-letter
-                    // label at 200 % text left "AR …" for a title on a 320 dp window (#4503).
-                    modifier = if (sourceLabel != null) Modifier else Modifier.weight(1f, fill = false),
-                )
-                if (sourceLabel != null) {
-                    // A label that does not fit whole is not drawn at all: half a word next to
-                    // the title says less than nothing. It stays in the pill's content description.
-                    var sourceLabelCut by remember { mutableStateOf(false) }
-                    Text(
-                        text = sourceLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalStageChrome.current.onGlassMuted,
-                        maxLines = 1,
-                        softWrap = false,
-                        onTextLayout = { sourceLabelCut = it.hasVisualOverflow },
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .layout { measurable, constraints ->
-                                val placeable = measurable.measure(constraints)
-                                if (sourceLabelCut) {
-                                    layout(0, 0) {}
-                                } else {
-                                    layout(placeable.width, placeable.height) {
-                                        placeable.place(0, 0)
-                                    }
-                                }
-                            }
-                            // The gap to the title belongs to the label: it goes when the label does.
-                            .padding(start = SceneViewTokens.Space.sm),
+                // The identity pill: full title in the tree, one line on screen.
+                val sourceLabel = assetSource?.let {
+                    stringResource(
+                        when (it) {
+                            AssetSourceState.Streamed -> R.string.demo_source_streamed
+                            AssetSourceState.Streaming -> R.string.demo_source_streaming
+                            AssetSourceState.Bundled -> R.string.demo_source_bundled
+                        }
                     )
                 }
-            }
-            if (DemoSettings.qaMode) {
-                // Tappable QA pill: tap to disable — a single-tap escape hatch for a
-                // user who toggled QA mode from the settings sheet by accident (#951).
-                // Text is exactly `" QA ×"`: the rendering suite keys on it.
                 GlassPill(
                     modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            haptic.medium()
-                            DemoSettings.qaMode = false
-                        }
-                        .testTag(DemoScaffoldTestTags.QA_PILL),
+                        .weight(1f, fill = false)
+                        .then(
+                            if (sourceLabel != null) {
+                                Modifier
+                                    .testTag(DemoScaffoldTestTags.ASSET_SOURCE_CHIP)
+                                    .semantics { contentDescription = "Asset source: $sourceLabel" }
+                            } else Modifier
+                        ),
                 ) {
                     Text(
-                        text = " QA ×",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
                         color = LocalStageChrome.current.onGlass,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Measured first, so the title — the screen's name — takes the room it needs
+                        // and the source label gets what is left. The other way round, a 14-letter
+                        // label at 200 % text left "AR …" for a title on a 320 dp window (#4503).
+                        modifier = if (sourceLabel != null) Modifier else Modifier.weight(1f, fill = false),
                     )
+                    if (sourceLabel != null) {
+                        // A label that does not fit whole is not drawn at all: half a word next to
+                        // the title says less than nothing. It stays in the pill's content description.
+                        var sourceLabelCut by remember { mutableStateOf(false) }
+                        Text(
+                            text = sourceLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalStageChrome.current.onGlassMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            onTextLayout = { sourceLabelCut = it.hasVisualOverflow },
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    if (sourceLabelCut) {
+                                        layout(0, 0) {}
+                                    } else {
+                                        layout(placeable.width, placeable.height) {
+                                            placeable.place(0, 0)
+                                        }
+                                    }
+                                }
+                                // The gap to the title belongs to the label: it goes when the label does.
+                                .padding(start = SceneViewTokens.Space.sm),
+                        )
+                    }
+                }
+                if (DemoSettings.qaMode) {
+                    // Tappable QA pill: tap to disable — a single-tap escape hatch for a
+                    // user who toggled QA mode from the settings sheet by accident (#951).
+                    // Text is exactly `" QA ×"`: the rendering suite keys on it.
+                    GlassPill(
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                haptic.medium()
+                                DemoSettings.qaMode = false
+                            }
+                            .testTag(DemoScaffoldTestTags.QA_PILL),
+                    ) {
+                        Text(
+                            text = " QA ×",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalStageChrome.current.onGlass,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
+            GlassIconButton(
+                icon = Icons.Outlined.Fullscreen,
+                contentDescription = stringResource(R.string.demo_full_screen_cd),
+                onClick = onFullScreen,
+                modifier = Modifier.testTag(DemoScaffoldTestTags.FULL_SCREEN),
+            )
         }
-        GlassIconButton(
-            icon = Icons.Outlined.Fullscreen,
-            contentDescription = stringResource(R.string.demo_full_screen_cd),
-            onClick = onFullScreen,
-            modifier = Modifier.testTag(DemoScaffoldTestTags.FULL_SCREEN),
-        )
         // The ⋮ menu ends the row, where Android puts a screen's overflow (#4807).
         menu?.invoke()
     }
@@ -1930,26 +1965,38 @@ private fun DemoActionsMenu(
     onRecord: (() -> Unit)?,
     recording: Boolean,
     onPhoto: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
+    val settingsLabel = stringResource(R.string.demo_settings_fab_cd)
     val onViewSource = demoSourceAction()
-    var open by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     Box {
         GlassIconButton(
             icon = Icons.Filled.MoreVert,
             contentDescription = stringResource(R.string.demo_more_options_cd),
             onClick = {
                 haptic.selection()
-                open = true
+                menuOpen = true
             },
             modifier = Modifier.testTag(DemoScaffoldTestTags.ACTIONS_MENU),
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (onSettings != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.demo_settings_title)) },
+                    leadingIcon = { Icon(Icons.Outlined.Tune, null) },
+                    onClick = { menuOpen = false; onSettings() },
+                    modifier = Modifier.semantics {
+                        contentDescription = settingsLabel
+                    },
+                )
+            }
             if (onPhoto != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.demo_photo_action)) },
                     leadingIcon = { Icon(Icons.Filled.PhotoCamera, null) },
                     onClick = {
-                        open = false
+                        menuOpen = false
                         onPhoto()
                     },
                     modifier = Modifier.testTag(DemoScaffoldTestTags.PHOTO_ACTION),
@@ -1968,7 +2015,7 @@ private fun DemoActionsMenu(
                         Icon(if (recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord, null)
                     },
                     onClick = {
-                        open = false
+                        menuOpen = false
                         onRecord()
                     },
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RECORD_ACTION),
@@ -1979,7 +2026,7 @@ private fun DemoActionsMenu(
                     text = { Text(stringResource(R.string.demo_reset_action)) },
                     leadingIcon = { Icon(Icons.Filled.Refresh, null) },
                     onClick = {
-                        open = false
+                        menuOpen = false
                         onReset()
                     },
                     modifier = Modifier.testTag(DemoScaffoldTestTags.RESET_ACTION),
@@ -1990,7 +2037,7 @@ private fun DemoActionsMenu(
                     text = { Text(stringResource(R.string.demo_view_source)) },
                     leadingIcon = { Icon(Icons.Outlined.Code, null) },
                     onClick = {
-                        open = false
+                        menuOpen = false
                         haptic.selection()
                         onViewSource()
                     },
@@ -2000,7 +2047,7 @@ private fun DemoActionsMenu(
                 text = { Text(stringResource(R.string.feedback_action_cd)) },
                 leadingIcon = { Icon(Icons.Outlined.Feedback, null) },
                 onClick = {
-                    open = false
+                    menuOpen = false
                     haptic.selection()
                     io.github.sceneview.demo.feedback.FeedbackOpenRequest.request()
                 },
@@ -2012,7 +2059,7 @@ private fun DemoActionsMenu(
                 // Decorative: the whole item is the toggle, one focus stop for TalkBack.
                 trailingIcon = { Checkbox(checked = DemoSettings.qaMode, onCheckedChange = null) },
                 onClick = {
-                    open = false
+                    menuOpen = false
                     haptic.medium()
                     DemoSettings.qaMode = !DemoSettings.qaMode
                 },
@@ -2073,40 +2120,59 @@ private fun BoxScope.DemoDock(
                 toolbarContentColor = chrome.onGlass,
             ),
             shape = dockShape,
-            // The accent stays icon-only: it is a 48 dp filled button, and a caption under
-            // it needs 66 dp in a 64 dp toolbar — it was silently clipped. Its filled,
-            // primary-tinted treatment is what distinguishes it from the labelled items,
-            // the way a FAB is distinguished from a navigation bar; the accessible name
-            // ("View in AR") carries the wording.
+            // Home opts into a labelled capsule. Catalogue demos keep the compact disc.
             trailingContent = if (accent != null) {
                 {
-                    // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
-                    // content padding is right for the labelled items, whose glyphs sit
-                    // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
-                    // inset, so it ended 8 dp from the rounded end and read as touching
-                    // it, while the leading item had 12 dp of air. At `dockAccentSize`
-                    // the disc is 12 dp from the dock edge on every side, concentric
-                    // with the end cap, and both ends of the dock match.
-                    FilledIconButton(
-                        onClick = accent.onClick,
-                        enabled = accent.enabled,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(SceneViewTokens.Layout.dockAccentSize)
-                            .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                        // Over-media palette, never `colorScheme` (#3726): the dock is
-                        // theme-independent glass, and a light-theme `primary` disc changed
-                        // tint on every theme flip while the dock around it stayed fixed.
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = chrome.accent,
-                            contentColor = chrome.onAccent,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = accent.icon,
-                            contentDescription = accent.label,
-                            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                        )
+                    if (accent.inlineLabel) {
+                        Button(
+                            onClick = accent.onClick,
+                            enabled = accent.enabled,
+                            modifier = Modifier
+                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                .widthIn(min = SceneViewTokens.Layout.touchTarget)
+                                .semantics { contentDescription = accent.label }
+                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                            shape = dockShape,
+                            contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = chrome.accent,
+                                contentColor = chrome.onAccent,
+                            ),
+                        ) {
+                            Icon(accent.icon, contentDescription = null,
+                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize))
+                            Spacer(Modifier.size(SceneViewTokens.Space.sm))
+                            Text(accent.label, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
+                        // content padding is right for the labelled items, whose glyphs sit
+                        // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
+                        // inset, so it ended 8 dp from the rounded end and read as touching
+                        // it, while the leading item had 12 dp of air. At `dockAccentSize`
+                        // the disc is 12 dp from the dock edge on every side, concentric
+                        // with the end cap, and both ends of the dock match.
+                        FilledIconButton(
+                            onClick = accent.onClick,
+                            enabled = accent.enabled,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(SceneViewTokens.Layout.dockAccentSize)
+                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                            // Over-media palette, never `colorScheme` (#3726): the dock is
+                            // theme-independent glass, and a light-theme `primary` disc changed
+                            // tint on every theme flip while the dock around it stayed fixed.
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = chrome.accent,
+                                contentColor = chrome.onAccent,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = accent.icon,
+                                contentDescription = accent.label,
+                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+                            )
+                        }
                     }
                 }
             } else null,

@@ -91,7 +91,6 @@ class SupportEntryTest {
                             onBrowseOnlineClick = {},
                             onSupportClick = { homeOpens++ },
                             onMenuSupportClick = { menuOpens++ },
-                            buildVersion = "4.50.0",
                         )
                     }
                 }

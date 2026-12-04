@@ -92,6 +92,9 @@ object DemoSettings {
      */
     var qaMotion: Boolean by mutableStateOf(false)
 
+    /** Debug-only clean home capture; keeps the measured chrome bands and system bars. */
+    var qaCleanHomeFrame: Boolean by mutableStateOf(false)
+
     /**
      * QA-only synthetic camera backdrop for the AR demos (#3308). `null` (default) follows
      * [qaMode]; `--ez qa_backdrop true|false` forces it. See

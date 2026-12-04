@@ -45,4 +45,7 @@
     <string name="category_short_dev_tools">Dev tools</string>
     <string name="category_short_create">Materials &amp; scenes</string>
     <string name="category_short_understand">Scan &amp; understand</string>
+    <string name="home_samples">Samples</string>
+    <string name="home_scene_gesture_hint">Drag to orbit · Pinch to zoom</string>
+    <string name="home_scene_light">Light</string>
 </resources>
