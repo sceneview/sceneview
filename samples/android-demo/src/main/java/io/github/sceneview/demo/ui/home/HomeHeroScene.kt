@@ -69,7 +69,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.utils.OpenGL
@@ -82,7 +82,7 @@ import kotlinx.coroutines.withContext
  * pits, gantry, skyline, rain and headlight cones — built by the website's
  * `tools/scenes/circuit/` and shared with it.
  */
-internal const val HOME_HERO_MODEL: String = "models/night_circuit.glb"
+internal const val HOME_HERO_MODEL: String = "models/khronos_car_concept.glb"
 
 /** Image-based light rendered from the same set, so the paint and the puddles reflect it. */
 private const val HERO_IBL = "environments/circuit_ibl.ktx"
@@ -265,13 +265,7 @@ internal const val HERO_STILL_QA_STATE = "hero_still"
  */
 @Composable
 internal fun HomeHeroStill(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.home_hero_still),
-        contentDescription = null,
-        modifier = modifier,
-        alignment = HeroStillAlignment,
-        contentScale = ContentScale.Crop,
-    )
+    Box(modifier = modifier) // The old circuit poster is withheld until a true car capture exists.
 }
 
 /**
@@ -600,10 +594,13 @@ private fun HomeHeroStage(
             modelInstance?.let { instance ->
                 ModelNode(
                     modelInstance = instance,
+                    scaleToUnits = 4.5f,
+                    centerOrigin = Position(y = -1f),
+                    position = Position(NightFilm.CAR_X, 0f, NightFilm.CAR_Z),
                     autoAnimate = false,
                     apply = {
                         modelNode[0] = this
-                        configureNightSet(instance)
+                        // Preserve the baked graphite material.
                         // The GLB is authored lit: dim it before its first frame, not after.
                         lamps?.apply(levels)
                     },

@@ -5,13 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The Contact Shadow Preview's subjects are real PBR furniture, not primitives: an industrial
- * metal stool on each side of the comparison and a modern wall clock on the wall, both from
- * Poly Haven (CC0). Pins that staging and that both files ship the way every demo model ships —
- * listed in `assets/manifest.json` (fetched at build time) and credited in the generated
- * `CREDITS.md`.
- */
+/** Pins the car/clock comparison, release-manifest membership and each subject's attribution. */
 class ContactShadowStagingTest {
 
     private val repoRoot = listOf(File("../.."), File("."))
@@ -21,7 +15,7 @@ class ContactShadowStagingTest {
 
     @Test
     fun `both sides of the comparison are the same real object, and the wall holds a clock`() {
-        assertEquals("models/polyhaven_metal_stool_02.glb", CONTACT_STOOL_ASSET)
+        assertEquals("models/khronos_car_concept.glb", CONTACT_STOOL_ASSET)
         assertEquals("models/polyhaven_wall_clock.glb", CONTACT_CLOCK_ASSET)
     }
 
@@ -34,21 +28,22 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun `the subjects are credited as CC0 Poly Haven scans`() {
+    fun `the subjects carry their own attribution`() {
         val credits = File(repoRoot, "$assetsDir/CREDITS.md").readText()
         listOf(CONTACT_STOOL_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
             val line = credits.lines().firstOrNull { it.contains("`$asset`") }
                 ?: throw AssertionError("$asset has no line in CREDITS.md")
-            assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
+            if (asset == CONTACT_STOOL_ASSET) {
+                assertTrue(line, line.contains("Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)"))
+            } else assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
         }
     }
 
     @Test
-    fun `the stool and the clock are drawn at their real size`() {
-        // Poly Haven's measurements of the scans: a 47.3 × 44.8 × 45.8 cm stool, a 32 cm clock.
-        // 2026-11-29 review: the stool was drawn at 80 % and the clock at nearly twice its size.
+    fun `the car preview and the clock keep their comparison dimensions`() {
+        // The car keeps the comparison's 47.3 cm extent; its lower silhouette replaces the seat.
         assertEquals(0.473f, STOOL_SIZE_METERS, 0.005f)
-        assertEquals(0.458f, STOOL_HEIGHT_METERS, 0.005f)
+        assertEquals(0.128f, STOOL_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
     }
 

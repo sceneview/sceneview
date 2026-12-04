@@ -35,7 +35,7 @@ internal fun SceneScope.PlanProps(plan: DrawingPlan, elapsed: Float) {
             val t = prop.progress(elapsed)
             when (prop.kind) {
                 PropKind.PictureFrame -> PictureFrameProp(prop, t)
-                PropKind.Sofa -> SofaProp(prop, t)
+                PropKind.Sofa -> Unit // The measured footprint remains; no furniture mesh is placed.
                 PropKind.BleedKey -> BleedKeyProp(prop, t)
             }
         }
@@ -99,26 +99,6 @@ private fun SceneScope.PictureFrameProp(prop: PlanProp, t: Float) {
     }
 }
 
-/** The sofa, rising out of the dashed footprint and settling with a little weight. */
-@Composable
-private fun SceneScope.SofaProp(prop: PlanProp, t: Float) {
-    val model = rememberModelInstance(modelLoader, SOFA_MODEL)
-    if (t <= 0f || model == null) return
-    val rise = PropMotion.easeOutBack(t).coerceAtLeast(MIN_SCALE)
-    val spread = 0.9f + 0.1f * PropMotion.easeOut(t)
-    // True size: the model is 2.14 m long, the footprint 2 m.
-    val k = prop.size.x / SOFA_MODEL_LENGTH
-    ModelNode(
-        modelInstance = model,
-        autoAnimate = false,
-        position = Position(prop.offset.x, prop.offset.y, prop.offset.z),
-        scale = Scale(k * spread, k * rise, k * spread),
-        apply = {
-            isShadowCaster = true
-            isShadowReceiver = false
-        },
-    )
-}
 
 /**
  * The radiator key: it comes in toward the screw, seats on it, turns the quarter turn the arrow
@@ -206,8 +186,6 @@ private val WALNUT = Color(0xFF5A3A22)
 private val BRASS = Color(0xFFC9A04A)
 private val WATER = Color(0xFF9CC8EE)
 
-private const val SOFA_MODEL = "models/rivet_sloane_sofa.glb"
-private const val SOFA_MODEL_LENGTH = 2.138f
 private const val MIN_SCALE = 0.01f
 
 private const val FRAME_BAR = 0.035f

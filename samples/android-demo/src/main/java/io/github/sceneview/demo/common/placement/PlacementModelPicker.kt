@@ -130,102 +130,14 @@ data class PlacementModel(
     }
 }
 
-/**
- * The one bundled catalogue both placement entry points offer.
- *
- * Before this list existed the AR View tab carried `AR_MODELS` (6 entries, helmet first)
- * and `ARPlacementDemo` carried `MODEL_CYCLE` (5 entries) — two hand-maintained lists for
- * one feature, which is the divergence #2482 is about. The surviving content is
- * `MODEL_CYCLE`'s, because it is the audited one: #2023 removed the Damaged Helmet from it
- * on the grounds that a helmet hovering over a floor reads as a test payload rather than
- * as content someone meant to put in the room. That audit never reached the AR View tab's
- * own list. It does now.
- *
- * Every entry is a grounded object — a piece of furniture or a household item — with a distinct
- * silhouette and material, so cycling the picker visibly changes the room.
- *
- * **What the catalogue offers, and why (2026-11-09).** Real products at their real size, as an
- * IKEA Place would show them: a sofa arrives 2.1 m long, a dining chair 74 cm tall. The rows used to
- * be Khronos glTF sample assets (Toy Car, Lantern, Velvet Sofa, Sheen Chair, Olive Dish) and the
- * Quaternius Ranger, all fitted into the same 0.3 m preview — material tests at toy size, which
- * is what "the demo models look bad" describes. These files are the HD pack's, bundled byte for
- * byte ([io.github.sceneview.demo.common.CatalogueProducts.BUNDLED]), authored in metres: the
- * sizes below are their own bounding boxes, so the read-out says "Actual size". The old GLBs
- * stay in the APK — `SampleAssets` fallbacks and other demos still load them.
- *
- * **No third-party trademark (#5247).** The picker is the demo's own screen, so it may end up in
- * a store screenshot, and stores reject third-party marks there. The SMEG toaster (its lettering)
- * and the Nike Air Jordan 1 (its swoosh) left it; both stay in the Model Viewer's catalogue,
- * where the user picks them.
- */
+/** Approved showcase models; the concept car is a one-metre maquette, not full size. */
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
-    PlacementModel(
-        id = "rivet-aiden-armchair",
-        displayName = "Rivet Aiden armchair",
-        assetLocation = "models/rivet_aiden_armchair.glb",
-        realWorldSizeMeters = 0.93f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "rivet-sloane-sofa",
-        displayName = "Rivet Sloane sofa",
-        assetLocation = "models/rivet_sloane_sofa.glb",
-        realWorldSizeMeters = 2.14f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "rivet-arc-floor-lamp",
-        displayName = "Rivet arc floor lamp",
-        assetLocation = "models/rivet_arc_floor_lamp.glb",
-        realWorldSizeMeters = 1.93f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "wishbone-chair",
-        displayName = "Wishbone dining chair",
-        assetLocation = "models/wishbone_chair.glb",
-        realWorldSizeMeters = 0.74f,
-        sizeIsMeasured = true,
-    ),
-    // The Poly Haven pieces (CC0) the demo's own scenes show since #5363, so "View in AR" on any
-    // of them arms a row at its real size. Without a row here the handoff fell back to
-    // [PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS] and a 1.19 m lounge chair arrived 30 cm
-    // long. Sizes are each file's own bounding box, longest side, authored in metres.
-    PlacementModel(
-        id = "polyhaven-modern-arm-chair",
-        displayName = "Leather armchair",
-        assetLocation = "models/polyhaven_modern_arm_chair_01.glb",
-        realWorldSizeMeters = 1.023f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "polyhaven-green-chair",
-        displayName = "Velvet armchair",
-        assetLocation = "models/polyhaven_green_chair_01.glb",
-        realWorldSizeMeters = 1.059f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "polyhaven-lounge-chair",
-        displayName = "Lounge chair",
-        assetLocation = "models/polyhaven_mid_century_lounge_chair.glb",
-        realWorldSizeMeters = 1.19f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "polyhaven-metal-stool",
-        displayName = "Industrial stool",
-        assetLocation = "models/polyhaven_metal_stool_02.glb",
-        realWorldSizeMeters = 0.473f,
-        sizeIsMeasured = true,
-    ),
-    PlacementModel(
-        id = "polyhaven-wall-clock",
-        displayName = "Wall clock",
-        assetLocation = "models/polyhaven_wall_clock.glb",
-        realWorldSizeMeters = 0.32f,
-        sizeIsMeasured = true,
-    ),
+    PlacementModel(id = "khronos_car_concept", displayName = "Car Concept", assetLocation = "models/khronos_car_concept.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
+    PlacementModel(id = "khronos_sunglasses", displayName = "Sunglasses", assetLocation = "models/khronos_sunglasses.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
+    PlacementModel(id = "khronos_materials_variants_shoe", displayName = "Materials Variants Shoe", assetLocation = "models/khronos_materials_variants_shoe.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
+    PlacementModel(id = "khronos_diffuse_transmission_plant", displayName = "Diffuse Transmission Plant", assetLocation = "models/khronos_diffuse_transmission_plant.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
+    PlacementModel(id = "khronos_chronograph_watch", displayName = "Chronograph Watch", assetLocation = "models/khronos_chronograph_watch.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
+    PlacementModel(id = "phoenix_bird", displayName = "Phoenix", assetLocation = "models/phoenix_bird.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
 )
 
 /**

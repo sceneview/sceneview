@@ -129,7 +129,7 @@ import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberView
@@ -1237,7 +1237,7 @@ internal fun ArDebugSceneView(
                 anchors.forEach { anchor ->
                     // One instance per anchor: a Filament model instance can only hang off one node.
                     key(anchor.id) {
-                        val stool = rememberModelInstance(modelLoader, "models/polyhaven_metal_stool_02.glb")
+                        val stool = rememberModelInstance(modelLoader, "models/khronos_car_concept.glb")
                         Node(
                             position = Position(anchor.pose.x, anchor.pose.y, anchor.pose.z),
                             apply = {
@@ -1342,7 +1342,7 @@ internal const val STATS_INTERVAL_NS = 250_000_000L
 /** The floor the stage stands on, to the centimetre. [whole] is the frame the scene is framed on. */
 internal fun stageFloorY(whole: ArDebugFrame): Float = (ArDebugGeometry.floorHeight(whole) * 100f).roundToInt() / 100f
 private const val BLOOM_STRENGTH = 0.28f
-private const val ANCHOR_MODEL_SIZE_M = 0.45f
+private const val ANCHOR_MODEL_SIZE_M = 1f
 
 /** Rendered frames of content before [ArDebugSceneView]'s onShown: the textures are up by then. */
 private const val SHOWN_AFTER_FRAMES = 3

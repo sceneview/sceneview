@@ -417,4 +417,14 @@
     <string name="spatial_error_version">Unsupported payload version. Expected version 1.</string>
     <string name="spatial_error_payload">Invalid spatial payload. Check the version, fields and object kind.</string>
     <string name="spatial_share_link">Share link</string>
+    <string name="demo_model_car_concept">Car Concept</string>
+    <string name="demo_model_phoenix">Phoenix</string>
+    <string name="demo_model_plant">Diffuse Transmission Plant</string>
+    <string name="demo_materials_mode_variants">Variants</string>
+    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearlescent paint on a concept car.</string>
+    <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
+    <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
+    <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
+    <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
+    <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
 </resources>

@@ -91,7 +91,7 @@ import kotlin.math.sin
  * piece, the object a furniture retailer shows from two angles at once. It replaced the
  * motorcycle helmet (2026-11-29 asset bar).
  */
-private const val HELMET_ASSET = "models/rivet_aiden_armchair.glb"
+private const val HELMET_ASSET = "models/khronos_car_concept.glb"
 
 /**
  * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a
@@ -568,6 +568,7 @@ private fun rememberInstancedHelmet(
         value = buffer.mapCatching { bytes ->
             modelLoader.createInstancedModel(bytes, count).also { created ->
                 check(created.size == count) { "expected $count instances, got ${created.size}" }
+                created.forEach { io.github.sceneview.demo.common.prepareShowcaseModel(context, HELMET_ASSET, it) }
             }
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error

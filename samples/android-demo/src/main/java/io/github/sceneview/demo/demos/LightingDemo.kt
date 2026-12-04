@@ -88,7 +88,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
@@ -182,7 +182,6 @@ fun LightingDemo(onBack: () -> Unit) {
     var keyColor by remember { mutableStateOf(LightingStage.keyColors.first()) }
     var fillEnabled by remember { mutableStateOf(true) }
     var rimEnabled by remember { mutableStateOf(true) }
-    var showMarkers by remember { mutableStateOf(true) }
 
     var hour by remember { mutableFloatStateOf(DEFAULT_HOUR) }
     var haze by remember { mutableFloatStateOf(DEFAULT_HAZE) }
@@ -234,29 +233,6 @@ fun LightingDemo(onBack: () -> Unit) {
         elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
     )
 
-    // The chrome probe: a mirror. Metallic 1 / roughness ~0 is the ball that shows what the
-    // environment *is*, which is what makes an IBL rotation legible.
-    val chromeMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = Color.White,
-        metallic = 1f,
-        roughness = 0.05f,
-        reflectance = 1f,
-    )
-    // The matte probe: a diffuse grey. Its terminator is the key direction and the softness of
-    // that terminator is the source size — the ball a gaffer reads the light off.
-    val matteMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = Color(0xFFB9BEC6),
-        metallic = 0f,
-        roughness = 0.85f,
-        reflectance = 0.35f,
-    )
-    // Markers are unlit so a light's own marker never goes dark when the light turns away from
-    // the camera — the marker's job is "the source is here", not "the source is lit".
-    val keyMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, keyColor.swatch)
-    val fillMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, FILL_MARKER_COLOR)
-    val rimMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, RIM_MARKER_COLOR)
 
     // ── Sun clock ────────────────────────────────────────────────────────────────────────────
     // *Animate* animates the rig, not only the camera: on the Sun rig the clock runs, so the sun
@@ -484,7 +460,6 @@ fun LightingDemo(onBack: () -> Unit) {
             keyColor = LightingStage.keyColors.first()
             fillEnabled = true
             rimEnabled = true
-            showMarkers = true
             hour = DEFAULT_HOUR
             haze = DEFAULT_HAZE
             exposure = LightingStage.EXPOSURE_DEFAULT
@@ -618,11 +593,7 @@ fun LightingDemo(onBack: () -> Unit) {
                         checked = rimEnabled,
                         onCheckedChange = { rimEnabled = it },
                     )
-                    SwitchRow(
-                        label = stringResource(R.string.demo_lighting_markers),
-                        checked = showMarkers,
-                        onCheckedChange = { showMarkers = it },
-                    )
+
                 }
 
                 LightingRig.Sun -> {
@@ -823,17 +794,6 @@ fun LightingDemo(onBack: () -> Unit) {
                         rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
                     )
                 }
-                SphereNode(
-                    radius = LightingStage.PROBE_RADIUS,
-                    materialInstance = chromeMaterial,
-                    position = LightingStage.chromeProbePosition,
-                )
-                SphereNode(
-                    radius = LightingStage.PROBE_RADIUS,
-                    materialInstance = matteMaterial,
-                    position = LightingStage.matteProbePosition,
-                )
-
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (rig) {
                     // Image-based: the environment *is* the rig. Nothing analytic is added, which
@@ -881,27 +841,7 @@ fun LightingDemo(onBack: () -> Unit) {
                                 },
                             )
                         }
-                        if (showMarkers) {
-                            SphereNode(
-                                radius = LightingStage.MARKER_RADIUS,
-                                materialInstance = keyMarkerMaterial,
-                                position = keyPosition,
-                            )
-                            if (fillEnabled) {
-                                SphereNode(
-                                    radius = LightingStage.MARKER_RADIUS,
-                                    materialInstance = fillMarkerMaterial,
-                                    position = fillPosition,
-                                )
-                            }
-                            if (rimEnabled) {
-                                SphereNode(
-                                    radius = LightingStage.MARKER_RADIUS,
-                                    materialInstance = rimMarkerMaterial,
-                                    position = rimPosition,
-                                )
-                            }
-                        }
+
                     }
 
                     LightingRig.Sun -> DynamicSkyNode(

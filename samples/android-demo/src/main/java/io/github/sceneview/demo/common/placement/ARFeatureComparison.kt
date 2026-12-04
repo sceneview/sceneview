@@ -38,7 +38,7 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -80,15 +80,17 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     var peopleStatus by remember { mutableStateOf(PeopleOcclusionStatus.Starting) }
     val guidance = rememberArGuidanceState(state, trackingFailureReason = trackingFailure)
 
+    val showcaseContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(retry) {
         val ticket = state.selectModel()
         loadFailed = false
-        val loaded = try { modelLoader.loadModelInstance(DemoMath.ARMCHAIR_ASSET) }
+        val loaded = try { modelLoader.loadModelInstance(DemoMath.CAR_ASSET) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.acceptsAsset(ticket)) {
             loaded?.let { modelLoader.destroyModel(it.model) }
         } else {
+            loaded?.let { io.github.sceneview.demo.common.prepareShowcaseModel(showcaseContext, DemoMath.CAR_ASSET, it) }
             model = loaded
             loadFailed = loaded == null
         }
@@ -304,8 +306,8 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             ) { placement ->
                 placement?.let { result -> model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
-                        scaleToUnits = DemoMath.ARMCHAIR_SIZE_METRES,
-                        assetRotation = DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET),
+                        scaleToUnits = DemoMath.CAR_SIZE_METRES,
+                        assetRotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
                         onInvalidMove = { invalidMove = it })
                 } }
             }
@@ -364,10 +366,10 @@ internal fun ArmchairPreviewSheet(
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, DemoMath.ARMCHAIR_ASSET)
+    val preview = rememberModelInstance(modelLoader, DemoMath.CAR_ASSET)
     PlacementPreviewSheet(
         title = stringResource(R.string.ar_place_real_size),
-        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.ARMCHAIR_SIZE_METRES) },
+        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.CAR_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
@@ -376,8 +378,8 @@ internal fun ArmchairPreviewSheet(
         preview?.let {
             ModelNode(
                 it,
-                scaleToUnits = DemoMath.ARMCHAIR_SIZE_METRES,
-                rotation = DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET),
+                scaleToUnits = DemoMath.CAR_SIZE_METRES,
+                rotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
             )
         }
     }

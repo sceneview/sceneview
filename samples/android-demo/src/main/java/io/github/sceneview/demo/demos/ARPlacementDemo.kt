@@ -210,7 +210,7 @@ fun ARPlacementDemo(
     }
 
     // Streamed `ar_placement` slugs from SampleAssets (#1152 Stage 2).
-    val placementSlugs = remember { SampleAssets.byCategory["ar_placement"].orEmpty() }
+    val placementSlugs = remember { emptyList<SketchfabSlug>() }
 
     // Warm the `ar_placement` cache so taps land instantly once the user picks a row. The
     // resolver dedupes concurrent calls, so when the per-selection resolve fires below it

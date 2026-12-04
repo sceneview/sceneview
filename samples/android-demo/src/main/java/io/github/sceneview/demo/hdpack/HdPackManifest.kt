@@ -71,7 +71,9 @@ data class HdPackManifest(
                     "HD asset ${asset.id}: scale must be a positive number, was ${asset.scale}"
                 }
             }
-            return manifest
+            return manifest.copy(assets = manifest.assets.filterNot {
+                Regex("chair|sofa|stool|bench|rivet-arc|barn-lamp", RegexOption.IGNORE_CASE).containsMatchIn(it.id)
+            })
         }
 
         private val SHA256 = Regex("[0-9a-f]{64}")

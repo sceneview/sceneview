@@ -78,17 +78,7 @@ private const val TAG = "ModelThumbnailsDemo"
  * Quaternius Ranger, the Shiba and the motorcycle helmet left the grid, and no entry carries a
  * third-party mark (#5247).
  */
-private val THUMBNAIL_MODELS = listOf(
-    "models/polyhaven_mid_century_lounge_chair.glb" to "Lounge chair",
-    "models/polyhaven_modern_arm_chair_01.glb" to "Leather armchair",
-    "models/polyhaven_green_chair_01.glb" to "Velvet armchair",
-    "models/rivet_sloane_sofa.glb" to "Mid-century sofa",
-    "models/rivet_aiden_armchair.glb" to "Club armchair",
-    "models/rivet_arc_floor_lamp.glb" to "Arc floor lamp",
-    "models/polyhaven_metal_stool_02.glb" to "Industrial stool",
-    "models/polyhaven_wall_clock.glb" to "Wall clock",
-    "models/wishbone_chair.glb" to "Dining chair",
-)
+private val THUMBNAIL_MODELS = BUNDLED_VIEWER_MODELS.map { requireNotNull(it.assetPath) to it.displayName }
 
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */
 private val FROM_BEHIND = ModelSnapshotOptions(yawDegrees = 210f)
@@ -250,7 +240,11 @@ private fun ThumbnailCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val thumbnail = rememberModelThumbnail(snapshot, path, size = THUMBNAIL_SIZE, options = options)
+    // The frozen SDK rejects quantized POSITION bounds. Use its existing no-image state;
+    // in particular, never render the plant with its authored point lights added to the rig.
+    val thumbnail = if (path in listOf("models/khronos_car_concept.glb", "models/khronos_diffuse_transmission_plant.glb")) {
+        ModelThumbnailState.Failed("Awaiting a snapshot path that accepts normalized POSITION bounds")
+    } else rememberModelThumbnail(snapshot, path, size = THUMBNAIL_SIZE, options = options)
     // Loading, then Ready or Failed for good: each card reports its one result.
     LaunchedEffect(thumbnail) {
         when (thumbnail) {

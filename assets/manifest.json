@@ -218,9 +218,9 @@
       "scope": "android",
       "sha256": "97ce491be02a3e78825fb1dfdfb377033622c2511211c865b7b21caf8e61dbcd",
       "size": 5014968,
-      "source": "",
-      "license": "",
-      "author": ""
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_chronograph_watch.glb",
@@ -236,9 +236,9 @@
       "scope": "android",
       "sha256": "3317ed7aa7a113eb87703a8ec67bbac614ca1ba42ec30efceaa1a01b2eddec73",
       "size": 3066444,
-      "source": "",
-      "license": "",
-      "author": ""
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant",
+      "license": "CC-BY-4.0",
+      "author": "© 2024 Darmstadt Graphics Group GmbH, CC BY 4.0"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
@@ -248,15 +248,6 @@
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
       "license": "CC-BY-4.0",
       "author": "PixelMannen (model), tomkranis (rigging & animation)"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/khronos_glam_velvet_sofa.glb",
-      "scope": "android",
-      "sha256": "67202c74a1a33377771f162dc7fad612a6c9bd51ee15124c488e9851d9ac5266",
-      "size": 3149844,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
-      "license": "CC-BY-4.0",
-      "author": "Wayfair, LLC (Eric Chadwick)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_iridescent_dish.glb",
@@ -284,15 +275,6 @@
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
       "license": "CC-BY-4.0",
       "author": "Shopify"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/khronos_sheen_chair.glb",
-      "scope": "android",
-      "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
-      "size": 4125648,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
-      "license": "CC0-1.0",
-      "author": "Wayfair, LLC (Eric Chadwick)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_sunglasses.glb",
@@ -331,15 +313,6 @@
       "author": "sayedgamal655"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/night_circuit.glb",
-      "scope": "android",
-      "sha256": "e36f8a9a5ea6fd2957e49422fd104e739c192ac37b27e5057a7ffe6312982609",
-      "size": 4244656,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
-      "license": "CC-BY-4.0",
-      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView"
-    },
-    {
       "path": "samples/android-demo/src/main/assets/models/peugeot_2008.glb",
       "scope": "android",
       "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
@@ -376,42 +349,6 @@
       "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/polyhaven_green_chair_01.glb",
-      "scope": "android",
-      "sha256": "89a4672af06a385bb8c719a3ce0f148e963b911d7355593f2941b673c388c2c9",
-      "size": 1983952,
-      "source": "https://polyhaven.com/a/GreenChair_01",
-      "license": "CC0-1.0",
-      "author": "Kirill Sannikov"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/polyhaven_metal_stool_02.glb",
-      "scope": "android",
-      "sha256": "dc5c2d56789aab6ff03a04f50fc858ef61db9295c89a03c39fb8aef3cc648f80",
-      "size": 2545640,
-      "source": "https://polyhaven.com/a/metal_stool_02",
-      "license": "CC0-1.0",
-      "author": "Ulan Cabanilla"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/polyhaven_mid_century_lounge_chair.glb",
-      "scope": "android",
-      "sha256": "86ef21ef34c790c7be68bdaf20a982a274b8a38c7b04e689b71261c308670dbd",
-      "size": 3134480,
-      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
-      "license": "CC0-1.0",
-      "author": "Kuutti Siitonen"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/polyhaven_modern_arm_chair_01.glb",
-      "scope": "android",
-      "sha256": "260424e541106a0e1edda6418d3abe8663f7eae4763250b84512516f8ff98f0b",
-      "size": 3966252,
-      "source": "https://polyhaven.com/a/modern_arm_chair_01",
-      "license": "CC0-1.0",
-      "author": "Vibrant Nordic"
-    },
-    {
       "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
       "scope": "android",
       "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
@@ -428,33 +365,6 @@
       "source": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
       "license": "CC0-1.0",
       "author": "Quaternius"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_aiden_armchair.glb",
-      "scope": "android",
-      "sha256": "d96687f7f13126d16d152ce711bbab67543c2b451e729d314165db831c5f82b3",
-      "size": 2621284,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_arc_floor_lamp.glb",
-      "scope": "android",
-      "sha256": "b4454ea0337324fa21e90dc8bc8455b108de9d6d6c8d6d0a61b392e23f40f296",
-      "size": 3150512,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_sloane_sofa.glb",
-      "scope": "android",
-      "sha256": "1a16989c040a944a706ff1b76e565dd3929a7828f310403ac408fafadfb62d72",
-      "size": 2945016,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/S/B072PZC1KS.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/shiba.glb",
@@ -482,15 +392,6 @@
       "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "license": "CC-BY-4.0",
       "author": "Nadia Ribitis"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/wishbone_chair.glb",
-      "scope": "android",
-      "sha256": "0cc48b68637280cc06c73c44643aabf79e1cc9c941033f9726f77432ce334b5e",
-      "size": 2257568,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
     },
     {
       "path": "samples/android-demo/src/main/assets/splats/raccoon_family.spz",

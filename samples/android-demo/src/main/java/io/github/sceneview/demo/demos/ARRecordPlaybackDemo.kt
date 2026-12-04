@@ -85,7 +85,7 @@ import io.github.sceneview.demo.demos.internal.takeQualityLine
 import io.github.sceneview.demo.demos.internal.takeQualityOf
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
@@ -587,7 +587,7 @@ private fun TakeScene(
                 key(anchor) {
                     val stool = rememberModelInstance(modelLoader, STOOL_ASSET)
                     AnchorNode(anchor = anchor) {
-                        stool?.let { ModelNode(modelInstance = it, scaleToUnits = STOOL_SIZE_METERS, centerOrigin = Position(y = -1f)) }
+                        stool?.let { ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(y = -1f)) }
                     }
                 }
             }
@@ -767,7 +767,7 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
     else -> false
 }
 
-private const val STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
+private const val STOOL_ASSET = "models/khronos_car_concept.glb"
 private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L

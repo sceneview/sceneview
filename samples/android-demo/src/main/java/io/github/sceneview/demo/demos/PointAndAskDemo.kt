@@ -143,7 +143,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberViewNodeManager
@@ -189,9 +189,7 @@ private data class PropSpec(val asset: String, val label: String, val scaleUnits
 
 /** Drop-3D mode's picker options, in display order; the first is the default. */
 private val DROP_PROPS = listOf(
-    PropSpec(asset = "models/wishbone_chair.glb", label = "Dining chair", scaleUnits = 0.74f),
-    PropSpec(asset = "models/rivet_aiden_armchair.glb", label = "Armchair", scaleUnits = 0.93f),
-    PropSpec(asset = "models/rivet_arc_floor_lamp.glb", label = "Floor lamp", scaleUnits = 1.93f),
+    PropSpec(asset = "models/khronos_car_concept.glb", label = "Car Concept", scaleUnits = 1f),
 )
 
 /**

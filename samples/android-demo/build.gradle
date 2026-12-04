@@ -511,6 +511,7 @@ dependencies {
     implementation libs.litert
 
     // JVM tests on Robolectric — no emulator needed.
+    testImplementation 'org.json:json:20240303' // Real JSONObject for the standalone bounds tests.
     testImplementation libs.robolectric
     testImplementation libs.androidx.test.junit
     testImplementation platform(libs.androidx.compose.bom)

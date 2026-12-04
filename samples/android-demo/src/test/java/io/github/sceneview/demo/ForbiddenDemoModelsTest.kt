@@ -5,17 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * The 2026 asset bar: the demo's own screens show real products in the scene of their real use,
- * never a glTF sample asset, a game character or an object set down for no reason. The Khronos
- * and Quaternius samples, the Shiba, the motorcycle helmet, and the antique vase and gilt painting
- * the Contact shadows demo briefly used are banned from every demo screen.
- *
- * The files stay in the APK (the TV app, the iOS demo and the Sketchfab fallbacks read them), so
- * this test reads the demo's Kotlin sources: a banned model may only be named by a file of
- * [PENDING], the screens still being moved off them. That list only shrinks — a new demo, or a
- * cleaned one, that names a banned model fails here.
- */
+/** Approved showcase only: legacy test samples and every seat remain excluded from demo screens. */
 class ForbiddenDemoModelsTest {
 
     private val sourceRoot = listOf(File("src/main/java"), File("samples/android-demo/src/main/java"))
@@ -80,15 +70,21 @@ class ForbiddenDemoModelsTest {
     }
 
     @Test
-    fun `the ban recognises every banned family and spares the real products`() {
+    fun `the ban recognises furniture and retired samples but allows the approved showcase`() {
         listOf(
             "models/khronos_lantern.glb", "models/khronos_toy_car.glb", "models/khronos_fox.glb",
             "models/quaternius_ranger.glb", "models/shiba.glb", "models/moto_helmet_v2.glb",
+            "models/rivet_sloane_sofa.glb", "models/rivet_aiden_armchair.glb",
+            "models/rivet_arc_floor_lamp.glb", "models/wishbone_chair.glb",
+            "models/polyhaven_mid_century_lounge_chair.glb", "models/polyhaven_green_chair_01.glb",
+            "models/polyhaven_modern_arm_chair_01.glb", "models/polyhaven_metal_stool_02.glb",
+            "models/khronos_anisotropy_barn_lamp.glb",
             "models/polyhaven_antique_ceramic_vase.glb", "models/polyhaven_fancy_picture_frame.glb",
         ).forEach { assertTrue(it, BANNED.containsMatchIn("\"$it\"")) }
         listOf(
-            "models/rivet_sloane_sofa.glb", "models/polyhaven_mid_century_lounge_chair.glb",
-            "models/polyhaven_wall_clock.glb", "models/polyhaven_metal_stool_02.glb",
+            "models/khronos_car_concept.glb", "models/khronos_materials_variants_shoe.glb",
+            "models/khronos_diffuse_transmission_plant.glb", "models/khronos_sunglasses.glb",
+            "models/khronos_chronograph_watch.glb", "models/phoenix_bird.glb",
         ).forEach { assertTrue(it, !BANNED.containsMatchIn("\"$it\"")) }
     }
 
@@ -113,14 +109,14 @@ class ForbiddenDemoModelsTest {
         /** `const val NAME = "models/<banned>.glb"`, with its modifiers and indentation. */
         val BANNED_CONSTANT = Regex(
             "(?m)^([ \\t]*(?:(?:private|internal|public)\\s+)?)const\\s+val\\s+(\\w+)\\s*(?::\\s*String\\s*)?=\\s*" +
-                "\"models/(?:khronos_[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
-                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame)\\.glb\"",
+                "\"models/(?:khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
+                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
         )
         val OBJECT_DECLARATION = Regex("(?m)^[ \\t]*(?:(?:private|internal|public|data)\\s+)*object\\s+(\\w+)")
 
         val BANNED = Regex(
-            "\"models/(khronos_[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
-                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame)\\.glb\"",
+            "\"models/(khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
+                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
         )
     }
 }

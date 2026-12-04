@@ -54,7 +54,6 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.demos.internal.ProductMotion
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
@@ -78,7 +77,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberView
@@ -137,32 +136,22 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 // before the first frame.
 private enum class CameraMode { HERO, REVEAL, VERTIGO, TRACKING, FREE }
 
-/** Real products with deterministic motions; the same timeline drives play, scrub and blending. */
+/** Authored glTF clips; playback, scrubbing and blending share the same animator. */
 private data class AnimationModel(
     @StringRes val nameRes: Int,
     val bundledAssetPath: String,
     val scaleToUnits: Float,
-    val motion: ProductMotion.Subject,
-    val clipNames: List<Int>,
 )
 
 private val ANIMATION_MODELS = listOf(
-    AnimationModel(
-        R.string.demo_animation_physics_subject_fan, "models/dyson_hot_cool_fan.glb", 0.60f,
-        ProductMotion.Subject.FAN,
-        listOf(R.string.demo_animation_physics_sweep, R.string.demo_animation_physics_gentle),
-    ),
-    AnimationModel(
-        R.string.demo_animation_physics_subject_drone, "models/dji_mavic_3_v2.glb", 0.35f,
-        ProductMotion.Subject.DRONE,
-        listOf(R.string.demo_animation_physics_hover, R.string.demo_animation_physics_inspect),
-    ),
+    AnimationModel(R.string.demo_model_phoenix, "models/phoenix_bird.glb", 1f),
+    AnimationModel(R.string.demo_model_plant, "models/khronos_diffuse_transmission_plant.glb", 1f),
 )
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 private fun AnimationSection(onBack: () -> Unit) {
-    // Open on the desktop fan; every subject is bundled for offline use.
+    // Open on Phoenix; every subject is bundled for offline use.
     var selectedModelIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
@@ -188,6 +177,7 @@ private fun AnimationSection(onBack: () -> Unit) {
     val modelInstance = key(activeFileLocation) {
         rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
     }
+
 
     // Studio stage (#3820): studio HDR light. #4624 put the subject on the floor the other
     // showcase demos stand on (2D in 3D, Geometry): the themed stage sky, its horizon fog and a
@@ -238,11 +228,10 @@ private fun AnimationSection(onBack: () -> Unit) {
     // previous locale's wording after an in-place locale switch
     // (`LocalContextGetResourceValueCall`, #3660). Keying the `remember` on `resources`
     // is what actually re-derives the list when that happens.
-    val resources = LocalResources.current
-    val animationNames = remember(node, resources, activeModel) {
-        if (node == null) emptyList() else activeModel.clipNames.map { resources.getString(it) }
+    val animationNames = remember(node, activeModel) {
+        if (node == null) emptyList() else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it) }
     }
-    val duration = if (node != null) ProductMotion.DURATION_SECONDS else 0f
+    val duration = if (node != null && selectedAnim in animationNames.indices) node.modelInstance.animator.getAnimationDuration(selectedAnim) else 0f
     var clipTime by remember(node, selectedAnim) { mutableFloatStateOf(0f) }
     var blendIndex by remember(node, selectedAnim) {
         mutableIntStateOf(animationNames.indices.firstOrNull { it != selectedAnim } ?: selectedAnim)
@@ -284,7 +273,7 @@ private fun AnimationSection(onBack: () -> Unit) {
         if (!(largest > 0f)) fallback
         else Position(extents.x * units / largest, extents.y * units / largest, extents.z * units / largest)
     }
-    val hoverHeight = if (activeModel.motion == ProductMotion.Subject.DRONE) 0.35f else 0f
+    val hoverHeight = 0f
     val baseRadius = io.github.sceneview.demo.rememberFitOrbitRadius(
         subjectSize.x + if (hoverHeight > 0f) 0.16f else 0f,
         subjectSize.y + if (hoverHeight > 0f) 0.05f else 0f,
@@ -648,46 +637,18 @@ private fun AnimationSection(onBack: () -> Unit) {
             selectedAnim = index
         }
     }
-    // Rotate the articulated column and head around their authored Y-up pivots. The foot
-    // stays fixed on the desk; saving the rest transforms avoids accumulating a rotation per
-    // frame, and rebuilding the whole matrix keeps each part at its authored height.
-    val fanParts = remember(node) {
-        node?.emptyNodes?.filter { it.name == "Dyson_Fan_Mid" || it.name == "Dyson_Fan_Top" }
-            ?.map { it to Transform(it.transform) }.orEmpty()
-    }
-    // The four motor groups in this content-addressed Mavic asset. Their children include
-    // both propeller blades; turning the group preserves the blades' separate authored pivots.
-    val droneRotors = remember(node) {
-        listOf("Object_88", "Object_117", "Object_152", "Object_172").mapNotNull { name ->
-            node?.renderableNodes?.firstOrNull { it.name == name }?.parent?.parent?.parent
-                ?.let { it to Transform(it.transform) }
-        }
-    }
     val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->
-        fun pose(index: Int, time: Float) = ProductMotion.pose(activeModel.motion, index, time)
-        val current = pose(selectedAnim, clipTime)
-        val result = when {
+        val animator = animatedNode.modelInstance.animator
+        animator.applyAnimation(selectedAnim, clipTime)
+        when {
             clipFade.active && clipFade.from in animationNames.indices && clipFade.from != selectedAnim ->
-                pose(clipFade.from, clipFade.fromTime).blend(current, clipFade.alpha)
-            blendWeight > 0f && blendIndex in animationNames.indices && blendIndex != selectedAnim ->
-                current.blend(pose(blendIndex, clipTime), blendWeight)
-            else -> current
-        }
-        animatedNode.position = Position(result.x, result.y, result.z)
-        if (activeModel.motion == ProductMotion.Subject.FAN) {
-            fanParts.forEach { (part, rest) ->
-                part.transform = ProductMotion.sweptAboutPivot(rest, result.yaw)
-            }
-        } else {
-            animatedNode.rotation = Rotation(result.pitch, result.yaw, result.roll)
-            droneRotors.forEachIndexed { index, (rotor, rest) ->
-                val direction = if (index % 2 == 0) 1f else -1f
-                // The whole matrix, from the rest transform: a quaternion-only write on a glTF
-                // node re-applies a zero position and unit scale (see ProductMotion.sweptAboutPivot).
-                rotor.transform = rest *
-                    rotationMatrix(Quaternion.fromEuler(Rotation(y = (clipTime * 9_000f * direction) % 360f)))
+                animator.applyCrossFade(clipFade.from, clipFade.fromTime, clipFade.alpha)
+            blendWeight > 0f && blendIndex in animationNames.indices && blendIndex != selectedAnim -> {
+                animator.applyAnimation(blendIndex, clipTime)
+                animator.applyCrossFade(selectedAnim, clipTime, blendWeight)
             }
         }
+        animator.updateBoneMatrices()
     }
     LaunchedEffect(playing, clipTime, selectedAnim, blendIndex, blendWeight, node) {
         if (playing) return@LaunchedEffect
@@ -984,7 +945,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                         if (playing && previous != 0L) {
                             val step = ((nanos - previous) / 1_000_000_000f).coerceAtMost(0.1f)
                             if (clipFade.active) {
-                                val fromDuration = ProductMotion.DURATION_SECONDS
+                                val fromDuration = animatedNode.modelInstance.animator.getAnimationDuration(clipFade.from)
                                 clipFade.advance(step, step * speed, fromDuration)
                             }
                             val next = clipTime + step * speed

@@ -69,7 +69,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -693,7 +693,7 @@ private const val MULTIPLIER_SIGN = '×'
  * its origin — a real piece of furniture, the thing a furniture shop grounds on a floor. It
  * replaced the antique ceramic vase, a vase set down for no reason (2026-11-29 asset bar).
  */
-internal const val CONTACT_STOOL_ASSET = "models/polyhaven_metal_stool_02.glb"
+internal const val CONTACT_STOOL_ASSET = "models/khronos_car_concept.glb"
 
 /**
  * The wall subject: a modern station-style wall clock (Poly Haven, CC0), back at z = 0, facing +Z.
@@ -711,7 +711,7 @@ internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 internal const val STOOL_SIZE_METERS = 0.473f
 
 /** The stool's real height, metres: its seat top when it stands on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.458f
+internal const val STOOL_HEIGHT_METERS = 0.128f
 
 /** The stool's real footprint across, metres (its widest side seen from above). */
 internal const val STOOL_FOOTPRINT_METERS = 0.473f
