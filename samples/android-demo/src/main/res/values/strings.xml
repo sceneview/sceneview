@@ -142,6 +142,7 @@
     <!-- TalkBack state of the Show more / Show less button. -->
     <string name="show_more_state_expanded">Expanded</string>
     <string name="show_more_state_collapsed">Collapsed</string>
+    <string name="about_whats_new_version">What\'s new in %1$s</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
     <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>

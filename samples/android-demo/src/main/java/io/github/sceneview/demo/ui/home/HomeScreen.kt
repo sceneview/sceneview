@@ -47,7 +47,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -57,8 +56,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -100,7 +97,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -111,20 +107,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoEntry
-import io.github.sceneview.demo.DemoFreshness
 import io.github.sceneview.demo.DemoStatus
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.RequestLightStatusBarIcons
 import io.github.sceneview.demo.categoryDisplayNameRes
 import io.github.sceneview.demo.freshDemos
-import io.github.sceneview.demo.freshness
-import io.github.sceneview.demo.freshnessWindowStart
 import io.github.sceneview.demo.telemetry.SearchTerm
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -160,7 +152,7 @@ object HomeTestTags {
     fun sectionHeader(category: String): String =
         "home-section-" + category.lowercase().replace(Regex("[^a-z0-9]+"), "-")
 
-    /** Test tag of the "What's new" row, right under the hero. */
+    /** Retained to assert that the former home entry is absent. */
     const val WHATS_NEW_ROW = "home-whats-new-row"
 
     /** Test tag of the "Featured" group header, right under the hero. */
@@ -175,12 +167,12 @@ object HomeTestTags {
 
 /**
  * The Showcase tab (design spec §2): one `LazyVerticalGrid`, one vertical scroll, no
- * nested scroll. Full-span header spacer, hero, support entry, then a standard Material 3 list: the
- * "What's new" row, the "Featured" group, a [BrowseOnlineRow] that opens the online
+ * nested scroll. Full-span header spacer, hero, then the "Featured" group,
+ * a [BrowseOnlineRow] that opens the online
  * gallery, the section chips, then every demo as a [DemoListRow] in flat editorial
  * [DemoEntry.order], one grouped section per category; a chip scrolls to its section
  * ([homeSectionStarts]), it never filters. Above the chips a demo is pushed
- * once — the pager, then "Featured", then "What's new" ([homeTopSections]) — and a group
+ * once — the pager, then "Featured" ([homeTopSections]) — and a group
  * left with nothing of its own is not drawn (#4304). The 3D header is the
  * one showpiece; what is under it looks like any well-made app, which is what the Home
  * sets out to show — the scene drops into an ordinary app. One column on a phone,
@@ -200,8 +192,7 @@ object HomeTestTags {
  * process death, and `RootScreen` keeps this screen's saved state — the list's scroll
  * position with it — while another tab or the online gallery is shown.
  *
- * The "What's new" sheet stays reachable from a small header action instead of
- * a full-span card. Loading is skipped in
+ * The hero's "What's new" page keeps its existing sheet. Loading is skipped in
  * inspection mode so the snapshot goldens do not churn on every release.
  */
 @Composable
@@ -212,15 +203,6 @@ fun HomeScreen(
     onDemoClick: (String) -> Unit,
     onBrowseOnlineClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Whether the "since you last tested" list has pending entries. Owned by
-     * [io.github.sceneview.demo.ui.RootScreen] — this screen must not derive it
-     * again, or acknowledging in the sheet would leave a second stale copy of
-     * the marker driving the badge. Defaulted so previews and snapshot tests
-     * render the unbadged header they already pinned.
-     */
-    hasUnseenWhatsNew: Boolean = false,
-    onWhatsNewSinceClick: () -> Unit = {},
     onSupportClick: () -> Unit = {},
     onMenuSupportClick: () -> Unit = {},
     /**
@@ -237,21 +219,7 @@ fun HomeScreen(
      * before that. Feeds the `search` event; defaulted so previews and snapshots ignore it.
      */
     onSearchSettled: (query: String, resultCount: Int) -> Unit = { _, _ -> },
-    /**
-     * The version the freshness markers are measured against — `VERSION_NAME`
-     * in the app, a pinned value in the snapshot tests.
-     *
-     * Read as a parameter rather than straight off `BuildConfig` because that
-     * read is what coupled the home goldens to `gradle.properties` (#3666).
-     * Freshness is a *relative* verdict: a demo declaring `updatedIn = "4.35.0"`
-     * is inside the window at build 4.36 and outside it at 4.37, so the release
-     * commit's own version bump silently repaints the grid. The goldens then
-     * failed on the release PR — the one PR where a red check is most expensive
-     * and least informative — and were re-recorded under time pressure at 4.35.0
-     * and again at 4.37.0, which is not review, it is ratification. Hoisting the
-     * version makes the badge set a function of what the demos declare, and of
-     * nothing else.
-     */
+    /** Version used by the existing hero sheet's freshness list; pinned in tests. */
     buildVersion: String = BuildConfig.VERSION_NAME,
     /**
      * The ids this tab lists when nothing is searched: the 3D tab hands its own demos and
@@ -308,19 +276,11 @@ fun HomeScreen(
     // all sit in one category does not get a lone header above them.
     val showSections = remember(visible) { visible.map { it.category }.distinct().size > 1 }
 
-    // Freshness — "New" / "Updated" per card, and the "What's new in 4.x"
-    // featured page they feed (#3566). Derived from the demo's own declared
-    // `addedIn` / `updatedIn` against `buildVersion`, so it expires on
-    // its own and nothing here is hand-maintained. See `DemoFreshness.kt`.
-    // `buildVersion` is a parameter, defaulting to `BuildConfig.VERSION_NAME`:
-    // see its KDoc for why the snapshot tests must be able to pin it (#3666).
-    val freshnessById = remember(demos, buildVersion) {
-        demos.associate { it.id to it.freshness(buildVersion) }
-    }
+    // Freshness still feeds the existing hero sheet, without marking catalogue cards.
     val fresh = remember(demos, buildVersion) { freshDemos(demos, buildVersion) }
 
     // What each group above the chips draws, a demo at most once: the pager's pages, then
-    // the "Featured" banners, then the "What's new" row's picture (#4304).
+    // the "Featured" banners (#4304).
     val top = remember(byId, fresh, catalogueIds) {
         val listed: (String) -> Boolean = { it in byId && (catalogueIds == null || it in catalogueIds) }
         homeTopSections(
@@ -362,13 +322,6 @@ fun HomeScreen(
         ).toSet()
         visible.filter { it.id in listed }
     }
-    // The fresh demos nothing above shows: the "What's new" row leads with one of them,
-    // a new demo over an updated one.
-    val whatsNewLead = remember(top, freshnessById) {
-        top.whatsNew.firstOrNull { freshnessById[it] == DemoFreshness.New }
-            ?: top.whatsNew.firstOrNull()
-    }
-
     // "What's new" — derived from the bundled CHANGELOG.md, never hand-maintained.
     val context = LocalContext.current
     // Null until read: the sheet reopening after a sample waits for it rather than
@@ -381,7 +334,7 @@ fun HomeScreen(
         }
     }
     // The sheet's "try these" list is the freshness list first — that is what the
-    // marker on the cards points at — with any still-InReview demo appended, so
+    // hero page points at — with any still-InReview demo appended, so
     // the process state keeps its own reason to exist without duplicating a row.
     val inReviewDemos = remember(demos, fresh) {
         fresh + demos.filter { it.status == DemoStatus.InReview && it !in fresh }
@@ -440,8 +393,6 @@ fun HomeScreen(
     val headItemCount = 1 + // header spacer
         (if (searching) 0 else 1) + // hero
         (if (!searching && showTeamCard) 1 else 0) + // team card
-        (if (searching) 0 else 1) + // support entry
-        (if (!searching && whatsNewLead != null) 1 else 0) +
         (if (!searching && featuredShelf.isNotEmpty()) 1 + featuredShelf.size else 0) +
         (if (searching) 0 else 1) + // browse online
         (if (chipsShown) 1 else 0)
@@ -524,7 +475,7 @@ fun HomeScreen(
                     )
                 }
                 // "Your team ships SceneView?", once ever (teamcard/TeamCardPolicy.kt). Its own
-                // item above the support entry, never part of it: the card offers no support tier.
+                // item before Featured, unchanged: the card offers no support tier.
                 if (!searching && showTeamCard) {
                     item(key = TEAM_CARD_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
                         HomeTeamCard(
@@ -533,40 +484,6 @@ fun HomeScreen(
                             modifier = Modifier
                                 .testTag(HomeTestTags.TEAM_CARD)
                                 .animateItem()
-                                .padding(top = home.groupGap - home.rowGap),
-                        )
-                    }
-                }
-                if (!searching) {
-                    item(key = "support", span = { GridItemSpan(maxLineSpan) }) {
-                        HomeSupportEntry(
-                            onClick = onSupportClick,
-                            modifier = Modifier
-                                .testTag(HomeTestTags.SUPPORT_ENTRY)
-                                .padding(top = home.groupGap - home.rowGap),
-                        )
-                    }
-                }
-                // "What's new": the one row that answers "what changed?" without a scroll
-                // through the catalogue (#3927). It counts the New / Updated cards and opens
-                // the sheet that lists them, over a catalogue left whole: selecting the
-                // filter chip from here read as "the app only has these samples" (#4304).
-                // Absent when every fresh demo is already pushed by the pager or a banner.
-                if (!searching && whatsNewLead != null) {
-                    item(key = WHATS_NEW_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                        WhatsNewRow(
-                            subtitle = pluralStringResource(
-                                R.plurals.home_whats_new_subtitle,
-                                fresh.size,
-                                fresh.size,
-                                freshnessWindowStart(buildVersion),
-                            ),
-                            leadDemoId = whatsNewLead,
-                            onClick = { whatsNewSheet.open() },
-                            modifier = Modifier
-                                .testTag(HomeTestTags.WHATS_NEW_ROW)
-                                .animateItem()
-                                .cascadeIn(cascade.delayFor(cascadeIndex++))
                                 .padding(top = home.groupGap - home.rowGap),
                         )
                     }
@@ -593,7 +510,6 @@ fun HomeScreen(
                                 demo = demo,
                                 onClick = { openDemoFromCard(demo.id) },
                                 style = HomeRowStyle.Banner,
-                                freshness = freshnessById[demo.id] ?: DemoFreshness.None,
                                 modifier = Modifier
                                     .animateItem()
                                     .cascadeIn(rowDelay)
@@ -671,7 +587,6 @@ fun HomeScreen(
                             demo = demo,
                             onClick = { openDemoFromCard(demo.id) },
                             style = HomeRowStyle.Fused,
-                            freshness = freshnessById[demo.id] ?: DemoFreshness.None,
                             modifier = Modifier
                                 .animateItem(
                                     fadeInSpec = tween(SceneViewTokens.Duration.fadeMillis),
@@ -682,6 +597,16 @@ fun HomeScreen(
                                 )
                                 .cascadeIn(cardDelay)
                                 .demoContainerTransform(demo.id, ContainerRole.Card),
+                        )
+                    }
+                }
+                if (!searching) {
+                    item(key = "support", span = { GridItemSpan(maxLineSpan) }) {
+                        HomeSupportEntry(
+                            onClick = onSupportClick,
+                            modifier = Modifier
+                                .testTag(HomeTestTags.SUPPORT_ENTRY)
+                                .padding(top = home.groupGap - home.rowGap),
                         )
                     }
                 }
@@ -703,16 +628,7 @@ fun HomeScreen(
             overStage = !scrolled && !searching,
             query = query,
             onQueryChange = onQueryChange,
-            // The discreet re-proposal: a "since" list dismissed without
-            // acknowledging retreats to a dot on this action and takes the
-            // tap until it is marked seen; afterwards the action falls back
-            // to the release-notes sheet.
-            showWhatsNew = hasUnseenWhatsNew || !whatsNew.isNullOrEmpty(),
-            whatsNewBadged = hasUnseenWhatsNew,
             onMenuSupportClick = onMenuSupportClick,
-            onWhatsNewClick = {
-                if (hasUnseenWhatsNew) onWhatsNewSinceClick() else whatsNewSheet.open()
-            },
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
@@ -761,7 +677,6 @@ private fun SectionHeader(
 private const val HERO_ITEM_KEY = "hero"
 
 /** Grid key of the "What's new" row under the hero. */
-private const val WHATS_NEW_ITEM_KEY = "whats-new"
 private const val TEAM_CARD_ITEM_KEY = "team-card"
 
 /**
@@ -928,9 +843,6 @@ private fun HomeHeader(
     overStage: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
-    showWhatsNew: Boolean,
-    whatsNewBadged: Boolean,
-    onWhatsNewClick: () -> Unit,
     onMenuSupportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -996,10 +908,7 @@ private fun HomeHeader(
                 )
             } else {
                 TitleRow(
-                    showWhatsNew = showWhatsNew,
-                    whatsNewBadged = whatsNewBadged,
                     overStage = overStage,
-                    onWhatsNewClick = onWhatsNewClick,
                     onSearchClick = { searchOpen = true },
                     onMenuSupportClick = onMenuSupportClick,
                 )
@@ -1017,10 +926,7 @@ private fun HomeHeader(
 
 @Composable
 private fun TitleRow(
-    showWhatsNew: Boolean,
-    whatsNewBadged: Boolean,
     overStage: Boolean,
-    onWhatsNewClick: () -> Unit,
     onSearchClick: () -> Unit,
     onMenuSupportClick: () -> Unit,
 ) {
@@ -1062,20 +968,6 @@ private fun TitleRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (showWhatsNew) {
-            IconButton(onClick = onWhatsNewClick) {
-                val icon = @Composable {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = stringResource(
-                            if (whatsNewBadged) R.string.whats_new_since_action else R.string.home_whats_new,
-                        ),
-                        tint = iconTint,
-                    )
-                }
-                if (whatsNewBadged) BadgedBox(badge = { Badge() }) { icon() } else icon()
-            }
-        }
         IconButton(onClick = onSearchClick, modifier = Modifier.offset(x = 12.dp)) {
             Icon(
                 imageVector = Icons.Filled.Search,

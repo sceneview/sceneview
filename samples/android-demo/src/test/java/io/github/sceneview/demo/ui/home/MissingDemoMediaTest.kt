@@ -75,7 +75,6 @@ class MissingDemoMediaTest {
                         SurfaceKind.Row -> DemoListRow(demo, {})
                         SurfaceKind.Banner -> DemoListRow(demo, {}, style = HomeRowStyle.Banner)
                         SurfaceKind.Grid -> DemoMediaCard(demo, {}, rowPeers = { listOf(demo) })
-                        SurfaceKind.NewsRow -> WhatsNewRow("See the changes", {}, leadDemoId = demo.id)
                         SurfaceKind.News -> WhatsNewFeatureCard("$title: See the changes",
                             WhatsNewCategory.Changed, listOf(demo to title), {})
                         SurfaceKind.Carousel -> HomeFeaturedPager(listOf(FeaturedPage.Demo(demo)), 300.dp, {}, {})
@@ -101,5 +100,5 @@ class MissingDemoMediaTest {
         }
     }
 
-    private enum class SurfaceKind { Row, Banner, Grid, NewsRow, News, Carousel, Browse }
+    private enum class SurfaceKind { Row, Banner, Grid, News, Carousel, Browse }
 }

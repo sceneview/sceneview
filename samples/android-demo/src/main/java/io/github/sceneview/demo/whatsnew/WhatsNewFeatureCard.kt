@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
@@ -84,7 +83,7 @@ internal fun WhatsNewFeatureCard(
         onClick = { onDemoClick(primary.id) },
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = if (preview == null) MaterialTheme.colorScheme.surfaceContainer else DemoPreviews.backgroundFor(primary.id),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
             // Missing entries have no media node or fixed-height placeholder.

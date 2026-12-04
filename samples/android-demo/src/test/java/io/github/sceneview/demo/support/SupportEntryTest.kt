@@ -15,6 +15,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -35,7 +38,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Home's two support entries stay readable and independently tappable in each theme. */
+/** Catalogue-tail support and menu support remain readable and independently tappable. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-notnight-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -88,14 +91,18 @@ class SupportEntryTest {
                             onBrowseOnlineClick = {},
                             onSupportClick = { homeOpens++ },
                             onMenuSupportClick = { menuOpens++ },
-                            hasUnseenWhatsNew = true,
                             buildVersion = "4.50.0",
                         )
                     }
                 }
             }
         }
+        rule.onNodeWithTag(HomeTestTags.GRID)
+            .performScrollToNode(hasTestTag(HomeTestTags.SUPPORT_ENTRY))
         rule.onNodeWithTag(HomeTestTags.SUPPORT_ENTRY).assertIsDisplayed()
+        val lastDemo = rule.onNodeWithTag(HomeTestTags.row("model-viewer")).getUnclippedBoundsInRoot()
+        val support = rule.onNodeWithTag(HomeTestTags.SUPPORT_ENTRY).getUnclippedBoundsInRoot()
+        assertTrue("support follows the last catalogue demo", support.top >= lastDemo.bottom)
         listOf("Support SceneView", "Help maintain the SDK, docs and samples.").forEach { text ->
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(text, useUnmergedTree = true)

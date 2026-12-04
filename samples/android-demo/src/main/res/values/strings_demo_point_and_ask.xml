@@ -6,7 +6,7 @@
     <!-- Top status pill -->
     <string name="demo_point_and_ask_status_checking">Checking Gemini Nano availability…</string>
     <string name="demo_point_and_ask_status_ready">Long-press: drop a 3D prop · Tap: ask the on-device AI</string>
-    <string name="demo_point_and_ask_status_thinking">✦ Gemini Nano is thinking…</string>
+    <string name="demo_point_and_ask_status_thinking">Gemini Nano is thinking…</string>
 
     <!-- Bottom cards -->
     <!-- Gemini Nano can't answer right now (#2648). Never a bare verdict: the reason line says
@@ -34,10 +34,10 @@
     <string name="demo_point_and_ask_error_not_ready">Google AICore is still setting up Gemini Nano — try again in a few minutes</string>
     <string name="demo_point_and_ask_error_timeout">Gemini Nano took too long to start answering — tap to try again</string>
     <string name="demo_point_and_ask_downloading_progress">Downloading Gemini Nano… %1$d MB</string>
-    <string name="demo_point_and_ask_answer_source">✦ Gemini Nano · on-device</string>
+    <string name="demo_point_and_ask_answer_source">Gemini Nano · on-device</string>
     <!-- Shown instead of answer_source when ConnectivityManager reports no active network —
          proof the answer was produced with zero connectivity. -->
-    <string name="demo_point_and_ask_answer_source_offline">✦ Gemini Nano · on-device · no network</string>
+    <string name="demo_point_and_ask_answer_source_offline">Gemini Nano · on-device · no network</string>
     <!-- Failure messages. One per distinct cause: a single catch-all string made every
          failure mode look the same on screen and in logcat, and invited a user whose
          device can never answer to keep tapping (#3343). -->
