@@ -353,6 +353,21 @@ if [[ "$MAESTRO_RC" -ne 0 ]]; then
       sleep 2
     done
     if adb get-state >/dev/null 2>&1; then
+      # "device" comes back before Android does: wait for the boot to finish.
+      for _ in $(seq 1 60); do
+        [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n')" == "1" ]] && break
+        sleep 2
+      done
+      # A guest reboot wipes logcat, so the crash sweep below cannot see what
+      # caused it. DropBox survives: print it, so that a pass on retry still
+      # leaves the cause in the log (#4155).
+      echo "[qa] DropBox after the drop (survives a guest reboot):"
+      adb shell dumpsys dropbox 2>/dev/null | tail -30 || true
+      for tag in SYSTEM_TOMBSTONE SYSTEM_RESTART system_server_crash \
+        system_server_native_crash system_server_watchdog \
+        data_app_crash data_app_native_crash; do
+        adb shell dumpsys dropbox --print "$tag" 2>/dev/null | head -60 || true
+      done
       MAESTRO_RC=0
       maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
     else
