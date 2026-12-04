@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -54,13 +53,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -80,9 +79,8 @@ import io.github.sceneview.sample.ui.DemoCategoryAccent
  *
  * Anatomy, top to bottom: a square picture ([SceneViewTokens.Home.cardMediaAspect])
  * showing a neutral placeholder that fades into the captured preview when available
- * ([DemoEntry.previewPainter]) and the category-tinted [DemoEntry.icon] tile
- * otherwise; then title (`type-card`) and subtitle (`type-caption`, weight 400), never
- * truncated. There is no white box under the picture any more: the caption sits on
+ * ([DemoEntry.previewPainter]) and the card background otherwise; then title (`type-card`)
+ * and subtitle (`type-caption`, weight 400), never truncated. There is no white box under the picture any more: the caption sits on
  * `card-glass` — a blurred copy of the card's own picture under `surface-container` at
  * 80 % / 90 % — and the sharp picture dissolves into it over `card-glass-melt`, so each
  * card is tinted by what it shows. 20 dp radius; light lifts it with `shadow-sm`, dark
@@ -118,7 +116,6 @@ fun DemoMediaCard(
         title = stringResource(demo.titleRes),
         subtitle = stringResource(demo.subtitleRes),
         preview = demo.previewPainter(),
-        icon = demo.icon,
         accent = DemoCategoryAccent[demo.category, dark],
         status = demo.status,
         onClick = onClick,
@@ -136,7 +133,6 @@ private fun MediaCard(
     title: String,
     subtitle: String,
     preview: Painter?,
-    icon: ImageVector,
     accent: Color,
     status: DemoStatus,
     onClick: () -> Unit,
@@ -201,8 +197,6 @@ private fun MediaCard(
             ) {
                 if (preview != null) {
                     MediaImage(preview, mediaAlignment)
-                } else {
-                    IconTile(icon = icon, accent = accent)
                 }
             }
             // 2. The same picture, blurred, under the caption: frosted glass tinted by the
@@ -422,24 +416,6 @@ private fun DrawScope.meltBrush(top: Float, melt: Float, color: Color): Brush {
         end / size.height to color,
         1f to color,
     )
-}
-
-/** Fallback media while no preview capture exists: the demo icon on `surface-dim`. */
-@Composable
-private fun IconTile(icon: ImageVector, accent: Color) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(chipBackground()),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(SceneViewTokens.Home.iconTileGlyph),
-        )
-    }
 }
 
 /**

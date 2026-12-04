@@ -421,7 +421,7 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         CubeNode(size = layout.frameSize(exhibit.size), materialInstance = frame,
                             apply = { isHittable = false })
                         if (index == 0) {
-                            ImageNode(imageResId = R.drawable.preview_geometry_light,
+                            ImageNode(imageResId = requireNotNull(io.github.sceneview.demo.DemoPreviews.resourceFor("geometry")),
                                 size = exhibit.size, position = layout.CONTENT_OFFSET,
                                 apply = { isHittable = false })
                         } else if (player != null && video.phase == StreamPhase.Ready) {

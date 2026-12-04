@@ -27,79 +27,68 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Captured preview images for the home grid, keyed by [DemoEntry.id].
- *
- * The map is empty until the preview-image pipeline (design spec §5) lands the
- * rendered `res/drawable-nodpi/preview_<id_with_underscores>_light.webp` /
- * `_dark.webp` pairs — 800×640 (5:4), q80. That pipeline fills [previews] in
- * the same PR it adds the drawables; nothing else writes here. Until then every
- * card falls back to its [DemoEntry.icon] tile (see `DemoMediaCard`), which is
- * why [resourceFor] returns `null` rather than a placeholder drawable: a missing
- * capture must read as "no capture yet", not as a fake one.
+ * One truthful image per registered demo, shared by every discovery surface and theme.
+ * See DEMO_IMAGES.md for the model/capture provenance and the outstanding capture list.
+ * A missing capture is an explicit entry, never an illustration or an icon fallback.
  */
 object DemoPreviews {
-    private class PreviewPair(@DrawableRes val light: Int, @DrawableRes val dark: Int)
+    sealed interface Preview {
+        data class Image(@DrawableRes val resource: Int) : Preview
+        data class Missing(val capture: String) : Preview
+    }
 
-    /** `id` → light/dark drawable pair. Filled by the image pipeline. */
-    private val previews: Map<String, PreviewPair> = mapOf(
-        // A real capture of the demo's galaxy, the same frame in both themes: space is black either way.
-        "cosmos" to PreviewPair(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
-        // A real Pixel 4a capture (30/11): a finger-deep well in the memory foam, midnight studio either way.
-        "matter" to PreviewPair(R.drawable.preview_matter_light, R.drawable.preview_matter_dark),
-        "animation-physics" to PreviewPair(R.drawable.preview_animation_physics_light, R.drawable.preview_animation_physics_dark),
-        "rolling-balls" to PreviewPair(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
-        "ar-body-tracker" to PreviewPair(R.drawable.preview_ar_body_tracker_light, R.drawable.preview_ar_body_tracker_dark),
-        "ar-cloud-anchor" to PreviewPair(R.drawable.preview_ar_cloud_anchor_light, R.drawable.preview_ar_cloud_anchor_dark),
-        "ar-depth-occlusion" to PreviewPair(R.drawable.preview_ar_depth_occlusion_light, R.drawable.preview_ar_depth_occlusion_dark),
-        "ar-depth-of-field" to PreviewPair(R.drawable.preview_ar_depth_of_field_light, R.drawable.preview_ar_depth_of_field_dark),
-        "ar-depth-visualization" to PreviewPair(R.drawable.preview_ar_depth_visualization_light, R.drawable.preview_ar_depth_visualization_dark),
-        "ar-face" to PreviewPair(R.drawable.preview_ar_face_light, R.drawable.preview_ar_face_dark),
-        "ar-geospatial-anchors" to PreviewPair(R.drawable.preview_ar_geospatial_anchors_light, R.drawable.preview_ar_geospatial_anchors_dark),
-        // The Hands mode is the card's first mode, so its capture stands for the card.
-        "ar-xr" to PreviewPair(R.drawable.preview_ar_hand_tracking_light, R.drawable.preview_ar_hand_tracking_dark),
-        "ar-image" to PreviewPair(R.drawable.preview_ar_image_light, R.drawable.preview_ar_image_dark),
-        "ar-image-stabilization" to PreviewPair(R.drawable.preview_ar_image_stabilization_light, R.drawable.preview_ar_image_stabilization_dark),
-        "ar-measure" to PreviewPair(R.drawable.preview_ar_measure_light, R.drawable.preview_ar_measure_dark),
-        // Real Pixel 4a captures (30/11): the butterflies of the 4.77 garden, not the old helmet ring.
-        "ar-orbital" to PreviewPair(R.drawable.preview_ar_orbital_light, R.drawable.preview_ar_orbital_dark),
-        // A real answer: a 2 m sofa placed and dimensioned by hand in the room.
-        "ask-ar" to PreviewPair(R.drawable.preview_ask_ar_light, R.drawable.preview_ask_ar_dark),
-        "ar-people-occlusion" to PreviewPair(R.drawable.preview_ar_people_occlusion_light, R.drawable.preview_ar_people_occlusion_dark),
-        "ar-placement" to PreviewPair(R.drawable.preview_ar_placement_light, R.drawable.preview_ar_placement_dark),
-        "ar-plane-node" to PreviewPair(R.drawable.preview_ar_plane_node_light, R.drawable.preview_ar_plane_node_dark),
-        "ar-surfaces" to PreviewPair(R.drawable.preview_ar_surfaces_light, R.drawable.preview_ar_surfaces_dark),
-        "ar-point-cloud" to PreviewPair(R.drawable.preview_ar_point_cloud_light, R.drawable.preview_ar_point_cloud_dark),
-        // The placed pool of the `pool_preview` QA state: the AR session cannot run on the emulator (#2754).
-        "ar-pool" to PreviewPair(R.drawable.preview_ar_pool_light, R.drawable.preview_ar_pool_dark),
-        "ar-raw-depth-point-cloud" to PreviewPair(R.drawable.preview_ar_raw_depth_point_cloud_light, R.drawable.preview_ar_raw_depth_point_cloud_dark),
-        "ar-rerun" to PreviewPair(R.drawable.preview_ar_rerun_light, R.drawable.preview_ar_rerun_dark),
-        "ar-scene-semantics" to PreviewPair(R.drawable.preview_ar_scene_semantics_light, R.drawable.preview_ar_scene_semantics_dark),
-        "ar-splat-room" to PreviewPair(R.drawable.preview_ar_splat_room_light, R.drawable.preview_ar_splat_room_dark),
-        "camera-gestures" to PreviewPair(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),
-        "contact-shadow-preview" to PreviewPair(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
-        "custom-geometry" to PreviewPair(R.drawable.preview_custom_geometry_light, R.drawable.preview_custom_geometry_dark),
-        "debug-overlay" to PreviewPair(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),
-        "finger-drawing" to PreviewPair(
-            R.drawable.preview_finger_drawing_light,
-            R.drawable.preview_finger_drawing_dark,
-        ),
-        "geometry" to PreviewPair(R.drawable.preview_geometry_light, R.drawable.preview_geometry_dark),
-        "lighting" to PreviewPair(R.drawable.preview_lighting_light, R.drawable.preview_lighting_dark),
-        "lines-paths" to PreviewPair(R.drawable.preview_lines_paths_light, R.drawable.preview_lines_paths_dark),
-        "materials" to PreviewPair(R.drawable.preview_materials_light, R.drawable.preview_materials_dark),
-        "model-viewer" to PreviewPair(R.drawable.preview_model_viewer_light, R.drawable.preview_model_viewer_dark),
-        "picking-collision" to PreviewPair(R.drawable.preview_picking_collision_light, R.drawable.preview_picking_collision_dark),
-        "point-and-ask" to PreviewPair(R.drawable.preview_point_and_ask_light, R.drawable.preview_point_and_ask_dark),
-        "spatial-audio" to PreviewPair(R.drawable.preview_spatial_audio_light, R.drawable.preview_spatial_audio_dark),
-        "splat-preview" to PreviewPair(R.drawable.preview_splat_preview_light, R.drawable.preview_splat_preview_dark),
-        "two-d-in-three-d" to PreviewPair(R.drawable.preview_two_d_in_three_d_light, R.drawable.preview_two_d_in_three_d_dark),
-        "wall-placement" to PreviewPair(R.drawable.preview_wall_placement_light, R.drawable.preview_wall_placement_dark),
+    internal val previews: Map<String, Preview> = mapOf(
+        "animation-physics" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan),
+        "ar-body-tracker" to Preview.Missing("Capture the live front-camera pose skeleton over a person."),
+        "ar-cloud-anchor" to Preview.Image(R.drawable.model_thumb_hd_rivet_arc_floor_lamp),
+        "ar-depth-occlusion" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan),
+        "ar-depth-visualization" to Preview.Missing("Capture the real depth overlay on a room with near and far surfaces."),
+        "ar-face" to Preview.Missing("Capture the tracked front-camera face mesh."),
+        "ar-geospatial-anchors" to Preview.Image(R.drawable.model_thumb_polyhaven_metal_stool_02),
+        "ar-image" to Preview.Missing("Capture the cobalt butterfly rising from the tracked picture."),
+        "ar-image-stabilization" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-measure" to Preview.Missing("Capture two measured points and their dimension in a real room."),
+        "ar-ml-object-label" to Preview.Missing("Capture a detected real object with its ML Kit label."),
+        "ar-orbital" to Preview.Image(R.drawable.preview_ar_orbital_light),
+        "ar-people-occlusion" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-placement" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-plane-node" to Preview.Missing("Capture the cube markers on detected real planes."),
+        "ar-point-cloud" to Preview.Missing("Capture the live feature points over the camera feed."),
+        "ar-pool" to Preview.Image(R.drawable.preview_ar_pool_light),
+        "ar-raw-depth-point-cloud" to Preview.Missing("Capture the reconstructed raw-depth points in a real room."),
+        "ar-rerun" to Preview.Image(R.drawable.preview_ar_rerun_light),
+        "ar-scene-semantics" to Preview.Missing("Capture the semantic overlay and legend in a real outdoor scene."),
+        "ar-splat-room" to Preview.Image(R.drawable.preview_ar_splat_room_light),
+        "ar-surfaces" to Preview.Image(R.drawable.model_thumb_hd_ikea_nockeby_sofa),
+        "ar-xr" to Preview.Missing("Capture the default static reference hand skeleton on the phone."),
+        "ask-ar" to Preview.Image(R.drawable.preview_ask_ar_light),
+        "camera-gestures" to Preview.Image(R.drawable.model_thumb_hd_rivet_sloane_sofa),
+        "camera-path" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair),
+        "contact-shadow-preview" to Preview.Image(R.drawable.model_thumb_polyhaven_wall_clock),
+        "cosmos" to Preview.Image(R.drawable.preview_cosmos_light),
+        "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry),
+        "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light),
+        "finger-drawing" to Preview.Image(R.drawable.preview_finger_drawing_light),
+        "geometry" to Preview.Image(R.drawable.preview_geometry_light),
+        "lighting" to Preview.Image(R.drawable.model_thumb_polyhaven_green_chair_01),
+        "lines-paths" to Preview.Image(R.drawable.demo_image_lines_paths),
+        "materials" to Preview.Image(R.drawable.preview_materials_light),
+        "matter" to Preview.Image(R.drawable.preview_matter_light),
+        "model-thumbnails" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair),
+        "model-viewer" to Preview.Image(R.drawable.model_thumb_polyhaven_modern_arm_chair_01),
+        "picking-collision" to Preview.Image(R.drawable.demo_image_picking_collision),
+        "point-and-ask" to Preview.Missing("Capture a real camera question and its supported on-device answer."),
+        "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light),
+        "spatial-answer" to Preview.Missing("Capture the default 80 by 40 cm desk, 75 cm high, with dimensions."),
+        "spatial-audio" to Preview.Missing("Capture the procedural emitter sphere, orbit and sound-wave shells."),
+        "splat-preview" to Preview.Image(R.drawable.preview_splat_preview_light),
+        "two-d-in-three-d" to Preview.Image(R.drawable.preview_two_d_in_three_d_light),
     )
 
-    /** The preview drawable for [id] in the requested scheme, or `null` if none was captured. */
+    /** The same image in every theme and surface; null means explicitly awaiting a capture. */
     @DrawableRes
-    fun resourceFor(id: String, dark: Boolean = false): Int? =
-        previews[id]?.let { if (dark) it.dark else it.light }
+    fun resourceFor(id: String): Int? = (previews[id] as? Preview.Image)?.resource
 
     /**
      * The pictures already decoded, most recently drawn last (#4461).
@@ -133,17 +122,15 @@ object DemoPreviews {
 }
 
 /**
- * The captured preview for this demo in the current colour scheme, or `null` when no
+ * The shared image for this demo, or `null` when no
  * capture exists. An uncached picture fades in over a neutral placeholder after loading.
  * Cached pictures are available in the first composition, including on Back.
  *
- * [dark] picks the capture explicitly. A surface that is dark in both themes — the
- * home hero band over the live stage — passes `true`, so its white copy never sits
- * on a light-theme still (#4622).
+ * [dark] selects only the neutral loading background. The image is independent of theme.
  */
 @Composable
 fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
-    DemoPreviews.resourceFor(id, dark = dark)?.let { res ->
+    DemoPreviews.resourceFor(id)?.let { res ->
         val resources = LocalContext.current.resources
         key(res, resources) {
             val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {

@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_dark_surfaceContainer
 import io.github.sceneview.demo.theme.md_theme_light_surfaceContainer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -80,7 +79,7 @@ class DemoPreviewsTest {
 
     @Test
     fun `a cache miss decodes off the main thread`() = runBlocking {
-        val bitmap = DemoPreviews.bitmap(resources, R.drawable.preview_ar_placement_light)
+        val bitmap = DemoPreviews.bitmap(resources, requireNotNull(DemoPreviews.resourceFor("ar-placement")))
 
         assertTrue(bitmap.width > 0)
         assertFalse("the probe must observe the real drawable decode", decodeThreads.isEmpty())
@@ -89,7 +88,7 @@ class DemoPreviewsTest {
 
     @Test
     fun `a cached bitmap is reused until memory is trimmed`() = runBlocking {
-        val res = R.drawable.preview_ar_placement_light
+        val res = requireNotNull(DemoPreviews.resourceFor("ar-placement"))
         val first = DemoPreviews.bitmap(resources, res)
         val decodes = decodeThreads.size
 
@@ -115,14 +114,14 @@ class DemoPreviewsTest {
         )
         decodeGate!!.countDown()
         composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-            DemoPreviews.cachedBitmap(R.drawable.preview_ar_placement_light) != null
+            DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-placement"))) != null
         }
         composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
             composeRule.mainClock.advanceTimeByFrame()
             observed.size > 1
         }
         val expected = pixels(
-            BitmapPainter(DemoPreviews.cachedBitmap(R.drawable.preview_ar_placement_light)!!),
+            BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-placement")))!!),
             background = md_theme_light_surfaceContainer,
         )
         assertEquals("a newly decoded picture must start at zero opacity", placeholder, pixels(observed.last()!!))
@@ -138,7 +137,7 @@ class DemoPreviewsTest {
 
     @Test
     fun `a warm preview is available in the first composition`() {
-        runBlocking { DemoPreviews.bitmap(resources, R.drawable.preview_ar_placement_light) }
+        runBlocking { DemoPreviews.bitmap(resources, requireNotNull(DemoPreviews.resourceFor("ar-placement"))) }
         val decodes = decodeThreads.size
 
         val observed = observePreview()
@@ -147,7 +146,7 @@ class DemoPreviewsTest {
         assertEquals(
             "a cache hit must be fully visible without a fade",
             pixels(
-                BitmapPainter(DemoPreviews.cachedBitmap(R.drawable.preview_ar_placement_light)!!),
+                BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-placement")))!!),
                 md_theme_light_surfaceContainer,
             ),
             pixels(observed.first()!!),
@@ -156,33 +155,30 @@ class DemoPreviewsTest {
     }
 
     @Test
-    fun `a new theme never displays the previous themes painter while loading`() {
+    fun `both themes reuse the same picture`() {
+        val res = requireNotNull(DemoPreviews.resourceFor("geometry"))
+        runBlocking { DemoPreviews.bitmap(resources, res) }
+        val decodes = decodeThreads.size
         var dark by mutableStateOf(false)
         val observed = CopyOnWriteArrayList<Pair<Boolean, Painter?>>()
-        val demo = ALL_DEMOS.first { it.id == "ar-placement" }
+        val demo = ALL_DEMOS.first { it.id == "geometry" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
                 val painter = demo.previewPainter(dark = dark)
                 SideEffect { observed += dark to painter }
             }
         }
-        composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-            DemoPreviews.cachedBitmap(R.drawable.preview_ar_placement_light) != null
-        }
         composeRule.waitForIdle()
-
         composeRule.runOnIdle { dark = true }
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-            DemoPreviews.cachedBitmap(R.drawable.preview_ar_placement_dark) != null
-        }
 
-        assertEquals(List(64) { md_theme_dark_surfaceContainer }, pixels(observed.first { it.first }.second!!))
+        assertEquals(pixels(observed.first().second!!), pixels(observed.first { it.first }.second!!))
+        assertEquals("changing theme must not decode another picture", decodes, decodeThreads.size)
     }
 
     @Test
-    fun `a demo without a capture keeps the icon fallback`() {
-        val demo = ALL_DEMOS.first().copy(id = "missing-preview")
+    fun `a demo without a capture leaves the card background visible`() {
+        val demo = ALL_DEMOS.first { it.id == "spatial-answer" }
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             val painter = demo.previewPainter(dark = false)

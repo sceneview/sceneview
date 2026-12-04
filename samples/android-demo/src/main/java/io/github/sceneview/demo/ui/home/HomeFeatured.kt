@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.ui.home
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,18 +67,12 @@ sealed interface FeaturedPage {
     /**
      * A demo, opened by tapping the page.
      *
-     * [heroArt] overrides the demo's grid capture for pages that have bespoke
-     * editorial artwork. The Model Viewer page no longer passes one: it is the window
-     * onto the live stage (#3948). Its old artwork, `preview_hero_model_viewer`, drew the
-     * CC-BY-NC Damaged Helmet and was removed unused (#4951).
-     *
      * [titleRes] overrides the demo's catalogue title on its page. The flagship passes the
      * screen it opens, "Model Viewer" (#4622): titled "Models", its page read as a section
      * and the Model Viewer was never seen on the home.
      */
     data class Demo(
         val entry: DemoEntry,
-        @DrawableRes val heroArt: Int? = null,
         @StringRes val titleRes: Int? = null,
     ) : FeaturedPage {
         override val key: String get() = keyFor(entry.id)
@@ -165,14 +157,7 @@ fun HomeFeaturedPager(
                     title = stringResource(page.titleRes ?: page.entry.titleRes),
                     subtitle = stringResource(page.entry.subtitleRes),
                     actionLabel = stringResource(R.string.home_hero_open),
-                    media = if (page.key == windowKey) {
-                        null
-                    } else {
-                        // The band is the dark stage in both themes, so its pages take the
-                        // dark capture: a light-theme still put the white copy on pale wood
-                        // (Rolling Balls, #4622).
-                        page.heroArt?.let { painterResource(it) } ?: page.entry.previewPainter(dark = true)
-                    },
+                    media = page.entry.previewPainter(dark = true),
                     onClick = { onDemoClick(page.entry.id) },
                     window = page.key == windowKey,
                 )
@@ -206,7 +191,7 @@ fun HomeFeaturedPager(
 
 /**
  * One featured page. [media] is the demo's own capture — the same
- * `preview_<id>_{light,dark}.webp` pair the grid cards use, so adding a featured
+ * image the catalogue cards use, so adding a featured
  * entry needs no new artwork. When it is absent the page falls back to the flat
  * `hero-field` stage colour, optionally carrying [glyph] — which is what the
  * What's new page uses, deliberately, so it does not masquerade as a demo.
@@ -258,7 +243,7 @@ private fun FeaturedCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (!window) {
+            if (media != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
