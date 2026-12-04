@@ -76,6 +76,8 @@ Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 - A different tinted background per card; sparkles (✦) and freshness badges ("New", "Updated") shown to users.
 - Stock imagery in a store listing or a hero (a galaxy, an abstract render); social proof that apologises
   for itself ("not endorsements" under the logos). A claim with a number nobody measured ("60 fps").
+- A dated model in the window (the leather armchair, the stock chair seen everywhere): a showcase
+  model is chosen on purpose, modern and classy, with its history and licence on record.
 
 ## 6. How a design change ships
 
