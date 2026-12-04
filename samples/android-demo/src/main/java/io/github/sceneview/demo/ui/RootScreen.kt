@@ -426,7 +426,7 @@ fun RootScreen(
                     // "Your team ships SceneView?" (teamcard/TeamCard.kt): decided each time
                     // Home comes back, so the 3rd sample closed can bring it in.
                     LaunchedEffect(Unit) {
-                        TeamCard.onHome(consentAskedThisSession = Telemetry.consentAskedThisSession)
+                        TeamCard.onHome()
                     }
                     val teamCardContext = LocalContext.current
                     val listedDemos = rememberListedDemos()
@@ -667,6 +667,12 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
                 UsageStatisticsSettingsRow()
                 AboutRowDivider()
                 NotificationsSettingsRow()
+                AboutRowDivider()
+                AboutActionRow(
+                    icon = Icons.Outlined.Description,
+                    title = stringResource(R.string.consent_privacy_policy),
+                    onClick = { openLink("https://sceneview.dev/privacy.html") },
+                )
             }
         }
         // "Your team ships SceneView?": permanent, under Privacy & notifications, in every build.

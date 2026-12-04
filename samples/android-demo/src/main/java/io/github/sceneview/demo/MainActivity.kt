@@ -54,7 +54,6 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.rememberMotionEnabled
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
-import io.github.sceneview.demo.telemetry.ConsentHost
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.teamcard.TeamCard
 import io.github.sceneview.demo.telemetry.DemoPushNotifier
@@ -152,7 +151,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // `--es telemetry_consent granted|denied|ask` (debug builds only): automation passes
-        // `denied` so no capture or test run shows the consent sheet or sends anything. Applied
+        // `denied` so no capture or test run sends anything. Applied
         // before ensureInit, so Firebase never starts on a value about to change.
         // Not on a recreation (theme switch, rotation): the extra would undo the answer given since.
         if (BuildConfig.DEBUG && savedInstanceState == null) {
@@ -790,9 +789,6 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             if (route == "list" && lastRoute?.startsWith("demo/") == true) homeReturns++
             lastRoute = route
         }
-        // The usage-statistics consent first (EEA, UK, Switzerland), over Home once it shows;
-        // the push pre-prompt waits for a later session (TelemetryConsent.pushPromptAllowed).
-        ConsentHost(onHome = onListScreen)
         PushPromptHost(returnedHomeFromSample = homeReturns, onHome = onListScreen)
 
         var bugReport by remember { mutableStateOf<PendingBugReport?>(null) }

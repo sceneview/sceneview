@@ -43,8 +43,8 @@ data class ConsentSignals(
  * no Android, unit-tested.
  *
  * The answer is the cautious **union** of the signals: one signal in the zone is enough, and a
- * device where no signal can be read is asked too. Asking someone outside the zone costs one
- * sheet; not asking someone inside it is the failure that matters. So the lists below lean wide:
+ * device where no signal can be read needs an explicit opt-in too. No region triggers a prompt.
+ * The lists below lean wide:
  * every `Europe/` time zone counts (Moscow and Istanbul included), and the EU's outermost regions
  * and the territories that carry their own ISO code count as their country does.
  */
@@ -90,14 +90,14 @@ object ConsentRegion {
     /**
      * Zones that say nothing about where the device is (a server-style default, or a device set
      * to UTC on purpose). Treated as no signal at all, so a device with only one of these and no
-     * readable country is asked.
+     * readable country needs an explicit opt-in.
      */
     internal val PLACELESS_TIME_ZONES: Set<String> = setOf(
         "UTC", "UCT", "GMT", "GMT0", "GMT+0", "GMT-0", "Greenwich", "Universal", "Zulu", "Factory",
     )
     private const val ETC_PREFIX = "Etc/"
 
-    /** True when the consent sheet must be shown before anything is collected. */
+    /** True when the About switch must be explicitly enabled before anything is collected. */
     fun requiresConsent(signals: ConsentSignals): Boolean {
         val countries = listOf(signals.networkCountry, signals.simCountry, signals.localeRegion)
             .mapNotNull { it?.trim()?.uppercase() }

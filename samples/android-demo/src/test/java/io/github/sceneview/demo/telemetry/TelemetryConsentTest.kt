@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The consent rules: what collection is allowed, who is asked, and how older installs migrate. */
+/** The consent rules: what collection is allowed and how older installs migrate without a launch prompt. */
 class TelemetryConsentTest {
 
     private class MemoryStore(
@@ -17,19 +17,17 @@ class TelemetryConsentTest {
     ) : ConsentStore
 
     @Test
-    fun `a fresh install is unknown, then asked in the zone`() {
+    fun `a fresh install stays off in the zone until explicitly enabled`() {
         val store = MemoryStore()
         TelemetryConsent.migrate(store)
         assertEquals(ConsentState.Unknown, store.consentState)
         assertEquals(TelemetryConsent.VERSION, store.consentVersion)
-        assertTrue(TelemetryConsent.mustAsk(store.consentState, inZone = true))
         assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = true))
     }
 
     @Test
-    fun `outside the zone an unknown consent collects and is never asked`() {
+    fun `outside the zone an unknown consent still collects`() {
         assertTrue(TelemetryConsent.collectionAllowed(ConsentState.Unknown, inZone = false))
-        assertFalse(TelemetryConsent.mustAsk(ConsentState.Unknown, inZone = false))
     }
 
     @Test
@@ -38,16 +36,16 @@ class TelemetryConsentTest {
         TelemetryConsent.migrate(store)
         assertEquals(ConsentState.Denied, store.consentState)
         assertNull(store.legacyAnalyticsEnabled)
-        assertFalse(TelemetryConsent.mustAsk(store.consentState, inZone = true))
+        assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = true))
     }
 
     @Test
-    fun `an older install that never opted out is asked once`() {
+    fun `an older install that never opted out stays unknown and off in the zone`() {
         val store = MemoryStore(legacyAnalyticsEnabled = true)
         TelemetryConsent.migrate(store)
         assertEquals(ConsentState.Unknown, store.consentState)
         assertNull(store.legacyAnalyticsEnabled)
-        assertTrue(TelemetryConsent.mustAsk(store.consentState, inZone = true))
+        assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = true))
     }
 
     @Test
@@ -61,22 +59,22 @@ class TelemetryConsentTest {
     }
 
     @Test
-    fun `a refusal is never asked again and never collects`() {
+    fun `a refusal never collects in any region`() {
         val store = MemoryStore()
         TelemetryConsent.record(store, granted = false, now = 7L)
         assertEquals(ConsentState.Denied, store.consentState)
         assertEquals(7L, store.consentAt)
-        assertFalse(TelemetryConsent.mustAsk(store.consentState, inZone = true))
         assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = true))
         assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = false))
     }
 
     @Test
-    fun `a new consent version asks everybody again`() {
+    fun `a new consent version resets permission without enabling collection`() {
         val store = MemoryStore(consentState = ConsentState.Granted, consentAt = 1L, consentVersion = 0)
         TelemetryConsent.migrate(store)
         assertEquals(ConsentState.Unknown, store.consentState)
         assertEquals(0L, store.consentAt)
+        assertFalse(TelemetryConsent.collectionAllowed(store.consentState, inZone = true))
     }
 
     @Test
