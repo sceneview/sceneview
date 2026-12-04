@@ -14,7 +14,7 @@
     viewer.setPixelRatio(1.5);
     viewer.setCameraOrbit({target: [0, 0.8, 0.3], angle: -0.3, radius: 8, height: 2});
     const scene = viewer.loadScene({models: [
-      {id: 'car', src: '/models/platforms/CarConcept.glb', role: 'primary'},
+      {id: 'car', src: '/models/platforms/CarConcept-graphite.glb', role: 'primary'},
     ]}, {when: 'immediate'});
     if (!await scene.primary) throw new Error('The concept car could not load.');
     await viewer.whenReady();

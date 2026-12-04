@@ -123,6 +123,6 @@ test('showcase pages exclude retired seating models', () => {
   assert.ok(featured.indexOf('CarConcept') < featured.indexOf('SunglassesKhronos'));
   for (const file of ['assets/world.js', 'scene-lab.html']) {
     assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb/);
-    assert.match(read(file), /CarConcept\.glb/);
+    assert.match(read(file), /CarConcept-graphite\.glb/);
   }
 });

@@ -151,7 +151,7 @@
         <div class="web-demo__loading" id="demoLoading">
           <p role="status">Loading the Car Concept model…</p>
         </div>
-        <img class="scene-poster" src="/models/platforms/thumbnails/CarConcept.webp" alt="Car Concept rendered from the model">
+        <img class="scene-poster" src="/assets/posters/car-concept.webp" alt="Car Concept rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge badge">
 
@@ -413,7 +413,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       var loading = document.getElementById('demoLoading');
       try {
         SVSceneGate.modelViewer('demoCanvas',
-          'models/platforms/CarConcept.glb',
+          'models/platforms/CarConcept-graphite.glb',
           { autoRotate: true }
         ).then(function() {
           if (loading) loading.classList.add('hidden');

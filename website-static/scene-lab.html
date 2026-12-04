@@ -10,7 +10,7 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/models/platforms/thumbnails/CarConcept.webp">
+  <link rel="preload" as="image" href="/assets/posters/car-concept.webp">
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
@@ -45,7 +45,7 @@
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
-      <img class="poster" id="poster" src="/models/platforms/thumbnails/CarConcept.webp" alt="" width="1200" height="960" fetchpriority="high">
+      <img class="poster" id="poster" src="/assets/posters/car-concept.webp" alt="" width="1200" height="960" fetchpriority="high">
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
@@ -120,7 +120,7 @@
       // Frame the concept car with smaller product samples alongside it.
       camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 8 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
-        { id: 'Car Concept', role: 'primary', src: M + 'CarConcept.glb' },
+        { id: 'Car Concept', role: 'primary', src: M + 'CarConcept-graphite.glb' },
         { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3, 0, 0], scale: 3 },
         { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3, 0, 0], scale: 2 }
       ]
