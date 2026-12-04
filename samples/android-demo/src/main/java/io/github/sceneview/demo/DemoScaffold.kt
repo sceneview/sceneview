@@ -663,6 +663,8 @@ fun DemoScaffold(
     // Filming (a debug extra a demo reads): the identity row and the dock stay hidden whatever a
     // scene tap, TalkBack or QA mode says. The demo's own bands are its to keep or drop.
     chromeHidden: Boolean = false,
+    // Debug home poster capture: suppress drawing, retaining all measured framing bands.
+    qaCleanHomeFrame: Boolean = false,
     themedStage: Boolean = false,
     // The stage a themed demo draws in the same colours in both themes (3D Scan's result keeps
     // its capture's dark stage, 2026-11-13): the scene's ground, the ground under the status bar
@@ -822,6 +824,7 @@ fun DemoScaffold(
     )
 
     val chromeVisible = !focused && !chromeHidden && (chromeToggled || touchExploration || DemoSettings.qaMode)
+    val cleanHomeFrame = resolveQaCleanHomeFrame(qaCleanHomeFrame)
     // A demo that opted in (#4379) loses its overlays with the chrome: the scene gets the window.
     val overlaysShown = !overlaysFollowChrome || chromeVisible
 
@@ -1333,7 +1336,11 @@ fun DemoScaffold(
                     // Top band: the demo's own overlays below the identity row, then the
                     // chrome on top so scaffold controls always win the z-order.
                     if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
-                        Box(Modifier.matchParentSize().hiddenInFullScreen { focusAlpha }) {
+                        Box(
+                            Modifier.matchParentSize()
+                                .cleanHomeFrameOverlay(cleanHomeFrame)
+                                .hiddenInFullScreen { focusAlpha },
+                        ) {
                             DemoTopOverlay(
                                 reservedTop = identityRow,
                                 reservedBottom = dockBandClearance + navigationBarInset,
@@ -1347,7 +1354,11 @@ fun DemoScaffold(
                     // Bottom band: status pill + demo overlays stacked above the dock.
                     // The record pill and the consolidated card's mode pill close the stack,
                     // in that order, so the mode pill always sits just above the dock.
-                    Box(Modifier.matchParentSize().hiddenInFullScreen { focusAlpha }) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .cleanHomeFrameOverlay(cleanHomeFrame)
+                            .hiddenInFullScreen { focusAlpha },
+                    ) {
                         if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
                             DemoBottomOverlay(
                                 reservedBottom = dockClearance,
@@ -1397,6 +1408,7 @@ fun DemoScaffold(
                     }
 
                     DemoChrome(
+                        modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
                         visible = chromeVisible,
                         dockVisible = !settingsExpanded && !dockHidden,
                         title = title,
@@ -1734,12 +1746,13 @@ private fun BoxScope.DemoChrome(
     menu: (@Composable () -> Unit)? = null,
     onDockBandHeight: (Int) -> Unit,
     onDockWidth: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(SceneViewTokens.Motion.fade()),
         exit = fadeOut(SceneViewTokens.Motion.fade()),
-        modifier = Modifier.matchParentSize(),
+        modifier = modifier.matchParentSize(),
     ) {
         Box(Modifier.fillMaxSize()) {
             DemoIdentityRow(

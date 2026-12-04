@@ -31,10 +31,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
+import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -67,6 +69,7 @@ internal fun HomeScene(
                 onBack = {},
                 onSamples = onSamples,
                 modeSwitch = null,
+                qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
                 hasScene = false,
                 bottomOverlay = if (!state.gestureSeen) {{
                     Text(
@@ -91,6 +94,8 @@ internal fun HomeScene(
 /** A cover never times out to a blank stage. Only a presented, textured model releases it. */
 @Composable
 internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier) {
+    // A clean capture must contain no fading poster once the real frame is presented.
+    if (presented && resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)) return
     val alpha by animateFloatAsState(
         targetValue = if (presented) 0f else 1f,
         animationSpec = if (presented && LocalMotionEnabled.current) {

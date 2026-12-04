@@ -1476,6 +1476,7 @@ private fun SingleModelSection(
         }, enabled = arSupported == true && stageShowsSelection && stagePresented &&
             (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
+        qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
         // The Lighting sheet is glass (#3827): the dock would show through it.
         dockHidden = environmentSheetOpen,
         // The showroom follows the theme — a white studio in light, a charcoal one in dark — so
