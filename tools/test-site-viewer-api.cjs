@@ -121,7 +121,7 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
     }
   }
   assert.match(read('index.html'), /id="home-scene-code"/);
-  assert.match(read('index.html'), /rememberModelInstance\(modelLoader, "models\/SheenChair.glb"\)/);
+  assert.match(read('index.html'), /rememberModelInstance\(\s*modelLoader, "models\/CarConcept.glb"\s*\)/);
   assert.match(read('playground.html'), /id="playground-code"/);
   assert.match(read('assets/spatial.js'), /sceneCode.textContent =/);
   assert.match(css,/pre\{[^}]*overflow:auto/);

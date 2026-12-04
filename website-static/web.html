@@ -143,15 +143,15 @@
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
         <p class="web-demo__subtitle lead">
-          The Khronos Toy Car rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
+          The Khronos Car Concept rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
 
       <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
-          <p role="status">Loading the Toy Car model…</p>
+          <p role="status">Loading the Car Concept model…</p>
         </div>
-        <img class="scene-poster" src="/models/platforms/thumbnails/ToyCar.webp" alt="Toy Car rendered from the model">
+        <img class="scene-poster" src="/assets/posters/car-concept.webp" alt="Car Concept rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge badge">
 
@@ -413,7 +413,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       var loading = document.getElementById('demoLoading');
       try {
         SVSceneGate.modelViewer('demoCanvas',
-          'models/platforms/ToyCar.glb',
+          'models/platforms/CarConcept-graphite.glb',
           { autoRotate: true }
         ).then(function() {
           if (loading) loading.classList.add('hidden');

@@ -1,4 +1,4 @@
-/* The old chair / fox / toy-car experiment, with one explicitly gated canvas. */
+/* The concept car / sunglasses / shoe experiment, with one explicitly gated canvas. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -7,15 +7,15 @@
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
   const status = document.getElementById('home-scene-status');
   const models = {
-    SheenChair: {poster: 'chair', label: 'Sheen chair'},
-    Fox: {poster: 'fox', label: 'Fox'},
-    ToyCar: {poster: 'car', label: 'Toy car'}
+    CarConcept: {poster: 'CarConcept', label: 'Car Concept', file: 'CarConcept-graphite', posterSrc: '/assets/posters/car-concept.webp'},
+    SunglassesKhronos: {poster: 'SunglassesKhronos', label: 'Sunglasses'},
+    MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Shoe'}
   };
   let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(modelLoader, "models/${choice.value}.glb")?.let { model ->\n        ModelNode(
+    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
@@ -32,7 +32,7 @@
   function fit() {
     if (!viewer || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    const radius = 3.8 / Math.min(1, aspect);
+    const radius = 2.4 / Math.min(1, aspect);
     viewer.setCameraOrbit({target: [0, 0, 0], radius, height: 0.6});
   }
   async function load() {
@@ -41,7 +41,7 @@
     slot.classList.remove('scene-live');
     status.textContent = 'Loading the selected model…';
     try {
-      const next = await viewer.addModel(`/models/platforms/${selected}.glb`, {animation: selected === 'Fox'});
+      const next = await viewer.addModel(`/models/platforms/${models[selected]?.file || selected}.glb`, {animation: false});
       if (disposed || request !== generation) { next.remove(); return; }
       model = next; baseBox = model.boundingBox; transform();
       await model.ready;
@@ -51,7 +51,7 @@
   }
   choice.addEventListener('change', () => {
     const selected = models[choice.value];
-    poster.src = `/assets/home/vp-${selected.poster}.webp`; poster.alt = `${selected.label}, the selected sample model`;
+    poster.src = selected.posterSrc || `/models/platforms/thumbnails/${selected.poster}.webp`; poster.alt = `${selected.label}, the selected sample model`;
     canvas.setAttribute('aria-label', `${selected.label} in 3D. Drag to orbit.`);
     updateCode(); if (viewer) load();
   });

@@ -104,12 +104,12 @@
               <div class="ai3d-chat__label">Conversation</div>
 
               <div class="ai3d-msg ai3d-msg--user">
-                <div class="ai3d-msg__bubble ai3d-msg__bubble--user">Show me a 3D chair for my living room</div>
+                <div class="ai3d-msg__bubble ai3d-msg__bubble--user">Show me a concept car</div>
               </div>
 
               <div class="ai3d-msg">
                 <div class="ai3d-msg__bubble ai3d-msg__bubble--assistant">
-                  I'll load a chair model using SceneView. Here's a sheen fabric chair rendered in real-time with PBR materials and environment lighting.
+                  I'll load a concept car using SceneView, rendered in real time with PBR materials and environment lighting.
                 </div>
               </div>
 
@@ -129,7 +129,7 @@
             <!-- Preview Side -->
             <div class="ai3d-preview media">
               <div class="ai3d-preview__label">Preview</div>
-              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy">
+              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/car-concept.webp" alt="CarConcept rendered from the model" loading="lazy">
                 <div class="ai3d-preview__badge badge">Rendered by SceneView</div></div>
             </div>
           </div>
@@ -228,7 +228,7 @@
           <!-- Example 3: Animated Character -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-4" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/Fox.webp" alt="Fox rendered from the model" loading="lazy"></div>
+              <div id="viewer-4" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/phoenix-web.webp" alt="Phoenix rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -252,7 +252,7 @@
     <span class="kw">ModelNode</span>(
         modelInstance = <span class="fn">rememberModelInstance</span>(
             modelLoader,
-            <span class="str">"models/fox.glb"</span>
+            <span class="str">"models/phoenix_bird.glb"</span>
         ),
         autoAnimate = <span class="kw">true</span>
     )
@@ -264,11 +264,11 @@
           <!-- Example 4: AR Furniture Placement -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/SheenChair.webp" alt="SheenChair rendered from the model" loading="lazy"></div>
+              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/car-concept.webp" alt="CarConcept rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
-                <span class="example-card__prompt-text">"Place this chair in my room using AR"</span>
+                <span class="example-card__prompt-text">"Place this car in my room using AR"</span>
               </div>
               <p class="example-card__desc">The assistant generates an ARSceneView with plane detection and tap-to-place. Run it on an ARCore device to try it live.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
@@ -292,7 +292,7 @@
     <span class="kw">ModelNode</span>(
         modelInstance = <span class="fn">rememberModelInstance</span>(
             modelLoader,
-            <span class="str">"models/chair.glb"</span>
+            <span class="str">"models/CarConcept.glb"</span>
         )
     ) {
         <span class="fn">scale</span>(<span class="num">0.5f</span>)
@@ -395,11 +395,11 @@
 
   <script src="script.js"></script>
   <script>
-    SVSceneGate.modelViewer('viewer-1', 'models/platforms/SheenChair.glb');
+    SVSceneGate.modelViewer('viewer-1', 'models/platforms/CarConcept-graphite.glb');
     SVSceneGate.modelViewer('viewer-2', 'models/platforms/WaterBottle.glb');
     SVSceneGate.modelViewer('viewer-3', 'models/platforms/MaterialsVariantsShoe.glb');
-    SVSceneGate.modelViewer('viewer-4', 'models/platforms/Fox.glb');
-    SVSceneGate.modelViewer('viewer-5', 'models/platforms/SheenChair.glb');
+    SVSceneGate.modelViewer('viewer-4', 'web-demo/models/phoenix_bird.glb');
+    SVSceneGate.modelViewer('viewer-5', 'models/platforms/CarConcept-graphite.glb');
   </script>
 </body>
 </html>

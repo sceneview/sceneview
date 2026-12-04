@@ -41,7 +41,7 @@
     if (!node) return;
     const slot = node.matches?.('[data-scene-slot]') ? node : node.parentElement;
     const name = new URL(url, location.href).pathname.split('/').pop().replace(/\.glb$/i, '');
-    const cataloguePosters = new Set(['ToyCar','SheenChair','WaterBottle','MaterialsVariantsShoe','Fox','SunglassesKhronos','MosquitoInAmber','CarConcept','GameBoyClassic']);
+    const cataloguePosters = new Set(['WaterBottle','MaterialsVariantsShoe','SunglassesKhronos','MosquitoInAmber','CarConcept','GameBoyClassic']);
     if (cataloguePosters.has(name)) {
       const poster = slot.querySelector('.scene-poster') || document.createElement('img');
       poster.className = 'scene-poster'; poster.src = `/models/platforms/thumbnails/${name}.webp`;

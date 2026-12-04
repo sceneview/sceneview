@@ -925,6 +925,15 @@
       "author": "UX3D (Maximillan Kamps)"
     },
     {
+      "path": "website-static/models/platforms/CarConcept-graphite.glb",
+      "scope": "web",
+      "sha256": "7731f1174faf6a50b70ef7dd5f050bd9ab242693d31a7a937ee219c571399d56",
+      "size": 5335620,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); Torched Graphite variant baked and meshopt-compressed by SceneView"
+    },
+    {
       "path": "website-static/models/platforms/CarConcept.glb",
       "scope": "web",
       "sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",

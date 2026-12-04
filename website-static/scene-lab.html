@@ -10,7 +10,7 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/assets/home/vp-fox.webp">
+  <link rel="preload" as="image" href="/assets/posters/car-concept.webp">
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
@@ -45,7 +45,7 @@
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
-      <img class="poster" id="poster" src="/assets/home/vp-fox.webp" alt="" width="1200" height="960" fetchpriority="high">
+      <img class="poster" id="poster" src="/assets/posters/car-concept.webp" alt="" width="1200" height="960" fetchpriority="high">
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
@@ -107,7 +107,7 @@
       a.setAttribute('aria-current', String(t === forced || (!t && !forced)));
     });
 
-    // Every file below is in assets/manifest.json; none is a brand or a CC-BY-NC model.
+    // Hosted sample models; licences and authors are listed on the credits page.
     // `bytes` and `triangles` are hints, so an entry over the budget is skipped unfetched.
     function stageAspect() {
       var c = $('stage');
@@ -117,17 +117,12 @@
     var env = dark ? '/environments/studio_showroom_dark_ibl.ktx' : '/environments/studio_showroom_light_ibl.ktx';
     var descriptor = {
       environment: { url: env, intensity: 30000 },
-      // Framed for a 4:3 stage; a narrower one (the 1:1 phone stage) backs off in proportion to
-      // keep the whole width, the lantern and the lamp at the edges included.
-      camera: { target: [0, 0.45, 0], angle: 0.5, height: 1.5, radius: 4.2 * Math.max(1, (4 / 3) / stageAspect()) },
+      // Frame the concept car with smaller product samples alongside it.
+      camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 9.5 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
-        { id: 'Fox', role: 'primary', src: M + 'Fox.glb', position: [0.2, 0, 0.7], rotation: [0, 60, 0], scale: 0.008,
-          animation: 'Survey', bytes: 162852, triangles: 576 },
-        { id: 'Velvet sofa', src: M + 'VelvetSofa.glb', position: [0, 0, -0.7], bytes: 3149844, triangles: 4196 },
-        { id: 'Sheen chair', src: M + 'SheenChair.glb', position: [1.35, 0, 0.1], rotation: [0, -45, 0], bytes: 4125648, triangles: 39936 },
-        { id: 'Iridescence lamp', src: M + 'IridescenceLamp.glb', position: [-1.75, 0, -0.7], scale: 1.4, bytes: 4083912, triangles: 18866 },
-        { id: 'Lantern', optional: true, src: M + 'Lantern.glb', position: [-1.2, 0, 1.0], rotation: [0, 180, 0], scale: 0.06, bytes: 9564264, triangles: 5394 },
-        { id: 'Water bottle', optional: true, src: M + 'WaterBottle.glb', position: [0.8, 0.25, 0.9], scale: 2, bytes: 8966700, triangles: 4510 }
+        { id: 'Car Concept', role: 'primary', src: M + 'CarConcept-graphite.glb' },
+        { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3.6, 0, 1.2], scale: 5 },
+        { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3.6, 0, 1.2], scale: 4 }
       ]
     };
 
@@ -224,7 +219,7 @@
         window.sv = sv;
         lab.engineAt = Math.round(performance.now());
         set('t-engine', int(lab.engineAt));
-        $('status').textContent = 'Loading the fox';
+        $('status').textContent = 'Loading Car Concept';
         var startSteady = trackFrames(sv);
         sceneStart = performance.now();
         var scene = window.scene = sv.loadScene(descriptor, {
@@ -232,14 +227,14 @@
           when: when,
           onProgress: function (e) {
             render(e.stats);
-            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Fox…';
+            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Car Concept…';
           }
         });
         render(scene.stats);
-        scene.primary.then(function (fox) { return fox && fox.ready.then(function () { return fox; }); }).then(function (fox) {
-          if (!fox) return;
+        scene.primary.then(function (car) { return car && car.ready.then(function () { return car; }); }).then(function (car) {
+          if (!car) return;
           $('poster').classList.add('gone');
-          $('status').textContent = 'Fox ready — loading the surrounding scene';
+          $('status').textContent = 'Car Concept ready — loading the surrounding scene';
         }, function () {});
         scene.complete.then(function (stats) {
           render(stats);

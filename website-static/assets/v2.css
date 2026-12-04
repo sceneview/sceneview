@@ -890,6 +890,39 @@ body .vp-sample img { background:var(--surface-raised); }
 .code-card__header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);}
 .code-card__lang-wrap{display:flex;align-items:center;gap:var(--space-8);}
 .code-card__header [data-copy]{font:var(--web-code);font-variant-ligatures:none;color:var(--text);padding:var(--space-4) 0;border-bottom:1px solid var(--outline);}
+/* Home first screen: scoped so other pages keep their existing presentation. */
+@layer components {
+.sdk-home .sdk-intro{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:var(--space-48);padding-block:var(--space-48);}
+.sdk-home .sdk-intro>div{min-width:0;}
+.sdk-home .sdk-intro h1{max-width:16ch;}
+.sdk-home .sdk-intro .actions{margin-block:var(--space-24) var(--space-16);}
+.sdk-home .sdk-hero-object{align-self:start;}
+.sdk-home .sdk-hero-object img{aspect-ratio:1;object-fit:contain;border-radius:var(--radius-media);}
+.sdk-home .sdk-hero-caption{margin:var(--space-12) 0 0;text-wrap:pretty;}
+.sdk-home .sdk-hero-caption a{white-space:nowrap;}
+.sdk-home .sdk-android-bar{display:none;}
+.sdk-home .sdk-android{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:var(--space-24);max-width:calc(var(--grid) - var(--space-32));width:calc(100% - var(--space-32));padding:var(--space-32);background:var(--surface);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-card);}
+.sdk-home .sdk-android{margin-block:var(--space-48);}
+.sdk-home .sdk-android>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-48);align-items:center;}
+.sdk-home .sdk-android>div>*{grid-column:1;}
+.sdk-home .sdk-android .play-badge{grid-column:2;grid-row:1 / span 3;}
+.sdk-home .sdk-install .install-line{max-width:100%;}
+@media(max-width:820px){
+ .sdk-home .sdk-intro,.sdk-home .sdk-android{grid-template-columns:minmax(0,1fr);gap:var(--space-16);padding-block:var(--space-24);}
+ .sdk-home .sdk-hero-object{grid-row:1;}
+ .sdk-home .sdk-hero-object img{aspect-ratio:4/3;object-fit:cover;}
+ .sdk-home .sdk-intro h1{font:var(--web-title);}
+ .sdk-home .sdk-intro .actions{display:flex;flex-wrap:nowrap;gap:var(--space-12);margin-block:var(--space-16);}
+ .sdk-home .sdk-intro .btn{flex:1;justify-content:center;padding-inline:var(--space-12);white-space:nowrap;}
+ .sdk-home .sdk-hero-proof{display:none;}
+ .sdk-home .sdk-android-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);padding-block:var(--space-12);border-block:1px solid var(--hairline);font:var(--web-small);}
+ .sdk-home .sdk-android-bar a{flex-shrink:0;text-decoration:underline;text-underline-offset:.2em;}
+ .sdk-home .sdk-android{margin-block:var(--space-24);}
+ .sdk-home .sdk-android>div{display:block;}
+ .sdk-home .sdk-android{padding-inline:var(--space-16);}
+ .sdk-home .comparison-table th{vertical-align:top;}
+}
+}
 /* Components — END. */
 
 @layer pages {
