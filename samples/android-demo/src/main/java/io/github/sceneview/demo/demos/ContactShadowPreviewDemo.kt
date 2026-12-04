@@ -76,91 +76,22 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import java.util.Locale
 
 /**
- * **Contact Shadow Preview** — a *non-AR* SceneView that shows what the procedural contact
- * shadow ([ContactShadowContext], #2740 sub-task C) *buys*, not just what it looks like.
+ * Contact Shadow Preview: two identical Car Concept maquettes compare a grounded subject with
+ * a shadowless floating twin. Tight mesh bounds determine their base and roof height; a yaw
+ * parent turns each subject about its grounded base rather than its authored glTF pivot.
  *
- * ### Why this screen is a side-by-side comparison (redesign rationale)
+ * Motion starts off so "Grounded vs floating" is visible on entry. The existing Bounce motion
+ * control opts into the kinetic comparison: the left car strikes the floor every 2.6 seconds,
+ * and its pool slides, spreads and fades with [DemoMath.bounceHeight]; the right car hovers
+ * without touching down. QA mode freezes both at t = 0, even with motion enabled.
  *
- * The first version of this demo showed one static room with the shadows ON by default and
- * an on/off switch tucked in the settings sheet. Maintainer feedback: *the feature worked,
- * but the screen never communicated what it was demonstrating.* Root causes:
+ * The wall clock and both cars stay visible in every preset, as in the original comparison.
+ * [WallShadowBeat] changes only the clock's [ContactShadowContext], so the wrong Floor/Table
+ * presets can be compared live with Wall. It does not select a different scene.
  *
- * 1. **A successful contact shadow is invisible as an effect.** With shadows on, the scene
- *    just looks "normal" — the value only exists relative to the shadowless state, which the
- *    default screen never showed.
- * 2. **A toggle is a *sequential* comparison.** Flipping one switch swaps the entire scene
- *    in place, and human change-detection across an interruption is poor (change blindness)
- *    — especially when the eye is on the switch, not the scene.
- * 3. **Nothing moved and nothing was named.** A static grey room gives the eye no reason to
- *    look at the floor, and no label says the *shadow* is the subject.
- *
- * The redesign makes the contrast **simultaneous and kinetic** instead of sequential and
- * static:
- *
- * - **Two stools, side by side — same size and material, deliberately DIFFERENT motion.** The
- *   left one bounces and lands, grounded by a [ContactShadowContext.Floor] pool; the right one
- *   hovers high and never touches down, with no shadow. The comparison is spatial, so it needs
- *   no memory and no interaction — one glance settles it.
- * - **The left stool STRIKES the floor** ([DemoMath.bounceHeight], a rectified sine) every 2.6 s,
- *   and its pool *responds to height*: it slides out from under the stool along the key light as
- *   the stool lifts, spreading and fading as it goes, then snaps back dark, tight and centred on
- *   landing (see [DemoMath.groundingShadowOffset] / [DemoMath.groundingSpread] /
- *   [DemoMath.groundingIntensityFactor]). The shadow's **path** is the strongest contact cue the
- *   visual system has — the classic "ball-in-a-box" illusion. **The right stool does the opposite:**
- *   it hovers high and bobs slowly ([DemoMath.floatHoverY], a plain sine well above the floor),
- *   never landing, with no shadow. The floating is carried by the stool's *own motion* — a stool that
- *   visibly stays aloft needs no shadow to read as airborne — so the missing shadow reads as
- *   "it's in the air", not "the shadow is broken" (#2740). The earlier revision hopped BOTH stools
- *   identically, which failed exactly here: a shadowless stool doing the same motion as its grounded
- *   twin conveys "floating" only by the *absence* of a shadow, and an absence does not read.
- * - **Overlay chips name the two states** ("Contact shadow" / "No shadow"), so the one-line
- *   takeaway is on screen without opening anything.
- * - **The camera starts low** (about 22° above the floor, pulled in), so the pool subtends
- *   real screen area instead of degenerating into a sliver — at the original high-and-far
- *   framing the shadow was too small to ever be the subject.
- *
- * ### Real objects, not primitives
- *
- * The comparison used to be staged with two orange primitive cubes and a flat black box for a
- * TV. A contact shadow exists to make *real* content sit in a scene, and a primitive cube
- * never looks like it belongs anywhere, shadow or not — so the demo argued for photorealism
- * with nothing photoreal on screen. The subjects are now real PBR furniture from Poly Haven
- * (CC0, credited in `CREDITS.md`): an industrial metal stool, twice — the same object on both
- * sides, so the shadow stays the only variable — and a modern wall clock on the wall. A clock
- * is also the better wall case: it is the thing people actually hang flush on a wall, and the
- * one a ceiling light grounds least. (2026-11-29: the stool and the clock replaced an antique
- * vase and a gilt-framed oil painting, which read as a museum, not as a home.)
- *
- * ### The wall clock gets its own beat — it is the decisive argument
- *
- * Behind the comparison, a wall clock hangs on the back wall, grounded by a
- * [ContactShadowContext.Wall] pool. This is the case a *real* shadow map cannot serve:
- * indoor light comes from the ceiling, nearly parallel to the wall, so a flat-mounted panel
- * casts essentially nothing onto it.
- *
- * That argument used to be made in a whisper. The clock was scenery, and its preset picker was a
- * settings-sheet row — which failed it twice over: the sheet's scrim dims the scene, so you
- * could never watch the wall pool change *while* changing it, and a control sitting among the
- * global ones read as global while it only ever drove this one pool. [WallShadowBeat] fixes
- * both by anchoring the picker on screen, in the clock's half of the frame, with a one-line
- * verdict per preset — so the A/B is live, and the control's scope is self-evident instead of
- * being patched over by its label.
- *
- * ### Why this exists as a non-AR preview
- *
- * The contact shadow is a pure shader effect — an elliptical gradient drawn from the quad's
- * UVs — so nothing about it depends on ARCore. Like `PlaneGridPreviewDemo` (#2224),
- * reproducing the exact geometry + material in a plain
- * `SceneView` makes it visually reviewable on any emulator, with **no ARCore session and no
- * physical AR device** (#2754).
- *
- * The key light deliberately does NOT cast shadows: a real cast shadow on the floor would
- * sit alongside the procedural pool and muddy the comparison. The only grounding cue on
- * screen is the contact shadow — which is the point.
- *
- * QA mode ([DemoSettings.qaMode]) freezes the clock at t = 0: the grounded stool sits at ground
- * contact (pool at full strength) and the floating stool at its hover rest height, so screenshot
- * suites get a deterministic frame that already shows the full grounded-vs-floating contrast.
+ * The key light casts no shadow: the procedural [ContactShadowContext.Floor] and
+ * [ContactShadowContext.Wall] pools are the only grounding cues. This uses the same contact
+ * material as AR, in a non-AR scene that needs no ARCore session to inspect.
  */
 @Composable
 fun ContactShadowPreviewDemo(onBack: () -> Unit) {
@@ -241,13 +172,20 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val floorMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(Color(0xFFCFCBC4), metallic = 0f, roughness = 0.85f)
     }
-    // The subjects are real, photo-scanned PBR objects (Poly Haven, CC0) — the same object on
-    // both sides of the comparison, so the shadow stays the only variable. Each stool is its own
-    // instance: one `ModelInstance` can back one node only.
+    // The same car on both sides; each has its own instance because an instance backs one node.
     val modelLoader = rememberModelLoader(engine)
     val groundedStool = rememberModelInstance(modelLoader, CONTACT_STOOL_ASSET)
     val floatingStool = rememberModelInstance(modelLoader, CONTACT_STOOL_ASSET)
     val clock = rememberModelInstance(modelLoader, CONTACT_CLOCK_ASSET)
+    val carGrounding = remember {
+        // Use the measured mesh bounds: gltfio's transformed primitive boxes extend below the
+        // tyres and leave a visible gap when bottom-aligned. The JVM test pins the source GLB.
+        contactShadowGrounding(
+            center = (CONTACT_CAR_BOUNDS_MIN + CONTACT_CAR_BOUNDS_MAX) / 2f,
+            halfExtent = (CONTACT_CAR_BOUNDS_MAX - CONTACT_CAR_BOUNDS_MIN) / 2f,
+            sizeMeters = STOOL_SIZE_METERS,
+        )
+    }
 
     // The room's materials are LIT (PBR), so they need an IBL or they render flat and dark — a
     // coloured skybox alone supplies no irradiance. Studio HDR does the ambient lighting; the
@@ -379,6 +317,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 // only the scene nodes — never the scaffold, top bar, or settings sheet (the
                 // GeometryDemo spin pattern).
                 val hopHeight = DemoMath.bounceHeight(bounceElapsedNanos)
+                val carHeight = carGrounding.height
 
                 // Directional key light for shape and specular — deliberately NOT a shadow caster.
                 // The ONLY grounding cue on screen must be the contact shadow, so a real cast
@@ -409,9 +348,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 )
 
                 // ── The hero comparison: a grounded bouncer vs a floating twin ────────────────
-                // LEFT — grounded, and it BOUNCES to strike the floor. The pool tracks the hop:
-                // full-strength and tight at contact, dimmer and wider at the top (ambient-occlusion
-                // physics). That coupling is what makes this stool read as LANDING ON the floor.
+                // LEFT — grounded at rest. With Bounce motion enabled, the pool follows the hop:
+                // full-strength and tight at contact, dimmer and wider at the top.
                 if (shadowsEnabled) {
                     // The pool follows the light's ground projection as the stool lifts (ball-in-a-box):
                     // centred and tight at contact, drifted out from under the stool at the top of the
@@ -431,36 +369,40 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                         scale = Scale(DemoMath.groundingSpread(hopHeight)),
                     )
                 }
-                groundedStool?.let {
-                    ModelNode(
-                        modelInstance = it,
-                        scaleToUnits = STOOL_SIZE_METERS,
-                        // Origin on the base, so `y` is the gap between the stool and the floor.
-                        centerOrigin = Position(y = -1f),
+                groundedStool?.let { instance ->
+                    Node(
                         position = Position(x = -STOOL_HALF_SPACING, y = hopHeight, z = STOOLS_Z),
                         rotation = STOOL_FACING,
-                        autoAnimate = false,
-                    )
+                    ) {
+                        ModelNode(
+                            modelInstance = instance,
+                            scale = Scale(carGrounding.scale),
+                            position = carGrounding.offset,
+                            autoAnimate = false,
+                        )
+                    }
                 }
                 // RIGHT — the floating twin. It does NOT bounce to the floor: it hovers high and
                 // bobs slowly (DemoMath.floatHoverY), clearly aloft, with no contact shadow. The
                 // floating is carried by the stool's own MOTION — hovering high, never landing — so the
                 // absent shadow reads as "it's in the air", not "the shadow is missing" (#2740). This
                 // is the positive, kinetic cue an identically-hopping shadowless stool could never give.
-                floatingStool?.let {
-                    ModelNode(
-                        modelInstance = it,
-                        scaleToUnits = STOOL_SIZE_METERS,
-                        centerOrigin = Position(y = -1f),
-                        // floatHoverY is the hover height of the subject's CENTRE.
+                floatingStool?.let { instance ->
+                    Node(
                         position = Position(
                             x = STOOL_HALF_SPACING,
-                            y = DemoMath.floatHoverY(bounceElapsedNanos) - STOOL_HEIGHT_METERS / 2f,
+                            y = DemoMath.floatHoverY(bounceElapsedNanos) - carHeight / 2f,
                             z = STOOLS_Z,
                         ),
                         rotation = STOOL_FACING,
-                        autoAnimate = false,
-                    )
+                    ) {
+                        ModelNode(
+                            modelInstance = instance,
+                            scale = Scale(carGrounding.scale),
+                            position = carGrounding.offset,
+                            autoAnimate = false,
+                        )
+                    }
                 }
 
                 // #3802: the room is built and lit for a roughly head-on view, so orbiting toward
@@ -477,12 +419,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     listOf(
                         Position(
                             -STOOL_HALF_SPACING,
-                            STOOL_HEIGHT_METERS + hopHeight + CONTACT_LABEL_GAP_METERS,
+                            carHeight + hopHeight + CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to groundedLabel,
                         Position(
                             STOOL_HALF_SPACING,
-                            DemoMath.floatHoverY(bounceElapsedNanos) + STOOL_HEIGHT_METERS / 2f +
+                            DemoMath.floatHoverY(bounceElapsedNanos) + carHeight / 2f +
                                 CONTACT_LABEL_GAP_METERS,
                             STOOLS_Z,
                         ) to noShadowLabel,
@@ -689,9 +631,8 @@ private const val MULTIPLIER_SIGN = '×'
 // ── Scene layout constants ────────────────────────────────────────────────────────────────
 
 /**
- * The comparison subject: an industrial metal stool with a wooden seat (Poly Haven, CC0), base at
- * its origin — a real piece of furniture, the thing a furniture shop grounds on a floor. It
- * replaced the antique ceramic vase, a vase set down for no reason (2026-11-29 asset bar).
+ * The comparison subject: Car Concept in both halves. Its bounds, not its authored pivot,
+ * define the ground contact and the label height.
  */
 internal const val CONTACT_STOOL_ASSET = "models/khronos_car_concept.glb"
 
@@ -701,17 +642,11 @@ internal const val CONTACT_STOOL_ASSET = "models/khronos_car_concept.glb"
  */
 internal const val CONTACT_CLOCK_ASSET = "models/polyhaven_wall_clock.glb"
 
-/**
- * The stool at its real size (Poly Haven's measurements of the scan): 47.3 cm on its longest
- * side, which is its `scaleToUnits`, and 45.8 cm tall — a low workshop stool. It used to be
- * drawn at 38 cm, 80 % of its size, next to a 60 cm clock: the room had no scale a viewer could
- * trust (2026-11-29 review). The hop and hover of [DemoMath] are tuned for this height: the
- * floating stool's base clears the landed stool's seat.
- */
+/** The car maquette keeps the original comparison's longest extent. */
 internal const val STOOL_SIZE_METERS = 0.473f
 
-/** The stool's real height, metres: its seat top when it stands on the floor. */
-internal const val STOOL_HEIGHT_METERS = 0.128f
+/** Fitted car height for framing tests; live labels use the tight mesh bounds. */
+internal const val STOOL_HEIGHT_METERS = 0.125f
 
 /** The stool's real footprint across, metres (its widest side seen from above). */
 internal const val STOOL_FOOTPRINT_METERS = 0.473f
@@ -794,8 +729,8 @@ internal const val SHADOW_QUAD_METERS = 0.9f
 internal class ContactShadowDemoState {
     var shadowsEnabled by mutableStateOf(true)
 
-    /** The "Bounce motion" toggle. Survives [reset]. */
-    var motionEnabled by mutableStateOf(true)
+    /** Start with wheels on the floor; the optional "Bounce motion" toggle survives [reset]. */
+    var motionEnabled by mutableStateOf(false)
 
     /**
      * Multiplier on each pool's per-context opacity (1.0 = the context's own value). The v1

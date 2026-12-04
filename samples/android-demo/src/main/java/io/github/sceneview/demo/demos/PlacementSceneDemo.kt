@@ -119,6 +119,8 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 return@BoxWithConstraints
             }
             AutoPlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 coaching = !LocalMotionSensorSilent.current,
                 assetReady = product.instance != null,
                 modifier = Modifier.fillMaxSize(),
@@ -132,8 +134,7 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 onTrackingFailureChanged = { trackingFailure = it },
             ) { placement ->
                 product.instance?.let {
-                    // Its own real size (93 cm), so it reads as an armchair next to the user's own
-                    // table or floor.
+                    // The one-metre car maquette, matching the other AR demos.
                     AutoPlacementModel(placement, state, it, scaleToUnits = product.realSizeMetres)
                 }
             }

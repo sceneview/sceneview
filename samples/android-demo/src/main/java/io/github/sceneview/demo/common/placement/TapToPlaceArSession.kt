@@ -182,11 +182,6 @@ fun TapToPlaceArSession(
     // centre (§2.3), which needs the measured size — a zero viewport searches nothing.
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
 
-    // Planes currently tracked — one invisible ShadowReceiverPlane each, so the placed
-    // object grounds with a real contact shadow (#2241 PR 5). Always on: the plane grid
-    // and its own receiver are gone (§2.6), so there is never a second coplanar receiver.
-    var trackedPlanes by remember { mutableStateOf<List<Plane>>(emptyList()) }
-
     // §2.8: the SDK's semantic AR haptics — placement, selection, the 100 % detent,
     // scale limits, an off-surface drag, tracking loss and recovery. Opt-in, one line.
     ARHapticFeedback(state.controller)
@@ -263,13 +258,9 @@ fun TapToPlaceArSession(
                     ForcedTrackingFailure.override == null
                 if (state.isTracking != tracking) state.isTracking = tracking
 
-                // Exclude subsumed (merged) planes — ARCore can keep a subsumed plane in
-                // TRACKING with a non-null `subsumedBy`; a ShadowReceiverPlane on it
-                // double-darkens the multiplicative shadow and z-fights the quad it was
-                // merged into. Change-only write (60 Hz path).
+                // Search only active planes; merged planes no longer own a surface.
                 val tracked = session.getAllTrackables(Plane::class.java)
                     .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
-                if (trackedPlanes != tracked) trackedPlanes = tracked
 
                 val controller = state.controller
                 // Search only while a placement is owed: nothing is hit-tested once the
@@ -390,15 +381,9 @@ fun TapToPlaceArSession(
                 }
             }
 
-            // Contact-shadow catcher per tracked plane (#2241 PR 5). The mesh renders
-            // nothing by itself (shadow_receiver.filamat, shadowMultiplier).
-            val grounded = state.phase == PlacementPhase.PLACED ||
-                state.phase == PlacementPhase.ADJUSTING
-            trackedPlanes.filter { grounded }.forEach { plane ->
-                key(plane) {
-                    ShadowReceiverPlane(plane = plane)
-                }
-            }
+            // AutoPlacementModel already draws a bounds-sized contact shadow. Plane-wide
+            // receivers also catch the long shadow of a low ARCore-estimated key light,
+            // exposing dark rectangles across the room. Keep the contact shadow alone.
 
             extraSceneContent?.invoke(this)
         }

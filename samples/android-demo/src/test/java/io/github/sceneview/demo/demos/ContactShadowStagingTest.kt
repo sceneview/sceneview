@@ -43,7 +43,7 @@ class ContactShadowStagingTest {
     fun `the car preview and the clock keep their comparison dimensions`() {
         // The car keeps the comparison's 47.3 cm extent; its lower silhouette replaces the seat.
         assertEquals(0.473f, STOOL_SIZE_METERS, 0.005f)
-        assertEquals(0.128f, STOOL_HEIGHT_METERS, 0.005f)
+        assertEquals(0.125f, STOOL_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
     }
 

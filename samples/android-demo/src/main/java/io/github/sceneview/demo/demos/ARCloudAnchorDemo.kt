@@ -554,6 +554,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             FeaturePlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 assetReady = modelInstance != null && liveState.allows(CloudAnchorAction.PlaceAnchor),
                 state = placementState,
                 modifier = Modifier.fillMaxSize(),

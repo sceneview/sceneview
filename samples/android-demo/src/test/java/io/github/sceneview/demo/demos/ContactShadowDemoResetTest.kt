@@ -18,6 +18,13 @@ import org.junit.Test
  */
 class ContactShadowDemoResetTest {
 
+    @Test
+    fun entry_keeps_the_shadow_car_on_the_floor() {
+        val state = ContactShadowDemoState()
+        assertFalse(state.motionEnabled)
+        assertEquals(0L, state.bounceElapsedNanos)
+    }
+
     private fun afterUserSession() = ContactShadowDemoState().apply {
         // The user orbited — the camera is somewhere other than home. Nothing in the state
         // tracks the orbit itself: a drag moves the manipulator, and only a new one goes home.

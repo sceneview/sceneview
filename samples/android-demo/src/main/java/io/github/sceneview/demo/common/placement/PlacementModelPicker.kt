@@ -1,5 +1,6 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
+    io.github.sceneview.ExperimentalSceneViewApi::class,
     ExperimentalMaterial3ExpressiveApi::class,
 )
 
@@ -50,6 +51,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelThumbnailState
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -293,6 +300,7 @@ fun PlacementModelPickerSheet(
 ) {
     if (!picker.isSheetOpen) return
 
+    val snapshot = rememberModelSnapshot(rememberEngine())
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -327,6 +335,7 @@ fun PlacementModelPickerSheet(
                     val model = models[index]
                     PlacementModelCard(
                         model = model,
+                        snapshot = snapshot,
                         selected = model.id == picker.selectedId,
                         onClick = {
                             picker.selectedId = model.id
@@ -360,9 +369,17 @@ internal fun placementThumbnailResFor(model: PlacementModel): Int? =
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
         ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
 
+/** Only this row's bundled asset may be rendered; a streamed fallback pictures another model. */
+internal fun placementThumbnailAssetFor(model: PlacementModel): String? =
+    model.assetLocation.takeIf {
+        model.source == PlacementModelSource.Bundled && !it.startsWith("file://") &&
+            placementThumbnailResFor(model) == null
+    }
+
 @Composable
 internal fun PlacementModelCard(
     model: PlacementModel,
+    snapshot: ModelSnapshot,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -399,11 +416,12 @@ internal fun PlacementModelCard(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                // The generated thumbnail of what this card's `assetLocation` currently
-                // resolves to, the generic AR glyph otherwise. Before #3324 every card
-                // rendered the same glyph, so the grid was six identical tiles under six
-                // labels and the only way to know what a row looked like was to place it.
+                // Render missing bundled pictures through the same offscreen snapshot queue as
+                // Model Thumbnails. One snapshot belongs to the host, never to an individual card.
                 val thumbnail = placementThumbnailResFor(model)
+                val rendered = placementThumbnailAssetFor(model)?.let {
+                    rememberModelThumbnail(snapshot, it, size = 160.dp)
+                }
                 val streamedThumbnail = model.thumbnailUrl
                     ?.takeIf { model.source == PlacementModelSource.Streamed }
                 if (streamedThumbnail != null) {
@@ -429,6 +447,13 @@ internal fun PlacementModelCard(
                             .height(PICKER_CARD_MEDIA_HEIGHT)
                             .clip(RoundedCornerShape(SceneViewTokens.Radius.sm)),
                     )
+                } else if (rendered is ModelThumbnailState.Ready) {
+                    Image(
+                        bitmap = rendered.bitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(PICKER_CARD_MEDIA_HEIGHT),
+                    )
                 } else {
                     PlacementGlyph()
                 }
@@ -445,7 +470,8 @@ internal fun PlacementModelCard(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             // Only the streamed rows carry a caption: "bundled" is the unremarkable
             // default, and a caption on every card would be noise the eye has to filter
