@@ -344,9 +344,20 @@ if [[ "$MAESTRO_RC" -ne 0 ]]; then
     echo "[qa] device still online — Maestro failure is genuine, not retrying." >&2
   else
     echo "[qa] device offline after flow — emulator transport dropped; one retry..." >&2
-    adb wait-for-device 2>/dev/null || true
-    MAESTRO_RC=0
-    maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
+    # Bounded: a dead emulator process never comes back, and a bare
+    # `adb wait-for-device` then blocks until the step timeout (#4155: 17 min,
+    # ending in a bare exit 124 that hid this message). A loop, not `timeout`,
+    # because this script also runs on macOS.
+    for _ in $(seq 1 30); do
+      adb get-state >/dev/null 2>&1 && break
+      sleep 2
+    done
+    if adb get-state >/dev/null 2>&1; then
+      MAESTRO_RC=0
+      maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
+    else
+      echo "[qa] device did not come back in 60 s: the emulator is gone, not retrying." >&2
+    fi
   fi
 fi
 

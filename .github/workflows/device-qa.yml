@@ -411,7 +411,11 @@ jobs:
           # -memory 4096: the SceneView Filament 3D demo is GPU/RAM-heavy; the
           # default emulator RAM let the device go offline mid-Maestro-flow on
           # the software-GPU CI runner (#1643).
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          # -gpu guest (#4155): under swiftshader_indirect and swangle_indirect
+          # the emulator PROCESS dies on the first 3D demo (`device
+          # 'emulator-5554' not found`); guest, the mode of the AR replay bench,
+          # runs the whole flow (probe run 47312460471).
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 4096
           disable-animations: true
           script: |
             export PATH="$HOME/.maestro/bin:$PATH"
