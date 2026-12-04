@@ -17,7 +17,8 @@
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
 # Env:   AR_REQUIRE_REPLAYED (default 1) — exit 1 unless at least one demo is
 #        `replayed` (real frames, every check of its set passed), none crashed
-#        or failed, and no harness shard was lost. Each demo is graded on its own
+#        or failed, no harness shard was lost, and every non-`alive` demo advanced
+#        at least 5 frames (including `skipped` demos). Each demo is graded on its own
 #        checks (ARReplayHarnessTest.CHECKS: plane, anchor, model coverage and
 #        brightness for the placement demos).
 #        AR_FINAL_HOLD_MS (default 25000) — each demo keeps replaying this long
@@ -32,7 +33,8 @@
 # <out>/verdict.txt says which kind of outcome this was, for the workflow:
 #   pass  — a real replay, every demo green;
 #   fail  — a real AR verdict: a demo crashed or failed a check (no plane, no
-#           anchor, model absent or dark), or no demo replayed although the
+#           anchor, model absent or dark), a session demo advanced fewer than
+#           5 frames, or no demo replayed although the
 #           emulator's camera and ARCore were proven ready;
 #   infra — the bench never got to grade: emulator or camera not ready, APK
 #           install failed, the harness left no summary or lost a shard. The
@@ -139,6 +141,11 @@ if crashed or failed:
 if lost:
     print(f"not measured: harness shards lost {lost} (adb connection severed)")
     kind("infra"); sys.exit(1)
+unreplayed = [e.get("key", e.get("id")) for e in d.get("demos", [])
+              if e.get("verdict") != "alive" and (e.get("replayedFrames") or 0) < 5]
+if require and unreplayed:
+    print(f"red: demos replayed fewer than 5 frames: {', '.join(map(str, unreplayed))}")
+    kind("fail"); sys.exit(1)
 if good > 0 or not require:
     kind("pass"); sys.exit(0)
 print("red: no demo replayed, although the camera and ARCore were ready")
