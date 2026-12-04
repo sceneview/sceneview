@@ -84,7 +84,7 @@ class TeamCardPolicyTest {
     }
 
     @Test
-    fun `never in a session where the push pre-prompt, the support sheet or the consent asked`() {
+    fun `never in a session where the push pre-prompt or the support sheet asked`() {
         val policy = reachThreshold()
         assertEquals(Decision.Hidden, policy.onHome(otherAskThisSession = true))
         assertFalse("a blocked session does not use up the one showing", store.shown)

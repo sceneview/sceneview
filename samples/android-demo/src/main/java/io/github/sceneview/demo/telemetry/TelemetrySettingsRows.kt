@@ -50,7 +50,10 @@ fun UsageStatisticsSettingsRow() {
     SettingsSwitchRow(
         icon = Icons.Outlined.Insights,
         title = stringResource(R.string.settings_usage_statistics_title),
-        supporting = stringResource(R.string.settings_usage_statistics_supporting),
+        supporting = stringResource(
+            if (Telemetry.analyticsEnabled) R.string.settings_usage_statistics_supporting_on
+            else R.string.settings_usage_statistics_supporting,
+        ),
         checked = Telemetry.analyticsEnabled,
         onCheckedChange = { Telemetry.setAnalyticsEnabled(context, it) },
     )
