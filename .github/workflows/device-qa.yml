@@ -405,16 +405,19 @@ jobs:
           SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
         with:
-          api-level: 30
+          api-level: 33
           target: google_apis
           arch: x86_64
           # -memory 4096: the SceneView Filament 3D demo is GPU/RAM-heavy; the
           # default emulator RAM let the device go offline mid-Maestro-flow on
           # the software-GPU CI runner (#1643).
-          # -gpu guest (#4155): under swiftshader_indirect and swangle_indirect
-          # the emulator PROCESS dies on the first 3D demo (`device
-          # 'emulator-5554' not found`); guest, the mode of the AR replay bench,
-          # runs the whole flow (probe run 47312460471).
+          # -gpu guest and API 33 (#4155): under swiftshader_indirect and
+          # swangle_indirect the emulator PROCESS dies on the first 3D demo.
+          # Under guest the process survives, but the emulator's goldfish_sync
+          # kernel driver can still panic and reboot the system (seen on API
+          # 30, 33 and 34), which qa-android-demos.sh retries once. Ten runs
+          # each: API 33 passed 10 (3 of them on the retry), API 34 passed 9
+          # (1 ANR); API 30 lost both attempts in one of its few runs.
           emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 4096
           disable-animations: true
           script: |
