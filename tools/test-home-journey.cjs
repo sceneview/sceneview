@@ -102,4 +102,9 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(home, /google-play-badge-trimmed\.png/);
   const hero=home.slice(home.indexOf('<section class="section sdk-intro">'),home.indexOf('id="code"'));
   assert.doesNotMatch(hero, /data-install|Android <b>Stable/);
+  assert.match(hero, /Android Stable · Apache 2\.0 · Filament \+ ARCore/);
+  assert.match(hero, /class="sdk-android-bar">[\s\S]*?Try 3D and AR on Android[\s\S]*?href="https:\/\/play\.google\.com\/store\/apps\/details\?id=io\.github\.sceneview\.demo">Play Store/);
+  assert.ok(hero.indexOf('sdk-hero-caption') > hero.indexOf('class="actions"'));
+  assert.match(home, /Filament PBR · glTF 2\.0 · Apache 2\.0/);
+  assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
