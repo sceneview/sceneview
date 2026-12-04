@@ -553,7 +553,7 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
+internal fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
     val context = LocalContext.current
     val noBrowserMessage = stringResource(R.string.about_no_browser)
     val openLink: (String) -> Unit = { url ->
