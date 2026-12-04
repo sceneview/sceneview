@@ -47,6 +47,10 @@ The sender batches events in memory for up to ten events or 30 seconds. The tele
 
 GitHub receives the public repository query for known issues. The in-memory cache expires after ten minutes or when the process exits. Sketchfab receives model-search terms, filters and the configured Sketchfab token when using `search_models`.
 
+## Legal basis and your rights
+
+The controller is Thomas Gorisse, France. A generation you request is processed to deliver it (GDPR Art. 6(1)(b)). Telemetry, quotas and abuse prevention rely on SceneView's legitimate interest in running the free service and understanding its use (Art. 6(1)(f)). You can ask for access, rectification, erasure, restriction or portability, and object to this processing, by writing to hello@sceneview.dev. Include the installation UUID from `install.json` so the records can be found. You can also lodge a complaint with the CNIL (cnil.fr) or your local data protection authority.
+
 ## Policy updates
 
 We may update this Privacy Policy from time to time. Changes will be reflected in the "Last updated" date above.
