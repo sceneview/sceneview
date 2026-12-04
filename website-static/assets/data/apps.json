@@ -126,6 +126,7 @@
     "name": "Will It Fit",
     "homeOnly": true,
     "screenshot": "/assets/apps/will-it-fit.webp",
+    "screenshotDark": "/assets/apps/will-it-fit-dark.webp",
     "description": "Check furniture dimensions and turns through a room.",
     "links": [
       {

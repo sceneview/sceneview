@@ -15,7 +15,7 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    rememberModelInstance(modelLoader, "models/${choice.value}.glb")?.let { model ->\n        ModelNode(
+    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(modelLoader, "models/${choice.value}.glb")?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)

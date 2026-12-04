@@ -60,6 +60,7 @@ nav:
     - Quickstart: quickstart.md
     - Quickstart (Web): quickstart-web.md
     - Quickstart (TV): quickstart-tv.md
+    - Quickstart (Desktop): compose-multiplatform.md
     - Sceneform replacement: sceneform-replacement.md
     - Platforms: platforms.md
     - API Cheatsheet: cheatsheet.md
@@ -74,7 +75,6 @@ nav:
     - Troubleshooting: troubleshooting.md
   - Guides:
     - Architecture: architecture.md
-    - Compose Multiplatform: compose-multiplatform.md
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md

@@ -50,6 +50,13 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
   const poster = stage.querySelector('.scene-poster');
   const modelOptions = modelChoice ? [...modelChoice.options] : [];
   const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/models/platforms/thumbnails/phoenix_bird.webp'};
+  // A poster with a white studio has a dark twin, so the dark site never shows a white block.
+  const darkPosters = {dragon:'/assets/posters/dragon-web-dark.webp'};
+  const root = document.documentElement;
+  const posterFor = value => (root?.dataset?.theme === 'dark' && darkPosters[value]) || posters[value];
+  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) poster.src = src; };
+  syncPoster();
+  if (root && typeof MutationObserver === 'function') new MutationObserver(syncPoster).observe(root, {attributes: true, attributeFilter: ['data-theme']});
   document.getElementById('model-search')?.addEventListener('input', event => {
     const term = event.target.value.trim().toLowerCase();
     const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
@@ -64,7 +71,7 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
   modelChoice?.addEventListener('change', () => {
     const option = modelChoice.selectedOptions[0];
     pendingURL = option?.dataset.src;
-    if (poster && posters[option?.value]) {poster.src = posters[option.value]; poster.alt = `${option.textContent}, selected sample model`;}
+    if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.alt = `${option.textContent}, selected sample model`;}
     if (viewer && pendingURL) load(pendingURL);
   });
   const params = new URLSearchParams(location.search);
@@ -238,6 +245,12 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     stage.querySelector('[data-action="reset"]').disabled = false;
     const activationNote = document.getElementById('model-activation-note');
     if (activationNote) activationNote.hidden = true;
+    // Gesture words only once the scene answers, in the device's own vocabulary.
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const hint = stage.querySelector('[data-gesture-hint]');
+    if (hint) hint.textContent = coarse ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · scroll to zoom';
+    const dropNote = document.getElementById('drop-note');
+    if (dropNote) dropNote.hidden = coarse;
     // Read-only seam for reproducible browser QA; no runtime dependency on it.
     window.__spatial = { viewer, get bounds() { return bounds; }, fit, load };
     window.addEventListener('pagehide', () => {

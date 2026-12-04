@@ -87,7 +87,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-circuit-1280.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/hero-android-ar.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/v2.js" defer></script>
@@ -127,7 +127,7 @@
 </div>
 <p class="note">Android <b>Stable</b> · Android TV, Web + Desktop <b>Alpha</b> · Apache 2.0</p>
 </div>
-<figure class="media"><img src="/assets/home/hero-circuit-1280.webp" width="1280" height="800" fetchpriority="high" alt="A red concept car on a wet night circuit, rendered with SceneView"><figcaption>A glTF scene rendered with SceneView Web. Web is Alpha.</figcaption></figure>
+<figure class="media"><img src="/assets/home/hero-android-ar.webp" width="896" height="717" fetchpriority="high" alt="A room scanned with ARCore in the SceneView Android demo, seen from above in its Map view: the floor outline and two dimension lines reading 3.9 m and 3.8 m."><figcaption>An AR session in the SceneView Android demo, captured on a phone: the room's floor and size, measured with ARCore.</figcaption></figure>
 </section>
 <section class="section" id="code">
 <h2>The code is the scene</h2>
@@ -136,6 +136,7 @@
 <div class="code-block">
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
+    // engine and modelLoader come from the SceneView scope
     rememberModelInstance(modelLoader, "models/SheenChair.glb")?.let { model -&gt;
         ModelNode(
             modelInstance = model,

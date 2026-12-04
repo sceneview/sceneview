@@ -85,7 +85,7 @@
 <button type="button" data-action="motion" aria-pressed="false" disabled>Pause motion</button><span></span>
 <button type="button" data-action="reset" disabled>Reset view</button></div></div>
 <span class="relight-status" role="status"></span>
-<div class="stage-bottom"><span>Drag to orbit</span>
+<div class="stage-bottom"><span data-gesture-hint></span>
 <a data-model-credit href="https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29">Dragon · LasquetiSpice · CC BY 4.0</a></div>
 </div>
 <aside class="inspector">
@@ -117,7 +117,7 @@
 <div class="upload">
 <label class="button btn btn--secondary" for="model-file">Choose a local GLB or 3MF</label>
 <input id="model-file" disabled type="file" accept=".glb,.3mf" class="file-input">
-<p class="note">Or drop a file onto the scene. Files stay in your browser.</p></div>
+<p class="note"><span id="drop-note" hidden>Or drop a file onto the scene. </span>Files stay in your browser.</p></div>
 <button class="text-link" id="share-scene" disabled type="button">Copy scene link</button>
 <p id="share-status" class="note" role="status"></p></aside></section>
 <section class="section compose-section">

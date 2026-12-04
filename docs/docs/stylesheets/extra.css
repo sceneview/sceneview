@@ -22,6 +22,11 @@ body { background:var(--page); color:var(--text); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+@media (min-width:76.25em) {
+  /* The sidebar title scrolls with its list: nothing sticks over the links, so no link is ever cut. */
+  .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
+    border-bottom:1px solid var(--hairline); }
+}
 .md-typeset h1 { color:var(--text); font-weight:600; }
 .md-typeset .md-button { border-radius:var(--radius-full); }
 .md-typeset pre { font-variant-ligatures:none; }
@@ -60,6 +65,12 @@ body { background:var(--page); color:var(--text); }
 .md-typeset .highlight { position:relative; }
 .md-typeset .highlight pre { padding-top:var(--space-32); }
 .md-typeset .highlight .md-clipboard { top:0; right:var(--space-4); }
+/* Copy is readable, and a line wider than the column shows an edge shadow on the side that scrolls. */
+.md-typeset :is(.md-clipboard,.md-code__button) { color:var(--text-dim); }
+.md-typeset :is(.md-clipboard,.md-code__button):is(:hover,:focus) { color:var(--text); }
+.md-typeset pre > code { background:linear-gradient(to right,var(--md-code-bg-color) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--md-code-bg-color) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--md-code-bg-color); }
+/* On a dark block the scroll edge is a darker shade, never a light band. */
+[data-theme=dark] .md-typeset pre > code, [data-md-color-scheme=slate] .md-typeset pre > code { background:linear-gradient(to right,var(--md-code-bg-color) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--md-code-bg-color) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--md-code-bg-color); }
 
 
 .docs-tools .theme-button { display:inline-flex; align-items:center; gap:var(--space-8); box-sizing:border-box; min-height:40px; padding:var(--space-8) var(--space-12); border:1px solid var(--outline); border-radius:var(--radius-full); background:var(--page); color:var(--text); font:var(--web-small); cursor:pointer; }

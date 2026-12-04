@@ -709,6 +709,9 @@ p .text-link{font:inherit;}
 
 .demo-frame{gap:var(--space-16);}
 .demo-frame :is(.info,.shape-count){font:var(--web-small);color:var(--text-dim);}
+.geometry-stage:not(.geometry-live)+.info{visibility:hidden;}
+.hint-coarse{display:none;}
+@media (pointer:coarse){.hint-fine{display:none;}.hint-coarse{display:inline;}}
 .demo-frame .title{font:var(--web-display);}
 :is(p,li,td,dd){overflow-wrap:anywhere;min-width:0;}
 :is(.sc-section--alt,.uc-shot){background:var(--page);color:var(--text);}
@@ -738,6 +741,7 @@ p .text-link{font:inherit;}
 @media(max-width:820px){.companies-glance{grid-template-columns:minmax(0,1fr);}.page-intro+.privacy-content{padding-top:var(--space-16);}}
 
 .app-shot{display:block;width:100%;height:auto;max-height:calc(var(--space-48) * 8);object-fit:contain;border-radius:var(--radius-media);}
+[data-theme=dark] .app-shot.theme-light-only,[data-theme=light] .app-shot.theme-dark-only{display:none;}
 [data-oc-members]{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--space-12);padding:var(--space-24) 0;}
 [data-oc-members] .card{display:flex;align-items:center;}
 [data-oc-members] img{border-radius:var(--radius-full);object-fit:contain;}
@@ -800,7 +804,6 @@ body[data-sheet-rerun] .toolbar .btn-label{display:inline;}
 body[data-sheet-rerun] .empty{padding:0;max-width:none;width:100%;}
 body[data-sheet-rerun] .url-row{flex-wrap:wrap;}
 body[data-sheet-rerun] #url-input{flex:1 1 200px;}
-body[data-sheet-rerun] .store-badge{padding:var(--space-8) var(--space-12);margin-top:var(--space-12);}
 body:has(> .masthead)>.page>*+*{margin-top:var(--space-24);}
 body:has(> .masthead)>.page .actions{display:flex;flex-wrap:wrap;gap:var(--space-12);margin-block:var(--space-24);}
 .privacy-content table{display:block;max-width:100%;overflow-x:auto;scrollbar-width:auto;}
@@ -880,6 +883,13 @@ body .vp-sample img { background:var(--surface-raised); }
 }
 }
 
+/* A code line wider than its block shows an edge shadow on the side that scrolls. */
+:is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--surface);}
+/* On a dark block the scroll edge is a darker shade, never a light band. */
+[data-theme=dark] :is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--surface);}
+.code-card__header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);}
+.code-card__lang-wrap{display:flex;align-items:center;gap:var(--space-8);}
+.code-card__header [data-copy]{font:var(--web-code);font-variant-ligatures:none;color:var(--text);padding:var(--space-4) 0;border-bottom:1px solid var(--outline);}
 /* Components — END. */
 
 @layer pages {

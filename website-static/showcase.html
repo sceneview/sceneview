@@ -21,11 +21,11 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>Showcase — SceneView</title>
-  <meta name="description" content="See SceneView in action: interactive demos, downloadable sample apps for Android, iOS, Web, and TV. Explore 3D and AR across every platform.">
+  <meta name="description" content="See SceneView in action: interactive demos and sample apps for Android, Android TV, Web and Desktop. Explore 3D and AR on every maintained platform.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/showcase.html">
   <meta property="og:title" content="Showcase — SceneView 3D & AR SDK">
-  <meta property="og:description" content="Interactive demos and downloadable sample apps for Android, iOS, Web, and TV. Explore SceneView 3D and AR across every platform.">
+  <meta property="og:description" content="Interactive demos and sample apps for Android, Android TV, Web and Desktop. Explore SceneView 3D and AR on every maintained platform.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/showcase.html">
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -34,7 +34,7 @@
   <meta property="og:image:alt" content="SceneView 3D &amp; AR SDK showcase">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Showcase — SceneView 3D &amp; AR SDK">
-  <meta name="twitter:description" content="Interactive demos and downloadable sample apps. Explore SceneView across every platform.">
+  <meta name="twitter:description" content="Interactive demos and sample apps for Android, Android TV, Web and Desktop.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
@@ -44,7 +44,7 @@
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "name": "SceneView Showcase",
-    "description": "Interactive demos and downloadable sample apps for Android, iOS, Web, and TV.",
+    "description": "Interactive demos and sample apps for Android, Android TV, Web and Desktop.",
     "url": "https://sceneview.dev/showcase.html",
     "isPartOf": { "@type": "WebSite", "name": "SceneView", "url": "https://sceneview.dev/" }
   }
@@ -84,7 +84,7 @@
     <div class="sc-hero__container">
       <p class="crumbs"><a href="/demos/">All demos</a></p>
       <h1 class="sc-hero__title">See SceneView in action</h1>
-      <p class="sc-hero__sub">Interactive demos, downloadable sample apps, and a web demo that runs in your browser. Explore 3D and AR across every platform SceneView supports.</p>
+      <p class="sc-hero__sub">Interactive demos, downloadable sample apps, and a web demo that runs in your browser. Explore 3D and AR on Android, with Android TV, the web and the desktop in Alpha.</p>
     </div>
   </section>
 
@@ -112,19 +112,13 @@
             </div>
             <p class="sc-app-card__desc">Material 3 app with more than 40 interactive 3D and AR demos. Jetpack Compose + Filament.</p>
             <div class="sc-app-card__actions actions">
-              <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo" class="sc-badge btn btn--secondary" target="_blank" rel="noopener">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.199l2.302 1.33-2.302 1.33-1.957-1.957 1.957-1.957zM5.864 3.465l10.937 6.333-2.302 2.302-8.635-8.635z"/></svg>
-                <div>
-                  <span class="sc-badge__text-top">GET IT ON</span>
-                  <span class="sc-badge__text-bottom">Google Play</span>
-                </div>
-              </a>
+              <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo" class="play-badge" target="_blank" rel="noopener"><img src="/assets/brand/stores/google-play-badge-trimmed.png" width="180" height="54" loading="lazy" alt="Get the SceneView demo on Google Play"></a>
             </div>
           </div>
         </div>
 <!-- Web Demo -->
         <div class="sc-app-card app-card card">
-          <div class="sc-app-card__visual media"><img src="/assets/demos/web-catalogue.webp" alt="SceneView Web showing a KitchenAid mixer and the SceneView, Icosa Gallery and Poly Haven catalogues" loading="lazy"></div>
+          <div class="sc-app-card__visual media"><img class="theme-light-only" src="/assets/demos/web-catalogue.webp" alt="SceneView Web showing a KitchenAid mixer and the SceneView, Icosa Gallery and Poly Haven catalogues" loading="lazy"><img class="theme-dark-only" src="/assets/demos/web-catalogue-dark.webp" alt="SceneView Web showing a KitchenAid mixer and the SceneView, Icosa Gallery and Poly Haven catalogues" loading="lazy"></div>
           <div class="sc-app-card__body">
             <div class="sc-app-card__top-row">
               <span class="sc-app-card__name">Web Demo</span>

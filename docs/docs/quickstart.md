@@ -11,16 +11,19 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 The scene you will write is one composable:
 
 ```kotlin
-SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+SceneView(modifier = Modifier.fillMaxSize()) {
+    // engine and modelLoader come from the SceneView scope
     rememberModelInstance(modelLoader, "models/toy_car.glb")
         ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
 }
 ```
 
+SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
 Check the requirements below, then follow Steps 1 to 5.
 
-![SceneView Android model viewer](/assets/demos/android-demo-1.jpg)
-{ .guide-portrait }
+![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="384" }
+
+*The Toy Car from Step 3, rendered by Filament, the engine behind SceneView (captured from the browser preview).*
 
 ---
 

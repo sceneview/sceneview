@@ -50,7 +50,13 @@
           const title = document.createElement('h3'); title.textContent = app.name;
           const description = document.createElement('p'); description.textContent = app.description;
           const link = document.createElement('a'); link.href = app.links[0].url; link.textContent = 'Get ' + app.name + ' on Google Play';
-          row.append(image, title, description, link); return row;
+          const shots = [image];
+          if (app.screenshotDark) {
+            // The capture follows the theme: a dark app screen on the dark site.
+            const dark = document.createElement('img'); dark.src = app.screenshotDark; dark.alt = image.alt; dark.loading = 'lazy';
+            image.className += ' theme-light-only'; dark.className = 'app-shot theme-dark-only'; shots.push(dark);
+          }
+          row.append(...shots, title, description, link); return row;
         }
         const logos = document.createElement('div'); logos.className = 'app-logo';
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';

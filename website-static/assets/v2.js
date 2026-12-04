@@ -1,6 +1,6 @@
 (() => {
   document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(button.closest('.code-block').querySelector('code').textContent); button.textContent = 'Copied'; }
+    try { await navigator.clipboard.writeText(button.closest('.code-block, .code-card').querySelector('code').textContent); button.textContent = 'Copied'; }
     catch { button.textContent = 'Select code to copy'; }
   }));
   document.querySelectorAll('[data-copy-text]').forEach(button => button.addEventListener('click', async () => {
