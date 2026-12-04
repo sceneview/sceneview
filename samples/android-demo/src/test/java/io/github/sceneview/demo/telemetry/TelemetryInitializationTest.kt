@@ -46,6 +46,8 @@ class TelemetryArCoreShadow {
     }
 }
 
+// Robolectric matches shadows by signature: the parameters must stay, even unread.
+@Suppress("UnusedParameter")
 @Implements(FirebaseOptions::class)
 class ConfiguredFirebaseShadow {
     companion object {
@@ -58,6 +60,8 @@ class ConfiguredFirebaseShadow {
     }
 }
 
+// Robolectric matches shadows by signature: the parameters must stay, even unread.
+@Suppress("UnusedParameter")
 @Implements(FirebaseApp::class)
 class FirebaseStartupShadow {
     companion object {
