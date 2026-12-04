@@ -118,11 +118,11 @@
     var descriptor = {
       environment: { url: env, intensity: 30000 },
       // Frame the concept car with smaller product samples alongside it.
-      camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 8 * Math.max(1, (4 / 3) / stageAspect()) },
+      camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 9.5 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
         { id: 'Car Concept', role: 'primary', src: M + 'CarConcept-graphite.glb' },
-        { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3, 0, 0], scale: 3 },
-        { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3, 0, 0], scale: 2 }
+        { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3.6, 0, 1.2], scale: 5 },
+        { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3.6, 0, 1.2], scale: 4 }
       ]
     };
 
