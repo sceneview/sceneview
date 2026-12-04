@@ -98,14 +98,6 @@ jobs:
           printf '%s' "$SCENEVIEW_GITHUB_KEYSTORE_BASE64" | base64 -d > "$keystore"
           echo "SCENEVIEW_GITHUB_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
 
-      # ubuntu-26.04 runners no longer ship the NDK the demo pins: without it the
-      # release build only warns "Unable to strip" and packs unstripped libraries.
-      - name: Install the demo's NDK
-        run: |
-          ndk="$(sed -nE 's/^[[:space:]]*ndkVersion "([0-9.]+)".*/\1/p' samples/android-demo/build.gradle)"
-          test -n "$ndk"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
-          test -d "$ANDROID_HOME/ndk/$ndk"
       - name: Build all sample APKs
         env:
           # Read by the `githubApk` signing config only when the step above
