@@ -280,12 +280,6 @@ private fun StudioSection(
     var animating by remember { mutableStateOf(true) }
 
     val selected = library[selectedIndex]
-    if (inspecting && selected.trait == MaterialTrait.Transmission) {
-        VariantsSection(onBack, mode, onModeChange,
-            paths = listOf("models/khronos_diffuse_transmission_plant.glb"),
-            names = listOf("Diffuse Transmission Plant"))
-        return
-    }
 
     // Live parameter overrides. Re-seeded from the material whenever the selection changes,
     // so the sliders always open on the values the ball is actually wearing.
@@ -296,8 +290,6 @@ private fun StudioSection(
     }
 
     val engine = rememberEngine()
-    val studioModelLoader = rememberModelLoader(engine)
-    val plant = rememberModelInstance(studioModelLoader, "models/khronos_diffuse_transmission_plant.glb")
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
@@ -729,7 +721,6 @@ private fun StudioSection(
     // The studio backdrop and its IBL are the demo's picture, not a later refinement of it:
     // "Scene ready" waits until both have landed (#4174).
     firstFrame.holdUntil(landed = environment != null)
-    firstFrame.holdUntilModels(studioModelLoader, instancesLoaded = plant != null)
 
     // The hint yields to the scene: first interaction, or a few seconds after the first frame.
     // The timeout follows the system's accessibility recommendation so TalkBack reads it before
@@ -1035,7 +1026,6 @@ private fun StudioSection(
                     labelFrame++
                 },
                 engine = engine,
-                modelLoader = studioModelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment ?: fallbackEnvironment,
@@ -1079,20 +1069,15 @@ private fun StudioSection(
                     val positions = MaterialStudio.wallPositions()
                     library.forEachIndexed { index, material ->
                         key(material.id) {
-                            if (material.trait == MaterialTrait.Transmission) {
-                                plant?.let { ModelNode(modelInstance = it, scaleToUnits = MaterialStudio.BALL_RADIUS * 2f,
-                                    position = positions[index], autoAnimate = false, apply = { name = material.id }) }
-                            } else {
-                                SphereNode(
-                                    radius = MaterialStudio.BALL_RADIUS,
-                                    stacks = MaterialStudio.BALL_STACKS,
-                                    slices = MaterialStudio.BALL_SLICES,
-                                    materialInstance = instances[index],
-                                    position = positions[index],
-                                    // Picked back out by name in `onSingleTapUp` above.
-                                    apply = { name = material.id },
-                                )
-                            }
+                            SphereNode(
+                                radius = MaterialStudio.BALL_RADIUS,
+                                stacks = MaterialStudio.BALL_STACKS,
+                                slices = MaterialStudio.BALL_SLICES,
+                                materialInstance = instances[index],
+                                position = positions[index],
+                                // Picked back out by name in `onSingleTapUp` above.
+                                apply = { name = material.id },
+                            )
                         }
                     }
                 }
