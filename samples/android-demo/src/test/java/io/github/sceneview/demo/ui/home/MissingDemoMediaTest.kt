@@ -77,7 +77,6 @@ class MissingDemoMediaTest {
                         SurfaceKind.Grid -> DemoMediaCard(demo, {}, rowPeers = { listOf(demo) })
                         SurfaceKind.News -> WhatsNewFeatureCard("$title: See the changes",
                             WhatsNewCategory.Changed, listOf(demo to title), {})
-                        SurfaceKind.Carousel -> HomeFeaturedPager(listOf(FeaturedPage.Demo(demo)), 300.dp, {}, {})
                         SurfaceKind.Browse -> BrowseOnlineRow({})
                     }
                 }
@@ -87,7 +86,7 @@ class MissingDemoMediaTest {
         for (kind in SurfaceKind.entries) {
             rule.runOnIdle { surface = kind }
             rule.onAllNodesWithTag("demo-media", useUnmergedTree = true).assertCountEquals(0)
-            if (kind != SurfaceKind.Carousel) {
+            run {
                 val bounds = rule.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
                 // A fixed image-height hole would make these short text cards at least 250 dp tall.
                 assertTrue("$kind reserves a media-height hole", bounds.height < 500f)
@@ -100,5 +99,5 @@ class MissingDemoMediaTest {
         }
     }
 
-    private enum class SurfaceKind { Row, Banner, Grid, News, Carousel, Browse }
+    private enum class SurfaceKind { Row, Banner, Grid, News, Browse }
 }

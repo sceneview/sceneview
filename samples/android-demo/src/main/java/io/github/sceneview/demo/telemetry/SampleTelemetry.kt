@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -44,14 +45,24 @@ val LocalSampleId = staticCompositionLocalOf<String?> { null }
  * Wraps one sample's screen: `screen_view` + `sample_open` when it appears, `sample_close`
  * when it leaves, and [LocalSampleId] for everything inside. `sample_close.duration_s` counts
  * the whole seconds the sample was visible: the clock pauses while the app is in the
- * background (ON_STOP) and resumes with it (ON_START).
+ * background (ON_STOP) and resumes with it (ON_START). The home scene provides its parked
+ * lifecycle and does not count as a visit for session asks; RootScreen logs its screen_view.
  */
 @Composable
-fun SampleTelemetry(sampleId: String, content: @Composable () -> Unit) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+fun SampleTelemetry(
+    sampleId: String,
+    source: OpenSource? = null,
+    countsAsVisit: Boolean = true,
+    lifecycleOverride: Lifecycle? = null,
+    content: @Composable () -> Unit,
+) {
+    val lifecycle = lifecycleOverride ?: LocalLifecycleOwner.current.lifecycle
     val activity = LocalContext.current.findActivity()
-    val initialMode = initialSampleMode(sampleId, DemoSettings.initialTab)
-    val session = rememberSaveable(
+    val initialMode = if (source == OpenSource.HomeScene) ModelViewerMode.Single.analyticsMode
+        else initialSampleMode(sampleId, DemoSettings.initialTab)
+    val session = if (source == OpenSource.HomeScene) {
+        remember(sampleId) { SampleTelemetrySession(SystemClock::elapsedRealtime) }
+    } else rememberSaveable(
         sampleId,
         saver = SampleTelemetrySession.saver(SystemClock::elapsedRealtime),
     ) {
@@ -59,17 +70,19 @@ fun SampleTelemetry(sampleId: String, content: @Composable () -> Unit) {
     }
     DisposableEffect(sampleId, lifecycle, activity) {
         if (session.markOpen()) {
-            val source = Telemetry.nextOpenSource
-            Telemetry.nextOpenSource = OpenSource.Other
-            val entryId = consumeEntryId(sampleId)
+            val openSource = source ?: Telemetry.nextOpenSource
+            if (source == null) Telemetry.nextOpenSource = OpenSource.Other
+            val entryId = if (source == null) consumeEntryId(sampleId) else sampleId
             val category = ALL_DEMOS.firstOrNull { it.id == sampleId }
                 ?.category
                 ?.let { DemoCategory.slug(it) }
                 ?: "unknown"
-            Telemetry.analytics.log(AnalyticsEvent.ScreenView(screenName = sampleId, screenClass = SCREEN_CLASS_SAMPLE))
-            Telemetry.analytics.log(AnalyticsEvent.SampleOpen(sampleId, category, source, entryId, initialMode))
+            if (source != OpenSource.HomeScene) {
+                Telemetry.analytics.log(AnalyticsEvent.ScreenView(screenName = sampleId, screenClass = SCREEN_CLASS_SAMPLE))
+            }
+            Telemetry.analytics.log(AnalyticsEvent.SampleOpen(sampleId, category, openSource, entryId, initialMode))
             // Counts toward the team card's "after the 3rd sample opened" (teamcard/TeamCardPolicy.kt).
-            TeamCard.onSampleOpened()
+            if (countsAsVisit) TeamCard.onSampleOpened()
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -88,7 +101,7 @@ fun SampleTelemetry(sampleId: String, content: @Composable () -> Unit) {
                 )
                 // A sample used for a while is a moment of value: the one the Support
                 // interstitial may follow, once the user is back on the tab host.
-                io.github.sceneview.demo.support.SupportPrompt.onSampleUsed(
+                if (countsAsVisit) io.github.sceneview.demo.support.SupportPrompt.onSampleUsed(
                     session.elapsedMillis() / MILLIS_PER_SECOND,
                 )
             }

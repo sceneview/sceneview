@@ -51,7 +51,8 @@ public class DemoImagePolicyTest {
 
     // Generic app identity, the home-only live stage and related-app links are not demos.
     private static final Set<String> NON_DEMO_ART = Set.of("ic_sceneview_mark", "ic_notification",
-        "ic_sceneview_hero", "home_hero_still", "about_app_ar_model_viewer", "about_app_will_it_fit");
+        "ic_sceneview_hero", "home_hero_still", "home_scene_poster_light", "home_scene_poster_dark",
+        "about_app_ar_model_viewer", "about_app_will_it_fit");
 
     @Test public void demoImagesAreReferencedOnlyInTheCanonicalTable() throws IOException {
         List<String> bypasses = new ArrayList<>();
@@ -111,7 +112,7 @@ public class DemoImagePolicyTest {
 
     @Test public void discoverySurfacesHaveNoBespokeArtworkOrDemoIconFallback() throws IOException {
         for (String file : List.of("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt",
-            "ui/home/HomeFeatured.kt", "whatsnew/WhatsNewFeatureCard.kt")) {
+            "whatsnew/WhatsNewFeatureCard.kt")) {
             String source = Files.readString(PACKAGE.resolve(file));
             assertFalse(file + " must not replace missing captures with demo icons", source.contains("demo.icon"));
             assertFalse(file + " must not override the shared poster", source.contains("heroArt"));
@@ -133,9 +134,34 @@ public class DemoImagePolicyTest {
             grid.contains("if (preview == null) {") && grid.contains("} else Box("));
         String news = Files.readString(PACKAGE.resolve("whatsnew/WhatsNewFeatureCard.kt"));
         assertTrue("News must omit the entire media node for Missing", news.contains("if (preview != null) {"));
-        String pager = Files.readString(PACKAGE.resolve("ui/home/HomeFeatured.kt"));
-        assertTrue("The pager must use theme selection", pager.contains("page.entry.previewPainter()"));
-        assertFalse("The flagship page must have rounded corners too", pager.contains("RectangleShape"));
+        String home = Files.readString(PACKAGE.resolve("ui/home/HomeScreen.kt"));
+        assertFalse("Samples must not mount the removed carousel", home.contains("HomeFeaturedPager("));
+        assertFalse("Samples must not create another live scene", home.contains("HomeHeroStage("));
+    }
+
+    @Test public void homeMountsTheViewerUnderSamplesAndPersistentTabs() throws IOException {
+        String root = Files.readString(PACKAGE.resolve("ui/RootScreen.kt"));
+        String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
+        assertTrue(root.contains("HomeScene("));
+        assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"));
+        assertTrue(root.contains("onSamples = { page = HomePage.Samples }"));
+        assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"));
+        assertFalse(Files.readString(PACKAGE.resolve("MainActivity.kt")).contains("ProvideHomeHeroEngine"));
+    }
+
+    @Test public void fullFramePosterWaitsForTheTexturedModelWithoutATimeout() throws IOException {
+        String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
+        String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
+        String poster = home.substring(home.indexOf("internal fun HomeScenePoster"));
+        assertTrue(viewer.contains("rememberFirstFrameState(engine)"));
+        assertTrue(viewer.contains("if (firstModelFrame.value && stagePresented) homeStagePresented.value = true"));
+        assertTrue(viewer.contains("presented = homeStagePresented.value"));
+        assertTrue(viewer.contains("firstFrameRendered = firstModelFrame.takeIf { homeState == null }"));
+        assertTrue(poster.contains("ContentScale.Crop"));
+        assertTrue(poster.contains("Alignment.Center"));
+        assertTrue(poster.contains("home_scene_poster_dark else R.drawable.home_scene_poster_light"));
+        assertFalse(poster.contains("timedOut"));
+        assertFalse(poster.contains("delay("));
     }
 
     /** Optional source-file launch for this guard alone when Gradle cannot run. */

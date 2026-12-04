@@ -161,8 +161,10 @@ fun ModelPickerSheet(
     onDismiss: () -> Unit,
     museumModels: List<BundledViewerModel> = emptyList(),
     catalogueShelves: List<CatalogueShelf> = emptyList(),
+    scenes: List<ViewerScene> = ViewerScene.entries,
+    snapshotEngine: com.google.android.filament.Engine? = null,
 ) {
-    val snapshot = rememberModelSnapshot(rememberEngine())
+    val snapshot = rememberModelSnapshot(snapshotEngine ?: rememberEngine())
     // Fully expanded from the start (`skipPartiallyExpanded`). The grid is a plain Column of
     // Rows rather than a LazyVerticalGrid: a lazy grid inside a sheet needs a bounded height, and
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
@@ -184,24 +186,26 @@ fun ModelPickerSheet(
                 style = SceneViewTokens.Type.title,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            PickerSectionHeader(R.string.demo_model_picker_scenes, top = SceneViewTokens.Space.md)
-            CardRow(ViewerScene.entries) { scene ->
-                PickerCard(
-                    title = stringResource(scene.title),
-                    subtitle = stringResource(scene.description),
-                    selected = scene == currentScene,
-                    onClick = { onScene(scene) },
-                ) {
-                    // A capture of the scene itself — its own stage, and the models this build
-                    // loads into it.
-                    Image(
-                        painter = painterResource(
-                            if (SketchfabConfig.apiKey != null) scene.streamedPreview else scene.preview,
-                        ),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+            if (scenes.isNotEmpty()) {
+                PickerSectionHeader(R.string.demo_model_picker_scenes, top = SceneViewTokens.Space.md)
+                CardRow(scenes) { scene ->
+                    PickerCard(
+                        title = stringResource(scene.title),
+                        subtitle = stringResource(scene.description),
+                        selected = scene == currentScene,
+                        onClick = { onScene(scene) },
+                    ) {
+                        // A capture of the scene itself — its own stage, and the models this build
+                        // loads into it.
+                        Image(
+                            painter = painterResource(
+                                if (SketchfabConfig.apiKey != null) scene.streamedPreview else scene.preview,
+                            ),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
             PickerSectionHeader(R.string.demo_model_picker_models, top = SceneViewTokens.Space.lg)

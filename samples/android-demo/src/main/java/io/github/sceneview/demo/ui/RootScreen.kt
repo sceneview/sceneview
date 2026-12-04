@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,6 +117,7 @@ import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SCREEN_CLASS_TAB
+import io.github.sceneview.demo.telemetry.SCREEN_CLASS_SAMPLE
 import io.github.sceneview.demo.telemetry.SearchSurface
 import io.github.sceneview.demo.telemetry.SessionAsks
 import io.github.sceneview.demo.telemetry.TeamCardSurface
@@ -131,6 +133,11 @@ import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
+import io.github.sceneview.demo.ui.home.HomeScene
+import io.github.sceneview.demo.demos.HomeModelViewerState
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
 import io.github.sceneview.demo.whatsnew.WhatsNewRelease
@@ -142,24 +149,16 @@ import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
 /**
- * Top-level UI scaffold. Hosts the three primary tabs (3D, AR,
- * About) under a single M3 [NavigationBar]. The Showcase tab — the home grid
- * in [HomeScreen] — is the landing experience; the online model gallery
- * ([ExploreTabScreen]) is reached from its closing "Browse online models"
- * card rather than from a tab of its own.
- *
- * Home filter state (selected category + search query) and the gallery
- * open/closed flag are hoisted here and `rememberSaveable`d so a tab switch,
- * rotation or process death lands the user back where they were.
- *
- * Routing back into the existing per-demo screens is delegated to the
- * caller via [onDemoClick] — this composable does not own the NavHost so
- * deep-link replay (`sceneview://demo/<id>`) keeps working unchanged.
+ * The three-tab host. 3D opens the Model Viewer directly; Samples and its online gallery
+ * are pages above it, with seekable Back transitions and retained catalogue scroll/search.
+ * Demo routes remain owned by the NavHost, including deep links and notifications.
  */
 @Composable
 fun RootScreen(
     onDemoClick: (String) -> Unit,
     updatePrompt: UpdatePromptController? = null,
+    homeSceneState: HomeModelViewerState = remember { HomeModelViewerState() },
+    sceneActive: Boolean = true,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(RootTab.Showcase) }
     // Tracks whether the AR View tab is in a live camera session. When `true`
@@ -172,7 +171,16 @@ fun RootScreen(
     // screen with the nav bar visible, not on an orphaned immersive shell.
     var arSessionActive by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var galleryOpen by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(HomePage.Scene) }
+    val galleryOpen = page == HomePage.Gallery
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    // Keep the one scene while Samples covers it; a new root visit starting on Samples waits
+    // for the scene to be revealed before allocating an engine.
+    var sceneVisited by remember { mutableStateOf(page == HomePage.Scene) }
+    LaunchedEffect(selectedTab, page, sceneActive) {
+        if (selectedTab != RootTab.Showcase || page == HomePage.Gallery || !sceneActive) sceneVisited = false
+        else if (page == HomePage.Scene) sceneVisited = true
+    }
     var supportEntry by rememberSaveable { mutableStateOf<SupportSheetMode?>(null) }
     supportEntry?.let { mode ->
         LaunchedEffect(mode) {
@@ -190,6 +198,7 @@ fun RootScreen(
     // live AR session are the screens a bug is actually filed against.
     val reportScreenLabel = when {
         selectedTab == RootTab.Showcase && galleryOpen -> "Explore gallery"
+        selectedTab == RootTab.Showcase && page == HomePage.Samples -> "Samples"
         selectedTab == RootTab.ArView && arSessionActive -> "AR tab · session active"
         else -> selectedTab.reportLabel
     }
@@ -197,10 +206,15 @@ fun RootScreen(
     // report would only ever say MainActivity. Re-logged when Home comes back from a sample.
     val analyticsScreen = when {
         selectedTab == RootTab.Showcase && galleryOpen -> "explore"
+        selectedTab == RootTab.Showcase && page == HomePage.Samples -> "samples"
+        selectedTab == RootTab.Showcase -> "model-viewer"
         else -> selectedTab.analyticsName
     }
     LaunchedEffect(analyticsScreen) {
-        Telemetry.analytics.log(AnalyticsEvent.ScreenView(analyticsScreen, SCREEN_CLASS_TAB))
+        Telemetry.analytics.log(AnalyticsEvent.ScreenView(
+            analyticsScreen,
+            if (selectedTab == RootTab.Showcase && page == HomePage.Scene) SCREEN_CLASS_SAMPLE else SCREEN_CLASS_TAB,
+        ))
     }
     DisposableEffect(reportScreenLabel) {
         CurrentRootScreen.label = reportScreenLabel
@@ -272,25 +286,27 @@ fun RootScreen(
         )
     }
 
-    // Only while the gallery is actually on screen. `galleryOpen` is rememberSaveable and
+    // Only while Samples or the gallery is on screen. The page is saved and
     // survives a tab switch, so an unconditional handler let Back close the *hidden* gallery
     // from AR View or About — the visible screen's own back behaviour never ran.
     //
-    // Predictive: the Home <-> gallery cross-fade runs on a seekable transition, and the back
+    // Predictive: Scene ↔ Samples ↔ gallery runs on a seekable transition, and the back
     // gesture seeks it under the finger, so the gallery thins out over the Home it returns
     // to while the finger travels. Released, the rest plays and the gallery closes;
     // cancelled, it settles back. Tab switches drive the same state with `animateTo`.
-    val rootState = remember { SeekableTransitionState(selectedTab to galleryOpen) }
-    LaunchedEffect(selectedTab, galleryOpen) { rootState.animateTo(selectedTab to galleryOpen) }
+    val rootState = remember { SeekableTransitionState(selectedTab to page) }
+    LaunchedEffect(selectedTab, page) { rootState.animateTo(selectedTab to page) }
     val settleScope = rememberCoroutineScope()
-    PredictiveBackHandler(enabled = selectedTab == RootTab.Showcase && galleryOpen) { events ->
+    PredictiveBackHandler(enabled = selectedTab == RootTab.Showcase && page != HomePage.Scene) { events ->
+        val previous = page
+        val destination = previous.back()
         try {
             events.collect { event ->
-                rootState.seekTo(fraction = event.progress, targetState = RootTab.Showcase to false)
+                rootState.seekTo(fraction = event.progress, targetState = RootTab.Showcase to destination)
             }
-            galleryOpen = false
+            page = destination
         } catch (cancelled: CancellationException) {
-            settleScope.launch { rootState.animateTo(RootTab.Showcase to true) }
+            settleScope.launch { rootState.animateTo(RootTab.Showcase to previous) }
             throw cancelled
         }
     }
@@ -390,7 +406,7 @@ fun RootScreen(
             // hiding it via Modifier.alpha or visibility would still steal ~90 px
             // from the live AR camera viewport (#2238).
             if (!arSessionActive) {
-                NavigationBar {
+                NavigationBar(modifier = Modifier.testTag("root-tabs")) {
                     RootTab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
@@ -433,6 +449,20 @@ fun RootScreen(
                     bottom = padding.calculateBottomPadding(),
                 ),
         ) {
+            // Samples is an opaque page above the same parked scene: closing it never reloads
+            // the model, camera or surface. Other tabs and demo destinations release the engine.
+            val sceneInTransition = listOf(rootState.currentState, rootState.targetState).any {
+                it.first == RootTab.Showcase && it.second != HomePage.Gallery
+            }
+            if (sceneInTransition) {
+                HomeScene(
+                    state = homeSceneState,
+                    active = sceneVisited && sceneActive && selectedTab == RootTab.Showcase &&
+                        page != HomePage.Gallery && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
+                    visible = selectedTab == RootTab.Showcase && page == HomePage.Scene,
+                    onSamples = { page = HomePage.Samples },
+                )
+            }
             // AnimatedContent disposes the screen it leaves, and every `rememberSaveable`
             // in it — the home list's scroll position among them: back from "Browse
             // online models" or from another tab, the Home always reopened on its hero.
@@ -441,7 +471,9 @@ fun RootScreen(
             val screenStates = rememberSaveableStateHolder()
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if (initialState.first == targetState.first) {
+                    if (initialState.first == targetState.first ||
+                        initialState == (RootTab.Showcase to HomePage.Scene) ||
+                        targetState == (RootTab.Showcase to HomePage.Scene)) {
                         // Home ↔ gallery, inside the Showcase tab: cross-fade.
                         fadeIn(galleryFadeSpec) togetherWith
                             fadeOut(galleryFadeSpec) using SizeTransform(clip = false)
@@ -461,13 +493,20 @@ fun RootScreen(
                             ) using SizeTransform(clip = false)
                     }
                 },
-            ) { (tab, gallery) ->
-            screenStates.SaveableStateProvider("${tab.name}-$gallery") {
-            Box(Modifier.padding(top = if (tab == RootTab.About) 0.dp else statusBand)) {
+            ) { (tab, homePage) ->
+            screenStates.SaveableStateProvider("${tab.name}-$homePage") {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (tab == RootTab.Showcase && homePage == HomePage.Scene) Modifier
+                        else Modifier.background(MaterialTheme.colorScheme.surface))
+                    .padding(top = if (tab == RootTab.About || (tab == RootTab.Showcase && homePage == HomePage.Scene)) 0.dp else statusBand),
+            ) {
             when (tab) {
-                RootTab.Showcase -> if (gallery) {
+                RootTab.Showcase -> if (homePage == HomePage.Scene) {
+                    // The scene is below this page transition, so Samples cannot dispose it.
+                } else if (homePage == HomePage.Gallery) {
                     ExploreTabScreen(
-                        onBack = { galleryOpen = false },
+                        onBack = { page = HomePage.Samples },
                         enterSettled = transition.currentState == EnterExitState.Visible,
                         curatedSamples = curatedSamplesForExplore(),
                         onSampleClick = { sample ->
@@ -502,7 +541,8 @@ fun RootScreen(
                             Telemetry.nextOpenSource = if (query.isBlank()) OpenSource.Home else OpenSource.Search
                             onDemoClick(id)
                         },
-                        onBrowseOnlineClick = { galleryOpen = true },
+                        onBrowseOnlineClick = { page = HomePage.Gallery },
+                        onBack = { page = HomePage.Scene },
                         onSupportClick = { supportEntry = SupportSheetMode.Home },
                         onMenuSupportClick = { supportEntry = SupportSheetMode.Menu },
                         showTeamCard = TeamCard.homeVisible,
@@ -554,6 +594,15 @@ private const val TAB_ENTER_DELAY_MILLIS = TAB_FADE_OUT_MILLIS / 2
 
 /** Scale a fading tab starts from / ends at — a hint of depth, never a zoom. */
 private const val TAB_FADE_THROUGH_SCALE = 0.96f
+
+internal enum class HomePage {
+    Scene, Samples, Gallery;
+
+    fun back(): HomePage = when (this) {
+        Gallery -> Samples
+        Samples, Scene -> Scene
+    }
+}
 
 enum class RootTab(
     @StringRes val labelRes: Int,

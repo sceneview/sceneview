@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,6 +29,7 @@ import io.github.sceneview.demo.DemoPreviews
 import kotlinx.coroutines.runBlocking
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
 import io.github.sceneview.demo.ui.ArLauncherScreen
 import org.junit.Assert.assertEquals
@@ -60,7 +62,7 @@ class CatalogueScreensTest {
     fun dark() = checkScreens(true)
 
     private fun checkScreens(dark: Boolean) {
-        var screen by mutableStateOf(Screen.Home)
+        var screen by mutableStateOf(Screen.Scene)
         var team by mutableStateOf(false)
         var whatsNewOpens = 0
         val demos = ALL_DEMOS.filterNot { it.isArDemo }
@@ -69,6 +71,7 @@ class CatalogueScreensTest {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         when (screen) {
+                            Screen.Scene -> RootScreen(onDemoClick = {})
                             Screen.Home -> HomeScreen(
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
@@ -86,10 +89,21 @@ class CatalogueScreensTest {
             }
         }
         rule.onNodeWithTag(HomeTestTags.WHATS_NEW_ROW).assertDoesNotExist()
-        val hero = rule.onNodeWithTag(HomeTestTags.HERO).getUnclippedBoundsInRoot()
-        val featured = rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("Featured follows the hero", featured.top >= hero.bottom)
-        capture("home", dark)
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+        rule.onNodeWithTag("home-scene-gesture-hint").assertIsDisplayed()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        capture("home-scene", dark)
+        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag(HomeTestTags.HERO).assertDoesNotExist()
+        rule.onNodeWithTag("home-featured-pager").assertDoesNotExist()
+        rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
+        capture("samples", dark)
+        rule.onNodeWithContentDescription("Navigate back").performClick()
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        capture("home-return", dark)
+        rule.onNodeWithTag("home-scene-samples").performClick()
         rule.onNodeWithTag(HomeTestTags.GRID)
             .performScrollToNode(hasTestTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)))
         rule.onNodeWithTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)).performClick()
@@ -123,5 +137,5 @@ class CatalogueScreensTest {
         output.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private enum class Screen { Home, About, Ar }
+    private enum class Screen { Scene, Home, About, Ar }
 }

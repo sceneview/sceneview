@@ -62,7 +62,7 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
-import io.github.sceneview.demo.ui.home.ProvideHomeHeroEngine
+import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
 import io.github.sceneview.sample.common.update.SharedPreferencesUpdatePromptStore
@@ -573,6 +573,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SceneViewDemoApp(activity: MainActivity? = null) {
     val navController = rememberNavController()
+    val homeSceneState = remember { HomeModelViewerState() }
     // One read, at the root, of "is this device/session allowed to animate" — the
     // system animator scale, QA mode and inspection mode all answer it. Everything
     // below reads `LocalMotionEnabled` instead of asking again.
@@ -648,9 +649,6 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         // `LocalNavAnimatedScope`.
         SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-        // Above the NavHost: Home leaves the composition on every demo it opens, its hero's
-        // engine must not (#5202, see HomeHeroEngineHost).
-        ProvideHomeHeroEngine {
         NavHost(
             navController = navController,
             startDestination = "list",
@@ -719,6 +717,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     RootScreen(
+                        homeSceneState = homeSceneState,
+                        sceneActive = transition.targetState == EnterExitState.Visible,
                         onDemoClick = { id ->
                             Telemetry.nextEntryId = id to id
                             navController.navigate("demo/$id")
@@ -757,7 +757,6 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             // caller ever navigated to "about". Deletion verified via grep:
             // 0 `navigate("about")` calls anywhere. The @Ignore'd ScreenshotTest
             // for AboutScreen stays disabled per its own comment.
-        }
         }
         }
         }
