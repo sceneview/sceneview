@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -1326,14 +1328,12 @@ private fun SingleModelSection(
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
         bottomOverlay = if (homeState != null || hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
             AnimatedVisibility(visible = !gestureSeen, enter = fadeIn(), exit = fadeOut()) {
-                GlassPill {
-                    Text(
-                        stringResource(R.string.home_scene_gesture_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlassMuted,
-                        modifier = Modifier.testTag("home-scene-gesture-hint"),
-                    )
-                }
+                Text(
+                    stringResource(R.string.home_scene_gesture_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlassMuted,
+                    modifier = Modifier.testTag("home-scene-gesture-hint"),
+                )
             }
             // #3585 — "Surprise me" was reachable only from the third row of a sheet the
             // user had to open first, and it is the one action of this viewer that makes
@@ -1407,7 +1407,7 @@ private fun SingleModelSection(
                         .let { if (hdPillBusy || hdLoadFailed) it else stringResource(R.string.hd_pill_hint, it) },
                 )
             }
-            run {
+            if (homeState == null) {
                 GlassActionPill(
                     icon = Icons.Filled.Shuffle,
                     label = surpriseStage?.let { surpriseStageText(it) }
@@ -1474,7 +1474,7 @@ private fun SingleModelSection(
             // It is also off while a pick is still loading behind the previous model (#4171):
             // the screen shows one model, the action would open another.
         }, enabled = arSupported == true && stageShowsSelection && stagePresented &&
-            (openedFile != null || selectedModel.assetPath != null)),
+            (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         // The Lighting sheet is glass (#3827): the dock would show through it.
         dockHidden = environmentSheetOpen,
@@ -1757,101 +1757,124 @@ private fun SingleModelSection(
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
                 }
             }
-            SceneView(
-                modifier = Modifier.fillMaxSize(),
-                renderInvalidator = renderInvalidator,
-                lifecycle = sceneLifecycle,
-                onFrame = stageOnFrame,
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                view = view,
-                environment = stagedEnvironment,
-                mainLightNode = mainLight.takeUnless { showroomLit },
-                fillLightNode = fillLight.takeUnless { showroomLit },
-                // OFF: the camera is aimed at the measured bbox centre, see the framing notes.
-                autoCenterContent = false,
-                contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
-                cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
-                onTouchEvent = { event, _ ->
-                    if (homeState != null && !gestureSeen) {
-                        when (event.actionMasked) {
-                            android.view.MotionEvent.ACTION_DOWN -> {
-                                gestureStart[0] = event.x
-                                gestureStart[1] = event.y
+            // Both layers use this exact viewport, below the same root tabs and scene chrome.
+            // Recapture posters from these bounds, rather than from the full device window.
+            Box(
+                modifier = Modifier.fillMaxSize().then(
+                    if (homeState != null) Modifier
+                        .testTag("home-scene-viewport")
+                        .onGloballyPositioned { coordinates ->
+                            if (io.github.sceneview.demo.BuildConfig.DEBUG) {
+                                android.util.Log.d("HomeSceneViewport",
+                                    "sizePx=${coordinates.size.width}x${coordinates.size.height} originPx=${coordinates.positionInWindow()}")
                             }
-                            android.view.MotionEvent.ACTION_POINTER_DOWN -> gestureSeen = true
-                            android.view.MotionEvent.ACTION_MOVE -> if (
-                                kotlin.math.hypot(event.x - gestureStart[0], event.y - gestureStart[1]) > touchSlop
-                            ) gestureSeen = true
                         }
-                        homeState.gestureSeen = gestureSeen
-                    }
-                    false // Observe without consuming orbit/pinch input.
-                },
+                    else Modifier,
+                ),
+                propagateMinConstraints = true,
             ) {
-                // The showroom floor and the contact shadows that ground the subject on it.
-                if (bounds != null && footprint != null) {
-                    ShowroomFloor(
-                        stage = showroom,
-                        center = modelCenter,
-                        floorY = stageFloorY,
-                        radius = stageRadius,
-                        halfWidth = footprint.x,
-                        halfDepth = footprint.z,
-                        yawDegrees = modelYaw + frontYaw,
-                        showFloor = showroomStaged,
-                        shadowAlpha = fitProgress.value,
-                    )
-                }
-                // The ground grid every viewer shares (#4651), on the floor the model settles onto.
-                if (bounds != null) {
-                    ViewerGroundGrid(
-                        floorY = stageFloorY,
-                        target = modelCenter,
-                        isDark = showroomDark,
-                        requestRender = renderInvalidator::requestRender,
-                    )
-                }
-                activeModelInstance?.let { instance ->
-                    // "Spin scene" turns the model about its bounding-box centre, not the glTF
-                    // origin: counter-translate the pivot so the centre stays put under the camera.
-                    // #3821 — `rotateAroundCentre` and `Rotation(y = …)` share the same sign
-                    // convention (both clockwise in (x, z) viewed from +Y down, see
-                    // `DemoMath.rotateAroundCentre`'s KDoc). Holding a local point C fixed under a
-                    // node rotation of `modelYaw` needs `position = C - Rotate(modelYaw)·C`, i.e.
-                    // the SAME signed angle passed to both calls. Passing `-modelYaw` here mismatched
-                    // that pairing: the pivot no longer cancelled out, so the whole model swam off
-                    // its centre as it spun — at a glance this read as the environment orbiting
-                    // rather than a clean model-only spin.
-                    // A bundled asset authored facing -Z turns to face the camera first (#3828);
-                    // a streamed or opened file is shown as authored.
-                    val yaw = modelYaw + frontYaw
-                    val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
-                    ModelNode(
-                        modelInstance = instance,
-                        // `autoAnimate` plays EVERY clip at once (documented SDK behaviour): on a
-                        // character with Idle, Walk, Run… the clips blend into one broken pose,
-                        // fists clenched and arms half raised. The viewer plays exactly one clip,
-                        // the bar's, from its own loop above — so the node never auto-plays.
-                        autoAnimate = false,
-                        // No `scaleToUnits` — the model renders at its true glTF size and the
-                        // camera adapts to it (#1439). The settle spring sets the model down on
-                        // the showroom floor from just above it — never through it, so the
-                        // spring's overshoot is held at the floor.
-                        position = Position(modelCenter.x - rx, settleLift, modelCenter.z - rz),
-                        rotation = Rotation(y = yaw),
-                        // Real-world size of an HD file authored in other units (Apollo 11: cm).
-                        // `modelCenter` is already scaled, so the spin pivot stays put.
-                        scale = Scale(modelScale),
-                        // The only renderables the floor's mirror view sees (ShowroomReflection).
-                        apply = {
-                            renderableNodes.forEach {
-                                it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+                SceneView(
+                    modifier = Modifier.matchParentSize(),
+                    renderInvalidator = renderInvalidator,
+                    lifecycle = sceneLifecycle,
+                    onFrame = stageOnFrame,
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    view = view,
+                    environment = stagedEnvironment,
+                    mainLightNode = mainLight.takeUnless { showroomLit },
+                    fillLightNode = fillLight.takeUnless { showroomLit },
+                    // OFF: the camera is aimed at the measured bbox centre, see the framing notes.
+                    autoCenterContent = false,
+                    contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
+                    cameraNode = cameraNode,
+                    cameraManipulator = cameraManipulator,
+                    onTouchEvent = { event, _ ->
+                        if (homeState != null && !gestureSeen) {
+                            when (event.actionMasked) {
+                                android.view.MotionEvent.ACTION_DOWN -> {
+                                    gestureStart[0] = event.x
+                                    gestureStart[1] = event.y
+                                }
+                                android.view.MotionEvent.ACTION_POINTER_DOWN -> gestureSeen = true
+                                android.view.MotionEvent.ACTION_MOVE -> if (
+                                    kotlin.math.hypot(event.x - gestureStart[0], event.y - gestureStart[1]) > touchSlop
+                                ) gestureSeen = true
                             }
-                        },
+                            homeState.gestureSeen = gestureSeen
+                        }
+                        false // Observe without consuming orbit/pinch input.
+                    },
+                ) {
+                    // The showroom floor and the contact shadows that ground the subject on it.
+                    if (bounds != null && footprint != null) {
+                        ShowroomFloor(
+                            stage = showroom,
+                            center = modelCenter,
+                            floorY = stageFloorY,
+                            radius = stageRadius,
+                            halfWidth = footprint.x,
+                            halfDepth = footprint.z,
+                            yawDegrees = modelYaw + frontYaw,
+                            showFloor = showroomStaged,
+                            shadowAlpha = fitProgress.value,
+                        )
+                    }
+                    // The ground grid every viewer shares (#4651), on the floor the model settles onto.
+                    if (bounds != null) {
+                        ViewerGroundGrid(
+                            floorY = stageFloorY,
+                            target = modelCenter,
+                            isDark = showroomDark,
+                            requestRender = renderInvalidator::requestRender,
+                        )
+                    }
+                    activeModelInstance?.let { instance ->
+                        // "Spin scene" turns the model about its bounding-box centre, not the glTF
+                        // origin: counter-translate the pivot so the centre stays put under the camera.
+                        // #3821 — `rotateAroundCentre` and `Rotation(y = …)` share the same sign
+                        // convention (both clockwise in (x, z) viewed from +Y down, see
+                        // `DemoMath.rotateAroundCentre`'s KDoc). Holding a local point C fixed under a
+                        // node rotation of `modelYaw` needs `position = C - Rotate(modelYaw)·C`, i.e.
+                        // the SAME signed angle passed to both calls. Passing `-modelYaw` here mismatched
+                        // that pairing: the pivot no longer cancelled out, so the whole model swam off
+                        // its centre as it spun — at a glance this read as the environment orbiting
+                        // rather than a clean model-only spin.
+                        // A bundled asset authored facing -Z turns to face the camera first (#3828);
+                        // a streamed or opened file is shown as authored.
+                        val yaw = modelYaw + frontYaw
+                        val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
+                        ModelNode(
+                            modelInstance = instance,
+                            // `autoAnimate` plays EVERY clip at once (documented SDK behaviour): on a
+                            // character with Idle, Walk, Run… the clips blend into one broken pose,
+                            // fists clenched and arms half raised. The viewer plays exactly one clip,
+                            // the bar's, from its own loop above — so the node never auto-plays.
+                            autoAnimate = false,
+                            // No `scaleToUnits` — the model renders at its true glTF size and the
+                            // camera adapts to it (#1439). The settle spring sets the model down on
+                            // the showroom floor from just above it — never through it, so the
+                            // spring's overshoot is held at the floor.
+                            position = Position(modelCenter.x - rx, settleLift, modelCenter.z - rz),
+                            rotation = Rotation(y = yaw),
+                            // Real-world size of an HD file authored in other units (Apollo 11: cm).
+                            // `modelCenter` is already scaled, so the spin pivot stays put.
+                            scale = Scale(modelScale),
+                            // The only renderables the floor's mirror view sees (ShowroomReflection).
+                            apply = {
+                                renderableNodes.forEach {
+                                    it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+                                }
+                            },
+                        )
+                    }
+                }
+                if (homeState != null) {
+                    io.github.sceneview.demo.ui.home.HomeScenePoster(
+                        presented = homeStagePresented.value,
+                        modifier = Modifier.matchParentSize(),
                     )
                 }
             }
@@ -1869,12 +1892,6 @@ private fun SingleModelSection(
             // card's image, made from the same GLB) stands in, under the pill that says how far
             // the download is — never a spinner over an empty stage, never another model. It stays
             // until the scan's first frame is presented, not merely handed to the scene (#4171).
-            if (homeState != null) {
-                io.github.sceneview.demo.ui.home.HomeScenePoster(
-                    presented = homeStagePresented.value,
-                )
-            }
-
             val poster = selectedModel.takeIf { !stagePresented && it.assetPath == null }
                 ?.let { ModelThumbnails.resourceFor(it.thumbnailName) }
             if (poster != null) {

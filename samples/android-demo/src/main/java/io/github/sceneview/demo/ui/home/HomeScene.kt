@@ -39,7 +39,6 @@ import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 
@@ -70,14 +69,12 @@ internal fun HomeScene(
                 modeSwitch = null,
                 hasScene = false,
                 bottomOverlay = if (!state.gestureSeen) {{
-                    GlassPill {
-                        Text(
-                            stringResource(R.string.home_scene_gesture_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalStageChrome.current.onGlassMuted,
-                            modifier = Modifier.testTag("home-scene-gesture-hint"),
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.home_scene_gesture_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalStageChrome.current.onGlassMuted,
+                        modifier = Modifier.testTag("home-scene-gesture-hint"),
+                    )
                 }} else null,
                 themedStage = true,
                 dock = listOf(
@@ -85,7 +82,7 @@ internal fun HomeScene(
                     DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
                     DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}, enabled = false),
                 ),
-                dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false),
+                dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
             ) { HomeScenePoster(presented = false) }
         }
     }

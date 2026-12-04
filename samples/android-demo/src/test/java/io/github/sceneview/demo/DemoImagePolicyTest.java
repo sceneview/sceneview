@@ -164,6 +164,53 @@ public class DemoImagePolicyTest {
         assertFalse(poster.contains("delay("));
     }
 
+    @Test public void homeArActionHasALabelAndCatalogueKeepsItsCompactButton() throws IOException {
+        String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
+        String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
+        String scaffold = Files.readString(PACKAGE.resolve("DemoScaffold.kt"));
+        assertTrue(viewer.contains("inlineLabel = homeState != null"));
+        assertTrue(home.contains("inlineLabel = true"));
+        assertTrue(viewer.contains("stringResource(R.string.scan_result_view_ar)"));
+        assertTrue(home.contains("stringResource(R.string.scan_result_view_ar)"));
+        assertTrue(scaffold.contains("val inlineLabel: Boolean = false"));
+        String labelled = scaffold.substring(scaffold.indexOf("if (accent.inlineLabel)"));
+        labelled = labelled.substring(0, labelled.indexOf("} else {"));
+        assertTrue(labelled.contains("Text(accent.label"));
+        assertTrue(labelled.contains("contentDescription = accent.label"));
+        assertTrue(labelled.contains(".heightIn(min = SceneViewTokens.Layout.touchTarget)"));
+        assertTrue(labelled.contains(".widthIn(min = SceneViewTokens.Layout.touchTarget)"));
+    }
+
+    @Test public void surpriseIsOnlyInTheCatalogueViewerAndHomeHintIsPlainText() throws IOException {
+        String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
+        String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
+        String surprise = viewer.substring(viewer.indexOf("if (homeState == null) {\n                GlassActionPill("));
+        surprise = surprise.substring(0, surprise.indexOf("AnimatedVisibility("));
+        assertTrue(surprise.contains("R.string.demo_model_viewer_surprise"));
+        assertTrue(surprise.contains("rollSurprise()"));
+        assertFalse(home.contains("demo_model_viewer_surprise"));
+        String hint = viewer.substring(viewer.indexOf("AnimatedVisibility(visible = !gestureSeen"));
+        hint = hint.substring(0, hint.indexOf("// #3585"));
+        assertTrue(hint.contains("home_scene_gesture_hint"));
+        assertFalse(hint.contains("GlassPill"));
+        assertFalse(home.contains("GlassPill"));
+    }
+
+    @Test public void posterAndNativeViewShareMeasuredBoundsBelowTheTabs() throws IOException {
+        String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
+        String viewport = viewer.substring(viewer.indexOf("// Both layers use this exact viewport"));
+        viewport = viewport.substring(0, viewport.indexOf("// After the scene:"));
+        assertTrue(viewport.contains("propagateMinConstraints = true"));
+        assertTrue(viewport.contains("SceneView(\n                    modifier = Modifier.matchParentSize()"));
+        String poster = viewport.substring(viewport.indexOf("HomeScenePoster("));
+        assertTrue(poster.contains("modifier = Modifier.matchParentSize()"));
+        assertTrue(viewport.contains("HomeSceneViewport"));
+        assertTrue(viewport.contains("coordinates.size.width"));
+        assertTrue(viewport.contains("coordinates.size.height"));
+        String root = Files.readString(PACKAGE.resolve("ui/RootScreen.kt"));
+        assertTrue(root.contains("bottom = padding.calculateBottomPadding()"));
+    }
+
     /** Optional source-file launch for this guard alone when Gradle cannot run. */
     public static void main(String[] args) {
         Result result = JUnitCore.runClasses(DemoImagePolicyTest.class);

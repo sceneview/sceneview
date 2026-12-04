@@ -11,21 +11,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoPreviews
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import kotlinx.coroutines.runBlocking
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -92,6 +97,12 @@ class CatalogueScreensTest {
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-gesture-hint").assertIsDisplayed()
+        rule.onNodeWithText("View in AR").assertIsDisplayed()
+        rule.onNodeWithContentDescription("View in AR").assertIsDisplayed()
+        rule.onNodeWithTag(DemoScaffoldTestTags.DOCK_ACCENT)
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        rule.onNodeWithText("Surprise me").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Surprise me: load another random model").assertDoesNotExist()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
         capture("home-scene", dark)
         rule.onNodeWithTag("home-scene-samples").performClick()

@@ -69,6 +69,8 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -235,6 +237,8 @@ data class DockItem(
      * and says why when tapped (Measure's Plan, #4765), where a disabled item would ignore the tap.
      */
     val dimmed: Boolean = false,
+    /** Show the accent's label beside its icon; other dock items keep their captions. */
+    val inlineLabel: Boolean = false,
 )
 
 /**
@@ -2103,40 +2107,59 @@ private fun BoxScope.DemoDock(
                 toolbarContentColor = chrome.onGlass,
             ),
             shape = dockShape,
-            // The accent stays icon-only: it is a 48 dp filled button, and a caption under
-            // it needs 66 dp in a 64 dp toolbar — it was silently clipped. Its filled,
-            // primary-tinted treatment is what distinguishes it from the labelled items,
-            // the way a FAB is distinguished from a navigation bar; the accessible name
-            // ("View in AR") carries the wording.
+            // Home opts into a labelled capsule. Catalogue demos keep the compact disc.
             trailingContent = if (accent != null) {
                 {
-                    // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
-                    // content padding is right for the labelled items, whose glyphs sit
-                    // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
-                    // inset, so it ended 8 dp from the rounded end and read as touching
-                    // it, while the leading item had 12 dp of air. At `dockAccentSize`
-                    // the disc is 12 dp from the dock edge on every side, concentric
-                    // with the end cap, and both ends of the dock match.
-                    FilledIconButton(
-                        onClick = accent.onClick,
-                        enabled = accent.enabled,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(SceneViewTokens.Layout.dockAccentSize)
-                            .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                        // Over-media palette, never `colorScheme` (#3726): the dock is
-                        // theme-independent glass, and a light-theme `primary` disc changed
-                        // tint on every theme flip while the dock around it stayed fixed.
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = chrome.accent,
-                            contentColor = chrome.onAccent,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = accent.icon,
-                            contentDescription = accent.label,
-                            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                        )
+                    if (accent.inlineLabel) {
+                        Button(
+                            onClick = accent.onClick,
+                            enabled = accent.enabled,
+                            modifier = Modifier
+                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                .widthIn(min = SceneViewTokens.Layout.touchTarget)
+                                .semantics { contentDescription = accent.label }
+                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                            shape = dockShape,
+                            contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = chrome.accent,
+                                contentColor = chrome.onAccent,
+                            ),
+                        ) {
+                            Icon(accent.icon, contentDescription = null,
+                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize))
+                            Spacer(Modifier.size(SceneViewTokens.Space.sm))
+                            Text(accent.label, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
+                        // content padding is right for the labelled items, whose glyphs sit
+                        // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
+                        // inset, so it ended 8 dp from the rounded end and read as touching
+                        // it, while the leading item had 12 dp of air. At `dockAccentSize`
+                        // the disc is 12 dp from the dock edge on every side, concentric
+                        // with the end cap, and both ends of the dock match.
+                        FilledIconButton(
+                            onClick = accent.onClick,
+                            enabled = accent.enabled,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(SceneViewTokens.Layout.dockAccentSize)
+                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                            // Over-media palette, never `colorScheme` (#3726): the dock is
+                            // theme-independent glass, and a light-theme `primary` disc changed
+                            // tint on every theme flip while the dock around it stayed fixed.
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = chrome.accent,
+                                contentColor = chrome.onAccent,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = accent.icon,
+                                contentDescription = accent.label,
+                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+                            )
+                        }
                     }
                 }
             } else null,
