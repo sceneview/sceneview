@@ -50,7 +50,7 @@ def on_post_page(output, page, config, **kwargs):
 FULL_NOTES = "https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md"
 # Entries about the project's own machinery, not the SDK or its apps.
 MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Tests?|Build|Internal|Release(?: process)?|QA|Agents?|Docs tooling|Website tooling|Maintainers?)\b", re.I)
-MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|\b(?:samples|mcp|tools|gpt|scripts|\.github|\.codex-plugin|\.claude)/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\brelease tags?\b|\bstore listings?\b")
+MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|\b(?:samples|mcp|tools|gpt|scripts|\.github|\.codex-plugin|\.claude)/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\bfragment changelog\b|\btowncrier\b|\brelease tags?\b|\btagged as a patch\b|\bstore listings?\b|\b(?:App|Play) Store (?:listing|production|release|deploy)|\bdeploy(?:s|ed|ment)?\b|\bAAB\b|\bscreenshot diff\b|\.filamat\b|\bmatc\b|^Verified on\b|\baudit\b")
 
 
 def first_sentence(text):
@@ -67,6 +67,7 @@ def without_references(text):
     text = re.sub(r"\s*\((?:#\d+[,; ]*)+\)", "", text)
     text = re.sub(r"(?:\b(?:issue|PR|pull request|audit)\s+)?#\d+(?:\s+[A-Z]+-\d+(?:\.\.\.\d+)?)?", "", text)
     text = re.sub(r"\bP[123]\s*[—–:-]\s*", "", text)
+    text = re.sub(r",?\s*\bP[123] of\s*(?=\))", "", text)  # "(SplatNode, P2 of #123)" once the reference is gone
     text = re.sub(r"\s*\(\s*(?:[–,;&]|and|\s)*\)", "", text)
     return re.sub(r"\s{2,}", " ", text).replace(" .", ".").replace(" ,", ",").strip()
 

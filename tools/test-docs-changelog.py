@@ -34,6 +34,12 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotIn('emulator', text)
         self.assertIn('Load models faster.', pages['changelog.md'])
 
+    def test_release_process_notes_are_not_highlights(self):
+        pages = hook.changelog_pages('## v4.6.0 — 2026-12-02\n- Play Store release deploy no longer blocked by AAB validation.\n- Adopted a towncrier-style fragment changelog.\n- A release that ships a breaking change can no longer be tagged as a patch.\n- Splats on the web (SplatNode, P2 of #123).\n')
+        index = pages['changelog.md']
+        self.assertNotIn('Play Store', index)
+        self.assertIn('Splats on the web (SplatNode).', index)
+
     def test_scope_prefix_keeps_its_first_clause(self):
         long_rest = 'Rerun Record captures a dense point cloud (e.g. Pixel 9): ' + 'raw depth is kept where confident, ' * 10 + 'and saved.'
         pages = hook.changelog_pages('## v4.8.0 — 2026-12-02\n- **Demo (Android):** ' + long_rest + '\n')
