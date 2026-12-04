@@ -55,7 +55,7 @@ name: Device QA
 # RELEASE-GATE POLICY FOR continue-on-error LEGS (#1651)
 # ------------------------------------------------------
 # The `android` and `ar` jobs are `continue-on-error: true` — a red leg does
-# NOT fail this workflow (the SwiftShader emulator is chronically flaky, #1643,
+# NOT fail this workflow (the software-GPU emulator is chronically flaky, #1643,
 # and this is not a required PR check). The `web` job is NOT continue-on-error:
 # it is cheap and reliable, so a red web leg DOES fail the workflow.
 #
@@ -310,7 +310,7 @@ jobs:
   # The orchestrator's own emulator boot (setup-ar-emulator.sh) targets a
   # local AVD; on GitHub-hosted runners the ReactiveCircus action provides the
   # emulator, so device-qa.sh detects the already-booted device and skips its
-  # own boot. Non-blocking: SwiftShader emulator + Maestro timing is flaky and
+  # own boot. Non-blocking: software-GPU emulator + Maestro timing is flaky and
   # this workflow is not a required PR check.
   #
   # This job downloads the artifact produced by `build-android-apk` into the
@@ -405,13 +405,22 @@ jobs:
           SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
         with:
-          api-level: 30
+          api-level: 33
           target: google_apis
           arch: x86_64
           # -memory 4096: the SceneView Filament 3D demo is GPU/RAM-heavy; the
           # default emulator RAM let the device go offline mid-Maestro-flow on
           # the software-GPU CI runner (#1643).
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          # -gpu guest and API 33 (#4155): on API 30 the emulator PROCESS died on
+          # the first 3D demo under swiftshader_indirect (every nightly) and
+          # swangle_indirect (one probe job). Under guest the process survives,
+          # but the emulator's goldfish_sync kernel driver can still panic and
+          # reboot the system (seen on API 30, 33 and 34), which
+          # qa-android-demos.sh retries once. Ten probe runs each: API 33
+          # passed 10 (3 of them on the retry), API 34 passed 9 (1 ANR).
+          # -show-kernel: puts that panic in the job log; a reboot wipes it
+          # from the device.
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 4096 -show-kernel
           disable-animations: true
           script: |
             export PATH="$HOME/.maestro/bin:$PATH"
