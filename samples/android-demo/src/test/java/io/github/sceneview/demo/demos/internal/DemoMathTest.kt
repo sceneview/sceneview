@@ -345,22 +345,11 @@ class DemoMathTest {
         // One test owns the layout literals, so changing PARK_SLOTS fails HERE — loudly and in one
         // place — instead of leaving the framing assertions describing a formation that no longer
         // exists. Before #2913 the bounds were restated next to the layout and could drift.
-        // MultiModelSection unrolls one `rememberSlugFile` / `rememberFileModelInstance` pair
-        // per slot (fixed composition slots, #1464) while everything else is sized from
-        // PARK_SLOTS. Resizing the layout without matching that unrolling compiles and then
-        // throws IndexOutOfBounds on the first composition — a crash on screen. Pin the count
-        // so it fails in the unit tests, with an instruction, instead.
-        assertEquals(
-            "PARK_SLOTS size changed — add or remove a matching rememberSlugFile / " +
-                "rememberFileModelInstance pair in MultiModelSection before changing this",
-            4,
-            PARK_SLOTS.size,
-        )
+        assertEquals("the retired bench slot must stay removed", 3, PARK_SLOTS.size)
 
         assertEquals(
             listOf(
                 ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
-                ParkSlot(uid = "378cd6e6f505493aa8e22f68db1cabec", x = -0.05f, z = 0.35f, scale = 0.70f, yaw = 90f),
                 ParkSlot(uid = "6881aa1e84b047d79860fa9297e05e22", x = 0.55f, z = 0.25f, scale = 1.10f),
                 ParkSlot(uid = "42cb7fad10ba44ecbc9ae9cf5fdd63b6", x = -0.62f, z = 0.42f, scale = 0.45f),
             ),
@@ -733,7 +722,7 @@ class DemoMathTest {
     @Test
     fun `floatHoverY never leaves the bob envelope`() {
         // Sample a whole period densely: the hover must stay within ±bob of the rest height,
-        // so the floating stool can never drift into the floor or the wall clock.
+        // so the floating car can never drift into the floor or the wall clock.
         for (i in 0..200) {
             val t = floatPeriod * i / 200
             val y = DemoMath.floatHoverY(t)
@@ -751,65 +740,30 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY stool bounds clear the landed stool and stay below the wall clock`() {
-        // Asserts on box FACES, never on centres: a centre comparison is satisfied by two boxes
-        // that visibly interpenetrate, so it cannot testify to any clearance (#2961 — the
-        // predecessor of this test compared centres while its comment claimed a face clearance).
-        // The stools stand at their real height, 0.458 m (STOOL_HEIGHT_METERS in the demo), so
-        // the half-height is 0.229 m; the demo seats the grounded stool's base at the hop height
-        // and the floating stool's centre at floatHoverY(). "Box" below is its bounding box.
-        assertEquals(0.458f, io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS, eps)
-        val boxHalfEdge = io.github.sceneview.demo.demos.STOOL_HEIGHT_METERS / 2f
-        val groundedLandedTop = boxHalfEdge + boxHalfEdge
-        val groundedPeakTop = boxHalfEdge + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + boxHalfEdge
-        val floatingLowestBottom = floatCenter - floatBob - boxHalfEdge
-        val floatingLowestTop = floatCenter - floatBob + boxHalfEdge
-        val floatingHighestTop = floatCenter + floatBob + boxHalfEdge
-
-        // 1. Floor of the design: the floating box's bottom face never sinks below the grounded
-        // box's top face at its LANDING pose. Measured clearance is 0.003 m — the two faces are
-        // nearly flush (0.461 m over 0.458 m), so any downward drift breaks it.
-        val landedClearance = floatingLowestBottom - groundedLandedTop
-        assertTrue(
-            "floating bottom ($floatingLowestBottom m) must not sink below the landed box's top " +
-                "($groundedLandedTop m) — clearance ${landedClearance} m, must be >= 0.000 m",
-            landedClearance >= -eps,
+    fun `floatHoverY car and label clear the hopping car and stay below the wall clock`() {
+        // Use the same tight mesh bounds and grounding calculation as the rendered car.
+        val min = io.github.sceneview.demo.demos.CONTACT_CAR_BOUNDS_MIN
+        val max = io.github.sceneview.demo.demos.CONTACT_CAR_BOUNDS_MAX
+        val car = io.github.sceneview.demo.demos.contactShadowGrounding(
+            center = (min + max) / 2f,
+            halfExtent = (max - min) / 2f,
+            sizeMeters = io.github.sceneview.demo.demos.STOOL_SIZE_METERS,
         )
+        assertEquals(0.125f, car.height, 0.001f)
+        val hoppingPeakTop = car.height + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS
+        val floatingLowestBottom = floatCenter - floatBob - car.height / 2f
+        val floatingHighestTop = floatCenter + floatBob + car.height / 2f
+        assertTrue("the floating car must clear even the hopping car's peak roof",
+            floatingLowestBottom > hoppingPeakTop + eps)
 
-        // 2. And the honest converse: over the PEAK of the hop there is NO clearance at all. The
-        // grounded box's top face rises 0.337 m ABOVE the floating box's lowest bottom face; the
-        // silhouettes overlap in screen-Y and are told apart only by their X separation.
-        // Pinned so the KDoc's stated overlap can never quietly stop matching the constants.
-        assertEquals(
-            "grounded peak top ($groundedPeakTop m) vs floating lowest bottom " +
-                "($floatingLowestBottom m): overlap must be 0.337 m, not a clearance",
-            0.337f,
-            groundedPeakTop - floatingLowestBottom,
-            eps,
-        )
-
-        // 3. What actually carries the "aloft" reading at every phase is the TOP-face ordering:
-        // the floating box's top face at its lowest still clears the grounded box's top face at
-        // its highest by 0.121 m, so the hopping twin never overtakes it.
-        val topMargin = floatingLowestTop - groundedPeakTop
-        assertTrue(
-            "floating top at the bottom of the bob ($floatingLowestTop m) must stay above the " +
-                "grounded top at the peak of the hop ($groundedPeakTop m) — margin ${topMargin} m, " +
-                "expected 0.121 m",
-            topMargin > eps,
-        )
-        assertEquals("top-face margin, metres", 0.121f, topMargin, eps)
-
-        // 4. Headroom: the floating stool's top stays 0.121 m below the wall clock's bottom edge
-        // (clock centre y = 1.3 m, diameter 0.32 m → bottom 1.14 m) so they never visually overlap.
-        val frameBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
+        val labelGap = io.github.sceneview.demo.demos.CONTACT_LABEL_GAP_METERS
+        val labelHalfHeight = io.github.sceneview.demo.demos.CONTACT_LABEL_HEIGHT_METERS / 2f
+        assertEquals(0.20f, labelGap, eps)
+        assertTrue("the label's bottom must clear the actual roof", labelGap > labelHalfHeight)
+        val floatingLabelTop = floatingHighestTop + labelGap + labelHalfHeight
+        val clockBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
             io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
-        val frameMargin = frameBottom - floatingHighestTop
-        assertTrue(
-            "floating stool top ($floatingHighestTop m) must stay below the clock's bottom " +
-                "($frameBottom m) — margin ${frameMargin} m, expected 0.121 m",
-            frameMargin > eps,
-        )
-        assertEquals("wall-clock headroom, metres", 0.121f, frameMargin, 0.002f)
+        assertTrue("the car must stay below the clock", floatingHighestTop < clockBottom - eps)
+        assertTrue("the label must stay below the clock too", floatingLabelTop < clockBottom - eps)
     }
 }

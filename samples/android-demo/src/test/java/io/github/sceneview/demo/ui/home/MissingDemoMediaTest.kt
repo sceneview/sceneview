@@ -43,7 +43,8 @@ class MissingDemoMediaTest {
 
     @Test fun missingCardSharesAnIllustratedPeersHeightWithoutReservingMedia() {
         val missing = ALL_DEMOS.first { it.id == "spatial-answer" }
-        val illustrated = ALL_DEMOS.first { it.id == "ar-placement" }
+        val illustrated = ALL_DEMOS.first { it.id == "ar-orbital" }
+        assertTrue(DemoPreviews.previews[illustrated.id] is DemoPreviews.Preview.Image)
         val peers = listOf(missing, illustrated)
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
