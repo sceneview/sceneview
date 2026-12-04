@@ -240,11 +240,7 @@ private fun ThumbnailCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    // The frozen SDK rejects quantized POSITION bounds. Use its existing no-image state;
-    // in particular, never render the plant with its authored point lights added to the rig.
-    val thumbnail = if (path in listOf("models/khronos_car_concept.glb", "models/khronos_diffuse_transmission_plant.glb")) {
-        ModelThumbnailState.Failed("Awaiting a snapshot path that accepts normalized POSITION bounds")
-    } else rememberModelThumbnail(snapshot, path, size = THUMBNAIL_SIZE, options = options)
+    val thumbnail = rememberModelThumbnail(snapshot, path, size = THUMBNAIL_SIZE, options = options)
     // Loading, then Ready or Failed for good: each card reports its one result.
     LaunchedEffect(thumbnail) {
         when (thumbnail) {

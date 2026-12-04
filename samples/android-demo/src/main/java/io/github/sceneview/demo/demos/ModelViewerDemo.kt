@@ -2010,7 +2010,7 @@ private fun rememberBundledModel(
         try {
             created = buffer?.let { runCatching { modelLoader.createModelInstance(it) }.getOrNull() }
             if (created != null) {
-                io.github.sceneview.demo.common.prepareShowcaseModel(context, path, created)
+                io.github.sceneview.demo.common.muteShowcasePlantLights(path, created)
                 // The frame loop pumps the upload (`ModelLoader.updateLoad`) only while it runs,
                 // and a model not in the scene yet does not wake an on-demand loop: ask for frames
                 // until the upload is done, as the streamed loader does (#4034).

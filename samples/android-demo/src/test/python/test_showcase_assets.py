@@ -54,11 +54,18 @@ class ShowcaseAssetsTest(unittest.TestCase):
         self.assertGreater(mapped, 0)
         self.assertNotIn("Carmine", str(car["materials"]))
 
-    def test_quantized_assets_declare_required_extensions_and_supported_textures(self):
+    def test_meshopt_assets_use_float_positions_without_quantization(self):
         for stem in ("khronos_car_concept", "khronos_diffuse_transmission_plant"):
             with self.subTest(model=stem):
                 model = gltf(stem)
-                self.assertEqual({"EXT_meshopt_compression", "KHR_mesh_quantization"}, set(model["extensionsRequired"]))
+                self.assertEqual({"EXT_meshopt_compression"}, set(model["extensionsRequired"]))
+                self.assertNotIn("KHR_mesh_quantization", model.get("extensionsUsed", []))
+                for mesh in model["meshes"]:
+                    for primitive in mesh["primitives"]:
+                        position = model["accessors"][primitive["attributes"]["POSITION"]]
+                        self.assertEqual(5126, position["componentType"])  # glTF FLOAT (32-bit)
+                        self.assertEqual("VEC3", position["type"])
+                        self.assertFalse(position.get("normalized", False))
                 self.assertTrue(any("EXT_meshopt_compression" in view.get("extensions", {}) for view in model["bufferViews"]))
                 self.assertTrue(all(i.get("mimeType") in ("image/png", "image/jpeg") for i in model.get("images", [])))
 
@@ -66,10 +73,12 @@ class ShowcaseAssetsTest(unittest.TestCase):
         shoe = gltf("khronos_materials_variants_shoe")
         self.assertEqual(3, len(shoe["extensions"]["KHR_materials_variants"]["variants"]))
 
-    def test_plant_animation_and_punctual_lights_are_present(self):
+    def test_plant_keeps_animation_diffuse_transmission_and_firefly_lights(self):
         plant = gltf("khronos_diffuse_transmission_plant")
         self.assertTrue(plant["animations"])
-        self.assertTrue(plant["extensions"]["KHR_lights_punctual"]["lights"])
+        # These two active lights remain in the registered GLB; the app mutes them.
+        lights = plant["extensions"]["KHR_lights_punctual"]["lights"]
+        self.assertEqual({"pointlight_firefly1", "pointlight_firefly2"}, {light["name"] for light in lights})
         self.assertIn("KHR_materials_diffuse_transmission", plant["extensionsUsed"])
 
     def test_lighting_has_no_spheres_or_seat_markers(self):

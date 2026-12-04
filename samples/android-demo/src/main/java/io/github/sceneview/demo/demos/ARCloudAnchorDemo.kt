@@ -101,7 +101,7 @@ import io.github.sceneview.demo.demos.internal.trimmedCode
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -266,7 +266,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     LaunchedEffect(modelRetry) {
         val ticket = placementState.selectModel()
         modelFailed = false
-        val loaded = try { modelLoader.loadModelInstance("models/khronos_car_concept.glb")?.also { io.github.sceneview.demo.common.prepareShowcaseModel(context, "models/khronos_car_concept.glb", it) } }
+        val loaded = try { modelLoader.loadModelInstance("models/khronos_car_concept.glb") }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (placementState.acceptsAsset(ticket)) {

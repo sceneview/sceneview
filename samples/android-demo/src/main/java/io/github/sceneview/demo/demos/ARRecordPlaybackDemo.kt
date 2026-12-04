@@ -85,7 +85,7 @@ import io.github.sceneview.demo.demos.internal.takeQualityLine
 import io.github.sceneview.demo.demos.internal.takeQualityOf
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener

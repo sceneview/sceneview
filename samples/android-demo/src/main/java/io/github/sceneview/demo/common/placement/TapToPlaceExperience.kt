@@ -72,7 +72,6 @@ fun TapToPlaceExperience(
     val telemetrySampleId = LocalSampleId.current ?: AR_VIEW_SAMPLE_ID
     // `sample_interaction` / `model`: a model picked after the first one armed.
     val firstArmedId = remember { mutableStateOf<String?>(null) }
-    val showcaseContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(armed?.id) {
         val id = armed?.id ?: return@LaunchedEffect
         if (firstArmedId.value == null) firstArmedId.value = id
@@ -96,7 +95,7 @@ fun TapToPlaceExperience(
         state.modelLoading = true
         state.modelError = false
         val instance = try { modelLoader.loadModelInstance(model.assetLocation)?.also {
-            io.github.sceneview.demo.common.prepareShowcaseModel(showcaseContext, model.assetLocation, it)
+            io.github.sceneview.demo.common.muteShowcasePlantLights(model.assetLocation, it)
         } }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }

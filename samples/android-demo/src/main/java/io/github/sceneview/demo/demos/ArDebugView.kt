@@ -129,7 +129,7 @@ import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberView

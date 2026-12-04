@@ -38,7 +38,7 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -80,7 +80,6 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     var peopleStatus by remember { mutableStateOf(PeopleOcclusionStatus.Starting) }
     val guidance = rememberArGuidanceState(state, trackingFailureReason = trackingFailure)
 
-    val showcaseContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(retry) {
         val ticket = state.selectModel()
         loadFailed = false
@@ -90,7 +89,6 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (!state.acceptsAsset(ticket)) {
             loaded?.let { modelLoader.destroyModel(it.model) }
         } else {
-            loaded?.let { io.github.sceneview.demo.common.prepareShowcaseModel(showcaseContext, DemoMath.CAR_ASSET, it) }
             model = loaded
             loadFailed = loaded == null
         }

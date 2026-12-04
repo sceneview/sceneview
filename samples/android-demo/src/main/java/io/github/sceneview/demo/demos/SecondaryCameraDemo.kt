@@ -568,7 +568,6 @@ private fun rememberInstancedHelmet(
         value = buffer.mapCatching { bytes ->
             modelLoader.createInstancedModel(bytes, count).also { created ->
                 check(created.size == count) { "expected $count instances, got ${created.size}" }
-                created.forEach { io.github.sceneview.demo.common.prepareShowcaseModel(context, HELMET_ASSET, it) }
             }
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error

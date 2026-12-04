@@ -486,15 +486,12 @@ private fun rememberCollaborativeInstances(
     modelLoader: ModelLoader,
     piece: CollaborativePiece,
 ): List<ModelInstance> {
-    val showcaseContext = androidx.compose.ui.platform.LocalContext.current
     val instances = produceState(
         initialValue = emptyList<ModelInstance>(),
         key1 = modelLoader,
         key2 = piece,
     ) {
-        value = modelLoader.loadInstancedModel(piece.assetPath, MAX_SHARED_OBJECTS).onEach {
-            io.github.sceneview.demo.common.prepareShowcaseModel(showcaseContext, piece.assetPath, it)
-        }
+        value = modelLoader.loadInstancedModel(piece.assetPath, MAX_SHARED_OBJECTS)
     }.value
     DisposableEffect(instances) {
         val model = instances.firstOrNull()?.model
