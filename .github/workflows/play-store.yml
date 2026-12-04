@@ -54,7 +54,7 @@ on:
         required: false
         type: string
       promote_version_code:
-        description: 'Promote this existing internal versionCode to production without building or uploading. Ignores track; leave version_name and listing_only unset.'
+        description: 'Promote this existing internal versionCode to production without building or uploading. Ignores track; set version_name to the name of that build; leave listing_only unset.'
         required: false
         type: string
       # Listing-only maintenance run (#3658). Skips build + publish entirely
@@ -512,13 +512,19 @@ jobs:
           LISTING_ONLY: ${{ inputs.listing_only }}
         run: |
           python3 - <<'PY'
-          import os, sys
+          import os, re, sys
           sys.path.insert(0, ".github/scripts")
           from play_store_promote import validate_version_code
           validate_version_code(os.environ["VERSION_CODE"])
-          if os.environ["VERSION_NAME"] or os.environ["LISTING_ONLY"] == "true":
-              raise ValueError("Promotion cannot be combined with version_name or listing_only")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?", os.environ["VERSION_NAME"]):
+              raise ValueError("Promotion needs the reviewed build's version_name (3 or 4 numeric parts)")
+          if os.environ["LISTING_ONLY"] == "true":
+              raise ValueError("Promotion cannot be combined with listing_only")
           PY
+      - name: Extract release notes (used if the build has left internal)
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: python3 .github/scripts/play_store_notes.py "$VERSION_NAME"
       - name: Promote internal release to production
         env:
           SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
@@ -526,6 +532,7 @@ jobs:
           SOURCE_TRACK: internal
           TARGET_TRACK: production
           VERSION_CODE: ${{ inputs.promote_version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
           ALLOW_AAB_FALLBACK: 'false'
         run: |
           python3 -m venv /tmp/promote-venv

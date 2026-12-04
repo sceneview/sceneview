@@ -54,13 +54,28 @@ class PlayStorePromoteTest(unittest.TestCase):
         self.assertTrue(self.session.post.call_args.args[0].endswith(":commit"))
         self.session.delete.assert_not_called()
 
-    def test_missing_internal_code_fails_and_rolls_back_without_upload(self):
-        self.session.get.return_value = response({"releases": [{"versionCodes": [999]}]})
-        with self.assertRaisesRegex(ValueError, "not on internal"):
+    def test_code_never_uploaded_fails_and_rolls_back_without_upload(self):
+        self.session.get.side_effect = [response({"releases": [{"versionCodes": [999]}]}),
+                                        response({"bundles": [{"versionCode": 999}]})]
+        with self.assertRaisesRegex(ValueError, "never uploaded"):
             main()
         self.session.put.assert_not_called()
         self.assertEqual(self.session.post.call_count, 1)
         self.session.delete.assert_called_once()
+
+    def test_code_replaced_on_internal_is_promoted_from_the_library(self):
+        os.environ["VERSION_NAME"] = "4.79.0.1"
+        self.session.get.side_effect = [response({"releases": [{"versionCodes": [999]}]}),
+                                        response({"bundles": [{"versionCode": 123}, {"versionCode": 999}]})]
+        with patch("os.path.isfile", return_value=True), \
+             patch("builtins.open", mock_open(read_data="Weekly improvements.")):
+            main()
+        self.assertEqual(self.session.put.call_args.kwargs["json"], {"releases": [{
+            "name": "4.79.0.1", "versionCodes": ["123"], "status": "completed",
+            "releaseNotes": [{"language": "en-US", "text": "Weekly improvements."}],
+            "inAppUpdatePriority": 3,
+        }]})
+        self.assertEqual(self.session.post.call_count, 2)
 
     def test_failed_commit_rolls_back_and_propagates_error(self):
         self.session.post.side_effect = [response({"id": "edit1"}), response(status=403)]

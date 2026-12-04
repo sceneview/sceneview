@@ -81,11 +81,12 @@ class PlayStoreWorkflowTest(unittest.TestCase):
     def test_manual_promotion_inputs_fail_before_credentials_or_network(self):
         step = self.jobs["promote"]["steps"][1]
         for code, name, listing, success in (
-            ("123", "", "false", True),
-            ("0", "", "false", False),
-            ("$(id)", "", "false", False),
-            ("123", "4.79.0.1", "false", False),
-            ("123", "", "true", False),
+            ("123", "4.79.0.1", "false", True),
+            ("0", "4.79.0.1", "false", False),
+            ("$(id)", "4.79.0.1", "false", False),
+            ("123", "", "false", False),
+            ("123", "$(id)", "false", False),
+            ("123", "4.79.0.1", "true", False),
         ):
             with self.subTest(code=code, name=name, listing=listing):
                 result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], cwd=ROOT,

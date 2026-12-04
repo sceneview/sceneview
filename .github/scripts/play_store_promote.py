@@ -46,9 +46,23 @@ def main():
              if str(CODE) in [str(c) for c in rel.get("versionCodes", [])]),
             None,
         )
+        if not hit and os.environ.get("ALLOW_AAB_FALLBACK", "false") != "true":
+            # Every demo merge to main replaces the internal release, so the
+            # reviewed build has usually left the track. Its bundle stays in
+            # the app's library and can be promoted from there.
+            r = sess.get(f"{BASE}/edits/{edit_id}/bundles")
+            r.raise_for_status()
+            if CODE not in [int(b["versionCode"]) for b in r.json().get("bundles", [])]:
+                raise ValueError(f"versionCode {CODE} was never uploaded to {PACKAGE}; nothing to promote")
+            if not NAME:
+                raise ValueError(f"versionCode {CODE} left {SOURCE}; VERSION_NAME is required to name the release")
+            print(f"[promote] versionCode {CODE} left {SOURCE}; promoting its bundle from the library")
+            hit = {"name": NAME, "versionCodes": [str(CODE)], "releaseNotes": []}
+            if os.path.isfile("whatsnew/whatsnew-en-US"):
+                with open("whatsnew/whatsnew-en-US", encoding="utf-8") as fh:
+                    hit["releaseNotes"] = [{"language": "en-US", "text": fh.read()}]
+
         if not hit:
-            if os.environ.get("ALLOW_AAB_FALLBACK", "false") != "true":
-                raise ValueError(f"versionCode {CODE} is not on {SOURCE}; promotion requires an existing internal release")
             # Internal upload failed (transient Play Edits error).
             # Fall back to a direct upload of the AAB to the target track
             # so the deployment still lands.

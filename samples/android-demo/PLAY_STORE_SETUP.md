@@ -316,12 +316,12 @@ upload fallback if the internal upload fails.
    what they see. Record the ranking and the ship/hold decision against the
    run and versionCode. Resolve any hold with a new internal build and review.
 5. Only after approval, dispatch **the same workflow on main** with
-   `promote_version_code=<reviewed versionCode>`, `version_name` empty and
-   `listing_only=false`. `track` is ignored in this mode: it always promotes
-   **internal → production**. There is no build, artifact download or upload;
-   the checked AAB already on Play is the one submitted for production review.
-   If that code is no longer on `internal`, promotion fails. Review a new
-   internal release rather than rebuilding the old code for promotion.
+   `promote_version_code=<reviewed versionCode>`, the same `version_name` and
+   `listing_only=false`. `track` is ignored in this mode: it always targets
+   **production**. There is no build, artifact download or upload; the checked
+   AAB already on Play is the one submitted for production review. A later
+   demo merge to main replaces it on `internal`; it is then promoted from the
+   app's bundle library. A versionCode Play never received fails.
 
 ## 10. Version Management and Release Notes
 
@@ -339,8 +339,9 @@ For a four-part name such as `4.79.0.1`, notes are searched in this order:
 The first existing curated file wins, including an intentionally empty file.
 Payloads are capped at 500 UTF-16 code units. Three-part tagged releases keep
 their existing versioned-file/changelog lookup; snapshots prefer `unreleased`.
-Promotion copies the release name and notes already attached to the internal
-release, so later edits to main cannot change the reviewed release's notes.
+Promotion copies the release name and notes attached to the internal release.
+If that release has already been replaced, the name is `version_name` and the
+notes are looked up again, as above, in the branch the promotion runs from.
 
 ---
 
