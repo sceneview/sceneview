@@ -110,6 +110,40 @@ public class DemoImagePolicyTest {
         }
     }
 
+    @Test public void setACardsUseCapturedPairsAndKeepBlockedSessionsMissing() throws IOException {
+        String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
+        for (String id : List.of("model-viewer", "lighting", "camera-gestures", "camera-path",
+            "model-thumbnails", "materials", "animation-physics", "contact-shadow-preview",
+            "ar-placement", "ar-surfaces", "ar-image-stabilization")) {
+            String resource = "preview_" + id.replace('-', '_');
+            assertTrue("Use both supplied scene captures for " + id, table.contains(
+                "\"" + id + "\" to Preview.Image(R.drawable." + resource + "_light, R.drawable." + resource + "_dark)"));
+        }
+        for (String id : List.of("ar-cloud-anchor", "ar-geospatial-anchors")) {
+            assertTrue("A blocked session must not use a misleading capture: " + id,
+                table.contains("\"" + id + "\" to Preview.Missing("));
+        }
+    }
+
+    @Test public void captureInventoryMatchesTheCanonicalTable() throws IOException {
+        String inventory = Files.readString(MODULE.resolve("DEMO_IMAGES.md"));
+        Set<String> missing = new HashSet<>();
+        int images = 0;
+        var entry = ENTRY.matcher(Files.readString(PACKAGE.resolve("DemoPreviews.kt")));
+        while (entry.find()) {
+            if (entry.group(2).equals("Missing")) missing.add(entry.group(1));
+            else images++;
+        }
+        assertTrue("The current inventory count must match the catalogue", inventory.contains(
+            (images + missing.size()) + " demos: " + images + " Image and " + missing.size() + " explicit Missing entries"));
+        String handoff = inventory.substring(inventory.indexOf("## Missing images — real-phone capture handoff"));
+        handoff = handoff.substring(0, handoff.indexOf("\n## "));
+        Set<String> outstanding = new HashSet<>();
+        var row = Pattern.compile("(?m)^\\| `([a-z0-9-]+)` \\|").matcher(handoff);
+        while (row.find()) assertTrue("Duplicate outstanding capture", outstanding.add(row.group(1)));
+        assertEquals("Only missing cards belong in the capture handoff", missing, outstanding);
+    }
+
     @Test public void discoverySurfacesHaveNoBespokeArtworkOrDemoIconFallback() throws IOException {
         for (String file : List.of("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt",
             "whatsnew/WhatsNewFeatureCard.kt")) {

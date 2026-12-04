@@ -273,20 +273,9 @@ object SampleAssets {
         // here, with `khronos_lantern.glb` claimed by three slugs and
         // `khronos_damaged_helmet.glb` by two.
         //
-        // The demo now bundles nine GLBs (#3324 added the Khronos velvet sofa,
-        // sheen chair and iridescent dish for the picker), so the mapping is no
-        // longer a bijection with no slack — and two of the three silhouette-only
-        // stand-ins #2960 complained about could finally be repointed at
-        // something that RESEMBLES the streamed model rather than merely
-        // differing from its neighbours: "Coffee Mug" → the dish, "Wooden End
-        // Table" → the chair. Distinctness is still the hard guarantee (pinned by
-        // `SampleAssetsTest`); resemblance is now true for four of six. The two
-        // that remain shape-class-only are "Potted Monstera" (`shiba`, a compact
-        // ground mass) and "Picture Frame" (`quaternius_ranger`, the upright
-        // silhouette) — neither has a plausible bundled counterpart, and adding
-        // one for its own sake would be binary the APK does not need. #2960
-        // tracks the same mismatch class on the iOS registry, which is untouched
-        // here (it bundles USDZs, not these GLBs).
+        // These legacy offline fallbacks predate the approved six-model set A picker;
+        // they do not describe its current bundled models. Their distinctness is pinned
+        // by SampleAssetsTest; migrating this registry is a separate pending task.
         SketchfabSlug(
             uid = "5f5ccee1514c440887c072fae8e0d699",
             displayName = "Coffee Mug",

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Camera path demo: a keyframed cinematic move played round a velvet sofa. -->
+<!-- Camera path demo: a keyframed cinematic move played round the graphite Car Concept. -->
 <resources>
     <string name="demo_camera_path_title">Camera paths</string>
     <string name="demo_camera_path_subtitle">Play, pause and scrub a cinematic camera move</string>
