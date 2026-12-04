@@ -216,8 +216,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_car_concept.glb",
       "scope": "android",
-      "sha256": "97ce491be02a3e78825fb1dfdfb377033622c2511211c865b7b21caf8e61dbcd",
-      "size": 5014968,
+      "sha256": "dfc737d8c70c44da0d823a002f5281684235086f1c242b866ffb62afde4f74a5",
+      "size": 6360292,
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
       "license": "CC-BY-4.0",
       "author": "Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)"
@@ -234,8 +234,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_diffuse_transmission_plant.glb",
       "scope": "android",
-      "sha256": "3317ed7aa7a113eb87703a8ec67bbac614ca1ba42ec30efceaa1a01b2eddec73",
-      "size": 3066444,
+      "sha256": "5b2eb7c7fd7411bd3cf3aef14af7334d2cf57fcdb3104e8165c7c719d1e84aad",
+      "size": 3426048,
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant",
       "license": "CC-BY-4.0",
       "author": "© 2024 Darmstadt Graphics Group GmbH, CC BY 4.0"
