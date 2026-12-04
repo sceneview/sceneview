@@ -69,11 +69,13 @@ internal val PARK_SLOTS = listOf(
  * Wide enough that every slot's footprint is on grass and the formation can spin without a model
  * stepping off the edge. It is a round plinth on purpose: a disc turns into itself under "Spin
  * scene", so the ground never shows a corner sweeping round. At 1.6 m it outweighed the park it
- * carried, so canopies may overhang. The streamed oak's feet (the lowest 8 % of its height)
- * reach 0.63 m from its pivot at scale 2.0. With its slot 0.30 m out, their full rotation
- * reaches at most 0.93 m, leaving 0.17 m of grass to the edge. iOS uses the same radius.
+ * carried; 1.35 m stays below that size while canopies may overhang. At scale 2.0, the streamed
+ * oak's feet reach 0.63 m from its pivot below 8 % of its height, but secondary trunks reach
+ * 0.99 m at 20 %. With its slot 0.30 m out, the trunks sweep 1.29 m, leaving 0.06 m of grass.
+ * Beyond that, the canopy reaches 1.12 m and may overhang. iOS shares this radius but must be
+ * updated separately.
  */
-internal const val PARK_LAWN_RADIUS = 1.1f
+internal const val PARK_LAWN_RADIUS = 1.35f
 
 /**
  * Conservative height envelope of the formation. Every model is bottom-aligned on the shared
@@ -102,7 +104,7 @@ internal data class ParkBounds(
 }
 
 /**
- * The box the formation occupies at rest, known before any model loads (#3923).
+ * The box the formation and lawn occupy at rest, known before any model loads (#3923).
  *
  * Each slot's model is normalised into a cube of side `scale` (`scaleToUnits`), centred on the
  * slot's x / z and standing on the ground plane at `y = -PARK_HEIGHT / 2` (`centerOrigin`). The
@@ -110,20 +112,20 @@ internal data class ParkBounds(
  * The camera is placed from it on the first frame and never has to move when the models land.
  * A model narrower than its cube leaves margin, never overflow.
  *
- * The lawn ([PARK_LAWN_RADIUS]) is left out on purpose: it is ground, and ground running past the
- * frame edges reads as ground, where fitting the whole disc would push the park to the back.
+ * The lawn expands the horizontal bounds to ±[PARK_LAWN_RADIUS], keeping the whole disc
+ * inside the opening camera frame as its radius changes.
  *
  * "Spin scene" turns the formation around the world origin. The oak sits 0.30 m off it, so
  * during a spin the corners of its cube can brush the frame edges. That is accepted for a spin the
  * user starts; framing the whole sweep would push the camera back for the resting view too.
  */
 internal val PARK_BOUNDS: ParkBounds = ParkBounds(
-    minX = PARK_SLOTS.minOf { it.x - it.scale / 2f },
-    maxX = PARK_SLOTS.maxOf { it.x + it.scale / 2f },
+    minX = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.x - it.scale / 2f }),
+    maxX = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.x + it.scale / 2f }),
     minY = -PARK_HEIGHT / 2f,
     maxY = PARK_SLOTS.maxOf { -PARK_HEIGHT / 2f + it.scale },
-    minZ = PARK_SLOTS.minOf { it.z - it.scale / 2f },
-    maxZ = PARK_SLOTS.maxOf { it.z + it.scale / 2f },
+    minZ = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.z - it.scale / 2f }),
+    maxZ = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.z + it.scale / 2f }),
 )
 
 /** SceneView's default lens. `CameraNode._focalLength` = 28 mm ⇒ ≈46.4° vertical FOV. */

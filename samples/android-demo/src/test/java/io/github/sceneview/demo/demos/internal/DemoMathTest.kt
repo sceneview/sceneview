@@ -361,14 +361,15 @@ class DemoMathTest {
         assertEquals(PARK_SLOTS.maxOf { it.scale }, PARK_HEIGHT, eps)
         assertEquals(2.00f, PARK_HEIGHT, eps)
 
-        // The framing box is the union of the slots' `scale` cubes, each centred on its x / z and
-        // standing on the ground plane — recomputed here from the literals above.
-        assertEquals(-1.00f, PARK_BOUNDS.minX, eps)
-        assertEquals(1.10f, PARK_BOUNDS.maxX, eps)
+        // The framing box includes the slots' `scale` cubes, each centred on its x / z and
+        // standing on the ground plane, expanded to include the lawn.
+        assertEquals(1.35f, PARK_LAWN_RADIUS, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.minX, eps)
+        assertEquals(1.35f, PARK_BOUNDS.maxX, eps)
         assertEquals(-1.00f, PARK_BOUNDS.minY, eps)
         assertEquals(1.00f, PARK_BOUNDS.maxY, eps)
-        assertEquals(-1.30f, PARK_BOUNDS.minZ, eps)
-        assertEquals(0.80f, PARK_BOUNDS.maxZ, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.minZ, eps)
+        assertEquals(1.35f, PARK_BOUNDS.maxZ, eps)
     }
 
     @Test
@@ -378,6 +379,14 @@ class DemoMathTest {
         val oak = PARK_SLOTS.first()
         val sweptFeetRadius = hypot(oak.x, oak.z) + 0.63f
         assertTrue("oak feet reach $sweptFeetRadius m", PARK_LAWN_RADIUS - sweptFeetRadius >= 0.15f)
+    }
+
+    @Test
+    fun `spinning oak secondary trunks keep six centimetres of lawn margin`() {
+        // Measured on the real GLB at 20 % of its height; the canopy may overhang above it.
+        val oak = PARK_SLOTS.first()
+        val sweptTrunkRadius = hypot(oak.x, oak.z) + 0.99f
+        assertEquals(0.06f, PARK_LAWN_RADIUS - sweptTrunkRadius, eps)
     }
 
     @Test
@@ -430,7 +439,7 @@ class DemoMathTest {
     }
 
     @Test
-    fun `parkCamera keeps every corner of the formation inside the visible band`() {
+    fun `parkCamera keeps the formation and entire lawn inside the visible band`() {
         // The defect in #3923: the old cover distance (~2.1 m) put the lens inside the streamed
         // trees and cropped the bundled fallbacks to two lanterns. Every corner of PARK_BOUNDS
         // (an upper bound of whatever stands in the slots) must project inside the band between
@@ -452,7 +461,12 @@ class DemoMathTest {
             val camera = parkCamera(w, h, top, bottom)
             val bandTop = 1f - 2f * top / h
             val bandBottom = -1f + 2f * bottom / h
-            for (corner in parkCorners()) {
+            val lawnRim = (0 until 360).map { degrees ->
+                val angle = Math.toRadians(degrees.toDouble())
+                Position(PARK_LAWN_RADIUS * cos(angle).toFloat(), PARK_BOUNDS.minY,
+                    PARK_LAWN_RADIUS * sin(angle).toFloat())
+            }
+            for (corner in parkCorners() + lawnRim) {
                 val (x, y, depth) = project(camera, corner, aspect = w / h)
                 val where = "viewport ${w}x$h corner $corner"
                 assertTrue("$where is behind the near plane (depth $depth)", depth > DemoMath.DEFAULT_NEAR_PLANE)
