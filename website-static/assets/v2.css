@@ -883,6 +883,9 @@ body .vp-sample img { background:var(--surface-raised); }
 }
 }
 
+/* A code line wider than its block shows an edge shadow on the side that scrolls. */
+:is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--surface);}
+.code-card__header [data-copy]{font:var(--web-code);font-variant-ligatures:none;color:var(--text);padding:var(--space-4) 0;border-bottom:1px solid var(--outline);}
 /* Components — END. */
 
 @layer pages {
