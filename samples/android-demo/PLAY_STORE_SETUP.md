@@ -279,43 +279,68 @@ The first release **must** be uploaded manually:
 
 Once the first release is live, automated deployment works via GitHub Actions:
 
-### Option A: Tag-based release
-```bash
-# Bump versionCode and versionName in build.gradle first
-git tag demo-v1.1.0
-git push origin demo-v1.1.0
-```
-This triggers the workflow and publishes to the **internal** track.
+### Tag-based release
 
-### Option B: Manual workflow dispatch
-1. Go to **Actions → "Deploy Demo to Play Store"**
-2. Click **Run workflow**
-3. Select the track: `internal`, `alpha`, `beta`, or `production`
+Pushing a `vX.Y.Z` tag builds one AAB, uploads it to `internal`, and promotes
+that versionCode to `production`. The existing tag path retains its direct
+upload fallback if the internal upload fails.
 
-### Promotion Flow
-Recommended promotion path:
-```
-internal → alpha → beta → production
-```
+### Weekly release from main (review, then promote)
 
-Promote in Play Console: **Release → Testing → [track]** → Promote to next track.
+1. Once a week, run **Actions → Deploy Demo to Play Store → Run workflow** on
+   **main**, with `track=internal` and `version_name=4.79.0.1` (three or four
+   numeric parts only). Choose the current SDK version plus a weekly counter;
+   leave `promote_version_code` empty and `listing_only` false. This override
+   never syncs the store listing, even when it ends in `.0`. No version-file
+   edits or library release are needed.
+2. Download `sceneview-demo-4.79.0.1` from that run's artifacts and extract the
+   AAB. Record the run, commit, versionName and versionCode from **Calculate
+   version**. Keep this AAB for review; do not rebuild it from source.
+3. Use bundletool to produce a universal APK from the downloaded bundle:
 
----
+   ```bash
+   java -jar /path/to/bundletool.jar build-apks \
+     --bundle=/path/to/android-demo-release.aab \
+     --output=/tmp/sceneview-weekly.apks --mode=universal
+   unzip -p /tmp/sceneview-weekly.apks universal.apk > /tmp/sceneview-weekly.apk
+   ```
 
-## 10. Version Management
+   Bundletool uses the local debug key by default; this signs the review APK
+   without changing the AAB uploaded to Play. Use an authorized bench device
+   and uninstall the existing `io.github.sceneview.demo` first for a fresh
+   install (this deletes its local data), then install the universal APK.
+   Set the device to an EU locale, **fr-FR** or **de-DE**, and launch from the
+   launcher with **no intent extras**. Film the first minute, including the
+   first-run experience.
+4. A reviewer who did not work on the change watches the recording and ranks
+   what they see. Record the ranking and the ship/hold decision against the
+   run and versionCode. Resolve any hold with a new internal build and review.
+5. Only after approval, dispatch **the same workflow on main** with
+   `promote_version_code=<reviewed versionCode>`, `version_name` empty and
+   `listing_only=false`. `track` is ignored in this mode: it always promotes
+   **internal → production**. There is no build, artifact download or upload;
+   the checked AAB already on Play is the one submitted for production review.
+   If that code is no longer on `internal`, promotion fails. Review a new
+   internal release rather than rebuilding the old code for promotion.
 
-Before each release, update `samples/android-demo/build.gradle`:
+## 10. Version Management and Release Notes
 
-```groovy
-defaultConfig {
-    versionCode 2        // Increment for each release
-    versionName "1.1.0"  // Semantic version
-}
-```
+Builds calculate versionCode from epoch-minutes, shared with the main internal
+workflow. A manual `version_name` overrides the computed tag/snapshot name;
+only digits and dots in three or four parts are accepted.
 
-Release notes ("What's new") are extracted automatically from the matching
-`## vX.Y.Z` section of the root `CHANGELOG.md` by the `play-store.yml`
-workflow — there is no separate release-notes file to maintain.
+For a four-part name such as `4.79.0.1`, notes are searched in this order:
+
+1. `samples/android-demo/whatsnew/4.79.0.1/en-US.txt`
+2. `samples/android-demo/whatsnew/unreleased/en-US.txt`
+3. `samples/android-demo/whatsnew/4.79.0/en-US.txt`
+4. The exact `## v4.79.0` section in `CHANGELOG.md`
+
+The first existing curated file wins, including an intentionally empty file.
+Payloads are capped at 500 UTF-16 code units. Three-part tagged releases keep
+their existing versioned-file/changelog lookup; snapshots prefer `unreleased`.
+Promotion copies the release name and notes already attached to the internal
+release, so later edits to main cannot change the reviewed release's notes.
 
 ---
 
