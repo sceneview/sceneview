@@ -501,6 +501,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 @scope (:root:has(body[data-sheet-view])) {
 .vp-sample{display:flex;flex-direction:column;overflow:hidden;}
 .vp-sample img{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;}
+.vp-sample span{overflow-wrap:normal;hyphens:auto;}
 .vp-more{display:none;}
 @media (max-width:700px){.vp-cat:not(.is-open) .vp-samples>li:nth-child(n+5){display:none;}.vp-cat:not(.is-open) .vp-more{display:inline-flex;margin-top:var(--space-12);}}
 
