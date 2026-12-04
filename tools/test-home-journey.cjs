@@ -110,7 +110,9 @@ test('home media and main-page static content satisfy the visitor contract', () 
 });
 
 test('showcase pages exclude retired seating models', () => {
-  for (const file of ['index.html', 'ai-3d.html', 'credits.html']) {
+  // credits.html is generated from assets/catalog.json and lists every hosted file: it is a
+  // licence record, not a showcase, so it is checked by generate-credits.py --check instead.
+  for (const file of ['index.html', 'ai-3d.html']) {
     assert.doesNotMatch(read(file), /Sheen Chair|SheenChair|Aiden/i, file);
   }
   const home = read('index.html');

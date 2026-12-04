@@ -3024,7 +3024,8 @@
       "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
       "license": "CC-BY-4.0",
       "shippedAs": [
-        "CarConcept.glb"
+        "CarConcept.glb",
+        "CarConcept-graphite.glb"
       ],
       "formats": {},
       "tags": [
