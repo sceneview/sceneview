@@ -27,10 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chair
-import androidx.compose.material.icons.outlined.EventSeat
-import androidx.compose.material.icons.outlined.Light
-import androidx.compose.material.icons.outlined.Weekend
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -119,42 +116,18 @@ internal enum class CollaborativePiece(
     val extentMeters: Float,
     val shadowFootprint: Float,
 ) {
-    Sofa(
-        key = "sofa",
-        labelRes = R.string.demo_ar_collaborative_sofa,
-        icon = Icons.Outlined.Weekend,
-        assetPath = "models/rivet_sloane_sofa.glb",
-        extentMeters = 0.86f,
-        shadowFootprint = 1.05f,
-    ),
-    Armchair(
-        key = "armchair",
-        labelRes = R.string.demo_ar_collaborative_armchair,
-        icon = Icons.Outlined.Chair,
-        assetPath = "models/rivet_aiden_armchair.glb",
-        extentMeters = 0.42f,
-        shadowFootprint = 0.58f,
-    ),
-    FloorLamp(
-        key = "lamp",
-        labelRes = R.string.demo_ar_collaborative_lamp,
-        icon = Icons.Outlined.Light,
-        assetPath = "models/rivet_arc_floor_lamp.glb",
-        extentMeters = 0.78f,
-        shadowFootprint = 0.44f,
-    ),
-    Stool(
-        key = "stool",
-        labelRes = R.string.demo_ar_collaborative_stool,
-        icon = Icons.Outlined.EventSeat,
-        assetPath = "models/polyhaven_metal_stool_02.glb",
-        extentMeters = 0.26f,
-        shadowFootprint = 0.36f,
+    Car(
+        key = "car",
+        labelRes = R.string.demo_model_car_concept,
+        icon = Icons.Outlined.Category,
+        assetPath = "models/khronos_car_concept.glb",
+        extentMeters = 1f,
+        shadowFootprint = 1.1f,
     ),
     ;
 
     companion object {
-        fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key }
+        fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key } ?: if (key in setOf("sofa", "armchair", "lamp", "stool")) Car else null
     }
 }
 
@@ -182,7 +155,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
     // Each viewer's own objects, oldest first, and how many it has placed so far.
     val ownKeys = remember(alice, bob) { List(2) { ArrayDeque<String>() } }
     val placedCount = remember(alice, bob) { IntArray(2) }
-    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Armchair) }
+    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Car) }
 
     fun seedLivingRoom() {
         ownKeys[0].forEach { alice.removeNode(it) }
@@ -192,7 +165,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         val sofaKey = "alice-${placedCount[0]++}"
         alice.placeNode(
             nodeKey = sofaKey,
-            modelKey = CollaborativePiece.Sofa.key,
+            modelKey = CollaborativePiece.Car.key,
             translation = floatArrayOf(-0.22f, 0f, -0.34f),
             quaternion = yawQuaternion(18f),
         )
@@ -200,7 +173,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         val chairKey = "bob-${placedCount[1]++}"
         bob.placeNode(
             nodeKey = chairKey,
-            modelKey = CollaborativePiece.Armchair.key,
+            modelKey = CollaborativePiece.Car.key,
             translation = floatArrayOf(0.42f, 0f, 0.24f),
             quaternion = yawQuaternion(-140f),
         )

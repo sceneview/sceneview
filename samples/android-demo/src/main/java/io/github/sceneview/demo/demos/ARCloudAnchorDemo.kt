@@ -266,7 +266,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     LaunchedEffect(modelRetry) {
         val ticket = placementState.selectModel()
         modelFailed = false
-        val loaded = try { modelLoader.loadModelInstance("models/rivet_arc_floor_lamp.glb") }
+        val loaded = try { modelLoader.loadModelInstance("models/khronos_car_concept.glb") }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (placementState.acceptsAsset(ticket)) {
@@ -554,6 +554,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             FeaturePlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 assetReady = modelInstance != null && liveState.allows(CloudAnchorAction.PlaceAnchor),
                 state = placementState,
                 modifier = Modifier.fillMaxSize(),
@@ -641,7 +643,7 @@ internal fun FloorLampPreviewSheet(
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, "models/rivet_arc_floor_lamp.glb")
+    val preview = rememberModelInstance(modelLoader, "models/khronos_car_concept.glb")
     PlacementPreviewSheet(
         title = stringResource(R.string.ar_place_real_size),
         subjectExtent = remember(preview) { preview?.extentScaledTo(ANCHOR_MODEL_SIZE_METRES) },
@@ -661,7 +663,7 @@ private const val CODE_CLIP_LABEL = "SceneView cloud anchor code"
 private const val COPY_CONFIRMATION_MILLIS = 2_000L
 
 /** Size the floor lamp is scaled to at the anchor. */
-private const val ANCHOR_MODEL_SIZE_METRES = 1.8f
+private const val ANCHOR_MODEL_SIZE_METRES = 1f
 
 /**
  * Maps ARCore's `FeatureMapQuality` to the flow's own enum.

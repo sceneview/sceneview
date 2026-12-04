@@ -94,7 +94,9 @@ fun TapToPlaceExperience(
         state.controller.withdrawRequest()
         state.modelLoading = true
         state.modelError = false
-        val instance = try { modelLoader.loadModelInstance(model.assetLocation) }
+        val instance = try { modelLoader.loadModelInstance(model.assetLocation)?.also {
+            io.github.sceneview.demo.common.muteShowcasePlantLights(model.assetLocation, it)
+        } }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.controller.acceptsAsset(ticket)) {

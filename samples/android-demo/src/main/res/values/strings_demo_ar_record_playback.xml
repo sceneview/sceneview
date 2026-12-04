@@ -55,6 +55,6 @@
     <string name="ar_rec_keeps_motion_title">Motion sensors</string>
     <string name="ar_rec_keeps_motion_body">Accelerometer and gyroscope, so the replay moves exactly as you did.</string>
     <string name="ar_rec_keeps_placements_title">Your placements</string>
-    <string name="ar_rec_keeps_placements_body">Where you put each stool, in a data track this app adds to the file.</string>
+    <string name="ar_rec_keeps_placements_body">Where you put each concept car, in a data track this app adds to the file.</string>
     <string name="ar_rec_keeps_rebuilt">Rebuilt on replay: the camera path and the surfaces.</string>
 </resources>

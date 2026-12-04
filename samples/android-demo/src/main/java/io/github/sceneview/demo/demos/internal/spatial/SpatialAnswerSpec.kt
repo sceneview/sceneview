@@ -48,7 +48,7 @@ enum class SpatialPlacement {
 
 /** Bundled glTF models from assets/manifest.json. Asset geometry retains its authored metre scale. */
 object SpatialAssets {
-    val paths = mapOf("wishbone-chair" to "models/wishbone_chair.glb")
+    val paths = mapOf("wishbone-chair" to "models/khronos_car_concept.glb")
 }
 
 enum class SpatialError {

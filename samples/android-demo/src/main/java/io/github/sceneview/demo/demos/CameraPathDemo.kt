@@ -442,7 +442,7 @@ internal val HERO_BEATS = listOf(
  * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
  * asset bar).
  */
-internal const val CAMERA_PATH_SUBJECT_ASSET = "models/polyhaven_mid_century_lounge_chair.glb"
+internal const val CAMERA_PATH_SUBJECT_ASSET = "models/khronos_car_concept.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47

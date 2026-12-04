@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    io.github.sceneview.ExperimentalSceneViewApi::class,
+)
 
 package io.github.sceneview.demo.ui.viewer
 
@@ -37,11 +40,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.sketchfab.SketchfabConfig
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.outlineSubtle
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnailState
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
 
 /**
  * A model the viewer ships in its APK.
@@ -152,6 +162,7 @@ fun ModelPickerSheet(
     museumModels: List<BundledViewerModel> = emptyList(),
     catalogueShelves: List<CatalogueShelf> = emptyList(),
 ) {
+    val snapshot = rememberModelSnapshot(rememberEngine())
     // Fully expanded from the start (`skipPartiallyExpanded`). The grid is a plain Column of
     // Rows rather than a LazyVerticalGrid: a lazy grid inside a sheet needs a bounded height, and
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
@@ -194,7 +205,7 @@ fun ModelPickerSheet(
                 }
             }
             PickerSectionHeader(R.string.demo_model_picker_models, top = SceneViewTokens.Space.lg)
-            ModelGrid(models, selectedKey, onSelect)
+            ModelGrid(models, selectedKey, onSelect, snapshot)
             // HD pack (2026-09-29): museum scans downloaded after install. Their own shelf, after
             // the bundled models, so a card that needs a download is never mistaken for one that
             // opens at once — each card's caption says so.
@@ -202,11 +213,11 @@ fun ModelPickerSheet(
             // reason as the museum shelf: every card here downloads before it opens.
             catalogueShelves.forEach { shelf ->
                 PickerSectionHeader(shelf.title, top = SceneViewTokens.Space.lg)
-                ModelGrid(shelf.models, selectedKey, onSelect)
+                ModelGrid(shelf.models, selectedKey, onSelect, snapshot)
             }
             if (museumModels.isNotEmpty()) {
                 PickerSectionHeader(R.string.demo_model_picker_museum, top = SceneViewTokens.Space.lg)
-                ModelGrid(museumModels, selectedKey, onSelect)
+                ModelGrid(museumModels, selectedKey, onSelect, snapshot)
             }
             Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.md))
         }
@@ -219,6 +230,7 @@ private fun ModelGrid(
     models: List<BundledViewerModel>,
     selectedKey: String?,
     onSelect: (BundledViewerModel) -> Unit,
+    snapshot: ModelSnapshot,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
         models.chunked(2).forEach { row ->
@@ -231,14 +243,31 @@ private fun ModelGrid(
                 ) {
                     // A transparent render of the exact GLB this card opens, on the card's
                     // own fill — so it sits right in both themes.
-                    ModelThumbnails.resourceFor(model.thumbnailName)?.let {
+                    val resource = ModelThumbnails.resourceFor(model.thumbnailName)
+                    val path = model.assetPath?.takeIf { model.hdAssetId == null && resource == null }
+                    val thumbnail = path?.let {
+                        rememberModelThumbnail(
+                            snapshot, it, size = 160.dp,
+                            options = ModelSnapshotOptions(
+                                yawDegrees = ModelSnapshotOptions.DEFAULT_YAW_DEGREES + model.frontYaw,
+                            ),
+                        )
+                    }
+                    if (resource != null) {
                         Image(
-                            painter = painterResource(it),
+                            painter = painterResource(resource),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } ?: Icon(
+                    } else if (thumbnail is ModelThumbnailState.Ready) {
+                        Image(
+                            bitmap = thumbnail.bitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else Icon(
                         Icons.Outlined.ViewInAr,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

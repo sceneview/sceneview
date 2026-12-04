@@ -119,6 +119,8 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 return@BoxWithConstraints
             }
             AutoPlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 coaching = !LocalMotionSensorSilent.current,
                 assetReady = product.instance != null,
                 modifier = Modifier.fillMaxSize(),
@@ -132,8 +134,7 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 onTrackingFailureChanged = { trackingFailure = it },
             ) { placement ->
                 product.instance?.let {
-                    // Its own real size (93 cm), so it reads as an armchair next to the user's own
-                    // table or floor.
+                    // The one-metre car maquette, matching the other AR demos.
                     AutoPlacementModel(placement, state, it, scaleToUnits = product.realSizeMetres)
                 }
             }
@@ -191,7 +192,7 @@ internal fun autoPlacementRecoveryCardShown(
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
 /** Quick place's real-size armchair, shared with the placement catalogue. */
-internal const val QUICK_PLACE_ASSET = DemoMath.ARMCHAIR_ASSET
+internal const val QUICK_PLACE_ASSET = DemoMath.CAR_ASSET
 
 /** The armchair's real longest side. */
-private const val QUICK_PLACE_SIZE_METRES = DemoMath.ARMCHAIR_SIZE_METRES
+private const val QUICK_PLACE_SIZE_METRES = DemoMath.CAR_SIZE_METRES

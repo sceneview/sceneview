@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.common.bundledModelCredits
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 
@@ -87,6 +89,9 @@ fun CreditsSheet(onDismiss: () -> Unit) {
         }
     }
 
+    val bundledCredits = remember(context) {
+        bundledModelCredits(context.assets.open("CREDITS.md").bufferedReader().use { it.readText() })
+    }
     val hdPackAssets = rememberHdPackStore()?.manifest?.assets.orEmpty()
 
     DemoModalBottomSheet(
@@ -140,6 +145,10 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                 }
             }
 
+            items(bundledCredits, key = { "bundled-${it.path}" }) { credit ->
+                CreditsRow(title = credit.title, subtitle = "${credit.author} · ${credit.license}",
+                    onOpen = { openUrl(credit.source) })
+            }
             for (category in knownCategoryOrder) {
                 val slugs = byCategory[category].orEmpty()
                 if (slugs.isEmpty()) continue

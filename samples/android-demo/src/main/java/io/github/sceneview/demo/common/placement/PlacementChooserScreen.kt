@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    io.github.sceneview.ExperimentalSceneViewApi::class,
+)
 
 package io.github.sceneview.demo.common.placement
 
@@ -88,6 +91,7 @@ fun PlacementChooserScreen(
     wallMode: Boolean = false,
     onWallModeChange: (Boolean) -> Unit = {},
 ) {
+    val snapshot = rememberPlacementSnapshot(models)
     val armedModel = models.armed(picker)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
 
@@ -232,6 +236,7 @@ fun PlacementChooserScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             PlacementModelCard(
                                 model = model,
+                                snapshot = snapshot,
                                 selected = model.id == picker.selectedId,
                                 onClick = { picker.selectedId = model.id },
                             )

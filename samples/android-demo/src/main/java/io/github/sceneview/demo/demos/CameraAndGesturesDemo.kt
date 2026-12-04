@@ -282,7 +282,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // Move mode needs something to move: focusing the stage as a whole leaves it with no subject,
     // so the first subject takes focus rather than the toggle silently doing nothing.
     LaunchedEffect(moveMode) {
-        if (moveMode && focus == null) flyTo(RigSubject.Sofa, CameraView.Hero)
+        if (moveMode && focus == null) flyTo(RigSubject.Car, CameraView.Hero)
     }
 
     val resetAll = {

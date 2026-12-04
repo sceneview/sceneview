@@ -83,7 +83,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     LaunchedEffect(retry) {
         val ticket = state.selectModel()
         loadFailed = false
-        val loaded = try { modelLoader.loadModelInstance(DemoMath.ARMCHAIR_ASSET) }
+        val loaded = try { modelLoader.loadModelInstance(DemoMath.CAR_ASSET) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.acceptsAsset(ticket)) {
@@ -304,8 +304,8 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             ) { placement ->
                 placement?.let { result -> model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
-                        scaleToUnits = DemoMath.ARMCHAIR_SIZE_METRES,
-                        assetRotation = DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET),
+                        scaleToUnits = DemoMath.CAR_SIZE_METRES,
+                        assetRotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
                         onInvalidMove = { invalidMove = it })
                 } }
             }
@@ -364,10 +364,10 @@ internal fun ArmchairPreviewSheet(
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, DemoMath.ARMCHAIR_ASSET)
+    val preview = rememberModelInstance(modelLoader, DemoMath.CAR_ASSET)
     PlacementPreviewSheet(
         title = stringResource(R.string.ar_place_real_size),
-        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.ARMCHAIR_SIZE_METRES) },
+        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.CAR_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
@@ -376,8 +376,8 @@ internal fun ArmchairPreviewSheet(
         preview?.let {
             ModelNode(
                 it,
-                scaleToUnits = DemoMath.ARMCHAIR_SIZE_METRES,
-                rotation = DemoMath.placementRotationFor(DemoMath.ARMCHAIR_ASSET),
+                scaleToUnits = DemoMath.CAR_SIZE_METRES,
+                rotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
             )
         }
     }

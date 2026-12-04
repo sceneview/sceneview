@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.BUNDLED_VIEWER_MODELS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -9,12 +10,37 @@ import kotlin.random.Random
 
 class SurprisePoolTest {
 
-    @Test fun `every Surprise pick is a CC-BY registry entry`() {
-        // A uid missing from the registry would be dropped silently, with no credit to show.
-        assertEquals(SURPRISE_POOL_UIDS.size, SURPRISE_POOL.size)
-        assertEquals("no duplicates", SURPRISE_POOL_UIDS.size, SURPRISE_POOL_UIDS.toSet().size)
-        assertTrue(SURPRISE_POOL.all { it.licenseUrl.startsWith("https://creativecommons.org/licenses/by/") })
-        assertTrue(SURPRISE_POOL.all { it.author.isNotBlank() })
+    @Test fun `Surprise draws exactly the six approved offline showcase models`() {
+        assertEquals(listOf(
+            "models/khronos_car_concept.glb",
+            "models/khronos_sunglasses.glb",
+            "models/khronos_materials_variants_shoe.glb",
+            "models/khronos_diffuse_transmission_plant.glb",
+            "models/khronos_chronograph_watch.glb",
+            "models/phoenix_bird.glb",
+        ), SURPRISE_POOL)
+        assertEquals("the picker and Surprise must show the same six models",
+            BUNDLED_VIEWER_MODELS.map { it.assetPath }, SURPRISE_POOL)
+        assertEquals("no duplicates", 6, SURPRISE_POOL.toSet().size)
+        val module = listOf(java.io.File("."), java.io.File("samples/android-demo"))
+            .first { java.io.File(it, "src/main/assets/models").isDirectory }
+        SURPRISE_POOL.forEach { path ->
+            assertTrue("$path must open offline", java.io.File(module, "src/main/assets/$path").isFile)
+        }
+        val bag = SurpriseBag(SURPRISE_POOL, Random(7))
+        repeat(3) {
+            assertEquals(SURPRISE_POOL.toSet(), List(6) { bag.next() }.toSet())
+        }
+    }
+
+    @Test fun `a showcase roll changes the current model even after a manual selection`() {
+        repeat(30) {
+            for (current in SURPRISE_POOL) {
+                val pick = SurpriseRolls.next(current)
+                assertTrue(pick in SURPRISE_POOL)
+                assertNotEquals(current, pick)
+            }
+        }
     }
 
     @Test fun `the bag shows every model once before any repeats`() {

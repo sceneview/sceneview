@@ -11,7 +11,7 @@
     },
     "fab": {
       "url": "https://www.fab.com",
-      "note": "No API \u2014 manual download via browser or Epic Games Launcher, then export to GLB/USDZ"
+      "note": "No API — manual download via browser or Epic Games Launcher, then export to GLB/USDZ"
     },
     "polyhaven": {
       "apiBase": "https://api.polyhaven.com",
@@ -21,7 +21,9 @@
   "models": [
     {
       "id": "cobalt_butterfly",
-      "shippedAs": ["cobalt-butterfly-license.txt"],
+      "shippedAs": [
+        "cobalt-butterfly-license.txt"
+      ],
       "name": "Cobalt butterfly",
       "source": "procedural",
       "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py",
@@ -89,7 +91,7 @@
         "glb": {
           "file": null,
           "size": "41MB",
-          "note": "Too large for repo \u2014 download on demand"
+          "note": "Too large for repo — download on demand"
         },
         "usdz": {
           "file": "models/usdz/tree_scene.usdz",
@@ -369,7 +371,7 @@
       "source": "sketchfab",
       "sourceId": "53a61d58c09b4d2ab30e269aa3e22078",
       "sourceUrl": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
-      "author": "Lo\u00efc Norgeot",
+      "author": "Loïc Norgeot",
       "license": "CC-BY-4.0",
       "shippedAs": [
         "MosquitoInAmber.glb"
@@ -1695,7 +1697,7 @@
         "glb": {
           "file": null,
           "size": "145MB",
-          "note": "Too large for repo (>50MB) \u2014 download on demand"
+          "note": "Too large for repo (>50MB) — download on demand"
         },
         "usdz": {
           "file": "models/usdz/lowpoly_fruits.usdz",
@@ -1988,7 +1990,6 @@
         "sheen"
       ],
       "usedIn": [
-        "android-demo",
         "android-tv-demo",
         "ios-demo",
         "web-demo",
@@ -2559,7 +2560,7 @@
         "glb": {
           "file": "models/glb/cozy_living_room.glb",
           "size": "96MB",
-          "note": "Large file \u2014 not synced to all platforms"
+          "note": "Large file — not synced to all platforms"
         }
       },
       "tags": [
@@ -2875,7 +2876,6 @@
         "reference"
       ],
       "usedIn": [
-        "android-demo",
         "android-tv-demo"
       ],
       "defaultScale": 0.8,
@@ -3109,8 +3109,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3208,8 +3207,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3232,8 +3230,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3258,7 +3255,6 @@
       ],
       "usedIn": [
         "website",
-        "android-demo",
         "web-demo"
       ],
       "defaultScale": 1.0
@@ -3282,8 +3278,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3306,8 +3301,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -4572,31 +4566,6 @@
       "defaultScale": 1.0
     },
     {
-      "id": "polyhaven_metal_stool_02",
-      "name": "Industrial metal stool",
-      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Metal Stool 02\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 60, 2.5 MB).",
-      "source": "polyhaven",
-      "sourceId": "metal_stool_02",
-      "sourceUrl": "https://polyhaven.com/a/metal_stool_02",
-      "author": "Ulan Cabanilla",
-      "license": "CC0-1.0",
-      "shippedAs": [
-        "polyhaven_metal_stool_02.glb"
-      ],
-      "formats": {},
-      "tags": [
-        "stool",
-        "furniture",
-        "metal",
-        "wood",
-        "real-scale"
-      ],
-      "usedIn": [
-        "android-demo"
-      ],
-      "defaultScale": 1.0
-    },
-    {
       "id": "polyhaven_wall_clock",
       "name": "Wall clock (dial lettering painted out)",
       "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82). The maker lettering on the dial is painted out (CC0 allows it): no mark on a demo screen (#5247).",
@@ -4621,79 +4590,50 @@
       "defaultScale": 1.0
     },
     {
-      "id": "polyhaven_mid_century_lounge_chair",
-      "name": "Mid-century lounge chair",
-      "_comment": "Android demo, Camera paths (the product film), Model Viewer default and Model thumbnails: Poly Haven \"Mid-Century Lounge Chair\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
-      "source": "polyhaven",
-      "sourceId": "mid_century_lounge_chair",
-      "sourceUrl": "https://polyhaven.com/a/mid_century_lounge_chair",
-      "author": "Kuutti Siitonen",
-      "license": "CC0-1.0",
+      "id": "android_car_concept",
+      "name": "Car Concept (Android demo)",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "author": "Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)",
+      "license": "CC-BY-4.0",
       "shippedAs": [
-        "polyhaven_mid_century_lounge_chair.glb"
+        "khronos_car_concept.glb"
       ],
-      "formats": {},
-      "tags": [
-        "chair",
-        "furniture",
-        "leather",
-        "plywood",
-        "real-scale"
-      ],
+      "formats": {
+        "glb": {
+          "file": "models/khronos_car_concept.glb"
+        }
+      },
       "usedIn": [
         "android-demo"
       ],
-      "defaultScale": 1.0
+      "tags": [
+        "showcase"
+      ],
+      "note": "Base model: Unity Fan (CC0). Model and textures: Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, CC BY 4.0. Graphite is baked as the default; Carmine Candy has been removed."
     },
     {
-      "id": "polyhaven_modern_arm_chair_01",
-      "name": "Modern leather armchair",
-      "_comment": "Android demo, Lighting (the hero), Model Viewer and Model thumbnails: Poly Haven \"Modern Arm Chair 01\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82).",
-      "source": "polyhaven",
-      "sourceId": "modern_arm_chair_01",
-      "sourceUrl": "https://polyhaven.com/a/modern_arm_chair_01",
-      "author": "Vibrant Nordic",
-      "license": "CC0-1.0",
+      "id": "khronos_diffuse_transmission_plant",
+      "name": "Diffuse Transmission Plant",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant",
+      "author": "© 2024 Darmstadt Graphics Group GmbH, CC BY 4.0",
+      "license": "CC-BY-4.0",
       "shippedAs": [
-        "polyhaven_modern_arm_chair_01.glb"
+        "khronos_diffuse_transmission_plant.glb"
       ],
-      "formats": {},
-      "tags": [
-        "armchair",
-        "furniture",
-        "leather",
-        "wood",
-        "real-scale"
-      ],
+      "formats": {
+        "glb": {
+          "file": "models/khronos_diffuse_transmission_plant.glb"
+        }
+      },
       "usedIn": [
         "android-demo"
       ],
-      "defaultScale": 1.0
-    },
-    {
-      "id": "polyhaven_green_chair_01",
-      "name": "Green velvet armchair",
-      "_comment": "Android demo, Lighting (the hero) and Model Viewer: Poly Haven \"Green Chair 01\" at 2k, packed from its glTF into one GLB (geometry and JPEG textures untouched, 1.9 MB). Green velvet over carved dark wood: two materials that answer a light change two different ways.",
-      "source": "polyhaven",
-      "sourceId": "GreenChair_01",
-      "sourceUrl": "https://polyhaven.com/a/GreenChair_01",
-      "author": "Kirill Sannikov",
-      "license": "CC0-1.0",
-      "shippedAs": [
-        "polyhaven_green_chair_01.glb"
-      ],
-      "formats": {},
       "tags": [
-        "armchair",
-        "furniture",
-        "velvet",
-        "wood",
-        "real-scale"
+        "showcase"
       ],
-      "usedIn": [
-        "android-demo"
-      ],
-      "defaultScale": 1.0
+      "note": "Eric Chadwick: materials and animation. Original asset: Rico Cilliers, © 2021, CC0 (Poly Haven potted_plant_02)."
     }
   ],
   "environments": [
@@ -4865,7 +4805,7 @@
       "source": "fab",
       "name": "New York Downtown",
       "status": "too-expensive",
-      "reason": "Free tier limited, paid up to \u20ac11.42"
+      "reason": "Free tier limited, paid up to €11.42"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/11d20d01-b764-4936-8163-cb20d05c369e",
@@ -4879,7 +4819,7 @@
       "source": "fab",
       "name": "Survival Character James",
       "status": "paid",
-      "reason": "\u20ac93-187"
+      "reason": "€93-187"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/9e04c752-1979-4723-b78f-6d24afc532bc",
@@ -4900,21 +4840,21 @@
       "source": "fab",
       "name": "Clothes",
       "status": "too-large",
-      "reason": "Free CC-BY but GLB=234MB, USDZ=87MB \u2014 too large for repo"
+      "reason": "Free CC-BY but GLB=234MB, USDZ=87MB — too large for repo"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/11b48ab2-5ac6-4507-bb8a-ac0b898c90c5",
       "source": "fab",
       "name": "3D Hoodie",
       "status": "paid",
-      "reason": "\u20ac41-208"
+      "reason": "€41-208"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/b98bbbbc-f231-41f8-a2fd-67164b01d8b6",
       "source": "fab",
       "name": "Tent Props Package",
       "status": "paid",
-      "reason": "\u20ac31-62, UE only"
+      "reason": "€31-62, UE only"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/c7c90f53-50b8-4df2-8d29-9a45daf3be4e",
@@ -4928,7 +4868,7 @@
       "source": "fab",
       "name": "Generic Sedan Car",
       "status": "too-large",
-      "reason": "Free CC-BY but GLB=52MB, USDZ=22MB \u2014 too large for repo"
+      "reason": "Free CC-BY but GLB=52MB, USDZ=22MB — too large for repo"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/c86be43c-3923-4c98-b752-40bedb121239",
@@ -4954,7 +4894,7 @@
       "source": "sketchfab",
       "status": "paid",
       "price": "$29.99",
-      "reason": "Sketchfab Store \u2014 requires purchase"
+      "reason": "Sketchfab Store — requires purchase"
     }
   ]
 }

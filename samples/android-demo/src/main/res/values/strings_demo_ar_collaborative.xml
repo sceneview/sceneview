@@ -6,10 +6,10 @@
     <string name="demo_ar_collaborative_sofa">Sofa</string>
     <string name="demo_ar_collaborative_armchair">Chair</string>
     <string name="demo_ar_collaborative_lamp">Lamp</string>
-    <string name="demo_ar_collaborative_stool">Stool</string>
+    <string name="demo_ar_collaborative_stool">concept car</string>
     <string name="demo_ar_collaborative_hint">Tap either floor to furnish the shared room live</string>
     <string name="demo_ar_collaborative_synced">%1$d pieces synced · Tap floor to place</string>
     <string name="demo_ar_collaborative_reset">Reset layout</string>
-    <string name="demo_ar_collaborative_local">Two independent viewpoints — Designer and Client — share one live living-room layout through two connected sessions on this phone.</string>
-    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimetre while furniture moves sync over the network.</string>
+    <string name="demo_ar_collaborative_local">Two independent viewpoints — Designer and Client — share one concept car placement through two connected sessions on this phone.</string>
+    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimetre while car moves sync over the network.</string>
 </resources>

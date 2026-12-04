@@ -97,7 +97,7 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
     val arPlaybackDataset = rememberArPlaybackDataset()
     // A real product at its real size, the IKEA NOCKEBY from the catalogue (#4560, #4614),
     // fetched from the HD pack: the floor reads at the scale of the room it is in.
-    val sofa = rememberCatalogueProduct(modelLoader, CatalogueProducts.IKEA_NOCKEBY_SOFA)
+    val sofa = io.github.sceneview.demo.common.rememberBundledSubject(modelLoader, "models/khronos_car_concept.glb", 1f)
 
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
     var planeDetected by remember { mutableStateOf(false) }

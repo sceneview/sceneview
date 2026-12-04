@@ -209,9 +209,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /** Rivet Aiden armchair (Amazon, CC-BY 4.0), shown at its real longest side. */
-    const val ARMCHAIR_ASSET = "models/rivet_aiden_armchair.glb"
-    const val ARMCHAIR_SIZE_METRES = 0.93f
+    /** Graphite concept car, fitted into a one-metre maquette. */
+    const val CAR_ASSET = "models/khronos_car_concept.glb"
+    const val CAR_SIZE_METRES = 1f
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF

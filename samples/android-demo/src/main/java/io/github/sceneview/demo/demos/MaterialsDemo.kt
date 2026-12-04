@@ -121,6 +121,7 @@ import io.github.sceneview.material.setMetallic
 import io.github.sceneview.material.setReflectance
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
@@ -129,7 +130,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
@@ -220,6 +221,7 @@ fun MaterialsDemo(onBack: () -> Unit) {
         // camera and a loaded GLB, and giving it a separate `rememberEngine()` means leaving
         // the tab tears its resources down completely.
         MaterialsMode.Occlusion -> OcclusionSection(onBack, mode, onModeChange)
+        MaterialsMode.Variants -> VariantsSection(onBack, mode, onModeChange)
     }
 }
 
@@ -237,6 +239,7 @@ internal enum class MaterialsMode(@StringRes val labelRes: Int, val analyticsMod
     Gallery(R.string.demo_materials_mode_gallery, "gallery"),
     Inspect(R.string.demo_materials_mode_inspect, "inspect"),
     Occlusion(R.string.demo_materials_mode_occlusion, "occlusion"),
+    Variants(R.string.demo_materials_mode_variants, "variants"),
 }
 
 @Composable
@@ -1524,7 +1527,7 @@ private fun OcclusionSection(
     // The Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0) replaced the motorcycle
     // helmet (2026-11-29 asset bar): a catalogue piece half-hidden by an invisible wall is what
     // an occluder does in a room-planning app.
-    val armchairInstance = rememberModelInstance(modelLoader, "models/rivet_aiden_armchair.glb")
+    val carInstance = rememberModelInstance(modelLoader, "models/khronos_car_concept.glb")
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.
@@ -1539,7 +1542,7 @@ private fun OcclusionSection(
 
     val firstFrame = rememberFirstFrameState(engine)
     // The section is an armchair cut by a plane: without the armchair there is nothing to cut (#4459).
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = armchairInstance != null)
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = carInstance != null)
 
     DemoScaffold(
         title = stringResource(R.string.demo_materials_title),
@@ -1616,7 +1619,7 @@ private fun OcclusionSection(
                 // world space instead of letting the union bbox auto-centre move them.
                 autoCenterContent = false,
             ) {
-                armchairInstance?.let { instance ->
+                carInstance?.let { instance ->
                     // Centred on the origin: the armchair's own origin sits under its base,
                     // so without it the chair would hang above the occluder's cut.
                     ModelNode(
@@ -1635,9 +1638,65 @@ private fun OcclusionSection(
                 )
             }
             LoadingScrim(
-                loading = armchairInstance == null,
+                loading = carInstance == null,
                 label = stringResource(R.string.demo_materials_loading),
             )
+        }
+    }
+}
+
+/** Uses the existing mode selector, model chips and connected choices. */
+@Composable
+private fun VariantsSection(
+    onBack: () -> Unit, mode: MaterialsMode, onModeChange: (MaterialsMode) -> Unit,
+    paths: List<String> = listOf("models/khronos_materials_variants_shoe.glb", "models/khronos_car_concept.glb"),
+    names: List<String> = listOf("Materials Variants Shoe", "Car Concept"),
+) {
+    var selected by remember { mutableIntStateOf(0) }
+    var variant by remember(selected) { mutableStateOf<String?>(null) }
+    val engine = rememberEngine()
+    val loader = rememberModelLoader(engine)
+    val environments = rememberEnvironmentLoader(engine)
+    val instance = rememberModelInstance(loader, paths[selected])
+    val invalidator = rememberRenderInvalidator()
+    val firstFrame = rememberFirstFrameState(engine)
+    firstFrame.holdUntilModels(loader, instancesLoaded = instance != null)
+    val variants = remember(instance, selected) {
+        instance?.materialVariantNames.orEmpty().filter {
+            selected == 0 || it in listOf("Torched Graphite", "Pearly Swirly")
+        }.let { if (selected == 1) it.sortedBy { name -> name != "Torched Graphite" } else it }
+    }
+    LaunchedEffect(instance, variant) {
+        val model = instance ?: return@LaunchedEffect
+        // Null preserves the baked default, including graphite when switching back to the car.
+        variant?.let { name ->
+            val index = model.materialVariantNames.indexOf(name)
+            if (index >= 0) model.applyMaterialVariant(index)
+        }
+        invalidator.requestRender()
+    }
+    DemoScaffold(
+        title = stringResource(R.string.demo_materials_title), onBack = onBack,
+        firstFrameRendered = firstFrame.rendered, sceneReady = firstFrame.sceneReady,
+        contentIssue = firstFrame.contentIssue,
+        onResetSettings = { if (selected == 0) variant = variants.firstOrNull() else selected = 0 },
+        controls = {
+            ModeSelector(mode, onModeChange)
+            ConnectedChoiceRow(options = names.indices.toList(), selected = selected,
+                onSelect = { selected = it }, label = { names[it] })
+            if (variants.isNotEmpty()) ConnectedChoiceRow(
+                options = variants, selected = variant ?: variants.first(),
+                onSelect = { variant = it }, label = { it },
+            )
+        },
+    ) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader,
+            environmentLoader = environments,
+            environment = rememberModelDemoEnvironment(environments, firstFrame),
+            renderInvalidator = invalidator, onFrame = firstFrame.onFrame,
+        ) {
+            instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f, rotation = Rotation(y = 150f)) }
         }
     }
 }

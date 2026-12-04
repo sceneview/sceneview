@@ -79,6 +79,7 @@ import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberView
 import io.github.sceneview.model.model
 import io.github.sceneview.Aabb
@@ -140,10 +141,7 @@ import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.demos.internal.DemoMath
-import io.github.sceneview.demo.demos.internal.SURPRISE_POOL
-import io.github.sceneview.demo.demos.internal.SurprisePrefetch
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
-import io.github.sceneview.demo.demos.internal.checkSurpriseSize
 import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.demos.internal.PARK_HEIGHT
@@ -165,9 +163,8 @@ import io.github.sceneview.demo.VIEWER_MIN_ZOOM_FACTOR
 import io.github.sceneview.demo.rememberHeroYaw
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
-import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
 import io.github.sceneview.demo.sketchfab.SketchfabConfig
-import io.github.sceneview.demo.sketchfab.SketchfabService
+import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
 import io.github.sceneview.demo.sketchfab.SketchfabSlug
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Direction
@@ -186,7 +183,6 @@ import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -207,9 +203,8 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   bundled hero helmet, auto-fit hero orbit, optional "Surprise me" Sketchfab
- *   stream. (The original `model-viewer` demo — the flagship example.)
- * - **Multi-Model** — a themed "Park" scene composed from 4 streamed glTF
+ *   Car Concept by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
  *
@@ -262,36 +257,14 @@ fun ModelViewerDemo(onBack: () -> Unit) {
     }
 }
 
-/**
- * The models the viewer ships in its APK, in picker order — one list for the Models sheet of all
- * three sections.
- *
- * 2026-11-09 — real products only. The Khronos sample assets (Toy Car, Lantern, Velvet Sofa,
- * Sheen Chair, Olive Dish), the Quaternius Ranger and the Phoenix Bird read as a conformance
- * suite or a game, not as things people own. They gave way to ten catalogue products whose HD
- * pack files now also ship in the APK, so they open at once, offline, at their real size. Every
- * old GLB stays bundled: the TV demo, `SampleAssets` fallbacks and the AR demos still load them.
- */
+/** The approved showcase, in picker order. Every model opens offline. */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    // 2026-11-29 asset bar: furniture only, the job the viewer does for a furniture retailer, and
-    // no third-party mark on the demo's own screens (#5247). The Flight Helmet stand-in (a
-    // helmet, a Khronos sample), the Peugeot 2008 (badges), the SMEG toaster and the KitchenAid
-    // mixer (lettering, and flat colours with no texture), the Air Jordan 1 (swoosh), the Canon
-    // AT-1 (lettering), the Vespa (3.5 k triangles) and the Wishbone chair (a dining chair with no
-    // dining room) left the list. Those files stay bundled for the AR picker and the HD pack,
-    // and the HD catalogue shelves still open them on request.
-    //
-    // The first entry opens the viewer. It is the leather armchair, not the lounge chair: the
-    // lounge chair is the Camera paths subject, and the same chair heading three demos read as
-    // "always the same model" (2026-11-29 review). Lighting relights the velvet armchair.
-    bundledFurniture("models/polyhaven_modern_arm_chair_01.glb", "Leather armchair", R.string.demo_model_desc_polyhaven_modern_arm_chair),
-    bundledFurniture("models/polyhaven_green_chair_01.glb", "Velvet armchair", R.string.demo_model_desc_polyhaven_green_chair),
-    bundledFurniture("models/polyhaven_mid_century_lounge_chair.glb", "Lounge chair", R.string.demo_model_desc_polyhaven_lounge_chair),
-    bundledProduct("rivet-sloane-sofa", "Mid-century sofa", R.string.demo_model_desc_hd_rivet_sloane_sofa),
-    bundledProduct("rivet-aiden-armchair", "Club armchair", R.string.demo_model_desc_hd_rivet_aiden_armchair),
-    bundledProduct("rivet-arc-floor-lamp", "Arc floor lamp", R.string.demo_model_desc_hd_rivet_arc_floor_lamp),
-    bundledFurniture("models/polyhaven_metal_stool_02.glb", "Industrial stool", R.string.demo_model_desc_polyhaven_metal_stool),
-    bundledFurniture("models/polyhaven_wall_clock.glb", "Wall clock", R.string.demo_model_desc_polyhaven_wall_clock),
+    bundledFurniture("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
+    bundledFurniture("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
+    bundledFurniture("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
+    bundledFurniture("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
+    bundledFurniture("models/khronos_chronograph_watch.glb", "Chronograph Watch", R.string.demo_model_desc_watch),
+    bundledFurniture("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
 )
 
 /**
@@ -431,207 +404,9 @@ private val MUSEUM_VIEWER_MODELS = listOf(
  * does carry ([CatalogueProducts.BUNDLED]) are in the bundled list instead, not here: every card
  * on these shelves downloads before it opens.
  */
-private val CATALOGUE_SHELVES = listOf(
-    CatalogueShelf(R.string.demo_model_picker_cat_furniture, listOf(
-        hdOnly(
-            "ikea-nockeby-sofa", "IKEA NOCKEBY sofa",
-            R.string.demo_model_desc_hd_ikea_nockeby_sofa,
-        ),
-        hdOnly(
-            "ikea-kallax-shelf", "IKEA KALLAX shelf",
-            R.string.demo_model_desc_hd_ikea_kallax_shelf,
-        ),
-        hdOnly(
-            "ikea-linnmon-alex-desk", "IKEA LINNMON / ALEX desk",
-            R.string.demo_model_desc_hd_ikea_linnmon_alex_desk,
-        ),
-        hdOnly(
-            "ikea-trensum-mirror", "IKEA TRENSUM mirror",
-            R.string.demo_model_desc_hd_ikea_trensum_mirror,
-        ),
-        hdOnly(
-            "stone-beam-dalton-sofa", "Stone & Beam Dalton sofa",
-            R.string.demo_model_desc_hd_stone_beam_dalton_sofa,
-        ),
-        hdOnly(
-            "rivet-anne-desk", "Rivet Anne desk",
-            R.string.demo_model_desc_hd_rivet_anne_desk,
-        ),
-        hdOnly(
-            "rivet-media-console", "Rivet media console",
-            R.string.demo_model_desc_hd_rivet_media_console,
-        ),
-    )),
-    CatalogueShelf(R.string.demo_model_picker_cat_cars, listOf(
-        hdOnly(
-            "tesla-model-3", "Tesla Model 3",
-            R.string.demo_model_desc_hd_tesla_model_3,
-        ),
-        hdOnly(
-            "mini-cooper-s", "MINI Cooper S",
-            R.string.demo_model_desc_hd_mini_cooper_s,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "fiat-500-classic", "Fiat 500 (classic)",
-            R.string.demo_model_desc_hd_fiat_500_classic,
-        ),
-    )),
-    CatalogueShelf(R.string.demo_model_picker_cat_bikes, listOf(
-        hdOnly(
-            "mongoose-tyax-mtb", "Mongoose Tyax mountain bike",
-            R.string.demo_model_desc_hd_mongoose_tyax_mtb,
-        ),
-        hdOnly(
-            "tier-escooter", "TIER e-scooter",
-            R.string.demo_model_desc_hd_tier_escooter,
-        ),
-        hdOnly(
-            "city-bike", "City bike",
-            R.string.demo_model_desc_hd_city_bike,
-        ),
-    )),
-    CatalogueShelf(R.string.demo_model_picker_cat_home, listOf(
-        hdOnly(
-            "dyson-hot-cool-fan", "Dyson Hot+Cool fan",
-            R.string.demo_model_desc_hd_dyson_hot_cool_fan,
-        ),
-        hdOnly(
-            "amazonbasics-portable-ac", "AmazonBasics portable AC",
-            R.string.demo_model_desc_hd_amazonbasics_portable_ac,
-        ),
-        hdOnly(
-            "glass-kettle", "Glass kettle",
-            R.string.demo_model_desc_hd_glass_kettle,
-        ),
-        hdOnly(
-            "glass-door-fridge", "Glass-door fridge",
-            R.string.demo_model_desc_hd_glass_door_fridge,
-        ),
-    )),
-    CatalogueShelf(R.string.demo_model_picker_cat_tech, listOf(
-        hdOnly(
-            "iphone-13-pro-max", "iPhone 13 Pro Max",
-            R.string.demo_model_desc_hd_iphone_13_pro_max,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "galaxy-s21-ultra", "Samsung Galaxy S21 Ultra",
-            R.string.demo_model_desc_hd_galaxy_s21_ultra,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "macbook-pro-13", "MacBook Pro 13\"",
-            R.string.demo_model_desc_hd_macbook_pro_13,
-        ),
-        hdOnly(
-            "ipad-mini-6", "iPad mini 6",
-            R.string.demo_model_desc_hd_ipad_mini_6,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "apple-watch-series-7", "Apple Watch Series 7",
-            R.string.demo_model_desc_hd_apple_watch_series_7,
-        ),
-        hdOnly(
-            "airpods-pro", "AirPods Pro",
-            R.string.demo_model_desc_hd_airpods_pro,
-        ),
-        hdOnly(
-            "nintendo-switch-oled", "Nintendo Switch OLED",
-            R.string.demo_model_desc_hd_nintendo_switch_oled,
-        ),
-        hdOnly(
-            "xbox-wireless-controller", "Xbox Wireless Controller",
-            R.string.demo_model_desc_hd_xbox_wireless_controller,
-        ),
-        hdOnly(
-            "sony-mdr-7506", "Sony MDR-7506 headphones",
-            R.string.demo_model_desc_hd_sony_mdr_7506,
-        ),
-        hdOnly(
-            "skullcandy-crusher", "Skullcandy Crusher headphones",
-            R.string.demo_model_desc_hd_skullcandy_crusher,
-        ),
-        hdOnly(
-            "jbl-tour-one-m3-v2", "JBL Tour One M3 headphones",
-            R.string.demo_model_desc_hd_jbl_tour_one_m3_v2,
-        ),
-        hdOnly(
-            "jbl-charge-speaker", "JBL Charge speaker",
-            R.string.demo_model_desc_hd_jbl_charge_speaker,
-        ),
-        hdOnly(
-            "ue-boom-speaker", "Ultimate Ears BOOM speaker",
-            R.string.demo_model_desc_hd_ue_boom_speaker,
-        ),
-        hdOnly(
-            "gopro-hero-8", "GoPro HERO8",
-            R.string.demo_model_desc_hd_gopro_hero_8,
-        ),
-        hdOnly(
-            "canon-eos-rp-v2", "Canon EOS RP camera",
-            R.string.demo_model_desc_hd_canon_eos_rp_v2,
-        ),
-        hdOnly(
-            "instax-mini-8", "Instax Mini 8 camera",
-            R.string.demo_model_desc_hd_instax_mini_8,
-        ),
-        hdOnly(
-            "dji-mavic-3-v2", "DJI Mavic 3 drone",
-            R.string.demo_model_desc_hd_dji_mavic_3_v2,
-        ),
-        hdOnly(
-            "desktop-3d-printer", "Desktop 3D printer",
-            R.string.demo_model_desc_hd_desktop_3d_printer,
-        ),
-    )),
-    CatalogueShelf(R.string.demo_model_picker_cat_fashion, listOf(
-        hdOnly(
-            "nike-pegasus-36", "Nike Air Zoom Pegasus 36",
-            R.string.demo_model_desc_hd_nike_pegasus_36,
-        ),
-        hdOnly(
-            "converse-chuck-taylor", "Converse Chuck Taylor",
-            R.string.demo_model_desc_hd_converse_chuck_taylor,
-        ),
-        hdOnly(
-            "adidas-high-top", "adidas high-top sneaker",
-            R.string.demo_model_desc_hd_adidas_high_top,
-        ),
-        hdOnly(
-            "reebok-fueltrain", "Reebok FUELTRAIN",
-            R.string.demo_model_desc_hd_reebok_fueltrain,
-        ),
-        hdOnly(
-            "ugg-classic-tall", "UGG Classic Tall boot",
-            R.string.demo_model_desc_hd_ugg_classic_tall,
-        ),
-        hdOnly(
-            "jansport-backpack", "JanSport backpack",
-            R.string.demo_model_desc_hd_jansport_backpack,
-        ),
-        hdOnly(
-            "rolex-watch-v2", "Rolex watch",
-            R.string.demo_model_desc_hd_rolex_watch_v2,
-        ),
-        hdOnly(
-            "moto-helmet-v2", "Motorcycle helmet",
-            R.string.demo_model_desc_hd_moto_helmet_v2,
-        ),
-        hdOnly(
-            "tennis-racket", "Tennis racket",
-            R.string.demo_model_desc_hd_tennis_racket,
-        ),
-        hdOnly(
-            "photorealistic-guitar-v2", "Electric guitar",
-            R.string.demo_model_desc_hd_photorealistic_guitar_v2,
-        ),
-    )),
-)
+private val CATALOGUE_SHELVES = emptyList<CatalogueShelf>()
 
-/** Every HD entry of the Models sheet: the product shelves and Museum & Space. */
-private val HD_STUDIO_MODELS = CATALOGUE_SHELVES.flatMap { it.models } + MUSEUM_VIEWER_MODELS
+private val HD_STUDIO_MODELS = emptyList<BundledViewerModel>()
 
 /** Every entry of the Models sheet: bundled, the product shelves and Museum & Space. */
 private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS + HD_STUDIO_MODELS
@@ -872,28 +647,6 @@ private fun SingleModelSection(
     var loadedUnit by remember { mutableStateOf(ThreeMfUnit.Default) }
     var unitSheetOpen by remember { mutableStateOf(false) }
     var unitAnswered by remember { mutableStateOf(openedModel == null) }
-    // The step a "Surprise me" roll is in, or `null` when none is running (#3825). The pill
-    // narrates it — download, then decode — instead of a static "Finding…". Every exit path
-    // (success, failed download, failed decode, a model picked meanwhile) lands back on `null`,
-    // so the button can never stick in its loading state.
-    var surpriseStage by remember { mutableStateOf<SurpriseStage?>(null) }
-    val surpriseInFlight = surpriseStage != null
-    // The roll in flight, kept so a model picked from the sheet cancels it (#4034): a roll that
-    // finished after the pick used to replace the model the user had just chosen.
-    var surpriseJob by remember { mutableStateOf<Job?>(null) }
-    // The registry entry the last roll put on screen and the file it streamed, for the credit
-    // line: every pick is CC-BY, and the licence wants the author named.
-    var surprisePick by remember { mutableStateOf<Pair<SketchfabSlug, String>?>(null) }
-    // The next roll's model, downloaded while the user looks at this one (#4034).
-    val surprisePrefetch = remember { SurprisePrefetch() }
-    // Stops a roll the user has overridden by choosing a model (#4034).
-    val cancelSurprise: () -> Unit = {
-        surpriseJob?.cancel()
-        surpriseJob = null
-        surpriseStage = null
-        surprisePick = null
-    }
-
     // `DemoSettings.cameraDistance` is process-global — Geometry, Camera & Gestures and the Park
     // section all read it. Until #3426 only the slider could write it, which is a deliberate act;
     // now a pinch does too, so the section has to clean up after itself or a two-finger gesture
@@ -916,8 +669,6 @@ private fun SingleModelSection(
             availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
     }
     val scope = rememberCoroutineScope()
-    val service = remember(context) { SketchfabService.getInstance(context) }
-    val hasSketchfabKey = remember { SketchfabConfig.apiKey != null }
 
     // The streamed model is loaded via the URL overload. This MUST be called
     // unconditionally — wrapping a @Composable in `streamedFileUrl?.let { }`
@@ -936,8 +687,6 @@ private fun SingleModelSection(
         wakeRenderLoop = renderInvalidator::requestRender,
     ) { rejected ->
         // The file loaded as nothing, or as a box with no size: the previous model stays up.
-        if (surprisePick?.second == rejected) surprisePick = null
-        if (surpriseStage == SurpriseStage.Decoding) surpriseStage = null
     }
     val streamedModelInstance = streamedModel?.instance
     // The selected bundled model (the leather armchair at launch). Loaded
@@ -1195,20 +944,7 @@ private fun SingleModelSection(
     // gesture, so this slider is the only way QA flows can exercise zoom.
     val sliderDistance = DemoSettings.cameraDistance
 
-    // Per-demo offline indicator chip (#1152 Stage 3): hide while we're on
-    // the bundled hero only (no Surprise tap yet). Once the user kicks a
-    // streamed roll the chip surfaces "Streaming…" → "Streamed (cached)".
-    // When no key is configured, "Surprise me" is disabled in the controls
-    // and we never enter the streaming branch — chip stays hidden.
-    //
-    // NOT an [AssetSourceProbe] site, deliberately — do not "finish" #2989 by routing
-    // this one through it too. "Surprise me" draws from registry entries since #4034
-    // ([SURPRISE_POOL]), but `pickSurpriseModel` still calls `SketchfabService.downloadModel`
-    // directly and never stages the entry's bundled fallback: a failure yields `null`,
-    // `streamedFileUrl` keeps its value, and the model already on screen simply stays. So
-    // this chip can never render a stand-in under a "Streamed" label — there is no origin to
-    // get wrong, which is the probe's entire reason to exist. The other three sites go through `SketchfabAssetResolver`, whose every
-    // failure path DOES end at a fallback file, and they do share the probe.
+    // Bundled showcase picks need no source chip; user-opened files carry their own title.
     val assetSource = when {
         // The user's own file is neither streamed nor bundled: its origin is the title bar,
         // which names the file. A "Streamed" chip over a local file would simply be false.
@@ -1369,48 +1105,18 @@ private fun SingleModelSection(
                 if (unitSheetOpen) { unitSheetOpen = false; unitAnswered = true }
             }
             modelSwapped -> {
-                cancelSurprise()
                 onSelectModel(BUNDLED_VIEWER_MODELS.first())
                 streamedFileUrl = null
             }
         }
     }
 
-    // The floating pill's roll. Since #3828 it is the only "Surprise me". Since #4034 it draws
-    // from a curated pool of small single objects, in shuffle-bag order, and it no longer closes
-    // the Models sheet when it lands: the sheet open at that point is one the user opened during
-    // the roll, and picking a model in it cancels the roll.
+    // Draw from the six offline showcase models in shuffle-bag order, avoiding the current model.
     val rollSurprise: () -> Unit = {
-        if (!surpriseInFlight) {
-            surpriseStage = SurpriseStage.Fetching(name = "", cached = false)
-            surpriseJob = scope.launch {
-                val pick = pickSurpriseModel(service, surprisePrefetch) { surpriseStage = it }
-                if (pick == null) {
-                    surpriseStage = null
-                    return@launch
-                }
-                // The same file twice keeps the instance already on screen: nothing to decode.
-                surpriseStage = if (pick.second == streamedFileUrl) null else SurpriseStage.Decoding
-                surprisePick = pick
-                if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
-                streamedFileUrl = pick.second
-                // Warm the next roll while this model is looked at.
-                surprisePrefetch.warm(scope, service)
-            }
-        }
-        Unit
-    }
-    // The step after the download happens in the loader, not in the roll coroutine: the GLB is
-    // parsed and its textures uploaded, and only then does [rememberStreamedModelInstance] hand
-    // the model over. The narration ends when the model on screen is the one this roll fetched.
-    LaunchedEffect(streamedModel, surpriseStage) {
-        if (surpriseStage != SurpriseStage.Decoding) return@LaunchedEffect
-        if (streamedModel != null && streamedModel.location == streamedFileUrl) {
-            surpriseStage = null
-        } else {
-            // A backstop only: a failed load reports itself through the rejection above.
-            delay(SURPRISE_STEP_TIMEOUT_MS)
-            surpriseStage = null
+        streamedFileUrl = null
+        if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
+        SurpriseRolls.next(selectedModel.assetPath)?.let { path ->
+            onSelectModel(BUNDLED_VIEWER_MODELS.first { it.assetPath == path })
         }
     }
 
@@ -1501,38 +1207,8 @@ private fun SingleModelSection(
         // in and out with the standard M3 enter/exit instead of appearing and vanishing
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
-        bottomOverlay = if (hasSketchfabKey || animationNames.isNotEmpty() || hdPillShown) {{
-            // #3585 — "Surprise me" was reachable only from the third row of a sheet the
-            // user had to open first, and it is the one action of this viewer that makes
-            // people keep tapping. A glass pill floating over the scene re-rolls without
-            // opening anything. It is the only entry point since #3828: a second copy at the
-            // top of the Models sheet read as two different features.
-            // The dock is full (Models, Lighting, Animate, Recenter) and AR owns the
-            // accent, so a fifth labelled dock item is not available — DESIGN.md caps the
-            // dock at four plus the accent. The pill is theme-independent like every
-            // other piece of chrome over a live viewport. Hidden without a Sketchfab key
-            // (App Store / F-Droid builds): there is no catalogue to surprise anyone with.
-            // CC-BY wants the author named wherever the model is shown (#4034): a Surprise pick
-            // carries its credit while it is on screen, above the pill that rolled it.
-            val credit = surprisePick?.first?.takeIf {
-                !surpriseInFlight && streamedModel?.location == surprisePick?.second &&
-                    streamedFileUrl == surprisePick?.second
-            }
-            if (hasSketchfabKey && credit != null) {
-                GlassPill(Modifier.padding(horizontal = SceneViewTokens.Space.md)) {
-                    Text(
-                        text = stringResource(
-                            R.string.demo_model_viewer_surprise_credit,
-                            credit.displayName,
-                            credit.author,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlass,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        bottomOverlay = {
+            // The six bundled showcase models are available to Surprise me in every build.
             // HD pack: while an HD entry shows its stand-in, the pill names the HD model and says
             // how far along it is ("Flight Helmet · downloading 34 %"). Tapping it when nothing is
             // running asks to download now, with the size stated first. It stays on "loading"
@@ -1574,14 +1250,11 @@ private fun SingleModelSection(
                         .let { if (hdPillBusy || hdLoadFailed) it else stringResource(R.string.hd_pill_hint, it) },
                 )
             }
-            if (hasSketchfabKey) {
+            run {
                 GlassActionPill(
                     icon = Icons.Filled.Shuffle,
-                    label = surpriseStage?.let { surpriseStageText(it) }
-                        ?: stringResource(R.string.demo_model_viewer_surprise),
+                    label = stringResource(R.string.demo_model_viewer_surprise),
                     onClick = { logControl("surprise"); rollSurprise() },
-                    loading = surpriseInFlight,
-                    progress = (surpriseStage as? SurpriseStage.Fetching)?.fraction,
                     contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
                 )
             }
@@ -1604,7 +1277,7 @@ private fun SingleModelSection(
                         }
                     })
             }
-        }} else null,
+        },
         dockAccent = DockItem(Icons.Filled.ViewInAr, "View in AR", {
             logControl("view_in_ar")
             // An opened file goes to AR as itself, at the size it actually is. That measurement
@@ -2035,17 +1708,17 @@ private fun SingleModelSection(
         onSelect = {
             HdPackPerfProbe.start(it.key)
             if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
-            cancelSurprise(); onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
+            onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
             // tap the user has no reason to look for (see HdPack.fetchOnWifi).
             val hdId = it.hdAssetId
             if (it.assetPath == null && hdId != null) HdPack.fetchOnWifi(context, hdId)
         },
-        onScene = { cancelSurprise(); modelSheetOpen = false; onModeChange(it.mode()) },
+        onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
         onDismiss = { modelSheetOpen = false },
-        catalogueShelves = CATALOGUE_SHELVES.takeIf { hdStore != null }.orEmpty(),
-        museumModels = MUSEUM_VIEWER_MODELS.takeIf { hdStore != null }.orEmpty(),
+        catalogueShelves = emptyList(),
+        museumModels = emptyList(),
     )
     if (hdDialogOpen && hdStore != null) {
         HdPackDownloadDialog(
@@ -2242,6 +1915,7 @@ private fun rememberBundledModel(
         try {
             created = buffer?.let { runCatching { modelLoader.createModelInstance(it) }.getOrNull() }
             if (created != null) {
+                io.github.sceneview.demo.common.muteShowcasePlantLights(path, created)
                 // The frame loop pumps the upload (`ModelLoader.updateLoad`) only while it runs,
                 // and a model not in the scene yet does not wake an on-demand loop: ask for frames
                 // until the upload is done, as the streamed loader does (#4034).
@@ -2292,116 +1966,7 @@ private fun io.github.sceneview.model.ModelInstance.hasFramableBounds(): Boolean
 /** Longest the viewer keeps the previous model up while a streamed one uploads its textures. */
 private const val STREAMED_TEXTURES_TIMEOUT_MS = 20_000L
 
-/**
- * The step a "Surprise me" roll is in (#3825). Each value is a stage the code is really
- * in — a byte stream, then a parse and texture upload — never a timed script. There is no
- * search step since #4034: the roll draws from [SURPRISE_POOL].
- */
-private sealed interface SurpriseStage {
-    /**
-     * `SketchfabService.downloadModel` is in flight for [name]: a download, or a cache read
-     * when [cached]. [totalBytes] is `-1` until the CDN reports a `Content-Length`.
-     */
-    data class Fetching(
-        val name: String,
-        val cached: Boolean,
-        val bytesRead: Long = 0L,
-        val totalBytes: Long = -1L,
-    ) : SurpriseStage {
-        /** Download progress in `0..1`, or `null` while the size is unknown. */
-        val fraction: Float? get() = if (!cached && totalBytes > 0L) bytesRead.toFloat() / totalBytes else null
-    }
-
-    /** The GLB is on disk; gltfio is parsing it and uploading its textures. */
-    data object Decoding : SurpriseStage
-}
-
-/** The narration line for [stage]. */
-@Composable
-private fun surpriseStageText(stage: SurpriseStage): String = when (stage) {
-    is SurpriseStage.Fetching -> {
-        val name = stage.name.shortModelName()
-        when {
-            stage.cached -> stringResource(R.string.demo_model_viewer_surprise_cached, name)
-            stage.totalBytes > 0L -> stringResource(
-                R.string.demo_model_viewer_surprise_downloading_sized,
-                name,
-                android.text.format.Formatter.formatShortFileSize(LocalContext.current, stage.totalBytes),
-            )
-            else -> stringResource(R.string.demo_model_viewer_surprise_downloading, name)
-        }
-    }
-    SurpriseStage.Decoding -> stringResource(R.string.demo_model_viewer_surprise_decoding)
-}
-
-/**
- * A Sketchfab title short enough to leave room for the rest of the sentence on one line.
- *
- * Cut at a word boundary and before an unclosed parenthesis, with no ellipsis of its own:
- * the narration line already ends in one, and "Winter Girl (free dow…" followed by the
- * animated dots read as a double ellipsis on the emulator.
- */
-private fun String.shortModelName(): String {
-    val name = trim()
-    if (name.length <= SURPRISE_NAME_MAX_CHARS) return name
-    val cut = name.take(SURPRISE_NAME_MAX_CHARS).let { it.substringBeforeLast(' ', it) }
-    val openParen = cut.lastIndexOf('(')
-    val balanced = if (openParen > 0 && cut.indexOf(')', openParen) < 0) cut.take(openParen) else cut
-    return balanced.trimEnd().ifEmpty { name.take(SURPRISE_NAME_MAX_CHARS) }
-}
-
-private const val SURPRISE_NAME_MAX_CHARS = 22
-
-/** How long a post-download step may run before the roll gives up narrating it. */
-private const val SURPRISE_STEP_TIMEOUT_MS = 30_000L
-
 private const val SURPRISE_POLL_MS = 100L
-
-/**
- * Surprise-me coroutine (#4034). Takes the next model from the shuffle bag over
- * [SURPRISE_POOL], streams it through [SketchfabService.downloadModel] into the on-disk cache,
- * and returns the entry with its `file://` URL, or `null` when nothing could be fetched: the
- * model on screen then simply stays.
- *
- * A download is abandoned past [SURPRISE_MAX_BYTES] or [SURPRISE_DOWNLOAD_TIMEOUT_MS]; the one
- * retry asks the bag for a model already on disk, so a bad network costs one attempt, not the
- * old fall-through across three searches. A download the [prefetch] already has in flight is
- * awaited rather than started twice.
- *
- * [onStage] is told each step as it starts, and the download's byte count as it streams (from
- * `Dispatchers.IO` — snapshot state is safe to write from there).
- */
-private suspend fun pickSurpriseModel(
-    service: SketchfabService,
-    prefetch: SurprisePrefetch,
-    onStage: (SurpriseStage) -> Unit,
-): Pair<SketchfabSlug, String>? {
-    val bag = SurpriseRolls.bag
-    repeat(SURPRISE_ATTEMPTS) { attempt ->
-        val slug = (if (attempt == 0) bag.next() else bag.next { service.isCached(it.uid) }) ?: return null
-        onStage(SurpriseStage.Fetching(slug.displayName, cached = service.isCached(slug.uid)))
-        val file = withTimeoutOrNull(SURPRISE_DOWNLOAD_TIMEOUT_MS) {
-            runCatching {
-                prefetch.inFlight(slug.uid)?.await() ?: service.downloadModel(slug.uid) { read, total ->
-                    checkSurpriseSize(read, total)
-                    onStage(
-                        SurpriseStage.Fetching(slug.displayName, cached = false, bytesRead = read, totalBytes = total),
-                    )
-                }
-            }.getOrNull()
-        }
-        // `runCatching` swallows a cancellation too: a roll the user overrode stops here.
-        currentCoroutineContext().ensureActive()
-        if (file != null) return slug to file.toURI().toString()
-    }
-    return null
-}
-
-/** One download, then one retry from the cache. */
-private const val SURPRISE_ATTEMPTS = 2
-
-/** The pool's largest file is 5.2 MB: past this, the network is the problem, not the file. */
-private const val SURPRISE_DOWNLOAD_TIMEOUT_MS = 15_000L
 
 /** The Park's garden: Poly Haven's "Chinese Garden" (CC0), the viewer's first environment too. */
 private const val PARK_ENVIRONMENT = "environments/chinese_garden_2k.hdr"
@@ -2423,63 +1988,11 @@ private val PARK_LAWN_COLOR = Color(0xFF435646)
 // ─── Multi-Model section ──────────────────────────────────────────────────────
 // Formerly MultiModelDemo (id `multi-model`).
 //
-// Composes a "Park" scene from the 4 glTF assets in [SampleAssets]' `park` category:
-// a pair of oaks at the back, a bench in front of them, a street lamp and a fern, on a
-// round lawn in a garden (#4103). Until #4103 it was four unrelated tree scans at four
-// unrelated sizes in the grey softbox studio, which read as a product shoot, not a park.
-//
-// The layout is positional and fixed ([PARK_SLOTS]); WHICH model stands in each slot
-// is the registry's call ([ParkSlot.uid]). Nothing here names a species: the
-// visibility chips read their label off the resolved [SketchfabSlug.displayName], the
-// same curated-English name the Credits sheet lists, so a registry edit
-// renames the chip with the model. Until a slug resolves the chip falls back to a
-// positional "Model N". They used to be hardcoded "Tree" / "Bench" / "Dog" / "Bird"
-// from a composition the registry stopped holding — four oaks named after a bench and
-// a dog, with no bench and no dog on screen (#2933).
-//
-// ⚠️ WHAT loads depends on the build. With a Sketchfab API key the resolver streams
-// the `park` category — oaks, bench, lamp and fern. Without one it substitutes each
-// slug's BUNDLED fallback: the Ranger, the sheen chair, a lantern and a shiba. Same demo id,
-// same layout, completely different picture — worth knowing before reading a
-// screenshot of this section as evidence of anything (#2913). The chip label names
-// the CATALOGUE ENTRY, not the geometry, so on a fallback build it still reads
-// "Oak Trees" over a lantern; the scaffold's asset-source pill is what tells the two
-// apart, and it is wired here for exactly that reason — off the RESOLVED FILE, not
-// off whether a key is configured, because a keyed build whose download fails lands
-// on the same stand-ins.
-//
-// Lighting and backdrop come from `chinese_garden_2k.hdr`: trees, a pond and a pavilion
-// under daylight, so the park stands in a garden and is lit like one. The lawn and one
-// contact shadow per model put the four of them on the same ground.
-//
-// Framing fits the whole formation (#3923): the camera is placed per viewport
-// from the formation's layout bounds, before any model loads — see [parkCamera].
-// Until #3923 it covered the frame with the tallest model instead, which put the
-// lens inside the streamed trees and cropped the fallbacks to two lanterns
-// (#2913 had made that distance aspect-aware). Before #2913 the
-// section aimed a fixed camera at `(0, 0, -1.5)` while the library's
-// `autoCenterContent` had already moved the models onto the world origin, which
-// left the lens ~0.6 m from the content centroid — inside the subject. Whichever
-// model sat on the pivot filled the frame as one featureless slab of its own
-// material, with the rest of the viewport falling on the HDRI backdrop.
-//
-// Controls:
-// - Visibility chips per model (toggle individual nodes off / on)
-// - "Spin scene" toggle — slow circular auto-rotation of the whole formation,
-//   lets the viewer walk around the display without touching the screen
-//
-// The previous "tabletop" composition (shiba + lantern + helmet + dragon, all
-// bundled) is replaced by the streamed `park` category from [SampleAssets].
-// Offline fallback is per-slug (`shiba.glb` / `khronos_lantern.glb` /
-// `quaternius_ranger.glb` etc.) so the demo still renders four nodes when no
-// Sketchfab key is configured — the visual swap is documented in the CHANGELOG
-// but the user-visible behaviour stays "4 nodes, 4 chips, 1 spin toggle".
-//
-// Streaming pipeline (Stage 2, issue #1152) — the resolver returns the
-// downloaded GLB or the registered bundled fallback (see [SketchfabAssetResolver]
-// Kdoc). The whole scene is keyed by the slug uid, so a registry edit
-// re-resolves exactly the affected nodes.
-
+// Three streamed `park` models from SampleAssets: oaks, a street lamp and a fern, without the
+// retired bench. PARK_SLOTS binds each registry uid to its layout, loader and visibility chip.
+// The resolver supplies the registered per-slug fallback when streaming is unavailable, and the
+// asset-source pill reports the resolved files. The Chinese Garden sky, lawn and camera fit
+// remain shared across the formation; visibility and whole-scene rotation operate per slot.
 @Composable
 private fun MultiModelSection(
     onBack: () -> Unit,
@@ -2497,11 +2010,11 @@ private fun MultiModelSection(
         if (modelSheetOpen) modelSheetOpen = false else onModeChange(ModelViewerMode.Single)
     }
     // One flag per SLOT, not per species — index i pairs with PARK_SLOTS[i] and
-    // slugs[i]. A SnapshotStateList keeps the four flags in one stable `remember`
+    // slugs[i]. A SnapshotStateList keeps the three flags in one stable `remember`
     // slot, so toggling a chip recomposes the scene content without re-running the
     // loaders. It carries a single state record for the whole list, so a toggle
-    // invalidates every reader of it rather than just the chip that changed — four
-    // booleans in a demo, so the extra recomposition is not worth four `remember`s.
+    // invalidates every reader of it rather than just the chip that changed — three
+    // booleans in a demo, so the extra recomposition is not worth three `remember`s.
     val visible = remember { List(PARK_SLOTS.size) { true }.toMutableStateList() }
     var spinScene by remember { mutableStateOf(true) }
 
@@ -2553,13 +2066,11 @@ private fun MultiModelSection(
         rememberSlugFile(slugs[0]),
         rememberSlugFile(slugs[1]),
         rememberSlugFile(slugs[2]),
-        rememberSlugFile(slugs[3]),
     )
     val instances = listOf(
         rememberFileModelInstance(modelLoader, files[0]),
         rememberFileModelInstance(modelLoader, files[1]),
         rememberFileModelInstance(modelLoader, files[2]),
-        rememberFileModelInstance(modelLoader, files[3]),
     )
 
     // A garden, drawn as the skybox and lighting the models: the park reads as outdoors
@@ -2596,10 +2107,10 @@ private fun MultiModelSection(
     // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
     // FILES — two different signals on purpose, which is what makes this a MOVING
     // verdict during load: a slot that falls back last flips the pill Streaming →
-    // Built-in after the fact. All four slots are streamed `park` slugs, so the whole
+    // Built-in after the fact. All three slots are streamed `park` slugs, so the whole
     // list is passed; none is a bundled-by-design slot.
     //
-    // Whole-scene and pessimistic (see the probe): one fallen-back slot out of four
+    // Whole-scene and pessimistic (see the probe): one fallen-back slot out of three
     // reads "Built-in model" for all of them, and the pill never says which one swapped.
     val assetSource = if (slugs.all { it == null }) {
         null
@@ -2628,7 +2139,7 @@ private fun MultiModelSection(
             // (the registry's own name), never from a hardcoded noun — the
             // registry decides what stands in each slot, so it decides the label
             // too. Horizontally scrolling because
-            // catalogue names run long ("Simple Park Bench") and four of them do not
+            // catalogue names run long ("Oak Trees") and three of them do not
             // fit a portrait phone width without clipping. `OverflowChipRow` fades
             // the overflowing edge so the off-screen chip is discoverable (#2944).
             OverflowChipRow {
@@ -2707,7 +2218,7 @@ private fun MultiModelSection(
                 environment = activeEnvironment,
                 // OFF on purpose (#2913). The library's auto-centre pass translates the content
                 // root so the union centroid lands on the orbit pivot, using whatever bounds have
-                // materialised on the first non-empty frame — with four models streaming in
+                // materialised on the first non-empty frame — with three models streaming in
                 // independently, WHICH bounds those are is a race. This scene places its own
                 // models around the origin below, so the composition no longer depends on that
                 // race, and the camera can be aimed at a centre that is known before load.
@@ -2715,17 +2226,17 @@ private fun MultiModelSection(
                 cameraManipulator = cameraManipulator,
             ) {
                 // Grove arrangement, centred on the world origin: the hero model at the back of
-                // the formation, the three smaller ones in a front row, every one of them
+                // the formation, the two smaller ones in a front row, every one of them
                 // bottom-aligned onto a shared ground plane at y = -PARK_HEIGHT / 2.
                 //
                 // sceneYaw rotates each model AROUND that centre by treating its (x, z) as polar
-                // coords, so the formation turns like a turntable. The hero sits 0.2 m off the
+                // coords, so the formation turns like a turntable. The hero sits 0.45 m off the
                 // pivot, so it sweeps a small circle rather than staying put, and the framing
                 // (PARK_BOUNDS, the formation at rest) lets its corners brush the edges mid-spin.
                 // Per-model rotation cancels the yaw on its own Y so each piece keeps facing
                 // the camera.
                 //
-                // Indexed off PARK_SLOTS rather than four named locals, so visibility, loaded
+                // Indexed off PARK_SLOTS rather than named locals, so visibility, loaded
                 // instance and layout can only ever be read for the SAME slot (#2933).
                 val displays = PARK_SLOTS.mapIndexed { index, slot ->
                     val isFallback = files[index]?.let(SketchfabAssetResolver::isBundledFallback) == true
@@ -2748,7 +2259,7 @@ private fun MultiModelSection(
                 // do not. Two ways that used to fire here:
                 //   · dropping a hidden slot's call shifted every later ModelNode onto the
                 //     preceding group with a DIFFERENT instance, re-keying the remember and
-                //     destroying all four;
+                //     destroying every instance;
                 //   · unmounting a hidden slot destroyed its own renderables, so toggling the
                 //     chip back on rendered nothing.
                 // The instances come from a `produceState` whose keys never change again, so
@@ -2820,8 +2331,8 @@ private fun MultiModelSection(
         onSelect = { modelSheetOpen = false; onOpenModel(it) },
         onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
         onDismiss = { modelSheetOpen = false },
-        catalogueShelves = CATALOGUE_SHELVES.takeIf { rememberHdPackStore() != null }.orEmpty(),
-        museumModels = MUSEUM_VIEWER_MODELS.takeIf { rememberHdPackStore() != null }.orEmpty(),
+        catalogueShelves = emptyList(),
+        museumModels = emptyList(),
     )
 }
 

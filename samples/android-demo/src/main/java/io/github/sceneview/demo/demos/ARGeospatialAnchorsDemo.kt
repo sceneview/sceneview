@@ -548,8 +548,8 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/polyhaven_metal_stool_02.glb"
-    val rooftopModel = "models/rivet_arc_floor_lamp.glb"
+    val terrainModel = "models/khronos_car_concept.glb"
+    val rooftopModel = "models/khronos_car_concept.glb"
 
     GeospatialScreen(
         onBack = onBack,
@@ -714,12 +714,12 @@ private fun GeospatialSection(
                     }
                     drop.terrainNode?.let { node ->
                         TerrainAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, 0.45f)
+                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, 1f)
                         }
                     }
                     drop.rooftopNode?.let { node ->
                         RooftopAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, 1.8f)
+                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, 1f)
                         }
                     }
                 }

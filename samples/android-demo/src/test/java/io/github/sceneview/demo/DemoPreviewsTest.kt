@@ -156,12 +156,12 @@ class DemoPreviewsTest {
 
     @Test
     fun `a shared model poster is reused across themes`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("ar-placement"))
+        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val decodes = decodeThreads.size
         var dark by mutableStateOf(false)
         val observed = CopyOnWriteArrayList<Pair<Boolean, Painter?>>()
-        val demo = ALL_DEMOS.first { it.id == "ar-placement" }
+        val demo = ALL_DEMOS.first { it.id == "ar-depth-of-field" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
                 val painter = demo.previewPainter(dark = dark)
@@ -199,12 +199,12 @@ class DemoPreviewsTest {
 
     @Test
     fun `a cutout leaves its margin transparent on any card background`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("animation-physics"))
+        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = ALL_DEMOS.first { it.id == "animation-physics" }.previewPainter()
+                val painter = ALL_DEMOS.first { it.id == "ar-depth-of-field" }.previewPainter()
                 SideEffect { observed += painter }
             }
         }

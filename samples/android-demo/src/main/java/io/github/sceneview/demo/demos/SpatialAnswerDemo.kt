@@ -193,7 +193,7 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
     val instance = asset?.let { rememberModelInstance(loader, SpatialAssets.paths.getValue(it.assetId)) }
     val size = when (val subject = spec.subject) {
         is SpatialObject.Box -> Size(subject.sizeM[0], subject.sizeM[1], subject.sizeM[2])
-        is SpatialObject.Asset -> instance?.asset?.restPoseBoundingBox?.halfExtent?.let { Size(it[0] * 2, it[1] * 2, it[2] * 2) }
+        is SpatialObject.Asset -> instance?.asset?.restPoseBoundingBox?.halfExtent?.let { maxOf(it[0], it[1], it[2]).let { longest -> Size(it[0] / longest, it[1] / longest, it[2] / longest) } }
     }
     val colors = MaterialTheme.colorScheme
     // MaterialLoader owns these instances; all creation occurs in composition on the main thread.
@@ -264,7 +264,7 @@ private fun SceneScope.DimensionedObject(
     val w = size.x; val h = size.y; val d = size.z
     val annotationScale = maxOf(w, h, d)
     if (instance != null) {
-        ModelNode(instance, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f),
+        ModelNode(instance, scaleToUnits = 1f, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f),
             apply = { if (ar) materialInstances = materialInstances.map { slots -> slots.map { fill } } })
     } else {
         // The object's own silhouette at the given size, not a bounding cube.
