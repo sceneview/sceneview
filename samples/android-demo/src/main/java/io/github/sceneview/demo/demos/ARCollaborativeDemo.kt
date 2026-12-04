@@ -155,7 +155,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
     // Each viewer's own objects, oldest first, and how many it has placed so far.
     val ownKeys = remember(alice, bob) { List(2) { ArrayDeque<String>() } }
     val placedCount = remember(alice, bob) { IntArray(2) }
-    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Armchair) }
+    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Car) }
 
     fun seedLivingRoom() {
         ownKeys[0].forEach { alice.removeNode(it) }
@@ -173,7 +173,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         val chairKey = "bob-${placedCount[1]++}"
         bob.placeNode(
             nodeKey = chairKey,
-            modelKey = CollaborativePiece.Armchair.key,
+            modelKey = CollaborativePiece.Car.key,
             translation = floatArrayOf(0.42f, 0f, 0.24f),
             quaternion = yawQuaternion(-140f),
         )

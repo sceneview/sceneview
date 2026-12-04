@@ -121,6 +121,7 @@ import io.github.sceneview.material.setMetallic
 import io.github.sceneview.material.setReflectance
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace

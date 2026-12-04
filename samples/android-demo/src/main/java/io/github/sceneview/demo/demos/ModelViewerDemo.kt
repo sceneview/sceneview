@@ -79,6 +79,7 @@ import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberView
 import io.github.sceneview.model.model
 import io.github.sceneview.Aabb
