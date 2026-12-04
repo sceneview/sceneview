@@ -214,6 +214,33 @@
       "author": "Mr. Max"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/khronos_car_concept.glb",
+      "scope": "android",
+      "sha256": "97ce491be02a3e78825fb1dfdfb377033622c2511211c865b7b21caf8e61dbcd",
+      "size": 5014968,
+      "source": "",
+      "license": "",
+      "author": ""
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_chronograph_watch.glb",
+      "scope": "android",
+      "sha256": "8e875fcd83efb433afed9ef1c18b2c2b2e075e2bf48371cadfd2a3cf529f1aef",
+      "size": 7446368,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_diffuse_transmission_plant.glb",
+      "scope": "android",
+      "sha256": "3317ed7aa7a113eb87703a8ec67bbac614ca1ba42ec30efceaa1a01b2eddec73",
+      "size": 3066444,
+      "source": "",
+      "license": "",
+      "author": ""
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
       "scope": "android",
       "sha256": "d4dda1047f1ae22a8c6a69457396300d1c36d9aceb79432938880e7f734daee2",
@@ -250,6 +277,15 @@
       "author": "Microsoft"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/khronos_materials_variants_shoe.glb",
+      "scope": "android",
+      "sha256": "e1d7cb190382111e5a5b37b51e9a7f007f7eb2ab1b6185e0188e8d0a0d1265a7",
+      "size": 7833592,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
+      "license": "CC-BY-4.0",
+      "author": "Shopify"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/khronos_sheen_chair.glb",
       "scope": "android",
       "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
@@ -257,6 +293,15 @@
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
       "license": "CC0-1.0",
       "author": "Wayfair, LLC (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_sunglasses.glb",
+      "scope": "android",
+      "sha256": "25d72dd0869c99f94a3c0d6dfe0707714eca056e531f6ff77e7545719c86ab8c",
+      "size": 371188,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_toy_car.glb",
