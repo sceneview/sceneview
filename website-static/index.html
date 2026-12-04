@@ -135,7 +135,7 @@
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
     // engine and modelLoader come from the SceneView scope
-    rememberModelInstance(modelLoader, "models/SheenChair.glb")?.let { model -&gt;
+    rememberModelInstance(modelLoader, "models/CarConcept.glb")?.let { model -&gt;
         ModelNode(
             modelInstance = model,
             scaleToUnits = 1.0f,
@@ -146,15 +146,15 @@
 <div class="sdk-controls">
 <label for="home-model">Model</label>
 <span class="select-control"><select class="field" id="home-model">
-<option value="SheenChair">Sheen chair</option><option value="Fox">Fox</option><option value="ToyCar">Toy car</option>
+<option value="CarConcept">Car Concept</option><option value="SunglassesKhronos">Sunglasses</option><option value="MaterialsVariantsShoe">Shoe</option>
 </select></span>
 <label for="home-scale">scaleToUnits <output id="home-scale-value">1.0f</output></label>
 <input id="home-scale" type="range" min="0.5" max="1.4" step="0.1" value="1">
 </div></div>
 <div>
 <div class="scene-slot sdk-demo-stage" id="home-demo">
-<img class="scene-poster" src="/assets/home/vp-chair.webp" width="1200" height="960" alt="Sheen chair, the selected sample model">
-<canvas id="home-canvas" aria-label="Sheen chair in 3D. Drag to orbit." tabindex="0"></canvas>
+<img class="scene-poster" src="/models/platforms/thumbnails/CarConcept.webp" width="1200" height="960" alt="Car Concept, the selected sample model">
+<canvas id="home-canvas" aria-label="Car Concept in 3D. Drag to orbit." tabindex="0"></canvas>
 </div>
 <p class="note" id="home-scene-status" role="status">Browser preview · Filament.js. Model files belong in your Android assets/models folder.</p>
 </div></div>
@@ -162,7 +162,7 @@
 </section>
 <section class="section"><h2>Explore in the browser</h2>
 <div class="app-grid">
-<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/home/vp-chair.webp" width="1200" height="960" loading="lazy" alt="Sheen chair rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot" src="/models/platforms/thumbnails/CarConcept.webp" width="1200" height="960" loading="lazy" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
 <article class="card"><a href="/view.html"><img class="app-shot" src="/assets/home/vp-car.webp" width="1200" height="800" loading="lazy" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
 </div></section>
 <section class="section" id="built-with-sceneview"><h2>Built with SceneView</h2><p>See SceneView in apps for Android.</p>
