@@ -997,6 +997,7 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .masthead--app nav a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
 .masthead--app nav a:hover{color:var(--text);}
 
+@property --sdk-home-angle{syntax:"<angle>";initial-value:0deg;inherits:false;}
 /* Hero A: Expo's app journey, from catalogue to the user's space. */
 @layer components {
 .sdk-home .sdk-intro{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;}
@@ -1006,11 +1007,12 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 /* Linear: staggered product frames, restrained perspective and ≤6px parallax. */
 .sdk-home .sdk-phone{position:relative;min-width:0;overflow:hidden;border:1px solid var(--outline);border-radius:var(--radius-sheet);padding:var(--space-4);background:var(--surface);color:var(--text);box-shadow:var(--shadow-sheet);transform:translate(var(--pointer-x,0px),var(--pointer-y,0px)) rotateY(3deg) rotateZ(-2deg);transition:transform 300ms var(--ease);}
 .sdk-home .sdk-ar-phone{margin-top:var(--space-32);transform:translate(var(--pointer-x,0px),var(--pointer-y,0px)) rotateY(-3deg) rotateZ(2deg);}
-/* Raycast: slow glass reflection and a moving rim light on hover. */
-.sdk-home .sdk-phone::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;border:1px solid color-mix(in srgb,var(--text) 20%,transparent);background:linear-gradient(115deg,transparent 30%,color-mix(in srgb,var(--text) 7%,transparent) 43%,transparent 56%);background-size:250% 100%;background-position:100% 0;transition:background-position 1600ms var(--ease);}
-.sdk-home .sdk-phone-status{display:flex;align-items:center;justify-content:space-between;padding:var(--space-8) var(--space-12);font:var(--web-small);}
-.sdk-home .sdk-phone-status i{width:var(--space-8);height:var(--space-8);border-radius:var(--radius-full);background:var(--text);}
-.sdk-home .sdk-phone-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:var(--space-12) var(--space-8);font:var(--web-small);border-bottom:1px solid var(--hairline);}
+/* Raycast / visionOS: frosted frame, double rim, soft layered shadows. */
+.sdk-home .sdk-phone{backdrop-filter:blur(20px);background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:var(--outline);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 25%,transparent),0 8px 20px color-mix(in srgb,var(--stage) 18%,transparent),0 24px 48px color-mix(in srgb,var(--stage) 24%,transparent),var(--shadow-sheet);}
+.sdk-home .sdk-phone::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;border:1px solid color-mix(in srgb,var(--text) 20%,transparent);background:linear-gradient(115deg,color-mix(in srgb,var(--text) 12%,transparent),transparent 14%,transparent 86%,color-mix(in srgb,var(--text) 10%,transparent));background-size:250% 100%;background-position:100% 0;transition:background-position 1600ms var(--ease);}
+.sdk-home .sdk-phone-status{position:relative;display:flex;align-items:center;justify-content:space-between;padding:var(--space-4) var(--space-12);font:var(--web-small);}
+.sdk-home .sdk-phone-status i{position:absolute;left:50%;transform:translateX(-50%);width:var(--space-8);height:var(--space-8);border-radius:var(--radius-full);background:var(--text);}
+.sdk-home .sdk-phone-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:var(--space-8);font:var(--web-small);border-bottom:1px solid var(--hairline);}
 .sdk-home .sdk-product-render{position:relative;aspect-ratio:1/1.05;overflow:hidden;background:var(--stage);}
 .sdk-home .sdk-product-render img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity 250ms linear;}
 .sdk-home [data-car=pearl]{opacity:0;}
@@ -1021,21 +1023,31 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .sdk-home .sdk-product-title>b{font:var(--web-headline);}
 .sdk-home .sdk-product-title>span{color:var(--text-dim);}
 .sdk-home .sdk-finishes{display:flex;gap:var(--space-8);}
-/* Vercel / Framer: crisp variant selection, lifted crop, no spring. */
-.sdk-home .sdk-finishes button{display:flex;align-items:center;justify-content:center;gap:var(--space-4);min-width:0;min-height:44px;flex:1;padding:var(--space-4);border:1px solid var(--outline);border-radius:var(--radius-full);font:var(--web-small);background:var(--surface);color:var(--text);transition:transform 200ms var(--ease);}
-.sdk-home .sdk-finishes button[aria-pressed=true]{border-color:var(--inverse);box-shadow:inset 0 0 0 1px var(--inverse);}
+/* Linear pointer glow / Vercel active states: neutral gradient ring and restrained halo. */
+.sdk-home .sdk-finishes button{display:flex;align-items:center;justify-content:center;gap:var(--space-4);min-width:0;min-height:44px;flex:1;padding:var(--space-4);border:1px solid var(--outline);border-radius:var(--radius-full);font:var(--web-small);position:relative;overflow:hidden;background:var(--surface);color:var(--text);transition:transform 200ms var(--ease);}
+.sdk-home .sdk-finishes button[aria-pressed=true]{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(135deg,var(--inverse),var(--outline),var(--inverse)) border-box;box-shadow:0 0 12px color-mix(in srgb,var(--inverse) 15%,transparent);}
+.sdk-home .sdk-finishes button::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--glow-x,50%) var(--glow-y,50%),color-mix(in srgb,var(--inverse) 20%,transparent),transparent 70%);}
+.sdk-home :is(.sdk-finishes button,.sdk-app-action):focus-visible{outline:2px solid var(--inverse);outline-offset:3px;}
 .sdk-home .sdk-finishes img{width:var(--space-32);height:var(--space-32);border-radius:var(--radius-full);object-fit:cover;object-position:50% 62%;transition:transform 200ms var(--ease);}
-.sdk-home .sdk-app-action{display:flex;justify-content:center;align-items:center;gap:var(--space-8);min-height:44px;width:100%;padding:var(--space-8);border-radius:var(--radius-full);font:var(--web-small);background:var(--inverse);color:var(--on-inverse);}
+/* Vercel / Stripe: rotating border. Framer: hover sheen and spring release. */
+.sdk-home .sdk-app-action{position:relative;isolation:isolate;overflow:hidden;border:1px solid transparent;background:linear-gradient(var(--inverse),var(--inverse)) padding-box,conic-gradient(from var(--sdk-home-angle),var(--outline),var(--inverse),var(--on-inverse),var(--inverse),var(--outline)) border-box;animation:sdk-home-border 8s linear infinite;transition:transform 450ms cubic-bezier(.2,1.8,.4,1);}
+.sdk-home .sdk-app-action::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,color-mix(in srgb,var(--on-inverse) 25%,transparent) 50%,transparent 75%);transform:translateX(-120%);}
+.sdk-home .sdk-app-action:active{transform:scale(.97);transition-duration:80ms;}
+@keyframes sdk-home-border{to{--sdk-home-angle:360deg;}}
+@keyframes sdk-home-sheen{to{transform:translateX(120%);}}
+.sdk-home .sdk-app-action{display:flex;justify-content:center;align-items:center;gap:var(--space-8);min-height:44px;width:100%;padding:var(--space-8);border-radius:var(--radius-full);font:var(--web-small);color:var(--on-inverse);}
 .sdk-home .sdk-gesture{width:30%;height:var(--space-4);background:var(--text);border-radius:var(--radius-full);margin:var(--space-8) auto var(--space-4);}
 .sdk-home .sdk-ar-scene{position:relative;overflow:hidden;aspect-ratio:3/4;}
-.sdk-home .sdk-ar-scene>img{display:block;width:100%;height:100%;object-fit:cover;}
+.sdk-home .sdk-ar-scene>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;}
+.sdk-home [data-ar-image=graphite]{z-index:1;}
+/* Apple iPhone / AirPods Max: a thin reflection follows the diagonal material reveal. */
+.sdk-home .sdk-material-light{position:absolute;inset:0;z-index:2;pointer-events:none;background:var(--on-ar);opacity:0;filter:drop-shadow(0 0 3px var(--on-ar));}
+.sdk-home .sdk-camera-chips{z-index:3;}
+/* visionOS: legible frosted camera capsules, including the honest Montage label. */
+.sdk-home .sdk-camera-chips>span{backdrop-filter:blur(16px);border:1px solid color-mix(in srgb,var(--on-ar) 45%,transparent);}
+.sdk-home .sdk-ar-finishes{position:absolute;bottom:var(--space-12);left:var(--space-8);right:var(--space-8);z-index:3;padding:var(--space-4);border:1px solid color-mix(in srgb,var(--on-ar) 45%,transparent);border-radius:var(--radius-full);background:var(--ar-scrim);backdrop-filter:blur(16px);}
 .sdk-home .sdk-camera-chips{position:absolute;inset:var(--space-8) var(--space-8) auto;display:flex;justify-content:space-between;gap:var(--space-8);}
-.sdk-home .sdk-camera-chips>span,.sdk-home .sdk-camera-caption{background:var(--ar-scrim);color:var(--on-ar);font:var(--web-small);padding:var(--space-4) var(--space-8);border-radius:var(--radius-full);}
-.sdk-home .sdk-camera-caption{position:absolute;bottom:var(--space-12);left:var(--space-8);right:var(--space-8);text-align:center;}
-/* Stripe Checkout / Terminal: the camera opens inside the same app frame. */
-.sdk-home .sdk-ar-scene>img{transition:opacity 650ms var(--ease),transform 800ms var(--ease);}
-.sdk-home [data-mode=catalogue] .sdk-ar-scene>img{opacity:.7;transform:scale(1.04);}
-.sdk-home [data-mode=ar] .sdk-ar-scene>img{opacity:1;transform:scale(1);}
+.sdk-home .sdk-camera-chips>span{background:var(--ar-scrim);color:var(--on-ar);font:var(--web-small);padding:var(--space-4) var(--space-8);border-radius:var(--radius-full);}
 .sdk-home .sdk-compose-line{display:grid;gap:var(--space-8);padding-top:var(--space-16);border-top:1px solid var(--hairline);font:var(--web-small);color:var(--text-dim);}
 .sdk-home .sdk-compose-line code{font:var(--web-small);color:var(--text);overflow-wrap:anywhere;}
 .sdk-home .sdk-journey-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
@@ -1048,6 +1060,8 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 @keyframes sdk-section-arrival{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 @media(hover:hover) and (pointer:fine) and (min-width:821px){
  .sdk-home .sdk-phone:hover::after{background-position:0 0;}
+ .sdk-home .sdk-finishes button:hover::after{opacity:1;}
+ .sdk-home .sdk-app-action:hover::after{animation:sdk-home-sheen 850ms var(--ease);}
  .sdk-home .sdk-finishes button:is(:hover,:focus-visible){transform:translateY(-2px);}
  .sdk-home .sdk-finishes button:is(:hover,:focus-visible) img{transform:scale(1.08);}
 }
@@ -1058,6 +1072,7 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
  .sdk-home .sdk-phones{grid-row:1;display:block;width:100%;padding:0;perspective:none;max-width:320px;margin:auto;}
  .sdk-home .sdk-phone{transform:none;box-shadow:var(--shadow-float);border-radius:var(--radius-card);}
  .sdk-home .sdk-ar-phone{display:none;}
+ .sdk-home .sdk-app-action{animation:none;}
  .sdk-home .sdk-phone-status{padding-block:var(--space-4);}
  .sdk-home .sdk-phone-toolbar{padding-block:var(--space-4);}
  .sdk-home .sdk-product-render{aspect-ratio:auto;height:200px;}
@@ -1069,7 +1084,6 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
  .sdk-home .sdk-hero-copy h1{max-width:100%;margin-bottom:var(--space-12);}
  .sdk-home .sdk-hero-copy .lead{font:var(--web-body);margin:0;}
  .sdk-home .sdk-intro .actions{margin-block:var(--space-16);}
- .sdk-home .sdk-camera-caption{bottom:var(--space-8);}
  .sdk-home .sdk-mobile-ar:not([hidden]){display:block;}
  .sdk-home .sdk-mobile-ar .sdk-ar-scene{height:252px;aspect-ratio:auto;}
  .sdk-home .sdk-mobile-ar .sdk-ar-scene>img{object-position:center 62%;}
@@ -1079,8 +1093,9 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 }
 @media(prefers-reduced-motion:reduce){
  .sdk-home .sdk-phone,.sdk-home .sdk-phone::after,.sdk-home .sdk-finishes button,.sdk-home .sdk-finishes img,.sdk-home .sdk-product-render img,.sdk-home .sdk-ar-scene>img{transition:none;transform:none;}
- .sdk-home .sdk-section-arrival{animation:none;}
- .sdk-home [data-mode=catalogue] .sdk-ar-scene>img{opacity:1;transform:none;}
+ .sdk-home .sdk-section-arrival,.sdk-home .sdk-app-action,.sdk-home .sdk-app-action::after{animation:none;}
+ .sdk-home .sdk-app-action{transition:none;}
+
 }
 }
 

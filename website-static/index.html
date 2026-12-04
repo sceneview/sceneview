@@ -129,7 +129,7 @@
 <div class="sdk-journey" data-home-journey data-mode="catalogue" data-finish="graphite" aria-describedby="hero-caption">
 <div class="sdk-phones">
 <article class="sdk-phone sdk-catalogue" aria-label="Android catalogue preview">
-<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><span>Android</span></div>
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><svg aria-hidden="true" viewBox="0 0 48 16" width="48" height="16" fill="currentColor"><path d="M1 13h3v2H1zm5-4h3v6H6zm5-4h3v10h-3zm5-4h3v14h-3z"/><path d="M23 5q6-6 12 0l-2 2q-4-4-8 0zm4 4q2-2 4 0l-2 3z"/><rect x="38" y="3" width="8" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M40 6h4v6h-4zm1-5h2v2h-2z"/></svg></div>
 <div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>Form / Catalogue</b><span>3D</span></div>
 <div class="sdk-catalogue-screen">
 <div class="sdk-product-render">
@@ -149,20 +149,25 @@
 <div class="sdk-gesture" aria-hidden="true"></div>
 </article>
 <article class="sdk-phone sdk-ar-phone" aria-label="Android AR montage preview">
-<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><span>Android</span></div>
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><svg aria-hidden="true" viewBox="0 0 48 16" width="48" height="16" fill="currentColor"><path d="M1 13h3v2H1zm5-4h3v6H6zm5-4h3v10h-3zm5-4h3v14h-3z"/><path d="M23 5q6-6 12 0l-2 2q-4-4-8 0zm4 4q2-2 4 0l-2 3z"/><rect x="38" y="3" width="8" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M40 6h4v6h-4zm1-5h2v2h-2z"/></svg></div>
 <div class="sdk-ar-content">
 <div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>View in your space</b><span>AR</span></div>
 <div class="sdk-ar-scene">
-<img src="/assets/home/ar-scene.webp" width="900" height="1200" alt="Montage of the graphite concept car placed outdoors at a modern building">
+<img data-ar-image="graphite" src="/assets/home/ar-scene-graphite.webp" width="900" height="1200" alt="Montage of the Graphite concept car placed in a driveway">
+<img data-ar-image="pearl" src="/assets/home/ar-scene-pearl.webp" width="900" height="1200" alt="Montage of the Pearl concept car placed in the same driveway" aria-hidden="true">
+<span class="sdk-material-light" aria-hidden="true"></span>
 <div class="sdk-camera-chips"><span>Scale · 1:1</span><span>Montage</span></div>
-<span class="sdk-camera-caption">Graphite · AR placement preview</span>
+<div class="sdk-finishes sdk-ar-finishes" role="group" aria-label="Choose an AR finish">
+<button type="button" data-finish="graphite" aria-pressed="true"><img src="/assets/home/car-graphite-34.webp" width="1500" height="1200" alt=""><span>Graphite</span></button>
+<button type="button" data-finish="pearl" aria-pressed="false"><img src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt=""><span>Pearl</span></button>
 </div>
-<div class="sdk-phone-sheet"><div class="sdk-product-title"><b>Your space</b><span>Graphite</span></div><button class="sdk-app-action" type="button" data-back-catalogue>Back to catalogue <span aria-hidden="true">↶</span></button></div>
+</div>
+<div class="sdk-phone-sheet"><div class="sdk-product-title"><b>Your space</b><span data-finish-name>Graphite</span></div><button class="sdk-app-action" type="button" data-back-catalogue>Back to catalogue <span aria-hidden="true">↶</span></button></div>
 </div>
 <div class="sdk-gesture" aria-hidden="true"></div>
 </article>
 </div>
-<div class="sdk-compose-line"><span data-journey-label>Choose a finish</span><code data-journey-code>SceneView { ModelNode(modelInstance = car) }</code></div>
+<div class="sdk-compose-line"><span data-journey-label>Choose a finish</span><code data-journey-code>SceneView { ModelNode(modelInstance = graphiteCar) }</code></div>
 <p class="sdk-journey-status" role="status" aria-live="polite"></p>
 </div>
 </section>

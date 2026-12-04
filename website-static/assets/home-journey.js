@@ -12,15 +12,22 @@
   const stop = () => { clearTimeout(timer); timer = null; };
   const code = journey.querySelector('[data-journey-code]');
   const status = journey.querySelector('.sdk-journey-status');
+  const updateCopy = () => {
+    const ar = journey.dataset.mode === 'ar';
+    const finish = journey.dataset.finish;
+    const name = finish === 'pearl' ? 'Pearl' : 'Graphite';
+    code.textContent = ar
+      ? `ARSceneView { AnchorNode(anchor) { ModelNode(modelInstance = ${finish}Car) } }`
+      : `SceneView { ModelNode(modelInstance = ${finish}Car) }`;
+    journey.querySelectorAll('[data-finish-name]').forEach(label => label.textContent = name);
+    status.textContent = ar ? `AR montage · ${name} · Scale 1:1` : `Catalogue · ${name} finish selected`;
+  };
   const applyMode = mode => {
     journey.dataset.mode = mode;
     mobileScreen.hidden = mode !== 'ar';
     const ar = mode === 'ar';
-    code.textContent = ar
-      ? 'ARSceneView { AnchorNode(anchor) { ModelNode(modelInstance = car) } }'
-      : 'SceneView { ModelNode(modelInstance = car) }';
     journey.querySelector('[data-journey-label]').textContent = ar ? 'Place it in your space' : 'Choose a finish';
-    status.textContent = ar ? 'AR montage · Graphite · Scale 1:1' : 'Catalogue · Choose Graphite or Pearl';
+    updateCopy();
   };
   const changeMode = async (mode, manual = false) => {
     stop();
@@ -31,12 +38,13 @@
     const source = journey.querySelector(`[data-car="${journey.dataset.finish}"]`);
     const from = source.getBoundingClientRect();
     const target = journey.querySelector(mobile.matches ? '.sdk-mobile-ar .sdk-ar-scene' : '.sdk-ar-phone .sdk-ar-scene');
+    const targetImage = target.querySelector(`[data-ar-image="${journey.dataset.finish}"]`);
     const nativeTransition = !motion.matches && Boolean(document.startViewTransition);
     const update = () => {
       applyMode(mode);
       if (nativeTransition && mode === 'ar') {
         source.style.viewTransitionName = '';
-        target.querySelector('img').style.viewTransitionName = 'home-car';
+        targetImage.style.viewTransitionName = 'home-car';
       }
     };
     // Stripe: native app-frame transition, with a CSS camera fade as fallback.
@@ -67,7 +75,7 @@
       try { await transition.finished; } catch { /* Page navigation may skip the animation. */ }
       transition = null;
       source.style.viewTransitionName = '';
-      if (mode === 'ar') target.querySelector('img').style.viewTransitionName = '';
+      if (mode === 'ar') targetImage.style.viewTransitionName = '';
       frames.style.viewTransitionName = '';
       document.documentElement.style.viewTransitionName = '';
     }
@@ -78,15 +86,46 @@
     busy = false;
   };
   let flightAnimation;
-  journey.querySelectorAll('[data-finish]').forEach(button => button.addEventListener('click', () => {
-    stop(); interacted = true;
-    const finish = button.dataset.finish;
+  const materialAnimations = [];
+  const finishAnimations = () => materialAnimations.splice(0).forEach(animation => animation.cancel());
+  const selectFinish = finish => {
+    if (journey.dataset.finish === finish) return;
+    finishAnimations();
     journey.dataset.finish = finish;
-    journey.querySelector('[data-finish-name]').textContent = finish === 'pearl' ? 'Pearl' : 'Graphite';
-    journey.querySelectorAll('[data-finish]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    journey.querySelectorAll('[data-finish]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.finish === finish)));
     journey.querySelectorAll('[data-car]').forEach(img => img.setAttribute('aria-hidden', String(img.dataset.car !== finish)));
-    status.textContent = `${finish === 'pearl' ? 'Pearl' : 'Graphite'} finish selected`;
-  }));
+    journey.querySelectorAll('.sdk-ar-scene').forEach(scene => {
+      scene.querySelectorAll('[data-ar-image]').forEach(img => {
+        const selected = img.dataset.arImage === finish;
+        img.setAttribute('aria-hidden', String(!selected));
+        img.style.zIndex = selected ? '1' : '0';
+        // Apple iPhone / AirPods Max configurator: aligned material reveal, 650ms diagonal sweep.
+        if (selected && !motion.matches && img.animate) {
+          materialAnimations.push(img.animate([
+            {clipPath:'polygon(0 0, 0 0, 0 0)'},
+            {clipPath:'polygon(0 0, 200% 0, 0 200%)'}
+          ], {duration:mobile.matches ? 600 : 650,easing:'cubic-bezier(.4,0,.2,1)'}));
+        }
+      });
+      const light = scene.querySelector('.sdk-material-light');
+      if (!motion.matches && light.animate) materialAnimations.push(light.animate([
+        {clipPath:'polygon(0 0, 0 0, 0 0, 0 0)',opacity:0},
+        {opacity:.65,offset:.15},
+        {clipPath:'polygon(200% 0, 199% 0, 0 199%, 0 200%)',opacity:0}
+      ], {duration:mobile.matches ? 600 : 650,easing:'cubic-bezier(.4,0,.2,1)'}));
+    });
+    updateCopy();
+  };
+  journey.querySelectorAll('[data-finish]').forEach(button => {
+    button.addEventListener('click', () => { stop(); interacted = true; selectFinish(button.dataset.finish); });
+    // Linear: pointer-tracked radial highlight, only with a precise desktop pointer.
+    button.addEventListener('pointermove', event => {
+      if (!desktop.matches || motion.matches) return;
+      const rect = button.getBoundingClientRect();
+      button.style.setProperty('--glow-x', `${event.clientX - rect.x}px`);
+      button.style.setProperty('--glow-y', `${event.clientY - rect.y}px`);
+    });
+  });
   journey.querySelectorAll('[data-open-ar]').forEach(button => button.addEventListener('click', () => changeMode('ar', true)));
   journey.querySelectorAll('[data-back-catalogue]').forEach(button => button.addEventListener('click', () => changeMode('catalogue', true)));
   const resetPointer = () => {
@@ -101,12 +140,19 @@
   });
   journey.addEventListener('pointerleave', resetPointer);
   journey.addEventListener('focusin', () => { stop(); interacted = true; });
-  const reduce = () => { stop(); resetPointer(); if (motion.matches) { transition?.skipTransition(); flightAnimation?.cancel(); } };
+  const reduce = () => { stop(); resetPointer(); if (motion.matches) { transition?.skipTransition(); flightAnimation?.cancel(); finishAnimations(); } };
   motion.addEventListener('change', reduce);
   desktop.addEventListener('change', reduce);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   const autoplay = () => {
-    if (desktop.matches && !motion.matches && !interacted && !document.hidden) timer = setTimeout(() => changeMode('ar'), 2200);
+    if (desktop.matches && !motion.matches && !interacted && !document.hidden) timer = setTimeout(async () => {
+      await changeMode('ar');
+      if (interacted || motion.matches || !desktop.matches || document.hidden) return;
+      timer = setTimeout(() => {
+        selectFinish('pearl');
+        timer = setTimeout(() => { selectFinish('graphite'); timer = null; }, 1500);
+      }, 1200);
+    }, 2200);
   };
   if (document.readyState === 'complete') autoplay();
   else window.addEventListener('load', autoplay, {once:true});
@@ -119,5 +165,5 @@
     }), {threshold:.08});
     document.querySelectorAll('.sdk-home main > .section:not(.sdk-intro)').forEach(section => observer.observe(section));
   }
-  window.addEventListener('pagehide', () => { stop(); flightAnimation?.cancel(); });
+  window.addEventListener('pagehide', () => { stop(); flightAnimation?.cancel(); finishAnimations(); });
 })();
