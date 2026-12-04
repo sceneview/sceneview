@@ -22,6 +22,11 @@ body { background:var(--page); color:var(--text); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+@media (min-width:76.25em) {
+  /* The sticky sidebar title is an opaque band: the links scroll under it, never through it. */
+  .md-nav--primary > .md-nav__title { background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
+    border-bottom:1px solid var(--hairline); z-index:1; }
+}
 .md-typeset h1 { color:var(--text); font-weight:600; }
 .md-typeset .md-button { border-radius:var(--radius-full); }
 .md-typeset pre { font-variant-ligatures:none; }
