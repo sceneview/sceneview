@@ -197,20 +197,6 @@
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 3,
-    "version": "4.0.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 3.5.x to 3.6.0 API simplification, and 2.x to 3.x full rewrite.\""
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 3,
-    "version": "3.6.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 3.5.x to 3.6.0 API simplification, and 2.x to 3.x full rewrite.\""
-  },
-  {
-    "file": "docs/docs/migration.md",
     "line": 23,
     "version": "4.69.6",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
@@ -253,31 +239,10 @@
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 356,
-    "version": "4.15.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.14.x to 4.15.1 (iOS) \u2014 native Apple camera modes added to `CameraControlMode`"
-  },
-  {
-    "file": "docs/docs/migration.md",
     "line": 393,
     "version": "4.11.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "## SceneView 4.10.x to 4.11.0 (Android) \u2014 `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 447,
-    "version": "4.4.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.3.x to 4.4.0 (iOS) \u2014 true camera motion + skybox renders + mirror retired"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 540,
-    "version": "4.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.2.x to 4.3.0 (iOS) \u2014 silent-stub modes now active"
   },
   {
     "file": "docs/docs/migration.md",
@@ -1720,5 +1685,40 @@
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "description: \"Maintained Android, Android TV, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 15,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "| SceneViewSwift, `flutter_sceneview` or `@sceneview-sdk/react-native` | [End of life](end-of-life.md): these packages stopped at 4.68.0. |"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.70.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.69.x to 4.70.0 (Android) \u2014 camera permission recovery `SettingsWithRequest`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 361,
+    "version": "4.15.1",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.14.x to 4.15.1 (iOS, end of life) \u2014 native Apple camera modes added to `CameraControlMode`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 452,
+    "version": "4.4.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.3.x to 4.4.0 (iOS, end of life) \u2014 true camera motion + skybox renders + mirror retired"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 545,
+    "version": "4.3.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.2.x to 4.3.0 (iOS, end of life) \u2014 silent-stub modes now active"
   }
 ]

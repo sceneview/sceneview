@@ -26,6 +26,21 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotIn('Earlier change', index)
         self.assertNotIn('More detail', index)
 
+    def test_internal_notes_are_not_highlights(self):
+        pages = hook.changelog_pages('## v4.9.0 — 2026-12-02\n### Changed\n- Cache Robolectric jars in hosted CI so Maven Central rate limits stop failing jobs.\n- **The project\'s funding manifest is published.** Details.\n- **Load models faster.** Details.\n### Tests\n- **AR runs on an emulator.** Details.\n')
+        text = pages['changelog/4.9.md']
+        self.assertNotIn('Robolectric', text)
+        self.assertNotIn('funding', text)
+        self.assertNotIn('emulator', text)
+        self.assertIn('Load models faster.', pages['changelog.md'])
+
+    def test_scope_prefix_keeps_its_first_clause(self):
+        long_rest = 'Rerun Record captures a dense point cloud (e.g. Pixel 9): ' + 'raw depth is kept where confident, ' * 10 + 'and saved.'
+        pages = hook.changelog_pages('## v4.8.0 — 2026-12-02\n- **Demo (Android):** ' + long_rest + '\n')
+        self.assertIn('Demo (Android): Rerun Record captures a dense point cloud (e.g. Pixel 9).', pages['changelog.md'])
+        pages = hook.changelog_pages('## v4.7.0 — 2026-12-02\n- **Demo app**: a file now opens on a default layout. More.\n')
+        self.assertIn('Demo app: a file now opens on a default layout.', pages['changelog.md'])
+
     def test_missing_historical_date_is_explicit(self):
         index = hook.changelog_pages('## 2.3.0\n- Updated rendering.\n')['changelog.md']
         self.assertIn('Date not recorded in release history', index)
