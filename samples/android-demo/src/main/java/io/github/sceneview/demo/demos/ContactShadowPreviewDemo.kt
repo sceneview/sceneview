@@ -663,8 +663,12 @@ internal const val STOOLS_Z = 0.35f
 /** Turns the stools' three-quarter side to the camera, so the legs and the ring read. */
 private val STOOL_FACING = io.github.sceneview.math.Rotation(y = 30f)
 
-/** Clear height between the top of a stool and the middle of its label, metres. */
-internal const val CONTACT_LABEL_GAP_METERS = 0.12f
+/**
+ * Clear height between the top of the car and the middle of its label, metres. The camera looks
+ * down on the pair, so the roof's far edge rises toward the label on screen: 0.12 let the roof
+ * touch the label's bottom edge on a Pixel 4a; 0.20 leaves a visible gap.
+ */
+internal const val CONTACT_LABEL_GAP_METERS = 0.20f
 
 /** Height of the "Shadow" / "No shadow" labels, metres. */
 internal const val CONTACT_LABEL_HEIGHT_METERS = 0.16f
