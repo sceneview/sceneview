@@ -142,7 +142,6 @@ class CatalogueScreensTest {
     }
 
     private fun capture(name: String, dark: Boolean) {
-        if (java.lang.Boolean.getBoolean("sceneview.test.skipScreenshots")) return
         val image = rule.onRoot().captureToImage().asAndroidBitmap()
         val output = File("build/catalogue-screen-renders/$name-${if (dark) "dark" else "light"}.png")
         requireNotNull(output.parentFile).mkdirs()

@@ -56,6 +56,15 @@ class HomeSectionChipsTest {
     }
 
     @Test
+    fun `a Featured shortcut keeps its separately tagged category row`() {
+        setUpHome()
+        rule.onNodeWithTag(HomeTestTags.featured(HERO_DEMO_ID)).assertIsDisplayed()
+        rule.onNodeWithTag(HomeTestTags.GRID)
+            .performScrollToNode(hasTestTag(HomeTestTags.row(HERO_DEMO_ID)))
+        rule.onNodeWithTag(HomeTestTags.row(HERO_DEMO_ID)).assertIsDisplayed()
+    }
+
+    @Test
     fun `a chip scrolls its section header just under the pinned header`() {
         setUpHome()
         val placeAr = HomeTestTags.sectionHeader(DemoCategory.PLACE_AR)

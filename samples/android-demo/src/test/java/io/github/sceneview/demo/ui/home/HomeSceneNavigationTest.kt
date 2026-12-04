@@ -81,10 +81,10 @@ class HomeSceneNavigationTest {
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
     }
 
-    @Test fun `a catalogue demo returns to Samples then to the scene`() {
+    @Test fun `a Featured shortcut returns to Samples then to the scene`() {
         setUp()
         rule.onNodeWithTag("home-scene-samples").performClick()
-        rule.onNodeWithTag(HomeTestTags.row("cosmos")).performClick()
+        rule.onNodeWithTag(HomeTestTags.featured("cosmos")).performClick()
         rule.onNodeWithText("Opened cosmos").assertIsDisplayed()
         rule.onNodeWithText("Back to Samples").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()

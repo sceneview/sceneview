@@ -147,6 +147,9 @@ object HomeTestTags {
 
     /** Test tag of one demo's row in the home list. */
     fun row(demoId: String): String = "home-row-$demoId"
+
+    /** Test tag of one demo's Featured shortcut, separate from its catalogue row. */
+    fun featured(demoId: String): String = "home-featured-$demoId"
 }
 
 /**
@@ -228,17 +231,14 @@ fun HomeScreen(
         DemoContainerTransform.armedId = id
         openDemo(id)
     }
-    // Featured owns its demos while browsing; a search still lists every match.
+    // Featured is a shortcut; every demo also keeps its permanent catalogue row.
     val top = remember(byId, catalogueIds) {
         homeTopSections(
             featured = FEATURED_IDS.filter { it in byId && (catalogueIds == null || it in catalogueIds) },
         )
     }
     val featuredShelf = remember(top, byId) { top.featured.mapNotNull { byId[it] } }
-    val rows = remember(visible, top, searching) {
-        val listed = top.catalogue(visible.map { it.id }, filtered = searching).toSet()
-        visible.filter { it.id in listed }
-    }
+    val rows = visible
     // A header earns its row only when it separates something: a search whose results
     // all sit in one category does not get a lone header above them.
     val showSections = remember(rows) { rows.map { it.category }.distinct().size > 1 }
@@ -326,6 +326,7 @@ fun HomeScreen(
                                 demo = demo,
                                 onClick = { openDemoFromCard(demo.id) },
                                 style = HomeRowStyle.Banner,
+                                testTag = HomeTestTags.featured(demo.id),
                                 modifier = Modifier
                                     .animateItem()
                                     .cascadeIn(rowDelay)

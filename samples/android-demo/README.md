@@ -78,9 +78,6 @@ The APK attached to GitHub Releases (what `tools/try-demo.sh --download` and the
 
 ## QA
 
-For JVM checks without image captures, pass `-Dsceneview.test.skipScreenshots=true` to the test JVM.
-`CatalogueScreensTest` still exercises navigation and accessibility assertions, but skips PNG output.
-
 `--ez qa_mode true` freezes auto-orbit and animations for deterministic screenshots. On
 the ARCore emulator, which has no camera, AR demos render on a black surface; debug builds
 can draw a blurred room photo beneath the AR scene instead:

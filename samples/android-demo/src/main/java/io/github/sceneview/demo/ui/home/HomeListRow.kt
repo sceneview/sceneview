@@ -66,6 +66,7 @@ fun DemoListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: HomeRowStyle = HomeRowStyle.Fused,
+    testTag: String = HomeTestTags.row(demo.id),
 ) {
     val dark = isSystemInDarkTheme()
     val res = DemoPreviews.resourceFor(demo.id, dark)
@@ -79,7 +80,7 @@ fun DemoListRow(
     val badges: @Composable RowScope.() -> Unit = {
         if (demo.status != DemoStatus.Working) StatusChip(status = demo.status)
     }
-    val rowModifier = modifier.testTag(HomeTestTags.row(demo.id))
+    val rowModifier = modifier.testTag(testTag)
     when (style) {
         HomeRowStyle.Fused -> FusedRow(
             title = stringResource(demo.titleRes),

@@ -110,12 +110,10 @@ class SupportEntryTest {
             assertTrue("$text has a text layout", layouts.isNotEmpty())
             assertSupportTextFits(text, layouts.single(), fontScale)
         }
-        if (!java.lang.Boolean.getBoolean("sceneview.test.skipScreenshots")) {
-            val image = rule.onRoot().captureToImage().asAndroidBitmap()
-            val file = File("build/support-entry-renders/home-${if (dark) "dark" else "light"}-$fontScale.png")
-            requireNotNull(file.parentFile).mkdirs()
-            file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        val image = rule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File("build/support-entry-renders/home-${if (dark) "dark" else "light"}-$fontScale.png")
+        requireNotNull(file.parentFile).mkdirs()
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         rule.onNodeWithTag(HomeTestTags.SUPPORT_ENTRY).performClick()
         assertEquals(1, homeOpens)
         assertEquals(0, menuOpens)

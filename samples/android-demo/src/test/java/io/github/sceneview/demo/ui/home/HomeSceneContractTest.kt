@@ -40,7 +40,7 @@ class HomeSceneContractTest {
         assertFalse(poster.contains("timedOut"))
     }
 
-    @Test fun `every former page stays listed once and searchable`() {
+    @Test fun `every former page keeps a category row and a searchable registered demo`() {
         for (xr in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice = xr)
             val ids = listed.map { it.id }
@@ -54,8 +54,7 @@ class HomeSceneContractTest {
                 }
             }
             val top = homeTopSections(FEATURED_IDS)
-            val shown = top.featured + top.catalogue(ids, filtered = false)
-            assertEquals(ids.associateWith { 1 }, shown.groupingBy { it }.eachCount())
+            assertEquals(ids, top.catalogue(ids, filtered = false))
             assertEquals(ids, top.catalogue(ids, filtered = true))
             for (id in LEGACY_FEATURED_DEMO_IDS) {
                 assertTrue("former page $id is missing", id in ids)

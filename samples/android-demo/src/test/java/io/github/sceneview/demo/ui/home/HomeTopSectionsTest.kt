@@ -21,10 +21,9 @@ class HomeTopSectionsTest {
         assertEquals(listOf("a", "b"), top.catalogue(listOf("a", "b"), false))
     }
 
-    @Test fun `each former carousel page appears once across Featured and categories`() {
+    @Test fun `each former carousel page remains in the catalogue`() {
         val top = homeTopSections(FEATURED_IDS)
-        val shown = top.featured + top.catalogue(LEGACY_FEATURED_DEMO_IDS, false)
-        LEGACY_FEATURED_DEMO_IDS.forEach { id -> assertEquals(id, 1, shown.count { it == id }) }
+        assertTrue(top.catalogue(LEGACY_FEATURED_DEMO_IDS, false).containsAll(LEGACY_FEATURED_DEMO_IDS))
     }
 
     @Test fun `the common Featured list stays intact`() {
@@ -36,9 +35,9 @@ class HomeTopSectionsTest {
         assertEquals(top.featured.distinct(), top.featured)
     }
 
-    @Test fun `category rows exclude demos already shown in Featured`() {
+    @Test fun `the whole catalogue keeps a banner in its category`() {
         val top = homeTopSections(listOf("a", "b"))
-        assertEquals(listOf("c", "d"), top.catalogue(listOf("a", "b", "c", "d"), false))
+        assertEquals(listOf("a", "b", "c", "d"), top.catalogue(listOf("a", "b", "c", "d"), false))
     }
 
     @Test fun `a search lists every match whether Featured or not`() {
