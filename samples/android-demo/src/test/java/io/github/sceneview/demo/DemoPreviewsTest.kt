@@ -210,14 +210,13 @@ class DemoPreviewsTest {
             "contact-shadow-preview" to (R.drawable.preview_contact_shadow_preview_light to R.drawable.preview_contact_shadow_preview_dark),
             "ar-placement" to (R.drawable.preview_ar_placement_light to R.drawable.preview_ar_placement_dark),
             "ar-surfaces" to (R.drawable.preview_ar_surfaces_light to R.drawable.preview_ar_surfaces_dark),
-            "ar-image-stabilization" to (R.drawable.preview_ar_image_stabilization_light to R.drawable.preview_ar_image_stabilization_dark),
         )
         captures.forEach { (id, pair) ->
             assertEquals(id, pair.first, DemoPreviews.resourceFor(id, false))
             assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
             assertFalse("$id is a scene capture", DemoPreviews.isCutout(id))
         }
-        for (id in listOf("ar-cloud-anchor", "ar-geospatial-anchors")) {
+        for (id in listOf("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
             assertNull(id, DemoPreviews.resourceFor(id, false))
             assertNull(id, DemoPreviews.resourceFor(id, true))
         }

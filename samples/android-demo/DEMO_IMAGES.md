@@ -1,13 +1,14 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue (2026-12-04): **46 demos: 27 Image and 19 explicit Missing entries**. Eleven set A captures supplied by the parent session are now connected; Cloud Anchor and Geospatial remain Missing for the reasons below. Outstanding: the 19 captures in the handoff table, Android compilation and Compose/Robolectric execution in CI, and catalogue visual review. This session runs direct JVM checks only, with no Gradle, image edits, device actions or Git writes; committing and PR creation belong to the parent session.
+Current catalogue (2026-12-04): **46 demos: 26 Image and 20 explicit Missing entries**. Ten set A captures supplied by the parent session are now connected; Cloud Anchor, Geospatial and Camera stabilization remain Missing for the reasons below. Outstanding: the 20 captures in the handoff table, Android compilation and Compose/Robolectric execution in CI, and catalogue visual review. This session runs direct JVM checks only, with no Gradle, image edits, device actions or Git writes; committing and PR creation belong to the parent session.
 
 ## Set A captures — 2026-12-04
 
-Source for all eleven pairs: **Pixel 4a**, **CI APK of `main` at `0e5c2b9`**, captured **2026-12-04** by the parent session, without UI and cropped to **800 × 640**. The supplied files remain unchanged under `src/main/res/drawable-nodpi/`, named `preview_<id>_{light,dark}.webp` (hyphens become underscores).
+Source for all ten pairs: **Pixel 4a**, **CI APK of `main` at `0e5c2b9`**, captured **2026-12-04** by the parent session, without UI and cropped to **800 × 640**. The supplied files remain unchanged under `src/main/res/drawable-nodpi/`, named `preview_<id>_{light,dark}.webp` (hyphens become underscores).
 
 - **Full-screen 3D, distinct light/dark captures:** `model-viewer`, `lighting`, `camera-gestures`, `camera-path`, `model-thumbnails`, `materials`, `animation-physics`, `contact-shadow-preview`.
-- **ARCore replay of `bundled-pixel9-sample.mp4`, identical camera image in both themes:** `ar-placement`, `ar-surfaces`, `ar-image-stabilization`.
+- **ARCore replay of `bundled-pixel9-sample.mp4`, identical camera image in both themes:** `ar-placement`, `ar-surfaces`.
+- **Camera stabilization:** Capture on a real floor: the ARCore replay leaves the car floating without a shadow.
 - **Cloud Anchor:** replay leaves the car floating without a shadow; capture a real hosted session.
 - **Geospatial:** Pixel 4a reports “This phone doesn't support Geospatial anchors”; capture outdoors on a compatible device.
 
@@ -53,7 +54,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-face` | A; L in search: `preview_ar_face_light/preview_ar_face_dark` (P:56); H: —; N: same preview (N:103) | Front-camera tracked face mesh; no GLB (`demos/ARFaceDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-geospatial-anchors` | A; L in search: `preview_ar_geospatial_anchors_light/preview_ar_geospatial_anchors_dark` (P:57); H: —; N: same preview (N:103) | One-metre graphite Car Concept in terrain and rooftop modes | Existing no-image state | **missing — Pixel 4a unsupported; compatible device outdoors required** |
 | `ar-image` | A; L in search: `preview_ar_image_light/preview_ar_image_dark` (P:60); H: —; N: same preview (N:103) | Tracked printed picture with procedural/cobalt-butterfly.glb (`demos/ARImageDemo.kt:503,550`) | neutral card background + existing name | **missing** |
-| `ar-image-stabilization` | A; L in search: `preview_ar_image_stabilization_light/preview_ar_image_stabilization_dark` (P:61); H: —; N: same preview (N:103) | One-metre graphite Car Concept with stabilization comparison | `preview_ar_image_stabilization_light.webp` / `preview_ar_image_stabilization_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
+| `ar-image-stabilization` | A; L in search: no image; H: —; N: no image | One-metre graphite Car Concept with stabilization comparison | Existing no-image state | **missing — Capture on a real floor: the ARCore replay leaves the car floating without a shadow.** |
 | `ar-measure` | A; L in search: `preview_ar_measure_light/preview_ar_measure_dark` (P:62); H: —; N: same preview (N:103) | Camera, then two tapped endpoints and a dimension; no default GLB (`demos/ARMeasureDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-ml-object-label` | A; L in search: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Camera with ML Kit object labels; no default GLB (`demos/ARMLObjectLabelDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-orbital` | A; L in search: `preview_ar_orbital_light/preview_ar_orbital_dark` (P:64); H: —; N: separate animated butterfly scene (N:100,224) | Garden of procedural cobalt butterflies (`demos/OrbitalARDemo.kt:606`) | `preview_ar_orbital_light.webp` / `preview_ar_orbital_dark.webp` | — |
@@ -136,6 +137,7 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 | Demo | State to capture | Framing |
 |---|---|---|
 | `ar-cloud-anchor` | Capture a real hosted Cloud Anchor session; replay leaves the car floating without a shadow. | Grounded car, real surface and contact shadow. |
+| `ar-image-stabilization` | Capture on a real floor: the ARCore replay leaves the car floating without a shadow. | Grounded car, real floor and contact shadow, with stabilization comparison. |
 | `ar-geospatial-anchors` | Capture outdoors on a compatible device; Pixel 4a reports “This phone doesn't support Geospatial anchors”. | Grounded car and actual outdoor terrain/rooftop context. |
 | `ask-ar` | Capture the current camera answer and measured footprint without a sofa mesh. | Real question, measured footprint and supported answer in frame. |
 | `ar-body-tracker` | Capture the live front-camera pose skeleton over a person. | Whole visible torso/limbs and skeleton together; front camera, consented subject. |
@@ -177,7 +179,7 @@ Abbreviated Java/Kotlin paths in the table are relative to `java/io/github/scene
 - Direct Kotlin compiler + JUnit using `~/.gradle-codex` jars: `OK (19 tests)` for `ForbiddenDemoModelsTest`, `ARSurfacesSessionContractTest` and `SurfaceShowcaseTest`.
 - Kotlin PSI syntax with the cached 2.2.21 parser: `8 files, 0 parse errors (not type checking)`; the 2.4.21 standalone PSI bootstrap was unavailable.
 - XML parsing: `3 files, 0 errors`.
-- Supplied WebP headers and SHA-256 fingerprints: `22 unchanged`, all `800 x 640`; `8 distinct 3D pairs`, `3 identical AR camera pairs`.
+- Supplied WebP headers and SHA-256 fingerprints: `20 unchanged`, all `800 x 640`; `8 distinct 3D pairs`, `2 identical AR camera pairs`.
 - Compose/Robolectric tests (`DemoPreviewsTest`, `MissingDemoMediaTest`), Android compilation and rendered catalogue review await CI; no Gradle or device command was run.
 - Device actions: none on Pixel 4a, Pixel 9 or emulator-5554; no package install, uninstall, launch, start or stop.
 - No Git writes; the parent must commit on `codex/coherence-demo-cartes`, push and create the PR, then rename `changelog.d/0000-demo-set-a-cards.md`.

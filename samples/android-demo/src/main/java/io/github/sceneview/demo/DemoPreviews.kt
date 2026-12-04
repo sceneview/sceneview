@@ -53,7 +53,7 @@ object DemoPreviews {
         "ar-face" to Preview.Missing("Capture the tracked front-camera face mesh."),
         "ar-geospatial-anchors" to Preview.Missing("Capture outdoors on a Geospatial-compatible device; Pixel 4a reports that Geospatial anchors are unsupported."),
         "ar-image" to Preview.Missing("Capture the cobalt butterfly rising from the tracked picture."),
-        "ar-image-stabilization" to Preview.Image(R.drawable.preview_ar_image_stabilization_light, R.drawable.preview_ar_image_stabilization_dark),
+        "ar-image-stabilization" to Preview.Missing("Capture on a real floor: the ARCore replay leaves the car floating without a shadow."),
         "ar-measure" to Preview.Missing("Capture two measured points and their dimension in a real room."),
         "ar-ml-object-label" to Preview.Missing("Capture a detected real object with its ML Kit label."),
         "ar-orbital" to Preview.Image(R.drawable.preview_ar_orbital_light, R.drawable.preview_ar_orbital_dark),

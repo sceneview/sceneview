@@ -114,12 +114,12 @@ public class DemoImagePolicyTest {
         String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
         for (String id : List.of("model-viewer", "lighting", "camera-gestures", "camera-path",
             "model-thumbnails", "materials", "animation-physics", "contact-shadow-preview",
-            "ar-placement", "ar-surfaces", "ar-image-stabilization")) {
+            "ar-placement", "ar-surfaces")) {
             String resource = "preview_" + id.replace('-', '_');
             assertTrue("Use both supplied scene captures for " + id, table.contains(
                 "\"" + id + "\" to Preview.Image(R.drawable." + resource + "_light, R.drawable." + resource + "_dark)"));
         }
-        for (String id : List.of("ar-cloud-anchor", "ar-geospatial-anchors")) {
+        for (String id : List.of("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
             assertTrue("A blocked session must not use a misleading capture: " + id,
                 table.contains("\"" + id + "\" to Preview.Missing("));
         }
