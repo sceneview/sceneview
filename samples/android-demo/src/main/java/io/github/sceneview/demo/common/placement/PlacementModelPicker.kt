@@ -300,7 +300,7 @@ fun PlacementModelPickerSheet(
 ) {
     if (!picker.isSheetOpen) return
 
-    val snapshot = rememberModelSnapshot(rememberEngine())
+    val snapshot = rememberPlacementSnapshot(models)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -376,10 +376,21 @@ internal fun placementThumbnailAssetFor(model: PlacementModel): String? =
             placementThumbnailResFor(model) == null
     }
 
+/**
+ * The offscreen snapshot for a catalogue, or `null` when every model already has a picture: no
+ * Filament engine is started for a catalogue that renders nothing (and none under Robolectric,
+ * whose catalogues are empty).
+ */
+@Composable
+internal fun rememberPlacementSnapshot(models: List<PlacementModel>): ModelSnapshot? {
+    val needed = remember(models) { models.any { placementThumbnailAssetFor(it) != null } }
+    return if (needed) rememberModelSnapshot(rememberEngine()) else null
+}
+
 @Composable
 internal fun PlacementModelCard(
     model: PlacementModel,
-    snapshot: ModelSnapshot,
+    snapshot: ModelSnapshot?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -419,8 +430,8 @@ internal fun PlacementModelCard(
                 // Render missing bundled pictures through the same offscreen snapshot queue as
                 // Model Thumbnails. One snapshot belongs to the host, never to an individual card.
                 val thumbnail = placementThumbnailResFor(model)
-                val rendered = placementThumbnailAssetFor(model)?.let {
-                    rememberModelThumbnail(snapshot, it, size = 160.dp)
+                val rendered = snapshot?.let { host ->
+                    placementThumbnailAssetFor(model)?.let { rememberModelThumbnail(host, it, size = 160.dp) }
                 }
                 val streamedThumbnail = model.thumbnailUrl
                     ?.takeIf { model.source == PlacementModelSource.Streamed }

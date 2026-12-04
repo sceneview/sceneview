@@ -43,8 +43,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.snapshot.rememberModelSnapshot
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
 
@@ -93,7 +91,7 @@ fun PlacementChooserScreen(
     wallMode: Boolean = false,
     onWallModeChange: (Boolean) -> Unit = {},
 ) {
-    val snapshot = rememberModelSnapshot(rememberEngine())
+    val snapshot = rememberPlacementSnapshot(models)
     val armedModel = models.armed(picker)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
 
