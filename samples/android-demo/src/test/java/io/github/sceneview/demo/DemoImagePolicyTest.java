@@ -84,11 +84,21 @@ public class DemoImagePolicyTest {
         assertTrue("Read demo images through DemoPreviews: " + bypasses, bypasses.isEmpty());
     }
 
-    @Test public void canonicalImagesExistAndDoNotVaryByTheme() throws IOException {
+    @Test public void canonicalImagesExistAndThemeVariantsKeepTheSameSubject() throws IOException {
         String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
-        assertFalse("One image per demo, including across themes", table.contains("PreviewPair"));
-        assertTrue("Image lookup must have no theme or surface override",
-            table.contains("fun resourceFor(id: String): Int?"));
+        assertTrue("Theme selection belongs in the shared lookup",
+            table.contains("fun resourceFor(id: String, dark: Boolean = false): Int?"));
+        var entry = ENTRY.matcher(table);
+        while (entry.find()) {
+            if (!entry.group(2).equals("Image")) continue;
+            var variants = Pattern.compile("R\\.drawable\\.([a-z0-9_]+)").matcher(entry.group(3));
+            String first = null;
+            while (variants.find()) {
+                String subject = variants.group(1).replaceFirst("_(light|dark)$", "");
+                if (first == null) first = subject;
+                else assertEquals("Theme variants must show one subject: " + entry.group(1), first, subject);
+            }
+        }
         var resource = Pattern.compile("R\\.drawable\\.([a-z0-9_]+)").matcher(table);
         while (resource.find()) {
             String name = resource.group(1);
@@ -107,6 +117,25 @@ public class DemoImagePolicyTest {
             assertFalse(file + " must not override the shared poster", source.contains("heroArt"));
             assertFalse(file + " must not stage unrelated products", source.contains("NEWS_IN_PLACE"));
         }
+    }
+
+    @Test public void missingEntriesHaveNoReservedMediaOnDiscoverySurfaces() throws IOException {
+        String rows = Files.readString(PACKAGE.resolve("ui/home/HomeListRow.kt"));
+        assertTrue("Missing rows and banners must have nullable media",
+            rows.contains("media: (@Composable (Modifier) -> Unit)?"));
+        assertTrue("Missing rows cannot keep a leading spacer",
+            rows.contains("if (media != null) Spacer"));
+        assertTrue("Missing banners cannot keep their aspect-ratio box",
+            rows.contains("if (media != null) media("));
+        assertFalse("A neutral box is still an empty media slot", rows.contains("media = { Box"));
+        String grid = Files.readString(PACKAGE.resolve("ui/home/DemoMediaCard.kt"));
+        assertTrue("Grid cards need a text-only branch before media layout",
+            grid.contains("if (preview == null) {") && grid.contains("} else Box("));
+        String news = Files.readString(PACKAGE.resolve("whatsnew/WhatsNewFeatureCard.kt"));
+        assertTrue("News must omit the entire media node for Missing", news.contains("if (preview != null) {"));
+        String pager = Files.readString(PACKAGE.resolve("ui/home/HomeFeatured.kt"));
+        assertTrue("The pager must use theme selection", pager.contains("page.entry.previewPainter()"));
+        assertFalse("The flagship page must have rounded corners too", pager.contains("RectangleShape"));
     }
 
     /** Optional source-file launch for this guard alone when Gradle cannot run. */

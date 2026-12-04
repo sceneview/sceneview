@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
@@ -78,49 +80,42 @@ internal fun WhatsNewFeatureCard(
     val body = text.removePrefix(title).trimStart(':', ' ', '—', '-').replaceFirstChar { it.uppercaseChar() }
         .ifBlank { stringResource(primary.subtitleRes) }
     val shape = RoundedCornerShape(24.dp)
-    // One full-bleed picture per change, its words laid on the picture as a store's editorial card
-    // reads: the card is the button, so no second "Open" inside it.
     Surface(
         onClick = { onDemoClick(primary.id) },
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = Color(0xFF181614),
+        color = if (preview == null) MaterialTheme.colorScheme.surfaceContainer else DemoPreviews.backgroundFor(primary.id),
     ) {
         Column {
-            Box(
-                Modifier.fillMaxWidth().height(260.dp).clip(shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
+            // Missing entries have no media node or fixed-height placeholder.
+            if (preview != null) {
+                Image(
+                    painter = preview,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(180.dp).testTag("demo-media"),
+                )
+            }
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (preview != null) Image(
-                    painter = preview, contentDescription = title,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                )
-                // The words sit on a shade of the picture itself, never on a second colour.
-                if (preview != null) Box(
-                    Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))),
-                )
-                Column(
-                    Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // "New" under a sheet called What's new says nothing; a fix or a speed-up does.
-                    categoryTag(category)?.let {
-                        Text(
-                            stringResource(it).uppercase(),
-                            color = if (preview != null) Color(0xFFB4C8FF) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    Text(title, style = MaterialTheme.typography.titleMedium,
-                        color = if (preview != null) Color.White else MaterialTheme.colorScheme.onSurface)
-                    Text(body, style = MaterialTheme.typography.bodySmall,
-                        color = if (preview != null) Color(0xD9FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                categoryTag(category)?.let {
+                    Text(
+                        stringResource(it).uppercase(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
+                Text(title, style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Text(body, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
             demos.drop(1).forEach { demo ->
                 Surface(onClick = { onDemoClick(demo.id) }, shape = RoundedCornerShape(12.dp),
-                    color = Color(0x26FFFFFF), contentColor = Color.White,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
                     Text(stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
                         Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)

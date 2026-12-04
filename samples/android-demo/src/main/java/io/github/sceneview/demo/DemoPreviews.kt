@@ -5,6 +5,7 @@ import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
@@ -27,68 +29,82 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * One truthful image per registered demo, shared by every discovery surface and theme.
+ * One truthful image per registered demo, shared by every discovery surface, with theme variants of the same subject.
  * See DEMO_IMAGES.md for the model/capture provenance and the outstanding capture list.
  * A missing capture is an explicit entry, never an illustration or an icon fallback.
  */
 object DemoPreviews {
     sealed interface Preview {
-        data class Image(@DrawableRes val resource: Int) : Preview
+        data class Image(
+            @DrawableRes val resource: Int,
+            @DrawableRes val darkResource: Int = resource,
+            val cutout: Boolean = false,
+        ) : Preview
         data class Missing(val capture: String) : Preview
     }
 
     internal val previews: Map<String, Preview> = mapOf(
-        "animation-physics" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan),
+        "animation-physics" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan, cutout = true),
         "ar-body-tracker" to Preview.Missing("Capture the live front-camera pose skeleton over a person."),
-        "ar-cloud-anchor" to Preview.Image(R.drawable.model_thumb_hd_rivet_arc_floor_lamp),
-        "ar-depth-occlusion" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
-        "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan),
+        "ar-cloud-anchor" to Preview.Image(R.drawable.model_thumb_hd_rivet_arc_floor_lamp, cutout = true),
+        "ar-depth-occlusion" to Preview.Missing("Capture a real surface hiding part of the placed armchair, with occlusion enabled."),
+        "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan, cutout = true),
         "ar-depth-visualization" to Preview.Missing("Capture the real depth overlay on a room with near and far surfaces."),
         "ar-face" to Preview.Missing("Capture the tracked front-camera face mesh."),
-        "ar-geospatial-anchors" to Preview.Image(R.drawable.model_thumb_polyhaven_metal_stool_02),
+        "ar-geospatial-anchors" to Preview.Image(R.drawable.model_thumb_polyhaven_metal_stool_02, cutout = true),
         "ar-image" to Preview.Missing("Capture the cobalt butterfly rising from the tracked picture."),
-        "ar-image-stabilization" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-image-stabilization" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair, cutout = true),
         "ar-measure" to Preview.Missing("Capture two measured points and their dimension in a real room."),
         "ar-ml-object-label" to Preview.Missing("Capture a detected real object with its ML Kit label."),
-        "ar-orbital" to Preview.Image(R.drawable.preview_ar_orbital_light),
-        "ar-people-occlusion" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
-        "ar-placement" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair),
+        "ar-orbital" to Preview.Image(R.drawable.preview_ar_orbital_light, R.drawable.preview_ar_orbital_dark),
+        "ar-people-occlusion" to Preview.Missing("Capture a person hiding part of the placed armchair, with people occlusion enabled."),
+        "ar-placement" to Preview.Image(R.drawable.model_thumb_hd_rivet_aiden_armchair, cutout = true),
         "ar-plane-node" to Preview.Missing("Capture the cube markers on detected real planes."),
         "ar-point-cloud" to Preview.Missing("Capture the live feature points over the camera feed."),
-        "ar-pool" to Preview.Image(R.drawable.preview_ar_pool_light),
+        "ar-pool" to Preview.Image(R.drawable.preview_ar_pool_light, R.drawable.preview_ar_pool_dark),
         "ar-raw-depth-point-cloud" to Preview.Missing("Capture the reconstructed raw-depth points in a real room."),
-        "ar-rerun" to Preview.Image(R.drawable.preview_ar_rerun_light),
+        "ar-rerun" to Preview.Image(R.drawable.preview_ar_rerun_light, R.drawable.preview_ar_rerun_dark),
         "ar-scene-semantics" to Preview.Missing("Capture the semantic overlay and legend in a real outdoor scene."),
-        "ar-splat-room" to Preview.Image(R.drawable.preview_ar_splat_room_light),
-        "ar-surfaces" to Preview.Image(R.drawable.model_thumb_hd_ikea_nockeby_sofa),
+        "ar-splat-room" to Preview.Image(R.drawable.preview_ar_splat_room_light, R.drawable.preview_ar_splat_room_dark),
+        "ar-surfaces" to Preview.Image(R.drawable.model_thumb_hd_ikea_nockeby_sofa, cutout = true),
         "ar-xr" to Preview.Missing("Capture the default static reference hand skeleton on the phone."),
-        "ask-ar" to Preview.Image(R.drawable.preview_ask_ar_light),
-        "camera-gestures" to Preview.Image(R.drawable.model_thumb_hd_rivet_sloane_sofa),
-        "camera-path" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair),
-        "contact-shadow-preview" to Preview.Image(R.drawable.model_thumb_polyhaven_wall_clock),
-        "cosmos" to Preview.Image(R.drawable.preview_cosmos_light),
-        "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry),
-        "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light),
-        "finger-drawing" to Preview.Image(R.drawable.preview_finger_drawing_light),
-        "geometry" to Preview.Image(R.drawable.preview_geometry_light),
-        "lighting" to Preview.Image(R.drawable.model_thumb_polyhaven_green_chair_01),
-        "lines-paths" to Preview.Image(R.drawable.demo_image_lines_paths),
-        "materials" to Preview.Image(R.drawable.preview_materials_light),
-        "matter" to Preview.Image(R.drawable.preview_matter_light),
-        "model-thumbnails" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair),
-        "model-viewer" to Preview.Image(R.drawable.model_thumb_polyhaven_modern_arm_chair_01),
-        "picking-collision" to Preview.Image(R.drawable.demo_image_picking_collision),
+        "ask-ar" to Preview.Image(R.drawable.preview_ask_ar_light, R.drawable.preview_ask_ar_dark),
+        "camera-gestures" to Preview.Image(R.drawable.model_thumb_hd_rivet_sloane_sofa, cutout = true),
+        "camera-path" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair, cutout = true),
+        "contact-shadow-preview" to Preview.Missing("Capture the same objects with and without contact shadows in the current demo."),
+        "cosmos" to Preview.Image(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
+        "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry, cutout = true),
+        "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),
+        "finger-drawing" to Preview.Image(R.drawable.preview_finger_drawing_light, R.drawable.preview_finger_drawing_dark),
+        "geometry" to Preview.Image(R.drawable.preview_geometry_light, R.drawable.preview_geometry_dark),
+        "lighting" to Preview.Image(R.drawable.model_thumb_polyhaven_green_chair_01, cutout = true),
+        "lines-paths" to Preview.Image(R.drawable.demo_image_lines_paths, cutout = true),
+        "materials" to Preview.Image(R.drawable.preview_materials_light, R.drawable.preview_materials_dark),
+        "matter" to Preview.Image(R.drawable.preview_matter_light, R.drawable.preview_matter_dark),
+        "model-thumbnails" to Preview.Image(R.drawable.model_thumb_polyhaven_mid_century_lounge_chair, cutout = true),
+        "model-viewer" to Preview.Image(R.drawable.model_thumb_polyhaven_modern_arm_chair_01, cutout = true),
+        "picking-collision" to Preview.Image(R.drawable.demo_image_picking_collision, cutout = true),
         "point-and-ask" to Preview.Missing("Capture a real camera question and its supported on-device answer."),
-        "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light),
+        "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
         "spatial-answer" to Preview.Missing("Capture the default 80 by 40 cm desk, 75 cm high, with dimensions."),
         "spatial-audio" to Preview.Missing("Capture the procedural emitter sphere, orbit and sound-wave shells."),
-        "splat-preview" to Preview.Image(R.drawable.preview_splat_preview_light),
-        "two-d-in-three-d" to Preview.Image(R.drawable.preview_two_d_in_three_d_light),
+        "splat-preview" to Preview.Image(R.drawable.preview_splat_preview_light, R.drawable.preview_splat_preview_dark),
+        "two-d-in-three-d" to Preview.Image(R.drawable.preview_two_d_in_three_d_light, R.drawable.preview_two_d_in_three_d_dark),
     )
 
-    /** The same image in every theme and surface; null means explicitly awaiting a capture. */
+    /** One subject on every surface; theme variants are selected here only. */
     @DrawableRes
-    fun resourceFor(id: String): Int? = (previews[id] as? Preview.Image)?.resource
+    fun resourceFor(id: String, dark: Boolean = false): Int? =
+        (previews[id] as? Preview.Image)?.let { if (dark) it.darkResource else it.resource }
+
+    fun isCutout(id: String): Boolean = (previews[id] as? Preview.Image)?.cutout == true
+
+    /** White products need the theme's tinted surface on every discovery surface. */
+    @Composable
+    fun backgroundFor(id: String?): Color = when (id) {
+        "animation-physics", "ar-depth-of-field" -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
 
     /**
      * The pictures already decoded, most recently drawn last (#4461).
@@ -126,11 +142,16 @@ object DemoPreviews {
  * capture exists. An uncached picture fades in over a neutral placeholder after loading.
  * Cached pictures are available in the first composition, including on Back.
  *
- * [dark] selects only the neutral loading background. The image is independent of theme.
+ * [dark] selects a real light/dark capture of the same subject when one exists.
+ * Cutouts are fitted whole with a margin and leave the card background visible.
  */
 @Composable
 fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
-    DemoPreviews.resourceFor(id)?.let { res ->
+    previewPainterFor(id, dark)
+
+@Composable
+fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painter? =
+    DemoPreviews.resourceFor(id, dark)?.let { res ->
         val resources = LocalContext.current.resources
         key(res, resources) {
             val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {
@@ -143,7 +164,7 @@ fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
             )
             val placeholder = if (dark) md_theme_dark_surfaceContainer else md_theme_light_surfaceContainer
             remember(bitmap, placeholder) {
-                PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha)
+                PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, DemoPreviews.isCutout(id))
             }
         }
     }
@@ -153,11 +174,26 @@ private class PreviewPainter(
     private val image: Painter?,
     private val placeholder: Color,
     private val alpha: State<Float>,
+    private val cutout: Boolean,
 ) : Painter() {
-    override val intrinsicSize: Size = image?.intrinsicSize ?: Size.Unspecified
+    // An unspecified size lets the host allocate its own media rectangle without
+    // cropping the cutout before this painter can fit it into that rectangle.
+    override val intrinsicSize: Size = if (cutout) Size.Unspecified else image?.intrinsicSize ?: Size.Unspecified
 
     override fun DrawScope.onDraw() {
-        drawRect(placeholder)
-        image?.let { with(it) { draw(size, alpha = alpha.value) } }
+        val picture = image
+        if (picture == null) {
+            drawRect(placeholder)
+        } else if (cutout) {
+            val source = picture.intrinsicSize
+            val scale = minOf(size.width / source.width, size.height / source.height) * 0.76f
+            val fitted = Size(source.width * scale, source.height * scale)
+            translate((size.width - fitted.width) / 2f, (size.height - fitted.height) / 2f) {
+                with(picture) { draw(fitted, alpha = alpha.value) }
+            }
+        } else {
+            drawRect(placeholder)
+            with(picture) { draw(size, alpha = alpha.value) }
+        }
     }
 }

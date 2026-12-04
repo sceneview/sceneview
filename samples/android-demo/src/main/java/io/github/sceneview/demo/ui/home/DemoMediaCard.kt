@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -65,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoFreshness
 import io.github.sceneview.demo.DemoStatus
@@ -116,6 +118,9 @@ fun DemoMediaCard(
         title = stringResource(demo.titleRes),
         subtitle = stringResource(demo.subtitleRes),
         preview = demo.previewPainter(),
+        background = DemoPreviews.backgroundFor(demo.id),
+        cutout = DemoPreviews.isCutout(demo.id),
+        rowHasMedia = { rowPeers().any { DemoPreviews.resourceFor(it.id, dark) != null } },
         accent = DemoCategoryAccent[demo.category, dark],
         status = demo.status,
         onClick = onClick,
@@ -133,6 +138,9 @@ private fun MediaCard(
     title: String,
     subtitle: String,
     preview: Painter?,
+    background: Color,
+    cutout: Boolean,
+    rowHasMedia: () -> Boolean,
     accent: Color,
     status: DemoStatus,
     onClick: () -> Unit,
@@ -169,7 +177,7 @@ private fun MediaCard(
                 onClick = onClick,
             ),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (preview == null) MaterialTheme.colorScheme.surfaceContainer else background,
         // Light lifts the card off the page with `shadow-sm`; dark keeps the 1 dp
         // `outline-subtle` a shadow cannot draw on a dark page.
         shadowElevation = if (dark) 0.dp else SceneViewTokens.Elevation.sm,
@@ -187,26 +195,57 @@ private fun MediaCard(
         val subtitleStyle = SceneViewTokens.Type.caption
         val measurer = rememberTextMeasurer()
         val textGap = SceneViewTokens.Space.xs
-        Box(modifier = Modifier.fillMaxWidth()) {
+        if (preview == null) {
+            // Text starts at the top. Only an illustrated peer can impose a taller
+            // grid cell; there is no media child, media spacer or overlay badge.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(captionInset)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val floor = captionPeers().maxOfOrNull { (peerTitle, peerSubtitle) ->
+                            captionHeight(
+                                CaptionKey(peerTitle, peerSubtitle, titleStyle, subtitleStyle,
+                                    constraints.maxWidth, textGap.roundToPx(), density, fontScale),
+                                measurer,
+                            )
+                        } ?: 0
+                        val mediaHeight = if (rowHasMedia()) {
+                            ((constraints.maxWidth + 2 * captionInset.roundToPx()) / aspect).roundToInt()
+                        } else 0
+                        val height = maxOf(placeable.height, floor + mediaHeight +
+                            if (rowHasMedia()) home.cardTextPaddingBottom.roundToPx() - 2 * captionInset.roundToPx() else 0)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    },
+                verticalArrangement = Arrangement.spacedBy(textGap),
+            ) {
+                // Badges flow with the text, including at large font sizes.
+                if (freshness != DemoFreshness.None) FreshnessChip(freshness, accent)
+                if (status != DemoStatus.Working) StatusChip(status)
+                Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, style = subtitleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else Box(modifier = Modifier.fillMaxWidth()) {
             // 1. The picture, sharp, at the top of the card.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightFromWidth(aspect)
+                    .testTag("demo-media")
                     .clipToBounds(),
             ) {
-                if (preview != null) {
-                    MediaImage(preview, mediaAlignment)
-                }
+                MediaImage(preview, mediaAlignment)
             }
             // 2. The same picture, blurred, under the caption: frosted glass tinted by the
             //    image it describes, faded in over `card-glass-melt` so the sharp picture
             //    dissolves into the glass instead of stopping at an edge.
-            if (preview != null && FROSTED_BLUR_SUPPORTED) {
+            if (!cutout && FROSTED_BLUR_SUPPORTED) {
                 GridFrostedCopy(preview, aspect, melt, mediaAlignment)
             }
             // 3. The glass tint — what the caption's contrast is measured against.
-            Box(
+            if (!cutout) Box(
                 modifier = Modifier
                     .matchParentSize()
                     .drawBehind { drawRect(meltBrush(captionTop, melt, glass)) },
