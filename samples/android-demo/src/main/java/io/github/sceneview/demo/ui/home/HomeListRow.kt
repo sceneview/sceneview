@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,10 +30,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -48,11 +42,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoFreshness
 import io.github.sceneview.demo.DemoPreviews
+import io.github.sceneview.demo.previewPainterFor
 import io.github.sceneview.demo.DemoStatus
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -86,19 +82,17 @@ fun DemoListRow(
     val accent = DemoCategoryAccent[demo.category, dark]
     val resources = LocalContext.current.resources
     val res = DemoPreviews.resourceFor(demo.id, dark)
-    val tint = if (res != null) {
+    val cutout = DemoPreviews.isCutout(demo.id)
+    val tint = if (res != null && !cutout) {
         remember(res, dark) { HomeAmbient.tint(resources, res, dark) }
     } else {
-        glyphTint(accent, dark)
+        DemoPreviews.backgroundFor(demo.id)
     }
     val alignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center
-    val media: @Composable (Modifier) -> Unit = { mediaModifier ->
-        if (res != null) {
-            RowPicture(painterResource(res), alignment, mediaModifier)
-        } else {
-            GlyphPanel(icon = demo.icon, accent = accent, tint = tint, modifier = mediaModifier)
-        }
-    }
+    val painter = if (cutout) previewPainterFor(demo.id, dark) else res?.let { painterResource(it) }
+    val media: (@Composable (Modifier) -> Unit)? = if (painter != null) {
+        { mediaModifier -> RowPicture(painter, alignment, mediaModifier) }
+    } else null
     val badges: @Composable RowScope.() -> Unit = {
         if (freshness != DemoFreshness.None) FreshnessChip(freshness = freshness, accent = accent)
         if (demo.status != DemoStatus.Working) StatusChip(status = demo.status)
@@ -111,6 +105,7 @@ fun DemoListRow(
             tint = tint,
             onClick = onClick,
             media = media,
+            wholeSubject = cutout,
             badges = badges,
             modifier = rowModifier,
         )
@@ -120,6 +115,7 @@ fun DemoListRow(
             tint = tint,
             onClick = onClick,
             media = media,
+            wholeSubject = cutout,
             badges = badges,
             modifier = rowModifier,
         )
@@ -128,22 +124,20 @@ fun DemoListRow(
 
 /**
  * The row that opens the online model gallery (`ExploreTabScreen`), drawn as one more
- * [HomeRowStyle.Fused] row — a globe on a `primary`-tinted panel — so it sits in the
- * list's rhythm instead of being a banner of its own.
+ * [HomeRowStyle.Fused] row in its text-only variant.
  */
 @Composable
 fun BrowseOnlineRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val tint = glyphTint(accent, isSystemInDarkTheme())
+    val tint = MaterialTheme.colorScheme.surfaceContainer
     FusedRow(
         title = stringResource(R.string.home_browse_title),
         subtitle = stringResource(R.string.home_browse_subtitle),
         tint = tint,
         onClick = onClick,
-        media = { GlyphPanel(icon = Icons.Filled.Language, accent = accent, tint = tint, modifier = it) },
+        media = null,
         modifier = modifier,
     )
 }
@@ -156,8 +150,7 @@ fun BrowseOnlineRow(
  * That picture is shown whole ([WholePictureRow]): it stands for a demo the row does not
  * name, so it has to be recognised from the card alone, and a card cropped to the leading
  * half of a row — a strip five times wider than tall on a tablet — kept three of
- * Geometry's seven shapes (#4351). A demo without a picture falls back to the badges' own
- * sparkle on a `primary`-tinted panel, in a plain [FusedRow].
+ * Geometry's seven shapes (#4351). A demo without a picture keeps a neutral [FusedRow].
  */
 @Composable
 fun WhatsNewRow(
@@ -170,7 +163,21 @@ fun WhatsNewRow(
     val resources = LocalContext.current.resources
     val res = leadDemoId?.let { DemoPreviews.resourceFor(it, dark) }
     val title = stringResource(R.string.home_whats_new_title)
-    if (res != null) {
+    if (res != null && leadDemoId != null && DemoPreviews.isCutout(leadDemoId)) {
+        val picture = previewPainterFor(leadDemoId, dark)
+        val media: (@Composable (Modifier) -> Unit)? = if (picture != null) {
+            { mediaModifier -> RowPicture(picture, Alignment.Center, mediaModifier) }
+        } else null
+        FusedRow(
+            title = title,
+            subtitle = subtitle,
+            tint = DemoPreviews.backgroundFor(leadDemoId),
+            onClick = onClick,
+            media = media,
+            wholeSubject = true,
+            modifier = modifier,
+        )
+    } else if (res != null) {
         // The picture's trailing edge is its left one when the row is mirrored.
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         WholePictureRow(
@@ -184,14 +191,13 @@ fun WhatsNewRow(
             modifier = modifier,
         )
     } else {
-        val accent = MaterialTheme.colorScheme.primary
-        val tint = glyphTint(accent, dark)
+        val tint = MaterialTheme.colorScheme.surfaceContainer
         FusedRow(
             title = title,
             subtitle = subtitle,
             tint = tint,
             onClick = onClick,
-            media = { GlyphPanel(icon = Icons.Filled.AutoAwesome, accent = accent, tint = tint, modifier = it) },
+            media = null,
             modifier = modifier,
         )
     }
@@ -298,8 +304,9 @@ private fun FusedRow(
     subtitle: String,
     tint: Color,
     onClick: () -> Unit,
-    media: @Composable (Modifier) -> Unit,
+    media: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
+    wholeSubject: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {},
 ) {
     val home = SceneViewTokens.Home
@@ -313,23 +320,23 @@ private fun FusedRow(
             .semantics(mergeDescendants = true) {},
     ) {
         Box(modifier = Modifier.fillMaxWidth().heightIn(min = home.rowHeight)) {
-            Box(modifier = Modifier.matchParentSize()) {
+            if (media != null) Box(modifier = Modifier.matchParentSize()) {
                 media(
                     Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(home.rowMediaFraction)
-                        .dissolve(DissolveEdge.End, home.rowDissolveStart),
+                        .then(if (wholeSubject) Modifier else Modifier.dissolve(DissolveEdge.End, home.rowDissolveStart)),
                 )
             }
             Row(modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart)) {
-                Spacer(Modifier.weight(home.rowTextStartFraction))
+                if (media != null) Spacer(Modifier.weight(home.rowTextStartFraction))
                 RowCaption(
                     title = title,
                     subtitle = subtitle,
                     badges = badges,
                     modifier = Modifier
-                        .weight(1f - home.rowTextStartFraction)
-                        .padding(end = home.rowTextPaddingEnd)
+                        .weight(if (media == null) 1f else 1f - home.rowTextStartFraction)
+                        .padding(start = if (media == null) home.rowTextPaddingEnd else 0.dp, end = home.rowTextPaddingEnd)
                         .padding(vertical = home.rowTextPaddingVertical),
                 )
             }
@@ -348,8 +355,9 @@ private fun BannerRow(
     subtitle: String,
     tint: Color,
     onClick: () -> Unit,
-    media: @Composable (Modifier) -> Unit,
+    media: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
+    wholeSubject: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {},
 ) {
     val home = SceneViewTokens.Home
@@ -362,18 +370,18 @@ private fun BannerRow(
             .semantics(mergeDescendants = true) {},
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            media(
+            if (media != null) media(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(home.bannerAspect)
-                    .dissolve(DissolveEdge.Bottom, home.bannerDissolveStart),
+                    .then(if (wholeSubject) Modifier else Modifier.dissolve(DissolveEdge.Bottom, home.bannerDissolveStart)),
             )
             RowCaption(
                 title = title,
                 subtitle = subtitle,
                 badges = badges,
                 modifier = Modifier
-                    .pullUp(home.bannerCaptionOverlap)
+                    .then(if (media != null && !wholeSubject) Modifier.pullUp(home.bannerCaptionOverlap) else Modifier.padding(top = home.rowTextPaddingVertical))
                     .padding(horizontal = home.bannerTextPaddingHorizontal)
                     .padding(bottom = home.rowTextPaddingVertical),
             )
@@ -448,31 +456,9 @@ private fun RowPicture(
         contentDescription = null,
         contentScale = contentScale,
         alignment = alignment,
-        modifier = modifier,
+        modifier = modifier.testTag("demo-media"),
     )
 }
-
-/** A demo with no capture yet (or a utility row): its glyph on an [accent] wash. */
-@Composable
-private fun GlyphPanel(icon: ImageVector, accent: Color, tint: Color, modifier: Modifier) {
-    Box(
-        modifier = modifier.background(accent.copy(alpha = GLYPH_WASH_ALPHA).compositeOver(tint)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(SceneViewTokens.Home.rowGlyph),
-        )
-    }
-}
-
-/** The row colour of a glyph row: the ambient tint of its accent, as if it were a picture. */
-private fun glyphTint(accent: Color, dark: Boolean): Color = ambientTint(accent, dark)
-
-/** Opacity of the accent wash behind a [GlyphPanel]'s glyph. */
-private const val GLYPH_WASH_ALPHA = 0.18f
 
 private enum class DissolveEdge { End, Bottom }
 

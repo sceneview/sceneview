@@ -61,8 +61,8 @@ val IN_REVIEW_BADGE_VISIBLE: Boolean
  * @param category    Stable category key. Used as a map key when grouping
  *                    demos and to look up the per-category accent colour —
  *                    see [categoryDisplayNameRes] for the display header label.
- * @param icon        Material icon used to give the card visual identity
- *                    in the absence of a captured 3D thumbnail.
+ * @param icon        Legacy registry metadata. Demo artwork comes exclusively from
+ *                    [DemoPreviews], including an explicit missing-image state.
  * @param order       Editorial position on the home grid — unique, lower
  *                    renders first. Since #2239 it also carries the section
  *                    layout: sections run in [DEMO_CATEGORIES] order and a

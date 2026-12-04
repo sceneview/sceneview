@@ -84,7 +84,7 @@ class WhatsNewRowTest {
         output.outputStream().use { row.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
-        val source = BitmapFactory.decodeResource(resources, requireNotNull(DemoPreviews.resourceFor("geometry", dark)))
+        val source = BitmapFactory.decodeResource(resources, requireNotNull(DemoPreviews.resourceFor("geometry")))
         assertEquals(800, source.width)
         assertEquals(640, source.height)
         // Fit inside the row's height and at most half its width. A Crop here loses

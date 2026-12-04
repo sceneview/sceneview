@@ -3,7 +3,6 @@ package io.github.sceneview.demo.whatsnew
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,10 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -35,20 +35,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
 import io.github.sceneview.demo.rememberListedDemos
-import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
-import io.github.sceneview.FrameRatePolicy
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.math.Rotation
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import kotlin.math.cos
 import kotlin.math.sin
@@ -80,122 +74,54 @@ internal fun WhatsNewFeatureCard(
         WhatsNewLine(text = text, modifier = modifier)
         return
     }
+    val preview = primary.previewPainter()
     val title = stringResource(primary.titleRes)
     // "Camera paths: Play, pause…" under a card already titled Camera paths says it twice.
     val body = text.removePrefix(title).trimStart(':', ' ', '—', '-').replaceFirstChar { it.uppercaseChar() }
         .ifBlank { stringResource(primary.subtitleRes) }
     val shape = RoundedCornerShape(24.dp)
-    // One full-bleed picture per change, its words laid on the picture as a store's editorial card
-    // reads: the card is the button, so no second "Open" inside it.
     Surface(
         onClick = { onDemoClick(primary.id) },
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = Color(0xFF181614),
+        color = if (preview == null) MaterialTheme.colorScheme.surfaceContainer else DemoPreviews.backgroundFor(primary.id),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(shape)) {
-                val staged = NEWS_IN_PLACE[primary.id]
-                when {
-                    primary.id == "ar-orbital" -> ButterflyThumbnail()
-                    staged != null -> PlaceThumbnail(staged, title, measure = primary.id == "ask-ar")
-                    else -> {
-                        val preview = primary.previewPainter()
-                        if (preview != null) Image(
-                            painter = preview, contentDescription = title,
-                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                        ) else AppUpdateThumbnail()
-                    }
-                }
-                // The words sit on a shade of the picture itself, never on a second colour.
-                Box(
-                    Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))),
+            // Missing entries have no media node or fixed-height placeholder.
+            if (preview != null) {
+                Image(
+                    painter = preview,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(180.dp).testTag("demo-media"),
                 )
-                Column(
-                    Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // "New" under a sheet called What's new says nothing; a fix or a speed-up does.
-                    categoryTag(category)?.let {
-                        Text(stringResource(it).uppercase(), color = Color(0xFFB4C8FF),
-                            style = MaterialTheme.typography.labelMedium)
-                    }
-                    Text(title, style = MaterialTheme.typography.titleMedium,
-                        color = Color.White)
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = Color(0xD9FFFFFF), maxLines = 2)
+            }
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                categoryTag(category)?.let {
+                    Text(
+                        stringResource(it).uppercase(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
-                // AndroidView can consume the thumbnail's tap before its parent Surface sees it.
-                Box(Modifier.fillMaxSize().pointerInput(primary.id) { detectTapGestures { onDemoClick(primary.id) } })
+                Text(title, style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Text(body, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
             demos.drop(1).forEach { demo ->
                 Surface(onClick = { onDemoClick(demo.id) }, shape = RoundedCornerShape(12.dp),
-                    color = Color(0x26FFFFFF), contentColor = Color.White,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
                     Text(stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
                         Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-    }
-}
-
-/** A product from the HD pack standing in a real place. */
-internal class InPlace(val place: Int, val product: Int)
-
-/**
- * Samples whose catalogue preview is a test model or an empty stage get a product from the HD
- * pack in a real place instead: the card shows what the sample is for (a car on a street, a sofa
- * in a room, a toaster on a table, the gap a sofa would take), not the glTF sample it shipped
- * with. The street is a crop of the CC0 Poly Haven docklands panorama the website already ships;
- * the room and the table are crops of the app's own AR previews.
- */
-internal val NEWS_IN_PLACE: Map<String, InPlace> = mapOf(
-    "ar-placement" to InPlace(R.drawable.news_place_room, R.drawable.model_thumb_hd_rivet_sloane_sofa),
-    "camera-path" to InPlace(R.drawable.news_place_street, R.drawable.model_thumb_hd_peugeot_2008),
-    "contact-shadow-preview" to InPlace(R.drawable.news_place_table, R.drawable.model_thumb_hd_smeg_toaster),
-    "ask-ar" to InPlace(R.drawable.news_place_room, R.drawable.model_thumb_hd_rivet_sloane_sofa),
-)
-
-@Composable
-private fun PlaceThumbnail(art: InPlace, title: String, measure: Boolean) {
-    Box(Modifier.fillMaxSize()) {
-        Image(painterResource(art.place), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        // Ask in AR measures the empty floor: the gap is the subject, so no second sofa under it.
-        if (measure) {
-            MeasuredGap()
-        } else {
-            Image(
-                painter = painterResource(art.product), contentDescription = title, contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(start = 36.dp, end = 36.dp, top = 24.dp, bottom = 34.dp),
-            )
-        }
-    }
-}
-
-/** Ask in AR's card: the question, then the answer measured across the room. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.MeasuredGap() {
-    Text(
-        stringResource(R.string.news_ask_question), color = Color.White, style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.align(Alignment.TopEnd).padding(14.dp)
-            .background(Color(0xFF2F5BEA), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
-    )
-    Box(Modifier.fillMaxWidth().padding(top = 62.dp, start = 40.dp, end = 40.dp).height(28.dp)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val y = size.height / 2f
-            val w = 2.dp.toPx()
-            val tick = 8.dp.toPx()
-            drawLine(Color.White, Offset(0f, y), Offset(size.width, y), w)
-            drawLine(Color.White, Offset(0f, y - tick), Offset(0f, y + tick), w)
-            drawLine(Color.White, Offset(size.width, y - tick), Offset(size.width, y + tick), w)
-        }
-        Text(
-            stringResource(R.string.news_ask_answer), color = Color(0xFF15130F),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.align(Alignment.Center).background(Color.White, CircleShape)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        )
     }
 }
 
@@ -217,23 +143,6 @@ private fun categoryTag(category: WhatsNewCategory): Int? = when (category) {
     WhatsNewCategory.Performance -> R.string.news_faster
     WhatsNewCategory.Removed -> R.string.news_simpler
     WhatsNewCategory.Changed -> R.string.news_refined
-}
-
-/** The shipped model itself, animated with Filament; no illustration of a promised feature. */
-@Composable
-private fun ButterflyThumbnail() {
-    if (LocalInspectionMode.current) { AppUpdateThumbnail(); return }
-    Box(Modifier.fillMaxSize().background(Color(0xFF10192C))) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(), surfaceType = SurfaceType.TextureSurface, isOpaque = false,
-            frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 24),
-            cameraManipulator = null, autoFitContent = true,
-        ) {
-            rememberModelInstance(modelLoader, "procedural/cobalt-butterfly.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 0.75f, rotation = Rotation(z = -12f), autoAnimate = true)
-            }
-        }
-    }
 }
 
 @Composable

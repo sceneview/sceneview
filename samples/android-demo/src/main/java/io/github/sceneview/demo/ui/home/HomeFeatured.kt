@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.ui.home
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -26,6 +25,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,17 +36,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
@@ -69,18 +68,12 @@ sealed interface FeaturedPage {
     /**
      * A demo, opened by tapping the page.
      *
-     * [heroArt] overrides the demo's grid capture for pages that have bespoke
-     * editorial artwork. The Model Viewer page no longer passes one: it is the window
-     * onto the live stage (#3948). Its old artwork, `preview_hero_model_viewer`, drew the
-     * CC-BY-NC Damaged Helmet and was removed unused (#4951).
-     *
      * [titleRes] overrides the demo's catalogue title on its page. The flagship passes the
      * screen it opens, "Model Viewer" (#4622): titled "Models", its page read as a section
      * and the Model Viewer was never seen on the home.
      */
     data class Demo(
         val entry: DemoEntry,
-        @DrawableRes val heroArt: Int? = null,
         @StringRes val titleRes: Int? = null,
     ) : FeaturedPage {
         override val key: String get() = keyFor(entry.id)
@@ -128,11 +121,8 @@ object FeaturedTestTags {
  * untouched; each page is one merged semantics node, so a screen reader
  * announces a page rather than four fragments.
  *
- * The first page is a **window, not a card** (#3948, #3949): the flagship demo's
- * page draws no field, no still and no shadow — only its scrim, copy and pill — over
- * the live flight [HomeScreen] keeps composed *under* the grid. The scene is not this
- * page's child, so neither the grid recycling this item nor the pager recycling the
- * page can dispose it; it does not flash on the way back because nothing reloads.
+ * Every demo page uses its canonical poster and the same rounded container.
+ * The home stage remains composed beneath the header.
  */
 @Composable
 fun HomeFeaturedPager(
@@ -149,7 +139,6 @@ fun HomeFeaturedPager(
     pagerState: PagerState = rememberPagerState(pageCount = { pages.size }),
 ) {
     if (pages.isEmpty()) return
-    val windowKey = FeaturedPage.Demo.keyFor(HERO_DEMO_ID)
     Box(modifier = modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
@@ -165,16 +154,9 @@ fun HomeFeaturedPager(
                     title = stringResource(page.titleRes ?: page.entry.titleRes),
                     subtitle = stringResource(page.entry.subtitleRes),
                     actionLabel = stringResource(R.string.home_hero_open),
-                    media = if (page.key == windowKey) {
-                        null
-                    } else {
-                        // The band is the dark stage in both themes, so its pages take the
-                        // dark capture: a light-theme still put the white copy on pale wood
-                        // (Rolling Balls, #4622).
-                        page.heroArt?.let { painterResource(it) } ?: page.entry.previewPainter(dark = true)
-                    },
+                    media = page.entry.previewPainter(),
+                    demoId = page.entry.id,
                     onClick = { onDemoClick(page.entry.id) },
-                    window = page.key == windowKey,
                 )
                 is FeaturedPage.WhatsNew -> FeaturedCard(
                     height = height,
@@ -195,6 +177,9 @@ fun HomeFeaturedPager(
             PageIndicator(
                 count = pages.size,
                 selected = pagerState.currentPage,
+                themed = (pages.getOrNull(pagerState.currentPage) as? FeaturedPage.Demo)?.entry?.let {
+                    DemoPreviews.isCutout(it.id) || DemoPreviews.resourceFor(it.id) == null
+                } ?: true,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(SceneViewTokens.Home.heroPadding)
@@ -206,16 +191,11 @@ fun HomeFeaturedPager(
 
 /**
  * One featured page. [media] is the demo's own capture — the same
- * `preview_<id>_{light,dark}.webp` pair the grid cards use, so adding a featured
- * entry needs no new artwork. When it is absent the page falls back to the flat
- * `hero-field` stage colour, optionally carrying [glyph] — which is what the
- * What's new page uses, deliberately, so it does not masquerade as a demo.
+ * image the catalogue cards use, so adding a featured
+ * entry needs no new artwork. Missing entries use a text-only theme surface.
  *
- * A [window] page draws no field, no still, no scrim, no shadow, no outline and no
- * rounded corners, and does not shrink under the thumb: it is copy over the live stage
- * behind the grid, and a card that scaled would slide against a scene that does not.
- * The legibility scrim is the stage's own, painted full-bleed under the whole band
- * (see `HomeHeroStage`), so no card edge cuts through the landscape.
+ * Every page clips its content to the same rounded shape. Cutouts and text-only
+ * pages take the theme's surface and ink; scene captures retain their legibility scrim.
  */
 @Composable
 private fun FeaturedCard(
@@ -226,39 +206,103 @@ private fun FeaturedCard(
     media: Painter?,
     onClick: () -> Unit,
     glyph: Boolean = false,
-    window: Boolean = false,
+    demoId: String? = null,
 ) {
     val dark = isSystemInDarkTheme()
     val colors = SceneViewTokens.HomeColor
     val home = SceneViewTokens.Home
+    val textOnly = media == null
+    val themed = textOnly || demoId?.let(DemoPreviews::isCutout) == true
+    val titleColor = if (themed) MaterialTheme.colorScheme.onSurface else colors.heroTitle
+    val subtitleColor = if (themed) MaterialTheme.colorScheme.onSurfaceVariant else colors.heroSubtitle
     val interaction = remember { MutableInteractionSource() }
+    val caption: @Composable (Modifier) -> Unit = { captionModifier ->
+        Column(
+            modifier = captionModifier.padding(home.heroPadding),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            Text(
+                text = title,
+                style = SceneViewTokens.Type.display,
+                color = titleColor,
+            )
+            Text(
+                text = subtitle,
+                style = SceneViewTokens.Type.body,
+                color = subtitleColor,
+                maxLines = 2,
+                modifier = Modifier.widthIn(max = home.heroSubtitleMaxWidth),
+            )
+            Surface(
+                modifier = Modifier
+                    .padding(top = SceneViewTokens.Space.sm)
+                    .height(home.heroPillHeight),
+                shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                color = if (themed) MaterialTheme.colorScheme.inverseSurface else colors.heroPillBackground,
+                contentColor = if (themed) MaterialTheme.colorScheme.inverseOnSurface else colors.heroPillText,
+            ) {
+                // Label then arrow (#4622): a bare "Open" over the live stage read as a
+                // caption. The arrow is decorative — the page is one merged button node.
+                Row(
+                    modifier = Modifier.padding(horizontal = home.heroPillPaddingHorizontal),
+                    horizontalArrangement = Arrangement.spacedBy(home.heroPillIconGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = SceneViewTokens.Type.label,
+                        color = if (themed) MaterialTheme.colorScheme.inverseOnSurface else colors.heroPillText,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = if (themed) MaterialTheme.colorScheme.inverseOnSurface else colors.heroPillText,
+                        modifier = Modifier.size(home.heroPillIconSize),
+                    )
+                }
+            }
+        }
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
             .semantics(mergeDescendants = true) {}
-            .then(if (window) Modifier else Modifier.pressScale(interaction))
+            .pressScale(interaction)
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(),
                 role = Role.Button,
                 onClick = onClick,
             ),
-        shape = if (window) RectangleShape else RoundedCornerShape(SceneViewTokens.Radius.xl),
-        color = if (window) Color.Transparent else heroField(),
-        shadowElevation = if (dark || window) 0.dp else SceneViewTokens.Elevation.md,
-        border = if (dark && !window) BorderStroke(home.cardOutlineWidth, outlineSubtle()) else null,
+        shape = RoundedCornerShape(SceneViewTokens.Radius.xl),
+        color = if (themed) DemoPreviews.backgroundFor(demoId) else heroField(),
+        shadowElevation = if (dark) 0.dp else SceneViewTokens.Elevation.md,
+        border = if (dark) BorderStroke(home.cardOutlineWidth, outlineSubtle()) else null,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        if (themed) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = if (textOnly) Arrangement.Center else Arrangement.Top,
+            ) {
+                if (media != null) Image(
+                    painter = media,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("demo-media"),
+                )
+                caption(Modifier)
+            }
+        } else Box(modifier = Modifier.fillMaxSize()) {
             if (media != null) {
                 Image(
                     painter = media,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("demo-media"),
                 )
             }
-            if (!window) {
+            if (media != null && !themed) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -274,60 +318,14 @@ private fun FeaturedCard(
                 Icon(
                     imageVector = Icons.Filled.AutoAwesome,
                     contentDescription = null,
-                    tint = colors.heroSubtitle,
+                    tint = subtitleColor,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(home.heroPadding)
                         .size(featuredGlyphSize),
                 )
             }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(home.heroPadding),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            ) {
-                Text(
-                    text = title,
-                    style = SceneViewTokens.Type.display,
-                    color = colors.heroTitle,
-                )
-                Text(
-                    text = subtitle,
-                    style = SceneViewTokens.Type.body,
-                    color = colors.heroSubtitle,
-                    maxLines = 2,
-                    modifier = Modifier.widthIn(max = home.heroSubtitleMaxWidth),
-                )
-                Surface(
-                    modifier = Modifier
-                        .padding(top = SceneViewTokens.Space.sm)
-                        .height(home.heroPillHeight),
-                    shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-                    color = colors.heroPillBackground,
-                    contentColor = colors.heroPillText,
-                ) {
-                    // Label then arrow (#4622): a bare "Open" over the live stage read as a
-                    // caption. The arrow is decorative — the page is one merged button node.
-                    Row(
-                        modifier = Modifier.padding(horizontal = home.heroPillPaddingHorizontal),
-                        horizontalArrangement = Arrangement.spacedBy(home.heroPillIconGap),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = actionLabel,
-                            style = SceneViewTokens.Type.label,
-                            color = colors.heroPillText,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = colors.heroPillText,
-                            modifier = Modifier.size(home.heroPillIconSize),
-                        )
-                    }
-                }
-            }
+            caption(Modifier.align(Alignment.BottomStart))
         }
     }
 }
@@ -357,13 +355,12 @@ private val indicatorDot = 6.dp
  * rather than under it so the pager stays exactly one grid item tall and the
  * Showcase's vertical rhythm is unchanged.
  *
- * Colours are the fixed hero tokens for the same reason the copy uses them: the
- * card is dark in both themes, so a `colorScheme` role would vanish in light
- * mode.
+ * Indicators use theme ink on cutout/text-only pages and hero ink on scene captures.
  */
 @Composable
-private fun PageIndicator(count: Int, selected: Int, modifier: Modifier = Modifier) {
+private fun PageIndicator(count: Int, selected: Int, themed: Boolean, modifier: Modifier = Modifier) {
     val colors = SceneViewTokens.HomeColor
+    val ink = if (themed) MaterialTheme.colorScheme.onSurface else colors.heroTitle
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
@@ -374,7 +371,7 @@ private fun PageIndicator(count: Int, selected: Int, modifier: Modifier = Modifi
                 modifier = Modifier
                     .size(indicatorDot)
                     .background(
-                        color = if (index == selected) colors.heroTitle else colors.heroSubtitle.copy(alpha = 0.4f),
+                        color = if (index == selected) ink else ink.copy(alpha = 0.4f),
                         shape = CircleShape,
                     ),
             )

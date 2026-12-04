@@ -338,9 +338,6 @@ fun HomeScreen(
                     add(
                         FeaturedPage.Demo(
                             entry = entry,
-                            // The flagship page is a window onto the live stage, not a
-                            // still (#3948).
-                            heroArt = null,
                             // The flagship's page says what it opens (#4622).
                             titleRes = if (entry.id == HERO_DEMO_ID) {
                                 R.string.demo_model_viewer_screen_title
