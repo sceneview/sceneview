@@ -139,6 +139,11 @@ jobs:
               "-PdemoApplicationIdSuffix=$DEMO_ID_SUFFIX" --console=plain
             exit 0
           fi
+          # A manual run without the store secrets (forks) still builds, with
+          # those features off; a tag keeps the release secret guard (#1915).
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            export SV_ALLOW_MISSING_SECRETS=1
+          fi
           ./gradlew \
             :samples:android-demo:assembleRelease \
             :samples:android-tv-demo:assembleDebug \
