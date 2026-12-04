@@ -12,7 +12,7 @@ for maintained targets: Filament and ARCore on Android, Filament on Compose Mult
 desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
-SceneView has more than 1,300 stars on GitHub, over 500 public repositories declare it as a
+SceneView is open source on GitHub, over 500 public repositories declare it as a
 dependency, and it ships in apps on Google Play such as the Volkswagen, Audi, Porsche and CUPRA
 apps, Philips Hue, Medal and IKEA.
 
@@ -40,6 +40,7 @@ implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
+        // engine and modelLoader come from the SceneView scope
         rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -91,6 +92,7 @@ container.addView(
     ComposeView(context).apply {
         setContent {
             SceneView(modifier = Modifier.fillMaxSize()) {
+                // modelLoader comes from the SceneView scope
                 rememberModelInstance(modelLoader, "models/helmet.glb")?.let {
                     ModelNode(modelInstance = it, scaleToUnits = 1.0f)
                 }

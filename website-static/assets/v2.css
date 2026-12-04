@@ -709,6 +709,9 @@ p .text-link{font:inherit;}
 
 .demo-frame{gap:var(--space-16);}
 .demo-frame :is(.info,.shape-count){font:var(--web-small);color:var(--text-dim);}
+.geometry-stage:not(.geometry-live)+.info{visibility:hidden;}
+.hint-coarse{display:none;}
+@media (pointer:coarse){.hint-fine{display:none;}.hint-coarse{display:inline;}}
 .demo-frame .title{font:var(--web-display);}
 :is(p,li,td,dd){overflow-wrap:anywhere;min-width:0;}
 :is(.sc-section--alt,.uc-shot){background:var(--page);color:var(--text);}

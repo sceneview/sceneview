@@ -150,6 +150,13 @@ def repository_links(text):
     return re.sub(r"\]\(([^ )]+)\)", link, text)
 
 
+# A minor version whose release closed a platform says so first, with a link.
+MINOR_NOTICES = {
+    "4.68": "Last release for SwiftUI (iOS, macOS, visionOS), Flutter and React Native: "
+            "they are [end of life](../end-of-life.md) at 4.68.0.",
+}
+
+
 def changelog_pages(source):
     """Group the release history by minor version as public highlights; full notes stay on GitHub."""
     groups = {}
@@ -158,7 +165,9 @@ def changelog_pages(source):
         groups.setdefault(minor, []).append(public_section(match[0]))
     intro = (f"[All versions](../changelog.md) · [Full release notes on GitHub]({FULL_NOTES})\n\n"
              "Highlights of each release. The full notes on GitHub list every change and pull request.\n\n")
-    pages = {f"changelog/{minor}.md": f"# SceneView {minor}.x\n\n" + intro + "\n".join(sections)
+    pages = {f"changelog/{minor}.md": f"# SceneView {minor}.x\n\n" + intro
+             + (f"!!! note\n    {MINOR_NOTICES[minor]}\n\n" if minor in MINOR_NOTICES else "")
+             + "\n".join(sections)
              for minor, sections in groups.items()}
     entries = []
     for minor, sections in groups.items():
@@ -167,6 +176,8 @@ def changelog_pages(source):
         bullet = re.search(r"^- (.+)$", latest, re.M)
         summary = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", bullet[1]) if bullet else "Maintenance and stability updates."
         summary = re.sub(r"[*`]", "", summary)
+        if minor in MINOR_NOTICES:
+            summary = MINOR_NOTICES[minor].replace("](../", "](")
         entries.append(f"- [SceneView {minor}.x](changelog/{minor}.md) — {date[0] if date else 'Date not recorded in release history'}\n\n    {summary}")
     pages["changelog.md"] = ("# Changelog\n\nRelease highlights, grouped by minor version. Dates and summaries describe the latest "
                              f"patch in each group. Every change and pull request is in the [full release notes on GitHub]({FULL_NOTES}).\n\n"

@@ -103,5 +103,13 @@ class PublicMarkdownTests(unittest.TestCase):
         self.assertNotIn('…', pages['changelog.md'])
 
 
+    def test_end_of_life_release_says_so_first(self):
+        pages = hook.changelog_pages('# Changelog\n\n## v4.68.0 — 2026-11-11\n### Added\n- **TRELLIS.2 on Runware.** Detail.\n')
+        self.assertIn('[end of life](end-of-life.md) at 4.68.0', pages['changelog.md'])
+        self.assertNotIn('TRELLIS', pages['changelog.md'])
+        self.assertIn('!!! note\n    Last release for SwiftUI', pages['changelog/4.68.md'])
+        self.assertIn('](../end-of-life.md)', pages['changelog/4.68.md'])
+        self.assertIn('TRELLIS.2 on Runware', pages['changelog/4.68.md'])
+
 if __name__ == '__main__':
     unittest.main()
