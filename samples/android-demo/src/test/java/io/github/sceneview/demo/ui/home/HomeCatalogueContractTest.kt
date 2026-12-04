@@ -37,14 +37,16 @@ class HomeCatalogueContractTest {
     }
 
     @Test
-    fun `nothing stands between the hero and Featured`() {
+    fun `Featured opens Samples without a hero or solicitation`() {
         val home = read("ui/home/HomeScreen.kt")
-        val between = home.substringAfter("HomeFeaturedPager(").substringBefore("// The \"Featured\" group:")
+        val between = home.substringAfter("LazyVerticalGrid(").substringBefore("if (!searching && featuredShelf.isNotEmpty())")
         assertFalse(between.contains("HomeTeamCard("))
         assertFalse(between.contains("HomeSupportEntry("))
         assertFalse(between.contains("WhatsNewRow("))
         val items = Regex("item\\(key = ([^,]+),").findAll(between).map { it.groupValues[1] }.toList()
-        assertTrue("unexpected item before Featured: $items", items.isEmpty())
+        assertTrue("only the pinned-header spacer may precede Featured: $items", items == listOf("\"header-spacer\""))
+        assertFalse(home.contains("HomeFeaturedPager("))
+        assertFalse(home.contains("HomeHeroStage("))
         assertTrue(home.indexOf("HomeSupportEntry(") > home.indexOf("rows.forEach { demo ->"))
         assertTrue(home.indexOf("HomeTeamCard(") > home.indexOf("rows.forEach { demo ->"))
         assertTrue(home.indexOf("BrowseOnlineRow(") > home.indexOf("featuredShelf.forEach"))

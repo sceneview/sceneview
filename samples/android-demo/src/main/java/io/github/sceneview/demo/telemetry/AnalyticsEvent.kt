@@ -163,6 +163,7 @@ sealed class AnalyticsEvent(val name: String) {
 /** How a sample was reached, for `sample_open.source`. */
 enum class OpenSource(val value: String) {
     Home("home"),
+    HomeScene("home_scene"),
     Search("search"),
     DeepLink("deeplink"),
     Push("push"),

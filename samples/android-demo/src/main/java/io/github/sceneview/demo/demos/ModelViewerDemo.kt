@@ -69,7 +69,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -223,9 +226,14 @@ import io.github.sceneview.model.restPoseBoundingBox
  * and kept verbatim).
  */
 @Composable
-fun ModelViewerDemo(onBack: () -> Unit) {
+fun ModelViewerDemo(
+    onBack: () -> Unit,
+    homeState: HomeModelViewerState? = null,
+    onSamples: (() -> Unit)? = null,
+    homeLifecycle: androidx.lifecycle.Lifecycle? = null,
+) {
     var mode by remember {
-        mutableStateOf(initialDemoMode(ModelViewerMode.entries, ModelViewerMode.Single))
+        mutableStateOf(if (homeState != null) ModelViewerMode.Single else initialDemoMode(ModelViewerMode.entries, ModelViewerMode.Single))
     }
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
     // Switching section drops any camera-distance override (#2913). The Single-Model slider writes
@@ -246,13 +254,14 @@ fun ModelViewerDemo(onBack: () -> Unit) {
     // sheet opened from the Park can open a model directly (#3828) — it used to
     // offer only the Damaged Helmet there — and coming back from a scene finds the model the
     // user left rather than the default.
-    var selectedModel by remember { mutableStateOf(BUNDLED_VIEWER_MODELS.first()) }
+    var selectedModel by remember { mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first()) }
+    SideEffect { homeState?.selectedModel = selectedModel }
     val openModel: (BundledViewerModel) -> Unit = {
         selectedModel = it
         onModeChange(ModelViewerMode.Single)
     }
     when (mode) {
-        ModelViewerMode.Single -> SingleModelSection(onBack, mode, onModeChange, selectedModel) { selectedModel = it }
+        ModelViewerMode.Single -> SingleModelSection(onBack, mode, onModeChange, selectedModel, homeState, onSamples, homeLifecycle) { selectedModel = it }
         ModelViewerMode.Multi -> MultiModelSection(onBack, mode, onModeChange, openModel)
     }
 }
@@ -567,8 +576,21 @@ private fun SingleModelSection(
     mode: ModelViewerMode,
     onModeChange: (ModelViewerMode) -> Unit,
     selectedModel: BundledViewerModel,
+    homeState: HomeModelViewerState?,
+    onSamples: (() -> Unit)?,
+    homeLifecycle: androidx.lifecycle.Lifecycle?,
     onSelectModel: (BundledViewerModel) -> Unit,
 ) {
+    val sceneLifecycle = homeLifecycle ?: androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by sceneLifecycle.currentStateFlow.collectAsState()
+    val homeVisible = homeState == null || lifecycleState == androidx.lifecycle.Lifecycle.State.RESUMED
+    var homeDistance by remember { mutableStateOf(homeState?.distance) }
+    val setDistance: (Float?) -> Unit = {
+        if (homeState == null) DemoSettings.cameraDistance = it else {
+            homeDistance = it
+            homeState.distance = it
+        }
+    }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
@@ -606,19 +628,31 @@ private fun SingleModelSection(
         ViewerEnvironment("environments/rooftop_night_2k.hdr", "Rooftop Night"),
     ) }
     // The lighting the user picked in the sheet; `null` = the showroom of the current theme.
-    var userEnvironment by remember { mutableStateOf<ViewerEnvironment?>(null) }
-    var iblIntensity by remember { mutableStateOf(1f) }
-    var showEnvironment by remember { mutableStateOf(false) }
+    var userEnvironment by remember { mutableStateOf(homeState?.environment) }
+    var iblIntensity by remember { mutableStateOf(homeState?.intensity ?: 1f) }
+    var showEnvironment by remember { mutableStateOf(homeState?.showEnvironment ?: false) }
     var recenterGeneration by remember { mutableStateOf(0) }
     // Set once the scene block below creates the live manipulator, so the Recenter action —
     // declared here, ahead of that block in source order — can still reach it and capture the
     // pose actually on screen before the flight resets (#3622).
     val cameraManipulatorRef = remember { mutableStateOf<EntranceCameraManipulator?>(null) }
-    var spinScene by remember { mutableStateOf(false) }
+    var spinScene by remember { mutableStateOf(homeState?.spin ?: false) }
     var animationBarOpen by remember { mutableStateOf(false) }
-    var animationPlaying by remember { mutableStateOf(true) }
-    var selectedAnimation by remember { mutableStateOf(0) }
-    var animationProgress by remember { mutableStateOf(0f) }
+    var animationPlaying by remember { mutableStateOf(homeState?.animationPlaying ?: true) }
+    var selectedAnimation by remember { mutableStateOf(homeState?.selectedAnimation ?: 0) }
+    var animationProgress by remember { mutableStateOf(homeState?.animationProgress ?: 0f) }
+
+    SideEffect {
+        homeState?.let {
+            it.environment = userEnvironment
+            it.intensity = iblIntensity
+            it.showEnvironment = showEnvironment
+            it.spin = spinScene
+            it.animationPlaying = animationPlaying
+            it.selectedAnimation = selectedAnimation
+            it.animationProgress = animationProgress
+        }
+    }
 
     // Source of truth for the currently-viewed model:
     //  - null            → render the bundled hero helmet (default state).
@@ -632,8 +666,10 @@ private fun SingleModelSection(
     // location exactly like an http one), so an opened file arrives on the flagship viewer with
     // its framing, lighting, animation bar and View-in-AR handoff already working — rather than
     // on a second, poorer screen written to say the same thing.
-    val openedModel = remember { DemoSettings.openedModel.also { DemoSettings.openedModel = null } }
-    var streamedFileUrl by remember { mutableStateOf<String?>(openedModel?.location) }
+    val openedModel = remember {
+        if (homeState != null) null else DemoSettings.openedModel.also { DemoSettings.openedModel = null }
+    }
+    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedModel?.location) }
     // The opened file while it is the model on stage. `openedModel` is the one-shot handoff and
     // never changes; this drops to null once a pick from the sheet or a Surprise roll has put its
     // replacement on stage, so the title, the source chip and the AR handoff follow the model
@@ -647,13 +683,17 @@ private fun SingleModelSection(
     var loadedUnit by remember { mutableStateOf(ThreeMfUnit.Default) }
     var unitSheetOpen by remember { mutableStateOf(false) }
     var unitAnswered by remember { mutableStateOf(openedModel == null) }
+    SideEffect {
+        homeState?.streamedFileUrl = streamedFileUrl
+    }
+
     // `DemoSettings.cameraDistance` is process-global — Geometry, Camera & Gestures and the Park
     // section all read it. Until #3426 only the slider could write it, which is a deliberate act;
     // now a pinch does too, so the section has to clean up after itself or a two-finger gesture
     // here would silently re-frame an unrelated demo three taps later. A cold launch never passes
     // through the dispose, so the `--ef camera_distance` / `?cameraDistance=` deep link is intact.
     androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { DemoSettings.cameraDistance = null }
+        onDispose { if (homeState == null) DemoSettings.cameraDistance = null }
     }
 
     val context = LocalContext.current
@@ -783,7 +823,8 @@ private fun SingleModelSection(
     // play loop wrote its progress back on the next frame, and the next model opened mid-clip.
     // It runs once per selection: an HD file replacing its stand-in is the same model, so it
     // must not restart playback the user paused.
-    var lastAnimationReset by remember { mutableStateOf<Any?>(null) }
+    var lastAnimationReset by remember { mutableStateOf(homeState?.animationSelection) }
+    SideEffect { homeState?.animationSelection = lastAnimationReset }
     val animationSelection: Any = streamedFileUrl ?: selectedModel
     LaunchedEffect(activeModelInstance, animationSelection) {
         if (!stageShowsSelection || lastAnimationReset == animationSelection) return@LaunchedEffect
@@ -832,7 +873,8 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
-    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying) {
+    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible) {
+        if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
         // gltfio's Animator has no bounds check: querying a clip on a model
         // without animations is a native null dereference, not an exception.
@@ -923,17 +965,24 @@ private fun SingleModelSection(
     // Settle drop — the model rises the last few centimetres into its resting pose.
     // Driven, with the camera entrance below, by one effect gated on the first frame
     // that actually shows the model.
-    val fitProgress = remember { Animatable(0f) }
+    val fitProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
     // Camera entrance (#3406). One tween on `ease-expressive`: the camera starts wide,
     // swung off-axis and lifted, and flies to the resting framing while the model settles
     // under it. See [EntranceCameraManipulator] for the geometry.
-    val entranceProgress = remember { Animatable(0f) }
+    val entranceProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
     // Which content `entranceProgress` currently belongs to (the `bounds` instance the entrance
     // effect last claimed it for). A manipulator rebuilt for a new model reads `0f` until the
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
     // frame(s) until `snapTo(0f)` ran, so the camera showed the resting pose, then jumped wide.
     val entranceOwner = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
-    val modelYaw = rememberHeroYaw(trigger = spinScene && activeModelInstance != null, durationMillis = 20_000, staticYaw = 0f)
+    val modelYaw = rememberHeroYaw(
+        trigger = spinScene && activeModelInstance != null && homeVisible,
+        durationMillis = 20_000,
+        staticYaw = 0f,
+        resumePhase = homeState != null,
+        initialYaw = homeState?.yaw ?: 0f,
+    )
+    SideEffect { homeState?.yaw = modelYaw }
 
     // Camera-distance slider state. Wired directly to [DemoSettings.cameraDistance]
     // — the SAME global override that `rememberHeroOrbitCameraManipulator` reads
@@ -942,7 +991,7 @@ private fun SingleModelSection(
     // slider reflects it; dragging the slider drives the live camera distance.
     // `null` ⇒ no override, the auto-fit distance is used. Maestro has no pinch
     // gesture, so this slider is the only way QA flows can exercise zoom.
-    val sliderDistance = DemoSettings.cameraDistance
+    val sliderDistance = if (homeState != null) homeDistance else DemoSettings.cameraDistance
 
     // Bundled showcase picks need no source chip; user-opened files carry their own title.
     val assetSource = when {
@@ -1001,6 +1050,10 @@ private fun SingleModelSection(
     var firstEnvironmentLoaded by remember { mutableStateOf(false) }
     val firstModelFrame = remember {
         derivedStateOf { firstFrame.rendered.value && firstEnvironmentLoaded && modelFramesSeen.value >= MODEL_COVER_FRAMES }
+    }
+    val homeStagePresented = remember { mutableStateOf(false) }
+    LaunchedEffect(firstModelFrame.value, stagePresented) {
+        if (firstModelFrame.value && stagePresented) homeStagePresented.value = true
     }
     // The first load uses the neutral environment. Later selections keep the complete HDR already
     // on screen until the replacement's skybox and IBL are both ready; the helper also discards a
@@ -1064,7 +1117,7 @@ private fun SingleModelSection(
     }
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
-        if (DemoSettings.qaMode) {
+        if (homeState != null || DemoSettings.qaMode) {
             entranceProgress.snapTo(1f)
             fitProgress.snapTo(1f)
             entranceOwner.set(bounds)
@@ -1098,7 +1151,7 @@ private fun SingleModelSection(
     // an opened external file still on stage (`openedFile`, the "Open with SceneView" handoff) is
     // a different, narrower flow this issue does not report on.
     val modelSwapped = openedFile == null && selectedModel != BUNDLED_VIEWER_MODELS.first()
-    BackHandler(enabled = anySheetOpen || unitSheetOpen || modelSwapped) {
+    BackHandler(enabled = anySheetOpen || unitSheetOpen || (homeState == null && modelSwapped)) {
         when {
             anySheetOpen || unitSheetOpen -> {
                 animationBarOpen = false; modelSheetOpen = false; environmentSheetOpen = false
@@ -1124,19 +1177,22 @@ private fun SingleModelSection(
     val telemetrySampleId = LocalSampleId.current
     val logControl: (String) -> Unit = { logSampleInteraction(telemetrySampleId, it) }
 
+    var gestureSeen by remember { mutableStateOf(homeState?.gestureSeen ?: true) }
+    val gestureStart = remember { floatArrayOf(0f, 0f) }
+    val touchSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+
     DemoScaffold(
         // An opened file is titled with its own name: the user came here from their file
         // manager or a share sheet, and "Model Viewer" would not tell them it worked.
         title = openedFile?.displayName ?: stringResource(R.string.demo_model_viewer_screen_title),
         onBack = onBack,
         assetSource = assetSource,
-        firstFrameRendered = firstModelFrame,
-        // No preview image on the cover any more (#3402). It used to draw
-        // `preview_model_viewer_<scheme>.webp` edge-to-edge: a white-field studio photo,
-        // cropped to fill a phone, of a helmet lit and framed nothing like the scene that
-        // replaced it half a second later — the "picture of the previous card" the report
-        // describes. The cover now says what is happening instead of guessing at a frame
-        // that has not been rendered.
+        firstFrameRendered = firstModelFrame.takeIf { homeState == null },
+        sceneReady = homeStagePresented.takeIf { homeState != null },
+        onSamples = onSamples,
+        modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
+        // A demo keeps its existing loading cover. The home scene uses the supplied full-frame
+        // car poster inside the scene slot, gated by the textured model's backend presentation.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
         controls = {
             // Camera-distance slider — makes zoom discoverable without a pinch
@@ -1157,7 +1213,7 @@ private fun SingleModelSection(
                 label = "Camera distance",
                 value = clampedSliderDistance,
                 onValueChange = {
-                    DemoSettings.cameraDistance = it
+                    setDistance(it)
                     // Like the IBL intensity fix above (#3718), this write reaches the camera
                     // manipulator through a plain state read, not a gesture the `OnDemand`
                     // render loop's own bookkeeping can see — without this the model's on-screen
@@ -1182,9 +1238,9 @@ private fun SingleModelSection(
         // Animate is `PlayCircle`, iOS's `play.circle`: the same action wears the same glyph.
         dock = listOf(
             DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true; logControl("models") }),
-            DockItem(Icons.Outlined.WbSunny, "Lighting", { environmentSheetOpen = true; logControl("lighting") }),
+            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", { environmentSheetOpen = true; logControl("lighting") }),
         ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", { animationBarOpen = !animationBarOpen; logControl("animate") }, selected = animationBarOpen)) else emptyList()) +
-            listOf(DockItem(Icons.Outlined.RestartAlt, "Recenter", {
+            listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
                 logControl("recenter")
                 // Capture the pose actually on screen — post-orbit, pre-reset — before anything
                 // moves, so the flight below starts from there instead of snapping to the
@@ -1195,7 +1251,7 @@ private fun SingleModelSection(
                 cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
                 // Recenter drops the zoom override too (#3403) — the camera returning to its
                 // framed home pose while keeping a 4x zoom is not "recentred".
-                DemoSettings.cameraDistance = null
+                setDistance(null)
                 recenterGeneration++
                 // #3821 — the flight is read through `EntranceCameraManipulator.getTransform()`
                 // off `entranceProgress` and `fallback`, neither of which the `OnDemand` render
@@ -1208,7 +1264,15 @@ private fun SingleModelSection(
         // between frames (#3406). An `AnimatedVisibility` that is not visible measures
         // zero, so the scaffold's measured bottom band is unchanged while it is closed.
         bottomOverlay = {
-            // The six bundled showcase models are available to Surprise me in every build.
+            AnimatedVisibility(visible = !gestureSeen, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    stringResource(R.string.home_scene_gesture_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = io.github.sceneview.demo.theme.LocalStageChrome.current.onGlassMuted,
+                    modifier = Modifier.testTag("home-scene-gesture-hint"),
+                )
+            }
+            // #3585 — the six bundled showcase models are available to Surprise me in every build.
             // HD pack: while an HD entry shows its stand-in, the pill names the HD model and says
             // how far along it is ("Flight Helmet · downloading 34 %"). Tapping it when nothing is
             // running asks to download now, with the size stated first. It stays on "loading"
@@ -1250,7 +1314,7 @@ private fun SingleModelSection(
                         .let { if (hdPillBusy || hdLoadFailed) it else stringResource(R.string.hd_pill_hint, it) },
                 )
             }
-            run {
+            if (homeState == null) {
                 GlassActionPill(
                     icon = Icons.Filled.Shuffle,
                     label = stringResource(R.string.demo_model_viewer_surprise),
@@ -1278,7 +1342,7 @@ private fun SingleModelSection(
                     })
             }
         },
-        dockAccent = DockItem(Icons.Filled.ViewInAr, "View in AR", {
+        dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
             logControl("view_in_ar")
             // An opened file goes to AR as itself, at the size it actually is. That measurement
             // is the point for a 3MF: the format carries true manufacturing size, so a 60 mm
@@ -1305,14 +1369,18 @@ private fun SingleModelSection(
             // AR always gets the bundled stand-in, HD entries included: HD in AR waits for a
             // real-device proof (same decision on iOS).
             val model = openedFile?.location ?: selectedModel.assetPath ?: return@DockItem
+            if (homeState != null) {
+                io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
+            }
             DemoSettings.requestedRoute = "demo/ar-placement?model=$model"
             // A Museum & Space scan has no bundled stand-in to take to AR (HD in AR waits for a
             // real-device proof), so the action is off rather than opening another model.
             // It is also off while a pick is still loading behind the previous model (#4171):
             // the screen shows one model, the action would open another.
         }, enabled = arSupported == true && stageShowsSelection && stagePresented &&
-            (openedFile != null || selectedModel.assetPath != null)),
-        chromeToggleOnTap = true,
+            (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
+        chromeToggleOnTap = homeState == null,
+        qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
         // The Lighting sheet is glass (#3827): the dock would show through it.
         dockHidden = environmentSheetOpen,
         // The showroom follows the theme — a white studio in light, a charcoal one in dark — so
@@ -1461,6 +1529,7 @@ private fun SingleModelSection(
             val manipulatorInstance = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
             // Whether any model has been on stage yet (see the zoom reset below).
             val stageHadModel = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+            val restoredOrbit = remember { booleanArrayOf(false) }
             val cameraManipulator = remember {
                 EntranceCameraManipulator(
                     eye = {
@@ -1471,13 +1540,13 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
+                        if (homeState != null) 1f else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
-                    distanceOverride = { DemoSettings.cameraDistance },
+                    distanceOverride = { if (homeState != null) homeDistance else DemoSettings.cameraDistance },
                     // A pinch publishes its distance to the SAME state the slider writes, so the
                     // two controls agree and the readout follows the gesture.
-                    onDistanceChange = { DemoSettings.cameraDistance = it },
+                    onDistanceChange = { setDistance(it) },
                     // The web viewer's floor: the eye stays 2 % of the subject's size above it.
                     minEyeHeight = { liveEyeFloor.value },
                     // ...and looks down at it by a few degrees at least: lower, the lit floor
@@ -1496,13 +1565,23 @@ private fun SingleModelSection(
                     // the screen (QA pass 2026-10-16). The first model keeps it — that is the
                     // `camera_distance` deep link, set before anything is on stage.
                     if (stageHadModel.getAndSet(activeModelInstance != null || stageHadModel.get())) {
-                        DemoSettings.cameraDistance = null
+                        setDistance(null)
                     }
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
                     cameraManipulator.startOver()
+                    if (activeModelInstance != null && !restoredOrbit[0]) {
+                        homeState?.eye?.let(cameraManipulator::restoreEye)
+                        restoredOrbit[0] = true
+                    }
                 }
                 cameraManipulatorRef.value = cameraManipulator
+            }
+            val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
+            androidx.compose.runtime.DisposableEffect(cameraManipulator) {
+                onDispose {
+                    if (liveInstance.value != null) homeState?.eye = cameraManipulator.getTransform().position
+                }
             }
             // #3543 — the near plane moves with the subject. The library default is 1 cm, which
             // is in front of a metre-scale model and *behind* a millimetre-scale one: a 2 mm mesh
@@ -1583,84 +1662,124 @@ private fun SingleModelSection(
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
                 }
             }
-            SceneView(
-                modifier = Modifier.fillMaxSize(),
-                renderInvalidator = renderInvalidator,
-                onFrame = stageOnFrame,
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                view = view,
-                environment = stagedEnvironment,
-                mainLightNode = mainLight.takeUnless { showroomLit },
-                fillLightNode = fillLight.takeUnless { showroomLit },
-                // OFF: the camera is aimed at the measured bbox centre, see the framing notes.
-                autoCenterContent = false,
-                contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
-                cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
-            ) {
-                // The showroom floor and the contact shadows that ground the subject on it.
-                if (bounds != null && footprint != null) {
-                    ShowroomFloor(
-                        stage = showroom,
-                        center = modelCenter,
-                        floorY = stageFloorY,
-                        radius = stageRadius,
-                        halfWidth = footprint.x,
-                        halfDepth = footprint.z,
-                        yawDegrees = modelYaw + frontYaw,
-                        showFloor = showroomStaged,
-                        shadowAlpha = fitProgress.value,
-                    )
-                }
-                // The ground grid every viewer shares (#4651), on the floor the model settles onto.
-                if (bounds != null) {
-                    ViewerGroundGrid(
-                        floorY = stageFloorY,
-                        target = modelCenter,
-                        isDark = showroomDark,
-                        requestRender = renderInvalidator::requestRender,
-                    )
-                }
-                activeModelInstance?.let { instance ->
-                    // "Spin scene" turns the model about its bounding-box centre, not the glTF
-                    // origin: counter-translate the pivot so the centre stays put under the camera.
-                    // #3821 — `rotateAroundCentre` and `Rotation(y = …)` share the same sign
-                    // convention (both clockwise in (x, z) viewed from +Y down, see
-                    // `DemoMath.rotateAroundCentre`'s KDoc). Holding a local point C fixed under a
-                    // node rotation of `modelYaw` needs `position = C - Rotate(modelYaw)·C`, i.e.
-                    // the SAME signed angle passed to both calls. Passing `-modelYaw` here mismatched
-                    // that pairing: the pivot no longer cancelled out, so the whole model swam off
-                    // its centre as it spun — at a glance this read as the environment orbiting
-                    // rather than a clean model-only spin.
-                    // A bundled asset authored facing -Z turns to face the camera first (#3828);
-                    // a streamed or opened file is shown as authored.
-                    val yaw = modelYaw + frontYaw
-                    val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
-                    ModelNode(
-                        modelInstance = instance,
-                        // `autoAnimate` plays EVERY clip at once (documented SDK behaviour): on a
-                        // character with Idle, Walk, Run… the clips blend into one broken pose,
-                        // fists clenched and arms half raised. The viewer plays exactly one clip,
-                        // the bar's, from its own loop above — so the node never auto-plays.
-                        autoAnimate = false,
-                        // No `scaleToUnits` — the model renders at its true glTF size and the
-                        // camera adapts to it (#1439). The settle spring sets the model down on
-                        // the showroom floor from just above it — never through it, so the
-                        // spring's overshoot is held at the floor.
-                        position = Position(modelCenter.x - rx, settleLift, modelCenter.z - rz),
-                        rotation = Rotation(y = yaw),
-                        // Real-world size of an HD file authored in other units (Apollo 11: cm).
-                        // `modelCenter` is already scaled, so the spin pivot stays put.
-                        scale = Scale(modelScale),
-                        // The only renderables the floor's mirror view sees (ShowroomReflection).
-                        apply = {
-                            renderableNodes.forEach {
-                                it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+            // Both layers use this exact viewport, below the same root tabs and scene chrome.
+            // Recapture posters from these bounds, rather than from the full device window.
+            Box(
+                modifier = Modifier.fillMaxSize().then(
+                    if (homeState != null) Modifier
+                        .testTag("home-scene-viewport")
+                        .onGloballyPositioned { coordinates ->
+                            if (io.github.sceneview.demo.BuildConfig.DEBUG) {
+                                android.util.Log.d("HomeSceneViewport",
+                                    "sizePx=${coordinates.size.width}x${coordinates.size.height} originPx=${coordinates.positionInWindow()}")
                             }
-                        },
+                        }
+                    else Modifier,
+                ),
+                propagateMinConstraints = true,
+            ) {
+                SceneView(
+                    modifier = Modifier.matchParentSize(),
+                    renderInvalidator = renderInvalidator,
+                    lifecycle = sceneLifecycle,
+                    onFrame = stageOnFrame,
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    view = view,
+                    environment = stagedEnvironment,
+                    mainLightNode = mainLight.takeUnless { showroomLit },
+                    fillLightNode = fillLight.takeUnless { showroomLit },
+                    // OFF: the camera is aimed at the measured bbox centre, see the framing notes.
+                    autoCenterContent = false,
+                    contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
+                    cameraNode = cameraNode,
+                    cameraManipulator = cameraManipulator,
+                    onTouchEvent = { event, _ ->
+                        if (homeState != null && !gestureSeen) {
+                            when (event.actionMasked) {
+                                android.view.MotionEvent.ACTION_DOWN -> {
+                                    gestureStart[0] = event.x
+                                    gestureStart[1] = event.y
+                                }
+                                android.view.MotionEvent.ACTION_POINTER_DOWN -> gestureSeen = true
+                                android.view.MotionEvent.ACTION_MOVE -> if (
+                                    kotlin.math.hypot(event.x - gestureStart[0], event.y - gestureStart[1]) > touchSlop
+                                ) gestureSeen = true
+                            }
+                            homeState.gestureSeen = gestureSeen
+                        }
+                        false // Observe without consuming orbit/pinch input.
+                    },
+                ) {
+                    // The showroom floor and the contact shadows that ground the subject on it.
+                    if (bounds != null && footprint != null) {
+                        ShowroomFloor(
+                            stage = showroom,
+                            center = modelCenter,
+                            floorY = stageFloorY,
+                            radius = stageRadius,
+                            halfWidth = footprint.x,
+                            halfDepth = footprint.z,
+                            yawDegrees = modelYaw + frontYaw,
+                            showFloor = showroomStaged,
+                            shadowAlpha = fitProgress.value,
+                        )
+                    }
+                    // The ground grid every viewer shares (#4651), on the floor the model settles onto.
+                    if (bounds != null) {
+                        ViewerGroundGrid(
+                            floorY = stageFloorY,
+                            target = modelCenter,
+                            isDark = showroomDark,
+                            requestRender = renderInvalidator::requestRender,
+                        )
+                    }
+                    activeModelInstance?.let { instance ->
+                        // "Spin scene" turns the model about its bounding-box centre, not the glTF
+                        // origin: counter-translate the pivot so the centre stays put under the camera.
+                        // #3821 — `rotateAroundCentre` and `Rotation(y = …)` share the same sign
+                        // convention (both clockwise in (x, z) viewed from +Y down, see
+                        // `DemoMath.rotateAroundCentre`'s KDoc). Holding a local point C fixed under a
+                        // node rotation of `modelYaw` needs `position = C - Rotate(modelYaw)·C`, i.e.
+                        // the SAME signed angle passed to both calls. Passing `-modelYaw` here mismatched
+                        // that pairing: the pivot no longer cancelled out, so the whole model swam off
+                        // its centre as it spun — at a glance this read as the environment orbiting
+                        // rather than a clean model-only spin.
+                        // A bundled asset authored facing -Z turns to face the camera first (#3828);
+                        // a streamed or opened file is shown as authored.
+                        val yaw = modelYaw + frontYaw
+                        val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
+                        ModelNode(
+                            modelInstance = instance,
+                            // `autoAnimate` plays EVERY clip at once (documented SDK behaviour): on a
+                            // character with Idle, Walk, Run… the clips blend into one broken pose,
+                            // fists clenched and arms half raised. The viewer plays exactly one clip,
+                            // the bar's, from its own loop above — so the node never auto-plays.
+                            autoAnimate = false,
+                            // No `scaleToUnits` — the model renders at its true glTF size and the
+                            // camera adapts to it (#1439). The settle spring sets the model down on
+                            // the showroom floor from just above it — never through it, so the
+                            // spring's overshoot is held at the floor.
+                            position = Position(modelCenter.x - rx, settleLift, modelCenter.z - rz),
+                            rotation = Rotation(y = yaw),
+                            // Real-world size of an HD file authored in other units (Apollo 11: cm).
+                            // `modelCenter` is already scaled, so the spin pivot stays put.
+                            scale = Scale(modelScale),
+                            // The only renderables the floor's mirror view sees (ShowroomReflection).
+                            apply = {
+                                renderableNodes.forEach {
+                                    it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+                                }
+                            },
+                        )
+                    }
+                }
+                if (homeState != null) {
+                    io.github.sceneview.demo.ui.home.HomeScenePoster(
+                        presented = homeStagePresented.value,
+                        modifier = Modifier.matchParentSize(),
                     )
                 }
             }
@@ -1691,7 +1810,7 @@ private fun SingleModelSection(
                         .padding(horizontal = SceneViewTokens.Space.lg)
                         .aspectRatio(SceneViewTokens.Layout.mediaAspect),
                 )
-            } else {
+            } else if (homeState == null) {
                 LoadingScrim(
                     loading = activeModelInstance == null,
                     label = stringResource(R.string.demo_model_viewer_loading),
@@ -1705,9 +1824,12 @@ private fun SingleModelSection(
         // bundled model it replaced.
         selectedKey = selectedModel.key.takeIf { streamedFileUrl == null },
         currentScene = null,
+        scenes = if (homeState != null) emptyList() else ViewerScene.entries,
+        snapshotEngine = engine,
         onSelect = {
             HdPackPerfProbe.start(it.key)
             if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
+            homeState?.eye = null
             onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
@@ -1760,7 +1882,7 @@ private fun SingleModelSection(
                         openedFile = reopened
                         // The file is a different size now: drop the zoom override and re-fly the
                         // camera, or the model lands framed for the size it no longer is.
-                        DemoSettings.cameraDistance = null
+                        setDistance(null)
                         recenterGeneration++
                     }
                 }

@@ -4,8 +4,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The freshness list for the existing "What's new" sheet and hero page on the
- * Showcase tab, at a version pinned to the demo declarations rather than the build's
+ * The freshness list for the existing "What's new" sheet in the
+ * About tab, at a version pinned to the demo declarations rather than the build's
  * `VERSION_NAME` (#3666).
  *
  * Moved out of the former `HomeScreenSnapshotTest` when the Roborazzi suites were dropped.
@@ -15,12 +15,12 @@ class HomeFreshnessPinTest {
     @Test
     fun the_pinned_version_still_selects_some_demos_for_whats_new() {
         // A [PINNED_BUILD_VERSION] that resolves to a version selecting *nothing* covers
-        // none of the freshness list or the featured page; selecting *everything* is the
+        // none of the freshness list in About; selecting *everything* is the
         // same blind spot from the other side.
         val marked = freshDemos(PHONE_DEMOS, PINNED_BUILD_VERSION)
         assertTrue(
             "no demo is fresh at $PINNED_BUILD_VERSION — the freshness list and the " +
-                "\"What's new\" featured page show nothing",
+                "\"What's new\" sheet show nothing",
             marked.isNotEmpty(),
         )
         assertTrue(

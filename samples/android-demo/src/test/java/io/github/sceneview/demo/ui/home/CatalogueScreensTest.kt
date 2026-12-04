@@ -11,23 +11,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoPreviews
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import kotlinx.coroutines.runBlocking
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
 import io.github.sceneview.demo.ui.ArLauncherScreen
 import org.junit.Assert.assertEquals
@@ -60,7 +67,7 @@ class CatalogueScreensTest {
     fun dark() = checkScreens(true)
 
     private fun checkScreens(dark: Boolean) {
-        var screen by mutableStateOf(Screen.Home)
+        var screen by mutableStateOf(Screen.Scene)
         var team by mutableStateOf(false)
         var whatsNewOpens = 0
         val demos = ALL_DEMOS.filterNot { it.isArDemo }
@@ -69,6 +76,7 @@ class CatalogueScreensTest {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         when (screen) {
+                            Screen.Scene -> RootScreen(onDemoClick = {})
                             Screen.Home -> HomeScreen(
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
@@ -86,10 +94,27 @@ class CatalogueScreensTest {
             }
         }
         rule.onNodeWithTag(HomeTestTags.WHATS_NEW_ROW).assertDoesNotExist()
-        val hero = rule.onNodeWithTag(HomeTestTags.HERO).getUnclippedBoundsInRoot()
-        val featured = rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("Featured follows the hero", featured.top >= hero.bottom)
-        capture("home", dark)
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+        rule.onNodeWithTag("home-scene-gesture-hint").assertIsDisplayed()
+        rule.onNodeWithText("View in AR").assertIsDisplayed()
+        rule.onNodeWithContentDescription("View in AR").assertIsDisplayed()
+        rule.onNodeWithTag(DemoScaffoldTestTags.DOCK_ACCENT)
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        rule.onNodeWithText("Surprise me").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Surprise me: load another random model").assertDoesNotExist()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        capture("home-scene", dark)
+        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag(HomeTestTags.HERO).assertDoesNotExist()
+        rule.onNodeWithTag("home-featured-pager").assertDoesNotExist()
+        rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
+        capture("samples", dark)
+        rule.onNodeWithContentDescription("Navigate back").performClick()
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        capture("home-return", dark)
+        rule.onNodeWithTag("home-scene-samples").performClick()
         rule.onNodeWithTag(HomeTestTags.GRID)
             .performScrollToNode(hasTestTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)))
         rule.onNodeWithTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)).performClick()
@@ -117,11 +142,12 @@ class CatalogueScreensTest {
     }
 
     private fun capture(name: String, dark: Boolean) {
+        if (java.lang.Boolean.getBoolean("sceneview.test.skipScreenshots")) return
         val image = rule.onRoot().captureToImage().asAndroidBitmap()
         val output = File("build/catalogue-screen-renders/$name-${if (dark) "dark" else "light"}.png")
         requireNotNull(output.parentFile).mkdirs()
         output.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private enum class Screen { Home, About, Ar }
+    private enum class Screen { Scene, Home, About, Ar }
 }

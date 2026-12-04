@@ -36,6 +36,19 @@ adb install -r samples/android-demo/build/outputs/apk/debug/android-demo-debug.a
 adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity
 ```
 
+For a clean home-scene poster capture on a debug build:
+
+```bash
+adb -s 09291JEC223501 shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --ez qa_clean_home_frame true --es telemetry_consent denied
+```
+
+`qa_clean_home_frame` hides Samples, overflow, the gesture hint and the entire home dock
+without changing their measured camera clearances or the 3D viewport bounds. The status bar
+and root tabs stay visible. The poster stays until the textured scene has actually been
+presented, then disappears immediately. This extra is independent of `qa_mode`, is ignored
+in release builds, and resets to false on the next intent that omits it. Use the installed
+debug package id if it was built with a custom `demoApplicationIdSuffix`.
+
 A debug build is a **separate app** that installs next to the Play Store one instead of
 replacing it: application id `io.github.sceneview.demo.qa`, version `<version>-qa`,
 launcher label **SV QA** and an icon with an amber **QA** badge (themed icon included). Uninstall it with
@@ -64,6 +77,9 @@ The APK attached to GitHub Releases (what `tools/try-demo.sh --download` and the
 > `adb shell dumpsys package io.github.sceneview.demo.qa | grep lastUpdateTime`.
 
 ## QA
+
+For JVM checks without image captures, pass `-Dsceneview.test.skipScreenshots=true` to the test JVM.
+`CatalogueScreensTest` still exercises navigation and accessibility assertions, but skips PNG output.
 
 `--ez qa_mode true` freezes auto-orbit and animations for deterministic screenshots. On
 the ARCore emulator, which has no camera, AR demos render on a black surface; debug builds

@@ -899,23 +899,30 @@ fun rememberPausableHeroYaw(
  * @param trigger Animation starts when this flips to `true`. Pass `modelInstance != null`.
  * @param durationMillis One full sweep in ms.
  * @param staticYaw Yaw to use in QA mode (degrees).
+ * @param resumePhase Keep the current yaw when a parked home scene resumes.
+ * @param initialYaw Restored yaw after the home scene releases its engine.
  */
 @Composable
 fun rememberHeroYaw(
     trigger: Boolean,
     durationMillis: Int = 20_000,
     staticYaw: Float = 45f,
+    resumePhase: Boolean = false,
+    initialYaw: Float = 0f,
 ): Float {
-    val anim = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val anim = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(initialYaw) }
     androidx.compose.runtime.LaunchedEffect(trigger, DemoSettings.qaMode) {
         if (trigger && !DemoSettings.qaMode) {
             // Loop forever: 0° → 360° in `durationMillis`, then snap back to 0° and repeat.
             while (true) {
-                anim.snapTo(0f)
+                if (!resumePhase || anim.value >= 360f) anim.snapTo(0f)
+                val remainingMillis = if (resumePhase) {
+                    (durationMillis * (360f - anim.value) / 360f).toInt().coerceAtLeast(1)
+                } else durationMillis
                 anim.animateTo(
                     targetValue = 360f,
                     animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = durationMillis,
+                        durationMillis = remainingMillis,
                         easing = androidx.compose.animation.core.LinearEasing,
                     ),
                 )
@@ -1851,6 +1858,15 @@ class EntranceCameraManipulator(
         flightStartEye = null
         recenterHoldProgress = null
         zoomAnimationDuration = 0f
+    }
+
+    /** Restores the user's orbit after the home scene's engine has been released. */
+    fun restoreEye(eye: Position) {
+        startOver()
+        fallback = io.github.sceneview.gesture.CameraGestureDetector.DefaultCameraManipulator(
+            eyePosition = eye,
+            targetPosition = target(),
+        ).also { it.setViewport(viewportW, viewportH) }
     }
 
     /** Eye position for the current [progress] — [eye] itself once the flight is over. */

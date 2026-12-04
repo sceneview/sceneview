@@ -9,7 +9,7 @@ import java.io.File
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
 import io.github.sceneview.demo.ui.home.CHIP_CATEGORY_KEYS
 import io.github.sceneview.demo.ui.home.FEATURED_IDS
-import io.github.sceneview.demo.ui.home.FEATURED_PAGER_IDS
+import io.github.sceneview.demo.ui.home.LEGACY_FEATURED_DEMO_IDS
 import io.github.sceneview.demo.ui.home.HERO_DEMO_ID
 import io.github.sceneview.demo.ui.home.homeTopSections
 
@@ -229,14 +229,14 @@ class DemoRegistryIntegrityTest {
         // would drop a page or a card silently (both skip what they cannot resolve) and
         // a repeat would collide on its key.
         val ids = ALL_DEMOS.map { it.id }.toSet()
-        val unknown = (FEATURED_IDS + FEATURED_PAGER_IDS).filterNot { it in ids }
+        val unknown = (FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).filterNot { it in ids }
         assertTrue("Featured lists name unregistered ids: $unknown", unknown.isEmpty())
         assertEquals(
-            "The featured pager lists a demo twice",
-            FEATURED_PAGER_IDS.size,
-            FEATURED_PAGER_IDS.toSet().size,
+            "The legacy page coverage contract lists a demo twice",
+            LEGACY_FEATURED_DEMO_IDS.size,
+            LEGACY_FEATURED_DEMO_IDS.toSet().size,
         )
-        assertEquals("The hero demo opens the pager", HERO_DEMO_ID, FEATURED_PAGER_IDS.first())
+        assertEquals("The former first page is the home scene", HERO_DEMO_ID, LEGACY_FEATURED_DEMO_IDS.first())
         // The common Featured list of the samples audit (§ 5), the same five ids as iOS.
         assertEquals(
             "The Featured list drifted from the one iOS shows",
@@ -245,17 +245,17 @@ class DemoRegistryIntegrityTest {
         )
         // What the pager pages through never comes back as a banner (#4304), the hero
         // first of all.
-        val shelf = homeTopSections(FEATURED_PAGER_IDS, FEATURED_IDS, fresh = emptyList()).featured
-        assertFalse("The hero demo must not repeat in the shelf", HERO_DEMO_ID in shelf)
+        val shelf = homeTopSections(FEATURED_IDS).featured
+        assertTrue("Model Viewer remains a Featured catalogue shortcut", HERO_DEMO_ID in shelf)
         assertTrue(
-            "A featured pager page repeats as a Featured banner",
-            shelf.none { it in FEATURED_PAGER_IDS },
+            "Every Featured shortcut survives removal of the pager",
+            shelf.containsAll(FEATURED_IDS),
         )
         // The banners are the card the Home is liked for: the pager stays short enough to
         // leave some.
         assertEquals(
-            "The Featured banners under the pager",
-            listOf("ar-rerun", "ar-placement", "materials"),
+            "The Featured catalogue shortcuts",
+            listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "materials"),
             shelf,
         )
     }
@@ -264,7 +264,7 @@ class DemoRegistryIntegrityTest {
     fun `every listed demo appears in exactly one category of the unfiltered catalogue`() {
         for (xrDevice in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice)
-            val top = homeTopSections(FEATURED_PAGER_IDS, FEATURED_IDS, fresh = emptyList())
+            val top = homeTopSections(FEATURED_IDS)
             val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
             val categories = DEMO_CATEGORIES.associateWith { category ->
                 catalogue.filter { id -> listed.single { it.id == id }.category == category }
@@ -280,7 +280,7 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `a featured demo is also in its permanent catalogue category`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false)
-        val top = homeTopSections(FEATURED_PAGER_IDS, FEATURED_IDS, fresh = emptyList())
+        val top = homeTopSections(FEATURED_IDS)
         val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
         for (id in top.featured) {
             val demo = listed.single { it.id == id }
