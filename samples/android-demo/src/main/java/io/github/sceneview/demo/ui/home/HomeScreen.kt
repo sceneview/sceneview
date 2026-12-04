@@ -392,7 +392,6 @@ fun HomeScreen(
     val chipsShown = !searching && rows.map { it.category }.distinct().size > 1
     val headItemCount = 1 + // header spacer
         (if (searching) 0 else 1) + // hero
-        (if (!searching && showTeamCard) 1 else 0) + // team card
         (if (!searching && featuredShelf.isNotEmpty()) 1 + featuredShelf.size else 0) +
         (if (searching) 0 else 1) + // browse online
         (if (chipsShown) 1 else 0)
@@ -473,20 +472,6 @@ fun HomeScreen(
                         pagerState = featuredPagerState,
                         modifier = Modifier.testTag(HomeTestTags.HERO),
                     )
-                }
-                // "Your team ships SceneView?", once ever (teamcard/TeamCardPolicy.kt). Its own
-                // item before Featured, unchanged: the card offers no support tier.
-                if (!searching && showTeamCard) {
-                    item(key = TEAM_CARD_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                        HomeTeamCard(
-                            onMail = onTeamCardMail,
-                            onDismiss = onTeamCardDismiss,
-                            modifier = Modifier
-                                .testTag(HomeTestTags.TEAM_CARD)
-                                .animateItem()
-                                .padding(top = home.groupGap - home.rowGap),
-                        )
-                    }
                 }
                 // The "Featured" group: what we want seen first, right under the hero and
                 // above the catalogue, so the flagship samples never wait for a scroll to
@@ -597,6 +582,21 @@ fun HomeScreen(
                                 )
                                 .cascadeIn(cardDelay)
                                 .demoContainerTransform(demo.id, ContainerRole.Card),
+                        )
+                    }
+                }
+                // "Your team ships SceneView?", once ever (teamcard/TeamCardPolicy.kt). An ask,
+                // so it waits after the last demo like Support: nothing stands between the hero
+                // and Featured (regard-neuf n° 5, 04/12).
+                if (!searching && showTeamCard) {
+                    item(key = TEAM_CARD_ITEM_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                        HomeTeamCard(
+                            onMail = onTeamCardMail,
+                            onDismiss = onTeamCardDismiss,
+                            modifier = Modifier
+                                .testTag(HomeTestTags.TEAM_CARD)
+                                .animateItem()
+                                .padding(top = home.groupGap - home.rowGap),
                         )
                     }
                 }

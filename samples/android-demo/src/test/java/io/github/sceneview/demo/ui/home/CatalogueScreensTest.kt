@@ -111,6 +111,7 @@ class CatalogueScreensTest {
         rule.runOnIdle { screen = Screen.Ar }
         capture("ar", dark)
         rule.runOnIdle { screen = Screen.Home; team = true }
+        rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.TEAM_CARD))
         rule.onNodeWithTag(HomeTestTags.TEAM_CARD).assertIsDisplayed()
         capture("home-team", dark)
     }

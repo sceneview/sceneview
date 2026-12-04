@@ -37,15 +37,16 @@ class HomeCatalogueContractTest {
     }
 
     @Test
-    fun `only the optional team card may stand between the hero and Featured`() {
+    fun `nothing stands between the hero and Featured`() {
         val home = read("ui/home/HomeScreen.kt")
         val between = home.substringAfter("HomeFeaturedPager(").substringBefore("// The \"Featured\" group:")
-        assertTrue(between.contains("HomeTeamCard("))
+        assertFalse(between.contains("HomeTeamCard("))
         assertFalse(between.contains("HomeSupportEntry("))
         assertFalse(between.contains("WhatsNewRow("))
         val items = Regex("item\\(key = ([^,]+),").findAll(between).map { it.groupValues[1] }.toList()
-        assertTrue("unexpected item before Featured: $items", items == listOf("TEAM_CARD_ITEM_KEY"))
+        assertTrue("unexpected item before Featured: $items", items.isEmpty())
         assertTrue(home.indexOf("HomeSupportEntry(") > home.indexOf("rows.forEach { demo ->"))
+        assertTrue(home.indexOf("HomeTeamCard(") > home.indexOf("rows.forEach { demo ->"))
         assertTrue(home.indexOf("BrowseOnlineRow(") > home.indexOf("featuredShelf.forEach"))
         assertFalse(home.contains("AutoAwesome"))
     }
