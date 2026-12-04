@@ -17,8 +17,9 @@
 # Usage: bash .claude/scripts/ar-emulator-ci.sh <out-dir> <demo-ids>
 # Env:   AR_REQUIRE_REPLAYED (default 1) — exit 1 unless at least one demo is
 #        `replayed` (real frames, every check of its set passed), none crashed
-#        or failed, no harness shard was lost, and every non-`alive` demo advanced
-#        at least 5 frames (including `skipped` demos). Each demo is graded on its own
+#        or failed, no harness shard was lost, every requested demo has a verdict,
+#        and every non-`alive` demo advanced at least 5 frames (including
+#        `skipped` demos). Each demo is graded on its own
 #        checks (ARReplayHarnessTest.CHECKS: plane, anchor, model coverage and
 #        brightness for the placement demos).
 #        AR_FINAL_HOLD_MS (default 25000) — each demo keeps replaying this long
@@ -100,9 +101,10 @@ VERDICT_RC=1
 if [[ ! -f "$SUM" ]]; then
   summary "### AR emulator: no verdict (harness rc=$RC)"
 else
-python3 - "$SUM" "$REQUIRE" "$RC" <<'PY'
+python3 - "$SUM" "$REQUIRE" "$RC" "$DEMOS" <<'PY'
 import json, os, sys
 path, require, rc = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
+requested = [i.strip() for i in sys.argv[4].split(",") if i.strip()]
 d = json.load(open(path))
 rows = ["| Demo | Verdict | Checks | Frames | First plane | Anchors | Models | Coverage |",
         "|---|---|---|---|---|---|---|---|"]
@@ -111,6 +113,8 @@ for e in d.get("demos", []):
     m = e.get("metrics") or {}
     checks = e.get("checks") or []
     shown = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower() for c in checks)
+    if e.get("verdict") == "failed" and e.get("reason"):
+        shown = f"{shown} {e['reason']}"
     cov = m.get("coverage")
     rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
                 f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "
@@ -145,6 +149,11 @@ unreplayed = [e.get("key", e.get("id")) for e in d.get("demos", [])
               if e.get("verdict") != "alive" and (e.get("replayedFrames") or 0) < 5]
 if require and unreplayed:
     print(f"red: demos replayed fewer than 5 frames: {', '.join(map(str, unreplayed))}")
+    kind("fail"); sys.exit(1)
+graded = {e.get("id") for e in d.get("demos", [])}
+absent = [i for i in requested if i not in graded]
+if require and absent:
+    print(f"red: requested demos with no verdict at all: {', '.join(absent)}")
     kind("fail"); sys.exit(1)
 if good > 0 or not require:
     kind("pass"); sys.exit(0)

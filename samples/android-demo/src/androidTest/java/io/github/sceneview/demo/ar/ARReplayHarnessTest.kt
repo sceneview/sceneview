@@ -593,7 +593,9 @@ class ARReplayHarnessTest {
          */
         val ENTRY_TAPS: Map<String, Pattern> = mapOf(
             "spatial-answer" to Pattern.compile(Pattern.quote("View in your space")),
-            "ar-placement" to Pattern.compile("Place (.+ )?in AR"),
+            // The model name is required: a bare "Place in AR" is also Home's section chip, and
+            // the first tap could land there before the chooser is composed.
+            "ar-placement" to Pattern.compile("Place .+ in AR"),
         )
         private const val ENTRY_TAP_WAIT_MILLIS = 30_000L
         private const val ENTRY_TAP_RETRY_MILLIS = 3_000L

@@ -95,8 +95,8 @@ inside its box but transparent still counts as covering.
 |---|---|
 | `replayed` | frames advanced and every check of the demo passed |
 | `failed` | a check failed. The entry lists the measured value and the threshold. Fails the run |
-| `alive` | the first screen opens no AR session (`ar-placement` chooser, `ar-splat-room`, `ar-xr`). The demo survived |
-| `skipped` | 0 frames replayed. ARCore dataset playback does not run on every emulator (#1645, #2620). This is an environment limit, never a pass (exit 3) |
+| `alive` | the demo opens no AR session on a phone (`ar-xr` reference poses, the only one). The demo survived |
+| `skipped` | fewer than 5 frames replayed. ARCore dataset playback does not run on every emulator (#1645, #2620). This is an environment limit, never a pass (exit 3); on the CI emulator, where playback is proven, it is red |
 | `crashed` | the process died. Fails the run |
 
 ### Recordings: a real corpus, never in the repository
