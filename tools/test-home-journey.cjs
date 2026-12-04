@@ -97,8 +97,8 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|apps.apple.com/);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
   assert.doesNotMatch(home, /<video\b|60\s*fps|scan-terrace|scan-kitchen/i);
-  assert.match(home, /hero-armchair\.webp" width="900" height="900"/);
-  assert.match(home, /android-ar-placement\.webp/);
+  assert.match(home, /hero-car-concept\.webp" width="900" height="900"/);
+  assert.doesNotMatch(home, /armchair|android-ar-placement/i);
   assert.match(home, /google-play-badge-trimmed\.png/);
   const hero=home.slice(home.indexOf('<section class="section sdk-intro">'),home.indexOf('id="code"'));
   assert.doesNotMatch(hero, /data-install|Android <b>Stable/);

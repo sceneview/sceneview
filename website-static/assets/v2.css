@@ -901,9 +901,7 @@ body .vp-sample img { background:var(--surface-raised); }
 .sdk-home .sdk-hero-caption{margin:var(--space-12) 0 0;text-wrap:pretty;}
 .sdk-home .sdk-hero-caption a{white-space:nowrap;}
 .sdk-home .sdk-android-bar{display:none;}
-.sdk-home .sdk-android{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:center;gap:var(--space-24);max-width:calc(var(--grid) - var(--space-32));width:calc(100% - var(--space-32));padding:var(--space-32);background:var(--surface);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-card);}
-.sdk-home .sdk-ar-capture{margin:0;max-width:calc(var(--space-48) * 7);justify-self:center;}
-.sdk-home .sdk-ar-capture img{aspect-ratio:760/963;object-fit:contain;border-radius:var(--radius-media);}
+.sdk-home .sdk-android{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:var(--space-24);max-width:calc(var(--grid) - var(--space-32));width:calc(100% - var(--space-32));padding:var(--space-32);background:var(--surface);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-card);}
 .sdk-home .sdk-install .install-line{max-width:100%;}
 @media(max-width:820px){
  .sdk-home .sdk-intro,.sdk-home .sdk-android{grid-template-columns:minmax(0,1fr);gap:var(--space-16);padding-block:var(--space-24);}
