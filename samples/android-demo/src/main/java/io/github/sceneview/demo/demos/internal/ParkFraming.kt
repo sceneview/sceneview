@@ -30,8 +30,8 @@ import kotlin.math.tan
  * renders with `autoCenterContent = false` — and [scale] is the `scaleToUnits` cube the model is
  * normalised into.
  *
- * [uid] retains the associated park registry entry's identity for catalogue validation. The
- * current offline showcase uses these places in order, pairing each bundled model with its chip.
+ * [uid] is the `SampleAssets` entry that occupies the slot. It rides on the slot rather than in a
+ * parallel list so the layout, the loader and the chip label are all indexed by one thing.
  * The camera derivation reads only [x], [z] and [scale].
  *
  * [yaw] turns the subject on its vertical axis, in degrees. [fallbackYaw] is an additional yaw
@@ -50,11 +50,11 @@ internal data class ParkSlot(
  * The three remaining `park` slots, back row first. Order matches the visibility chips.
  *
  * The bench slot was retired with the seating models. The oaks, street lamp and fern retain
- * their positions and sizes; the bundled showcase uses the same three-slot formation offline.
+ * their positions and sizes; each uses its registered bundled fallback when streaming is unavailable.
  * Sizes are each model's largest axis, in metres at the display's maquette scale.
  *
  * Registry reordering does not move these places. Every retained uid must still resolve to a
- * park entry; the showcase labels and instances are paired from the same bundled model list.
+ * park entry, which supplies the model and its visibility chip label.
  */
 internal val PARK_SLOTS = listOf(
     ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
@@ -76,7 +76,7 @@ internal const val PARK_LAWN_RADIUS = 1.1f
 /**
  * Conservative height envelope of the formation. Every model is bottom-aligned on the shared
  * ground plane and normalised into a cube of side [ParkSlot.scale]. A subject wider than tall
- * occupies less height than its cube, so this envelope also bounds the bundled car.
+ * occupies less height than its cube, so this envelope also bounds each registered fallback.
  */
 internal val PARK_HEIGHT: Float = PARK_SLOTS.maxOf { it.scale }
 
@@ -104,7 +104,7 @@ internal data class ParkBounds(
  *
  * Each slot's model is normalised into a cube of side `scale` (`scaleToUnits`), centred on the
  * slot's x / z and standing on the ground plane at `y = -PARK_HEIGHT / 2` (`centerOrigin`). The
- * union of those cubes bounds the three park entries or the three bundled showcase models.
+ * union of those cubes bounds the three park entries or their registered bundled fallbacks.
  * The camera is placed from it on the first frame and never has to move when the models land.
  * A model narrower than its cube leaves margin, never overflow.
  *

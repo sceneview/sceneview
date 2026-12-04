@@ -31,7 +31,7 @@
     <string name="demo_model_picker_title">Models</string>
     <string name="demo_model_picker_scenes">Scenes</string>
     <string name="demo_model_picker_models">Single models</string>
-    <string name="demo_model_picker_park_desc">Four models in one scene</string>
+    <string name="demo_model_picker_park_desc">Three models in one scene</string>
     <!-- One line under each bundled model's name: what the model shows off. -->
     <string name="demo_model_desc_phoenix_bird">Animated wings and vivid plumage</string>
     <string name="demo_model_desc_velvet_sofa">Velvet fabric sheen</string>

@@ -161,6 +161,9 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.VIEWER_MAX_ZOOM_FACTOR
 import io.github.sceneview.demo.VIEWER_MIN_ZOOM_FACTOR
 import io.github.sceneview.demo.rememberHeroYaw
+import io.github.sceneview.demo.sketchfab.AssetSourceProbe
+import io.github.sceneview.demo.sketchfab.SampleAssets
+import io.github.sceneview.demo.sketchfab.SketchfabConfig
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
 import io.github.sceneview.demo.sketchfab.SketchfabSlug
 import io.github.sceneview.environment.rememberHDREnvironment
@@ -201,7 +204,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
  *   Car Concept by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
- * - **Multi-Model** — a themed "Park" scene composed from three bundled glTF
+ * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
  *
@@ -1985,10 +1988,11 @@ private val PARK_LAWN_COLOR = Color(0xFF435646)
 // ─── Multi-Model section ──────────────────────────────────────────────────────
 // Formerly MultiModelDemo (id `multi-model`).
 //
-// The garden formation retains three places after removing the bench. Each place shows one
-// approved bundled showcase model, with the same model driving its visibility chip and instance.
-// PARK_SLOTS owns the layout and parkCamera fits its bounds before any model loads. The shared
-// lawn and garden environment remain; visibility and whole-scene rotation operate per slot.
+// Three streamed `park` models from SampleAssets: oaks, a street lamp and a fern, without the
+// retired bench. PARK_SLOTS binds each registry uid to its layout, loader and visibility chip.
+// The resolver supplies the registered per-slug fallback when streaming is unavailable, and the
+// asset-source pill reports the resolved files. The Chinese Garden sky, lawn and camera fit
+// remain shared across the formation; visibility and whole-scene rotation operate per slot.
 @Composable
 private fun MultiModelSection(
     onBack: () -> Unit,
@@ -2024,11 +2028,55 @@ private fun MultiModelSection(
         materialLoader.createColorInstance(PARK_LAWN_COLOR, metallic = 0f, roughness = 1f, reflectance = 0.2f)
     }
 
-    // One stable composition slot per remaining place in the formation, including its label.
-    val slugs = BUNDLED_VIEWER_MODELS.take(PARK_SLOTS.size)
-    val instances = slugs.map { model ->
-        rememberModelInstance(modelLoader, requireNotNull(model.assetPath))
+    // Resolve each slot's slug by uid (stable across registry re-ordering). Falling
+    // back to the slug at the same index in the category if an explicit uid is
+    // somehow missing keeps the demo running at degraded fidelity rather than
+    // crashing. Always exactly PARK_SLOTS.size entries, so every `slugs[i]` below is
+    // a fixed composition slot even when an entry resolves to null.
+    val parkSlugs = SampleAssets.byCategory["park"].orEmpty()
+    val slugs = remember(parkSlugs) {
+        PARK_SLOTS.mapIndexed { index, slot ->
+            SampleAssets.byUid[slot.uid] ?: parkSlugs.getOrNull(index)
+        }
     }
+
+    // Warm-up the park category in parallel on first composition. The resolver
+    // dedupes concurrent calls for the same slug so the per-node `resolve`
+    // below picks up the cached file as soon as the prefetch lands.
+    LaunchedEffect(Unit) {
+        runCatching {
+            SketchfabAssetResolver.getInstance(context).prefetchAll("park")
+        }
+    }
+
+    // Each `produceState` flips from `null` (download / fallback-copy still
+    // running on IO) to a real `File` once the resolver returns. ModelInstance
+    // creation happens only after the file is on disk — `rememberFileModelInstance`
+    // loads the `file://` URI via `ModelLoader.loadModelInstance`, which is
+    // async-safe and keeps the Filament JNI work on the Main thread.
+    //
+    // Deliberately unrolled rather than looped. What these calls need is a STABLE
+    // composition slot each, so the `produceState` inside them keeps invalidating
+    // this caller when the load lands (#1464). An inline `map` over a fixed-size
+    // list would give that too — the unrolling is a conservative choice, not a
+    // language requirement, and #1464 cost enough to earn the caution. One call per
+    // slot, in slot order; resizing PARK_SLOTS without matching it here is caught by
+    // the size assertion in DemoMathTest — in the unit tests, not on screen.
+    val files = listOf(
+        rememberSlugFile(slugs[0]),
+        rememberSlugFile(slugs[1]),
+        rememberSlugFile(slugs[2]),
+    )
+    val instances = listOf(
+        rememberFileModelInstance(modelLoader, files[0]),
+        rememberFileModelInstance(modelLoader, files[1]),
+        rememberFileModelInstance(modelLoader, files[2]),
+    )
+
+    // A garden, drawn as the skybox and lighting the models: the park reads as outdoors
+    // because it is lit by an outdoor sky (#4103). It used to be `studio_warm_2k.hdr`, the
+    // grey softbox studio, whose ceiling light hung over the trees. Falls back to the default
+    // neutral environment while the HDR is still loading.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         PARK_ENVIRONMENT,
@@ -2044,7 +2092,36 @@ private fun MultiModelSection(
         trigger = allLoaded && spinScene, durationMillis = 30_000, staticYaw = 0f,
     )
 
-    // All three subjects are bundled showcase models, so no streaming source chip is needed.
+    // Same asset-source vocabulary as the other streamed demos, and what keeps the chip
+    // labels honest: they name the catalogue entry, and a "Built-in model" pill says
+    // the geometry under them is the bundled stand-in rather than the oak the label
+    // names (#2933).
+    //
+    // The verdict is MEASURED from the resolved files, never inferred from the config
+    // — [AssetSourceProbe] owns that rule and explains why. The evidence that earned it
+    // came from THIS section: on the QA emulator (2026-07-28, key configured) all four
+    // slots staged out of `cache/sketchfab/fallback/`, the download endpoint answering
+    // 429, and this section's first cut read `SketchfabConfig.apiKey == null` and
+    // labelled that exact scene "Streamed (cached)" (#2933).
+    //
+    // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
+    // FILES — two different signals on purpose, which is what makes this a MOVING
+    // verdict during load: a slot that falls back last flips the pill Streaming →
+    // Built-in after the fact. All three slots are streamed `park` slugs, so the whole
+    // list is passed; none is a bundled-by-design slot.
+    //
+    // Whole-scene and pessimistic (see the probe): one fallen-back slot out of three
+    // reads "Built-in model" for all of them, and the pill never says which one swapped.
+    val assetSource = if (slugs.all { it == null }) {
+        null
+    } else {
+        AssetSourceProbe.ofAll(
+            resolvedFiles = files,
+            hasApiKey = SketchfabConfig.apiKey != null,
+            loaded = allLoaded,
+        )
+    }
+
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
@@ -2052,19 +2129,30 @@ private fun MultiModelSection(
     DemoScaffold(
         title = stringResource(R.string.demo_multi_model_title),
         onBack = onBack,
-        assetSource = null,
+        assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         dock = listOf(DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true })),
         controls = {
             Text("Visibility", style = MaterialTheme.typography.labelLarge)
-            // The label and instance use the same bundled model at each slot index.
+            // Labels come from the resolved slug's curated-English `displayName`
+            // (the registry's own name), never from a hardcoded noun — the
+            // registry decides what stands in each slot, so it decides the label
+            // too. Horizontally scrolling because
+            // catalogue names run long ("Oak Trees") and three of them do not
+            // fit a portrait phone width without clipping. `OverflowChipRow` fades
+            // the overflowing edge so the off-screen chip is discoverable (#2944).
             OverflowChipRow {
                 slugs.forEachIndexed { index, slug ->
                     FilterChip(
                         selected = visible[index],
                         onClick = { visible[index] = !visible[index] },
-                        label = { Text(slug.displayName) },
+                        // Positional fallback for a slot the registry has no slug for —
+                        // a chip with no model behind it still needs a stable, non-lying
+                        // handle. DemoMathTest asserts every PARK_SLOTS uid resolves, so
+                        // this branch is unreachable from THIS repo's registry; it is
+                        // there for a build that edits SampleAssets without the tests.
+                        label = { Text(slug?.displayName ?: "Model ${index + 1}") },
                     )
                 }
             }
@@ -2130,7 +2218,7 @@ private fun MultiModelSection(
                 environment = activeEnvironment,
                 // OFF on purpose (#2913). The library's auto-centre pass translates the content
                 // root so the union centroid lands on the orbit pivot, using whatever bounds have
-                // materialised on the first non-empty frame — as the three models load
+                // materialised on the first non-empty frame — with three models streaming in
                 // independently, WHICH bounds those are is a race. This scene places its own
                 // models around the origin below, so the composition no longer depends on that
                 // race, and the camera can be aimed at a centre that is known before load.
@@ -2138,11 +2226,11 @@ private fun MultiModelSection(
                 cameraManipulator = cameraManipulator,
             ) {
                 // Grove arrangement, centred on the world origin: the hero model at the back of
-                // the formation, the three smaller ones in a front row, every one of them
+                // the formation, the two smaller ones in a front row, every one of them
                 // bottom-aligned onto a shared ground plane at y = -PARK_HEIGHT / 2.
                 //
                 // sceneYaw rotates each model AROUND that centre by treating its (x, z) as polar
-                // coords, so the formation turns like a turntable. The hero sits 0.2 m off the
+                // coords, so the formation turns like a turntable. The hero sits 0.45 m off the
                 // pivot, so it sweeps a small circle rather than staying put, and the framing
                 // (PARK_BOUNDS, the formation at rest) lets its corners brush the edges mid-spin.
                 // Per-model rotation cancels the yaw on its own Y so each piece keeps facing
@@ -2151,7 +2239,7 @@ private fun MultiModelSection(
                 // Indexed off PARK_SLOTS rather than named locals, so visibility, loaded
                 // instance and layout can only ever be read for the SAME slot (#2933).
                 val displays = PARK_SLOTS.mapIndexed { index, slot ->
-                    val isFallback = true
+                    val isFallback = files[index]?.let(SketchfabAssetResolver::isBundledFallback) == true
                     Display(visible[index], instances[index], slot, if (isFallback) slot.fallbackYaw else 0f)
                 }
                 // The lawn: a flat disc whose top face is the ground plane every model stands
@@ -2222,7 +2310,7 @@ private fun MultiModelSection(
             // Narrates the two real phases (#3825): the resolver fetching each slot's file
             // (network, cache or bundled stand-in), then gltfio parsing it. The counts are
             // read off the same lists the scene renders from.
-            val filesReady = instances.count { it != null }
+            val filesReady = files.count { it != null }
             val modelsReady = instances.count { it != null }
             LoadingScrim(
                 loading = !allLoaded,
