@@ -135,7 +135,9 @@
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
     // engine and modelLoader come from the SceneView scope
-    rememberModelInstance(modelLoader, "models/CarConcept.glb")?.let { model -&gt;
+    rememberModelInstance(
+        modelLoader, "models/CarConcept.glb"
+    )?.let { model -&gt;
         ModelNode(
             modelInstance = model,
             scaleToUnits = 1.0f,

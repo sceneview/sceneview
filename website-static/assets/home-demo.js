@@ -15,7 +15,7 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(modelLoader, "models/${choice.value}.glb")?.let { model ->\n        ModelNode(
+    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
@@ -32,7 +32,7 @@
   function fit() {
     if (!viewer || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    const radius = 3.8 / Math.min(1, aspect);
+    const radius = 2.4 / Math.min(1, aspect);
     viewer.setCameraOrbit({target: [0, 0, 0], radius, height: 0.6});
   }
   async function load() {
