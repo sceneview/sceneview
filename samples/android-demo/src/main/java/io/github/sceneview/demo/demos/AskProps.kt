@@ -24,7 +24,7 @@ import io.github.sceneview.rememberModelInstance
 
 /**
  * The real things a drawn answer brings into the room, each built on the plan's clock once the
- * pen has finished: a framed picture on the wall, a sofa on its footprint, a radiator key on the
+ * pen has finished: a framed picture on the wall or a radiator key on the
  * screw. Every one is composed from the start (so a model is loaded before it is needed) and
  * shows nothing until its turn.
  */

@@ -65,7 +65,7 @@ class MissingDemoMediaTest {
     }
 
     private fun checkSurfaces(dark: Boolean) {
-        val demo = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val demo = ALL_DEMOS.first { it.id == "ar-cloud-anchor" }
         val context = ApplicationProvider.getApplicationContext<Context>()
         val title = context.getString(demo.titleRes)
         var surface by mutableStateOf(SurfaceKind.Row)

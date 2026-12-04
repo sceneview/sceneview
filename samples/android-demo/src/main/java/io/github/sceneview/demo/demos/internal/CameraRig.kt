@@ -189,39 +189,15 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /**
-     * Centre of the three-subject stage — the pivot the Recenter action returns to.
-     *
-     * Not the sofa's own centre: the armchair closes the group on the sofa's right, so the
-     * group's middle along the Hero camera's right vector sits 0.23 m right of the sofa. Aimed
-     * at the sofa, the Hero frame cut the armchair in half.
-     */
+    /** Pivot of the single-car stage, restored by the Recenter action. */
     val SCENE_TARGET = Position(0f, 0.135f, 0f)
 
-    /**
-     * World-space extents of the whole stage, feeding its auto-fit distance.
-     *
-     * The three subjects are spread along the **Hero camera's own right vector**, not along
-     * world X and not along its view direction. Spreading them in depth stacks them up the
-     * portrait frame, which is what a tall screen wants — but it also puts one subject in front
-     * of another and the composition reads as a pile. Spreading them across the view instead
-     * keeps all three legible and un-occluded at the resting framing, and the modest depth
-     * stagger that comes with it is what stops them looking like stock on a shelf.
-     */
+    /** World-space framing bounds retained for the car stage's auto-fit distance. */
     const val SCENE_EXTENT_X: Float = 1.46f
     const val SCENE_EXTENT_Y: Float = 0.86f
     const val SCENE_EXTENT_Z: Float = 1.12f
 
-    /**
-     * Fraction of the binding axis the whole stage is framed to fill.
-     *
-     * Above 1 on purpose. The auto-fit is azimuth-invariant, so it frames the stage's bounding
-     * **sphere** — the guarantee that nothing clips as the camera swings broadside. A flat
-     * triangle of three subjects standing on a floor fills perhaps two-thirds of that sphere, so
-     * fitting the sphere to the frame leaves the content itself small in the middle of it, with
-     * the slack showing as empty floor. Per-subject fits keep the stock fill: a single subject
-     * roughly *is* its bounding sphere, and there the default already frames it.
-     */
+    /** Fraction of the binding axis filled by the stage; retained above one for the auto-fit. */
     const val STAGE_FILL: Float = 1.08f
 
     /**

@@ -198,6 +198,31 @@ class DemoPreviewsTest {
     }
 
     @Test
+    fun `set A cards use their supplied theme captures while blocked AR sessions stay missing`() {
+        val captures = mapOf(
+            "model-viewer" to (R.drawable.preview_model_viewer_light to R.drawable.preview_model_viewer_dark),
+            "lighting" to (R.drawable.preview_lighting_light to R.drawable.preview_lighting_dark),
+            "camera-gestures" to (R.drawable.preview_camera_gestures_light to R.drawable.preview_camera_gestures_dark),
+            "camera-path" to (R.drawable.preview_camera_path_light to R.drawable.preview_camera_path_dark),
+            "model-thumbnails" to (R.drawable.preview_model_thumbnails_light to R.drawable.preview_model_thumbnails_dark),
+            "materials" to (R.drawable.preview_materials_light to R.drawable.preview_materials_dark),
+            "animation-physics" to (R.drawable.preview_animation_physics_light to R.drawable.preview_animation_physics_dark),
+            "contact-shadow-preview" to (R.drawable.preview_contact_shadow_preview_light to R.drawable.preview_contact_shadow_preview_dark),
+            "ar-placement" to (R.drawable.preview_ar_placement_light to R.drawable.preview_ar_placement_dark),
+            "ar-surfaces" to (R.drawable.preview_ar_surfaces_light to R.drawable.preview_ar_surfaces_dark),
+        )
+        captures.forEach { (id, pair) ->
+            assertEquals(id, pair.first, DemoPreviews.resourceFor(id, false))
+            assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
+            assertFalse("$id is a scene capture", DemoPreviews.isCutout(id))
+        }
+        for (id in listOf("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
+            assertNull(id, DemoPreviews.resourceFor(id, false))
+            assertNull(id, DemoPreviews.resourceFor(id, true))
+        }
+    }
+
+    @Test
     fun `a cutout leaves its margin transparent on any card background`() {
         val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
         runBlocking { DemoPreviews.bitmap(resources, res) }

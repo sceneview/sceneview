@@ -436,12 +436,7 @@ internal val HERO_BEATS = listOf(
     HeroBeat(azimuthDegrees = 325f, elevationDegrees = 8f, distanceScale = 1.05f),
 )
 
-/**
- * A mid-century lounge chair (Poly Haven, CC0): moulded plywood shell, leather cushions, swivel
- * base — the design piece a furniture brand shoots a product film round. No badge, no lettering,
- * no trademark. It replaced the Khronos Glam Velvet Sofa, a glTF conformance asset (2026-11-29
- * asset bar).
- */
+/** The bundled graphite Car Concept, framed at one metre for the cinematic camera path. */
 internal const val CAMERA_PATH_SUBJECT_ASSET = "models/khronos_car_concept.glb"
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
