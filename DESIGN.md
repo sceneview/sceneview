@@ -39,7 +39,17 @@ Themes: `sceneview-*` (apps, sceneview.dev, dark by default), `armv-*` (app), `s
 6. **Space** comes from the 4-point scale (`space-4` … `space-48`). Gutter 16, gap 12, sections 24+.
 7. **Contrast** is measured: 4.5:1 text, 3:1 icons, control edges and focus, in every theme.
 
-## 3. 3D and AR
+## 3. The first screen
+
+The first second shows the product working and finished: one object in majesty, large and sharp,
+before any text competes with it on mobile. One thing dominates (one sentence, one visual, one main
+action); one accent colour; one type family; nothing is asked (consent, sign-in, form) before the
+first emotion. While a real capture waits for a fix, show the best render available today, never a
+technical capture (point cloud, torn scan, debug overlay): a freeze never keeps a stopgap in the window.
+References (`design/references/`): model-viewer (the astronaut, large, on a plain ground, inviting a
+drag) and Linear (the product itself, one accent, no decoration).
+
+## 4. 3D and AR
 
 - 3D is there to prove the product works, never to decorate. It sits in a frame, on the page's own
   ground (`stage` is dark only inside full-frame scene screens), never on a white box in a dark page.
@@ -49,7 +59,7 @@ Themes: `sceneview-*` (apps, sceneview.dev, dark by default), `armv-*` (app), `s
 - Apps: the scene comes first; chrome floats on `scene-glass` (over 3D) or `ar-scrim` (over the
   camera, dark in every theme) and declares the rectangle it covers.
 
-## 4. Banned (the slop list)
+## 5. Banned (the slop list)
 
 Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 
@@ -63,8 +73,11 @@ Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 - AI-generated images on product pages. Every product visual is a real capture or a real model.
 - Version numbers typed by hand in a page (read them at build time) and dates that go stale.
 - Empty frames, bare spinners, sections that only make sense with an animation that no longer runs.
+- A different tinted background per card; sparkles (✦) and freshness badges ("New", "Updated") shown to users.
+- Stock imagery in a store listing or a hero (a galaxy, an abstract render); social proof that apologises
+  for itself ("not endorsements" under the logos). A claim with a number nobody measured ("60 fps").
 
-## 5. How a design change ships
+## 6. How a design change ships
 
 1. **New page, screen or component:** a mock-up first, in a Claude "Design" canvas built on this
    system. Thomas approves the canvas. Then code.
@@ -75,7 +88,7 @@ Checked by `check-coherence` in CI where it can be, by the reviewer otherwise.
 4. `check-coherence` is green. Another agent reviews the captures blind, against this file: no P1 or P2.
 5. **One design PR open at a time, across all repositories.** Finish or close it before starting another.
 
-## 6. Changing this file
+## 7. Changing this file
 
 Edit `profile-private/design/` only: `tokens.json` for values, this file for rules (100 lines max).
 Run `node design/gen.mjs …` to regenerate, copy the outputs, then re-sync the Claude Design System.
