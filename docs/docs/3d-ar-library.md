@@ -5,7 +5,7 @@ description: "Which library to use to show a 3D model or place it in AR from Jet
 
 # 3D and AR in your app: which library
 
-Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
+Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
@@ -22,8 +22,9 @@ apps, Philips Hue, Medal and IKEA.
 | Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `ARSceneView { }`, `PlacementScene`, `AutoPlacementScene` |
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
-| SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
 | Web | script tags or `npm install sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
+| Android TV (Compose for TV) | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` driven by the D-pad: [TV quickstart](quickstart-tv.md) |
+| SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
 
 ---

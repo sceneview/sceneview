@@ -1,12 +1,12 @@
 ---
 title: Blender → SceneView asset pipeline
-description: Export a GLB from Blender and load it on Android, web or desktop.
+description: Export a GLB from Blender and load it on Android, Android TV, web or desktop.
 ---
 
 # Blender → SceneView asset pipeline
 
-Export one GLB from Blender for Android, web and the Compose Multiplatform desktop viewer.
-Android is Stable; web and desktop are Alpha.
+Export one GLB from Blender for Android, Android TV, web and the Compose Multiplatform desktop viewer.
+Android is Stable; Android TV, web and desktop are Alpha.
 
 ## Step 1 — Export from Blender
 
@@ -27,8 +27,7 @@ fun CarViewer() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
+        modelLoader = modelLoader
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1.0f)

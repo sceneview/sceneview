@@ -500,6 +500,10 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 
 @scope (:root:has(body[data-sheet-view])) {
 .vp-sample{display:flex;flex-direction:column;overflow:hidden;}
+.vp-sample img{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;}
+.vp-sample span{overflow-wrap:normal;hyphens:auto;}
+.vp-more{display:none;}
+@media (max-width:700px){.vp-cat:not(.is-open) .vp-samples>li:nth-child(n+5){display:none;}.vp-cat:not(.is-open) .vp-more{display:inline-flex;margin-top:var(--space-12);}}
 
 .vp-format{margin-top:calc(var(--space-4) * 10);}
 
@@ -614,6 +618,7 @@ body .masthead .theme-button{border-color:var(--outline);color:var(--text);}
 .btn::after{content:"→";position:static;inset:auto;font:inherit;transform:none;}
 .btn--primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);}
 .btn--secondary{background:var(--surface);color:var(--text);}
+.btn--primary:disabled{opacity:1;background:var(--surface);color:var(--text-dim);box-shadow:inset 0 0 0 1px var(--outline);cursor:not-allowed;}
 .btn:hover{filter:brightness(.95);}
 .field{min-width:0;width:100%;height:var(--size-action);padding:0 var(--space-24);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text);font:var(--web-body);}
 select.field{appearance:auto;padding-right:var(--space-24);}
@@ -832,6 +837,10 @@ body:has(> .masthead)>.page .actions{display:flex;flex-wrap:wrap;gap:var(--space
 body[data-sheet-shopify] main { display:block; max-width:var(--grid); margin-inline:auto; padding-inline:var(--gutter); }
 body[data-sheet-shopify] main>section { width:100%; margin-inline:0; padding-inline:0; }
 body[data-sheet-shopify] .shopify-hero { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-24); }
+body[data-sheet-shopify] img.app-icon--dark { display:none; }
+[data-theme=dark] body[data-sheet-shopify] img.app-icon--light { display:none; }
+[data-theme=dark] body[data-sheet-shopify] img.app-icon--dark { display:block; }
+body[data-sheet-shopify] .hero-copy h2 { margin-top:var(--space-48); }
 @media (min-width:900px){ body[data-sheet-shopify] .shopify-hero { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:var(--space-48); } }
 body[data-sheet-shopify] :is(.hero-copy,.workflow-intro,.section-heading,.compatibility) { max-width:62ch; }
 body[data-sheet-shopify] :is(.workflow,.faq)>* { max-width:62ch; }
@@ -940,6 +949,7 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .demo-grid .demo-shot{aspect-ratio:3/2;height:auto;max-height:none;object-fit:cover;background:var(--surface-raised);}
 /* /shopify/ is an app page: its own header, not the SDK navigation (passe 16). */
 .masthead--app .brand img{display:block;border-radius:var(--radius-media);}
+.masthead--app .brand img.app-icon--dark{display:none;}[data-theme=dark] .masthead--app .brand img.app-icon--light{display:none;}[data-theme=dark] .masthead--app .brand img.app-icon--dark{display:block;}
 .masthead--app nav{display:flex;align-items:center;gap:var(--space-16);margin-left:auto;font:var(--web-small);}
 .masthead--app nav a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
 .masthead--app nav a:hover{color:var(--text);}

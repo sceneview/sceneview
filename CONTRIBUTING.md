@@ -259,7 +259,7 @@ The SceneView MCP server gives any MCP client the full API context:
 ```
 
 Where that JSON lives, and what its keys are called, differs per client — per-tool setup
-is in [docs/docs/ai-development.md](docs/docs/ai-development.md).
+is in [AI coding agent setup](https://sceneview.dev/docs/ai-agents/).
 
 ### Slash commands
 
@@ -304,17 +304,6 @@ releases stay with the lead session.
 5. **Keep commits clean.** Squash fixups before requesting review.
 
 Contributions to any part of the project are welcome — Android (`sceneview/`, `arsceneview/`), iOS (`SceneViewSwift/`), shared KMP core (`sceneview-core/`), samples, documentation, or the MCP server.
-
-### Changing the Apple platform floor
-
-`SceneViewSwift/Package.swift` is the only *enforced* statement of the iOS / macOS /
-visionOS minimum; the three podspecs, the root `Package.swift`, the README badges, the
-docs site, `llms.txt`, the MCP guides and the demo's About screen all repeat it as prose.
-When you move the floor, run
-[`.claude/scripts/check-ios-floor.sh`](.claude/scripts/check-ios-floor.sh) — it reads
-the manifest and lists every podspec and doc line that still names the old version
-(exit 1 on drift). It runs offline in under a second; nothing in CI runs it for you
-(#3046).
 
 ### Adding a demo to `samples/android-demo`
 

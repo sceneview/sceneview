@@ -85,13 +85,6 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 19,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.0.0-beta02` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
     "line": 20,
     "version": "1.0.0-beta02",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
@@ -124,13 +117,6 @@
     "version": "1.0.0-beta01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 346,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.0.0-beta02\")  // optional: spatial anchors, planes"
   },
   {
     "file": "docs/docs/architecture.md",
@@ -196,13 +182,6 @@
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
-    "file": "docs/docs/community.md",
-    "line": 18,
-    "version": "4.68.0",
-    "context": "- **#help** \u2014 Ask questions about SceneView (Android, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
     "file": "docs/docs/end-of-life.md",
     "line": 4,
     "version": "4.68.0",
@@ -215,34 +194,6 @@
     "version": "4.69.7",
     "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
     "context": "The Apple demo app separately ended at 4.69.7. Existing installations keep working."
-  },
-  {
-    "file": "docs/docs/faq.md",
-    "line": 12,
-    "version": "4.68.0",
-    "context": "SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
-  },
-  {
-    "file": "docs/docs/faq.md",
-    "line": 202,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` are standard SwiftUI views backed by `UIView`. Flutter can wrap them via `PlatformView`, React Native via a Fabric component, and KMP Compose via `UIKitView`. See the [Architecture page](architecture.md) for details."
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 3,
-    "version": "4.0.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 3.5.x to 3.6.0 API simplification, and 2.x to 3.x full rewrite.\""
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 3,
-    "version": "3.6.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "description: \"Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 3.5.x to 3.6.0 API simplification, and 2.x to 3.x full rewrite.\""
   },
   {
     "file": "docs/docs/migration.md",
@@ -288,31 +239,10 @@
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 356,
-    "version": "4.15.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.14.x to 4.15.1 (iOS) \u2014 native Apple camera modes added to `CameraControlMode`"
-  },
-  {
-    "file": "docs/docs/migration.md",
     "line": 393,
     "version": "4.11.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "## SceneView 4.10.x to 4.11.0 (Android) \u2014 `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 447,
-    "version": "4.4.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.3.x to 4.4.0 (iOS) \u2014 true camera motion + skybox renders + mirror retired"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 540,
-    "version": "4.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 4.2.x to 4.3.0 (iOS) \u2014 silent-stub modes now active"
   },
   {
     "file": "docs/docs/migration.md",
@@ -525,13 +455,6 @@
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
   },
   {
-    "file": "docs/docs/quickstart-tv.md",
-    "line": 13,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation \"androidx.tv:tv-material:1.0.0\""
-  },
-  {
     "file": "docs/docs/quickstart.md",
     "line": 29,
     "version": "9.4.0",
@@ -595,25 +518,11 @@
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
   },
   {
-    "file": "docs/docs/samples.md",
-    "line": 3,
-    "version": "4.68.0",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
-  },
-  {
     "file": "docs/docs/sceneform-replacement.md",
     "line": 29,
     "version": "4.18.0",
     "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
     "context": "The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0)."
-  },
-  {
-    "file": "docs/docs/sceneform-replacement.md",
-    "line": 118,
-    "version": "4.68.0",
-    "context": "and ARKit, but is end of life at 4.68.0; see [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
     "file": "docs/docs/showcase.md",
@@ -1720,5 +1629,96 @@
     "version": "4.68.0",
     "context": "Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](/docs/end-of-life/).",
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
+  },
+  {
+    "file": "docs/docs/cheatsheet.md",
+    "line": 544,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet."
+  },
+  {
+    "file": "docs/docs/faq.md",
+    "line": 195,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "are end of life: 4.68.0 is the last release, and published versions stay installable. See"
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 5,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "`androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 22,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.1.0-alpha02` (the version SceneView compiles against) |"
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 341,
+    "version": "1.1.0-alpha02",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")  // optional: spatial anchors, planes"
+  },
+  {
+    "file": "docs/docs/faq.md",
+    "line": 12,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "SceneView is a declarative 3D and AR SDK for Android, Android TV, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Android TV, web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md)."
+  },
+  {
+    "file": "docs/docs/community.md",
+    "line": 18,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "- **#help** \u2014 Ask questions about SceneView (Android, Android TV, web, Compose Multiplatform desktop). SwiftUI, Flutter and React Native are end of life at 4.68.0; issues and pull requests for these packages are no longer triaged. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)."
+  },
+  {
+    "file": "docs/docs/samples.md",
+    "line": 3,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "description: \"Maintained Android, Android TV, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0.\""
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 15,
+    "version": "4.68.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "| SceneViewSwift, `flutter_sceneview` or `@sceneview-sdk/react-native` | [End of life](end-of-life.md): these packages stopped at 4.68.0. |"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.70.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.69.x to 4.70.0 (Android) \u2014 camera permission recovery `SettingsWithRequest`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 361,
+    "version": "4.15.1",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.14.x to 4.15.1 (iOS, end of life) \u2014 native Apple camera modes added to `CameraControlMode`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 452,
+    "version": "4.4.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.3.x to 4.4.0 (iOS, end of life) \u2014 true camera motion + skybox renders + mirror retired"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 545,
+    "version": "4.3.0",
+    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
+    "context": "## SceneView 4.2.x to 4.3.0 (iOS, end of life) \u2014 silent-stub modes now active"
   }
 ]

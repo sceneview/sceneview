@@ -22,7 +22,7 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>3D Viewer — open a 3D model from a link | SceneView</title>
+  <title>Open a 3D model from a link — SceneView</title>
   <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser and in AR on your phone. Free, no upload, no account.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/view">
@@ -707,7 +707,18 @@
       var own = new URL('/models/platforms/' + file, location.origin).href;
       a.setAttribute('href', '?url=' + encodeURIComponent(own));
     });
-    // Category chips filter the catalogue in place; "All" shows every section.
+    // On a phone each category shows its first four products; a button opens the rest.
+    Array.prototype.forEach.call(document.querySelectorAll('.vp-cat'), function (sec) {
+      var items = sec.querySelectorAll('.vp-samples > li');
+      if (items.length <= 4) { sec.classList.add('is-open'); return; }
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'vp-more btn btn--secondary';
+      more.textContent = 'Show all ' + items.length;
+      more.addEventListener('click', function () { sec.classList.add('is-open'); });
+      sec.appendChild(more);
+    });
+    // Category chips filter the catalogue in place; "All" shows every section, one category opens in full.
     var catChips = document.querySelectorAll('.vp-cat-chip');
     Array.prototype.forEach.call(catChips, function (chip) {
       chip.addEventListener('click', function () {
@@ -715,6 +726,7 @@
         Array.prototype.forEach.call(catChips, function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
         Array.prototype.forEach.call(document.querySelectorAll('.vp-cat'), function (sec) {
           sec.hidden = cat !== 'all' && sec.getAttribute('data-cat') !== cat;
+          if (cat !== 'all' && !sec.hidden) sec.classList.add('is-open');
         });
       });
     });

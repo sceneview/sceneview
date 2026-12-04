@@ -1,11 +1,11 @@
 ---
 title: Samples — SceneView
-description: "Maintained Android, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0."
+description: "Maintained Android, Android TV, web and Compose Multiplatform desktop samples. Retained SwiftUI, Flutter and React Native samples are end of life at 4.68.0."
 ---
 
 # Samples
 
-Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
+Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 One unified showcase app per platform. Clone the repo and run:
 
@@ -90,7 +90,7 @@ D-pad controlled 3D viewer:
 
 ## Code Recipes
 
-Recipes for maintained Android, web and desktop workflows:
+Recipes for maintained Android, Android TV, web and desktop workflows:
 
 | Recipe | File | Topics |
 |---|---|---|

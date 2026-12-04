@@ -38,8 +38,7 @@ fun ProductViewerScreen(productId: String) {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
+        modelLoader = modelLoader
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
     }
@@ -91,8 +90,7 @@ fun ProductCard(product: Product) {
         Column {
             // 3D viewer as the card hero
             SceneView(
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                cameraManipulator = rememberCameraManipulator()
+                modifier = Modifier.fillMaxWidth().height(250.dp)
             ) {
                 rememberModelInstance(modelLoader, product.modelPath)?.let {
                     ModelNode(modelInstance = it, scaleToUnits = 1.0f)

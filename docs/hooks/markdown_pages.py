@@ -50,7 +50,7 @@ def on_post_page(output, page, config, **kwargs):
 FULL_NOTES = "https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md"
 # Entries about the project's own machinery, not the SDK or its apps.
 MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Tests?|Build|Internal|Release(?: process)?|QA|Agents?|Docs tooling|Website tooling|Maintainers?)\b", re.I)
-MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|\b(?:samples|mcp|tools|gpt|scripts|\.github|\.codex-plugin|\.claude)/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)")
+MAINTAINER_DETAIL = re.compile(r"`[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))[^`]*`|\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|\b(?:samples|mcp|tools|gpt|scripts|\.github|\.codex-plugin|\.claude)/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\bfragment changelog\b|\btowncrier\b|\brelease tags?\b|\btagged as a patch\b|\bstore listings?\b|\b(?:App|Play) Store (?:listing|production|release|deploy)|\bdeploy(?:s|ed|ment)?\b|\bAAB\b|\bscreenshot diff\b|\.filamat\b|\bmatc\b|^Verified on\b|\baudit\b")
 
 
 def first_sentence(text):
@@ -67,6 +67,7 @@ def without_references(text):
     text = re.sub(r"\s*\((?:#\d+[,; ]*)+\)", "", text)
     text = re.sub(r"(?:\b(?:issue|PR|pull request|audit)\s+)?#\d+(?:\s+[A-Z]+-\d+(?:\.\.\.\d+)?)?", "", text)
     text = re.sub(r"\bP[123]\s*[—–:-]\s*", "", text)
+    text = re.sub(r",?\s*\bP[123] of\s*(?=\))", "", text)  # "(SplatNode, P2 of #123)" once the reference is gone
     text = re.sub(r"\s*\(\s*(?:[–,;&]|and|\s)*\)", "", text)
     return re.sub(r"\s{2,}", " ", text).replace(" .", ".").replace(" ,", ",").strip()
 
@@ -76,6 +77,9 @@ def highlight(bullet):
     text = " ".join(re.split(r"\n[ \t]+[-*] ", bullet)[0].split())[2:]
     titled = re.match(r"\*\*(.+?)\*\*\s*(.*)", text)
     label = re.sub(r"[*`]", "", titled[1]).strip() if titled else ""
+    if titled and titled[2].lstrip().startswith(":"):
+        # "**Demo app**: detail" reads as the scope prefix "Demo app:".
+        label, titled = label.rstrip(". ") + ":", re.match(r"(.*?)\s*:\s*(.*)", label + ": " + titled[2].lstrip()[1:].strip())
     if MAINTAINER_LABEL.match(label or text) or MAINTAINER_DETAIL.search(label or ""):
         return None
     rest = titled[2].strip() if titled else ""
@@ -89,7 +93,12 @@ def highlight(bullet):
     else:
         sentence = first_sentence(text)
     if titled and len(sentence) > 240:
-        sentence = label.rstrip(". :") + "."
+        if label.endswith(":") and rest:
+            # A scope prefix keeps its first clause, not the bare scope.
+            clause = re.split(r"(?<!e\.g)[:;]\s|\s[—–]\s", first_sentence(rest))[0].rstrip(" .,")
+            sentence = label + " " + clause + "."
+        else:
+            sentence = label.rstrip(". :") + "."
     sentence = without_references(sentence).replace("**", "")
     if MAINTAINER_DETAIL.search(sentence) or len(sentence) < 12:
         return None
@@ -98,13 +107,17 @@ def highlight(bullet):
 
 def public_section(section):
     """Headings stay; each top-level bullet becomes one complete highlight sentence."""
-    lines, category, kept = [], None, False
+    lines, category, kept, skipping = [], None, False, False
     heading = section.splitlines()[0]
     lines.append(without_references(heading))
     for block in re.finditer(r"(?m)^(### [^\n]+)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
         if block[1]:
             # "### Added — detail of one batch" keeps only its category.
             category = re.sub(r"\s+[—–]\s+.*$", "", without_references(block[1]))
+            # Tests, CI or tooling sections are maintainer notes, not release highlights.
+            skipping = bool(MAINTAINER_LABEL.match(category[4:].strip()))
+            continue
+        if skipping:
             continue
         sentence = highlight(block[0])
         if sentence:

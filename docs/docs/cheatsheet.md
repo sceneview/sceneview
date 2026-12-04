@@ -36,7 +36,7 @@ val env = rememberEnvironment(environmentLoader) {
         ?: createEnvironment(environmentLoader)
 }
 
-val cameraManipulator = rememberCameraManipulator()  // flicks coast; inertia = Inertia.None stops dead
+val cameraManipulator = rememberCameraManipulator()  // optional: SceneView orbits by default; pass one to tune it (inertia = Inertia.None stops dead)
 val mainLight = rememberMainLightNode(engine) { intensity = 100_000f }
 val cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) }
 val viewNodeManager = rememberViewNodeManager()
@@ -60,7 +60,7 @@ SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
-    cameraManipulator = cameraManipulator,    // orbit/pan/zoom
+    cameraManipulator = cameraManipulator,    // optional, orbit/pan/zoom by default; null turns gestures off
     cameraNode = cameraNode,                  // OR fixed camera
     environment = env,
     mainLightNode = mainLight,
@@ -539,6 +539,6 @@ for the iOS maturity detail.
 
 ---
 
-## Apple platforms
+## Apple, Flutter and React Native
 
-Building for iOS, macOS, or visionOS? See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/).
+End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet.

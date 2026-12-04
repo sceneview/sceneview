@@ -1,6 +1,6 @@
 ---
 title: FAQ — SceneView 3D & AR SDK
-description: "SceneView questions: setup, formats, AR and performance for Android, the web and desktop, plus end-of-life package support."
+description: "SceneView questions: setup, formats, AR and performance for Android, Android TV, the web and desktop, plus end-of-life package support."
 ---
 
 # FAQ
@@ -9,7 +9,7 @@ description: "SceneView questions: setup, formats, AR and performance for Androi
 
 ### What is SceneView?
 
-SceneView is a declarative 3D and AR SDK for Android, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).
+SceneView is a declarative 3D and AR SDK for Android, Android TV, the web and desktop. On Android, it wraps Google Filament (rendering) and ARCore (augmented reality) in Jetpack Compose composables. Android TV, web and desktop are Alpha. Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](end-of-life.md).
 
 ### Is it free?
 
@@ -33,13 +33,15 @@ No. SceneView bundles pre-compiled native libraries. No NDK or CMake setup requi
 
 ### Can I use it without Compose?
 
-Yes, from any View-based screen. The API is composables, and a composable runs inside a Fragment or an XML layout through a `ComposeView`; the app module needs the Compose build feature, not a Compose rewrite:
+Yes, from any View-based screen. The API is composables, and a composable runs inside a Fragment or an XML layout through a `ComposeView`; the app module needs the Compose build feature, not a Compose rewrite. Here `container` is the `ViewGroup` that hosts the scene:
 
 ```kotlin
 container.addView(
     ComposeView(context).apply {
         setContent {
-            SceneView(modifier = Modifier.fillMaxSize()) {
+            val engine = rememberEngine()
+            val modelLoader = rememberModelLoader(engine)
+            SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
                 rememberModelInstance(modelLoader, "models/helmet.glb")?.let {
                     ModelNode(modelInstance = it, scaleToUnits = 1.0f)
                 }
@@ -67,14 +69,19 @@ In `src/main/assets/models/`. Reference them by path: `"models/helmet.glb"`.
 
 ## 3D
 
+The snippets in this section run inside a composable that declares the engine and the model
+loader, as in the [quickstart](quickstart.md):
+`val engine = rememberEngine()` and `val modelLoader = rememberModelLoader(engine)`.
+
 ### How do I change a model's position at runtime?
 
 Use Compose state:
 
 ```kotlin
+val model = rememberModelInstance(modelLoader, "models/helmet.glb")
 var pos by remember { mutableStateOf(Position(0f, 0f, -2f)) }
 
-SceneView(...) {
+SceneView(engine = engine, modelLoader = modelLoader) {
     model?.let {
         ModelNode(modelInstance = it, position = pos)
     }
@@ -86,13 +93,19 @@ SceneView(...) {
 ### How do I play a specific animation?
 
 ```kotlin
-ModelNode(
-    modelInstance = instance,
-    autoAnimate = false,
-    animationName = "Walk",   // name from the glTF file
-    animationLoop = true,
-    animationSpeed = 1f
-)
+val character = rememberModelInstance(modelLoader, "models/character.glb")
+
+SceneView(engine = engine, modelLoader = modelLoader) {
+    character?.let { instance ->
+        ModelNode(
+            modelInstance = instance,
+            autoAnimate = false,
+            animationName = "Walk",   // name from the glTF file
+            animationLoop = true,
+            animationSpeed = 1f
+        )
+    }
+}
 ```
 
 ### Can I render multiple models?
@@ -100,9 +113,12 @@ ModelNode(
 Yes — just add multiple `ModelNode` calls inside `SceneView { }`:
 
 ```kotlin
-SceneView(...) {
-    ModelNode(modelInstance = helmet, position = Position(x = -1f))
-    ModelNode(modelInstance = sword, position = Position(x = 1f))
+val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
+val sword = rememberModelInstance(modelLoader, "models/sword.glb")
+
+SceneView(engine = engine, modelLoader = modelLoader) {
+    helmet?.let { ModelNode(modelInstance = it, position = Position(x = -1f)) }
+    sword?.let { ModelNode(modelInstance = it, position = Position(x = 1f)) }
 }
 ```
 
@@ -111,10 +127,12 @@ SceneView(...) {
 Use `LightNode` with the **named** `apply` parameter:
 
 ```kotlin
-LightNode(
-    type = LightManager.Type.SUN,
-    apply = { intensity(100_000f); castShadows(true) }
-)
+SceneView(engine = engine, modelLoader = modelLoader) {
+    LightNode(
+        type = LightManager.Type.SUN,
+        apply = { intensity(100_000f); castShadows(true) }
+    )
+}
 ```
 
 Or use `rememberMainLightNode(engine) { intensity = 100_000f }` as the `mainLightNode` parameter of `SceneView`.
@@ -187,23 +205,13 @@ Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal
 
 ---
 
-## Apple Platforms (iOS / macOS / visionOS)
+## Apple, Flutter and React Native
 
-### Does SceneView support iOS?
+### Does SceneView support iOS, Flutter or React Native?
 
-SceneViewSwift (v4.68.0) is end of life; no new releases. See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md). The retained package provides a native SwiftUI library powered by RealityKit and ARKit. It supports iOS 18+, macOS 15+, and visionOS 2+. Install via Swift Package Manager. See the [End of life](/docs/end-of-life/).
-
-### What model formats work on iOS?
-
-RealityKit natively supports **USDZ** and **Reality** files. If you have a `.glb` file, convert it using Apple's [Reality Converter](https://developer.apple.com/augmented-reality/tools/) or the `usdzconvert` command-line tool.
-
-### Can I use SceneViewSwift from Flutter or React Native?
-
-The end-of-life 4.68.0 packages remain available. `SceneView` and `ARSceneView` are standard SwiftUI views backed by `UIView`. Flutter can wrap them via `PlatformView`, React Native via a Fabric component, and KMP Compose via `UIKitView`. See the [Architecture page](architecture.md) for details.
-
-### Is AR available on macOS and visionOS?
-
-`ARSceneView` (AR with camera feed) is iOS-only because it uses `ARView` from ARKit. `SceneView` (3D without camera AR) works on all three Apple platforms. On visionOS, RealityKit provides its own spatial computing APIs.
+No longer. SceneViewSwift (iOS, macOS, visionOS), `flutter_sceneview` and `@sceneview-sdk/react-native`
+are end of life: 4.68.0 is the last release, and published versions stay installable. See
+[End of life](end-of-life.md) for what keeps working and how to move on.
 
 ---
 

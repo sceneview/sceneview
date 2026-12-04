@@ -75,6 +75,7 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
   function fail(reason) {
     sceneLoaded = false; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message(''); error.hidden = false;
     if (sceneCode) sceneCode.textContent = 'The scene did not load. Choose a sample or retry to show its code.';
+    if (clipChoice) { clipChoice.replaceChildren(new Option('No model loaded')); clipChoice.disabled = true; }
     error.querySelector('.error-detail').textContent = reason?.message || 'The scene could not load. Check WebGL2 support and the model URL.';
   }
   function fit(reset = false) {
@@ -110,6 +111,7 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
       currentURL = safeURL(url);
       if (sceneCode) sceneCode.textContent = 'Loading the selected scene…';
       error.hidden = true; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message('Loading the scene…');
+      if (clipChoice) { clipChoice.replaceChildren(new Option('Loading clips…')); clipChoice.disabled = true; }
       const isDragon = new URL(currentURL).pathname === dragonURL && new URL(currentURL).origin === location.origin;
       if (!isDragon) viewer.setOrbitLimits({ minHeight: null, maxHeight: null, minRadius: 0.001, maxRadius: 10000 });
       const renderURL = isDragon ? currentURL : await SVModelInput.prepare(currentURL);

@@ -2,20 +2,24 @@
 
 SceneView is an open-source Compose-native 3D and AR library for Kotlin.
 It delivers Filament's physically-based rendering and ARCore's full AR capabilities through
-a declarative API that developers already understand. Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
+a declarative API that developers already understand. Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 ---
 
 ## The pitch in 10 seconds
 
 ```kotlin
-SceneView(modifier = Modifier.fillMaxSize()) {
-    ModelNode(modelInstance = helmet, scaleToUnits = 1.0f, autoAnimate = true)
-    LightNode(type = LightManager.Type.SUN, apply = { intensity(100_000.0f) })
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
+
+SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+    helmet?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f, autoAnimate = true) }
 }
 ```
 
-That's a production-quality 3D viewer. Five lines. Same Kotlin you write every day.
+That's a complete 3D viewer: the model loads, is lit by a default light, and orbits, zooms
+and pans under your fingers. Same Kotlin you write every day.
 
 ---
 
@@ -49,16 +53,13 @@ IO-to-main-thread transition automatically. You never think about it.
 ### Gesture handling built in
 
 `ModelNode` supports pinch-to-scale, drag-to-rotate, and two-finger-rotate out of the box.
-Orbit camera in one line:
-
-```kotlin
-SceneView(cameraManipulator = rememberCameraManipulator()) { ... }
-```
+The camera orbits on drag, zooms on pinch and pans with two fingers by default, with no code.
+Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its settings, or `null` to turn it off.
 
 ### Multi-platform trajectory
 
-Android, web and the Compose Multiplatform desktop viewer (`sceneview-compose`) are
-maintained; Android XR headsets are still on the roadmap. SceneViewSwift (iOS, macOS,
+Android, Android TV, web and the Compose Multiplatform desktop viewer (`sceneview-compose`)
+are maintained; Android XR is an opt-in preview (hand and face tracking), outside the supported platforms. SceneViewSwift (iOS, macOS,
 visionOS), Flutter and React Native are end of life at 4.68.0, with no new releases.
 
 ### AI-assisted development
@@ -102,7 +103,14 @@ rendering engine used inside Google Search and Google Play Store.
 ## Full ARCore integration
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val sofa = rememberModelInstance(modelLoader, "models/sofa.glb")
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+
 ARSceneView(
+    engine = engine,
+    modelLoader = modelLoader,
     planeRenderer = true,
     onSessionUpdated = { _, frame ->
         if (anchor == null) { // place once on the first floor plane, then keep that anchor
@@ -114,7 +122,7 @@ ARSceneView(
 ) {
     anchor?.let { a ->
         AnchorNode(anchor = a) {
-            ModelNode(modelInstance = sofa, scaleToUnits = 0.5f)
+            sofa?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
         }
     }
 }
@@ -137,9 +145,13 @@ ARSceneView(
 Replace a static `Image()` with a `SceneView {}` on your product detail page:
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+
 SceneView(
     modifier = Modifier.fillMaxWidth().height(300.dp),
-    cameraManipulator = rememberCameraManipulator()
+    engine = engine,
+    modelLoader = modelLoader
 ) {
     rememberModelInstance(modelLoader, "models/shoe.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1.0f)
@@ -176,9 +188,9 @@ attach 3D objects to landmarks. Front-camera AR.
 | **Node types** | Composable scene nodes |
 | **Rendering** | Google Filament — PBR, 60fps mobile |
 | **AR backend** | ARCore — latest features |
-| **Platforms** | Android (stable), web and desktop (alpha) |
+| **Platforms** | Android (stable); Android TV, web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
-| **Model viewer** | ~5 lines of Kotlin |
+| **Model viewer** | 6 lines of Kotlin (above) |
 | **AR placement** | ~15 lines of Kotlin |
 | **APK size impact** | ~5 MB |
 | **License** | Apache 2.0 |
