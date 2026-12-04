@@ -50,9 +50,11 @@ restricted to the store package and signing certificate does not cover the QA bu
 [ARCORE_CLOUD_SETUP.md](ARCORE_CLOUD_SETUP.md)).
 
 `-PdemoPlainDebug=true` builds the debug variant as the plain public demo instead —
-`io.github.sceneview.demo`, label "SceneView", store icon. `build-apks.yml` passes it for
-the APK attached to GitHub Releases, which is the one `tools/try-demo.sh --download` and
-the [Try page](../../docs/docs/try.md) install; nothing else should need it.
+`io.github.sceneview.demo`, label "SceneView", store icon.
+
+The APK attached to GitHub Releases (what `tools/try-demo.sh --download` and the
+[Try page](../../docs/docs/try.md) install) is a release build: `build-apks.yml` runs
+`assembleRelease -PdemoGithubApk=true`.
 
 > ⚠️ **Not `android run`.** Google's `android` CLI has a measured install
 > no-op: it prints `App loaded:` / `Debuggable: true`, then rejects an activity

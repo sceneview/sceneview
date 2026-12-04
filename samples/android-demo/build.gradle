@@ -50,10 +50,17 @@ if (sketchfabApiKey.isEmpty()) {
 
 // `-PdemoPlainDebug=true`: build the debug variant as the plain public demo —
 // application id `io.github.sceneview.demo`, label "SceneView", store icon —
-// instead of the side-by-side QA app (see the `debug` build type). Only
-// build-apks.yml needs it, for the APK attached to GitHub Releases; local and QA
-// builds leave it unset and get the `.qa` app.
+// instead of the side-by-side QA app (see the `debug` build type). CI does not
+// use it; local and QA builds leave it unset and get the `.qa` app.
 def demoPlainDebug = providers.gradleProperty("demoPlainDebug")
+        .map { it.toBoolean() }
+        .getOrElse(false)
+
+// `-PdemoGithubApk=true`: the APK attached to GitHub Releases (build-apks.yml).
+// The release build Play gets, kept to the two ABIs a phone and the emulator run
+// (Play serves one ABI per device from the AAB; one APK would carry all four) and
+// signed with the key registered for sideloading, not the Play upload key.
+def demoGithubApk = providers.gradleProperty("demoGithubApk")
         .map { it.toBoolean() }
         .getOrElse(false)
 
@@ -144,9 +151,9 @@ android {
                 keyPassword keyPass
             }
         }
-        // The debug APK attached to GitHub Releases (build-apks.yml) is signed
-        // with one stable key, registered for Android developer verification,
-        // instead of the runner's throwaway debug key. Only that workflow sets
+        // The APK attached to GitHub Releases (build-apks.yml) is signed with one
+        // stable key, registered for Android developer verification, instead of
+        // the runner's throwaway debug key. Only that workflow sets
         // SCENEVIEW_GITHUB_KEYSTORE_FILE: local and PR builds keep the debug key.
         githubApk {
             def keystoreFile = System.getenv("SCENEVIEW_GITHUB_KEYSTORE_FILE")
@@ -176,9 +183,7 @@ android {
         //
         // `-PdemoPlainDebug=true` turns all of that off (id, version suffix, label,
         // icon): the debug APK is then `io.github.sceneview.demo`, "SceneView",
-        // store icon. build-apks.yml passes it, because the debug APK it attaches to
-        // a GitHub Release is the one the public downloads (tools/try-demo.sh
-        // --download, docs/docs/try.md) — that one must stay the plain demo.
+        // store icon.
         debug {
             if (!demoPlainDebug) {
                 // Isolate device verification from another worktree's QA installation.
@@ -193,11 +198,12 @@ android {
             if (System.getenv("SCENEVIEW_GITHUB_KEYSTORE_FILE") != null) {
                 signingConfig signingConfigs.githubApk
             }
-            // The debug APK is the universal one (GitHub Releases, QA installs): it would carry
+            // The debug APK is a universal one (QA installs): it would carry
             // every ABI build of Filament, ARCore and LiteRT. Keep what a phone (arm64-v8a) and
             // the emulator (x86_64) run — the two ABIs where every native dependency of the demo,
             // LiteRT included, ships a library. Release goes to Play as an AAB, which already
-            // serves one ABI per device, so it keeps all of them.
+            // serves one ABI per device, so it keeps all of them (except for the GitHub
+            // Release APK, see `demoGithubApk`).
             ndk {
                 abiFilters 'arm64-v8a', 'x86_64'
             }
@@ -210,6 +216,11 @@ android {
             if (keystoreFile != null) {
                 signingConfig signingConfigs.release
             }
+            if (demoGithubApk) {
+                // Without the secret (forks, a dry run) the APK stays installable.
+                signingConfig System.getenv("SCENEVIEW_GITHUB_KEYSTORE_FILE") != null
+                        ? signingConfigs.githubApk : signingConfigs.debug
+            }
             // Native crash symbols. FULL puts every native library's debug info
             // (or symbol table, for the prebuilt stripped ones) in the bundle's
             // BUNDLE-METADATA, which Play reads to symbolicate native crashes and
@@ -218,6 +229,9 @@ android {
             // build without one logs "Unable to strip" and ships no symbols.
             ndk {
                 debugSymbolLevel = "FULL"
+                if (demoGithubApk) {
+                    abiFilters 'arm64-v8a', 'x86_64'
+                }
             }
             if (firebaseConfigured) {
                 firebaseCrashlytics {
