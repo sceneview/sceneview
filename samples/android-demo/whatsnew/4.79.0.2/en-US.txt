@@ -1,0 +1,1 @@
+No pop-up when the app opens. Sharing usage data is now an option you can turn on in About > Privacy.
