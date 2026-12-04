@@ -16,6 +16,6 @@ internal fun muteShowcasePlantLights(path: String, model: ModelInstance) {
 @Composable
 internal fun rememberShowcaseModelInstance(modelLoader: ModelLoader, fileLocation: String): ModelInstance? {
     val instance = io.github.sceneview.rememberModelInstance(modelLoader, fileLocation)
-    remember(instance, fileLocation) { instance?.let { muteShowcasePlantLights(fileLocation, it) } }
-    return instance
+    // Muted during composition, before the instance reaches a scene: no frame with the fireflies lit.
+    return remember(instance, fileLocation) { instance?.also { muteShowcasePlantLights(fileLocation, it) } }
 }
