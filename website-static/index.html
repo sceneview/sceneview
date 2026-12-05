@@ -87,7 +87,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-car-concept.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/car-graphite-34.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/v2.js" defer></script>
@@ -97,6 +97,7 @@
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
 <script src="/assets/home-demo.js" defer></script>
+<script src="/assets/home-journey.js" defer></script>
 <script src="/assets/site-data.js" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -114,18 +115,61 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 <section class="section sdk-intro">
-<div>
+<div class="sdk-hero-copy">
 <h1>3D and AR for Jetpack Compose</h1>
-<p class="lead">Render 3D models with Filament and place them in the real world with ARCore. Open source, built for Android.</p>
+<p class="lead">Let people choose a finish, then place the model in their space without leaving your app.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
-<a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview">GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
+<a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg>GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
 <p class="note sdk-hero-proof">Android Stable · Apache 2.0 · Filament + ARCore</p>
 <div class="sdk-android-bar"><span>Try 3D and AR on Android</span><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Play Store</a></div>
-<p class="note sdk-hero-caption" id="hero-caption">Rendered live by SceneView Web in Chrome. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>: Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0).</p>
+<p class="note sdk-hero-caption" id="hero-caption">SceneView Web renders · AR montage. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> · Khronos (CC0), DGG (CC BY 4.0).</p>
 </div>
-<figure class="media sdk-hero-object" aria-describedby="hero-caption"><img src="/assets/home/hero-car-concept.webp" width="900" height="900" fetchpriority="high" alt="A graphite concept sports car seen from the front, its headlights lit, reflected on a dark floor."></figure>
+<div class="sdk-journey" data-home-journey data-mode="catalogue" data-finish="graphite" aria-describedby="hero-caption">
+<div class="sdk-phones">
+<article class="sdk-phone sdk-catalogue" aria-label="Android catalogue preview">
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><svg aria-hidden="true" viewBox="0 0 48 16" width="48" height="16" fill="currentColor"><path d="M1 13h3v2H1zm5-4h3v6H6zm5-4h3v10h-3zm5-4h3v14h-3z"/><path d="M23 5q6-6 12 0l-2 2q-4-4-8 0zm4 4q2-2 4 0l-2 3z"/><rect x="38" y="3" width="8" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M40 6h4v6h-4zm1-5h2v2h-2z"/></svg></div>
+<div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>Form / Catalogue</b><span>3D</span></div>
+<div class="sdk-catalogue-screen">
+<div class="sdk-product-render">
+<img data-car="graphite" src="/assets/home/car-graphite-34.webp" width="1500" height="1200" fetchpriority="high" alt="Graphite concept car in the catalogue app">
+<img data-car="pearl" src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt="Pearl concept car in the catalogue app" aria-hidden="true">
+</div>
+<div class="sdk-phone-sheet">
+<div class="sdk-product-title"><b>Concept</b><span data-finish-name>Graphite</span></div>
+<div class="sdk-finishes" role="group" aria-label="Choose a finish">
+<button type="button" data-finish="graphite" aria-pressed="true"><img src="/assets/home/car-graphite-34.webp" width="1500" height="1200" alt=""><span>Graphite</span></button>
+<button type="button" data-finish="pearl" aria-pressed="false"><img src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt=""><span>Pearl</span></button>
+</div>
+<button class="sdk-app-action" type="button" data-open-ar>View in your space <span aria-hidden="true">↗</span></button>
+</div>
+</div>
+<div class="sdk-mobile-ar" hidden></div>
+<div class="sdk-gesture" aria-hidden="true"></div>
+</article>
+<article class="sdk-phone sdk-ar-phone" aria-label="Android AR montage preview">
+<div class="sdk-phone-status"><span>9:41</span><i aria-hidden="true"></i><svg aria-hidden="true" viewBox="0 0 48 16" width="48" height="16" fill="currentColor"><path d="M1 13h3v2H1zm5-4h3v6H6zm5-4h3v10h-3zm5-4h3v14h-3z"/><path d="M23 5q6-6 12 0l-2 2q-4-4-8 0zm4 4q2-2 4 0l-2 3z"/><rect x="38" y="3" width="8" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M40 6h4v6h-4zm1-5h2v2h-2z"/></svg></div>
+<div class="sdk-ar-content">
+<div class="sdk-phone-toolbar"><span aria-hidden="true">‹</span><b>View in your space</b><span>AR</span></div>
+<div class="sdk-ar-scene">
+<img data-ar-image="graphite" src="/assets/home/ar-scene-graphite.webp" width="900" height="1200" alt="Montage of the Graphite concept car placed in a driveway">
+<img data-ar-image="pearl" src="/assets/home/ar-scene-pearl.webp" width="900" height="1200" alt="Montage of the Pearl concept car placed in the same driveway" aria-hidden="true">
+<span class="sdk-material-light" aria-hidden="true"></span>
+<div class="sdk-camera-chips"><span>Scale · 1:1</span><span>Montage</span></div>
+<div class="sdk-finishes sdk-ar-finishes" role="group" aria-label="Choose an AR finish">
+<button type="button" data-finish="graphite" aria-pressed="true"><img src="/assets/home/car-graphite-34.webp" width="1500" height="1200" alt=""><span>Graphite</span></button>
+<button type="button" data-finish="pearl" aria-pressed="false"><img src="/assets/home/car-pearl-34.webp" width="1500" height="1200" alt=""><span>Pearl</span></button>
+</div>
+</div>
+<div class="sdk-phone-sheet"><div class="sdk-product-title"><b>Your space</b><span data-finish-name>Graphite</span></div><button class="sdk-app-action" type="button" data-back-catalogue>Back to catalogue <span aria-hidden="true">↶</span></button></div>
+</div>
+<div class="sdk-gesture" aria-hidden="true"></div>
+</article>
+</div>
+<div class="sdk-compose-line"><span data-journey-label>Choose a finish</span><code data-journey-code>SceneView { ModelNode(modelInstance = graphiteCar) }</code></div>
+<p class="sdk-journey-status" role="status" aria-live="polite"></p>
+</div>
 </section>
 <section class="section" id="code">
 <h2>The code is the scene</h2>
@@ -134,7 +178,8 @@
 <div class="code-block">
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
-    // engine and modelLoader come from the SceneView scope
+    // engine and modelLoader come
+    // from the SceneView scope
     rememberModelInstance(
         modelLoader, "models/CarConcept.glb"
     )?.let { model -&gt;
@@ -162,14 +207,14 @@
 </div></div>
 <div class="actions"><a class="btn btn--secondary" href="/playground.html">Continue in the Playground</a></div>
 </section>
-<section class="section"><h2>Explore in the browser</h2>
+<section class="section" id="explore"><h2>Explore in the browser</h2>
 <div class="app-grid">
-<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/posters/car-concept-cutout.webp" width="1200" height="960" loading="lazy" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
-<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/home/vp-car.webp" width="1200" height="800" loading="lazy" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/posters/car-concept-cutout.webp" width="1200" height="960" decoding="async" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/home/vp-car.webp" width="1200" height="960" decoding="async" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
 </div></section>
 <section class="section" id="built-with-sceneview"><h2>Built with SceneView</h2><p>See SceneView in apps for Android.</p>
 <div class="app-grid" data-built-apps><p><a href="/showcase.html">Explore the apps and samples</a>.</p></div></section>
-<section class="section" aria-labelledby="used-title"><h2 id="used-title">In production</h2>
+<section class="section" id="in-production" aria-labelledby="used-title"><h2 id="used-title">In production</h2>
 <p>Apps whose builds include SceneView, and projects that declare it as a dependency. These observations are not endorsements.</p>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <p><a href="/production.html">How these dependencies were checked</a></p></section>
@@ -185,7 +230,9 @@
 <h2 id="install-title">Add SceneView to your app</h2>
 <div class="code-block install-line">
 <div class="code-bar"><span>build.gradle.kts</span><button type="button" data-copy>Copy</button></div>
-<pre tabindex="0"><code data-install>implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")</code></pre>
+<pre tabindex="0"><code data-install>implementation(
+  "io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}"
+)</code></pre>
 </div>
 <p class="note">Android <b>Stable</b> · Android TV, Web + Desktop <b>Alpha</b> · Apache 2.0</p>
 </section>
@@ -197,7 +244,7 @@
 <tr><th scope="row">Three.js</th><td>A JavaScript 3D library for the browser. SceneView’s stable target is Android; its web viewer is Alpha.</td></tr>
 </tbody></table>
 <p><a href="/docs/comparison/">Read the comparison</a></p>
-<div class="actions"><a class="btn btn--secondary" href="/docs/quickstart/">Android quickstart</a><a href="/playground.html">Playground</a><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
+<div class="actions"><a class="btn btn--secondary" href="/docs/quickstart/">Android quickstart</a><a class="btn btn--secondary" href="/playground.html">Playground</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
 </section>
 </main>
 <footer class="site-footer">

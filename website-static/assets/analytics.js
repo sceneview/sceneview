@@ -47,6 +47,16 @@
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
 
+  // Website counts remain cookieless: never grant analytics or advertising storage.
+  // Queue this before the library loads or any config/event can send measurement.
+  // https://developers.google.com/tag-platform/security/guides/consent
+  gtag('consent', 'default', {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
+  });
+
   // Fetch the tag library. `async` keeps it off the critical path; queued dataLayer
   // calls are replayed once it lands.
   var tag = document.createElement('script');

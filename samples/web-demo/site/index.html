@@ -421,13 +421,13 @@
         .toggle-switch.active::after { left: 22px; width: 24px; height: 24px; background: var(--md-sys-color-on-primary); }
 
         /* ---- Models panel ---- */
-        .source-picker { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+        .source-picker { display: flex; gap: var(--s-1); flex-wrap: nowrap; }
         .source-chip {
-            height: 32px; padding: 0 var(--s-4);
+            height: 32px; padding: 0 var(--s-3); white-space: nowrap;
             border: 1px solid var(--md-sys-color-outline-variant);
             border-radius: var(--md-sys-shape-corner-small);
             background: transparent; color: var(--md-sys-color-on-surface-variant);
-            font: var(--md-sys-typescale-label-large); cursor: pointer;
+            font: var(--md-sys-typescale-label-large); font-size: 13px; cursor: pointer;
             position: relative;
         }
         .source-chip:hover { background: var(--md-sys-color-surface-container-high); }
@@ -567,8 +567,8 @@
         .loading-overlay {
             position: absolute; inset: 0; z-index: 20;
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-3);
-            background: var(--stage-color);
-            color: var(--md-sys-color-on-surface-variant);
+            background: var(--md-sys-color-surface);
+            color: var(--md-sys-color-on-surface);
             transition: opacity var(--d-slow) var(--md-sys-motion-easing-standard);
         }
         .loading-overlay.hidden { opacity: 0; pointer-events: none; }
@@ -702,10 +702,10 @@
             .bottom-bar { display: none; }
             .sheet-scroll { padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); }
         }
-        @media (max-width: 380px) {
+        @media (max-width: 440px) {
             .top-bar .btn-filled .label-long { display: none; }
         }
-        @media (min-width: 381px) {
+        @media (min-width: 441px) {
             .top-bar .btn-filled .label-short { display: none; }
         }
 
@@ -1376,48 +1376,27 @@
         });
       }
 
-      function initSceneView(modelFile, modelName) {
+      async function initSceneView(modelFile, modelName) {
         loadingModelName.textContent = modelName || modelFile;
-
-        // Engine init and first-model load are kept SEPARATE on purpose
-        // (issue #1586). `SceneView.modelViewer()` chains create()+loadModel()
-        // into a single promise, so a flaky model load miss would reject the
-        // whole chain and brick the loading overlay forever ("Failed to
-        // initialize"). The Filament engine itself has no network dependency
-        // once filament.js/sceneview.js are self-hosted — so init the engine
-        // first, clear the overlay, THEN load the default model as a
-        // non-fatal, best-effort step.
-        // `studio`: the photo studio from the very first frame, in the visitor's theme.
-        SceneView.create('scene-canvas', { iblUrl: 'environments/neutral_ibl.ktx', studio: studioOn ? currentTheme() : false })
-          .then(function(instance) {
-            sceneViewInstance = instance;
-            // Test hook: the Playwright suite (tests/shadow-options.spec.ts)
-            // drives the live engine through this handle.
-            window.sceneViewInstance = instance;
-            instance.setAutoRotate(autoRotate);
-            instance.setQuality('medium');
-            loadingOverlay.classList.add('hidden');
-            console.log('SceneView Web Demo initialized — v4.79.0');
-            // Engine init complete — surface any update snackbar deferred
-            // while the loading overlay was still covering the viewport.
-            flushPendingUpdateSnackbar();
-            // Engine ready — honour a `#double-pendulum` deep link now that
-            // the physics scene can actually be built.
-            flushPendingDeepLink();
-            // Best-effort load of the default catalog model. A load miss is
-            // surfaced as a transient chip, never a fatal overlay — the
-            // viewer stays usable (geometry/physics tabs, model gallery).
-            loadModel(MODEL_BASE + modelFile, modelName || modelFile);
-          })
-          .catch(function(err) {
-            console.error('SceneView init failed:', err);
-            loadingOverlay.querySelector('.loading-text').textContent = 'Failed to initialize: ' + err.message;
-            // Engine init failed, but the update snackbar is pure DOM and not
-            // engine-dependent — flush any deferred version so it isn't stranded
-            // in pendingUpdateVersion forever. flushPendingUpdateSnackbar() nulls
-            // pendingUpdateVersion, so the success path can never double-show it.
-            flushPendingUpdateSnackbar();
-          });
+        try {
+          // Keep the opaque loading surface until geometry, textures and lighting are ready.
+          var instance = await SceneView.create('scene-canvas', { iblUrl: 'environments/neutral_ibl.ktx', studio: studioOn ? currentTheme() : false });
+          sceneViewInstance = instance;
+          // Test hook for the live-engine Playwright suite.
+          window.sceneViewInstance = instance;
+          instance.setAutoRotate(autoRotate);
+          instance.setQuality('medium');
+          // Model failures remain recoverable through the gallery and geometry tabs.
+          await loadModel(MODEL_BASE + modelFile, modelName || modelFile);
+          await instance.whenReady();
+        } catch (err) {
+          console.error('SceneView init failed:', err);
+          showChip('Failed to initialize: ' + err.message);
+        } finally {
+          loadingOverlay.classList.add('hidden');
+          flushPendingUpdateSnackbar();
+          if (sceneViewInstance) flushPendingDeepLink();
+        }
       }
 
       // ---- Load model ----
@@ -1457,7 +1436,7 @@
         var frontYaw = curatedFrontYaw(url);
         var entry = curatedEntry(url);
         if (credit === undefined && entry) credit = entry.author + ' · ' + entry.license;
-        sceneViewInstance.loadModel(url, frontYaw !== undefined ? { frontYaw: frontYaw } : undefined)
+        return sceneViewInstance.loadModel(url, frontYaw !== undefined ? { frontYaw: frontYaw } : undefined)
           .then(function() {
             hideChip();
             sceneViewInstance.setAutoRotate(autoRotate);
