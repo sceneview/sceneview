@@ -1,5 +1,5 @@
-// view_tone_map_inverse.fs — the exact inverse of what the View does to a colour after the
-// material: its tone mapper, then the sRGB OETF. Shared by every material that has to display a
+// view_tone_map_inverse.fs — analytic inverse of the View's colour grading after the
+// material, including the sRGB OETF. Shared by every material that has to display a
 // colour unchanged (#4595, #5102, #5219), through matc's `#include`, relative to the .mat:
 //
 //   sceneview/src/main/materials/   video_texture.mat, video_texture_chroma_key.mat,
@@ -14,6 +14,16 @@
 //
 // Plain GLSL with no Filament built-in, so it compiles in a vertex block as well (splat.mat
 // pre-distorts one colour per splat there).
+//
+// The Filmic analytic round trip before buffer clipping is exact (up to matrix / floating-point
+// rounding). D65 can require a tiny negative scene channel at the gamut boundary: the buffer
+// clamp alone adds 1.37/255 red on pure cyan. The rendered result also goes through Filament's
+// default 32^3 RGB10_A2 grading LUT, indexed in
+// LogC and trilinearly interpolated. The EVILS knee at max = 1 makes near-255 channels less
+// accurate. Camera round-trip simulation: max channel <= 225 gives p95 <= 0.85/255; at 240,
+// p95 = 2.9/255; at 255, p95 = 19.6/255, max = 103/255 (255,255,0 -> 250,252,104).
+// The LUT is also present on main; its error adds to rounding and buffer clipping, so analytic
+// precision is not a guarantee for rendered pixels. Keep the existing grading quality.
 
 // Exact sRGB EOTF (IEC 61966-2-1). The View's output stage is the exact OETF; Filament's
 // inverseTonemapSRGB() decodes with pow(c, 2.2), which left an S-curve on the round trip (#3338).
@@ -27,7 +37,9 @@ vec3 viewInverseSrgbToLinear(vec3 srgb) {
 // converts the scene colour to Rec.2020, applies the tone mapper there and converts back.
 // Inverted channel by channel in Rec.709, the curve is exact for greys only: a #66B0F5 sky came
 // out #93B2FA under Filmic (#5102, #5219). Column-major, the constants of Filament's
-// sRGB_to_REC2020 / REC2020_to_sRGB.
+// sRGB_to_REC2020 / REC2020_to_sRGB. Keep these legacy rounded matrices for PBR Neutral:
+// createView changes only toneMapper, excluded from BuilderDetails::operator==, so
+// hasAdjustments stays false and hdrColorAt skips adaptationTransform (Filament v1.77.3).
 const mat3 VIEW_INVERSE_REC709_TO_REC2020 = mat3(
     0.6274040, 0.0690970, 0.0163916,
     0.3292820, 0.9195400, 0.0880132,
@@ -39,10 +51,51 @@ const mat3 VIEW_INVERSE_REC2020_TO_REC709 = mat3(
     -0.0728499, -0.0083494,  1.1187297
 );
 
+// Filmic + luminanceScaling(true) instead sets hasAdjustments, even at default white balance.
+// From Filament v1.77.3 filament/src/ColorSpaceUtils.h and details/ColorGrading.cpp
+// (adaptationTransform, combinedInTransform, hdrColorAt): let
+// A = XYZ_to_Rec2020 * sRGB_to_XYZ, B = XYZ_to_sRGB * Rec2020_to_XYZ,
+// D = LMS_CAT16_to_Rec2020 * diag(ILLUMINANT_D65_LMS_CAT16 / lms) * Rec2020_to_LMS_CAT16,
+// lms = XYZ_to_CIECAT16 * xyY_to_XYZ({x, 2.87*x - 3*x*x - 0.275, 1}), x = 0.31271.
+// D is not identity: the polynomial's y ~= 0.329115 differs from D65's 0.32902.
+// Forward grading is B * EVILS(D*A*scene), so invert B on input and D*A on output.
+// Recomputed from those source constants, column-major below; A and B are not exact inverses
+// either. Reusing the rounded PBR matrices would ignore D and exceed 1/255 for some cyans.
+const mat3 VIEW_INVERSE_DISPLAY_TO_GRADING = mat3(
+    0.6275090311, 0.0691069117, 0.0163965054,
+    0.3292816697, 0.9195031211, 0.0880244447,
+    0.0433031338, 0.0113593537, 0.8955135968
+);
+const mat3 VIEW_INVERSE_GRADING_TO_MATERIAL = mat3(
+     1.6600041764, -0.1245027266, -0.0181635781,
+    -0.5879012355,  1.1330567652, -0.1006472438,
+    -0.0728521080, -0.0082730677,  1.1182294839
+);
+
 // Exact analytic inverse of ToneMapper.Filmic (the Narkowicz ACES fit), per channel: Filament's
 // Inverse_Tonemap_Filmic, spelled out so the vertex stage has it.
 vec3 viewInverseFilmic(vec3 x) {
     return (0.03 - 0.59 * x - sqrt(0.0009 + 1.3702 * x - 1.0127 * x * x)) / (-5.02 + 4.86 * x);
+}
+
+// Filament v1.77.3: filament/src/details/ColorGrading.cpp, luminanceScaling / hdrColorAt,
+// and filament/src/ColorSpaceUtils.h, LUMINANCE_Rec2020. Builder.toneMapper(Filmic) leaves
+// the legacy toneMapping selector at ACES_LEGACY: Rec.709 -> D*A -> EVILS -> B
+// -> clamp -> exact sRGB OETF. Grading exposure defaults to 0 EV; no extra scale to undo.
+const vec3 VIEW_INVERSE_LUMINANCE_REC2020 = vec3(0.2627002, 0.6779981, 0.0593017);
+
+// Exact inverse of Filmic + luminanceScaling(true) for displayable working-space colour o.
+// EVILS sets chromaRatio = x / max(x), then adds white reserves only when
+// F(L(x)) > L(chromaRatio). For x = o * Finv(L(o)) / L(o), F(L(x)) = L(o), whereas
+// L(chromaRatio) = L(o) / max(o) >= L(o), since 0 <= max(o) <= 1. Thus reserves are
+// zero and EVILS reduces to x * F(L(x)) / L(x), proving this inverse (black by continuity).
+// A black translucent shadow scales x uniformly and stays in this no-reserves branch.
+vec3 viewInverseFilmicLuminance(vec3 o) {
+    float luminance = dot(o, VIEW_INVERSE_LUMINANCE_REC2020);
+    if (luminance <= 0.0) {
+        return vec3(0.0);
+    }
+    return o * (viewInverseFilmic(vec3(luminance)).x / luminance);
 }
 
 // ---- Inverse of ToneMapper.PBRNeutralToneMapper (Khronos PBR Neutral, #4595) ----
@@ -100,24 +153,25 @@ vec3 inversePbrNeutral(vec3 o) {
 }
 
 // sRGB-encoded colour -> scene-linear Rec.709 colour that the View displays as that colour.
-// `filmic`: the View tone-maps with ToneMapper.Filmic (createARView), otherwise PBR Neutral
+// `filmic`: Filmic + luminanceScaling(true) (createARView), otherwise PBR Neutral
 // (createView, the default).
 //
-// Exact for in-gamut colours. A vivid colour whose preimage needs a negative Rec.709 channel
-// cannot be shown as it is: the colour buffer holds no negative value.
-//  - Filmic: that channel is clipped at zero. A strong blue's or a cyan's red then lands a few
-//    steps above its source, and the most vivid cyans and azures further: #00FFFF shows about
-//    (223, 249, 254). Never further than the per-channel Rec.709 inverse it replaced.
+// Analytically exact for in-gamut colours; see the LUT limitation above. The buffer must
+// never hold a negative Rec.709 channel.
+//  - Filmic + EVILS: the max below removes tiny gamut-boundary negatives from the rounded
+//    transforms, including D65 adaptation. Before this buffer clamp and the LUT, the analytic
+//    17^3 grid stays within 1/255; pure cyan needs negative red and is clipped as noted above.
 //  - PBR Neutral: clipping alone did worse than the per-channel Rec.709 inverse there, which
 //    falls back on #4595's bisection for those colours (#00FFFF showed (150, 254, 254) instead
 //    of (0, 233, 233)). So the result blends toward that inverse, fully once the negative channel
 //    reaches a tenth of the peak: in-gamut colours are untouched, vivid ones match it.
 vec3 inverseViewTonemapSRGB(vec3 srgb, bool filmic) {
     vec3 linear = viewInverseSrgbToLinear(srgb);
-    vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;
     if (filmic) {
-        return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmic(working), vec3(0.0));
+        vec3 working = VIEW_INVERSE_DISPLAY_TO_GRADING * linear;
+        return max(VIEW_INVERSE_GRADING_TO_MATERIAL * viewInverseFilmicLuminance(working), vec3(0.0));
     }
+    vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;
     vec3 scene = VIEW_INVERSE_REC2020_TO_REC709 * inversePbrNeutral(working);
     float lowest = min(scene.r, min(scene.g, scene.b));
     if (lowest >= 0.0) {
