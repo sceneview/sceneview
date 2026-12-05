@@ -598,6 +598,8 @@ private fun SingleModelSection(
             homeState.distance = it
         }
     }
+    val homeCapture = rememberHomeSceneCapture(homeState)
+    val homeStagePresented = remember { mutableStateOf(false) }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
@@ -704,7 +706,7 @@ private fun SingleModelSection(
     }
 
     val context = LocalContext.current
-    val arSupported by produceState<Boolean?>(initialValue = null, context) {
+    val arSupported by produceState<Boolean?>(initialValue = homeState?.arSupported, context) {
         var availability = ArCoreApk.getInstance().checkAvailability(context)
         repeat(20) {
             if (availability != ArCoreApk.Availability.UNKNOWN_CHECKING) return@repeat
@@ -715,6 +717,7 @@ private fun SingleModelSection(
             availability == ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED ||
             availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
     }
+    SideEffect { if (arSupported != null) homeState?.arSupported = arSupported }
     val scope = rememberCoroutineScope()
 
     // The streamed model is loaded via the URL overload. This MUST be called
@@ -858,13 +861,13 @@ private fun SingleModelSection(
     // may have been destroyed since. `presentedInstance` is the same signal for the scan poster
     // below: it stays up until the scan's first frame is on screen, never leaving an empty stage
     // through the link. Compared by identity only.
-    var animationNames by remember { mutableStateOf(emptyList<String>()) }
+    var animationNames by remember { mutableStateOf(homeState?.animationNames.orEmpty()) }
     var presentedInstance by remember { mutableStateOf<io.github.sceneview.model.ModelInstance?>(null) }
     val presentedDrain = remember(activeModelInstance, engine) { filamentBackendDrainWait(engine) }
     LaunchedEffect(presentedDrain) {
         val staged = activeModelInstance
         if (staged == null) {
-            animationNames = emptyList()
+            if (homeState == null) animationNames = emptyList()
             return@LaunchedEffect
         }
         repeat(MODEL_COVER_FRAMES) {
@@ -877,10 +880,11 @@ private fun SingleModelSection(
             animationNames = (0 until animator.animationCount).map {
                 animator.getAnimationName(it).takeIf(String::isNotBlank) ?: "Clip ${it + 1}"
             }
+            homeState?.animationNames = animationNames
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
-    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible) {
+    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
         // gltfio's Animator has no bounds check: querying a clip on a model
@@ -888,7 +892,7 @@ private fun SingleModelSection(
         if (selectedAnimation !in 0 until animator.animationCount) return@LaunchedEffect
         val duration = animator.getAnimationDuration(selectedAnimation).takeIf { it > 0f } ?: return@LaunchedEffect
         // Paused: hold the clip's current pose (its first frame on a model that opens still).
-        if (!animationPlaying) {
+        if (!animationPlaying || (homeState != null && !homeStagePresented.value)) {
             animator.applyAnimation(selectedAnimation, animationProgress * duration)
             animator.updateBoneMatrices()
             renderInvalidator.requestRender()
@@ -983,7 +987,8 @@ private fun SingleModelSection(
     // frame(s) until `snapTo(0f)` ran, so the camera showed the resting pose, then jumped wide.
     val entranceOwner = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
     val modelYaw = rememberHeroYaw(
-        trigger = spinScene && activeModelInstance != null && homeVisible,
+        trigger = spinScene && activeModelInstance != null && homeVisible &&
+            (homeState == null || homeStagePresented.value),
         durationMillis = 20_000,
         staticYaw = 0f,
         resumePhase = homeState != null,
@@ -1058,7 +1063,6 @@ private fun SingleModelSection(
     val firstModelFrame = remember {
         derivedStateOf { firstFrame.rendered.value && firstEnvironmentLoaded && modelFramesSeen.value >= MODEL_COVER_FRAMES }
     }
-    val homeStagePresented = remember { mutableStateOf(false) }
     LaunchedEffect(firstModelFrame.value, stagePresented) {
         if (firstModelFrame.value && stagePresented) homeStagePresented.value = true
     }
@@ -1244,10 +1248,20 @@ private fun SingleModelSection(
         // a camera-focus control, so Recenter is `RestartAlt` — an action, not a viewfinder.
         // Animate is `PlayCircle`, iOS's `play.circle`: the same action wears the same glyph.
         dock = listOf(
-            DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true; logControl("models") }),
-            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", { environmentSheetOpen = true; logControl("lighting") }),
-        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", { animationBarOpen = !animationBarOpen; logControl("animate") }, selected = animationBarOpen)) else emptyList()) +
+            DockItem(Icons.Outlined.Category, "Models", {
+                if (homeState != null && !homeStagePresented.value) return@DockItem
+                modelSheetOpen = true; logControl("models")
+            }),
+            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", {
+                if (homeState != null && !homeStagePresented.value) return@DockItem
+                environmentSheetOpen = true; logControl("lighting")
+            }),
+        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", {
+            if (homeState != null && !homeStagePresented.value) return@DockItem
+            animationBarOpen = !animationBarOpen; logControl("animate")
+        }, selected = animationBarOpen)) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
+                if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
                 // Capture the pose actually on screen — post-orbit, pre-reset — before anything
                 // moves, so the flight below starts from there instead of snapping to the
@@ -1350,6 +1364,8 @@ private fun SingleModelSection(
             }
         },
         dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
+            if (homeState != null && (!homeStagePresented.value || arSupported != true ||
+                    !stageShowsSelection || !stagePresented)) return@DockItem
             logControl("view_in_ar")
             // An opened file goes to AR as itself, at the size it actually is. That measurement
             // is the point for a 3MF: the format carries true manufacturing size, so a 60 mm
@@ -1384,7 +1400,8 @@ private fun SingleModelSection(
             // real-device proof), so the action is off rather than opening another model.
             // It is also off while a pick is still loading behind the previous model (#4171):
             // the screen shows one model, the action would open another.
-        }, enabled = arSupported == true && stageShowsSelection && stagePresented &&
+        }, enabled = (if (homeState != null) arSupported != false
+            else arSupported == true && stageShowsSelection && stagePresented) &&
             (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
@@ -1664,9 +1681,21 @@ private fun SingleModelSection(
             ) {
                 { nanos ->
                     onFrame(nanos)
+                    homeCapture?.onFrame()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                     // The floor's mirror image follows the eye one frame behind it.
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
+                }
+            }
+            SideEffect {
+                // A model or HDR still loading must never label the previous pixels as the new pick.
+                val captureKey = if (homeStagePresented.value && stageShowsSelection && stagePresented &&
+                    loadedEnvironment != null && litEnvironmentPath == requestedEnvironment.assetPath
+                ) homeState?.posterKey(showroomDark) else null
+                if (homeCapture != null && homeCapture.key != captureKey) {
+                    homeCapture.key = captureKey
+                    // Seed the cover as soon as the first real image is available, before any exit.
+                    if (captureKey != null) renderInvalidator.requestRender()
                 }
             }
             // Both layers use this exact viewport, below the same root tabs and scene chrome.
@@ -1676,6 +1705,11 @@ private fun SingleModelSection(
                     if (homeState != null) Modifier
                         .testTag("home-scene-viewport")
                         .onGloballyPositioned { coordinates ->
+                            val origin = coordinates.positionInWindow()
+                            homeCapture?.bounds = android.graphics.Rect(
+                                origin.x.toInt(), origin.y.toInt(),
+                                origin.x.toInt() + coordinates.size.width, origin.y.toInt() + coordinates.size.height,
+                            )
                             if (io.github.sceneview.demo.BuildConfig.DEBUG) {
                                 android.util.Log.d("HomeSceneViewport",
                                     "sizePx=${coordinates.size.width}x${coordinates.size.height} originPx=${coordinates.positionInWindow()}")
@@ -1687,6 +1721,9 @@ private fun SingleModelSection(
             ) {
                 SceneView(
                     modifier = Modifier.matchParentSize(),
+                    // The home texture can be read synchronously before its engine is released.
+                    surfaceType = if (homeState != null) io.github.sceneview.SurfaceType.TextureSurface
+                        else io.github.sceneview.SurfaceType.Surface,
                     renderInvalidator = renderInvalidator,
                     lifecycle = sceneLifecycle,
                     onFrame = stageOnFrame,
@@ -1704,6 +1741,9 @@ private fun SingleModelSection(
                     cameraNode = cameraNode,
                     cameraManipulator = cameraManipulator,
                     onTouchEvent = { event, _ ->
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                            event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+                        ) homeCapture?.onGestureEnd()
                         if (homeState != null && !gestureSeen) {
                             when (event.actionMasked) {
                                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -1785,7 +1825,8 @@ private fun SingleModelSection(
                 }
                 if (homeState != null) {
                     io.github.sceneview.demo.ui.home.HomeScenePoster(
-                        presented = homeStagePresented.value,
+                        presented = homeStagePresented.value && homeCapture?.hasPresentedFrame == true,
+                        frame = homeState.posterFrame(showroomDark),
                         modifier = Modifier.matchParentSize(),
                     )
                 }
@@ -1799,6 +1840,7 @@ private fun SingleModelSection(
                 radius = stageRadius,
                 requestRender = renderInvalidator::requestRender,
             )
+            HomeSceneCaptureEffect(homeCapture, sceneLifecycle)
 
             // A Museum & Space scan with no model on the stage yet: its own render (the picker
             // card's image, made from the same GLB) stands in, under the pill that says how far
