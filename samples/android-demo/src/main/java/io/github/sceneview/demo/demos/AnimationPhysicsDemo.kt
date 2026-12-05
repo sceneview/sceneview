@@ -93,7 +93,7 @@ import androidx.compose.foundation.layout.width
 import io.github.sceneview.model.restPoseBoundingBox
 
 /**
- * Animation demo — procedural product motion with a model carousel,
+ * Animation demo — authored Phoenix and Plant clips with a model carousel,
  * cinematic camera shots, and play / pause / speed / loop controls.
  *
  * The id stays `animation-physics` so existing deep links, the home card preview and
@@ -111,8 +111,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 //
 // Demonstrates model animation playback controls: play/pause, speed, and loop mode.
 //
-// ProductMotion samples the same deterministic timeline for playback, scrubbing and blending.
-// Model transforms and articulated fan parts are applied on the main thread.
+// The glTF animator shares one timeline for playback, scrubbing and blending.
+// Animation poses are applied on the main thread.
 //
 // Cinematic camera (Phase 3 — real cinematic shots)
 // --------------------------------------------------

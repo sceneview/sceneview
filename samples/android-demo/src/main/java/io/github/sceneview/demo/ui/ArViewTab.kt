@@ -75,6 +75,7 @@ import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.rememberListedDemos
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -736,9 +737,16 @@ private fun ArDemoRow(
 /**
  * The curator's pick for the top of the AR tab, under the registry's own titles: the AR demos a
  * first visit should try. Place a model is not among them, it is the big button above. Featured
- * tiles name live ids; one with no registry entry is dropped rather than drawn empty.
+ * tiles require a registry entry and a real preview image. Missing captures regain their
+ * curated position automatically when available; illustrated alternatives fill the four slots.
  */
-internal val FEATURED_AR_IDS = listOf("ar-measure", "ar-orbital", "ask-ar", "ar-rerun")
+internal val FEATURED_AR_IDS = listOf(
+    "ar-measure", "ar-orbital", "ask-ar", "ar-rerun",
+    "ar-surfaces", "ar-splat-room", "ar-pool",
+).filter { id ->
+    ALL_DEMOS.any { it.id == id } &&
+        DemoPreviews.previews[id] is DemoPreviews.Preview.Image
+}.take(4)
 
 /**
  * The ARCore availability verdict, kept for the life of the process (#4461) so the AR launcher

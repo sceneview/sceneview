@@ -208,7 +208,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         // Release is the one thing to do here, so it lives on the scene; the
         // sheet keeps the parameters, which apply live as they are dragged.
         // No `bottomOverlayReservesScene`: the inset scene left a solid black band behind the
-        // title and the Release pill, a letterbox over a light stage (as on Product animation and
+        // title and the Release pill, a letterbox over a light stage (as on Animation and
         // Contact shadows, #5378). `contentPadding` below keeps the swing in the free area.
         dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
