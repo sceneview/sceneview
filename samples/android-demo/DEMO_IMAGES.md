@@ -221,3 +221,33 @@ A complete binary patch (including the three new files) is also saved at `/priva
 ## Model set A replacement capture inventory
 
 See [MODEL_SET_A_REVIEW.md](MODEL_SET_A_REVIEW.md) for the screen mapping, each obsolete image, loader limits and the complete light/dark capture checklist. No replacement images have been fabricated.
+
+## Park scene availability
+
+The Models sheet offers Park only when `SketchfabConfig.apiKey != null`; its sole
+preview is `model_picker_park_streamed.webp`. Keyless builds have no Scenes header
+or scene cards. Keyed builds retain the existing bundled `SampleAssets` fallbacks
+for offline or rate-limited streaming.
+
+| Entry path | Keyless behavior |
+| --- | --- |
+| `multi-model` deep link or `demo` extra, `model-viewer?tab=1`, `--es tab 1` | `MainActivity.applyLaunch` / `DeepLinkRouter` settle the pending tab; `ModelViewerDemo` consumes it against Single-only modes and opens Single. |
+| Debug `DemoHostActivity` with the same alias/tab extras | Its pending tab reaches the same guarded viewer. |
+| Catalogue, search, Featured and Explore sample carousel | The registered `model-viewer` fragment opens the guarded viewer, normally Single. |
+| Home scene | `homeState` forces Single and supplies no scenes to the picker. |
+| Models sheet and section changes | Both picker callers use available scenes; the mode-change callback rejects Multi without a key. |
+| Activity recreation / state restoration | Viewer mode uses `remember`, not `rememberSaveable`; re-entry resolves the mode through the same key gate. |
+
+The historical scene-card instructions in `tools/demo-previews/README.md` still
+describe a keyless capture. That file is outside this change's permitted scope
+and needs a separate documentation correction. No device action or new capture
+was performed for this change.
+
+Validation for this change: targeted `:samples:android-demo:testDebugUnitTest`,
+`BUILD SUCCESSFUL in 26s`; **144 tests, 0 failures, 0 errors, 0 skipped**. This includes
+`DemoImagePolicyTest` (12), `DemoPreviewsTest` (9), `MissingDemoMediaTest` (3),
+`ModelViewerAvailabilityTest` (5), all existing `ui.viewer` tests (43),
+`DeepLinkRouterTest` (60) and `DemoModeHostTest` (12). The demo and test sources
+compiled. Gradle's binary test results needed an isolated `/private/tmp` directory
+after deletion of its default result directory failed. No device or visual
+verification was performed; `local.properties` was not read.
