@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
@@ -25,6 +26,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -36,6 +39,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
+import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.SampleTelemetry
@@ -81,37 +85,48 @@ internal fun HomeScene(
                 }} else null,
                 themedStage = true,
                 dock = listOf(
-                    DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}, enabled = false),
-                    DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
-                    DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}, enabled = false),
-                ),
-                dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
-            ) { HomeScenePoster(presented = false) }
+                    DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
+                    DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
+                    DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
+                ).let { items ->
+                    if (state.animationNames.isEmpty()) items else items.toMutableList().apply {
+                        add(2, DockItem(Icons.Outlined.PlayCircle, "Animate", {}))
+                    }
+                },
+                dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
+            ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
         }
     }
 }
 
 /** A cover never times out to a blank stage. Only a presented, textured model releases it. */
 @Composable
-internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier) {
+internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier, frame: Bitmap? = null) {
     // A clean capture must contain no fading poster once the real frame is presented.
     if (presented && resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)) return
     val alpha by animateFloatAsState(
         targetValue = if (presented) 0f else 1f,
-        animationSpec = if (presented && LocalMotionEnabled.current) {
+        animationSpec = if (presented && frame == null && LocalMotionEnabled.current) {
             tween(SceneViewTokens.Duration.handoverMillis)
         } else snap(),
         label = "home-scene-poster",
     )
     if (alpha > 0f) {
-        Image(
+        val imageModifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster")
+        if (frame != null) Image(
+            bitmap = frame.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = imageModifier,
+        ) else Image(
             painter = painterResource(
                 if (showroomIsDark()) R.drawable.home_scene_poster_dark else R.drawable.home_scene_poster_light,
             ),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,
-            modifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster"),
+            modifier = imageModifier,
         )
     }
 }

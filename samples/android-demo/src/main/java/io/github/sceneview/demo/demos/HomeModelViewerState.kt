@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
 import io.github.sceneview.math.Position
@@ -20,4 +24,26 @@ class HomeModelViewerState {
     var animationProgress = 0f
     var streamedFileUrl: String? = null
     var gestureSeen = false
+    var arSupported: Boolean? = null
+    var animationNames: List<String> = emptyList()
+    internal var lastFrame by mutableStateOf<HomeSceneFrame?>(null)
+
+    internal fun posterKey(dark: Boolean) = HomeScenePosterKey(
+        selectedModel, streamedFileUrl, environment, intensity, showEnvironment, dark,
+    )
 }
+
+/** A cover belongs to the content and lighting that actually produced its pixels. */
+internal data class HomeScenePosterKey(
+    val model: BundledViewerModel,
+    val streamedFileUrl: String?,
+    val environment: ViewerEnvironment?,
+    val intensity: Float,
+    val showEnvironment: Boolean,
+    val dark: Boolean,
+)
+
+internal data class HomeSceneFrame(val key: HomeScenePosterKey, val bitmap: Bitmap)
+
+internal fun HomeModelViewerState.posterFrame(dark: Boolean): Bitmap? =
+    lastFrame?.takeIf { it.key == posterKey(dark) }?.bitmap

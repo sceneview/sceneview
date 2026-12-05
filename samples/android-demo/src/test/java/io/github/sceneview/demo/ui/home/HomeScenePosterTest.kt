@@ -10,12 +10,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.demos.HomeModelViewerState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +32,37 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class HomeScenePosterTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun `navigation double keeps the dock enabled and ignores taps`() {
+        val state = HomeModelViewerState().apply { animationNames = listOf("Drive") }
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                HomeScene(state, active = false, onSamples = {})
+            }
+        }
+        for (label in listOf("Models", "Light", "Reset", "Animate", "View in AR")) {
+            rule.onNodeWithContentDescription(label).assertIsEnabled().performClick()
+        }
+        rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+        org.junit.Assert.assertEquals(BUNDLED_MODEL, state.selectedModel)
+    }
+
+    @Test fun `clean frame has no cached poster after live presentation`() {
+        val previous = DemoSettings.qaCleanHomeFrame
+        var presented by mutableStateOf(false)
+        try {
+            DemoSettings.qaCleanHomeFrame = true
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 160, android.graphics.Bitmap.Config.ARGB_8888)
+            rule.setContent {
+                SceneViewDemoTheme(darkTheme = false) { HomeScenePoster(presented, frame = bitmap) }
+            }
+            rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+            rule.runOnIdle { presented = true }
+            rule.onNodeWithTag("home-scene-poster").assertDoesNotExist()
+        } finally {
+            DemoSettings.qaCleanHomeFrame = previous
+        }
+    }
 
     @Test fun `poster covers an arbitrarily slow native load and leaves only after presentation`() {
         var presented by mutableStateOf(false)
@@ -66,5 +102,9 @@ class HomeScenePosterTest {
         checkBounds()
         rule.runOnIdle { tabHeight = 104.dp }
         checkBounds()
+    }
+
+    private companion object {
+        val BUNDLED_MODEL = HomeModelViewerState().selectedModel
     }
 }
