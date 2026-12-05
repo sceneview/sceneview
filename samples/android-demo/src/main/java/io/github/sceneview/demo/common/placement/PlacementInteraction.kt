@@ -337,6 +337,9 @@ enum class PlacementCard {
     /** "No surface found." — *View in 3D* / *Keep scanning*. */
     NO_SURFACE,
 
+    /** Model handoff: a patient floor search, with Keep scanning as the main action. */
+    STILL_LOOKING_FOR_FLOOR,
+
     /** "Couldn't recover this placement." — *Scan again*. */
     RECOVERY_FAILED,
 
@@ -423,14 +426,26 @@ fun placementCoaching(
     }
 }
 
+/** Demo-only patience for a model handed over by View in AR; the SDK keeps its timeout. */
+const val MODEL_HANDOFF_SEARCH_PATIENCE_MS = 20_000L
+
 /**
  * Which help card the phase shows, or `null` — the pill and the card never coexist.
  *
  * [motionSensorSilent] outranks the phase: the session it describes never leaves
  * [PlacementPhase.INITIALIZING], and no other card's action can help it.
  */
-fun placementCard(phase: PlacementPhase, motionSensorSilent: Boolean = false): PlacementCard? = when {
+fun placementCard(
+    phase: PlacementPhase,
+    motionSensorSilent: Boolean = false,
+    modelHandoff: Boolean = false,
+    searchElapsedMillis: Long = 0L,
+): PlacementCard? = when {
     motionSensorSilent -> PlacementCard.MOTION_SENSOR_SILENT
+    modelHandoff && phase == PlacementPhase.NO_SURFACE ->
+        if (searchElapsedMillis >= MODEL_HANDOFF_SEARCH_PATIENCE_MS) {
+            PlacementCard.STILL_LOOKING_FOR_FLOOR
+        } else null
     else -> phaseCard(phase)
 }
 

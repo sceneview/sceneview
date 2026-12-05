@@ -88,6 +88,9 @@ class TapToPlaceState internal constructor() {
     var phase: PlacementPhase by mutableStateOf(PlacementPhase.INITIALIZING)
         internal set
 
+    /** Demo presentation clock, independent of the SDK's ten-second timeout. */
+    internal var searchStartedAtMillis: Long? by mutableStateOf(null)
+
     var activeGesture: PlacementGesture? by mutableStateOf(null)
         internal set
 
@@ -152,6 +155,7 @@ class TapToPlaceState internal constructor() {
      * found before the download lands does not place the model the picker no longer shows.
      */
     internal fun holdForPendingAsset() {
+        searchStartedAtMillis = null
         controller.selectModel()
         if (!controller.hasPlacement) {
             spec = null
@@ -162,6 +166,7 @@ class TapToPlaceState internal constructor() {
 
     /** Remove the anchor, keep the asset, scan again (§2.2 *Restarting placement*). */
     fun resetPlacement(nowMillis: Long = android.os.SystemClock.uptimeMillis()) {
+        searchStartedAtMillis = null
         detachPlacement()
         // Removing the old ModelNode destroys its instance's Filament components. Keep
         // the selected spec, but reload before the frame loop can commit another anchor.
@@ -173,6 +178,7 @@ class TapToPlaceState internal constructor() {
 
     /** *Keep scanning* on the no-surface card. */
     fun keepScanning(nowMillis: Long = android.os.SystemClock.uptimeMillis()) {
+        searchStartedAtMillis = nowMillis
         controller.keepScanning(nowMillis)
         phase = controller.phase
     }
@@ -182,6 +188,7 @@ class TapToPlaceState internal constructor() {
      * issued before this can populate the scene. Safe to call more than once.
      */
     fun clearAll() {
+        searchStartedAtMillis = null
         detachPlacement()
         spec = null
         controller.dismiss()

@@ -59,7 +59,9 @@ object ArPlacementFragment : DemoFragment {
     override fun Screen(onBack: () -> Unit) {
         // Free pose is opened by its deep link only: decided once, before the host consumes
         // the launch tab.
-        val freePose = rememberSaveable { isFreePoseLaunch(DemoSettings.initialTab) }
+        // Preserve the entry path when a Settings mode switch disposes the floor screen.
+        val modelHandoff = rememberSaveable { DemoSettings.requestedModel != null }
+        val freePose = rememberSaveable { !modelHandoff && isFreePoseLaunch(DemoSettings.initialTab) }
         if (freePose) {
             SideEffect { DemoSettings.initialTab = null }
             ARPoseDemo(onBack)
@@ -70,7 +72,8 @@ object ArPlacementFragment : DemoFragment {
         val placeMemory = rememberSaveable(saver = PlaceModeMemory.Saver) { PlaceModeMemory() }
         DemoModeHost(
             modes = modes,
-            tabToMode = mapOf(WALL_TAB to WALL_MODE, ONE_CALL_TAB to QUICK_PLACE_MODE),
+            // An explicit model handoff always starts on the floor, even with a stale launch tab.
+            tabToMode = if (modelHandoff) emptyMap() else mapOf(WALL_TAB to WALL_MODE, ONE_CALL_TAB to QUICK_PLACE_MODE),
         ) { mode ->
             val switch = LocalDemoModeSwitch.current
             SideEffect { if (mode == QUICK_PLACE_MODE) placeMemory.visitedOtherMode = true }
@@ -79,6 +82,7 @@ object ArPlacementFragment : DemoFragment {
                 else -> ARPlacementDemo(
                     onBack = onBack,
                     placeMemory = placeMemory,
+                    modelHandoff = modelHandoff,
                     hostWallMode = mode == WALL_MODE,
                     // The chooser's Floor | Wall toggle and the pill are one choice.
                     onWallModeChange = { wall -> switch?.onSelect?.invoke(if (wall) WALL_MODE else FLOOR_MODE) },
