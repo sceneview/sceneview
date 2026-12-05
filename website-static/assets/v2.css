@@ -621,7 +621,7 @@ body .masthead .theme-button{border-color:var(--outline);color:var(--text);}
 .btn--primary:disabled{opacity:1;background:var(--surface);color:var(--text-dim);box-shadow:inset 0 0 0 1px var(--outline);cursor:not-allowed;}
 .btn:hover{filter:brightness(.95);}
 .field{min-width:0;width:100%;height:var(--size-action);padding:0 var(--space-24);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text);font:var(--web-body);}
-select.field{display:block;line-height:normal;padding-block:0;}
+select.field{line-height:normal;padding-block:0;}
 .field:disabled{opacity:1;color:var(--text-dim);cursor:wait;}
 .badge{display:inline-flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-12);border:0;border-radius:var(--radius-full);background:var(--surface-raised);color:var(--text-dim);font:var(--web-small);text-decoration:none;}
 .badge::before{content:none;}
@@ -679,6 +679,7 @@ p .text-link{font:inherit;}
 .select-control{display:inline-flex;position:relative;min-width:0;max-width:100%;}
 .select-control::after{content:"";position:absolute;right:var(--space-16);top:50%;width:var(--space-8);height:var(--space-8);border-right:2px solid var(--text);border-bottom:2px solid var(--text);transform:translateY(-60%) rotate(45deg);pointer-events:none;}
 .select-control select.field{-webkit-appearance:none;appearance:none;background-image:none;padding-right:var(--space-48);width:100%;}
+.select-control select.field::picker-icon{display:none;}
 .controls .select-control{flex:1 1 160px;}
 :is(.teams-form,.inspector) .select-control{width:100%;}
 .scene-activate{position:relative;z-index:20;inset:auto;transform:none;margin:var(--space-12) auto;display:block;max-width:calc(100% - var(--space-24));padding:var(--space-12) var(--space-24);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:var(--web-small);white-space:nowrap;cursor:pointer;}
@@ -933,6 +934,7 @@ body .vp-sample img { background:var(--surface-raised); }
 .sdk-home #explore .card{display:flex;flex-direction:column;}
 .sdk-home #explore .app-shot{aspect-ratio:4/3;object-fit:contain;}
 [data-built-apps] .card{display:flex;flex-direction:column;}
+[data-built-apps] .app-shot{background:var(--surface-raised);}
 [data-apps] .app-logo{height:auto;min-height:calc(var(--space-32) * 2);flex-wrap:nowrap;gap:var(--space-16);}
 [data-apps] .app-logo img{flex:0 1 calc(var(--space-16) * 5);min-width:0;width:calc(var(--space-16) * 5);height:var(--space-48);object-fit:contain;object-position:center;}
 [data-apps] .app-logo img[src$="vocable-logo.png"]{filter:none;opacity:1;}
