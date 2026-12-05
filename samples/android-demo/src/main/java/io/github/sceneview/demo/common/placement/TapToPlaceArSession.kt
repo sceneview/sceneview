@@ -487,23 +487,26 @@ fun BoxScope.TapToPlaceStatusOverlays(
     val guidance = rememberArGuidanceState(state.controller, trackingFailureReason = trackingFailure)
     // Silent too once the phone's gyroscope is known to deliver nothing (#4522): "Getting
     // ready" would never leave, and the card below says what to do.
-    val coachingCue = if (state.arCoreAvailability == null && !state.motionSensorSilent && !handoffSearching) {
+    val coachingCue = if (state.arCoreAvailability == null && !state.motionSensorSilent) {
         guidance.cue
     } else {
         ArGuidanceCue.NONE
     }
-    ARCoachingOverlay(
-        guidance = guidance,
-        cue = coachingCue,
-        // The overlay keeps its own 16 dp gutter off the safe area; the dock is ours to declare.
-        contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
-    )
+    // The handoff search pill owns guidance until placement or a recovery card takes over.
+    if (!handoffSearching) {
+        ARCoachingOverlay(
+            guidance = guidance,
+            cue = coachingCue,
+            // The overlay keeps its own 16 dp gutter off the safe area; the dock is ours to declare.
+            contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+        )
+    }
     val coaching = placementCoaching(
         phase = state.phase,
         gestureHintVisible = gestureHintVisible,
         dragOffSurface = state.dragOffSurface,
         lowLight = lowLight,
-        coachingActive = coachingCue != ArGuidanceCue.NONE,
+        coachingActive = !handoffSearching && coachingCue != ArGuidanceCue.NONE,
     )
 
     // ── The one bottom anchor ─────────────────────────────────────────────────────────
