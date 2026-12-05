@@ -678,7 +678,7 @@ p .text-link{font:inherit;}
 :is(.model-pills,.relight-pills) button{border:1px solid var(--outline);border-radius:var(--radius-full);padding:var(--space-8) var(--space-12);}
 .select-control{display:inline-flex;position:relative;min-width:0;max-width:100%;}
 .select-control::after{content:"";position:absolute;right:var(--space-16);top:50%;width:var(--space-8);height:var(--space-8);border-right:2px solid var(--text);border-bottom:2px solid var(--text);transform:translateY(-60%) rotate(45deg);pointer-events:none;}
-.select-control select.field{-webkit-appearance:none;appearance:none;background-image:none;padding-right:var(--space-48);width:100%;}
+.select-control select.field{-webkit-appearance:none;appearance:none;background-image:none;padding-right:var(--space-48);width:100%;line-height:calc(var(--size-action) - 2px);}
 .select-control select.field::picker-icon{display:none;}
 .controls .select-control{flex:1 1 160px;}
 :is(.teams-form,.inspector) .select-control{width:100%;}
