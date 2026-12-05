@@ -1,0 +1,5 @@
+- The home screen opens on the car scene.
+- New showcase models across the demos, with real captures in the catalogue.
+- Demos come first on the home screen, without badges.
+- One system font on every screen.
+- Links from sceneview.dev can open in the app.
