@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.view.TextureView
@@ -7,7 +8,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -23,6 +27,8 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
             field = value
         }
     private var captureNextUpdate = false
+    var hasPresentedFrame by mutableStateOf(false)
+        private set
     private var texture: TextureView? = null
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
@@ -36,11 +42,13 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
 
     private fun observeTexture(source: TextureView) {
         restoreListener()
+        hasPresentedFrame = false
         texture = source
         val delegate = source.surfaceTextureListener
         originalListener = delegate
         captureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                captureNextUpdate = true
                 delegate?.onSurfaceTextureAvailable(surface, width, height)
             }
             override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
@@ -49,14 +57,20 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                 delegate?.onSurfaceTextureUpdated(surface)
                 if (captureNextUpdate) {
-                    captureNextUpdate = false
-                    capture()
+                    // A backend fence can complete before TextureView acquires its buffer.
+                    // Keep the cover until an update actually supplies usable scene pixels.
+                    if (capture()) {
+                        captureNextUpdate = false
+                        hasPresentedFrame = true
+                    }
                 }
             }
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                 // AndroidView can detach before Compose dispatches effect disposal. Read the
                 // final buffer here, before Filament's original listener releases its surface.
                 capture()
+                hasPresentedFrame = false
+                captureNextUpdate = true
                 return delegate?.onSurfaceTextureDestroyed(surface) ?: true
             }
         }.also { source.surfaceTextureListener = it }
@@ -82,18 +96,25 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
         return null
     }
 
-    fun capture() {
-        val capturedKey = key ?: return
-        val source = texture?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 } ?: return
+    fun capture(): Boolean {
+        val capturedKey = key ?: return false
+        val source = texture?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 } ?: return false
         // At most 960 * 960 * 4 bytes, with the original viewport aspect ratio. TextureView's
         // synchronous read-back also works during disposal, before the surface is detached.
         val scale = minOf(1f, 960f / maxOf(source.width, source.height))
         val bitmap = runCatching {
             source.getBitmap((source.width * scale).roundToInt().coerceAtLeast(1),
                 (source.height * scale).roundToInt().coerceAtLeast(1))
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return false
+        // isAvailable can remain true after Filament releases the swap chain. A successful
+        // getBitmap then returns transparent or cleared pixels, overwriting the gesture cover.
+        if (!bitmap.isUsableHomeSceneFrame()) {
+            bitmap.recycle()
+            return false
+        }
         // Do not recycle the previous cover: Compose may still be drawing it in this frame.
         state.lastFrame = HomeSceneFrame(capturedKey, bitmap)
+        return true
     }
 
     fun onGestureEnd() {
@@ -106,6 +127,19 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
         capture()
         restoreListener()
     }
+}
+
+/** The home showroom fills an opaque viewport; a transparent or solid buffer is not its image. */
+internal fun Bitmap.isUsableHomeSceneFrame(): Boolean {
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+    val first = pixels.first()
+    var varied = false
+    for (pixel in pixels) {
+        if (pixel ushr 24 != 255) return false
+        if (pixel != first) varied = true
+    }
+    return varied
 }
 
 @Composable

@@ -1825,7 +1825,7 @@ private fun SingleModelSection(
                 }
                 if (homeState != null) {
                     io.github.sceneview.demo.ui.home.HomeScenePoster(
-                        presented = homeStagePresented.value,
+                        presented = homeStagePresented.value && homeCapture?.hasPresentedFrame == true,
                         frame = homeState.posterFrame(showroomDark),
                         modifier = Modifier.matchParentSize(),
                     )

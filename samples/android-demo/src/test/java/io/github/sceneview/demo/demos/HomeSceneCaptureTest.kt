@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.view.TextureView
@@ -15,6 +16,9 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,11 +33,77 @@ class HomeSceneCaptureTest {
     private class HomeTexture(context: Context) : TextureView(context) {
         var available = true
         var reads = 0
+        var fill = Color.LTGRAY
+        var varied = true
         override fun isAvailable() = available
         override fun getBitmap(width: Int, height: Int): Bitmap {
             check(available)
             reads++
-            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(fill)
+                if (varied) setPixel(width / 2, height / 2, Color.DKGRAY)
+            }
+        }
+    }
+
+    @Test fun `transparent and solid teardown buffers never replace the last scene`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 64, 96) }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame()
+        capture.onGestureEnd()
+        val goodFrame = requireNotNull(state.lastFrame)
+        val surface = SurfaceTexture(0)
+        try {
+            texture.varied = false
+            for (color in listOf(Color.TRANSPARENT, Color.BLACK, Color.LTGRAY)) {
+                texture.fill = color
+                assertFalse(capture.capture())
+                requireNotNull(texture.surfaceTextureListener).onSurfaceTextureDestroyed(surface)
+                assertSame(goodFrame, state.lastFrame)
+                assertFalse(goodFrame.bitmap.isRecycled)
+            }
+            capture.dispose()
+            assertSame(goodFrame, state.lastFrame)
+        } finally {
+            surface.release()
+        }
+    }
+
+    @Test fun `cover waits for a usable texture update after backend readiness`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 64, 96)
+            fill = Color.TRANSPARENT
+            varied = false
+        }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame()
+        val surface = SurfaceTexture(0)
+        try {
+            val listener = requireNotNull(texture.surfaceTextureListener)
+            listener.onSurfaceTextureUpdated(surface)
+            assertNull(state.lastFrame)
+            assertFalse(capture.hasPresentedFrame)
+            texture.fill = Color.LTGRAY
+            texture.varied = true
+            // A synchronous capture may prepare the cover, but cannot release it.
+            assertTrue(capture.capture())
+            assertFalse(capture.hasPresentedFrame)
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(capture.hasPresentedFrame)
+            listener.onSurfaceTextureDestroyed(surface)
+            assertFalse(capture.hasPresentedFrame)
+            assertNotNull(state.lastFrame)
+        } finally {
+            capture.dispose()
+            surface.release()
         }
     }
 
