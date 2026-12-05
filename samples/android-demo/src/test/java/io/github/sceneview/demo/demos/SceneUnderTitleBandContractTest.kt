@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Source contract for #5378: Product animation, Contact shadows and Double Pendulum draw their
+ * Source contract for #5378: Animation, Contact shadows and Double Pendulum draw their
  * scene under the title band, as the Model Viewer and Camera paths do.
  *
  * `bottomOverlayReservesScene` insets the scene slot by the title band as well as the bottom one.

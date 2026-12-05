@@ -35,7 +35,7 @@ Shared display sites (relative to `src/main/java/io/github/sceneview/demo/`):
 - **A**: AR grid **and Featured**, `ui/ArViewTab.kt:727` → existing `ui/home/DemoMediaCard.kt:120`, fallback `:205`. Same preview lookup as L.
 - **H**: home carousel, `ui/home/HomeFeatured.kt:169-174`: Model Viewer is a live stage window; Cosmos, Photographic 3D and Rolling balls request the dark preview.
 - **N**: What's new release history **and** since-last-test sheet, `whatsnew/WhatsNewFeatureCard.kt:98-107`. If a headline resolves to this demo, N uses the shared preview except for the collages/live scene listed below. `ui/home/HomeListRow.kt:171` also uses the chosen leading demo's preview for the What's new entry row.
-- **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Materials and Product animation. It inherits the canonical images without another override.
+- **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Materials and Animation. It inherits the canonical images without another override.
 - **P**: `DemoPreviews.kt`; P line numbers below identify the old image mapping (light/dark pairs). L/A/N chose light or dark according to theme; H chose dark.
 - **Push**: `telemetry/DemoPushNotifier.kt:60-65`: notification glyph `ic_notification`, text only, **no demo picture** for any row. This remains unchanged.
 - **Home-only stage**: `ui/home/HomeHeroScene.kt:269` uses `home_hero_still` for its unregistered circuit scene. It is not a registry demo poster, and the scene is outside this migration. It remains unchanged; the carousel page now draws its canonical poster over it.
@@ -97,6 +97,7 @@ N is conditional on headline matching; an image being listed does not mean every
 The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects the subject's matching capture; `isCutout(id)` selects centered, whole-subject fitting. `backgroundFor(id)` gives transparent posters the host surface (a tinted surface for the white fan). Missing always returns null, before any decode or layout reservation.
 
 - Model posters render the actual opening GLBs; provenance: `tools/demo-previews/README.md`, “Model thumbnails”.
+- Rerun: `preview_ar_rerun_light.webp` and `preview_ar_rerun_dark.webp` are cropped to 520×640 from the original 800×640 captures, without the camera inset. The source scene is unchanged.
 - Genuine captures retained with their theme pairs: Cosmos, Matter, Catch the flyers, Geometry, Panels, Draw in 3D, Materials, Performance test, Rolling balls, Photographic 3D, Rerun and Room model. Identical pixels in a pair are allowed when the scene itself does not change theme.
 - Ask in AR remains Missing: capture its current camera answer and measured footprint without a sofa mesh. Pool uses the real emulator `pool_preview` captures, not a real-camera AR photo.
 - `tools/prepare_demo_images.py` within this module reproducibly crops and removes only matching uniform backdrop pixels from the real Custom geometry/Lines & curves offline generator renders and Select objects golden. No AI, relighting or invented geometry. The output has alpha, lossless WebP encoding and a shared display margin. The Select objects crop contains all five shapes and no piece of the UI panel.
@@ -107,7 +108,7 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 | Changed demo(s) | Decision after comparing the old images, implementation and real sources |
 |---|---|
 | Model Viewer; Camera paths; Camera & object controls; Lighting | Use the supplied full-screen light/dark Car Concept captures from Pixel 4a. |
-| Model thumbnails; Materials; Product animation | Use the supplied full-screen light/dark captures of the current grid, material gallery and Phoenix/Plant animations. |
+| Model thumbnails; Materials; Animation | Use the supplied full-screen light/dark captures of the current grid, material gallery and Phoenix/Plant animations. |
 | AR depth of field | Keep the fan cutout and tinted theme surface. |
 | Select objects | Keep the actual five-shape golden, now scene-only, instead of the old generated many-sphere composition or the cropped panel. |
 | Custom geometry; Lines & curves | Use the actual generator renders with transparent background; the old light/dark pictures were AI relighting/recompositions. |
