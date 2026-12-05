@@ -66,6 +66,7 @@ fun TapToPlaceExperience(
     onModelPlaced: ((PlacementSpec) -> Unit)? = null,
     onViewIn3D: (() -> Unit)? = null,
     onRestartSession: (() -> Unit)? = null,
+    modelHandoff: Boolean = false,
 ) {
     val armed = models.armed(picker)
     val haptic = rememberHapticFeedback()
@@ -92,6 +93,7 @@ fun TapToPlaceExperience(
         val replacing = state.placedCount > 0
         val ticket = state.controller.selectModel()
         state.controller.withdrawRequest()
+        state.searchStartedAtMillis = null
         state.modelLoading = true
         state.modelError = false
         val instance = try { modelLoader.loadModelInstance(model.assetLocation)?.also {
@@ -140,6 +142,14 @@ fun TapToPlaceExperience(
             onModelPlaced = onModelPlaced,
             onViewIn3D = onViewIn3D,
             onRestartSession = onRestartSession,
+            overlays = { s ->
+                TapToPlaceStatusOverlays(
+                    state = s,
+                    onViewIn3D = onViewIn3D,
+                    onRestartSession = onRestartSession,
+                    modelHandoff = modelHandoff,
+                )
+            },
         )
     }
 

@@ -48,6 +48,13 @@
     <string name="ar_place_scan_again">Try again</string>
     <string name="ar_place_camera_error_title">Camera couldn\'t start.</string>
     <string name="ar_place_try_again">Try again</string>
+    <!-- First AR attempt from a model viewer. Keep existing catalogue copy/translations. -->
+    <string name="ar_place_handoff_scanning">Move your phone slowly · Point it at the floor</string>
+    <string name="ar_place_handoff_no_floor_title">Still looking for the floor</string>
+    <string name="ar_place_handoff_no_floor_detail">Aim at a patch of floor with some texture, and keep moving slowly.</string>
+    <string name="ar_place_handoff_keep_scanning">Keep scanning</string>
+    <string name="ar_place_handoff_view_in_3d">View in 3D</string>
+
     <!-- Pinch read-out: "Actual size" only when the asset's size was measured (§2.3). -->
     <string name="ar_scale_preview_size">Preview size · %1$d%%</string>
     <string name="ar_scale_actual_size_percent">Actual size · %1$d%%</string>

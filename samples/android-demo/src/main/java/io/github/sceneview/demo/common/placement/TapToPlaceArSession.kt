@@ -311,6 +311,10 @@ fun TapToPlaceArSession(
                     }
                     FrameEffect.NONE -> Unit
                 }
+                val searching = controller.wantsSurface && tracking &&
+                    (controller.phase == PlacementPhase.SCANNING || controller.phase == PlacementPhase.NO_SURFACE)
+                if (!searching) state.searchStartedAtMillis = null
+                else if (state.searchStartedAtMillis == null) state.searchStartedAtMillis = now
                 if (state.phase != controller.phase) state.phase = controller.phase
             },
             onARCoreAvailability = { state.arCoreAvailability = it },
@@ -417,6 +421,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
     onViewIn3D: (() -> Unit)? = null,
     onRestartSession: (() -> Unit)? = null,
     onResetScale: () -> Unit = { state.controller.scaleTo(1f) },
+    modelHandoff: Boolean = false,
 ) {
     // The one-shot "Drag to move. Pinch to resize. Twist to turn." window opened by the
     // placement. Keyed on the placement timestamp, so a re-placement restarts it rather
@@ -462,6 +467,17 @@ fun BoxScope.TapToPlaceStatusOverlays(
         state.phase = state.controller.phase
     }
 
+    var searchElapsedMillis by remember(state.searchStartedAtMillis) { mutableStateOf(0L) }
+    LaunchedEffect(modelHandoff, state.searchStartedAtMillis) {
+        val started = state.searchStartedAtMillis ?: return@LaunchedEffect
+        if (!modelHandoff) return@LaunchedEffect
+        delay((MODEL_HANDOFF_SEARCH_PATIENCE_MS - (SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
+        searchElapsedMillis = MODEL_HANDOFF_SEARCH_PATIENCE_MS
+    }
+    val card = placementCard(state.phase, state.motionSensorSilent, modelHandoff, searchElapsedMillis)
+    val handoffSearching = modelHandoff && !state.motionSensorSilent && card == null &&
+        (state.phase == PlacementPhase.SCANNING || state.phase == PlacementPhase.NO_SURFACE)
+
     val trackingFailure = ForcedTrackingFailure.override ?: state.trackingFailureReason
     val lowLight = trackingFailure == TrackingFailureReason.INSUFFICIENT_LIGHT
     // The SDK's coaching card (phone sweep, "Surface found", the reason and its fix when
@@ -471,7 +487,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
     val guidance = rememberArGuidanceState(state.controller, trackingFailureReason = trackingFailure)
     // Silent too once the phone's gyroscope is known to deliver nothing (#4522): "Getting
     // ready" would never leave, and the card below says what to do.
-    val coachingCue = if (state.arCoreAvailability == null && !state.motionSensorSilent) {
+    val coachingCue = if (state.arCoreAvailability == null && !state.motionSensorSilent && !handoffSearching) {
         guidance.cue
     } else {
         ArGuidanceCue.NONE
@@ -489,7 +505,6 @@ fun BoxScope.TapToPlaceStatusOverlays(
         lowLight = lowLight,
         coachingActive = coachingCue != ArGuidanceCue.NONE,
     )
-    val card = placementCard(state.phase, state.motionSensorSilent)
 
     // ── The one bottom anchor ─────────────────────────────────────────────────────────
     //
@@ -551,6 +566,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
                 onViewIn3D = onViewIn3D,
                 onRestartSession = onRestartSession,
                 onResetScale = onResetScale,
+                handoffSearching = handoffSearching,
             )
         }
     }
@@ -565,6 +581,7 @@ private fun ColumnScope.CoachStackContent(
     onViewIn3D: (() -> Unit)?,
     onRestartSession: (() -> Unit)?,
     onResetScale: () -> Unit,
+    handoffSearching: Boolean,
 ) {
     // Live resize read-out — on screen while two fingers are on the model, and for a
     // short window after (#3830) so there is something to tap back to 100 %.
@@ -601,6 +618,7 @@ private fun ColumnScope.CoachStackContent(
         text = when {
             state.modelLoading -> stringResource(R.string.ar_place_loading_model)
             state.modelError -> stringResource(R.string.ar_place_model_failed)
+            handoffSearching -> stringResource(R.string.ar_place_handoff_scanning)
             else -> coachingText(coaching)
         },
         tone = coachingTone(coaching),
@@ -734,6 +752,15 @@ internal fun PlacementActionCard(
                 onPrimary = onViewIn3D
                 secondary = stringResource(R.string.ar_place_keep_scanning)
                 onSecondary = onKeepScanning
+            }
+
+            PlacementCard.STILL_LOOKING_FOR_FLOOR -> {
+                title = stringResource(R.string.ar_place_handoff_no_floor_title)
+                detail = stringResource(R.string.ar_place_handoff_no_floor_detail)
+                primary = stringResource(R.string.ar_place_handoff_keep_scanning)
+                onPrimary = onKeepScanning
+                secondary = stringResource(R.string.ar_place_handoff_view_in_3d)
+                onSecondary = onViewIn3D
             }
 
             PlacementCard.RECOVERY_FAILED -> {
