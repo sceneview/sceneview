@@ -109,10 +109,8 @@ data class CatalogueShelf(
 /**
  * The scenes the picker opens, besides a single model.
  *
- * A scene card is a capture of the scene it opens, and a scene streams different models with and
- * without a Sketchfab key: [streamedPreview] shows the streamed registry models, [preview] the
- * bundled stand-ins a keyless build loads instead. The sheet picks the one this build will show
- * (#4039 — the card showed a lantern and a shiba over a scene of four trees).
+ * Scenes require a Sketchfab key. Each card captures the streamed scene; bundled stand-ins
+ * remain available only as runtime fallbacks when a keyed build cannot stream its models.
  *
  * #4039 also removed the Scene Gallery: one streamed model at a time on a black stage, not a
  * scene. Streamed single models are what "Surprise me" is for.
@@ -121,14 +119,17 @@ enum class ViewerScene(
     @StringRes val title: Int,
     @StringRes val description: Int,
     @DrawableRes val preview: Int,
-    @DrawableRes val streamedPreview: Int,
 ) {
     Park(
         title = R.string.demo_multi_model_title,
         description = R.string.demo_model_picker_park_desc,
-        preview = R.drawable.model_picker_park,
-        streamedPreview = R.drawable.model_picker_park_streamed,
-    ),
+        preview = R.drawable.model_picker_park_streamed,
+    );
+
+    companion object {
+        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ViewerScene> =
+            if (apiKey == null) emptyList() else entries
+    }
 }
 
 /**
@@ -161,7 +162,7 @@ fun ModelPickerSheet(
     onDismiss: () -> Unit,
     museumModels: List<BundledViewerModel> = emptyList(),
     catalogueShelves: List<CatalogueShelf> = emptyList(),
-    scenes: List<ViewerScene> = ViewerScene.entries,
+    scenes: List<ViewerScene> = ViewerScene.available(),
     snapshotEngine: com.google.android.filament.Engine? = null,
 ) {
     val snapshot = rememberModelSnapshot(snapshotEngine ?: rememberEngine())
@@ -198,9 +199,7 @@ fun ModelPickerSheet(
                         // A capture of the scene itself — its own stage, and the models this build
                         // loads into it.
                         Image(
-                            painter = painterResource(
-                                if (SketchfabConfig.apiKey != null) scene.streamedPreview else scene.preview,
-                            ),
+                            painter = painterResource(scene.preview),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),

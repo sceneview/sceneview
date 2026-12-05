@@ -233,7 +233,7 @@ fun ModelViewerDemo(
     homeLifecycle: androidx.lifecycle.Lifecycle? = null,
 ) {
     var mode by remember {
-        mutableStateOf(if (homeState != null) ModelViewerMode.Single else initialDemoMode(ModelViewerMode.entries, ModelViewerMode.Single))
+        mutableStateOf(if (homeState != null) ModelViewerMode.Single else initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single))
     }
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
     // Switching section drops any camera-distance override (#2913). The Single-Model slider writes
@@ -243,7 +243,8 @@ fun ModelViewerDemo(
     // to 0.5 m and then tapping "Multi-Model" put the camera inside the formation, and that section
     // exposes no slider to undo it. A cold launch never passes through here, so the `--ef
     // camera_distance` / `?cameraDistance=` deep link keeps working for either section.
-    val onModeChange: (ModelViewerMode) -> Unit = { next ->
+    val onModeChange: (ModelViewerMode) -> Unit = { requested ->
+        val next = requested.takeIf { it in ModelViewerMode.available() } ?: ModelViewerMode.Single
         if (next != mode) {
             DemoSettings.cameraDistance = null
             io.github.sceneview.demo.telemetry.logSampleModeChange(sampleId, next.analyticsMode)
@@ -527,7 +528,13 @@ private class EasedFraming {
 
 internal enum class ModelViewerMode(val label: String, val analyticsMode: String) {
     Single("Single Model", "single_model"),
-    Multi("Multi-Model", "multi_model"),
+    Multi("Multi-Model", "multi_model");
+
+    companion object {
+        /** Keep launch-tab indices stable; a keyless Park request falls back to Single. */
+        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ModelViewerMode> =
+            if (apiKey == null) listOf(Single) else entries
+    }
 }
 
 @Composable
@@ -535,7 +542,7 @@ private fun ModeSelector(
     current: ModelViewerMode,
     onModeChange: (ModelViewerMode) -> Unit,
 ) {
-    val modes = ModelViewerMode.entries
+    val modes = ModelViewerMode.available()
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         modes.forEachIndexed { index, m ->
             SegmentedButton(
@@ -1824,7 +1831,7 @@ private fun SingleModelSection(
         // bundled model it replaced.
         selectedKey = selectedModel.key.takeIf { streamedFileUrl == null },
         currentScene = null,
-        scenes = if (homeState != null) emptyList() else ViewerScene.entries,
+        scenes = if (homeState != null) emptyList() else ViewerScene.available(),
         snapshotEngine = engine,
         onSelect = {
             HdPackPerfProbe.start(it.key)
