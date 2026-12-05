@@ -5,8 +5,9 @@
  * Modes, all free on SceneView's side:
  *   - "parametric": deterministic primitives from a structured description,
  *     built locally — no key, no network (`generate-model-parametric.ts`).
- *   - "trellis" / "tripo": BYOK providers, billed to the user's own account
- *     (`generate-model.ts`, `generate-model-runware.ts`).
+ *   - "trellis" / "tripo" / "meshy": BYOK providers, billed to the user's own
+ *     account (`generate-model.ts`, `generate-model-runware.ts`,
+ *     `generate-model-meshy.ts`).
  *
  * There is no SceneView-hosted generation API behind any of these.
  */
@@ -103,7 +104,7 @@ export async function runGenerate3dModel(
   if (parametric) {
     if (a.prompt !== undefined || a.imageUrl !== undefined) {
       return errorResult(
-        'Parametric mode builds from `parts` only. Drop `prompt` / `imageUrl`, or use provider "trellis" / "tripo" for AI generation.'
+        'Parametric mode builds from `parts` only. Drop `prompt` / `imageUrl`, or use provider "trellis" / "tripo" / "meshy" for AI generation.'
       );
     }
     const built = buildParametricGlb({
