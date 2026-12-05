@@ -428,7 +428,7 @@ test('product catalogue copy matches its unique sample cards', () => {
 
 test('SDK telemetry and public website analytics are disclosed separately', () => {
   assert.match(companies, /Zero SDK telemetry/);
-  assert.match(companies, /libraries send nothing[\s\S]*?cookie-free page counts[\s\S]*?DNT\/GPC[\s\S]*?href="\/privacy.html"/);
+  assert.match(companies, /libraries send nothing[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 

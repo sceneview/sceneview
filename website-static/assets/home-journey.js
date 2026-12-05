@@ -51,7 +51,7 @@
     if (nativeTransition) {
       if (mode === 'ar') source.style.viewTransitionName = 'home-car';
       document.documentElement.style.viewTransitionName = 'none';
-      frames.style.viewTransitionName = 'home-app';
+      if (mobile.matches) frames.style.viewTransitionName = 'home-app';
       transition = document.startViewTransition(update);
       try { await transition.ready; } catch { /* An interrupted snapshot still applies state. */ }
     } else update();

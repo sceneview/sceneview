@@ -1003,7 +1003,9 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .demo-grid .demo-shot.demo-shot--wide{object-fit:contain;}
 .demo-grid .demo-shot+h3{margin-top:var(--space-16);}
 .demos-list{border-top:0;padding-top:0;padding-bottom:var(--space-48);}
-.demo-grid .demo-shot{aspect-ratio:16/10;width:100%;height:auto;max-height:none;object-fit:contain;padding:var(--space-12);background:var(--surface-raised);}
+.companies-glance__label .text-link{color:var(--primary);text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1px;}
+.demo-grid .demo-shot{aspect-ratio:16/10;width:100%;height:auto;max-height:none;object-fit:cover;padding:0;background:var(--stage);}
+.demo-grid .demo-shot--low{object-position:center 64%;}
 /* /shopify/ is an app page: its own header, not the SDK navigation (passe 16). */
 .masthead--app .brand img{display:block;border-radius:var(--radius-media);}
 .masthead--app .brand img.app-icon--dark{display:none;}[data-theme=dark] .masthead--app .brand img.app-icon--light{display:none;}[data-theme=dark] .masthead--app .brand img.app-icon--dark{display:block;}
@@ -1145,7 +1147,7 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
  .masthead--app .app-return{margin-left:auto;}
 }
 @media(max-width:520px){
- .install-line pre{padding-inline:var(--space-8);white-space:pre;overflow-x:auto;}
+ .install-line pre{padding-inline:var(--space-12);font-size:.8125rem;white-space:pre;overflow-x:auto;}
 }
 }
 @layer components {
