@@ -413,3 +413,43 @@ test('one Demos entry leads to a real index of every demo, and company pages are
   assert.match(shopify, /<nav aria-label="App navigation"><a href="#plans">Plans<\/a><a href="#faq">FAQ<\/a><\/nav>/);
   assert.match(shopify, /An app by the SceneView maintainers/);
 });
+
+
+test('product catalogue copy matches its unique sample cards', () => {
+  const viewer = read('view.html');
+  const cards = [...viewer.matchAll(/<[^>]*class="[^"]*\bvp-sample\b[^"]*"[^>]*data-sample="([^"]+)"/g)];
+  assert.equal(cards.length, 63);
+  assert.equal(new Set(cards.map(match => match[1])).size, cards.length);
+  for (const html of [viewer, read('playground.html')]) {
+    assert.match(html, new RegExp(`\\b${cards.length} real products\\b`));
+    assert.doesNotMatch(html, /\b(?:59|61) real products\b/);
+  }
+});
+
+test('SDK telemetry and public website analytics are disclosed separately', () => {
+  assert.match(companies, /Zero SDK telemetry/);
+  assert.match(companies, /libraries send nothing[\s\S]*?cookie-free page counts[\s\S]*?DNT\/GPC[\s\S]*?href="\/privacy.html"/);
+  assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
+});
+
+test('website GA4 denies cookie storage before measurement and respects browser opt-outs', () => {
+  function analyticsFixture(signals = {}) {
+    const appended = [], events = {}, window = {location:{pathname:'/',origin:'https://sceneview.dev'}}, document = {
+      head:{appendChild:node => appended.push(node)}, createElement:() => ({}),
+      addEventListener:(type, cb) => {events[type] = cb;}, querySelectorAll:() => []
+    };
+    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, Date, setTimeout, clearTimeout});
+    return {window, appended};
+  }
+  const active = analyticsFixture();
+  assert.equal(active.appended.length, 1);
+  const calls = active.window.dataLayer.map(args => Array.from(args));
+  assert.deepEqual(calls[0].slice(0, 2), ['consent', 'default']);
+  assert.deepEqual({...calls[0][2]}, {analytics_storage:'denied', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+  assert.ok(calls.findIndex(args => args[0] === 'config') > 0);
+  for (const signals of [{doNotTrack:'1'}, {globalPrivacyControl:true}, {msDoNotTrack:'1'}]) {
+    const optedOut = analyticsFixture(signals);
+    assert.equal(optedOut.appended.length, 0);
+    assert.equal(optedOut.window.dataLayer, undefined);
+  }
+});

@@ -10,7 +10,7 @@ const flush = () => new Promise(setImmediate);
 function element(extra = {}) {
   const classes = new Set();
   return Object.assign({textContent:'', value:'', dataset:{}, listeners:{},
-    addEventListener(type, cb) {this.listeners[type] = cb;},
+    addEventListener(type, cb, options) {this.listeners[type] = cb; (this.listenerOptions ||= {})[type] = options;},
     setAttribute(name, value) {this[name] = value;},
     classList:{add:name=>classes.add(name), remove:name=>classes.delete(name), contains:name=>classes.has(name)},
   }, extra);
@@ -70,6 +70,20 @@ async function homeFixture({constrained=false}={}) {
 test('desktop scene waits for intersection; mobile scene waits for an explicit gesture', async () => {
   const desktop=await homeFixture();assert.equal(desktop.loads,0);await desktop.enter();assert.equal(desktop.engine,1);
   const mobile=await homeFixture({constrained:true});assert.equal(mobile.loads,0);assert.equal(mobile.engine,0);await mobile.consent();assert.equal(mobile.engine,1);
+});
+test('home canvas wheel capture leaves native page scrolling available', async () => {
+  const f = await homeFixture();
+  await f.enter();
+  assert.equal(f.slot.listenerOptions.wheel.capture, true);
+  assert.equal(f.slot.listenerOptions.wheel.passive, true);
+  let stopped = false, prevented = false, canvasCalls = 0;
+  f.canvas.addEventListener('wheel', event => {canvasCalls++; event.preventDefault();});
+  const event = {target:f.canvas, stopPropagation(){stopped = true;}, preventDefault(){prevented = true;}};
+  // Dispatch capture on the ancestor before the SDK's target listener.
+  f.slot.listeners.wheel(event);
+  if (!stopped) f.canvas.listeners.wheel(event);
+  assert.equal(canvasCalls, 0);
+  assert.equal(prevented, false);
 });
 test('model and scale changes update actual transforms and copyable Compose code; disposal removes the viewer', async () => {
   const f=await homeFixture();await f.enter();

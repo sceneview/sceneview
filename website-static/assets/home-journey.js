@@ -163,7 +163,7 @@
       if (!motion.matches) entry.target.classList.add('sdk-section-arrival');
       observer.unobserve(entry.target);
     }), {threshold:.08});
-    document.querySelectorAll('.sdk-home main > .section:not(.sdk-intro)').forEach(section => observer.observe(section));
+    document.querySelectorAll('.sdk-home main > .section:not(.sdk-intro):not(#in-production):not(#built-with-sceneview)').forEach(section => observer.observe(section));
   }
   window.addEventListener('pagehide', () => { stop(); flightAnimation?.cancel(); finishAnimations(); });
 })();

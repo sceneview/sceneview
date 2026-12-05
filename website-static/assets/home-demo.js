@@ -3,6 +3,8 @@
   const slot = document.getElementById('home-demo');
   if (!slot) return;
   const canvas = slot.querySelector('canvas'), poster = slot.querySelector('.scene-poster');
+  // Keep the SDK's canvas wheel handler from cancelling vertical page scroll.
+  slot.addEventListener('wheel', event => event.stopPropagation(), {capture: true, passive: true});
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
   const status = document.getElementById('home-scene-status');
@@ -15,7 +17,7 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
+    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)

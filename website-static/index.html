@@ -120,7 +120,7 @@
 <p class="lead">Let people choose a finish, then place the model in their space without leaving your app.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
-<a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview">GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
+<a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg>GitHub<span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
 <p class="note sdk-hero-proof">Android Stable · Apache 2.0 · Filament + ARCore</p>
 <div class="sdk-android-bar"><span>Try 3D and AR on Android</span><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Play Store</a></div>
@@ -178,7 +178,8 @@
 <div class="code-block">
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
-    // engine and modelLoader come from the SceneView scope
+    // engine and modelLoader come
+    // from the SceneView scope
     rememberModelInstance(
         modelLoader, "models/CarConcept.glb"
     )?.let { model -&gt;
@@ -206,14 +207,14 @@
 </div></div>
 <div class="actions"><a class="btn btn--secondary" href="/playground.html">Continue in the Playground</a></div>
 </section>
-<section class="section"><h2>Explore in the browser</h2>
+<section class="section" id="explore"><h2>Explore in the browser</h2>
 <div class="app-grid">
-<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/posters/car-concept-cutout.webp" width="1200" height="960" loading="lazy" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
-<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/home/vp-car.webp" width="1200" height="800" loading="lazy" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/posters/car-concept-cutout.webp" width="1200" height="960" decoding="async" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/home/vp-car.webp" width="1200" height="960" decoding="async" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
 </div></section>
 <section class="section" id="built-with-sceneview"><h2>Built with SceneView</h2><p>See SceneView in apps for Android.</p>
 <div class="app-grid" data-built-apps><p><a href="/showcase.html">Explore the apps and samples</a>.</p></div></section>
-<section class="section" aria-labelledby="used-title"><h2 id="used-title">In production</h2>
+<section class="section" id="in-production" aria-labelledby="used-title"><h2 id="used-title">In production</h2>
 <p>Apps whose builds include SceneView, and projects that declare it as a dependency. These observations are not endorsements.</p>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <p><a href="/production.html">How these dependencies were checked</a></p></section>
@@ -241,7 +242,7 @@
 <tr><th scope="row">Three.js</th><td>A JavaScript 3D library for the browser. SceneView’s stable target is Android; its web viewer is Alpha.</td></tr>
 </tbody></table>
 <p><a href="/docs/comparison/">Read the comparison</a></p>
-<div class="actions"><a class="btn btn--secondary" href="/docs/quickstart/">Android quickstart</a><a href="/playground.html">Playground</a><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
+<div class="actions"><a class="btn btn--secondary" href="/docs/quickstart/">Android quickstart</a><a class="btn btn--secondary" href="/playground.html">Playground</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
 </section>
 </main>
 <footer class="site-footer">

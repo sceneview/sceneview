@@ -46,14 +46,14 @@
       const rows = apps.filter(app => gallery ? app.homeOnly : !app.homeOnly).map(app => {
         const row = document.createElement('article'); row.className = 'card app-card';
         if (gallery) {
-          const image = document.createElement('img'); image.src = app.screenshot; image.alt = app.name + ' app capture'; image.loading = 'lazy'; image.className = 'app-shot';
+          const image = document.createElement('img'); image.src = app.screenshot; image.alt = app.name + ' app capture'; image.decoding = 'async'; image.className = 'app-shot';
           const title = document.createElement('h3'); title.textContent = app.name;
           const description = document.createElement('p'); description.textContent = app.description;
           const link = document.createElement('a'); link.href = app.links[0].url; link.textContent = 'Get ' + app.name + ' on Google Play';
           const shots = [image];
           if (app.screenshotDark) {
             // The capture follows the theme: a dark app screen on the dark site.
-            const dark = document.createElement('img'); dark.src = app.screenshotDark; dark.alt = image.alt; dark.loading = 'lazy';
+            const dark = document.createElement('img'); dark.src = app.screenshotDark; dark.alt = image.alt; dark.decoding = 'async';
             image.className += ' theme-light-only'; dark.className = 'app-shot theme-dark-only'; shots.push(dark);
           }
           row.append(...shots, title, description, link); return row;
