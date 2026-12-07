@@ -49,7 +49,7 @@ Full API reference: [`llms.txt`](./llms.txt).
 
 ## Conventions
 
-- **UI**: read [`DESIGN.md`](./DESIGN.md) before any UI, page or style change: the one design reference (rules, slop list, process).
+- **UI**: read [`DESIGN.md`](./DESIGN.md) before any UI, page or style change: the one design reference (creative direction, engineering fundamentals, review gates). Aesthetic effects are never a blocker; only real defects are (crash, clipped text, unreadable contrast, broken link, console error, performance regression).
 - **Changelog**: one fragment per PR, `changelog.d/<issue-or-pr>-<slug>.md` with a
   `<!-- category: Fixed -->` tag. `CHANGELOG.md` is generated — never hand-edit it, same
   for `gpt/knowledge-*.md` and every `CREDITS.md` (licence compliance).
