@@ -6,6 +6,7 @@ import io.github.sceneview.demo.CameraChainReplay.GRADING_TO_MATERIAL
 import io.github.sceneview.demo.CameraChainReplay.REC2020_TO_REC709
 import io.github.sceneview.demo.CameraChainReplay.REC709_TO_REC2020
 import io.github.sceneview.demo.CameraChainReplay.cameraToBuffer
+import io.github.sceneview.demo.CameraChainReplay.cameraToScene
 import io.github.sceneview.demo.CameraChainReplay.luminance
 import io.github.sceneview.demo.CameraChainReplay.inverseFilmic
 import io.github.sceneview.demo.CameraChainReplay.srgbToLinearExact
@@ -192,10 +193,14 @@ class ArOverlayColourChainTest {
     fun `the float replay round-trips a 17 cubed sRGB grid`() {
         for (r in 0..16) for (g in 0..16) for (b in 0..16) {
             val source = floatArrayOf(r / 16f, g / 16f, b / 16f)
-            val scene = cameraToBuffer(source)
-            assertTrue("non-negative float buffer", scene.all { it.isFinite() && it >= 0f })
-            val out = screen(scene)
-            for (c in 0..2) assertEquals("($r,$g,$b)[$c]", source[c], out[c], 1f / 255f)
+            // The analytic inverse holds to one code everywhere.
+            val analytic = screen(cameraToScene(source))
+            for (c in 0..2) assertEquals("($r,$g,$b)[$c]", source[c], analytic[c], 1f / 255f)
+            // The buffer clamp adds the SDK's separate small cyan error (1.37/255 for #00FFFF).
+            val buffer = cameraToBuffer(source)
+            assertTrue("non-negative float buffer", buffer.all { it.isFinite() && it >= 0f })
+            val shown = screen(buffer)
+            for (c in 0..2) assertEquals("clamped ($r,$g,$b)[$c]", source[c], shown[c], 1.5f / 255f)
         }
     }
 

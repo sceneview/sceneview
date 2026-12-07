@@ -48,12 +48,19 @@ internal object CameraChainReplay {
     )
 
     /** The sRGB-encoded camera colour [srgb] (r, g, b in 0..1) as it lands in the HDR buffer. */
-    fun cameraToBuffer(srgb: FloatArray): FloatArray {
+    fun cameraToBuffer(srgb: FloatArray): FloatArray = cameraToScene(srgb).let { scene ->
+        FloatArray(3) { max(scene[it], 0f) }
+    }
+
+    /**
+     * The shader's analytic inverse before the buffer clamp. At the D65-adapted gamut edge a vivid
+     * cyan needs a slightly negative red, which [cameraToBuffer] clips (`CameraStreamColorContractTest`).
+     */
+    fun cameraToScene(srgb: FloatArray): FloatArray {
         val working = DISPLAY_TO_GRADING * FloatArray(3) { srgbToLinearExact(srgb[it]) }
         val l = luminance(working)
         if (l <= 0f) return FloatArray(3)
-        val scene = GRADING_TO_MATERIAL * FloatArray(3) { working[it] * inverseFilmic(l) / l }
-        return FloatArray(3) { max(scene[it], 0f) }
+        return GRADING_TO_MATERIAL * FloatArray(3) { working[it] * inverseFilmic(l) / l }
     }
 
     /** Filament 1.77.3's Rec.2020 luminance weights (ColorSpaceUtils.h). */
