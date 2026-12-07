@@ -43,6 +43,10 @@
   --brand-wif-text: #E5714F;
   --brand-shopify: #3FBF85;
   --brand-shopify-text: #3FBF85;
+  --specular: rgba(255,255,255,0.10);
+  --stage-glow: rgba(125,155,255,0.14);
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.28), 0 8px 24px rgba(0,0,0,0.22);
+  --shadow-stage: 0 20px 56px rgba(0,0,0,0.52), 0 4px 16px rgba(0,0,0,0.32);
   --shadow-float: 0 4px 12px rgba(0,0,0,0.4);
   --shadow-sheet: 0 12px 40px rgba(0,0,0,0.5);
   --space-4: 4px;
@@ -67,6 +71,12 @@
   --size-row: 116px;
   --size-content-max: 480px;
   --size-page-max: 1280px;
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 420ms;
+  --motion-stage: 640ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
   --font-web: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -125,6 +135,10 @@
     --brand-wif-text: #A8361A;
     --brand-shopify: #0B6E41;
     --brand-shopify-text: #0B6E41;
+    --specular: rgba(255,255,255,0.85);
+    --stage-glow: rgba(19,70,209,0.07);
+    --shadow-card: 0 1px 2px rgba(15,23,42,0.06), 0 8px 24px rgba(15,23,42,0.08);
+    --shadow-stage: 0 20px 48px rgba(15,23,42,0.12), 0 4px 12px rgba(15,23,42,0.06);
     --shadow-float: 0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
     --shadow-sheet: 0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
   }
@@ -173,6 +187,10 @@
   --brand-wif-text: #A8361A;
   --brand-shopify: #0B6E41;
   --brand-shopify-text: #0B6E41;
+  --specular: rgba(255,255,255,0.85);
+  --stage-glow: rgba(19,70,209,0.07);
+  --shadow-card: 0 1px 2px rgba(15,23,42,0.06), 0 8px 24px rgba(15,23,42,0.08);
+  --shadow-stage: 0 20px 48px rgba(15,23,42,0.12), 0 4px 12px rgba(15,23,42,0.06);
   --shadow-float: 0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
   --shadow-sheet: 0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
 }
