@@ -40,7 +40,7 @@ class ARPlacementDemoTest {
     @Test
     fun handoff_namesTheModel_andHidesSourceModesAndResetBeforePlacement() {
         show(modelHandoff = true)
-        composeRule.onNodeWithText("Vespa ET3").assertIsDisplayed()
+        composeRule.onNodeWithText(subject.displayName).assertIsDisplayed()
         composeRule.onNodeWithText("Built-in model").assertDoesNotExist()
         composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertDoesNotExist()
         composeRule.onNodeWithText("Reset").assertDoesNotExist()
@@ -70,7 +70,7 @@ class ARPlacementDemoTest {
     fun catalogue_keepsDemoTitleSourceModeBarAndDisabledReset() {
         show(modelHandoff = false)
         composeRule.onNodeWithText("Place a model").assertExists()
-        composeRule.onNodeWithText("Vespa ET3").assertDoesNotExist()
+        composeRule.onNodeWithText(subject.displayName).assertDoesNotExist()
         composeRule.onNodeWithText("Built-in model").assertIsDisplayed()
         composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("Reset").assertIsDisplayed().assertIsNotEnabled()

@@ -9,10 +9,10 @@ import org.junit.Test
 /** Picker dimensions are physical estimates, not measured claims or a universal preview size. */
 class PlacementCatalogueCoverageTest {
     @Test
-    fun `Vespa opens a car-free catalogue with every surprise subject`() {
-        assertEquals("models/vespa_et3.glb", BUNDLED_PLACEMENT_MODELS.first().assetLocation)
+    fun `the Air Jordan opens a car-free catalogue with every surprise subject`() {
+        assertEquals("models/air_jordan_1.glb", BUNDLED_PLACEMENT_MODELS.first().assetLocation)
         assertEquals(DemoSubjects.arPicker.map { it.assetPath }, BUNDLED_PLACEMENT_MODELS.map { it.assetLocation })
-        assertEquals(11, BUNDLED_PLACEMENT_MODELS.size)
+        assertEquals(12, BUNDLED_PLACEMENT_MODELS.size)
         assertTrue(BUNDLED_PLACEMENT_MODELS.none { it.assetLocation.contains("car_concept") })
     }
 
