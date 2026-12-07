@@ -60,6 +60,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -318,6 +319,7 @@ private fun HomeHeroStage(
                 kotlin.math.cos(angle) * distance,
             ),
             center = center,
+            up = io.github.sceneview.math.Direction(0f, 1f, 0f),
         )
     }
     SideEffect {

@@ -1669,7 +1669,7 @@ private fun VariantsSection(
     val firstFrame = rememberFirstFrameState(engine)
     firstFrame.holdUntilModels(loader, instancesLoaded = instance != null)
     val variants = remember(instance, selected) {
-        instance?.materialVariantNames.orEmpty()
+        instance?.materialVariantNames.orEmpty().toList()
     }
     LaunchedEffect(instance, variant) {
         val model = instance ?: return@LaunchedEffect
