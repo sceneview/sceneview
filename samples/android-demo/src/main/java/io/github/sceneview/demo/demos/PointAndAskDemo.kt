@@ -189,9 +189,9 @@ private class AskFramePreview(
 private data class PropSpec(val asset: String, val label: String, val scaleUnits: Float)
 
 /** Drop-3D mode's picker options, in display order; the first is the default. */
-private val DROP_PROPS = listOf(
-    PropSpec(asset = DemoSubjects.pointAndAsk.assetPath, label = DemoSubjects.pointAndAsk.displayName, scaleUnits = DemoSubjects.pointAndAsk.realSizeMetres),
-)
+private val DROP_PROPS = DemoSubjects.pointAndAskProps.map { subject ->
+    PropSpec(asset = subject.assetPath, label = subject.displayName, scaleUnits = subject.realSizeMetres)
+}
 
 /**
  * One long-press placement: a real-world anchor carrying whichever [PropSpec] was selected

@@ -57,18 +57,18 @@ class DemoSubjectsTest(unittest.TestCase):
     def test_screen_casting_and_physical_dimensions(self):
         expected = {
             "modelViewer": ("khronos_chronograph_watch", .05),
-            "lighting": ("moto_helmet_v2", .35),
+            "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
-            "cameraGestures": ("vespa_et3", 1.8),
+            "cameraGestures": ("canon_at1", .15),
             "contactShadows": ("khronos_lantern", .5),
-            "secondaryCamera": ("canon_at1", .15),
+            "secondaryCamera": ("moto_helmet_v2", .35),
             "materialOcclusion": ("shiba", .7),
-            "pointAndAsk": ("kitchenaid_stand_mixer", .4),
-            "arPlacement": ("vespa_et3", 1.8),
-            "arSurfaces": ("vespa_et3", 1.8),
-            "arCloudAnchor": ("phoenix_bird", .6),
-            "arCollaborative": ("phoenix_bird", .6),
-            "arGeospatial": ("khronos_lantern", .5),
+            "pointAndAsk": ("canon_at1", .15),
+            "arPlacement": ("air_jordan_1", .3),
+            "arSurfaces": ("khronos_diffuse_transmission_plant", .6),
+            "arCloudAnchor": ("khronos_lantern", .5),
+            "arCollaborative": ("khronos_lantern", .5),
+            "arGeospatial": ("vespa_et3", 1.8),
             "arRecordPlayback": ("air_jordan_1", .3),
             "rerun": ("canon_at1", .15),
             "arDebug": ("smeg_toaster", .3),
@@ -93,7 +93,7 @@ class DemoSubjectsTest(unittest.TestCase):
                 self.assertIn(f"`{path}`", credits)
 
     def test_variants_subjects_have_real_variant_mappings(self):
-        self.assertIn("val materialVariants = listOf(shoe, modelViewer)", REGISTRY.read_text())
+        self.assertIn("val materialVariants = listOf(shoe, chronograph)", REGISTRY.read_text())
         for stem, count in [("khronos_materials_variants_shoe", 3), ("khronos_chronograph_watch", 4)]:
             with self.subTest(model=stem):
                 header = glb_header(stem + ".glb")
@@ -107,7 +107,7 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertNotIn("Torched Graphite", source)
         self.assertIn("DemoSubjects.materialVariants", source)
 
-    def test_surprise_has_the_requested_eleven_subjects(self):
+    def test_surprise_has_the_requested_twelve_subjects(self):
         source = REGISTRY.read_text()
         section = source[source.index("val surprise = listOf("):source.index("val arPicker")]
         names = re.findall(r'val (\w+) = DemoSubject', source)
@@ -118,6 +118,7 @@ class DemoSubjectsTest(unittest.TestCase):
             "khronos_chronograph_watch", "khronos_lantern", "khronos_iridescent_dish",
             "dji_mavic_3_v2", "moto_helmet_v2", "vespa_et3", "canon_at1", "phoenix_bird",
             "khronos_materials_variants_shoe", "khronos_diffuse_transmission_plant", "khronos_sunglasses",
+            "air_jordan_1",
         )}, selected_paths)
 
     def test_grounding_and_labels_use_loaded_bounds(self):

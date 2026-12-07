@@ -21,6 +21,6 @@ class DemoModelVarietyTest {
         assertEquals(DemoSubjects.lighting.assetPath, LightingStage.HERO_MODEL)
         assertEquals(DemoSubjects.cameraPath.assetPath, CAMERA_PATH_SUBJECT_ASSET)
         assertEquals(DemoSubjects.arPlacement.assetPath, QUICK_PLACE_ASSET)
-        assertEquals(1.8f, DemoSubjects.arPlacement.realSizeMetres, 0f)
+        assertEquals(0.3f, DemoSubjects.arPlacement.realSizeMetres, 0f)
     }
 }
