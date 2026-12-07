@@ -1,7 +1,9 @@
 pluginManagement {
     repositories {
-        mavenCentral()
-        gradlePluginPortal()
+        // Google Maven first, filtered to the groups it hosts (#5328): Gradle asks
+        // each repository in order, so with Maven Central first every Android
+        // plugin marker was requested there before Google, and a 429 from Central
+        // failed the build even though Google had the artifact.
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -9,6 +11,8 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        mavenCentral()
+        gradlePluginPortal()
     }
 }
 
@@ -26,8 +30,18 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         mavenLocal()
+        // Same order and filter as pluginManagement (#5328). The nightly of
+        // 2026-12-07 failed on `androidx.test.ext:junit:1.3.0`: Gradle asked
+        // Maven Central first, got a 429, and never reached Google Maven, which
+        // hosts every androidx artifact. Groups outside the filter never query Google.
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
-        google()
     }
 }
 rootProject.name = "SceneView"
