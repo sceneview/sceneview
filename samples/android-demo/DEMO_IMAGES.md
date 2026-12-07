@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue (2026-12-04): **46 demos: 26 Image and 20 explicit Missing entries**. Ten set A captures supplied by the parent session are now connected; Cloud Anchor, Geospatial and Camera stabilization remain Missing for the reasons below. Outstanding: the 20 captures in the handoff table, Android compilation and Compose/Robolectric execution in CI, and catalogue visual review. This session runs direct JVM checks only, with no Gradle, image edits, device actions or Git writes; committing and PR creation belong to the parent session.
+Current catalogue (2026-12-04): **46 demos: 28 Image and 18 explicit Missing entries**. Ten set A captures supplied by the parent session are now connected; Cloud Anchor, Geospatial and Camera stabilization remain Missing for the reasons below. Outstanding: the 18 captures in the handoff table, Android compilation and Compose/Robolectric execution in CI, and catalogue visual review. This session runs direct JVM checks only, with no Gradle, image edits, device actions or Git writes; committing and PR creation belong to the parent session.
 
 ## Set A captures — 2026-12-04
 
@@ -55,11 +55,11 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-geospatial-anchors` | A; L in search: `preview_ar_geospatial_anchors_light/preview_ar_geospatial_anchors_dark` (P:57); H: —; N: same preview (N:103) | One-metre graphite Car Concept in terrain and rooftop modes | Existing no-image state | **missing — Pixel 4a unsupported; compatible device outdoors required** |
 | `ar-image` | A; L in search: `preview_ar_image_light/preview_ar_image_dark` (P:60); H: —; N: same preview (N:103) | Tracked printed picture with procedural/cobalt-butterfly.glb (`demos/ARImageDemo.kt:503,550`) | neutral card background + existing name | **missing** |
 | `ar-image-stabilization` | A; L in search: no image; H: —; N: no image | One-metre graphite Car Concept with stabilization comparison | Existing no-image state | **missing — Capture on a real floor: the ARCore replay leaves the car floating without a shadow.** |
-| `ar-measure` | A; L in search: `preview_ar_measure_light/preview_ar_measure_dark` (P:62); H: —; N: same preview (N:103) | Camera, then two tapped endpoints and a dimension; no default GLB (`demos/ARMeasureDemo.kt`) | neutral card background + existing name | **missing** |
+| `ar-measure` | A; L in search: `preview_ar_measure_light/preview_ar_measure_dark` (P:62); H: —; N: same preview (N:103) | Camera, then two tapped endpoints and a dimension; no default GLB (`demos/ARMeasureDemo.kt`) | `preview_ar_measure_light.webp` / `preview_ar_measure_dark.webp` | **captured — 2026-12-07, Pixel 4a (floor replay)** |
 | `ar-ml-object-label` | A; L in search: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Camera with ML Kit object labels; no default GLB (`demos/ARMLObjectLabelDemo.kt`) | neutral card background + existing name | **missing** |
-| `ar-orbital` | A; L in search: `preview_ar_orbital_light/preview_ar_orbital_dark` (P:64); H: —; N: separate animated butterfly scene (N:100,224) | Garden of procedural cobalt butterflies (`demos/OrbitalARDemo.kt:606`) | `preview_ar_orbital_light.webp` / `preview_ar_orbital_dark.webp` | — |
+| `ar-orbital` | A; L in search: `preview_ar_orbital_light/preview_ar_orbital_dark` (P:64); H: —; N: separate animated butterfly scene (N:100,224) | Garden of procedural cobalt butterflies (`demos/OrbitalARDemo.kt:606`) | `preview_ar_orbital_light.webp` / `preview_ar_orbital_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-people-occlusion` | A; L in search: `preview_ar_people_occlusion_light/preview_ar_people_occlusion_dark` (P:67); H: —; N: same preview (N:103) | One-metre graphite Car Concept with people comparison | Existing no-image state | **missing — set A capture pending** |
-| `ar-placement` | A; L in search: `preview_ar_placement_light/preview_ar_placement_dark` (P:68); X: same preview (X:601); H: —; N: room + Sloane sofa collage (N:154) | One-metre graphite Car Concept first; approved six-model picker | `preview_ar_placement_light.webp` / `preview_ar_placement_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
+| `ar-placement` | A; L in search: `preview_ar_placement_light/preview_ar_placement_dark` (P:68); X: same preview (X:601); H: —; N: room + Sloane sofa collage (N:154) | One-metre graphite Car Concept first; approved six-model picker | `preview_ar_placement_light.webp` / `preview_ar_placement_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-plane-node` | A; L in search: `preview_ar_plane_node_light/preview_ar_plane_node_dark` (P:69); H: —; N: same preview (N:103) | Camera with one cube marker per detected plane (`demos/ARPlaneNodeDemo.kt:249`) | neutral card background + existing name | **missing** |
 | `ar-point-cloud` | A; L in search: `preview_ar_point_cloud_light/preview_ar_point_cloud_dark` (P:71); H: —; N: same preview (N:103) | Live camera feature points; no GLB (`demos/ARPointCloudDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-pool` | A; L in search: `preview_ar_pool_light/preview_ar_pool_dark` (P:73); H: —; N: same preview (N:103) | Procedural Family pool, Garden scale (8 × 4 m), white liner (`demos/ARPoolDemo.kt:213`) | `preview_ar_pool_light.webp` / `preview_ar_pool_dark.webp` | — |
@@ -67,9 +67,9 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-rerun` | A; L in search: `preview_ar_rerun_light/preview_ar_rerun_dark` (P:75); H: —; N: same preview (N:103) | Scan landing page; bundled session replay available without camera (`demos/ARRerunDemo.kt; ../DemoRegistry.kt:229`) | `preview_ar_rerun_light.webp` / `preview_ar_rerun_dark.webp` | — |
 | `ar-scene-semantics` | A; L in search: `preview_ar_scene_semantics_light/preview_ar_scene_semantics_dark` (P:76); H: —; N: same preview (N:103) | Camera semantic labels and outdoor legend; no GLB (`demos/ARSceneSemanticsDemo.kt:121`) | neutral card background + existing name | **missing** |
 | `ar-splat-room` | A; L in search: `preview_ar_splat_room_light/preview_ar_splat_room_dark` (P:77); H: —; N: same preview (N:103) | Rerun room-dollhouse mode; user recording or empty state (`demos/ARRerunDemo.kt; ../fragments/ArSplatRoomFragment.kt`) | `preview_ar_splat_room_light.webp` / `preview_ar_splat_room_dark.webp` | — |
-| `ar-surfaces` | A; L in search: `preview_ar_surfaces_light/preview_ar_surfaces_dark` (P:70); H: —; N: same preview (N:103) | One-metre graphite Car Concept on the detected floor | `preview_ar_surfaces_light.webp` / `preview_ar_surfaces_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
+| `ar-surfaces` | A; L in search: `preview_ar_surfaces_light/preview_ar_surfaces_dark` (P:70); H: —; N: same preview (N:103) | One-metre graphite Car Concept on the detected floor | `preview_ar_surfaces_light.webp` / `preview_ar_surfaces_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-xr` | A; L in search: `preview_ar_hand_tracking_light/preview_ar_hand_tracking_dark` (P:59); H: —; N: same preview (N:103) | Default Hands mode: static reference hand skeleton on phones (`demos/ARHandTrackingDemo.kt:45; ../fragments/ArXrFragment.kt`) | neutral card background + existing name | **missing** |
-| `ask-ar` | A; L in search: `preview_ask_ar_light/preview_ask_ar_dark` (P:66); H: —; N: room + drawn dimension collage (N:157) | Camera question flow and measured footprint; no sofa mesh | Existing no-image state | **missing — set A capture pending** |
+| `ask-ar` | A; L in search: `preview_ask_ar_light/preview_ask_ar_dark` (P:66); H: —; N: room + drawn dimension collage (N:157) | Camera question flow and measured footprint; no sofa mesh | `preview_ask_ar_light.webp` / `preview_ask_ar_dark.webp` | **captured — 2026-12-07, Pixel 4a (floor replay)** |
 | `camera-gestures` | L: `preview_camera_gestures_light/preview_camera_gestures_dark` (P:78); H: —; N: same preview (N:103) | One grounded, one-metre graphite Car Concept | `preview_camera_gestures_light.webp` / `preview_camera_gestures_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
 | `camera-path` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: street + Peugeot 2008 collage (N:155) | Graphite Car Concept | `preview_camera_path_light.webp` / `preview_camera_path_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
 | `contact-shadow-preview` | L: `preview_contact_shadow_preview_light/preview_contact_shadow_preview_dark` (P:79); H: —; N: table + SMEG toaster collage (N:156) | Car comparison and wall clock | `preview_contact_shadow_preview_light.webp` / `preview_contact_shadow_preview_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
@@ -131,6 +131,15 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 | Push notifications | Text and notification glyph only; no demo image to migrate. |
 | Panels framed Geometry picture | Also reads Geometry's canonical image, instead of a direct drawable reference. |
 
+## Floor replay captures — 2026-12-07
+
+Source for five pairs: **Pixel 4a**, debug build `io.github.sceneview.demo.retour3d` (4.79.0-qa), ARCore replay of a new hand-held recording of a parquet floor (`ar-session-20261207-122832.mp4`, 32 s, no furniture seat in any frame), captured **2026-12-07**, without UI (Full screen where the demo has it) and cropped to **800 × 640**. The camera image is identical in both themes, as for the set A replays.
+
+- **`ar-measure`:** first point tapped during the replay, second on its last frame; both endpoints and the 3 ft 5 in dimension in frame.
+- **`ask-ar`:** the “How far is that wall?” suggestion; the handwritten answer and its arrow in the room. No sofa mesh.
+- **`ar-orbital`, `ar-surfaces`, `ar-placement`:** recaptured because the 2026-12-04 pictures showed an office chair (wheel base, armrest) in the room. Same subjects: four butterflies; the detected-floor dots and reticle; the Car Concept on the floor.
+- The replay still has no contact shadow under a placed model; Cloud Anchor and Camera stabilization stay Missing for that reason.
+
 ## Missing images — real-phone capture handoff
 
 Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a landscape-compatible 5:4 crop with the result in the centre and enough margin for square list crops; keep the phone frame and unrelated UI out of the media. Capture the full phone screen as evidence as well.
@@ -140,13 +149,11 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 | `ar-cloud-anchor` | Capture a real hosted Cloud Anchor session; replay leaves the car floating without a shadow. | Grounded car, real surface and contact shadow. |
 | `ar-image-stabilization` | Capture on a real floor: the ARCore replay leaves the car floating without a shadow. | Grounded car, real floor and contact shadow, with stabilization comparison. |
 | `ar-geospatial-anchors` | Capture outdoors on a compatible device; Pixel 4a reports “This phone doesn't support Geospatial anchors”. | Grounded car and actual outdoor terrain/rooftop context. |
-| `ask-ar` | Capture the current camera answer and measured footprint without a sofa mesh. | Real question, measured footprint and supported answer in frame. |
 | `ar-body-tracker` | Capture the live front-camera pose skeleton over a person. | Whole visible torso/limbs and skeleton together; front camera, consented subject. |
 | `ar-depth-occlusion` | Capture a real surface hiding part of the placed concept car with depth occlusion enabled. | Keep the real foreground edge and the partly hidden virtual model in frame. |
 | `ar-depth-visualization` | Capture the real depth overlay on a room with near and far surfaces. | Near furniture edge and far wall in the same frame; overlay clearly visible. |
 | `ar-face` | Capture the tracked front-camera face mesh. | Face mesh fully in frame, with face/mesh alignment readable. |
 | `ar-image` | Capture the cobalt butterfly rising from the tracked picture. | Printed target and at least one full butterfly above it. |
-| `ar-measure` | Capture two measured points and their dimension in a real room. | Both endpoints and the complete dimension, with real surface context. |
 | `ar-ml-object-label` | Capture a detected real object with its ML Kit label. | One everyday object and its actual ML Kit label together. |
 | `ar-people-occlusion` | Capture a person hiding part of the placed concept car with people occlusion enabled. | Real person in front of the virtual model; visibly hidden portion, no face required. |
 | `ar-plane-node` | Capture the cube markers on detected real planes. | Floor and table planes with their cube markers; avoid an empty scan. |
