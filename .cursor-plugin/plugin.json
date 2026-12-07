@@ -1,0 +1,39 @@
+{
+  "name": "sceneview",
+  "displayName": "SceneView 3D & AR",
+  "version": "4.79.0",
+  "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore) and the web (Filament.js, WebXR): API skills, a Kotlin rule and the sceneview-mcp server.",
+  "author": {
+    "name": "SceneView"
+  },
+  "homepage": "https://sceneview.dev/docs/ai-agents/",
+  "repository": "https://github.com/sceneview/sceneview",
+  "license": "Apache-2.0",
+  "logo": "./branding/exports/logo/logo-512.png",
+  "keywords": [
+    "3d",
+    "ar",
+    "augmented-reality",
+    "android",
+    "jetpack-compose",
+    "filament",
+    "arcore",
+    "webxr",
+    "gltf",
+    "glb"
+  ],
+  "category": "developer-tools",
+  "tags": [
+    "3d",
+    "ar",
+    "android",
+    "web"
+  ],
+  "skills": [
+    "./agents/sceneview/",
+    "./agents/sceneview-web/"
+  ],
+  "rules": "./agents/cursor/sceneview.mdc",
+  "mcpServers": "./.cursor-plugin/mcp.json",
+  "publisher": "SceneView"
+}
