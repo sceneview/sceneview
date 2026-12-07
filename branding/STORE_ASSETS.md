@@ -117,7 +117,6 @@ Assets live in `samples/android-demo/distribution/play-store/en-US/graphics/` an
 ### Colour and type
 
 Not repeated here: the M3 role table and the system font in [`DESIGN.md`](../DESIGN.md).
-The logo files still use gradients and are due to be flattened (`DESIGN.md` § *Logo*).
 
 ### Export instructions
 

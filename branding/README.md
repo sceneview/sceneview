@@ -1,12 +1,12 @@
 # SceneView Branding Assets
 
-> **Source of truth:** [`DESIGN.md`](../DESIGN.md). Colours, type, shape and the
-> Forbidden list are defined there and nowhere else — this file only lists the assets.
+> **Source of truth:** [`DESIGN.md`](../DESIGN.md). Colours, type and shape are
+> defined there and nowhere else — this file only lists the assets.
 
 ## Logo
 
 A flat isometric cube: three faces filled with solid tones of the M3 primary palette
-generated from `#005BC1`, no gradient, no glow, no shadow. See `DESIGN.md` § *Logo*.
+generated from `#005BC1`. See `DESIGN.md`.
 
 `logo.svg` is the shared construction on a 108-unit canvas: three inset, separated
 faces, without viewport brackets. `logo-dark.svg` changes only the right face to the
