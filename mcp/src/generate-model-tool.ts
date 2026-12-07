@@ -27,6 +27,7 @@ import {
   resumeFreeJob,
   validateFreeInput,
 } from "./generate-model-hosted.js";
+import { MESHY_MAX_PROMPT_LENGTH } from "./generate-model-meshy.js";
 import {
   checkSavePath,
   downloadGlb,
@@ -41,7 +42,6 @@ import {
   type LengthUnit,
   type ParametricPart,
 } from "./generate-model-parametric.js";
-import { MESHY_MAX_PROMPT_LENGTH } from "./generate-model-meshy.js";
 import { PACKAGE_VERSION } from "./generated/version.js";
 import {
   currentFreeJob,

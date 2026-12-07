@@ -455,7 +455,10 @@ function meshyRefusal(response: Response, body: unknown): GenerateModelError | u
   };
 }
 
-async function submitMeshy(job: GenerationJob, apiKey: string): Promise<string | GenerateModelError> {
+async function submitMeshy(
+  job: GenerationJob,
+  apiKey: string
+): Promise<string | GenerateModelError> {
   // Meshy assigns the ID. Without a definitive refusal there is no safe second POST,
   // even after a crash between recording the marker and sending the request.
   if (!claimStep(job, "meshy-dispatch", {})) {

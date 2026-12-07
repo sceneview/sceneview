@@ -14,7 +14,7 @@ import {
 
 const ORIGIN = "https://ar.sceneview.dev";
 export const FREE_TIER_ENDPOINT = `${ORIGIN}/v4/mcp/generate`;
-export const FREE_TIER_WAITLIST_URL = "https://sceneview.github.io/teams.html#contact";
+export const FREE_TIER_WAITLIST_URL = "https://sceneview.dev/teams.html#contact";
 export const FREE_TIER_LABEL = "free (TRELLIS.2 512, SceneView free tier)";
 const DEFAULT_POLL_MS = 60_000;
 const HTTP_TIMEOUT_MS = 8_000;

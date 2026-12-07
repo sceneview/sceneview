@@ -247,7 +247,7 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Run the local stdio package to generate with your own Tripo or Runware account.
+what the [remote connector](#use-as-a-remote-connector) above points at. Run the local stdio package to generate with your own Tripo, Runware or Meshy account.
 
 ---
 
