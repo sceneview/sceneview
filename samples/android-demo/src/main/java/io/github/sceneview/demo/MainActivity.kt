@@ -67,6 +67,7 @@ import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
 import io.github.sceneview.sample.common.update.SharedPreferencesUpdatePromptStore
 import io.github.sceneview.sample.common.update.UpdatePromptController
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -671,7 +672,9 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             // back gesture seeks (`enableOnBackInvokedCallback`), so the preview under the
             // finger is the screen shrinking back into its card, not a slide.
             enterTransition = {
-                if (isContainerTransform()) {
+                if (isCosmosNavigation()) {
+                    fadeIn(cosmosEnterMotion(motionEnabled))
+                } else if (isContainerTransform()) {
                     EnterTransition.None
                 } else {
                     slideInHorizontally(navMotion(motionEnabled)) { it / NAV_SLIDE_FRACTION } +
@@ -680,7 +683,9 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
             },
             exitTransition = {
-                if (isContainerTransform()) {
+                if (isCosmosNavigation()) {
+                    fadeOut(cosmosExitMotion(motionEnabled))
+                } else if (isContainerTransform()) {
                     ExitTransition.KeepUntilTransitionsFinished
                 } else {
                     slideOutHorizontally(navMotion(motionEnabled)) { -it / NAV_SLIDE_FRACTION } +
@@ -689,7 +694,9 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
             },
             popEnterTransition = {
-                if (isContainerTransform()) {
+                if (isCosmosNavigation()) {
+                    fadeIn(cosmosEnterMotion(motionEnabled))
+                } else if (isContainerTransform()) {
                     EnterTransition.None
                 } else {
                     slideInHorizontally(navMotion(motionEnabled)) { -it / NAV_SLIDE_FRACTION } +
@@ -698,7 +705,9 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
             },
             popExitTransition = {
-                if (isContainerTransform()) {
+                if (isCosmosNavigation()) {
+                    fadeOut(cosmosExitMotion(motionEnabled))
+                } else if (isContainerTransform()) {
                     ExitTransition.KeepUntilTransitionsFinished
                 } else {
                     slideOutHorizontally(navMotion(motionEnabled)) { it / NAV_SLIDE_FRACTION } +
@@ -749,7 +758,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .demoContainerTransform(demoId = id, role = ContainerRole.Screen),
+                            .demoContainerTransform(demoId = id, role = ContainerRole.Screen)
+                            .then(if (id == "cosmos") Modifier.background(SceneViewTokens.Stage.background) else Modifier),
                     ) {
                         SampleTelemetry(sampleId = id) {
                             DemoRouter(id = id, onBack = onBack)
@@ -951,6 +961,24 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isContainerTransfo
     }
     return demo.arguments?.getString("id") == armed
 }
+
+/** Cosmos's surface cannot take part in the card overlay: leave Samples before showing it. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isCosmosNavigation(): Boolean =
+    (initialState.destination.route == "list" && targetState.arguments?.getString("id") == "cosmos") ||
+        (targetState.destination.route == "list" && initialState.arguments?.getString("id") == "cosmos")
+
+internal fun cosmosEnterMotion(enabled: Boolean): androidx.compose.animation.core.FiniteAnimationSpec<Float> =
+    if (enabled) androidx.compose.animation.core.tween(
+        durationMillis = SceneViewTokens.Duration.shortMillis,
+        delayMillis = SceneViewTokens.Motion.fadeThroughOutMillis,
+        easing = SceneViewTokens.Ease.expressive,
+    ) else androidx.compose.animation.core.snap()
+
+internal fun cosmosExitMotion(enabled: Boolean): androidx.compose.animation.core.FiniteAnimationSpec<Float> =
+    if (enabled) androidx.compose.animation.core.tween(
+        durationMillis = SceneViewTokens.Motion.fadeThroughOutMillis,
+        easing = SceneViewTokens.Ease.expressive,
+    ) else androidx.compose.animation.core.snap()
 
 private const val NAV_SLIDE_FRACTION = 6
 
