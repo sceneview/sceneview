@@ -1,6 +1,6 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** December 7, 2026
+**Last updated:** November 30, 2026
 
 ## Generating a model
 
@@ -12,9 +12,12 @@ The local package is free and runs without a SceneView account or subscription. 
 | Free | SceneView's service at `ar.sceneview.dev` receives the prompt or original image URL, the installation UUID, a timestamped job ID in the idempotency header, and the package name and version. Status requests send the job ID in the path and the installation UUID in a header. Cloudflare sees the caller's IP address. For text, OpenAI receives the prompt with framing instructions and produces a concept image. For a photo, its host and any redirect destinations receive the image request from the Worker. Runware receives the concept or photo bytes, model settings and a task UUID. Its file host receives the temporary GLB URL when the Worker copies the result. SceneView's maintainer pays for these requests. |
 | Tripo (`tripo`) | The local process sends the prompt or image URL and format hint, task type, model and quality settings to `api.tripo3d.ai` using your Tripo bearer key. Status requests send the Tripo task ID with the same key. Your Tripo account pays for generation. |
 | Runware (`trellis`) | The local process sends requests to `api.runware.ai` using your Runware bearer key. Text generation sends the prompt with framing instructions, task UUID and FLUX image settings. The 3D task sends that concept image URL or your original photo URL, a separate UUID, and TRELLIS.2 settings. Status queries identify the task by UUID. Your Runware account pays for the provider steps. |
-| Meshy (`meshy`) | The local process sends the prompt or image URL, the Meshy model and texture settings and the GLB output format to `api.meshy.ai` using your Meshy bearer key. Status requests send the Meshy task ID with the same key. Your Meshy account pays for generation (15 or 30 Meshy credits per model). Meshy keeps the generated files for 3 days. |
+| Meshy (`meshy`) | Your text prompt or image URL, the quality tier, and your own API key for that provider |
 
-A legacy `SCENEVIEW_FREE_GENERATION_ENDPOINT` pointing elsewhere blocks free requests until the setting is removed. A supplied image URL can include a signed query that grants access to the photo. The host serving that image sees its URL when it is fetched. A model download likewise sends the result URL to its file host, including when the local package downloads it for scaling or saving. The MCP client can retain the input, provider identifiers, results, links and local output path in conversation history or logs. Those copies and downloads follow the recipient's settings. Tripo, Runware, Meshy, OpenAI and file hosts set their own retention periods.
+A legacy `SCENEVIEW_FREE_GENERATION_ENDPOINT` pointing elsewhere blocks free requests until the setting is removed. A supplied image URL can include a signed query that grants access to the photo. The host serving that image sees its URL when it is fetched. A model download likewise sends the result URL to its file host, including when the local package downloads it for scaling or saving. The MCP client can retain the input, provider identifiers, results, links and local output path in conversation history or logs. Those copies and downloads follow the recipient's settings. Tripo, Runware, OpenAI and file hosts set their own retention periods.
+
+- `generate_3d_model` contacts a generation provider only when you call it with that provider's key set (`TRIPO_API_KEY`, `RUNWARE_API_KEY` or `MESHY_API_KEY`). The request goes from the MCP server process straight to that provider, never through SceneView, and only to the one provider used for that call.
+- What the provider does with your prompt, image and generated model is governed by its own privacy policy and terms, under your account with it.
 
 ### On the machine running the local MCP server
 
