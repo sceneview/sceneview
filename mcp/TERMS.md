@@ -1,6 +1,6 @@
 # Terms of Service — sceneview-mcp
 
-**Last updated:** April 8, 2026
+**Last updated:** December 7, 2026
 
 ## 1. Acceptance of Terms
 
