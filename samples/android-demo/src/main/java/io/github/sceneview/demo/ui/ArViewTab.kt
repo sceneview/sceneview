@@ -10,7 +10,6 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,8 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -467,214 +464,206 @@ internal fun ArLauncherScreen(
     // most of a second, so the transition was never drawn. Only the rows on screen exist now;
     // the scroll position is saved with the list state, as it was with the scroll state.
     //
-    // Keep Featured on one first page. Other sections stay lazy and start after that page.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val firstPageHeight = maxHeight - 12.dp
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = rememberLazyListState(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 12.dp,
-                bottom = LIST_BOTTOM_GUTTER,
-            ),
-        ) {
-            // Compact hero — icon + title on one line, tagline below. Cards
-            // get the screen real estate, not chrome.
-            item(key = "featured-page", contentType = "featured-page") {
-                Column(Modifier.fillMaxWidth().heightIn(min = firstPageHeight)) {
-                    Row(
+    // Featured and the catalogue share one vertical scroll and the same two-column grid.
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = rememberLazyListState(),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 12.dp,
+            bottom = LIST_BOTTOM_GUTTER,
+        ),
+    ) {
+        // Compact hero — icon + title on one line, tagline below. Cards
+        // get the screen real estate, not chrome.
+        item(key = "featured-page", contentType = "featured-page") {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .background(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
-                                        ),
+                            .size(56.dp)
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
                                     ),
-                                    shape = RoundedCornerShape(16.dp),
                                 ),
-                            contentAlignment = Alignment.Center,
+                                shape = RoundedCornerShape(16.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.ViewInAr,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ar_experiences_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.ar_experiences_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Status line + CTA
+                Surface(
+                    modifier = Modifier
+                        .padding(top = AR_LAUNCHER_SECTION_GAP)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (arSupported || isChecking) {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(
-                                Icons.Filled.ViewInAr,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
+                            if (isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (arSupported) {
+                                        Icons.Filled.CheckCircle
+                                    } else {
+                                        Icons.Filled.Close
+                                    },
+                                    contentDescription = null,
+                                    tint = if (arSupported) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                             Text(
-                                text = stringResource(R.string.ar_experiences_title),
-                                style = MaterialTheme.typography.headlineSmall,
+                                text = statusMessage,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Text(
-                                text = stringResource(R.string.ar_experiences_tagline),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
-                    }
 
-                    // Status line + CTA
-                    Surface(
-                        modifier = Modifier
-                            .padding(top = AR_LAUNCHER_SECTION_GAP)
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (arSupported || isChecking) {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        } else {
-                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-                        },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        if (checkFailed) {
+                            OutlinedButton(
+                                onClick = onCheckAgain,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
                             ) {
-                                if (isChecking) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = if (arSupported) {
-                                            Icons.Filled.CheckCircle
-                                        } else {
-                                            Icons.Filled.Close
-                                        },
-                                        contentDescription = null,
-                                        tint = if (arSupported) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.error
-                                        },
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
+                                Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        if (showCta) {
+                            if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
                                 Text(
-                                    text = statusMessage,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-
-                            if (checkFailed) {
-                                OutlinedButton(
-                                    onClick = onCheckAgain,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp),
-                                    shape = RoundedCornerShape(percent = 50),
-                                ) {
-                                    Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                            if (showCta) {
-                                if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
-                                    Text(
-                                        text = stringResource(
-                                            if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
-                                            else R.string.ar_permission_fallback_subtitle,
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Button(
-                                    onClick = {
-                                        when {
-                                            cameraGranted -> onStartArSession()
-                                            cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
-                                            else -> onRequestCamera()
-                                        }
-                                    },
-                                    enabled = ctaEnabled,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp),
-                                    shape = RoundedCornerShape(percent = 50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    text = stringResource(
+                                        if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
+                                        else R.string.ar_permission_fallback_subtitle,
                                     ),
-                                ) {
-                                    Icon(
-                                        Icons.Filled.ViewInAr,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(ctaLabel)
-                                }
-                                if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
-                                    TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
-                                        Text(stringResource(R.string.ar_permission_allow))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Featured section title — kept under the existing `ar_try_an_ar_demo`
-                    // string (translated as "Featured" in en, "Mises en avant" in fr, …)
-                    // because the legacy callers / a11y bots key off it.
-                    ArSectionTitle(
-                        text = stringResource(R.string.ar_featured_section),
-                        gapAbove = AR_LAUNCHER_SECTION_GAP,
-                    )
-                    // One horizontal shelf keeps every visible caption above the bottom navigation.
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = AR_LAUNCHER_SECTION_GAP)) {
-                        val cardWidth = (maxWidth - SceneViewTokens.Home.gridGutter) / AR_GRID_COLUMNS
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Home.gridGutter)) {
-                            items(featured, key = { it.id }) { demo ->
-                                DemoMediaCard(
-                                    demo = demo,
-                                    onClick = { onArDemoClick(demo.id) },
-                                    modifier = Modifier.width(cardWidth),
-                                    mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
-                                    rowPeers = { featured },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            Button(
+                                onClick = {
+                                    when {
+                                        cameraGranted -> onStartArSession()
+                                        cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
+                                        else -> onRequestCamera()
+                                    }
+                                },
+                                enabled = ctaEnabled,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Icon(
+                                    Icons.Filled.ViewInAr,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(ctaLabel)
+                            }
+                            if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
+                                TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.ar_permission_allow))
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            // The remaining sections begin below the first viewport, never as half a row.
-            remainingSections.forEachIndexed { index, (category, rows) ->
-                item(key = "section-$category", contentType = "section-title") {
-                    ArSectionTitle(
-                        text = stringResource(categoryDisplayNameRes(category)),
-                        // The first section keeps the 8 dp break after the featured grid.
-                        gapAbove = AR_LAUNCHER_SECTION_GAP +
-                            (if (index == 0) 8.dp else 0.dp) + AR_LAUNCHER_SECTION_GAP,
+                // Featured section title — kept under the existing `ar_try_an_ar_demo`
+                // string (translated as "Featured" in en, "Mises en avant" in fr, …)
+                // because the legacy callers / a11y bots key off it.
+                ArSectionTitle(
+                    text = stringResource(R.string.ar_featured_section),
+                    gapAbove = AR_LAUNCHER_SECTION_GAP,
+                )
+                featured.chunked(AR_GRID_COLUMNS).forEachIndexed { index, row ->
+                    ArDemoRow(
+                        row = row,
+                        onArDemoClick = onArDemoClick,
+                        modifier = Modifier.fillMaxWidth().padding(
+                            top = if (index == 0) AR_LAUNCHER_SECTION_GAP else SceneViewTokens.Home.gridGutter,
+                        ),
+                        compact = true,
                     )
                 }
-                arDemoRows(section = category, rows = rows, onArDemoClick = onArDemoClick)
             }
+        }
 
-            item(key = "end", contentType = "end") {
-                Spacer(Modifier.height(AR_LAUNCHER_SECTION_GAP + 12.dp))
+        // Continue directly into the unchanged catalogue cards.
+        remainingSections.forEachIndexed { index, (category, rows) ->
+            item(key = "section-$category", contentType = "section-title") {
+                ArSectionTitle(
+                    text = stringResource(categoryDisplayNameRes(category)),
+                    // The first section keeps the 8 dp break after the featured grid.
+                    gapAbove = AR_LAUNCHER_SECTION_GAP +
+                        (if (index == 0) 8.dp else 0.dp) + AR_LAUNCHER_SECTION_GAP,
+                )
             }
+            arDemoRows(section = category, rows = rows, onArDemoClick = onArDemoClick)
+        }
+
+        item(key = "end", contentType = "end") {
+            Spacer(Modifier.height(AR_LAUNCHER_SECTION_GAP + 12.dp))
         }
     }
 }
@@ -732,6 +721,7 @@ private fun ArDemoRow(
     row: List<DemoEntry>,
     onArDemoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     Row(
         modifier = modifier,
@@ -744,6 +734,9 @@ private fun ArDemoRow(
                 modifier = Modifier.weight(1f),
                 mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
                 rowPeers = { row },
+                // 16:10 saves ~21 dp per row at Pixel 4a width versus 4:3.
+                mediaAspect = if (compact) 16f / 10f else SceneViewTokens.Home.cardMediaAspect,
+                subtitleMaxLines = if (compact) 2 else Int.MAX_VALUE,
             )
         }
         repeat(AR_GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
