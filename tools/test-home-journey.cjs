@@ -119,7 +119,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(hero, /Android Stable · Filament PBR · ARCore/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
   assert.match(hero, /href="\/playground.html">Live Playground/);
-  assert.match(hero, /SceneView\(modifier = Modifier.fillMaxSize\(\)\) \{\s*ModelNode\(modelInstance = model\)/);
+  assert.match(hero.replace(/<[^>]+>/g, ''), /SceneView\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*ModelNode\(modelInstance = model\)/);
   assert.match(hero, /data-copy>Copy/);
   assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
   for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));

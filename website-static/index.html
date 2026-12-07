@@ -116,22 +116,22 @@
 <main id="main">
 <section class="hero-v4" aria-labelledby="hero-title">
 <div class="hero-cube-stage" aria-hidden="true">
-<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1600" height="900" fetchpriority="high" decoding="sync" alt="">
+<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1600" height="894" fetchpriority="high" decoding="sync" alt="">
 </div>
 <div class="hero-v4-copy">
-<p class="hero-eyebrow">Android Stable · Filament PBR · ARCore</p>
 <h1 id="hero-title">3D &amp; AR, composed.</h1>
 <p class="lead">Real-time Filament PBR and ARCore for Jetpack Compose, Web and Desktop.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" href="/playground.html">Live Playground</a>
 </div>
+<p class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Android Stable · Filament PBR · ARCore</p>
 <div class="hero-links"><a data-github href="https://github.com/sceneview/sceneview">GitHub <span data-github-stars>{{GITHUB_STARS}}</span></a><span aria-hidden="true">·</span><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Google Play demo ↗</a></div>
 </div>
 <div class="code-block hero-code">
 <div class="code-bar"><span>ModelScreen.kt · Jetpack Compose</span><button type="button" data-copy>Copy</button></div>
-<pre tabindex="0"><code>SceneView(modifier = Modifier.fillMaxSize()) {
-    ModelNode(modelInstance = model)
+<pre tabindex="0"><code><span class="tok-fn">SceneView</span>(<span class="tok-prop">modifier</span> = <span class="tok-kw">Modifier</span>.<span class="tok-fn">fillMaxSize</span>()) {
+    <span class="tok-fn">ModelNode</span>(<span class="tok-prop">modelInstance</span> = <span class="tok-ident">model</span>)
 }</code></pre>
 </div>
 </section>
@@ -173,7 +173,7 @@
 </section>
 <section class="section" id="explore"><h2>Explore in the browser</h2>
 <div class="app-grid">
-<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/demos-v4/thumb-playground.webp" width="1200" height="675" decoding="async" alt="SceneView Web 3D playground"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/demos-v4/thumb-web-demo.webp" width="1200" height="670" decoding="async" alt="Precision titanium skeleton chronograph watch lit in PBR cobalt on dark obsidian"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
 <article class="card"><a href="/view.html"><img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" decoding="async" alt="3D lens model transitioning from wireframe to PBR"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
 </div></section>
 <section class="section" id="built-with-sceneview"><h2>Built with SceneView</h2><p>See SceneView in apps for Android.</p>
