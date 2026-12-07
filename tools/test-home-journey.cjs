@@ -51,7 +51,7 @@ test('an unresolved install placeholder uses version.json before enabling Copy',
 async function homeFixture({constrained=false}={}) {
   const canvas=element({clientWidth:600,clientHeight:480}),poster=element();
   const slot=element({querySelector:selector=>selector==='canvas'?canvas:poster});
-  const choice=element({value:'CarConcept'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
+  const choice=element({value:'ChronographWatch'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
   const nodes={'home-demo':slot,'home-model':choice,'home-scale':slider,'home-scene-code':code,'home-scale-value':output,'home-scene-status':status};
   let enter, consent, loads=0, engine=0;
   const transforms=[], removed=[], handles=[],events={};
@@ -134,8 +134,8 @@ test('showcase pages exclude retired seating models', () => {
     assert.doesNotMatch(read(file), /Sheen Chair|SheenChair|Aiden/i, file);
   }
   const home = read('index.html');
-  assert.match(home, /models\/CarConcept\.glb/);
-  for (const name of ['CarConcept', 'SunglassesKhronos', 'MaterialsVariantsShoe']) {
+  assert.match(home, /models\/ChronographWatch\.glb/);
+  for (const name of ['ChronographWatch', 'SunglassesKhronos', 'MaterialsVariantsShoe']) {
     assert.ok(home.includes(`value="${name}"`));
   }
   const featured = read('view.html').split('id="vp-featured"')[1].split('</section>')[0];

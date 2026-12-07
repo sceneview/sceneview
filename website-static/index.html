@@ -145,7 +145,7 @@
     // engine and modelLoader come
     // from the SceneView scope
     rememberModelInstance(
-        modelLoader, "models/CarConcept.glb"
+        modelLoader, "models/ChronographWatch.glb"
     )?.let { model -&gt;
         ModelNode(
             modelInstance = model,
@@ -157,15 +157,15 @@
 <div class="sdk-controls">
 <label for="home-model">Model</label>
 <span class="select-control"><select class="field" id="home-model">
-<option value="CarConcept">Car Concept</option><option value="SunglassesKhronos">Sunglasses</option><option value="MaterialsVariantsShoe">Shoe</option>
+<option value="ChronographWatch">Chronograph</option><option value="SunglassesKhronos">Sunglasses</option><option value="MaterialsVariantsShoe">Shoe</option>
 </select></span>
 <label for="home-scale">scaleToUnits <output id="home-scale-value">1.0f</output></label>
 <input id="home-scale" type="range" min="0.5" max="1.4" step="0.1" value="1">
 </div></div>
 <div>
 <div class="scene-slot sdk-demo-stage" id="home-demo">
-<img class="scene-poster" src="/assets/posters/car-concept.webp" width="1200" height="960" alt="Car Concept, the selected sample model">
-<canvas id="home-canvas" aria-label="Car Concept in 3D. Drag to orbit." tabindex="0"></canvas>
+<img class="scene-poster" src="/models/platforms/thumbnails/ChronographWatch.webp" width="512" height="512" alt="Chronograph, the selected sample model">
+<canvas id="home-canvas" aria-label="Chronograph in 3D. Drag to orbit." tabindex="0"></canvas>
 </div>
 <p class="note" id="home-scene-status" role="status">Browser preview · Filament.js. Model files belong in your Android assets/models folder.</p>
 </div></div>
