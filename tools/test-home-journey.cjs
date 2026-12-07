@@ -107,18 +107,22 @@ test('SDK controls change orbit for mouse drag and a horizontal touch gesture', 
 });
 test('home media and main-page static content satisfy the visitor contract', () => {
   for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
-  const home=read('index.html'); assert.equal((home.match(/<canvas\b/g)||[]).length,1);
+  const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|apps.apple.com/);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
   assert.doesNotMatch(home, /<video\b|60\s*fps|scan-terrace|scan-kitchen/i);
-  assert.match(home, /car-graphite-34\.webp" width="1500" height="1200"/);
   assert.doesNotMatch(home, /armchair|android-ar-placement/i);
   assert.match(home, /google-play-badge-trimmed\.png/);
-  const hero=home.slice(home.indexOf('<section class="section sdk-intro">'),home.indexOf('id="code"'));
-  assert.doesNotMatch(hero, /data-install|Android <b>Stable/);
-  assert.match(hero, /Android Stable · Apache 2\.0 · Filament \+ ARCore/);
-  assert.match(hero, /class="sdk-android-bar">[\s\S]*?Try 3D and AR on Android[\s\S]*?href="https:\/\/play\.google\.com\/store\/apps\/details\?id=io\.github\.sceneview\.demo">Play Store/);
-  assert.ok(hero.indexOf('sdk-hero-caption') > hero.indexOf('class="actions"'));
+  const hero=home.split('<section class="hero-v4"')[1].split('id="code"')[0];
+  assert.match(hero, /id="hero-cube-canvas" data-hero-canvas aria-hidden="true"/);
+  assert.match(hero, /<h1[^>]*>3D &amp; AR, composed\.<\/h1>/);
+  assert.match(hero, /Android Stable · Filament PBR · ARCore/);
+  assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
+  assert.match(hero, /href="\/playground.html">Live Playground/);
+  assert.match(hero, /SceneView\(modifier = Modifier.fillMaxSize\(\)\) \{\s*ModelNode\(modelInstance = model\)/);
+  assert.match(hero, /data-copy>Copy/);
+  assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
+  for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));
   assert.match(home, /Filament PBR · glTF 2\.0 · Apache 2\.0/);
   assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
@@ -144,139 +148,62 @@ test('showcase pages exclude retired seating models', () => {
 });
 
 
-test('hero A presents two Android screens, honest AR labelling and render-based variants', () => {
-  const hero = read('index.html').split('<section class="section sdk-intro">')[1].split('<section class="section" id="code">')[0];
-  assert.equal((hero.match(/<article class="sdk-phone /g) || []).length, 2);
-  assert.match(hero, /sdk-catalogue/);
-  assert.match(hero, /sdk-ar-phone/);
-  assert.match(hero, /Scale · 1:1<\/span><span>Montage/);
-  assert.match(hero, /Let people choose a finish, then place the model in their space without leaving your app/);
-  for (const finish of ['graphite', 'pearl']) {
-    assert.match(hero, new RegExp(`<button[^>]*data-finish="${finish}"[^>]*><img src="/assets/home/car-${finish}-34\\.webp"`));
-    assert.ok(fs.statSync(path.join(root, `assets/home/car-${finish}-34.webp`)).size < 120000);
-  }
-  for (const finish of ['graphite', 'pearl']) {
-    assert.ok(fs.statSync(path.join(root, `assets/home/ar-scene-${finish}.webp`)).size < 120000);
-    assert.match(hero, new RegExp(`data-ar-image="${finish}" src="/assets/home/ar-scene-${finish}\\.webp"`));
-  }
-  assert.doesNotMatch(hero, /ar-scene\.webp/);
-  const ar = hero.split('<div class="sdk-ar-content">')[1];
-  assert.match(ar, /sdk-finishes sdk-ar-finishes/);
-  assert.equal((ar.match(/data-finish="(?:graphite|pearl)"/g) || []).length, 2);
-  assert.match(ar, /<span>Montage<\/span>/);
-  assert.match(read('index.html'), /rel="preload" href="\/assets\/home\/car-graphite-34.webp" as="image"/);
-  assert.doesNotMatch(hero, /<canvas|<video|<iframe/);
-});
 
-function journeyFixture({mobile = false, reduced = false, native = false} = {}) {
-  const make = extra => element({style:{removeProperty(){},setProperty(){}}, ...extra});
-  const buttons = ['graphite', 'pearl', 'graphite', 'pearl', 'graphite', 'pearl'].map(finish => make({dataset:{finish}}));
-  const cars = buttons.slice(0, 2).map(b => make({dataset:{car:b.dataset.finish},getBoundingClientRect:()=>({x:0,y:0,width:200,height:200})}));
-  const animations = [];
-  const scenes = [false, true].map(isMobile => {
-    const images = ['graphite', 'pearl'].map(finish => make({dataset:{arImage:finish}, animate(frames, options) {
-      const animation = {frames, options, cancelled:false,cancel(){this.cancelled=true;}};
-      animations.push(animation); return animation;
-    }}));
-    const light = make({animate:images[0].animate});
-    return make({images,querySelectorAll:()=>images,querySelector:selector=>selector.includes('data-ar-image') ? images.find(img=>selector.includes(img.dataset.arImage)) : light,getBoundingClientRect:()=>({x:0,y:0,width:200,height:200})});
+function cubeFixture({reduced = false, light = false} = {}) {
+  const raf = new Map(), events = {}, paths = [], fills = [], transforms = [];
+  let next = 0, draws = 0, intersection, resized, themeChanged, motionChanged;
+  const gradient = {addColorStop(){}};
+  const context = {beginPath(){paths.push([]);},moveTo(x,y){paths.at(-1).push([x,y]);},lineTo(x,y){paths.at(-1).push([x,y]);},
+    closePath(){},fill(){fills.push(this.fillStyle);},stroke(){},clearRect(){draws++;},fillRect(){},
+    setTransform(...args){transforms.push(args);},createRadialGradient:()=>gradient,createLinearGradient:()=>gradient};
+  const hero = element({getBoundingClientRect:()=>({left:0,top:0,width:390,height:760})});
+  const canvas = {parentElement:hero,getContext:()=>context,getBoundingClientRect:()=>({width:390,height:760})};
+  const root = {dataset:{theme:light?'light':'dark'}};
+  const document = {getElementById:()=>canvas,documentElement:root,hidden:false,addEventListener:(name,cb)=>events[name]=cb,removeEventListener(){}};
+  const motion = {matches:reduced,addEventListener:(name,cb)=>motionChanged=cb,removeEventListener(){}};
+  vm.runInNewContext(read('assets/home-hero-cube.js'), {
+    document,window:{addEventListener:(name,cb)=>events[name]=cb},devicePixelRatio:3,
+    matchMedia:q=>q.includes('reduced-motion')?motion:{matches:true},
+    requestAnimationFrame:cb=>{raf.set(++next,cb);return next;},cancelAnimationFrame:id=>raf.delete(id),
+    ResizeObserver:class{constructor(cb){resized=cb;}observe(){}disconnect(){}},
+    IntersectionObserver:class{constructor(cb){intersection=cb;}observe(){}disconnect(){}},
+    MutationObserver:class{constructor(cb){themeChanged=cb;}observe(){}disconnect(){}}
   });
-  const code = make(), label = make(), status = make(), name = make(), open = make(), back = make();
-  const mobileScreen = make({hidden:true,append(){},querySelector:()=>back});
-  const nodes = {'.sdk-phones':make(),'.sdk-mobile-ar':mobileScreen,'.sdk-ar-content':{cloneNode:()=>({})},
-    '[data-journey-code]':code,'[data-journey-label]':label,'.sdk-journey-status':status,'[data-finish-name]':name,
-    '[data-open-ar]':open,'.sdk-mobile-ar [data-back-catalogue]':back,
-    '.sdk-mobile-ar .sdk-ar-scene':scenes[1],'.sdk-ar-phone .sdk-ar-scene':scenes[0]};
-  cars.forEach(car => nodes[`[data-car="${car.dataset.car}"]`] = car);
-  const journey = make({dataset:{mode:'catalogue',finish:'graphite'},querySelector:s=>nodes[s],querySelectorAll:s=>({'[data-finish]':buttons,'[data-car]':cars,'[data-open-ar]':[open],'[data-back-catalogue]':[back],'[data-finish-name]':[name],'.sdk-ar-scene':scenes})[s] || []});
-  let scheduled, nativeCalls = 0;
-  const media = new Map();
-  const document = {readyState:'complete',hidden:false,activeElement:null,documentElement:{style:{}},addEventListener(){},querySelector:()=>journey,querySelectorAll:()=>[]};
-  if (native) document.startViewTransition = update => {nativeCalls++;update();return {ready:Promise.resolve(),finished:Promise.resolve()};};
-  vm.runInNewContext(read('assets/home-journey.js'), {
-    document,window:{addEventListener(){}},
-    matchMedia:q=>{const m={matches:q.includes('reduced-motion')?reduced:q.includes('max-width')?mobile:!mobile,addEventListener(){}};media.set(q,m);return m;},
-    setTimeout:cb=>{scheduled=()=>{scheduled=null;return cb();};return 1;},clearTimeout:()=>{scheduled=null;}
-  });
-  return {journey,buttons,cars,code,label,status,name,open,back,mobileScreen,media,
-    scenes,animations,get scheduled(){return scheduled;},get nativeCalls(){return nativeCalls;}};
+  return {canvas,hero,root,motion,document,raf,events,paths,fills,transforms,
+    get draws(){return draws;},intersect:value=>intersection([{isIntersecting:value}]),resize:()=>resized(),
+    theme:()=>themeChanged(),reduce:value=>{motion.matches=value;motionChanged();},
+    tick:time=>{const [id,cb]=raf.entries().next().value;raf.delete(id);cb(time);}};
 }
-test('finish selection crossfades the catalogue and announces the actual selected render', () => {
-  const f = journeyFixture();
-  f.buttons[1].listeners.click();
-  assert.equal(f.journey.dataset.finish, 'pearl');
-  assert.equal(f.buttons[1]['aria-pressed'], 'true');
-  assert.equal(f.buttons[0]['aria-pressed'], 'false');
-  assert.equal(f.cars[1]['aria-hidden'], 'false');
-  assert.equal(f.name.textContent, 'Pearl');
-  assert.equal(f.scheduled, null);
+test('hero draws the three brand facets instantly, caps DPR, and renders reduced motion without RAF', () => {
+  const f=cubeFixture({reduced:true});
+  assert.equal(f.draws,1);assert.equal(f.raf.size,0);
+  assert.equal(f.canvas.width,780);assert.equal(f.canvas.height,1520);
+  assert.deepEqual(f.transforms[0],[2,0,0,2,0,0]);
+  // Three polygons per facet: thickness, front face and inset bevel; a final edge stroke.
+  assert.equal(f.paths.filter(p=>p.length===4).length,9);
+  assert.ok(f.paths.flat().every(p=>p.every(Number.isFinite)));
+  f.root.dataset.theme='light';f.theme();assert.ok(f.fills.includes('#142654'));
+  assert.equal(f.raf.size,0);
 });
-test('mobile changes screens on tap and returns to catalogue with matching Compose code', async () => {
-  const f = journeyFixture({mobile:true});
-  assert.equal(f.scheduled, undefined);
-  await f.open.listeners.click();
-  assert.equal(f.journey.dataset.mode, 'ar');
-  assert.equal(f.mobileScreen.hidden, false);
-  assert.equal(f.code.textContent, 'ARSceneView { AnchorNode(anchor) { ModelNode(modelInstance = graphiteCar) } }');
-  assert.match(f.status.textContent, /Montage|montage/);
-  await f.back.listeners.click();
-  assert.equal(f.mobileScreen.hidden, true);
-  assert.match(f.code.textContent, /^SceneView/);
+test('hero suspends outside the viewport or hidden tab, resumes once, and handles motion changes and teardown', () => {
+  const f=cubeFixture();assert.equal(f.raf.size,1);
+  f.tick(100);assert.equal(f.raf.size,1);
+  f.intersect(false);assert.equal(f.raf.size,0);
+  const paused=f.draws;f.resize();assert.equal(f.draws,paused);
+  f.intersect(true);assert.equal(f.raf.size,1);
+  f.document.hidden=true;f.events.visibilitychange();assert.equal(f.raf.size,0);
+  f.document.hidden=false;f.events.visibilitychange();assert.equal(f.raf.size,1);
+  f.reduce(true);assert.equal(f.raf.size,0);
+  f.hero.listeners.pointermove({clientX:0,clientY:0});assert.equal(f.raf.size,0);
+  f.reduce(false);assert.equal(f.raf.size,1);
+  f.events.pagehide({persisted:true});assert.equal(f.raf.size,0);
+  f.events.pageshow();assert.equal(f.raf.size,1);
+  f.events.pagehide({persisted:false});assert.equal(f.raf.size,0);
+  f.events.pageshow();assert.equal(f.raf.size,0);
 });
-test('desktop autoplays once; reduced motion uses static screens even with native transitions', async () => {
-  const desktop = journeyFixture({native:true});
-  await desktop.scheduled();await flush();
-  assert.equal(desktop.journey.dataset.mode, 'ar');
-  assert.equal(desktop.nativeCalls, 1);
-  assert.equal(typeof desktop.scheduled, 'function');
-  desktop.scheduled();
-  assert.equal(desktop.journey.dataset.finish, 'pearl');
-  assert.match(desktop.code.textContent, /modelInstance = pearlCar/);
-  desktop.scheduled();
-  assert.equal(desktop.journey.dataset.finish, 'graphite');
-  assert.equal(desktop.scheduled, null);
-  const reduced = journeyFixture({reduced:true,native:true});
-  assert.equal(reduced.scheduled, undefined);
-  await reduced.open.listeners.click();await flush();
-  assert.equal(reduced.journey.dataset.mode, 'ar');
-  assert.equal(reduced.nativeCalls, 0);
-  assert.match(read('assets/v2.css'), /transition:opacity 250ms linear/);
-  assert.match(read('assets/v2.css'), /sdk-mobile-ar:not\(\[hidden\]\)\{display:block/);
-});
-
-test('AR and catalogue share finish controls, aligned reveals and AR Compose state', async () => {
-  const f = journeyFixture({mobile:true});
-  await f.open.listeners.click();
-  f.buttons[5].listeners.click();
-  assert.equal(f.journey.dataset.finish, 'pearl');
-  for (const button of f.buttons) assert.equal(button['aria-pressed'], String(button.dataset.finish === 'pearl'));
-  for (const scene of f.scenes) {
-    assert.equal(scene.images[1]['aria-hidden'], 'false');
-    assert.equal(scene.images[1].style.zIndex, '1');
-  }
-  assert.match(f.code.textContent, /ARSceneView.*modelInstance = pearlCar/);
-  assert.match(f.status.textContent, /montage · Pearl/);
-  assert.equal(f.animations.length, 4);
-  assert.equal(f.animations[0].options.duration, 600);
-  f.buttons[0].listeners.click();
-  assert.ok(f.animations.slice(0,4).every(animation => animation.cancelled));
-  assert.match(f.code.textContent, /modelInstance = graphiteCar/);
-});
-test('reduced motion changes material immediately; manual selection cancels autoplay', () => {
-  const reduced = journeyFixture({reduced:true});
-  reduced.buttons[3].listeners.click();
-  assert.equal(reduced.journey.dataset.finish, 'pearl');
-  assert.equal(reduced.animations.length, 0);
-  const desktop = journeyFixture();
-  desktop.buttons[1].listeners.click();
-  assert.equal(desktop.scheduled, null);
-});
-
-test('native entry after choosing Pearl transitions the selected AR render', async () => {
-  const f = journeyFixture({native:true});
-  f.buttons[1].listeners.click();
-  await f.open.listeners.click();
-  assert.equal(f.nativeCalls, 1);
-  assert.match(f.code.textContent, /ARSceneView.*pearlCar/);
-  assert.equal(f.scenes[0].images[1].style.viewTransitionName, '');
+test('demo catalogue balances six interactive entries in its primary grid', () => {
+  const demos=read('demos/index.html');
+  const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];
+  assert.equal((main.match(/<article\b/g)||[]).length,6);
+  for(const name of ['playground','open-model','geometry','ar-viewer']) assert.ok(demos.includes(`/assets/demos-v4/thumb-${name}.webp`));
 });
