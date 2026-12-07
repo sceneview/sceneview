@@ -61,7 +61,7 @@ test('coherence allows uppercase with tracking at the limit and normal mixed-cas
 });
 
 for (const [label, css, diagnostic] of [
-  ['card shadow', '.product-card:hover{box-shadow:0 4px 12px var(--outline)}', 'cards must be flat'],
+  ['card shadow', '.product-card:hover{box-shadow:0 4px 12px var(--outline)}', 'card box-shadow must be none or a generated --shadow-* token'],
   ['square panel', '.panel{border-radius:0}', 'containers require a radius token'],
   ['square constrained frame', '.viewer-frame{width:100%;max-width:var(--grid);border-radius:0px}', 'containers require a radius token'],
   ['code ligatures', 'pre{font:var(--web-code)}', 'code typography requires'],
@@ -73,8 +73,8 @@ for (const [label, css, diagnostic] of [
   assert.equal(result.code, 1, result.output);
   assert.ok(result.output.includes(diagnostic), result.output);
 });
-test('coherence accepts flat cards, floating shadows, edge-to-edge frames and explicit code typography', () => {
-  const result = check({css:'/* Components — START. */ .card{box-shadow: none;border-radius:var(--radius-card)} /* Components — END. */ .toast{box-shadow:0 4px var(--outline)} .scene-frame{width:100vw;border-radius:0} pre{font:var(--web-code);font-variant-ligatures:none;white-space:pre;overflow-x:auto}'});
+test('coherence accepts flat or token-shadowed cards, floating shadows, edge-to-edge frames and explicit code typography', () => {
+  const result = check({css:'/* Components — START. */ .card{box-shadow: none;border-radius:var(--radius-card)} .card--featured:hover{box-shadow:var(--shadow-card)} /* Components — END. */ .toast{box-shadow:0 4px var(--outline)} .scene-frame{width:100vw;border-radius:0} pre{font:var(--web-code);font-variant-ligatures:none;white-space:pre;overflow-x:auto}'});
   assert.equal(result.code, 0, result.output);
 });
 

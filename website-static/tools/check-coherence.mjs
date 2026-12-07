@@ -76,8 +76,8 @@ function cssRules(file, source, css = source) {
     const selector = m[0].slice(0, m[0].indexOf('{')).trim();
     const declarations = m[1];
     const shadow = declarations.match(/(?:^|;)\s*box-shadow\s*:\s*([^;}]+)/i)?.[1].trim();
-    if (/\.[\w-]*card[\w-]*\b/i.test(selector) && shadow && !/^none(?:\s*!important)?$/i.test(shadow))
-      report(file, source, m.index, 'cards must be flat; box-shadow is forbidden');
+    if (/\.[\w-]*card[\w-]*\b/i.test(selector) && shadow && !/^(?:none|var\(\s*--shadow-(?:card|stage|float|sheet)\s*\))(?:\s*!important)?$/i.test(shadow))
+      report(file, source, m.index, 'card box-shadow must be none or a generated --shadow-* token');
     const container = /\.[\w-]*(?:card|panel|frame|container|stage|preview|sheet|universes)[\w-]*\b/i.test(selector);
     const edgeToEdge = /(?:^|;)\s*width\s*:\s*100(?:vw|%)\s*(?:;|$)/i.test(declarations) && !/max-width\s*:/i.test(declarations);
     if (container && !edgeToEdge && /(?:^|;)\s*border-radius\s*:\s*0(?:px)?\s*(?:!important\s*)?(?:;|$)/i.test(declarations))
