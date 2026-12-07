@@ -790,11 +790,9 @@ private fun StudioSection(
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_materials_loading),
-        peekHeader = if (inspecting) {
-            stringResource(selected.nameRes)
-        } else {
-            null
-        },
+        // No status pill in Inspect: the caption under the sphere already names the material,
+        // and the same name a second time above the dock read as a glitch (07/12).
+        peekHeader = null,
         bottomOverlay = if (!inspecting) {{
             val hintAlpha by animateFloatAsState(
                 targetValue = if (galleryHintVisible) 1f else 0f,
