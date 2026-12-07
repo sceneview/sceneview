@@ -882,6 +882,12 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
   stays toward world `+Y`: it yaws and pitches, and never rolls.
 - **Yaw only**, for an upright sign: report the camera levelled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
+- **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
+  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
+  report a point offset from the node the way the camera is offset from what it looks at,
+  `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
+  orbit or look-at target. Facing the eye suits a label near the view centre that should turn
+  toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
 - **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays
   as it was last turned. The node class exposes the same thing as a `cameraPositionProvider`
