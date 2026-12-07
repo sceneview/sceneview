@@ -188,7 +188,7 @@ robolectric = "4.18.1"
 # IMPORTANT: detekt 2.x uses NEW plugin id "dev.detekt" + NEW artifact
 # coordinates "dev.detekt:detekt-gradle-plugin" (renamed from
 # io.gitlab.arturbosch.detekt).
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 
 [libraries]
 # AndroidX Core
