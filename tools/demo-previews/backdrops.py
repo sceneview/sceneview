@@ -31,7 +31,7 @@ QUALITY = 85
 # the Toy Car the demo places, and its photo has no object-free column.
 BACKDROPS = [
     ("preview_ar_plane_node_light.webp", (0, 0, 360, 640), None),   # rug + floor, table cropped out
-    ("preview_ar_measure_light.webp", (440, 240, 800, 640), None), # table + chair, below the line
+    ("preview_ar_measure_light.webp", (440, 240, 800, 640), "9e019bd583f"), # table + chair, below the line; read from history: the card is now a parquet capture
     ("preview_ar_placement_light.webp", (0, 0, 230, 640), "b1dc1dc59"),  # window + plant, fox cropped out
 ]
 
