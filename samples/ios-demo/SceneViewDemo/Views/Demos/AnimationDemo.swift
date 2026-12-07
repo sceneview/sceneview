@@ -12,14 +12,16 @@ struct AnimationDemo: View {
         GeometryReader { geometry in
             ZStack {
                 SceneViewTokens.Stage.background
-                SceneView { root in
-                    player.install(in: root)
-                }
-                .contentID(player.model != nil)
-                .environment(Self.studio)
-                .autoCenterContent(false)
-                .cameraControls(.orbit)
-                .cameraPose(Self.framing(geometry.size))
+                DemoOrbitStage(
+                    scene: SceneView { root in
+                        player.install(in: root)
+                    }
+                    .contentID(player.model != nil)
+                    .environment(Self.studio)
+                    .cameraControls(.orbit),
+                    entity: player.model?.entity,
+                    initialPose: Self.framing
+                )
                 .accessibilityIdentifier("animation-stage")
 
                 if let error = player.error {

@@ -139,6 +139,12 @@ class StudioCameraManipulator(
      */
     fun flyTo(destination: OrbitPose, durationMillis: Int = CameraRig.FLIGHT_MILLIS) {
         stopCoast()
+        if (durationMillis <= 0) {
+            cancelFlight()
+            pose = CameraRig.clamp(destination, fitDistance())
+            requestRender()
+            return
+        }
         flightFrom = pose
         flightTo = CameraRig.clamp(destination, fitDistance())
         flightSeconds = 0f
@@ -171,6 +177,12 @@ class StudioCameraManipulator(
             up = Float3(0f, 1f, 0f),
         )
     )
+
+    override fun stopInertia() {
+        cinematic = false
+        cancelFlight()
+        stopCoast()
+    }
 
     override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
         cancelFlight()

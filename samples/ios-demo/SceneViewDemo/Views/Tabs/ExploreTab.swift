@@ -1440,15 +1440,18 @@ struct ModelViewerScreen: View {
         // intermittently leaves it black on iOS 26 Simulator (#3008).
         // qa_mode freezes auto-rotation for deterministic QA screenshots
         // (speed 0 starts no rotation loop at all).
-        SceneView { root in
-            guard let loadedModel else { return }
-            loadedModel.entity.position = .zero
-            root.addChild(loadedModel.entity)
-        }
-        .environment(selectedEnvironment)
-        .cameraControls(.orbit)
-        .autoRotate(speed: autoRotate && !qaMode ? 0.4 : 0)
-        .contentID(loadedModel == nil ? nil : "loaded")
+        DemoOrbitStage(
+            scene: SceneView { root in
+                guard let loadedModel else { return }
+                loadedModel.entity.position = .zero
+                root.addChild(loadedModel.entity)
+            }
+            .environment(selectedEnvironment)
+            .cameraControls(.orbit)
+            .contentID(loadedModel == nil ? nil : "loaded"),
+            entity: loadedModel?.entity,
+            rotating: autoRotate && !qaMode
+        )
     }
 
     // MARK: - Controls
@@ -1828,15 +1831,18 @@ struct GalleryModelViewerScreen: View {
         // Same shape as the bundled viewer above: one `SceneView`, the model
         // swapped in via `.contentID(_:)`, environment and auto-rotation
         // applied reactively instead of re-keying the view (#3008).
-        SceneView { root in
-            guard let loadedNode else { return }
-            loadedNode.entity.position = .zero
-            root.addChild(loadedNode.entity)
-        }
-        .environment(selectedEnvironment)
-        .cameraControls(.orbit)
-        .autoRotate(speed: autoRotate && !qaMode ? 0.4 : 0)
-        .contentID(loadedNode == nil ? nil : "loaded")
+        DemoOrbitStage(
+            scene: SceneView { root in
+                guard let loadedNode else { return }
+                loadedNode.entity.position = .zero
+                root.addChild(loadedNode.entity)
+            }
+            .environment(selectedEnvironment)
+            .cameraControls(.orbit)
+            .contentID(loadedNode == nil ? nil : "loaded"),
+            entity: loadedNode?.entity,
+            rotating: autoRotate && !qaMode
+        )
     }
 
     /// Cinematic vignette — costs ~0 GPU and lifts the model in the centre.

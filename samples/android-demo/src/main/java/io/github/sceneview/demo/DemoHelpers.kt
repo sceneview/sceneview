@@ -976,8 +976,8 @@ data class OrbitState(val yaw: Float, val radius: Float, val yHeight: Float) {
  * class, and what #3640 reads as "the camera resets when I flip a switch": the switch is just
  * what the user is reaching for three seconds after framing the subject.
  *
- * Set [resumeAfterMillis] to `0L` or negative to disable the resume — the manipulator then
- * stays in user control forever after the first touch (legacy behaviour).
+ * The default [resumeAfterMillis] is `0L`: the first gesture keeps control for the rest of
+ * the screen's lifetime. A scripted presentation can explicitly opt into an eased hand-back.
  */
 @Suppress("TooManyFunctions") // Manipulator contract + the hand-over surface of #3692, kept together
 class HeroOrbitCameraManipulator(
@@ -985,7 +985,7 @@ class HeroOrbitCameraManipulator(
     private val radius: Float,
     private val yHeight: Float,
     private val target: Position,
-    private val resumeAfterMillis: Long = 3_000L,
+    private val resumeAfterMillis: Long = 0L,
     /**
      * Optional live override of [radius], read once per frame. A demo that animates the
      * framing — zooming onto a picked object and back out (#3609) — passes the animation's
@@ -1135,7 +1135,16 @@ class HeroOrbitCameraManipulator(
             val pivot = framing?.pivot ?: currentTarget()
             fallbackPivot = pivot
             fallback = userControlFactory(framing?.eye() ?: authoredEye(), pivot)
-                .also { it.setViewport(viewportW, viewportH) }
+                .also {
+                    if (it is io.github.sceneview.gesture.CameraGestureDetector.DefaultCameraManipulator) {
+                        val fit = sqrt(radius * radius + yHeight * yHeight)
+                        val distance = dev.romainguy.kotlin.math.length((framing?.eye() ?: authoredEye()) - pivot)
+                            .coerceAtLeast(1e-4f)
+                        it.minZoomDistanceFactor = 0.15f * fit / distance
+                        it.maxZoomDistanceFactor = 8f * fit / distance
+                    }
+                    it.setViewport(viewportW, viewportH)
+                }
             carried.clear()
         }
         // A new gesture is starting — clear the "idle since" stamp so the resume timer
@@ -1236,10 +1245,7 @@ class HeroOrbitCameraManipulator(
         if (idleNanos <= resumeNanos) return
         when {
             resume == HeroOrbitResume.KeepUserFraming -> handBack()
-            // Far past the deadline means nobody was calling: the manipulator was swapped out
-            // (Materials' two cameras) or the app was in the background. The demo that swaps it
-            // back in expects the authored pose, and there is no frame to be continuous with.
-            idleNanos > resumeNanos + UNWATCHED_MARGIN_NANOS -> dropUserFraming()
+            // Even after a long absence, resume from the last visible pose through an ease.
             else -> {
                 handBack()
                 // Nobody timed this one: it takes as long as the way home needs.
@@ -1364,9 +1370,6 @@ class HeroOrbitCameraManipulator(
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
-
-        /** Long enough to clear a dropped frame or two, short enough that nobody saw the pose. */
-        const val UNWATCHED_MARGIN_NANOS = 1_000L * NANOS_PER_MILLI
     }
 }
 
@@ -1413,7 +1416,7 @@ fun rememberHeroOrbitCameraManipulator(
     durationMillis: Int = 20_000,
     staticYaw: Float = 45f,
     target: Position = Position(0f, 0f, 0f),
-    resumeAfterMillis: Long = 3_000L,
+    resumeAfterMillis: Long = 0L,
     resume: HeroOrbitResume = HeroOrbitResume.KeepUserFraming,
     contentShown: Boolean = true,
     /**
@@ -1442,6 +1445,9 @@ fun rememberHeroOrbitCameraManipulator(
     // and its speed — carry on across the rebuild.
     val spin = androidx.compose.runtime.remember { OrbitSpin() }
     val running = androidx.compose.runtime.rememberUpdatedState(trigger)
+    androidx.compose.runtime.LaunchedEffect(trigger) {
+        if (!trigger) spin.reset(spin.yawDegrees)
+    }
     val turnMillis = androidx.compose.runtime.rememberUpdatedState(durationMillis)
     // Deep-link zoom override (#1571): a non-null DemoSettings.cameraDistance wins over the
     // caller's auto-fit `radius`. Reading the Compose state here (not inside remember{})

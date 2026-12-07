@@ -1578,6 +1578,26 @@ private fun SingleModelSection(
                     minEyeElevationDegrees = ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
                 )
             }
+            val doubleTapFraming = aimFraming()
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                source = cameraManipulator,
+                homeEye = doubleTapFraming?.let { f ->
+                    Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
+                } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f),
+                homeTarget = livePivot(),
+                key = activeModelInstance to recenterGeneration,
+                modelCenter = modelCenter,
+                distanceOverride = sliderDistance,
+                onDistanceChange = { setDistance(it) },
+                constrainEye = { eye, target ->
+                    val pitched = io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
+                    liveEyeFloor.value?.let { floor ->
+                        io.github.sceneview.demo.clampOrbitEyeHeight(
+                            pitched, target, floor, ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
+                        )
+                    } ?: pitched
+                },
+            )
             // A new model on stage: what a rebuilt manipulator used to start from — no orbit, no
             // captured flight, the content it frames. Applied with the node, so the first frame
             // that draws the model is aimed for it.
@@ -1739,8 +1759,12 @@ private fun SingleModelSection(
                     autoCenterContent = false,
                     contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
                     cameraNode = cameraNode,
-                    cameraManipulator = cameraManipulator,
-                    onTouchEvent = { event, _ ->
+                    cameraManipulator = if (homeState == null) roundTripCamera else cameraManipulator,
+                    onTouchEvent = { event, hit ->
+                        if (homeState == null) {
+                            roundTripCamera.touch(event, hit)
+                            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
+                        }
                         if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                             event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
                         ) homeCapture?.onGestureEnd()
@@ -2380,6 +2404,12 @@ private fun MultiModelSection(
                 )
             }
             val cameraManipulator = rememberContinuousCameraManipulator().driving(parkManipulator)
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                source = cameraManipulator,
+                homeEye = parkView.eye,
+                homeTarget = parkView.target,
+                key = Unit,
+            )
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 onFrame = firstFrame.onFrame,
@@ -2394,7 +2424,11 @@ private fun MultiModelSection(
                 // models around the origin below, so the composition no longer depends on that
                 // race, and the camera can be aimed at a centre that is known before load.
                 autoCenterContent = false,
-                cameraManipulator = cameraManipulator,
+                cameraManipulator = roundTripCamera,
+                onTouchEvent = { event, hit ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
+                    roundTripCamera.touch(event, hit)
+                },
             ) {
                 // Grove arrangement, centred on the world origin: the hero model at the back of
                 // the formation, the two smaller ones in a front row, every one of them

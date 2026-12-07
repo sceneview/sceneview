@@ -252,6 +252,7 @@ struct ModelViewerDemo: View {
     /// `qa_mode`, where a capture must land on the resting frame every run, and
     /// under Reduce Motion.
     @State private var entrance = ViewerEntranceDriver()
+    @State private var viewerCamera = DemoViewerCamera()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sheet: ViewerSheet?
     @State private var showExplore = false
@@ -607,7 +608,10 @@ struct ModelViewerDemo: View {
                 #endif
                 ,
                 entrance: entrance,
-                pickerPresented: sheet != nil
+                pickerPresented: sheet != nil,
+                entity: loadedNode?.entity,
+                recenterGeneration: recenterGeneration,
+                camera: viewerCamera
             )
 
             if loadedNode == nil, let posterModel, let thumb = posterModel.thumbnailName {
@@ -792,12 +796,14 @@ struct ModelViewerDemo: View {
     /// the SDK re-fit. Without a flight (qa_mode, Reduce Motion, nothing
     /// landed yet) the re-fit alone, which cuts straight to rest.
     private func recenter() {
+        viewerCamera.clearRequest()
         if flightsEnabled, entrance.recenter(landed: { recenterGeneration += 1 }) { return }
         entrance.stop(settle: true)
         recenterGeneration += 1
     }
 
     private func resetAll() {
+        viewerCamera.clearRequest()
         recenterGeneration += 1
         lighting.resetAll()
         iblIntensity = 1
@@ -1124,6 +1130,10 @@ private struct EntranceStage: View {
     let entrance: ViewerEntranceDriver
     /// Whether the Models or Lighting sheet is up, at its medium detent.
     let pickerPresented: Bool
+    let entity: Entity?
+    let recenterGeneration: Int
+    let camera: DemoViewerCamera
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How much of the stage the controls sheet covers (``DemoControlsCover``).
     @Environment(\.demoControlsCover) private var controlsCover
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -1137,6 +1147,25 @@ private struct EntranceStage: View {
                 ? proxy.size.height / 2 : 0
             let target = max(controlsCover, pickerCover)
             stage(cover: cover)
+                .simultaneousGesture(DragGesture(minimumDistance: 0)
+                    .onChanged { _ in camera.touch(); entrance.stop(settle: true) }
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                .simultaneousGesture(MagnifyGesture()
+                    .onChanged { _ in camera.touch(); entrance.stop(settle: true) }
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in
+                    entrance.stop(settle: true)
+                    camera.doubleTap(at: tap.location,
+                                     size: CGSize(width: proxy.size.width, height: max(1, proxy.size.height - cover)),
+                                     entity: entity,
+                                     home: entrance.rest, reduceMotion: reduceMotion)
+                })
+                .onChange(of: entity?.id) { _, _ in camera.reset() }
+                .onChange(of: recenterGeneration) { _, _ in camera.clearRequest() }
+                .onChange(of: entrance.pose) { _, _ in
+                    if !camera.isMoving { camera.clearRequest() }
+                }
+                .onDisappear { camera.stop() }
                 .onChange(of: target, initial: true) { _, target in
                     guard target != cover else { return }
                     // The flight and the move both drive the camera distance:
@@ -1159,7 +1188,7 @@ private struct EntranceStage: View {
             // The model re-centres in what the sheet leaves visible; the scene
             // keeps rendering under the glass.
             .contentInsets(EdgeInsets(top: 0, leading: 0, bottom: cover, trailing: 0))
-            .cameraPose(entrance.pose)
+            .cameraPose(camera.requested ?? entrance.pose)
             .onCameraChanged { [entrance] pose in
                 // Called from inside RealityKit's update pass: hop before the
                 // driver mutates anything (see `SceneView.cameraPose(_:)`). Whether
@@ -1167,7 +1196,10 @@ private struct EntranceStage: View {
                 // so a report that framed the previous frame's content is not
                 // taken for the new model's fit once the hop lands.
                 let attached = MainActor.assumeIsolated { entrance.isEntityInScene }
-                Task { @MainActor in entrance.cameraChanged(pose, entityInScene: attached) }
+                Task { @MainActor in
+                    camera.report(pose)
+                    entrance.cameraChanged(pose, entityInScene: attached)
+                }
             }
     }
 }

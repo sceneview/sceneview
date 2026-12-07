@@ -78,20 +78,6 @@ struct MultiModelDemo: View {
     /// `onReset`), so nothing hands the camera back: the flag lives as long as
     /// the demo screen does.
     @State private var userMovedCamera = false
-    /// The azimuth a re-fit restores. `.recenterCamera(_:)` returns the orbit to
-    /// the authored `.cameraOrbit(azimuth:)`, so a re-fit sets that to where the
-    /// "Spin scene" turntable has got to; left at `0`, every re-fit snapped the
-    /// spinning park back to its front view.
-    @State private var reframeAzimuth: Float = 0
-    /// Latest orbit azimuth from `.onCameraChanged`. A reference box, not
-    /// `@State`: the callback runs inside RealityKit's update pass, where
-    /// mutating state this `SceneView` depends on would re-enter the update.
-    @State private var liveCamera = LiveCamera()
-
-    private final class LiveCamera {
-        var azimuth: Float = 0
-    }
-
     private struct ParkSlot {
         let slug: SketchfabSlug?
         let position: SIMD3<Float>
@@ -179,61 +165,40 @@ struct MultiModelDemo: View {
     @ViewBuilder
     private var sceneContent: some View {
         ZStack {
-            SceneView { root in
-                // Stash a single sub-anchor so we can spin the whole formation
-                // without re-laying out the SceneView every frame.
-                // The lawn is NOT added here: `syncVisibility` attaches it with the
-                // first model that lands (#4103). Drawn from the first frame, it
-                // was all the auto-framing saw while the models streamed; its
-                // bounds held still for the 2.5 s settle window, the fit latched
-                // on a 2.2 m disc, and the 2 m oaks then grew out of the top of
-                // the frame.
-                let anchor = AnchorEntity()
-                root.addChild(anchor)
-                Task { @MainActor in
-                    self.sceneAnchor = anchor
-                    self.syncVisibility()
+            DemoOrbitStage(
+                scene: SceneView { root in
+                    // Stash a single sub-anchor so we can spin the whole formation
+                    // without re-laying out the SceneView every frame.
+                    // The lawn is NOT added here: `syncVisibility` attaches it with the
+                    // first model that lands (#4103). Drawn from the first frame, it
+                    // was all the auto-framing saw while the models streamed; its
+                    // bounds held still for the 2.5 s settle window, the fit latched
+                    // on a 2.2 m disc, and the 2 m oaks then grew out of the top of
+                    // the frame.
+                    let anchor = AnchorEntity()
+                    root.addChild(anchor)
+                    Task { @MainActor in
+                        self.sceneAnchor = anchor
+                        self.syncVisibility()
+                    }
                 }
-            }
-            .cameraControls(.orbit)
-            // Value-driven, with NO `.id(...)` re-key (#2935). `autoRotate`'s
-            // speed is reactive since v4.31.0, so flipping "Spin scene" starts
-            // and stops the turntable under the SAME `RealityView`. The demo
-            // used to re-key on `.id("multi-model-spin-\(spinScene)-\(qaMode)")`,
-            // which is the #3008 teardown anti-pattern the SDK docs forbid: a
-            // rebuilt `RealityView` on the iOS 26 Simulator intermittently
-            // renders nothing at all — no model, no skybox — and never
-            // recovers, so turning the toggle off blanked the viewport.
-            .autoRotate(speed: (spinScene && !qaMode) ? 0.2 : 0.0)
-            // A garden, drawn as the skybox and lighting the models, so the park
-            // reads as outdoors because an outdoor sky lights it (#4103) — the
-            // same Poly Haven "Chinese Garden" as Android. It used to be
-            // `.studio`, a plant-filled living room with a white softbox.
-            .environment(Self.gardenEnvironment)
-            // The fit inscribes the bounds' space diagonal in a sphere, and the
-            // park is a 2.2 m disc under 2 m of oak: that sphere (radius ~1.9 m)
-            // is far wider than anything the camera sees side-on, which is never
-            // more than the lawn's 2.2 m at any azimuth. 0.95 left the park in a
-            // third of a portrait frame (#4103); at 0.75 the widest azimuth
-            // still clears the frame edge while the scene spins (#2896).
-            .framingMargin(0.75)
-            // Shallower than the 30° default so the formation is seen from
-            // near its own eye level — a 30° top-down pitch spent the bottom
-            // half of a portrait frame on empty ground (#2896).
-            // `reframeAzimuth` is `0` on entry; only a re-fit moves it (see
-            // `noteLanding()`), since the SDK seeds this pose once and reads it
-            // again only on a recenter.
-            .cameraOrbit(azimuth: reframeAzimuth, elevation: .pi / 10)
-            // A model that lands after the fit latched re-arms it (#4103).
-            .recenterCamera(reframeToken)
-            .onCameraChanged { [liveCamera] pose in liveCamera.azimuth = pose.azimuth }
-            // Observes, never drives: the SDK's own orbit drag and pinch still
-            // move the camera; these only record that the user took it over.
-            .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
+                    .cameraControls(.orbit)
+                    .environment(Self.gardenEnvironment)
+                    .cameraOrbit(azimuth: 0, elevation: .pi / 10),
+                entity: sceneAnchor,
+                rotating: spinScene && !qaMode,
+                rotationSpeed: 0.2,
+                elevation: .pi / 10,
+                framingMargin: 0.75,
+                framingToken: reframeToken
+            )
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
                 userMovedCamera = true
+                spinScene = false
             })
             .simultaneousGesture(MagnifyGesture().onChanged { _ in
                 userMovedCamera = true
+                spinScene = false
             })
             .ignoresSafeArea()
 
@@ -403,7 +368,7 @@ struct MultiModelDemo: View {
     ///    resets the zoom, so once they have, the camera is theirs and a
     ///    landing never snaps it back.
     ///
-    /// The re-fit keeps the turntable's current azimuth (`reframeAzimuth`).
+    /// The sample camera eases to the new distance while preserving its current angle.
     @MainActor
     private func noteLanding() {
         guard let extents = parkExtents() else { return }
@@ -417,7 +382,6 @@ struct MultiModelDemo: View {
         }
         guard grows else { return }
         fittedExtents = extents
-        reframeAzimuth = liveCamera.azimuth
         reframeToken += 1
     }
 

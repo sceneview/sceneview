@@ -619,6 +619,13 @@ private fun AnimationSection(onBack: () -> Unit) {
         source = (if (cameraMode == CameraMode.FREE) freeManipulator else null) ?: scriptedManipulator,
     )
 
+    val freeHomeEye = remember(activeModel, cameraMode) { scriptedManipulator.currentEye() }
+    val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        source = activeManipulator,
+        homeEye = freeHomeEye,
+        homeTarget = target,
+        key = activeModel to cameraMode,
+    )
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
@@ -971,7 +978,10 @@ private fun AnimationSection(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = activeEnvironment,
                 cameraNode = cameraNode,
-                cameraManipulator = activeManipulator,
+                cameraManipulator = if (cameraMode == CameraMode.FREE) roundTripCamera else activeManipulator,
+                onTouchEvent = { event, hit ->
+                    if (cameraMode == CameraMode.FREE) roundTripCamera.touch(event, hit) else false
+                },
             ) {
                 // The ground the subject walks on: grounded at y = 0 like every subject here.
                 PlaneNode(size = Size(STAGE_FLOOR_SIZE, STAGE_FLOOR_SIZE, 0f), rotation = Rotation(x = -90f),

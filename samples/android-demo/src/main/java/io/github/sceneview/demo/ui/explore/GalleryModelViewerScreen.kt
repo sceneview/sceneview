@@ -573,13 +573,13 @@ private fun RenderContent(
     val autoFitRadius = framing?.radius ?: 2.2f
 
     // 20 s automatic orbit around the (recentred) model. `trigger = instance != null`
-    // makes the orbit start the moment the GLB finishes loading. The default
-    // `resumeAfterMillis = 3_000L` means the auto-orbit resumes 3 s after the user
-    // releases a drag / pinch (#2225).
+    // makes the orbit start the moment the GLB finishes loading. A touch stops it
+    // for the rest of this viewer's lifetime.
     // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
     val renderInvalidator = rememberRenderInvalidator()
+    var cameraTouched by remember { mutableStateOf(false) }
     val cameraManipulator = rememberHeroOrbitCameraManipulator(
-        trigger = instance != null,
+        trigger = instance != null && !cameraTouched,
         radius = autoFitRadius,
         // Eye sits above the look target for a hero down-tilt (#2348), raised further for
         // flat models (see ModelFraming.eyeHeightOffset) so a grass/terrain slab is not
@@ -606,6 +606,14 @@ private fun RenderContent(
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         subject = instance,
         ready = instance != null && framing != null,
+    )
+    val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        source = openingCamera,
+        homeEye = Position(0f, 2f * (framing?.lookAtY ?: 0f) +
+            (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f), autoFitRadius),
+        homeTarget = Position(0f, framing?.lookAtY ?: 0f, 0f),
+        key = instance to (recenter?.generation ?: 0),
+        modelCenter = Position(0f),
     )
     // The grid is drawn over the sheet, so it takes the sheet's theme.
     val gridDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -667,7 +675,11 @@ private fun RenderContent(
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
                     environment = environment,
-                    cameraManipulator = openingCamera,
+                    cameraManipulator = roundTripCamera,
+                    onTouchEvent = { event, hit ->
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) cameraTouched = true
+                        roundTripCamera.touch(event, hit)
+                    },
                     renderInvalidator = renderInvalidator,
                 ) {
                     // The model renders at its TRUE glTF size and is recentred so its
