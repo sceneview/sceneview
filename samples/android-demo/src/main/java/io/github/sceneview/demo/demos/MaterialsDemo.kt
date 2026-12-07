@@ -276,7 +276,11 @@ private fun StudioSection(
 
     var selectedIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_INDEX) }
     var environmentIndex by remember { mutableIntStateOf(MaterialStudio.DEFAULT_ENVIRONMENT_INDEX) }
-    var compare by remember { mutableStateOf(true) }
+    // Inspect opens on the one sphere the user tapped, under the same orbiting camera the
+    // flight handed over to. Compare is a fixed camera on the equator, framed on a pair, with
+    // no gestures: opening on it turned every tap into "it zooms, then the camera changes
+    // completely" (Thomas, 07/12). It stays one tap away on the dock.
+    var compare by remember { mutableStateOf(false) }
     var animating by remember { mutableStateOf(true) }
 
     val selected = library[selectedIndex]
@@ -504,6 +508,8 @@ private fun StudioSection(
             yHeight = HERO_Y_HEIGHT,
             target = Position(0f, 0f, 0f),
             spin = heroSpin,
+            // As on the wall: the user's framing stays until they press Animate.
+            resumeAfterMillis = 0L,
             spinDegreesPerSecond = {
                 if (heroSpinning.value && !DemoSettings.qaMode) {
                     OrbitSpin.degreesPerSecond(MaterialStudio.ORBIT_PERIOD_MILLIS)
@@ -555,7 +561,10 @@ private fun StudioSection(
             radius = galleryRadius,
             yHeight = 0f,
             target = Position(0f, 0f, 0f),
-            resumeAfterMillis = 4_000L,
+            // A drag or a pinch leaves the camera where the user put it (Thomas, 07/12: "the
+            // camera changes completely, I never know why"). It used to ease back onto the
+            // sweep 4 s later; the sweep now only comes back from the Animate button.
+            resumeAfterMillis = 0L,
             // The dolly is expressed as two per-frame reads rather than as a rebuilt
             // manipulator: rebuilding one mid-flight would drop the user-control fallback and
             // the camera would jump.
@@ -754,8 +763,16 @@ private fun StudioSection(
                 if (tapped >= 0) focusOn(tapped)
             }
         },
-        onScroll = { _, _, _, _ -> if (!inspecting) onDismissGalleryHint() },
-        onScaleBegin = { _, _, _ -> if (!inspecting) onDismissGalleryHint() },
+        // A drag or a pinch is the user taking the camera: the automatic motion stops with it,
+        // so the dock shows Play and nothing moves the framing away behind their back.
+        onScroll = { _, _, _, _ ->
+            if (!inspecting) onDismissGalleryHint()
+            animating = false
+        },
+        onScaleBegin = { _, _, _ ->
+            if (!inspecting) onDismissGalleryHint()
+            animating = false
+        },
     )
 
     DemoScaffold(
@@ -773,11 +790,9 @@ private fun StudioSection(
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_materials_loading),
-        peekHeader = if (inspecting) {
-            stringResource(selected.nameRes)
-        } else {
-            null
-        },
+        // No status pill in Inspect: the caption under the sphere already names the material,
+        // and the same name a second time above the dock read as a glitch (07/12).
+        peekHeader = null,
         bottomOverlay = if (!inspecting) {{
             val hintAlpha by animateFloatAsState(
                 targetValue = if (galleryHintVisible) 1f else 0f,
@@ -802,7 +817,7 @@ private fun StudioSection(
         onResetSettings = {
             selectedIndex = MaterialStudio.DEFAULT_INDEX
             environmentIndex = MaterialStudio.DEFAULT_ENVIRONMENT_INDEX
-            compare = true
+            compare = false
             animating = true
             resetTick++
         },
@@ -865,7 +880,15 @@ private fun StudioSection(
                             R.string.demo_materials_animate_camera
                         },
                     ),
-                    onClick = { animating = !animating },
+                    onClick = {
+                        animating = !animating
+                        // The camera may still be on the user's framing: hand it back to the
+                        // sweep or the orbit, gliding from the pose on screen.
+                        if (animating) {
+                            (if (inspecting) heroManipulator else galleryManipulator)
+                                .resumeAuto(blendMillis = FOCUS_FLIGHT_MILLIS.toLong())
+                        }
+                    },
                     selected = animating,
                 )
             )
