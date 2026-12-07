@@ -13,59 +13,58 @@
 
 ## Docs
 
-Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.github.io/docs/nodes.md`). Fetch the one page you need instead of this whole file.
+Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.dev/docs/nodes.md`). Fetch the one page you need instead of this whole file.
 
-- [Quickstart (Android)](https://sceneview.github.io/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
-- [Quickstart (Apple)](https://sceneview.github.io/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
-- [Quickstart (Web)](https://sceneview.github.io/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
-- [Nodes reference](https://sceneview.github.io/docs/nodes/): every node composable, its signature, and the mistakes it invites
-- [API cheatsheet](https://sceneview.github.io/docs/cheatsheet/): the declarative API on one page
-- [Model formats](https://sceneview.github.io/docs/formats/): glTF, GLB, USDZ, and what converts into what
-- [Platforms](https://sceneview.github.io/docs/platforms/): what each target supports and how mature it is
-- [Recipes](https://sceneview.github.io/docs/recipes/): task-shaped answers to "I want to…"
-- [Which 3D & AR library](https://sceneview.github.io/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
-- [Sceneform replacement](https://sceneview.github.io/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
-- [Migration guide](https://sceneview.github.io/docs/migration/): every breaking change between SceneView versions
-- [Troubleshooting](https://sceneview.github.io/docs/troubleshooting/): symptom, cause, fix
-- [FAQ](https://sceneview.github.io/docs/faq/): the questions that come back
+- [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
+- [Quickstart (Apple)](https://sceneview.dev/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
+- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
+- [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
+- [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
+- [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
+- [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
+- [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
+- [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
+- [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
+- [Migration guide](https://sceneview.dev/docs/migration/): every breaking change between SceneView versions
+- [Troubleshooting](https://sceneview.dev/docs/troubleshooting/): symptom, cause, fix
+- [FAQ](https://sceneview.dev/docs/faq/): the questions that come back
 
 ## Reference
 
-- [Full API reference](https://sceneview.github.io/llms.txt): this file — setup, composables, every node type, threading rules, recipes
-- [Compact overview](https://sceneview.github.io/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
-- [Generated API docs — 3D](https://sceneview.github.io/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
-- [Generated API docs — AR](https://sceneview.github.io/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
+- [Full API reference](https://sceneview.dev/llms.txt): this file — setup, composables, every node type, threading rules, recipes
+- [Compact overview](https://sceneview.dev/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
+- [Generated API docs — 3D](https://sceneview.dev/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
+- [Generated API docs — AR](https://sceneview.dev/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
 
 ## Working with an AI assistant
 
-- [Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
-- [Use SceneView with AI assistants](https://sceneview.github.io/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
-- [AI-assisted development](https://sceneview.github.io/docs/ai-development/): the prompts and workflows that produce code which compiles
-- [Open a 3D model by link](https://sceneview.github.io/view): to show a user a model without writing code, link to `https://sceneview.github.io/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
+- [Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
+- [Use SceneView with AI assistants](https://sceneview.dev/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
+- [AI-assisted development](https://sceneview.dev/docs/ai-development/): the prompts and workflows that produce code which compiles
+- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
 
 ## Optional
 
-- [Architecture](https://sceneview.github.io/docs/architecture/): how the renderer, the node graph and Compose fit together
-- [Performance](https://sceneview.github.io/docs/performance/): frame budget, quality levels, what costs what
-- [Testing](https://sceneview.github.io/docs/testing/): testing a scene without a device
-- [Integrations](https://sceneview.github.io/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
-- [Comparison with alternatives](https://sceneview.github.io/docs/comparison/): Sceneform, Unity, Filament, model-viewer
-- [Samples](https://sceneview.github.io/docs/samples/): the demo apps and what each one shows
-- [Community](https://sceneview.github.io/docs/community/): where to ask
-- [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
-- [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
+- [Architecture](https://sceneview.dev/docs/architecture/): how the renderer, the node graph and Compose fit together
+- [Performance](https://sceneview.dev/docs/performance/): frame budget, quality levels, what costs what
+- [Testing](https://sceneview.dev/docs/testing/): testing a scene without a device
+- [Integrations](https://sceneview.dev/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
+- [Comparison with alternatives](https://sceneview.dev/docs/comparison/): Sceneform, Unity, Filament, model-viewer
+- [Samples](https://sceneview.dev/docs/samples/): the demo apps and what each one shows
+- [Community](https://sceneview.dev/docs/community/): where to ask
+- [SceneView for teams](https://sceneview.dev/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
+- [Changelog](https://sceneview.dev/docs/changelog/): what changed, release by release
 
 ## Website
 
-The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.github.io/` without JavaScript or WebGL gets the whole page.
+The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.dev/` without JavaScript or WebGL gets the whole page.
 
-- [Home](https://sceneview.github.io/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
-- [Playground](https://sceneview.github.io/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
-- [Production](https://sceneview.github.io/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
-- [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
-- [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
-- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
-- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.github.io/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.github.io/furniture-fit-stairs-doors.html)
+- [Home](https://sceneview.dev/): what SceneView is (an open source Android SDK for 3D and AR in Jetpack Compose), the copyable Gradle dependency, one interactive model next to the Compose code that produces it, browser demos, apps built with SceneView, apps in production, SceneView for Teams and Sponsors
+- [Playground](https://sceneview.dev/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
+- [Production](https://sceneview.dev/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
+- [Sponsors](https://sceneview.dev/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
+- [Asset credits](https://sceneview.dev/credits.html): author and licence of every 3D model the demos and the site use
+- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/)), [SceneView for Shopify](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
 
 ---
 
@@ -148,9 +147,10 @@ fun ModelViewerWithLoading() {
 
 ### AR model placement
 
-`AutoPlacementScene` places the model on a detected surface. `AutoPlacementModel` uses a
-30 cm preview by default, lets you drag along the floor past detected plane edges, and
-accepts gestures anywhere on screen.
+`AutoPlacementScene` places the model automatically at its authored size and accepts gestures
+anywhere on screen. With no usable surface after 600 ms of tracked search, it tries an estimated
+floor first. A drag stays on detected planes unless the host knows the support is a floor and
+sets `state.allowsOffPolygonFloorDrag = true`.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -230,7 +230,7 @@ fun RealSizeStlViewer() {
 ```
 
 For AR, load the same instance before calling `AutoPlacementScene` and pass it to
-`AutoPlacementModel(placement, state, instance)`, which defaults to `scaleToUnits = 0.3f`.
+`AutoPlacementModel(placement, state, instance)`. The model keeps its authored metres by default.
 See the [automatic placement recipe](#automatic-placement-recommended).
 
 **Unsupported on Android:** STEP, FBX and USDZ (and unknown inputs) are refused before Filament
@@ -1759,11 +1759,16 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking are ready.
 It looks for upward-facing floors or tables (`SURFACE`) by default, using a center ray and
-then visible plane centers within 0.25–3 m.
+then visible plane centers within 0.25–3 m. After 600 ms of tracked search without a usable
+surface, it tries an estimated floor and eases to the refined pose. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()`
+to move a placed object in front of the camera on a tracked or estimated floor. It returns
+`true` if queued and `false` for a wall, without a placement, or while tracking is unavailable.
 
-`AutoPlacementModel` accepts gestures anywhere on screen. Floor drags can continue beyond
-detected plane edges, at the object's height and up to 5 m away. Table drags stop at the
-table edge. The surface guide shows during search and manipulation, then fades after 0.8 s
+`AutoPlacementModel` accepts gestures anywhere on screen. By default a drag stays inside
+detected plane polygons: the lowest plane can still be a table before ARCore sees the floor.
+A host that knows the support is a floor can set `state.allowsOffPolygonFloorDrag = true`;
+a drag that leaves every detected plane then keeps sliding at the object's height, up to 5 m away. The surface guide shows during search and manipulation, then fades after 0.8 s
 for placement or 1 s after a gesture. The footprint ring shows for 1.5 s after landing and
 while selected.
 
@@ -1772,7 +1777,7 @@ moved, or always with `state.alwaysShowsDimensions = true`). Set `state.showsPla
 to hide the surface guide.
 
 **Session hooks.** Use `cameraStream` for a custom camera feed. `sessionConfiguration` runs
-after the scene configures plane finding and depth. Keep plane finding enabled.
+after the scene sets plane finding, depth and instant placement. Keep plane finding enabled.
 `onSessionCreated`, `onSessionResumed`, `onSessionPaused` and `onSessionFailure` report session
 events. `onSessionUpdated` receives the ARCore frame after the scene handles placement.
 For an animated `NavHost` destination, pass `lifecycle = rememberHostLifecycle()` to keep the
@@ -1820,6 +1825,13 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     }
 }
 ```
+
+The main overload forwards `cameraStream`, `surfaceType`, `isOpaque`,
+`sessionConfiguration`, `onSessionCreated`, `onSessionResumed`, `onSessionPaused`,
+`onSessionUpdated`, `onSessionFailure`, and `lifecycle` to `ARSceneView`. Its `sceneContent`
+slot is composed whether or not automatic placement succeeds; use it for independent anchors
+or markers. For a Compose background behind the AR viewport, use
+`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
 
 **Coaching overlay (on by default).** `AutoPlacementScene(coaching = true)` draws
 `ARCoachingOverlay` — the Android twin of Apple's `ARCoachingOverlayView`: a card just above
@@ -1903,13 +1915,13 @@ cannot fade).
 tracked): content placed on a table that must stand on the floor drops by
 `floorHeight - pose.ty()`.
 
-`AutoPlacementModel` grounds the complete model bounds, preserves the contact pivot
-while rotating/scaling, and constrains dragging to supported plane geometry. By default
-it keeps the asset's authored metres (**Actual size**, as AR Quick Look and Scene Viewer);
-`scaleToUnits = 0.3f` fits the longest dimension into 0.3 m (**Preview size**, the default
-up to 4.72) for assets whose units are unknown. Without `scaleToUnits`, a model longer
-than 10 m (a file in centimetres) first shows fitted into 1 m, not at real size;
-`size = PlacementSize.RealWorld` trusts the authored metres. Scale limits are 25–400% of that base by default;
+`AutoPlacementModel` grounds the model bounds and preserves the contact pivot while
+rotating and scaling. By default `scaleToUnits` is `null`, so the model keeps its authored
+metres (**Actual size**), as in AR Quick Look and Scene Viewer. `scaleToUnits = 0.3f` (or
+`size = PlacementSize.FitInto(0.3f)`) fits the longest dimension into 0.3 m (**Preview size**,
+the default up to 4.72) for assets whose units are unknown. Without `scaleToUnits`, a model
+longer than 10 m (a file in centimetres) first shows fitted into 1 m, not at real size;
+`size = PlacementSize.RealWorld` trusts the authored metres. Scale limits are 25–400% of the base size by default;
 set `AutoPlacementState.scaleRange` (default `0.25f..4f`) to widen them, e.g. `0.25f..16f` for a
 1:16 miniature that may be pinched up to real size. `AutoPlacementState.cameraHeight` is the
 tracked camera's world height in metres (`null` until it tracks).
@@ -1963,7 +1975,8 @@ See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs
 ### Direct wall placement
 
 Pass `surface = PlacementSurface.WALL` to place on a wall. The scene looks for a usable
-vertical plane and can use depth or a floor edge to infer a wall. Drag to a valid alternative wall or
+vertical plane and can use depth or a floor edge to infer a wall. The 600 ms estimated-floor
+fallback and `recenter()` apply to horizontal placement. Drag to a valid alternative wall or
 reset explicitly. Tracking loss retains the placement for recovery.
 
 Author wall models with **+Y up and +Z front** (or supply `assetRotation`).
@@ -6086,7 +6099,7 @@ npm install sceneview-web filament
 
 Script-tag usage (no bundler):
 ```html
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 ```
 

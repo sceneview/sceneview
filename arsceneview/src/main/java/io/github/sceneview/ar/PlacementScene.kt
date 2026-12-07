@@ -164,7 +164,7 @@ import java.io.File
  *                              all placements or read the live anchor list.
  */
 @Deprecated(
-    message = "Use AutoPlacementScene: it places the object itself, drags past the detected floor " +
+    message = "Use AutoPlacementScene: it places the object itself at its authored size " +
         "and takes gestures anywhere on screen. See the migration guide.",
     level = DeprecationLevel.WARNING,
 )

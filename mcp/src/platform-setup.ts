@@ -138,7 +138,10 @@ SceneView's default permission handler requests camera access when the AR scene 
 
 ### 4. Place a Model Automatically
 
-Use \`AutoPlacementScene\` and \`AutoPlacementModel\` to place a loaded GLB when a usable surface is detected.
+Use \`AutoPlacementScene\` and \`AutoPlacementModel\` to place a loaded GLB at its authored size.
+With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
+(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` brings
+a placed model back in front of the camera.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}

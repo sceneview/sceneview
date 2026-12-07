@@ -225,7 +225,7 @@ fun ARPlacementScreen() {
 }
 ```
 
-It places the model automatically at its authored size and accepts gestures anywhere on screen. A drag stays on detected planes unless the support is known to be a floor: then `state.allowsOffPolygonFloorDrag = true` lets it slide past plane edges, up to 5 m.
+It places the model automatically at its authored size and accepts gestures anywhere on screen. A drag stays on detected planes unless the support is known to be a floor: then `state.allowsOffPolygonFloorDrag = true` lets it slide past plane edges, up to 5 m. After 600 ms of tracked search without a usable surface, it tries an estimated floor; set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to bring the object back in front of the camera.
 See [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended).
 
 `arsceneview` already declares the `CAMERA` permission and marks ARCore as optional. An AR

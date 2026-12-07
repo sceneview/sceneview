@@ -530,10 +530,13 @@ if (availability.isSupported) { /* show AR */ }
 
 ## 3. Place a Model Automatically
 
-Use \`AutoPlacementScene\` with \`AutoPlacementModel\` to place a loaded asset on a
-detected surface. The default \`scaleToUnits = 0.3f\` gives a 30 cm preview along the
-model's longest axis. Floor drags can extend past detected plane edges, and gestures
-work anywhere on screen.
+Use \`AutoPlacementScene\` with \`AutoPlacementModel\`. It places the asset at its authored size
+(\`scaleToUnits = null\`, **Actual size**; a model longer than 10 m first shows fitted into 1 m)
+and takes gestures anywhere on screen. A drag stays on detected planes unless the host knows
+the support is a floor and sets \`state.allowsOffPolygonFloorDrag = true\`. The horizontal flow
+tries the estimated floor after 600 ms of tracked search if a detected surface is still
+unavailable. Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface, or
+call \`state.recenter()\` to bring a placed object back in front of the camera.
 Use \`surface = PlacementSurface.WALL\` for walls.
 
 \`\`\`kotlin

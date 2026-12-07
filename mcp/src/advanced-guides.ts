@@ -371,8 +371,11 @@ fun CustomGestureScreen() {
 
 ## 3. Automatic Placement in AR
 
-\`AutoPlacementScene\` places the loaded model when it finds a usable surface.
-\`AutoPlacementModel\` handles dragging, pinching and twisting anywhere on screen.
+\`AutoPlacementScene\` places the loaded model at its authored size on the first usable surface,
+or on an estimated floor after 600 ms of tracked search. \`AutoPlacementModel\` handles dragging,
+pinching and twisting anywhere on screen; a drag stays on detected planes unless
+\`state.allowsOffPolygonFloorDrag = true\`. \`state.recenter()\` brings the model back in front of
+the camera.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}
