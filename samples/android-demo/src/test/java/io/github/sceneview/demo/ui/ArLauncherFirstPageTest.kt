@@ -82,7 +82,7 @@ class ArLauncherFirstPageTest {
         assertEquals(cards[0].left.value, cards[2].left.value, 0.5f)
         assertEquals(cards[1].right.value, cards[3].right.value, 0.5f)
         assertTrue("second row must be below the first", cards[2].top > cards[0].bottom)
-        println("Pixel 4a Featured card heights (dp): ${cards.map { it.height.value }}; " +
+        println("Pixel 4a Featured card heights (dp): ${cards.map { card -> (card.bottom - card.top).value }}; " +
             "clearance above navigation (dp): ${(viewport.bottom - cards.last().bottom).value}")
     }
 }
