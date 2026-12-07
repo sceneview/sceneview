@@ -436,7 +436,6 @@ internal fun ArLauncherScreen(
     // and Explore (#3993). The featured tiles keep their curated title and subtitle over the
     // registry entry's picture and status.
     val featured = remember { FEATURED_AR_IDS.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } } }
-    val featuredRows = remember(featured) { featured.chunked(AR_GRID_COLUMNS) }
     // All AR demos — every AR entry in ALL_DEMOS, minus the ones already shown in Featured.
     // Pre-#2231 these were reachable only via the Samples tab → half the AR feature surface
     // was hidden on this screen. Since #2239 split AR across four catalogue sections the test
@@ -458,15 +457,14 @@ internal fun ArLauncherScreen(
         }
     }
 
-    // A lazy list, one item per grid row (#4461): the tab lists every AR demo, and coming back
+    // A lazy list, one item per catalogue row (#4461): the tab lists every AR demo, and coming back
     // from one rebuilds this screen from nothing on the very frame that starts the exit
     // transition. Composing, measuring and drawing two dozen picture cards in that frame — each
     // one decoding its preview and laying out its row's captions — held the main thread for
     // most of a second, so the transition was never drawn. Only the rows on screen exist now;
     // the scroll position is saved with the list state, as it was with the scroll state.
     //
-    // The gaps the old `Column(spacedBy)` put between its children are each item's own top
-    // padding, so the screen measures exactly as it did.
+    // Featured and the catalogue share one vertical scroll and the same two-column grid.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberLazyListState(),
@@ -479,172 +477,179 @@ internal fun ArLauncherScreen(
     ) {
         // Compact hero — icon + title on one line, tagline below. Cards
         // get the screen real estate, not chrome.
-        item(key = "hero", contentType = "hero") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
-                            ),
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Filled.ViewInAr,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.ar_experiences_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.ar_experiences_tagline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        }
-
-        // Status line + CTA
-        item(key = "status", contentType = "status") {
-        Surface(
-            modifier = Modifier
-                .padding(top = AR_LAUNCHER_SECTION_GAP)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = if (arSupported || isChecking) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-            },
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        item(key = "featured-page", contentType = "featured-page") {
+            Column(Modifier.fillMaxWidth()) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (arSupported) {
-                                Icons.Filled.CheckCircle
-                            } else {
-                                Icons.Filled.Close
-                            },
-                            contentDescription = null,
-                            tint = if (arSupported) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Text(
-                        text = statusMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                if (checkFailed) {
-                    OutlinedButton(
-                        onClick = onCheckAgain,
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(percent = 50),
-                    ) {
-                        Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                if (showCta) {
-                    if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
-                        Text(
-                            text = stringResource(
-                                if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
-                                else R.string.ar_permission_fallback_subtitle,
+                            .size(56.dp)
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
+                                    ),
+                                ),
+                                shape = RoundedCornerShape(16.dp),
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            when {
-                                cameraGranted -> onStartArSession()
-                                cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
-                                else -> onRequestCamera()
-                            }
-                        },
-                        enabled = ctaEnabled,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Filled.ViewInAr,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text(ctaLabel)
                     }
-                    if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
-                        TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.ar_permission_allow))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ar_experiences_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.ar_experiences_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Status line + CTA
+                Surface(
+                    modifier = Modifier
+                        .padding(top = AR_LAUNCHER_SECTION_GAP)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (arSupported || isChecking) {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (arSupported) {
+                                        Icons.Filled.CheckCircle
+                                    } else {
+                                        Icons.Filled.Close
+                                    },
+                                    contentDescription = null,
+                                    tint = if (arSupported) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Text(
+                                text = statusMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        if (checkFailed) {
+                            OutlinedButton(
+                                onClick = onCheckAgain,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                            ) {
+                                Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        if (showCta) {
+                            if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
+                                Text(
+                                    text = stringResource(
+                                        if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
+                                        else R.string.ar_permission_fallback_subtitle,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    when {
+                                        cameraGranted -> onStartArSession()
+                                        cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
+                                        else -> onRequestCamera()
+                                    }
+                                },
+                                enabled = ctaEnabled,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Icon(
+                                    Icons.Filled.ViewInAr,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(ctaLabel)
+                            }
+                            if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
+                                TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.ar_permission_allow))
+                                }
+                            }
                         }
                     }
+                }
+
+                // Featured section title — kept under the existing `ar_try_an_ar_demo`
+                // string (translated as "Featured" in en, "Mises en avant" in fr, …)
+                // because the legacy callers / a11y bots key off it.
+                ArSectionTitle(
+                    text = stringResource(R.string.ar_featured_section),
+                    gapAbove = AR_LAUNCHER_SECTION_GAP,
+                )
+                featured.chunked(AR_GRID_COLUMNS).forEachIndexed { index, row ->
+                    ArDemoRow(
+                        row = row,
+                        onArDemoClick = onArDemoClick,
+                        modifier = Modifier.fillMaxWidth().padding(
+                            top = if (index == 0) AR_LAUNCHER_SECTION_GAP else SceneViewTokens.Home.gridGutter,
+                        ),
+                        compact = true,
+                    )
                 }
             }
         }
 
-        }
-
-        // Featured section title — kept under the existing `ar_try_an_ar_demo`
-        // string (translated as "Featured" in en, "Mises en avant" in fr, …)
-        // because the legacy callers / a11y bots key off it.
-        item(key = "featured-title", contentType = "section-title") {
-            ArSectionTitle(
-                text = stringResource(R.string.ar_featured_section),
-                gapAbove = AR_LAUNCHER_SECTION_GAP,
-            )
-        }
-        arDemoRows(section = "featured", rows = featuredRows, onArDemoClick = onArDemoClick)
-
+        // Continue directly into the unchanged catalogue cards.
         remainingSections.forEachIndexed { index, (category, rows) ->
             item(key = "section-$category", contentType = "section-title") {
                 ArSectionTitle(
@@ -716,6 +721,7 @@ private fun ArDemoRow(
     row: List<DemoEntry>,
     onArDemoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     Row(
         modifier = modifier,
@@ -728,6 +734,10 @@ private fun ArDemoRow(
                 modifier = Modifier.weight(1f),
                 mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
                 rowPeers = { row },
+                // 16:9 keeps the 2×2 grid above the navigation bar on a Pixel 4a with
+                // three-line subtitles, which every Featured AR caption fits unabridged.
+                mediaAspect = if (compact) 16f / 9f else SceneViewTokens.Home.cardMediaAspect,
+                subtitleMaxLines = if (compact) 3 else Int.MAX_VALUE,
             )
         }
         repeat(AR_GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }

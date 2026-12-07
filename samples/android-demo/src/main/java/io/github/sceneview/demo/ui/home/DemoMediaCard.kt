@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -71,7 +72,8 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * Anatomy, top to bottom: a square picture ([SceneViewTokens.Home.cardMediaAspect])
  * showing a neutral placeholder that fades into the captured preview when available
  * ([DemoEntry.previewPainter]) and the card background otherwise; then title (`type-card`)
- * and subtitle (`type-caption`, weight 400), never truncated. Every demo card uses
+ * and subtitle (`type-caption`, weight 400), unabridged by default. Compact launchers
+ * can override the media aspect and subtitle line limit. Every demo card uses
  * `surfaceContainer`; the sharp picture dissolves into that opaque theme surface.
  *
  * A status chip sits on the media only for [DemoStatus.ComingSoon] /
@@ -91,6 +93,10 @@ fun DemoMediaCard(
      * layout time.
      */
     rowPeers: () -> List<DemoEntry> = { emptyList() },
+    /** Landscape media for compact launchers; catalogue cards keep their square picture. */
+    mediaAspect: Float = SceneViewTokens.Home.cardMediaAspect,
+    /** Compact launchers can cap subtitles; catalogue captions remain unabridged. */
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     val dark = isSystemInDarkTheme()
     val resources = LocalContext.current.resources
@@ -104,6 +110,8 @@ fun DemoMediaCard(
         onClick = onClick,
         modifier = modifier,
         mediaAlignment = mediaAlignment,
+        mediaAspect = mediaAspect,
+        subtitleMaxLines = subtitleMaxLines,
         captionPeers = {
             rowPeers().map { resources.getString(it.titleRes) to resources.getString(it.subtitleRes) }
         },
@@ -124,6 +132,8 @@ private fun MediaCard(
     mediaAlignment: Alignment = Alignment.Center,
     /** Title and subtitle of the cards beside this one; see [DemoMediaCard]'s `rowPeers`. */
     captionPeers: () -> List<Pair<String, String>> = { emptyList() },
+    mediaAspect: Float = SceneViewTokens.Home.cardMediaAspect,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -159,7 +169,7 @@ private fun MediaCard(
     ) {
         // The image fades into the opaque card surface at the caption's measured position.
         var captionTop by remember { mutableFloatStateOf(Float.NaN) }
-        val aspect = home.cardMediaAspect
+        val aspect = mediaAspect
         val melt = with(LocalDensity.current) { home.cardGlassMelt.toPx() }
         val surface = MaterialTheme.colorScheme.surfaceContainer
         val captionInset = home.cardTextPaddingHorizontal
@@ -179,7 +189,7 @@ private fun MediaCard(
                         val floor = captionPeers().maxOfOrNull { (peerTitle, peerSubtitle) ->
                             captionHeight(
                                 CaptionKey(peerTitle, peerSubtitle, titleStyle, subtitleStyle,
-                                    constraints.maxWidth, textGap.roundToPx(), density, fontScale),
+                                    constraints.maxWidth, textGap.roundToPx(), density, fontScale, subtitleMaxLines),
                                 measurer,
                             )
                         } ?: 0
@@ -196,7 +206,13 @@ private fun MediaCard(
                 // Badges flow with the text, including at large font sizes.
                 if (status != DemoStatus.Working) StatusChip(status)
                 Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
-                Text(subtitle, style = subtitleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = subtitle,
+                    style = subtitleStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         } else Box(modifier = Modifier.fillMaxWidth()) {
             // 1. The picture, sharp, at the top of the card.
@@ -244,6 +260,7 @@ private fun MediaCard(
                                         gap = textGap.roundToPx(),
                                         density = density,
                                         fontScale = fontScale,
+                                        subtitleMaxLines = subtitleMaxLines,
                                     ),
                                     measurer,
                                 )
@@ -255,7 +272,13 @@ private fun MediaCard(
                     verticalArrangement = Arrangement.spacedBy(textGap),
                 ) {
                     Text(text = title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
-                    Text(text = subtitle, style = subtitleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = subtitle,
+                        style = subtitleStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = subtitleMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (status != DemoStatus.Working) {
@@ -280,6 +303,7 @@ private data class CaptionKey(
     val gap: Int,
     val density: Float,
     val fontScale: Float,
+    val subtitleMaxLines: Int,
 )
 
 /**
@@ -297,7 +321,10 @@ private fun captionHeight(key: CaptionKey, measurer: TextMeasurer): Int =
     captionHeights[key] ?: run {
         val width = Constraints(maxWidth = key.width)
         val title = measurer.measure(key.title, key.titleStyle, constraints = width)
-        val subtitle = measurer.measure(key.subtitle, key.subtitleStyle, constraints = width)
+        val subtitle = measurer.measure(
+            key.subtitle, key.subtitleStyle, constraints = width,
+            maxLines = key.subtitleMaxLines, overflow = TextOverflow.Ellipsis,
+        )
         (title.size.height + key.gap + subtitle.size.height).also { captionHeights.put(key, it) }
     }
 

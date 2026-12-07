@@ -74,11 +74,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -228,7 +230,8 @@ fun HomeScreen(
     // tap arms the morph for that one id before navigating, and the card carries the
     // shared bounds the demo screen is matched against.
     val openDemoFromCard: (String) -> Unit = { id ->
-        DemoContainerTransform.armedId = id
+        // Cosmos renders on a separate surface; use the sequential navigation fade.
+        DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         openDemo(id)
     }
     // Featured is a shortcut; every demo also keeps its permanent catalogue row.
@@ -242,7 +245,9 @@ fun HomeScreen(
     // A header earns its row only when it separates something: a search whose results
     // all sit in one category does not get a lone header above them.
     val showSections = remember(rows) { rows.map { it.category }.distinct().size > 1 }
-    val scrolled by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 } }
+    val scrolled by remember {
+        derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0 }
+    }
 
     // The catalogue's one-shot entrance, played on arrival and never again under a thumb.
     val cascade = rememberCascade()
@@ -272,10 +277,15 @@ fun HomeScreen(
     val backdrop = rememberGraphicsLayer()
     val glass = HEADER_GLASS_SUPPORTED
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // The pinned header owns this band from the very first scroll pixel,
+                // including while its glass is still fading in.
+                .drawWithContent {
+                    clipRect(top = home.headerHeight.toPx()) { this@drawWithContent.drawContent() }
+                }
                 .then(
                     if (glass) {
                         Modifier.drawWithContent {
