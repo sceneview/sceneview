@@ -1,6 +1,8 @@
 package io.github.sceneview.demo
 
 import androidx.compose.ui.graphics.Color
+import io.github.sceneview.demo.CameraChainReplay.DISPLAY_TO_GRADING
+import io.github.sceneview.demo.CameraChainReplay.GRADING_TO_MATERIAL
 import io.github.sceneview.demo.CameraChainReplay.REC2020_TO_REC709
 import io.github.sceneview.demo.CameraChainReplay.REC709_TO_REC2020
 import io.github.sceneview.demo.CameraChainReplay.cameraToBuffer
@@ -38,6 +40,8 @@ class ArOverlayColourChainTest {
         for ((name, rows) in listOf(
             "VIEW_INVERSE_REC709_TO_REC2020" to REC709_TO_REC2020,
             "VIEW_INVERSE_REC2020_TO_REC709" to REC2020_TO_REC709,
+            "VIEW_INVERSE_DISPLAY_TO_GRADING" to DISPLAY_TO_GRADING,
+            "VIEW_INVERSE_GRADING_TO_MATERIAL" to GRADING_TO_MATERIAL,
         )) {
             val columnMajor = Regex("const mat3 $name = mat3\\(([^)]*)\\);").find(include)!!
                 .groupValues[1].split(',').map { it.trim().toFloat() }
@@ -51,8 +55,8 @@ class ArOverlayColourChainTest {
         assertTrue(
             "the Filmic branch converts, inverts, converts back and clips as cameraToBuffer does",
             include.contains("vec3 linear = viewInverseSrgbToLinear(srgb);") &&
-                include.contains("vec3 working = VIEW_INVERSE_REC709_TO_REC2020 * linear;") &&
-                include.contains("return max(VIEW_INVERSE_REC2020_TO_REC709 * viewInverseFilmicLuminance(working), vec3(0.0));") &&
+                include.contains("vec3 working = VIEW_INVERSE_DISPLAY_TO_GRADING * linear;") &&
+                include.contains("return max(VIEW_INVERSE_GRADING_TO_MATERIAL * viewInverseFilmicLuminance(working), vec3(0.0));") &&
                 include.contains("return o * (viewInverseFilmic(vec3(luminance)).x / luminance);"),
         )
     }
@@ -129,16 +133,41 @@ class ArOverlayColourChainTest {
 
     private fun Color.channels() = listOf(red, green, blue)
 
+    /** `D * A`: scene colour to Filament's grading space, the inverse of [GRADING_TO_MATERIAL]. */
+    private val MATERIAL_TO_GRADING = inverse(GRADING_TO_MATERIAL)
+
+    /** `B`: grading space back to display Rec.709, the inverse of [DISPLAY_TO_GRADING]. */
+    private val GRADING_TO_DISPLAY = inverse(DISPLAY_TO_GRADING)
+
+    private fun inverse(m: Array<FloatArray>): Array<FloatArray> {
+        val a = Array(3) { r -> DoubleArray(3) { c -> m[r][c].toDouble() } }
+        val det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+            a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+            a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+        return Array(3) { r ->
+            FloatArray(3) { c ->
+                val (r1, r2) = listOf(0, 1, 2).filter { it != c }
+                val (c1, c2) = listOf(0, 1, 2).filter { it != r }
+                val sign = if ((r + c) % 2 == 0) 1.0 else -1.0
+                (sign * (a[r1][c1] * a[r2][c2] - a[r1][c2] * a[r2][c1]) / det).toFloat()
+            }
+        }
+    }
+
     private fun grey(s: Float) = floatArrayOf(s, s, s)
 
     private fun bytes(rgb: Int) = IntArray(3) { (rgb shr (16 - 8 * it)) and 0xFF }
 
     private fun linear(s: Float) = if (s < 0.04045f) s / 12.92f else ((s + 0.055f) / 1.055f).pow(2.4f)
 
-    /** What the View shows for a buffer colour: `ToneMapper.Filmic` with EVILS in Rec.2020, then the exact sRGB OETF. */
+    /**
+     * What the View shows for a buffer colour: `ToneMapper.Filmic` with EVILS in Rec.2020, then the
+     * exact sRGB OETF. Filament grades as `B * EVILS(D * A * scene)`; the include inverts `B` and
+     * `D * A`, so the forward pass here uses the exact inverses of its two matrices.
+     */
     private fun screen(x: FloatArray, evils: Boolean = true): List<Float> {
-        val working = REC709_TO_REC2020 * x
-        val graded = REC2020_TO_REC709 * if (evils) luminanceFilmic(working) else FloatArray(3) { filmic(working[it]) }
+        val working = MATERIAL_TO_GRADING * x
+        val graded = GRADING_TO_DISPLAY * if (evils) luminanceFilmic(working) else FloatArray(3) { filmic(working[it]) }
         return graded.map {
             val t = it.coerceIn(0f, 1f)
             if (t < 0.0031308f) t * 12.92f else 1.055f * t.pow(1f / 2.4f) - 0.055f

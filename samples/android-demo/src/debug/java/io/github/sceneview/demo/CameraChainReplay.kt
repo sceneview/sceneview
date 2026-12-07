@@ -28,12 +28,31 @@ internal object CameraChainReplay {
         floatArrayOf(-0.0181508f, -0.1005789f, 1.1187297f),
     )
 
+    /**
+     * The include's `VIEW_INVERSE_DISPLAY_TO_GRADING`, row-major: the inverse of Filament's
+     * Rec.2020-to-sRGB output transform. Not [REC709_TO_REC2020]: Filament's grading also adapts
+     * its white point (a CAT16 step that is not identity), and the rounded PBR matrices would
+     * miss some cyans by more than 1/255.
+     */
+    val DISPLAY_TO_GRADING = arrayOf(
+        floatArrayOf(0.6275090311f, 0.3292816697f, 0.0433031338f),
+        floatArrayOf(0.0691069117f, 0.9195031211f, 0.0113593537f),
+        floatArrayOf(0.0163965054f, 0.0880244447f, 0.8955135968f),
+    )
+
+    /** The include's `VIEW_INVERSE_GRADING_TO_MATERIAL`, row-major: back from grading space. */
+    val GRADING_TO_MATERIAL = arrayOf(
+        floatArrayOf(1.6600041764f, -0.5879012355f, -0.0728521080f),
+        floatArrayOf(-0.1245027266f, 1.1330567652f, -0.0082730677f),
+        floatArrayOf(-0.0181635781f, -0.1006472438f, 1.1182294839f),
+    )
+
     /** The sRGB-encoded camera colour [srgb] (r, g, b in 0..1) as it lands in the HDR buffer. */
     fun cameraToBuffer(srgb: FloatArray): FloatArray {
-        val working = REC709_TO_REC2020 * FloatArray(3) { srgbToLinearExact(srgb[it]) }
+        val working = DISPLAY_TO_GRADING * FloatArray(3) { srgbToLinearExact(srgb[it]) }
         val l = luminance(working)
         if (l <= 0f) return FloatArray(3)
-        val scene = REC2020_TO_REC709 * FloatArray(3) { working[it] * inverseFilmic(l) / l }
+        val scene = GRADING_TO_MATERIAL * FloatArray(3) { working[it] * inverseFilmic(l) / l }
         return FloatArray(3) { max(scene[it], 0f) }
     }
 
