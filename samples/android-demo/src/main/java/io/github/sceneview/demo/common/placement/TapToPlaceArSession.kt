@@ -229,6 +229,10 @@ fun TapToPlaceArSession(
             materialLoader = materialLoader,
             // The coaching is drawn by [overlays], which also owns the cards around it.
             coaching = false,
+            // The model's own contact shadow grounds it. Plane-wide catchers also take the long
+            // shadow of a low ARCore-estimated key light and draw dark rectangles across the
+            // room (#5367).
+            groundShadows = false,
             coachingContentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
             playbackDataset = playbackDataset,
             cameraStream = if (qaBackdrop) null else cameraStream,

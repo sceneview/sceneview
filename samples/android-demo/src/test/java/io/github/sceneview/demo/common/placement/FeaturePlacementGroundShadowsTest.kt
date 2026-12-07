@@ -47,13 +47,16 @@ class FeaturePlacementGroundShadowsTest {
     @Test
     fun `AR Placement keeps only the model's contact shadow`() {
         val source = File("src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt").readText()
+        // AutoPlacementScene mounts plane-wide catchers unless told not to (#5262).
+        assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
         assertFalse(source.contains("showsContactShadow = false"))
     }
 
     @Test
-    fun `Quick Place and Collaborative disable plane-wide cast shadows`() {
-        listOf("PlacementSceneDemo.kt", "ARCloudAnchorDemo.kt").forEach { file ->
+    fun `Collaborative disables plane-wide cast shadows`() {
+        // Quick place (PlacementSceneDemo) is gone: AR Placement is one screen (#5262).
+        listOf("ARCloudAnchorDemo.kt").forEach { file ->
             val source = File("src/main/java/io/github/sceneview/demo/demos/$file").readText()
             assertTrue(file, source.contains("groundShadows = false"))
             assertFalse(file, source.contains("showsContactShadow = false"))
