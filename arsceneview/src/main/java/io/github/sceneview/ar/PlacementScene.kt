@@ -48,7 +48,7 @@ import java.io.File
  *
  * Legacy tap-to-place AR scene for products that place several objects by tap.
  * Use [AutoPlacementScene] for automatic placement. See the
- * [migration guide](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+ * [migration guide](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
  *
  * This composable manages the center-screen reticle, hit tests, anchors and the manual
  * instant-placement fallback. Use the named [onPlaced] block to declare each placed object.

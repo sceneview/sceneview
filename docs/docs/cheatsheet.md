@@ -194,7 +194,7 @@ separate requests/controllers; tapping empty space never places.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](migration.md#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 ### Direct wall placement
 

@@ -88,7 +88,7 @@ See the [placement recipe](recipes.md#place-a-model-in-ar).
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 **Grounding (#2740):** `ContactShadow(size, context = ContactShadowContext.Wall|Floor|TableTop,
 normal)` — procedural gradient, no shadow map, so it works on a WALL where a real shadow can't

@@ -29,7 +29,7 @@ but always write the 4.x form below.
 | `AnchorNode(engine = engine, anchor = anchor)` + `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` — children go in the parent's trailing block |
 | `childNodes -= node; node.destroy()`, `childNodes.clear()` | remove the item from the state the block reads; a node that leaves composition is destroyed |
 | `node.apply { isEditable = true; isScaleEditable = false }` on a constructed node | `ModelNode(…, isEditable = true, apply = { isScaleEditable = false })` |
-| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene). |
+| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
 | `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
@@ -2138,7 +2138,7 @@ separate requests/controllers; tapping empty space never places.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 ### Direct wall placement
 
@@ -2197,7 +2197,7 @@ Use `AutoPlacementScene`. `PlacementScene` remains available for products that n
 objects placed by tap. It creates one anchor per tap and provides plane rendering, an optional
 coaching overlay, the centre-screen reticle and ground shadows. Pass the anchor's content in the
 named `onPlaced` argument. The separate `content` block receives a `PlacementController`.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 Signature:
 ```kotlin
@@ -2304,7 +2304,7 @@ Use `AutoPlacementScene(surface = PlacementSurface.WALL)`. `WallPlacementScene` 
 available for products that need several objects placed by tap with an explicit
 floor-relative mount height. Orientation follows the wall, height follows
 `floorY + mountHeight`, and `onSeamChanged` exposes the tracked floor–wall edge.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 Signature:
 ```kotlin

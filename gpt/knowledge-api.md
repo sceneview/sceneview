@@ -1970,7 +1970,7 @@ separate requests/controllers; tapping empty space never places.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 ### Direct wall placement
 
@@ -2029,7 +2029,7 @@ Use `AutoPlacementScene`. `PlacementScene` remains available for products that n
 objects placed by tap. It creates one anchor per tap and provides plane rendering, an optional
 coaching overlay, the centre-screen reticle and ground shadows. Pass the anchor's content in the
 named `onPlaced` argument. The separate `content` block receives a `PlacementController`.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 Signature:
 ```kotlin
@@ -2136,7 +2136,7 @@ Use `AutoPlacementScene(surface = PlacementSurface.WALL)`. `WallPlacementScene` 
 available for products that need several objects placed by tap with an explicit
 floor-relative mount height. Orientation follows the wall, height follows
 `floorY + mountHeight`, and `onSeamChanged` exposes the tracked floor–wall edge.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.github.io/docs/migration/#from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
 
 Signature:
 ```kotlin

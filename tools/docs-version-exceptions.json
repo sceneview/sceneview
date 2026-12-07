@@ -197,6 +197,13 @@
   },
   {
     "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.80.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.79.x to 4.80.0 (Android) \u2014 from `PlacementScene` to `AutoPlacementScene`"
+  },
+  {
+    "file": "docs/docs/migration.md",
     "line": 23,
     "version": "4.69.6",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",

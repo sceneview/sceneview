@@ -248,7 +248,7 @@ and JVM target 21 (see [Android](#android)), and a project stuck on AGP 8 uses `
 | `ModelNode(modelInstance = modelLoader.createModelInstance("models/x.glb"))` | `rememberModelInstance(modelLoader, "models/x.glb")?.let { ModelNode(modelInstance = it) }` |
 | `import io.github.sceneview.node.ModelNode` | no import: `ModelNode`, `AnchorNode` and the other nodes are members of the block |
 | `AnchorNode(engine, anchor).apply { addChildNode(modelNode) }` | `AnchorNode(anchor = anchor) { ModelNode(…) }` |
-| tap listener, `frame.hitTest(…)`, `childNodes += AnchorNode(…)` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](docs/docs/migration.md#from-placementscene-to-autoplacementscene). |
+| tap listener, `frame.hitTest(…)`, `childNodes += AnchorNode(…)` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](docs/docs/migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene). |
 
 `rememberEngine()`, `rememberModelLoader(engine)`, `planeRenderer`, `sessionConfiguration` and
 `onSessionUpdated` keep their names. Every other construct is in
