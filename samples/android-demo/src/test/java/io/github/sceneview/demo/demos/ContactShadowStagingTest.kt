@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins the car/clock comparison, release-manifest membership and each subject's attribution. */
+/** Pins the lantern/clock comparison, release-manifest membership and each subject's attribution. */
 class ContactShadowStagingTest {
 
     private val repoRoot = listOf(File("../.."), File("."))
@@ -15,14 +15,14 @@ class ContactShadowStagingTest {
 
     @Test
     fun `both sides of the comparison are the same real object, and the wall holds a clock`() {
-        assertEquals("models/khronos_car_concept.glb", CONTACT_STOOL_ASSET)
+        assertEquals("models/khronos_lantern.glb", CONTACT_SUBJECT_ASSET)
         assertEquals("models/polyhaven_wall_clock.glb", CONTACT_CLOCK_ASSET)
     }
 
     @Test
     fun `the subjects ship through the asset manifest`() {
         val manifest = File(repoRoot, "assets/manifest.json").readText()
-        listOf(CONTACT_STOOL_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
+        listOf(CONTACT_SUBJECT_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
             assertTrue("$asset is not in assets/manifest.json", manifest.contains("\"$assetsDir/$asset\""))
         }
     }
@@ -30,20 +30,20 @@ class ContactShadowStagingTest {
     @Test
     fun `the subjects carry their own attribution`() {
         val credits = File(repoRoot, "$assetsDir/CREDITS.md").readText()
-        listOf(CONTACT_STOOL_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
+        listOf(CONTACT_SUBJECT_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
             val line = credits.lines().firstOrNull { it.contains("`$asset`") }
                 ?: throw AssertionError("$asset has no line in CREDITS.md")
-            if (asset == CONTACT_STOOL_ASSET) {
-                assertTrue(line, line.contains("Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)"))
+            if (asset == CONTACT_SUBJECT_ASSET) {
+                assertTrue(line, line.contains("CC-BY-4.0"))
             } else assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
         }
     }
 
     @Test
-    fun `the car preview and the clock keep their comparison dimensions`() {
-        // The car keeps the comparison's 47.3 cm extent; its lower silhouette replaces the seat.
-        assertEquals(0.473f, STOOL_SIZE_METERS, 0.005f)
-        assertEquals(0.125f, STOOL_HEIGHT_METERS, 0.005f)
+    fun `the lantern preview and the clock keep their comparison dimensions`() {
+        // The half-metre lantern fits a conservative cube; live labels use loaded bounds.
+        assertEquals(0.5f, SUBJECT_SIZE_METERS, 0.005f)
+        assertEquals(0.5f, SUBJECT_HEIGHT_METERS, 0.005f)
         assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
     }
 
@@ -53,10 +53,10 @@ class ContactShadowStagingTest {
     }
 
     @Test
-    fun `the grounded stool's pool stays clear of its shadowless twin`() {
-        // The pool quad, centred under the grounded stool, never reaches the twin's footprint
-        // (STOOL_FOOTPRINT_METERS across) — the comparison needs the twin's floor bare.
-        val twinNearEdge = 2f * STOOL_HALF_SPACING - STOOL_FOOTPRINT_METERS / 2f
+    fun `the grounded subject's pool stays clear of its shadowless twin`() {
+        // The pool quad, centred under the grounded subject, never reaches the twin's footprint
+        // (SUBJECT_FOOTPRINT_METERS across) — the comparison needs the twin's floor bare.
+        val twinNearEdge = 2f * SUBJECT_HALF_SPACING - SUBJECT_FOOTPRINT_METERS / 2f
         assertTrue(SHADOW_QUAD_METERS / 2f < twinNearEdge)
     }
 }

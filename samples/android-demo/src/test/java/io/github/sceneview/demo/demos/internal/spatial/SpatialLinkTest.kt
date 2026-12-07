@@ -22,7 +22,7 @@ class SpatialLinkTest {
     }
 
     @Test fun boxAndAssetRoundTrip() {
-        for (spec in listOf(desk, desk.copy(subject = SpatialObject.Asset("wishbone-chair")))) {
+        for (spec in listOf(desk, desk.copy(subject = SpatialObject.Asset("antique-ceramic-vase")))) {
             val encoded = SpatialLink.encode(spec)
             assertTrue(encoded.matches(Regex("[A-Za-z0-9_-]+")))
             assertEquals(SpatialResult.Success(spec), SpatialLink.decode(encoded))

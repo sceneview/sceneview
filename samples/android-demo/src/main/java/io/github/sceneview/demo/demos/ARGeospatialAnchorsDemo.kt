@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
 import android.app.Activity
 import android.content.ContextWrapper
@@ -548,8 +549,8 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/khronos_car_concept.glb"
-    val rooftopModel = "models/khronos_car_concept.glb"
+    val terrainModel = DemoSubjects.arGeospatial.assetPath
+    val rooftopModel = DemoSubjects.arGeospatial.assetPath
 
     GeospatialScreen(
         onBack = onBack,
@@ -714,12 +715,12 @@ private fun GeospatialSection(
                     }
                     drop.terrainNode?.let { node ->
                         TerrainAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, 1f)
+                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, DemoSubjects.arGeospatial.realSizeMetres)
                         }
                     }
                     drop.rooftopNode?.let { node ->
                         RooftopAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, 1f)
+                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, DemoSubjects.arGeospatial.realSizeMetres)
                         }
                     }
                 }

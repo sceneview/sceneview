@@ -209,9 +209,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /** Graphite concept car, fitted into a one-metre maquette. */
-    const val CAR_ASSET = "models/khronos_car_concept.glb"
-    const val CAR_SIZE_METRES = 1f
+    /** Default AR subject and its estimated physical longest dimension. */
+    val PLACEMENT_SUBJECT_ASSET = DemoSubjects.arPlacement.assetPath
+    val PLACEMENT_SUBJECT_SIZE_METRES = DemoSubjects.arPlacement.realSizeMetres
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF

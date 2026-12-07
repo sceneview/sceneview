@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,12 +69,12 @@ import io.github.sceneview.rememberOnGestureListener
  * on a wall, hollow rings on a ceiling — and the status sentence says what to do next:
  *
  * 1. **Scanning** — marks grow over each surface the phone finds.
- * 2. **Found** — tap the floor to place the car.
+ * 2. **Found** — tap the floor to place the subject.
  * 3. **Placed** — the surfaces fade out (`planeRenderer` follows
- *    [SurfaceShowcaseState.planesVisible]), the car does **not**
+ *    [SurfaceShowcaseState.planesVisible]), the subject does **not**
  *    freeze: drag it along the floor, twist it, pinch it, or tap somewhere else to move it
  *    there. The surfaces come back for the length of a drag. The dock keeps **Surfaces**
- *    (show them again) and **Reset** (pick the car up, scan again) on screen throughout.
+ *    (show them again) and **Reset** (pick the subject up, scan again) on screen throughout.
  *
  * The rules of step 3 live in [SurfaceShowcaseState], which is pure and unit-tested.
  * The session requests `Config.DepthMode.AUTOMATIC` and the camera stream turns on its depth
@@ -95,15 +96,15 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
     // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
     // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
     val arPlaybackDataset = rememberArPlaybackDataset()
-    // The bundled one-metre Car Concept stands on the detected floor.
-    val car = io.github.sceneview.demo.common.rememberBundledSubject(modelLoader, "models/khronos_car_concept.glb", 1f)
+    // The bundled real-size Vespa stands on the detected floor.
+    val subject = io.github.sceneview.demo.common.rememberBundledSubject(modelLoader, DemoSubjects.arSurfaces.assetPath, DemoSubjects.arSurfaces.realSizeMetres)
 
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
     var planeDetected by remember { mutableStateOf(false) }
     var cameraReady by remember { mutableStateOf(false) }
     var isTracking by remember { mutableStateOf(false) }
     var showcase by remember { mutableStateOf(SurfaceShowcaseState()) }
-    // The anchor the car was first placed on. It only keys the node: a drag or a tap
+    // The anchor the subject was first placed on. It only keys the node: a drag or a tap
     // elsewhere gives the node a new anchor and detaches this one, and the node's current
     // anchor is never written back here — that would rebuild the node, whose teardown
     // detaches the very anchor it was just given.
@@ -132,9 +133,9 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
         arOverlaysEnabled = arCoreAvailability == null,
         title = stringResource(R.string.demo_ar_surfaces_title),
         onBack = onBack,
-        // A tap on the scene places the car; it must never also hide the dock.
+        // A tap on the scene places the subject; it must never also hide the dock.
         chromeToggleOnTap = false,
-        // Both actions stay in the dock before and after the car is placed (#4307): the
+        // Both actions stay in the dock before and after the subject is placed (#4307): the
         // surfaces fading must not take the controls with them. Reset is the same glyph and
         // the same words as AR Placement's — one action, one icon across the app.
         dock = listOf(
@@ -167,15 +168,15 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                 surfaceFound = planeDetected,
                 placed = showcase.placed,
             )
-            // Until the car is in, its pill names it and narrates the download.
-            if (arCoreAvailability == null) CatalogueProductPill(car)
+            // Until the subject is in, its pill names it and narrates the download.
+            if (arCoreAvailability == null) CatalogueProductPill(subject)
             DemoStatusBanner(
                 text = when (banner) {
                     null -> null
                     SurfaceShowcaseBanner.SCANNING -> stringResource(R.string.ar_surfaces_status_scanning)
-                    // Surface found but the car not in yet: its pill says why a tap waits.
+                    // Surface found but the subject not in yet: its pill says why a tap waits.
                     SurfaceShowcaseBanner.FOUND ->
-                        car.instance?.let { stringResource(R.string.ar_surfaces_status_found) }
+                        subject.instance?.let { stringResource(R.string.ar_surfaces_status_found) }
                     SurfaceShowcaseBanner.PLACED -> stringResource(R.string.ar_surfaces_status_placed)
                     SurfaceShowcaseBanner.MOVE_PHONE -> stringResource(R.string.ar_surfaces_status_move)
                 },
@@ -199,7 +200,7 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                 lifecycle = rememberHostLifecycle(),
                 onSessionFailure = { failure ->
                     arSessionFailed = true
-                    // A nonfatal resume failure keeps the car's anchor valid.
+                    // A nonfatal resume failure keeps the subject's anchor valid.
                     if (sessionState.onFailure(failure)) {
                         showcase = showcase.onRemoved()
                         planeDetected = false
@@ -213,7 +214,7 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 playbackDataset = arPlaybackDataset,
                 // Fading the surfaces only stops drawing them: detection, hit tests and
-                // the gestures on the car keep working.
+                // the gestures on the subject keep working.
                 planeRenderer = showcase.planesVisible,
                 // Real furniture hides the plane marks only with both halves (#4228): a
                 // session that produces depth, and the camera stream's depth pass.
@@ -241,14 +242,14 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                 },
                 onGestureListener = rememberOnGestureListener(
                     onSingleTapConfirmed = { event: MotionEvent, node ->
-                        // A tap on the car itself is not a request to move it.
-                        // Nothing to place until the car is in.
-                        val canPlace = node == null && car.instance != null
+                        // A tap on the subject itself is not a request to move it.
+                        // Nothing to place until the subject is in.
+                        val canPlace = node == null && subject.instance != null
                         val anchor = if (canPlace) sessionState.latestFrame?.floorHit(event)?.createAnchor() else null
                         if (anchor != null) {
                             val placedNode = sessionState.anchorNode
                             if (placedNode != null) {
-                                // The setter detaches the anchor the car was standing on.
+                                // The setter detaches the anchor the subject was standing on.
                                 placedNode.anchor = anchor
                                 showcase = showcase.onRePlaced()
                             } else {
@@ -267,21 +268,21 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                         anchor = anchor,
                         apply = {
                             // Without this the node ignores every gesture its children
-                            // forward to it, and the car is nailed to where it was placed.
+                            // forward to it, and the subject is nailed to where it was placed.
                             isEditable = true
-                            // The car lands where it was placed from: on a floor or a table,
+                            // The subject lands where it was placed from: on a floor or a table,
                             // inside what the phone has actually seen of it.
                             moveHitTest = { frame, event -> frame.floorHit(event) }
                             sessionState.anchorNode = this
                         },
                     ) {
-                        car.instance?.let {
+                        subject.instance?.let {
                             // Drag goes up to the anchor, the twist stops at the pivot, the
                             // pinch stays on the model (#3735).
                             PivotedModelNode(
                                 modelInstance = it,
                                 assetRotation = Rotation(),
-                                scaleToUnits = car.realSizeMetres,
+                                scaleToUnits = subject.realSizeMetres,
                                 groundBase = true,
                             )
                         }

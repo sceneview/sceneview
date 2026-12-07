@@ -10,18 +10,12 @@ import kotlin.random.Random
 
 class SurprisePoolTest {
 
-    @Test fun `Surprise draws exactly the six approved offline showcase models`() {
-        assertEquals(listOf(
-            "models/khronos_car_concept.glb",
-            "models/khronos_sunglasses.glb",
-            "models/khronos_materials_variants_shoe.glb",
-            "models/khronos_diffuse_transmission_plant.glb",
-            "models/khronos_chronograph_watch.glb",
-            "models/phoenix_bird.glb",
-        ), SURPRISE_POOL)
-        assertEquals("the picker and Surprise must show the same six models",
-            BUNDLED_VIEWER_MODELS.map { it.assetPath }, SURPRISE_POOL)
-        assertEquals("no duplicates", 6, SURPRISE_POOL.toSet().size)
+    @Test fun `Surprise draws eleven offline subjects without the car`() {
+        assertEquals(DemoSubjects.surprise.map { it.assetPath }, SURPRISE_POOL)
+        assertTrue(SURPRISE_POOL.none { it.contains("car_concept") })
+        assertTrue("every roll must resolve to a selectable model",
+            BUNDLED_VIEWER_MODELS.map { it.assetPath }.containsAll(SURPRISE_POOL))
+        assertEquals("no duplicates", 11, SURPRISE_POOL.toSet().size)
         val module = listOf(java.io.File("."), java.io.File("samples/android-demo"))
             .first { java.io.File(it, "src/main/assets/models").isDirectory }
         SURPRISE_POOL.forEach { path ->
@@ -29,7 +23,7 @@ class SurprisePoolTest {
         }
         val bag = SurpriseBag(SURPRISE_POOL, Random(7))
         repeat(3) {
-            assertEquals(SURPRISE_POOL.toSet(), List(6) { bag.next() }.toSet())
+            assertEquals(SURPRISE_POOL.toSet(), List(SURPRISE_POOL.size) { bag.next() }.toSet())
         }
     }
 

@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.math.Size
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -226,10 +228,14 @@ fun LightingDemo(onBack: () -> Unit) {
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
     val scene: FilamentScene = rememberScene(engine)
     val heroInstance = rememberModelInstance(modelLoader, LightingStage.HERO_MODEL)
+    val heroExtent = remember(heroInstance) {
+        heroInstance?.extentScaledTo(LightingStage.HERO_UNITS) ?: Size(LightingStage.HERO_UNITS)
+    }
+    val heroFootprint = maxOf(heroExtent.x, heroExtent.z)
     val orbitRadius = rememberFitOrbitRadius(
-        extentX = LightingStage.SUBJECT_EXTENT_X,
-        extentY = LightingStage.SUBJECT_EXTENT_Y,
-        extentZ = LightingStage.SUBJECT_EXTENT_Z,
+        extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
+        extentY = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f),
+        extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
         elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
     )
 
@@ -787,7 +793,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = LightingStage.HERO_UNITS,
-                        // Base on the floor, not centre on the origin, so the chair stands on the
+                        // Base on the floor, not centre on the origin, so the subject stands on the
                         // slab instead of hovering above it.
                         centerOrigin = Position(y = -1f),
                         position = Position(y = LightingStage.HERO_BASE_Y),

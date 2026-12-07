@@ -35,12 +35,12 @@ class ARPlacementDemoTest {
     @get:Rule val composeRule = createComposeRule()
     private var hasPlacement by mutableStateOf(false)
     private var selectedMode = 0
-    private val car = BUNDLED_PLACEMENT_MODELS.first().copy(displayName = "Car Concept")
+    private val subject = BUNDLED_PLACEMENT_MODELS.first()
 
     @Test
     fun handoff_namesTheModel_andHidesSourceModesAndResetBeforePlacement() {
         show(modelHandoff = true)
-        composeRule.onNodeWithText("Car Concept").assertIsDisplayed()
+        composeRule.onNodeWithText("Vespa ET3").assertIsDisplayed()
         composeRule.onNodeWithText("Built-in model").assertDoesNotExist()
         composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertDoesNotExist()
         composeRule.onNodeWithText("Reset").assertDoesNotExist()
@@ -70,7 +70,7 @@ class ARPlacementDemoTest {
     fun catalogue_keepsDemoTitleSourceModeBarAndDisabledReset() {
         show(modelHandoff = false)
         composeRule.onNodeWithText("Place a model").assertExists()
-        composeRule.onNodeWithText("Car Concept").assertDoesNotExist()
+        composeRule.onNodeWithText("Vespa ET3").assertDoesNotExist()
         composeRule.onNodeWithText("Built-in model").assertIsDisplayed()
         composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("Reset").assertIsDisplayed().assertIsNotEnabled()
@@ -88,7 +88,7 @@ class ARPlacementDemoTest {
                 ) {
                     ARPlacementScaffold(
                         modelHandoff = modelHandoff,
-                        model = car,
+                        model = subject,
                         hasPlacement = hasPlacement,
                         onBack = {},
                         assetSource = AssetSourceState.Bundled,

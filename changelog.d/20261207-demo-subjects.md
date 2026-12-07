@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: a distinct subject for each scene.** Open the Model Viewer on the Chronograph Watch, shuffle through eleven offline subjects, and explore lighting, cameras, contact shadows and AR with their own models. AR subjects use estimated physical dimensions; framing and contact labels follow model bounds. Materials Variants compares the Shoe and Chronograph. Casting is centralised for art-direction review; the home hero and bundled asset bytes are unchanged.

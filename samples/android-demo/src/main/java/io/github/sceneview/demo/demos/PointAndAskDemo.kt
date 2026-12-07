@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -189,7 +190,7 @@ private data class PropSpec(val asset: String, val label: String, val scaleUnits
 
 /** Drop-3D mode's picker options, in display order; the first is the default. */
 private val DROP_PROPS = listOf(
-    PropSpec(asset = "models/khronos_car_concept.glb", label = "Car Concept", scaleUnits = 1f),
+    PropSpec(asset = DemoSubjects.pointAndAsk.assetPath, label = DemoSubjects.pointAndAsk.displayName, scaleUnits = DemoSubjects.pointAndAsk.realSizeMetres),
 )
 
 /**

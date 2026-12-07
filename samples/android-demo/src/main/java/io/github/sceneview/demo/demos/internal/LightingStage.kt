@@ -38,8 +38,8 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** Graphite clearcoat shows the changes to each light rig. */
-    const val HERO_MODEL: String = "models/khronos_car_concept.glb"
+    /** The helmet visor and shell show changes to each light rig. */
+    val HERO_MODEL: String = DemoSubjects.lighting.assetPath
     const val HERO_YAW_DEGREES: Float = 150f
     const val HERO_UNITS: Float = 1f
 

@@ -1,0 +1,142 @@
+"""Casting contracts and GLB capabilities, runnable without Gradle or a device."""
+import json
+from pathlib import Path
+import re
+import struct
+import unittest
+
+ROOT = Path(__file__).resolve().parents[5]
+APP = ROOT / "samples/android-demo"
+SOURCES = APP / "src/main/java/io/github/sceneview/demo"
+REGISTRY = SOURCES / "demos/internal/DemoSubjects.kt"
+MANIFEST = json.loads((ROOT / "assets/manifest.json").read_text())
+ENTRIES = {Path(row["path"]).name: row for row in MANIFEST["files"] if row["scope"] == "android"}
+
+
+def glb_header(filename):
+    row = ENTRIES[filename]
+    candidates = [ROOT / row["path"], Path.home() / ".cache/sceneview-assets" / row["sha256"]]
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        raise unittest.SkipTest(f"Asset not materialised or cached: {filename}")
+    with path.open("rb") as asset:
+        header = asset.read(20)
+        assert header[:4] == b"glTF"
+        assert header[16:20] == b"JSON"
+        return json.loads(asset.read(struct.unpack_from("<I", header, 12)[0]))
+
+
+def subjects():
+    return {
+        name: (path, label, float(size))
+        for name, path, label, size in re.findall(
+            r'val (\w+) = DemoSubject\("([^"]+)", "([^"]+)", ([\d.]+)f\)', REGISTRY.read_text()
+        )
+    }
+
+
+class DemoSubjectsTest(unittest.TestCase):
+    def test_car_is_only_read_by_viewer_selector_and_home_hero(self):
+        allowed = {"demos/ModelViewerDemo.kt", "ui/home/HomeHeroScene.kt"}
+        readers = {
+            str(p.relative_to(SOURCES)) for p in SOURCES.rglob("*.kt")
+            if "khronos_car_concept" in p.read_text()
+        }
+        self.assertEqual(allowed, readers)
+        viewer = (SOURCES / "demos/ModelViewerDemo.kt").read_text()
+        picker = viewer[viewer.index("internal val BUNDLED_VIEWER_MODELS"):]
+        self.assertLess(picker.index("DemoSubjects.modelViewer"), picker.index("khronos_car_concept"))
+        self.assertNotIn("car_concept", REGISTRY.read_text())
+
+    def test_default_poster_follows_the_selected_watch(self):
+        source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
+        self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
+        self.assertIn("selectedModel, streamedFileUrl, environment", source)
+        self.assertIn("it.key == posterKey(dark)", source)
+
+    def test_screen_casting_and_physical_dimensions(self):
+        expected = {
+            "modelViewer": ("khronos_chronograph_watch", .05),
+            "lighting": ("moto_helmet_v2", .35),
+            "cameraPath": ("dji_mavic_3_v2", .35),
+            "cameraGestures": ("vespa_et3", 1.8),
+            "contactShadows": ("khronos_lantern", .5),
+            "secondaryCamera": ("canon_at1", .15),
+            "materialOcclusion": ("shiba", .7),
+            "pointAndAsk": ("kitchenaid_stand_mixer", .4),
+            "arPlacement": ("vespa_et3", 1.8),
+            "arSurfaces": ("vespa_et3", 1.8),
+            "arCloudAnchor": ("phoenix_bird", .6),
+            "arCollaborative": ("phoenix_bird", .6),
+            "arGeospatial": ("khronos_lantern", .5),
+            "arRecordPlayback": ("air_jordan_1", .3),
+            "rerun": ("canon_at1", .15),
+            "arDebug": ("smeg_toaster", .3),
+            "spatialAnswer": ("polyhaven_antique_ceramic_vase", .4),
+        }
+        casting = subjects()
+        for screen, (stem, size) in expected.items():
+            with self.subTest(screen=screen):
+                path, label, metres = casting[screen]
+                self.assertEqual(f"models/{stem}.glb", path)
+                self.assertTrue(label)
+                self.assertEqual(size, metres)
+
+    def test_every_subject_is_already_bundled_and_credited(self):
+        credits = (APP / "src/main/assets/CREDITS.md").read_text()
+        for path, label, size in subjects().values():
+            with self.subTest(subject=label):
+                row = ENTRIES[Path(path).name]
+                self.assertTrue(row["source"])
+                self.assertTrue(row["license"])
+                self.assertGreater(size, 0)
+                self.assertIn(f"`{path}`", credits)
+
+    def test_variants_subjects_have_real_variant_mappings(self):
+        self.assertIn("val materialVariants = listOf(shoe, modelViewer)", REGISTRY.read_text())
+        for stem, count in [("khronos_materials_variants_shoe", 3), ("khronos_chronograph_watch", 4)]:
+            with self.subTest(model=stem):
+                header = glb_header(stem + ".glb")
+                variants = header["extensions"]["KHR_materials_variants"]["variants"]
+                self.assertEqual(count, len(variants))
+                mapped = {variant for mesh in header["meshes"] for primitive in mesh["primitives"]
+                          for mapping in primitive.get("extensions", {}).get("KHR_materials_variants", {}).get("mappings", [])
+                          for variant in mapping["variants"]}
+                self.assertEqual(set(range(count)), mapped)
+        source = (SOURCES / "demos/MaterialsDemo.kt").read_text()
+        self.assertNotIn("Torched Graphite", source)
+        self.assertIn("DemoSubjects.materialVariants", source)
+
+    def test_surprise_has_the_requested_eleven_subjects(self):
+        source = REGISTRY.read_text()
+        section = source[source.index("val surprise = listOf("):source.index("val arPicker")]
+        names = re.findall(r'val (\w+) = DemoSubject', source)
+        selected = {name for name in names if re.search(rf'\b{name}\b', section)}
+        selected_paths = {subjects()[name][0] for name in selected}
+        selected_paths.update(re.findall(r'DemoSubject\("([^"]+)"', section))
+        self.assertEqual({f"models/{stem}.glb" for stem in (
+            "khronos_chronograph_watch", "khronos_lantern", "khronos_iridescent_dish",
+            "dji_mavic_3_v2", "moto_helmet_v2", "vespa_et3", "canon_at1", "phoenix_bird",
+            "khronos_materials_variants_shoe", "khronos_diffuse_transmission_plant", "khronos_sunglasses",
+        )}, selected_paths)
+
+    def test_grounding_and_labels_use_loaded_bounds(self):
+        source = (SOURCES / "demos/ContactShadowPreviewDemo.kt").read_text()
+        self.assertIn("groundedSubject?.model?.restPoseBoundingBox?.toAabb()", source)
+        self.assertIn("subjectHeight = subjectGrounding.height", source)
+        self.assertNotIn("CONTACT_CAR_BOUNDS", source)
+        self.assertIn("subjectHeight + hopHeight + CONTACT_LABEL_GAP_METERS", source)
+
+    def test_ar_sizes_reach_the_renderers(self):
+        for screen, filename in [("arSurfaces", "ARSurfacesDemo.kt"),
+                                 ("arGeospatial", "ARGeospatialAnchorsDemo.kt"),
+                                 ("arRecordPlayback", "ARRecordPlaybackDemo.kt"),
+                                 ("arDebug", "ArDebugView.kt")]:
+            source = (SOURCES / "demos" / filename).read_text()
+            self.assertIn(f"DemoSubjects.{screen}.realSizeMetres", source)
+        self.assertIn("DemoSubjects.rerun.realSizeMetres",
+                      (SOURCES / "demos/internal/RerunGlbWriter.kt").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

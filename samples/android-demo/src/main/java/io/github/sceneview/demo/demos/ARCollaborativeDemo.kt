@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.MaterialTheme
@@ -110,24 +110,24 @@ import kotlinx.coroutines.flow.drop
  */
 internal enum class CollaborativePiece(
     val key: String,
-    @StringRes val labelRes: Int,
+    val label: String,
     val icon: ImageVector,
     val assetPath: String,
     val extentMeters: Float,
     val shadowFootprint: Float,
 ) {
-    Car(
-        key = "car",
-        labelRes = R.string.demo_model_car_concept,
+    Phoenix(
+        key = "phoenix",
+        label = DemoSubjects.arCollaborative.displayName,
         icon = Icons.Outlined.Category,
-        assetPath = "models/khronos_car_concept.glb",
-        extentMeters = 1f,
-        shadowFootprint = 1.1f,
+        assetPath = DemoSubjects.arCollaborative.assetPath,
+        extentMeters = DemoSubjects.arCollaborative.realSizeMetres,
+        shadowFootprint = DemoSubjects.arCollaborative.realSizeMetres * 1.1f,
     ),
     ;
 
     companion object {
-        fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key } ?: if (key in setOf("sofa", "armchair", "lamp", "stool")) Car else null
+        fun fromKey(key: String): CollaborativePiece? = entries.firstOrNull { it.key == key } ?: if (key in setOf("sofa", "armchair", "lamp", "stool", "car")) Phoenix else null
     }
 }
 
@@ -155,7 +155,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
     // Each viewer's own objects, oldest first, and how many it has placed so far.
     val ownKeys = remember(alice, bob) { List(2) { ArrayDeque<String>() } }
     val placedCount = remember(alice, bob) { IntArray(2) }
-    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Car) }
+    var selectedPiece by remember { mutableStateOf(CollaborativePiece.Phoenix) }
 
     fun seedLivingRoom() {
         ownKeys[0].forEach { alice.removeNode(it) }
@@ -165,7 +165,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         val sofaKey = "alice-${placedCount[0]++}"
         alice.placeNode(
             nodeKey = sofaKey,
-            modelKey = CollaborativePiece.Car.key,
+            modelKey = CollaborativePiece.Phoenix.key,
             translation = floatArrayOf(-0.22f, 0f, -0.34f),
             quaternion = yawQuaternion(18f),
         )
@@ -173,7 +173,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         val chairKey = "bob-${placedCount[1]++}"
         bob.placeNode(
             nodeKey = chairKey,
-            modelKey = CollaborativePiece.Car.key,
+            modelKey = CollaborativePiece.Phoenix.key,
             translation = floatArrayOf(0.42f, 0f, 0.24f),
             quaternion = yawQuaternion(-140f),
         )
@@ -208,7 +208,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
             stringResource(R.string.demo_ar_collaborative_synced, syncedCount)
         },
         dock = CollaborativePiece.entries.map { piece ->
-            val label = stringResource(piece.labelRes)
+            val label = piece.label
             DockItem(
                 icon = piece.icon,
                 label = label,

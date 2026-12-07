@@ -1,24 +1,27 @@
 package io.github.sceneview.demo.common.placement
 
-import io.github.sceneview.demo.demos.BUNDLED_VIEWER_MODELS
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Viewer handoffs keep the approved catalogue's explicit maquette size and truthful label. */
+/** Picker dimensions are physical estimates, not measured claims or a universal preview size. */
 class PlacementCatalogueCoverageTest {
     @Test
-    fun `viewer and placement offer exactly the same six models`() {
-        assertEquals(BUNDLED_VIEWER_MODELS.map { it.assetPath }, BUNDLED_PLACEMENT_MODELS.map { it.assetLocation })
-        assertEquals(6, BUNDLED_PLACEMENT_MODELS.size)
+    fun `Vespa opens a car-free catalogue with every surprise subject`() {
+        assertEquals("models/vespa_et3.glb", BUNDLED_PLACEMENT_MODELS.first().assetLocation)
+        assertEquals(DemoSubjects.arPicker.map { it.assetPath }, BUNDLED_PLACEMENT_MODELS.map { it.assetLocation })
+        assertEquals(11, BUNDLED_PLACEMENT_MODELS.size)
+        assertTrue(BUNDLED_PLACEMENT_MODELS.none { it.assetLocation.contains("car_concept") })
     }
 
     @Test
-    fun `every bundled model is a one-metre preview rather than a measured full-size object`() {
-        for (row in BUNDLED_PLACEMENT_MODELS) {
-            assertFalse("${row.assetLocation} must be labelled as a preview size", row.sizeIsMeasured)
-            assertEquals(row.assetLocation, 1f, row.realWorldSizeMeters, 0f)
+    fun `every bundled model carries its own estimated physical size`() {
+        for ((subject, row) in DemoSubjects.arPicker.zip(BUNDLED_PLACEMENT_MODELS)) {
+            assertFalse("${row.assetLocation} is an estimate, not a measured size", row.sizeIsMeasured)
+            assertEquals(row.assetLocation, subject.realSizeMetres, row.realWorldSizeMeters, 0f)
         }
-        assertEquals("models/khronos_car_concept.glb", BUNDLED_PLACEMENT_MODELS.first().assetLocation)
+        assertEquals(1.8f, BUNDLED_PLACEMENT_MODELS.first().realWorldSizeMeters, 0f)
     }
 }
