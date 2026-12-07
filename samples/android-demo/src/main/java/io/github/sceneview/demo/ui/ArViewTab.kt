@@ -734,9 +734,10 @@ private fun ArDemoRow(
                 modifier = Modifier.weight(1f),
                 mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
                 rowPeers = { row },
-                // 16:10 saves ~21 dp per row at Pixel 4a width versus 4:3.
-                mediaAspect = if (compact) 16f / 10f else SceneViewTokens.Home.cardMediaAspect,
-                subtitleMaxLines = if (compact) 2 else Int.MAX_VALUE,
+                // 16:9 keeps the 2×2 grid above the navigation bar on a Pixel 4a with
+                // three-line subtitles, which every Featured AR caption fits unabridged.
+                mediaAspect = if (compact) 16f / 9f else SceneViewTokens.Home.cardMediaAspect,
+                subtitleMaxLines = if (compact) 3 else Int.MAX_VALUE,
             )
         }
         repeat(AR_GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }

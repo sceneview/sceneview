@@ -71,7 +71,8 @@ class ArLauncherFirstPageTest {
             val textLayouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(context.getString(demo.subtitleRes), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayouts) }
-            assertTrue("${demo.id} subtitle exceeds two lines", textLayouts.single().lineCount <= 2)
+            val layout = textLayouts.single()
+            assertTrue("${demo.id} subtitle exceeds three lines", layout.lineCount <= 3)
             card
         }
         cards.chunked(2).forEach { (left, right) ->
