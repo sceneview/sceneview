@@ -408,7 +408,7 @@ Three providers, all bring-your-own-key:
 | `"tripo"` | `TRIPO_API_KEY` ([platform.tripo3d.ai/api-keys](https://platform.tripo3d.ai/api-keys)) | [Tripo AI](https://www.tripo3d.ai) P1 / H3.1 | ~$0.10–0.41 (July 2026) |
 | `"meshy"` | `MESHY_API_KEY` ([meshy.ai/developers/keys](https://www.meshy.ai/developers/keys)) | [Meshy](https://www.meshy.ai) — `fast` = Meshy 6 Lite (remeshed), `hd` = Meshy 7.1 with Meshy 7 textures; PBR textures | 15 (`fast`) / 30 (`hd`) Meshy credits (December 2026; API task creation needs a paid Meshy plan) |
 
-Without `provider`, the tool uses Tripo when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set, otherwise Meshy when `MESHY_API_KEY` is set. TRELLIS.2 is image→3D only, so a text prompt first renders a single-object concept image with FLUX.1 [schnell] on the same Runware key (the result links it, and reports the total cost). Meshy text→3D runs a `preview` (mesh) task and then a `refine` (texture) task on the same key; the result reports the total Meshy credits.
+Without `provider`, the tool uses Tripo when `TRIPO_API_KEY` is set, otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set, otherwise Meshy when `MESHY_API_KEY` is set. TRELLIS.2 is image→3D only, so a text prompt first renders a single-object concept image with FLUX.1 [schnell] on the same Runware key (the result links it, and reports the total cost). Meshy runs one textured task on API v2 (text→3D or image→3D) on the same key; the result reports the Meshy credits it used.
 
 Tripo's two quality tiers:
 
@@ -436,7 +436,7 @@ Tripo's two quality tiers:
 
 Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis", targetSize: { heightMeters: 0.9 }, save_to_path: "/abs/path/chair.glb" })`. Provide exactly one of `prompt` / `imageUrl`.
 
-**⚠️ Without `save_to_path`, the GLB download URL is temporary (Tripo: ~5 minutes; Meshy: 3 days)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (2 min fast / 4 min hd cap) all return clear, actionable messages instead of hanging or crashing.
+**⚠️ Without `save_to_path`, the GLB download URL is temporary (Tripo: ~5 minutes; Meshy: 3 days)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (Tripo: 2 min fast / 4 min hd; Meshy: 5 min fast / 8 min hd) all return clear, actionable messages instead of hanging or crashing.
 
 ## `analyze_project` — local project scan
 
