@@ -105,6 +105,44 @@ test('SDK controls change orbit for mouse drag and a horizontal touch gesture', 
   handlers.touchmove({touches:[{clientX:150,clientY:100}],cancelable:true,preventDefault(){}});
   assert.ok(viewer._angle < -.25);
 });
+test('viewer coherence: auto-rotate stays off after gesture, 2-finger pinch zooms, dblclick toggles zoom', () => {
+  const source = read('js/sceneview.js');
+  const match = source.match(/    _setupControls\(\) \{([\s\S]*?)\n    \}\n/);
+  assert.ok(match);
+  let toggleCalls = 0, autoTimerScheduled = false;
+  const setup = vm.runInNewContext(`(function(){${match[1]} })`, {
+    setTimeout: () => { autoTimerScheduled = true; return 1; },
+    clearTimeout: () => {},
+    window: { getComputedStyle: () => ({ touchAction: 'none' }) },
+    getComputedStyle: () => ({ touchAction: 'none' })
+  });
+  const handlers = {}, viewer = {
+    _canvas: { style: { touchAction: 'none' } },
+    _angle: 0.5, _orbitHeight: 0.5, _orbitRadius: 4, _minRadius: 0.5, _maxRadius: 20,
+    _dragHeightScale: 1, _autoRotate: true, _wantsAutoRotate: true,
+    _finishReveal() {}, requestRender() {},
+    _toggleDoubleTapZoom() { toggleCalls++; this._orbitRadius = toggleCalls === 1 ? 2 : 4; },
+    _addListener: (_t, name, cb) => { handlers[name] = cb; }
+  };
+  setup.call(viewer);
+  handlers.mousedown({ clientX: 100, clientY: 100 });
+  handlers.mouseup({});
+  assert.equal(viewer._autoRotate, false);
+  assert.equal(viewer._wantsAutoRotate, false);
+  assert.equal(autoTimerScheduled, false);
+
+  handlers.touchstart({ touches: [{ clientX: 0, clientY: 0 }, { clientX: 100, clientY: 0 }] });
+  handlers.touchmove({ touches: [{ clientX: 0, clientY: 0 }, { clientX: 200, clientY: 0 }], cancelable: true, preventDefault() {} });
+  assert.equal(viewer._orbitRadius, 2);
+  handlers.touchend({ touches: [] });
+
+  handlers.dblclick({ preventDefault() {} });
+  assert.equal(toggleCalls, 1);
+  assert.equal(viewer._orbitRadius, 2);
+  handlers.dblclick({ preventDefault() {} });
+  assert.equal(toggleCalls, 2);
+  assert.equal(viewer._orbitRadius, 4);
+});
 test('home media and main-page static content satisfy the visitor contract', () => {
   for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   const home=read('index.html'); assert.equal((home.match(/<canvas\b/g)||[]).length,1);

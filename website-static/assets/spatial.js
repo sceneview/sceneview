@@ -19,7 +19,7 @@
   const IBL_INTENSITY = stage.dataset.viewer === 'playground' ? 46000 : 32000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let viewer, bounds, dragonBounds, roverBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
-  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits;
+  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false;
   const sceneCode = document.getElementById('playground-code');
   function updateSceneCode() {
     if (!sceneCode || !sceneLoaded) return;
@@ -91,15 +91,19 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
     const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
-    fittedOrbit = { ...orbit, radius, ...(reset ? { angle: 0.55 } : {}) };
+    const currentOrbit = typeof viewer.getCameraOrbit === 'function' ? viewer.getCameraOrbit() : null;
+    const keepAngle = (userHasInteracted || hasFittedOnce) && currentOrbit && Number.isFinite(currentOrbit.angle);
+    fittedOrbit = { ...orbit, radius, ...(keepAngle ? { angle: currentOrbit.angle } : (reset ? { angle: 0.55 } : {})) };
+    hasFittedOnce = true;
     viewer.setCameraOrbit(fittedOrbit);
-    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.55 : radius, maxRadius: isHero ? radius * 1.45 : radius };
+    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.5 : radius * 0.45, maxRadius: isHero ? radius * 1.45 : radius * 2.5 };
     viewer.setOrbitLimits(fittedLimits);
     updateSceneCode();
   }
-  function motionState() {
+  function motionState(explicitToggle = false) {
     if (!viewer) return;
-    viewer.setAutoRotate(!paused);
+    if (explicitToggle) userHasInteracted = false;
+    if (!userHasInteracted || explicitToggle) viewer.setAutoRotate(!paused);
     if (paused) viewer.stopAnimation(); else viewer.playAnimation(clip, true);
     updateSceneCode();
     motion.setAttribute('aria-pressed', String(paused));
@@ -180,6 +184,11 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
       iblUrl: '/environments/neutral_ibl.ktx', iblIntensity: IBL_INTENSITY,
       lightIntensity: 90000, renderMode: 'onDemand', initTimeoutMs: 20000
     });
+    const markUserInteracted = () => { userHasInteracted = true; };
+    canvas.addEventListener('mousedown', markUserInteracted, { passive: true });
+    canvas.addEventListener('touchstart', markUserInteracted, { passive: true });
+    canvas.addEventListener('wheel', markUserInteracted, { passive: true });
+    motion?.addEventListener('click', () => { userHasInteracted = false; });
     viewer.setPixelRatio(1.5);
     await load(sharedURL || pendingURL || dragonURL);
     stage.dataset.relightLoaded = 'neutral';
