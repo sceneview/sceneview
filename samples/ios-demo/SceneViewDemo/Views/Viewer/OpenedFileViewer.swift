@@ -165,6 +165,7 @@ struct OpenedFileViewer: View {
                     .layoutPriority(-1)
                     .minimumScaleFactor(0.7)
             }
+            .viewerChrome()
 
             if let format, !format.carriesUnit {
                 unitPicker(current: asset.unit, format: format)
@@ -213,6 +214,7 @@ struct OpenedFileViewer: View {
         .padding(.horizontal, SceneViewTokens.Glass.pillPaddingHorizontal)
         .frame(height: SceneViewTokens.Glass.pillHeight + SceneViewTokens.Space.sm)
         .glassBackground(in: Capsule())
+        .viewerChrome()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Model units")
     }
@@ -253,6 +255,7 @@ struct OpenedFileViewer: View {
             .padding(.horizontal, SceneViewTokens.Space.md)
             .padding(.vertical, SceneViewTokens.Space.sm)
             .glassBackground(in: RoundedRectangle(cornerRadius: SceneViewTokens.Radius.md))
+            .viewerChrome()
             .padding(.horizontal, SceneViewTokens.Space.lg)
     }
 
