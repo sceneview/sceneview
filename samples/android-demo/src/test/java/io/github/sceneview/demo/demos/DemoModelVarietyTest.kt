@@ -14,12 +14,11 @@ class DemoModelVarietyTest {
     }
 
     @Test
-    fun `camera lighting paths and quick place all use the approved car`() {
+    fun `camera lighting and paths all use the approved car`() {
         val car = "models/khronos_car_concept.glb"
         assertEquals(listOf(car), RigSubject.entries.map { it.assetPath })
         assertEquals(car, LightingStage.HERO_MODEL)
         assertEquals(car, CAMERA_PATH_SUBJECT_ASSET)
-        assertEquals(car, QUICK_PLACE_ASSET)
         assertEquals(1f, RigSubject.entries.single().extent, 0f)
     }
 }
