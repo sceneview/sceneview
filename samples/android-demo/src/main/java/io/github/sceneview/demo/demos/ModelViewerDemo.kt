@@ -634,7 +634,7 @@ private fun SingleModelSection(
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
     val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(ShowroomMath.hdrPath(showroomDark), "Showroom"),
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), "Showroom"),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", "Chinese Garden"),
         ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset"),
         ViewerEnvironment("environments/studio_warm_2k.hdr", "Studio"),

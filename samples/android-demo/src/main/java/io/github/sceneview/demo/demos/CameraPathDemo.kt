@@ -134,7 +134,9 @@ fun CameraPathDemo(onBack: () -> Unit) {
     StageSkyFog(view, sky, renderInvalidator::requestRender)
     val firstFrame = rememberFirstFrameState(engine)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.cameraPath.environmentPath(),
+    )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
     val floorMaterial = remember(materialLoader) {

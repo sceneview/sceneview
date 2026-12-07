@@ -196,7 +196,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     // light-grey skybox below is the fallback while the HDR is still decoding.
     val litEnvironment = rememberHDREnvironment(
         environmentLoader,
-        "environments/studio_2k.hdr",
+        DemoSubjects.contactShadows.environmentPath(),
         createSkybox = true,
     )
     val fallbackSkybox = remember(engine) {

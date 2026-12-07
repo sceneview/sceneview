@@ -170,7 +170,7 @@ private const val GRID_LINE_HEIGHT = 0.002f
  * tapped view's own camera (`View.screenToRay`), which is the other half of the
  * lesson: picking works per view, whichever camera the user is looking through.
  *
- * Both views also share one environment (studio IBL + themed stage sky), so it is
+ * Both views also share one environment (circuit IBL + themed stage sky), so it is
  * built once rather than once per SceneView; the stage fog is per view.
  *
  * The PiP uses [SurfaceType.TextureSurface] so it composites correctly over
@@ -199,7 +199,9 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     StageSkyFog(mainView, sky, renderInvalidator::requestRender)
     StageSkyFog(pipView, sky, pipRenderInvalidator::requestRender)
     val firstFrame = rememberFirstFrameState(engine)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.secondaryCamera.environmentPath(),
+    )
     val environment = remember(baseEnvironment, stageSkybox) {
         baseEnvironment.copy(skybox = stageSkybox)
     }

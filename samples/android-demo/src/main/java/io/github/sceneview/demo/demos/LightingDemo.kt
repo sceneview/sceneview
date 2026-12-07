@@ -69,6 +69,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.LightingStage
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LightingStageFloor
 import io.github.sceneview.demo.demos.internal.StageFade
 import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
@@ -1046,7 +1047,7 @@ private const val DEFAULT_FOG_DENSITY = 0.12f
 private const val FOG_DENSITY_MAX = 0.6f
 
 /** The photo-studio HDR: a dark surround with a few big softboxes, so it fills without modelling. */
-private const val STUDIO_ENVIRONMENT_FILE = "environments/studio_warm_2k.hdr"
+private val STUDIO_ENVIRONMENT_FILE = requireNotNull(DemoSubjects.lighting.environment?.alternate)
 
 /** Ambient floor under the studio rig, lux. Enough that a shadow is dark, not empty. */
 private const val STUDIO_IBL_INTENSITY = 1_800f

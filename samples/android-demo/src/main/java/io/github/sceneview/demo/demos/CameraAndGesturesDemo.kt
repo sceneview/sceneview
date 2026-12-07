@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demos.internal.CameraRig
@@ -176,7 +178,10 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // And for the subjects: all three are loaded up front so a swap is instant, and the rig
     // frames nothing until they are in (#4459).
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = allLoaded)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.cameraGestures.environmentPath(showroomIsDark()),
+        requestRender = renderInvalidator::requestRender,
+    )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
     // The floor is what makes a camera move legible: orbit swings its perspective lines, pan

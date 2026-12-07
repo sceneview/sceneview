@@ -30,14 +30,14 @@ def subjects():
     return {
         name: (path, label, float(size))
         for name, path, label, size in re.findall(
-            r'val (\w+) = DemoSubject\("([^"]+)", "([^"]+)", ([\d.]+)f\)', REGISTRY.read_text()
+            r'val (\w+) = DemoSubject\("([^"]+)", "([^"]+)", ([\d.]+)f(?:,|\))', REGISTRY.read_text()
         )
     }
 
 
 class DemoSubjectsTest(unittest.TestCase):
-    def test_car_is_only_read_by_viewer_selector_and_home_hero(self):
-        allowed = {"demos/ModelViewerDemo.kt", "ui/home/HomeHeroScene.kt"}
+    def test_car_is_only_read_by_viewer_selector(self):
+        allowed = {"demos/ModelViewerDemo.kt"}
         readers = {
             str(p.relative_to(SOURCES)) for p in SOURCES.rglob("*.kt")
             if "khronos_car_concept" in p.read_text()
@@ -47,6 +47,48 @@ class DemoSubjectsTest(unittest.TestCase):
         picker = viewer[viewer.index("internal val BUNDLED_VIEWER_MODELS"):]
         self.assertLess(picker.index("DemoSubjects.modelViewer"), picker.index("khronos_car_concept"))
         self.assertNotIn("car_concept", REGISTRY.read_text())
+
+    def test_every_registered_environment_is_already_bundled(self):
+        paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
+        self.assertEqual(9, len(paths))
+        manifest_paths = {
+            row["path"].removeprefix("samples/android-demo/src/main/assets/")
+            for row in MANIFEST["files"] if row["scope"] == "android"
+        }
+        for path in paths:
+            with self.subTest(environment=path):
+                self.assertTrue(path in manifest_paths or (APP / "src/main/assets" / path).is_file(), path)
+
+    def test_3d_screens_read_their_casting_environment(self):
+        for filename, subject in [
+            ("ModelViewerDemo.kt", "modelViewer"), ("CameraPathDemo.kt", "cameraPath"),
+            ("CameraAndGesturesDemo.kt", "cameraGestures"),
+            ("SecondaryCameraDemo.kt", "secondaryCamera"),
+            ("ContactShadowPreviewDemo.kt", "contactShadows"),
+            ("MaterialsDemo.kt", "materialOcclusion"),
+        ]:
+            with self.subTest(screen=filename):
+                source = (SOURCES / "demos" / filename).read_text()
+                self.assertIn(f"DemoSubjects.{subject}.environmentPath(", source)
+        variants = (SOURCES / "demos/MaterialsDemo.kt").read_text()
+        self.assertIn("DemoSubjects.materialVariants[selected].environmentPath(showroomIsDark())", variants)
+        lighting = (SOURCES / "demos/internal/LightingStage.kt").read_text()
+        self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
+        self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
+
+    def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
+        source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
+        for expression in [
+            "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
+            "DemoSubjects.modelViewer.environmentPath(dark)",
+            "modelInstance?.model?.restPoseBoundingBox?.toAabb()",
+            "contactShadowGrounding(", "rememberFitOrbitRadius(",
+            "scale = Scale(grounding.scale)", "position = grounding.offset",
+            "halfWidth = halfExtent.x, halfDepth = halfExtent.z",
+        ]:
+            self.assertIn(expression, source)
+        for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
+            self.assertNotIn(obsolete, source)
 
     def test_default_poster_follows_the_selected_watch(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()

@@ -92,6 +92,7 @@ import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.LocalDemoSceneSheetCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.demos.internal.MaterialStudio
 import io.github.sceneview.demo.demos.internal.rememberStudioEnvironment
 import io.github.sceneview.demo.demos.internal.MaterialTrait
@@ -1606,9 +1607,11 @@ private fun OcclusionSection(
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
-                // Studio IBL, no skybox: the occluded region has to read as *gone*, and it
+                // Garden IBL, no skybox: the occluded region has to read as *gone*, and it
                 // can only do that against a background the hidden half melts into.
-                environment = rememberModelDemoEnvironment(environmentLoader, firstFrame),
+                environment = rememberModelDemoEnvironment(
+                    environmentLoader, firstFrame, DemoSubjects.materialOcclusion.environmentPath(),
+                ),
                 // Static camera — the section is about depth ordering at a fixed viewpoint.
                 // eye x == target x == 0, so the occluder's edge (world x = 0) projects to
                 // the screen centre: a clean vertical cut down the subject's middle (#2304).
@@ -1695,7 +1698,11 @@ private fun VariantsSection(
         SceneView(
             modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader,
             environmentLoader = environments,
-            environment = rememberModelDemoEnvironment(environments, firstFrame),
+            environment = rememberModelDemoEnvironment(
+                environments, firstFrame,
+                DemoSubjects.materialVariants[selected].environmentPath(showroomIsDark()),
+                requestRender = invalidator::requestRender,
+            ),
             renderInvalidator = invalidator, onFrame = firstFrame.onFrame,
             cameraManipulator = rememberHeroOrbitCameraManipulator(
                 trigger = false, radius = orbitRadius, yHeight = orbitRadius * 0.2f,

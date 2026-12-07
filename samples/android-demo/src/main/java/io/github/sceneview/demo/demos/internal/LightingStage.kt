@@ -307,14 +307,14 @@ object LightingStage {
         EnvironmentOption(
             id = "studio",
             label = "Studio",
-            file = "environments/studio_2k.hdr",
+            file = DemoSubjects.lighting.environmentPath(),
             swatchTop = Color(0xFFF2EFE8),
             swatchBottom = Color(0xFF6E6A63),
         ),
         EnvironmentOption(
             id = "studio-warm",
             label = "Warm studio",
-            file = "environments/studio_warm_2k.hdr",
+            file = requireNotNull(DemoSubjects.lighting.environment?.alternate),
             swatchTop = Color(0xFFFFE7C2),
             swatchBottom = Color(0xFF4A3B2C),
         ),
@@ -356,8 +356,9 @@ object LightingStage {
         ),
     )
 
-    /** The environment both demos open on — neutral, bright, and flattering to a metal helmet. */
-    val defaultEnvironment: EnvironmentOption get() = environments.first()
+    /** The casting registry supplies the opening light; all swatches remain selectable. */
+    val defaultEnvironment: EnvironmentOption
+        get() = environments.first { it.file == DemoSubjects.lighting.environmentPath() }
 
     /**
      * The tone the far floor fades into under the photograph [file], when that photograph is
