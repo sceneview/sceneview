@@ -87,6 +87,7 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
+<link rel="preload" href="/assets/demos-v4/hero-cube-3d.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/v2.js" defer></script>
@@ -114,7 +115,9 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 <section class="hero-v4" aria-labelledby="hero-title">
-<canvas id="hero-cube-canvas" data-hero-canvas aria-hidden="true"></canvas>
+<div class="hero-cube-stage" aria-hidden="true">
+<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1600" height="900" fetchpriority="high" decoding="sync" alt="">
+</div>
 <div class="hero-v4-copy">
 <p class="hero-eyebrow">Android Stable · Filament PBR · ARCore</p>
 <h1 id="hero-title">3D &amp; AR, composed.</h1>
@@ -170,8 +173,8 @@
 </section>
 <section class="section" id="explore"><h2>Explore in the browser</h2>
 <div class="app-grid">
-<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/demos-v4/thumb-playground.webp" width="1200" height="675" decoding="async" alt="Car Concept rendered by SceneView"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
-<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" decoding="async" alt="A real car model rendered in the browser"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot" src="/assets/demos-v4/thumb-playground.webp" width="1200" height="675" decoding="async" alt="SceneView Web 3D playground"><h3>Web demo</h3></a><p>Explore the SceneView web sample. Alpha.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" decoding="async" alt="3D lens model transitioning from wireframe to PBR"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file and view it in 3D.</p></article>
 </div></section>
 <section class="section" id="built-with-sceneview"><h2>Built with SceneView</h2><p>See SceneView in apps for Android.</p>
 <div class="app-grid" data-built-apps><p><a href="/showcase.html">Explore the apps and samples</a>.</p></div></section>

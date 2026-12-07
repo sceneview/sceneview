@@ -114,7 +114,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /armchair|android-ar-placement/i);
   assert.match(home, /google-play-badge-trimmed\.png/);
   const hero=home.split('<section class="hero-v4"')[1].split('id="code"')[0];
-  assert.match(hero, /id="hero-cube-canvas" data-hero-canvas aria-hidden="true"/);
+  assert.match(hero, /class="hero-cube-art" src="\/assets\/demos-v4\/hero-cube-3d\.webp"/);
   assert.match(hero, /<h1[^>]*>3D &amp; AR, composed\.<\/h1>/);
   assert.match(hero, /Android Stable · Filament PBR · ARCore/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
@@ -149,57 +149,72 @@ test('showcase pages exclude retired seating models', () => {
 
 
 
-function cubeFixture({reduced = false, light = false} = {}) {
-  const raf = new Map(), events = {}, paths = [], fills = [], transforms = [];
-  let next = 0, draws = 0, intersection, resized, themeChanged, motionChanged;
-  const gradient = {addColorStop(){}};
-  const context = {beginPath(){paths.push([]);},moveTo(x,y){paths.at(-1).push([x,y]);},lineTo(x,y){paths.at(-1).push([x,y]);},
-    closePath(){},fill(){fills.push(this.fillStyle);},stroke(){},clearRect(){draws++;},fillRect(){},
-    setTransform(...args){transforms.push(args);},createRadialGradient:()=>gradient,createLinearGradient:()=>gradient};
-  const hero = element({getBoundingClientRect:()=>({left:0,top:0,width:390,height:760})});
-  const canvas = {parentElement:hero,getContext:()=>context,getBoundingClientRect:()=>({width:390,height:760})};
-  const root = {dataset:{theme:light?'light':'dark'}};
-  const document = {getElementById:()=>canvas,documentElement:root,hidden:false,addEventListener:(name,cb)=>events[name]=cb,removeEventListener(){}};
-  const motion = {matches:reduced,addEventListener:(name,cb)=>motionChanged=cb,removeEventListener(){}};
-  vm.runInNewContext(read('assets/home-hero-cube.js'), {
-    document,window:{addEventListener:(name,cb)=>events[name]=cb},devicePixelRatio:3,
-    matchMedia:q=>q.includes('reduced-motion')?motion:{matches:true},
-    requestAnimationFrame:cb=>{raf.set(++next,cb);return next;},cancelAnimationFrame:id=>raf.delete(id),
-    ResizeObserver:class{constructor(cb){resized=cb;}observe(){}disconnect(){}},
-    IntersectionObserver:class{constructor(cb){intersection=cb;}observe(){}disconnect(){}},
-    MutationObserver:class{constructor(cb){themeChanged=cb;}observe(){}disconnect(){}}
+function parallaxFixture({reduced = false} = {}) {
+  const raf = new Map(), events = {}, props = {};
+  let next = 0, intersection, motionChanged;
+  const stage = {style:{setProperty(k,v){props[k]=v;}}};
+  const hero = element({
+    style:{setProperty(k,v){props[k]=v;}},
+    querySelector:s => s === '.hero-cube-stage' ? stage : null,
+    getBoundingClientRect:()=>({left:0,top:0,width:1440,height:900})
   });
-  return {canvas,hero,root,motion,document,raf,events,paths,fills,transforms,
-    get draws(){return draws;},intersect:value=>intersection([{isIntersecting:value}]),resize:()=>resized(),
-    theme:()=>themeChanged(),reduce:value=>{motion.matches=value;motionChanged();},
-    tick:time=>{const [id,cb]=raf.entries().next().value;raf.delete(id);cb(time);}};
+  hero.removeEventListener = type => { delete hero.listeners[type]; };
+  const doc = {
+    querySelector:s => s === '.hero-v4' ? hero : null,
+    hidden:false,
+    addEventListener:(name,cb)=>{events[name]=cb;},
+    removeEventListener:(name)=>{delete events[name];}
+  };
+  const motion = {
+    matches:reduced,
+    addEventListener:(name,cb)=>{motionChanged=cb;},
+    removeEventListener:()=>{motionChanged=null;}
+  };
+  const winListeners = {};
+  vm.runInNewContext(read('assets/home-hero-cube.js'), {
+    document:doc,
+    window:{
+      addEventListener:(name,cb)=>{winListeners[name]=cb;events[name]=cb;},
+      removeEventListener:(name)=>{delete winListeners[name];}
+    },
+    matchMedia:q=>q.includes('reduced-motion')?motion:{matches:true},
+    requestAnimationFrame:cb=>{raf.set(++next,cb);return next;},
+    cancelAnimationFrame:id=>raf.delete(id),
+    IntersectionObserver:class{constructor(cb){intersection=cb;}observe(){}disconnect(){}}
+  });
+  return {hero,stage,props,motion,document:doc,raf,events,winListeners,
+    intersect:value=>intersection([{isIntersecting:value}]),
+    reduce:value=>{motion.matches=value;motionChanged?.();},
+    tick:()=>{const [id,cb]=raf.entries().next().value;raf.delete(id);cb();}};
 }
-test('hero draws the three brand facets instantly, caps DPR, and renders reduced motion without RAF', () => {
-  const f=cubeFixture({reduced:true});
-  assert.equal(f.draws,1);assert.equal(f.raf.size,0);
-  assert.equal(f.canvas.width,780);assert.equal(f.canvas.height,1520);
-  assert.deepEqual(f.transforms[0],[2,0,0,2,0,0]);
-  // Three polygons per facet: thickness, front face and inset bevel; a final edge stroke.
-  assert.equal(f.paths.filter(p=>p.length===4).length,9);
-  assert.ok(f.paths.flat().every(p=>p.every(Number.isFinite)));
-  f.root.dataset.theme='light';f.theme();assert.ok(f.fills.includes('#142654'));
+test('hero parallax initializes centered CSS vars and skips RAF under reduced motion', () => {
+  const f=parallaxFixture({reduced:true});
+  assert.equal(f.props['--rx'],'0.000deg');
+  assert.equal(f.props['--ry'],'0.000deg');
+  assert.equal(f.props['--mx'],'50.00%');
+  assert.equal(f.raf.size,0);
+  f.hero.listeners.pointermove({clientX:1440,clientY:0});
   assert.equal(f.raf.size,0);
 });
-test('hero suspends outside the viewport or hidden tab, resumes once, and handles motion changes and teardown', () => {
-  const f=cubeFixture();assert.equal(f.raf.size,1);
-  f.tick(100);assert.equal(f.raf.size,1);
+test('hero parallax animates on pointer move, pauses offscreen/hidden, and cleans up', () => {
+  const f=parallaxFixture();
+  assert.equal(f.raf.size,0);
+  f.hero.listeners.pointermove({clientX:1440,clientY:900});
+  assert.equal(f.raf.size,1);
+  f.tick();
+  assert.notEqual(f.props['--rx'],'0.000deg');
   f.intersect(false);assert.equal(f.raf.size,0);
-  const paused=f.draws;f.resize();assert.equal(f.draws,paused);
   f.intersect(true);assert.equal(f.raf.size,1);
   f.document.hidden=true;f.events.visibilitychange();assert.equal(f.raf.size,0);
   f.document.hidden=false;f.events.visibilitychange();assert.equal(f.raf.size,1);
   f.reduce(true);assert.equal(f.raf.size,0);
-  f.hero.listeners.pointermove({clientX:0,clientY:0});assert.equal(f.raf.size,0);
-  f.reduce(false);assert.equal(f.raf.size,1);
+  assert.equal(f.props['--rx'],'0.000deg');
+  f.reduce(false);
+  f.hero.listeners.pointermove({clientX:0,clientY:0});assert.equal(f.raf.size,1);
   f.events.pagehide({persisted:true});assert.equal(f.raf.size,0);
   f.events.pageshow();assert.equal(f.raf.size,1);
   f.events.pagehide({persisted:false});assert.equal(f.raf.size,0);
-  f.events.pageshow();assert.equal(f.raf.size,0);
+  assert.equal(f.hero.listeners.pointermove,undefined);
 });
 test('demo catalogue balances six interactive entries in its primary grid', () => {
   const demos=read('demos/index.html');
