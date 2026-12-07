@@ -57,11 +57,14 @@ function bodyOf(call: unknown[]): Array<Record<string, unknown>> {
 
 let tripo: string | undefined;
 let runware: string | undefined;
+let meshy: string | undefined;
 beforeEach(() => {
   tripo = process.env.TRIPO_API_KEY;
   runware = process.env.RUNWARE_API_KEY;
+  meshy = process.env.MESHY_API_KEY;
   delete process.env.TRIPO_API_KEY;
   delete process.env.RUNWARE_API_KEY;
+  delete process.env.MESHY_API_KEY;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -69,6 +72,8 @@ afterEach(() => {
   else process.env.TRIPO_API_KEY = tripo;
   if (runware === undefined) delete process.env.RUNWARE_API_KEY;
   else process.env.RUNWARE_API_KEY = runware;
+  if (meshy === undefined) delete process.env.MESHY_API_KEY;
+  else process.env.MESHY_API_KEY = meshy;
 });
 
 describe("task builders", () => {

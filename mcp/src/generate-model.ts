@@ -1,12 +1,14 @@
 /**
- * generate_3d_model — BYOK text/image→GLB generation tool (Tripo or TRELLIS.2).
+ * generate_3d_model — BYOK text/image→GLB generation tool (Tripo, TRELLIS.2 or Meshy).
  *
- * Two providers, both bring-your-own-key:
+ * Three providers, all bring-your-own-key:
  *   - Tripo (`TRIPO_API_KEY`) — documented below.
  *   - TRELLIS.2 on Runware (`RUNWARE_API_KEY`) — roughly 10× cheaper per
  *     model; see `generate-model-runware.ts`.
+ *   - Meshy (`MESHY_API_KEY`) — see `generate-model-meshy.ts`.
  * `provider` picks one explicitly; otherwise Tripo is used when its key is
- * set (unchanged behaviour), then TRELLIS.2 when only the Runware key is.
+ * set (unchanged behaviour), then TRELLIS.2 when the Runware key is, then
+ * Meshy when only the Meshy key is.
  *
  * This module holds the two AI providers only. The tool entry point is
  * `generate-model-tool.ts`, which adds the key-free parametric mode
@@ -49,6 +51,7 @@
  * render a clear message without crashing the server.
  */
 
+import { generateWithMeshy, MESHY_KEYS_URL, MESHY_TIERS } from "./generate-model-meshy.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
@@ -87,8 +90,8 @@ const ATTRIBUTION = "Tripo AI (https://www.tripo3d.ai)";
 
 export type GenerateQuality = keyof typeof QUALITY_TIERS;
 
-/** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware. */
-export type GenerateProvider = "tripo" | "trellis";
+/** `"tripo"` = Tripo AI; `"trellis"` = TRELLIS.2 on Runware; `"meshy"` = Meshy. */
+export type GenerateProvider = "tripo" | "trellis" | "meshy";
 
 export interface GenerateModelOptions {
   /** Text prompt for text→3D. Exactly one of `prompt` / `imageUrl` is required. */
@@ -103,7 +106,8 @@ export interface GenerateModelOptions {
   quality?: GenerateQuality;
   /**
    * Generation provider. Omitted → Tripo when `TRIPO_API_KEY` is set,
-   * otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set.
+   * otherwise TRELLIS.2 when `RUNWARE_API_KEY` is set, otherwise Meshy when
+   * `MESHY_API_KEY` is set.
    */
   provider?: GenerateProvider;
   /** Test/tuning hook — poll cadence. Not exposed in the MCP schema. */
@@ -114,7 +118,7 @@ export interface GenerateModelOptions {
 
 export interface GeneratedModel {
   taskId: string;
-  /** Direct GLB download URL. Expires ~5 minutes after generation. */
+  /** Direct GLB download URL. Temporary: ~5 minutes for Tripo, 3 days for Meshy. */
   modelUrl: string;
   /** Rendered preview image URL, when Tripo provides one. */
   previewImageUrl: string;
@@ -123,7 +127,7 @@ export interface GeneratedModel {
   mode: "text" | "image";
   /** Echo of the prompt or image URL that produced the model. */
   input: string;
-  /** Tripo credits consumed, when reported by the API. */
+  /** Provider credits consumed (Tripo or Meshy), when reported by the API. */
   creditsConsumed: number | null;
   /** Cost in USD, when the provider reports it (Runware does). */
   costUsd: number | null;
@@ -189,7 +193,14 @@ const FAILED_STATUSES = new Set(["failed", "banned", "expired", "cancelled", "un
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function missingKeyError(provider?: GenerateProvider): GenerateModelError {
-  const envName = provider === "tripo" ? "TRIPO_API_KEY" : "RUNWARE_API_KEY";
+  const envName =
+    provider === "tripo"
+      ? "TRIPO_API_KEY"
+      : provider === "meshy"
+        ? "MESHY_API_KEY"
+        : provider === "trellis"
+          ? "RUNWARE_API_KEY"
+          : undefined;
   const intro =
     provider === "tripo"
       ? [
@@ -203,20 +214,35 @@ function missingKeyError(provider?: GenerateProvider): GenerateModelError {
             "",
             `1. Create an API key at ${RUNWARE_KEYS_URL}`,
           ]
-        : [
-            "generate_3d_model needs an API key from one of two providers (BYOK — generations are billed to YOUR account, nothing is charged by SceneView):",
-            "",
-            `- TRELLIS.2 on Runware (RUNWARE_API_KEY, ${RUNWARE_KEYS_URL}) — a few US cents per model, image-faithful.`,
-            `- Tripo AI (TRIPO_API_KEY, ${API_KEYS_URL}) — $0.10-0.41 per model, low-poly or quad topology.`,
-            "",
-            "1. Create a key with either provider",
-          ];
+        : provider === "meshy"
+          ? [
+              'generate_3d_model with provider "meshy" needs a Meshy API key (BYOK — generations are billed to YOUR Meshy account, nothing is charged by SceneView).',
+              "",
+              `1. Create an API key at ${MESHY_KEYS_URL} (API task creation needs a paid Meshy plan)`,
+            ]
+          : [
+              "generate_3d_model needs an API key from one of three providers (BYOK — generations are billed to YOUR account, nothing is charged by SceneView):",
+              "",
+              `- TRELLIS.2 on Runware (RUNWARE_API_KEY, ${RUNWARE_KEYS_URL}) — a few US cents per model, image-faithful.`,
+              `- Tripo AI (TRIPO_API_KEY, ${API_KEYS_URL}) — $0.10-0.41 per model, low-poly or quad topology.`,
+              `- Meshy (MESHY_API_KEY, ${MESHY_KEYS_URL}) — 15-30 Meshy credits per model, PBR textures.`,
+              "",
+              "1. Create a key with any of these providers",
+            ];
+  // With no provider chosen yet, name each provider's own variable: a key only
+  // works in the variable of the provider that issued it.
+  const setStep = envName
+    ? `2. Set the ${envName} environment variable in your MCP client config:`
+    : "2. Set that provider's own environment variable in your MCP client config — RUNWARE_API_KEY for a Runware key, TRIPO_API_KEY for a Tripo key, MESHY_API_KEY for a Meshy key (a key only works in its own provider's variable):";
+  const envLine = envName
+    ? `         "env": { "${envName}": "YOUR_KEY_HERE" }`
+    : '         "env": { "<RUNWARE_API_KEY | TRIPO_API_KEY | MESHY_API_KEY>": "YOUR_KEY_HERE" }';
   return {
     ok: false,
     code: "missing_key",
     message: [
       ...intro,
-      `2. Set the ${envName} environment variable in your MCP client config:`,
+      setStep,
       "",
       "   Claude Desktop / Cursor / Windsurf:",
       "   {",
@@ -224,7 +250,7 @@ function missingKeyError(provider?: GenerateProvider): GenerateModelError {
       '       "sceneview": {',
       '         "command": "npx",',
       '         "args": ["-y", "sceneview-mcp"],',
-      `         "env": { "${envName}": "YOUR_KEY_HERE" }`,
+      envLine,
       "       }",
       "     }",
       "   }",
@@ -348,13 +374,6 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
         "Provide exactly one of `prompt` or `imageUrl`, not both. Use `prompt` for text→3D or `imageUrl` for image→3D.",
     };
   }
-  if (hasPrompt && prompt.length > MAX_PROMPT_LENGTH) {
-    return {
-      ok: false,
-      code: "invalid_input",
-      message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
-    };
-  }
   if (hasImage && !isHttpUrl(imageUrl)) {
     return {
       ok: false,
@@ -368,10 +387,34 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
 
   const tripoKey = process.env.TRIPO_API_KEY?.trim() ?? "";
   const runwareKey = process.env.RUNWARE_API_KEY?.trim() ?? "";
+  const meshyKey = process.env.MESHY_API_KEY?.trim() ?? "";
   const requested: GenerateProvider | undefined =
-    options.provider === "tripo" || options.provider === "trellis" ? options.provider : undefined;
+    options.provider === "tripo" || options.provider === "trellis" || options.provider === "meshy"
+      ? options.provider
+      : undefined;
   const provider: GenerateProvider | undefined =
-    requested ?? (tripoKey ? "tripo" : runwareKey ? "trellis" : undefined);
+    requested ?? (tripoKey ? "tripo" : runwareKey ? "trellis" : meshyKey ? "meshy" : undefined);
+
+  // Meshy's own, shorter limit is checked in generateWithMeshy.
+  if (hasPrompt && provider !== "meshy" && prompt.length > MAX_PROMPT_LENGTH) {
+    return {
+      ok: false,
+      code: "invalid_input",
+      message: `\`prompt\` is too long (${prompt.length} chars). Tripo accepts at most ${MAX_PROMPT_LENGTH} characters.`,
+    };
+  }
+
+  if (provider === "meshy") {
+    if (!meshyKey) return missingKeyError("meshy");
+    return generateWithMeshy({
+      apiKey: meshyKey,
+      prompt: hasPrompt ? prompt : undefined,
+      imageUrl: hasImage ? imageUrl : undefined,
+      quality,
+      pollIntervalMs: options.pollIntervalMs,
+      timeoutMs: options.timeoutMs,
+    });
+  }
 
   if (provider === "trellis") {
     if (!runwareKey) return missingKeyError("trellis");
@@ -568,11 +611,18 @@ export function formatGenerateResult(result: GenerateModelResult): string {
 
   const m = result.model;
   const trellis = m.provider === "trellis";
+  const meshy = m.provider === "meshy";
   const sourceLabel = m.mode === "text" ? "Prompt" : "Source image";
-  const tierLabel = trellis ? TRELLIS_TIERS[m.quality].label : QUALITY_TIERS[m.quality].label;
-  const expiry = trellis
-    ? "the download link is temporary — download the file NOW and self-host it"
-    : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
+  const tierLabel = trellis
+    ? TRELLIS_TIERS[m.quality].label
+    : meshy
+      ? MESHY_TIERS[m.quality].label
+      : QUALITY_TIERS[m.quality].label;
+  const expiry = meshy
+    ? "Meshy keeps the files for 3 days after generation — download the file and self-host it"
+    : trellis
+      ? "the download link is temporary — download the file NOW and self-host it"
+      : "the download link expires ~5 minutes after generation — download the file NOW and self-host it";
   const lines: string[] = [
     `## Generated 3D model (${tierLabel})`,
     "",
@@ -584,7 +634,9 @@ export function formatGenerateResult(result: GenerateModelResult): string {
     `- **${sourceLabel}:** ${m.input}`,
     `- **Model version:** ${m.modelVersion}`,
     `- **Task ID:** \`${m.taskId}\``,
-    ...(m.creditsConsumed !== null ? [`- **Tripo credits consumed:** ${m.creditsConsumed}`] : []),
+    ...(m.creditsConsumed !== null
+      ? [`- **${meshy ? "Meshy" : "Tripo"} credits consumed:** ${m.creditsConsumed}`]
+      : []),
     ...(m.costUsd !== null ? [`- **Cost:** US$${m.costUsd} (billed to your Runware account)`] : []),
     `- **License:** ${m.license}`,
     `- **Generator:** ${m.attribution}`,
