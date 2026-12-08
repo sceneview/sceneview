@@ -125,6 +125,7 @@
   if (stageShell) {
     const modeTabs = [...stageShell.querySelectorAll('[data-hero-mode] [role=tab]')];
     const video = document.getElementById('dragon-hero-video');
+    const cubeVideo = document.getElementById('cube-hero-video');
     const soundBtn = document.getElementById('dragon-sound-btn');
     const hudLabel = stageShell.querySelector('[data-hero-hud-label]');
     const wireBtn = stageShell.querySelector('[data-relight-wireframe]');
@@ -188,6 +189,12 @@
           const panel = document.getElementById(t.getAttribute('aria-controls'));
           if (panel) panel.hidden = !on;
         });
+        [video, cubeVideo].forEach(v => {
+          if (!v) return;
+          const active = v.closest('.hero-stage-viewport')?.hidden === false;
+          if (active && playing) v.play().catch(() => {});
+          else if (!active) v.pause();
+        });
         syncHudAndCode();
       });
       tab.addEventListener('keydown', event => {
@@ -223,10 +230,12 @@
         playBtn.setAttribute('aria-pressed', String(playing));
         const label = playBtn.querySelector('span');
         if (label) label.textContent = playing ? 'Pause' : 'Play';
-        if (video) {
-          if (playing) video.play().catch(() => {});
-          else video.pause();
-        }
+        [video, cubeVideo].forEach(v => {
+          if (!v) return;
+          const active = v.closest('.hero-stage-viewport')?.hidden === false;
+          if (playing && active) v.play().catch(() => {});
+          else v.pause();
+        });
         syncHudAndCode();
       });
     }
