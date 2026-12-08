@@ -252,9 +252,9 @@ class CameraRigTest {
     }
 
     @Test
-    fun `the single Vespa stands at the stage origin at studio scale`() {
+    fun `the single Canon AT-1 stands at the stage origin at studio scale`() {
         val car = RigSubject.entries.single()
-        assertEquals("models/vespa_et3.glb", car.assetPath)
+        assertEquals("models/canon_at1.glb", car.assetPath)
         assertEquals(0f, car.groundX, 0f)
         assertEquals(0f, car.groundZ, 0f)
         assertEquals(1f, car.extent, 0f)

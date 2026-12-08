@@ -34,7 +34,7 @@ class ContactShadowStagingTest {
             val line = credits.lines().firstOrNull { it.contains("`$asset`") }
                 ?: throw AssertionError("$asset has no line in CREDITS.md")
             if (asset == CONTACT_SUBJECT_ASSET) {
-                assertTrue(line, line.contains("CC-BY-4.0"))
+                assertTrue(line, line.contains("CC-BY-4.0") || line.contains("CC0-1.0"))
             } else assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
         }
     }

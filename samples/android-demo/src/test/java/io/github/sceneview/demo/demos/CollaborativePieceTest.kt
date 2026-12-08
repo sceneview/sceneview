@@ -23,7 +23,8 @@ class CollaborativePieceTest {
         for (key in listOf("sofa", "armchair", "lamp", "stool", "car")) {
             assertEquals(CollaborativePiece.Phoenix, CollaborativePiece.fromKey(key))
         }
-        assertEquals(0.6f, CollaborativePiece.Phoenix.extentMeters, 0f)
+        // The shared piece follows the casting registry (the Lantern, 0.5 m, since 07/12).
+        assertEquals(0.5f, CollaborativePiece.Phoenix.extentMeters, 0f)
     }
 
     @Test

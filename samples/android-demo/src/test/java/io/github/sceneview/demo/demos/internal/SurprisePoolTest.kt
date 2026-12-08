@@ -10,12 +10,12 @@ import kotlin.random.Random
 
 class SurprisePoolTest {
 
-    @Test fun `Surprise draws eleven offline subjects without the car`() {
+    @Test fun `Surprise draws twelve offline subjects without the car`() {
         assertEquals(DemoSubjects.surprise.map { it.assetPath }, SURPRISE_POOL)
         assertTrue(SURPRISE_POOL.none { it.contains("car_concept") })
         assertTrue("every roll must resolve to a selectable model",
             BUNDLED_VIEWER_MODELS.map { it.assetPath }.containsAll(SURPRISE_POOL))
-        assertEquals("no duplicates", 11, SURPRISE_POOL.toSet().size)
+        assertEquals("no duplicates", 12, SURPRISE_POOL.toSet().size)
         val module = listOf(java.io.File("."), java.io.File("samples/android-demo"))
             .first { java.io.File(it, "src/main/assets/models").isDirectory }
         SURPRISE_POOL.forEach { path ->

@@ -22,6 +22,7 @@ class PlacementCatalogueCoverageTest {
             assertFalse("${row.assetLocation} is an estimate, not a measured size", row.sizeIsMeasured)
             assertEquals(row.assetLocation, subject.realSizeMetres, row.realWorldSizeMeters, 0f)
         }
-        assertEquals(1.8f, BUNDLED_PLACEMENT_MODELS.first().realWorldSizeMeters, 0f)
+        // The art director's casting (07/12) heads the picker with the 0.3 m Air Jordan 1.
+        assertEquals(0.3f, BUNDLED_PLACEMENT_MODELS.first().realWorldSizeMeters, 0f)
     }
 }
