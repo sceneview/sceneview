@@ -141,7 +141,7 @@ if revision:
 t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','RecenterCoverageTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
 rev12 = ['ui/viewer/ViewerDoubleTapRev12Test.kt']
 rev13 = ['ui/viewer/ViewerDoubleTapRev13Test.kt']
-rev14 = ['ui/viewer/ViewerDoubleTapRev14Test.kt']
+rev14 = ['ui/viewer/ViewerDoubleTapRev14Test.kt', 'ui/viewer/ViewerDoubleTapRev15Test.kt']
 sources += [t/'ui/viewer/ViewerDoubleTapRev12Replay.kt'] + [t/f for f in rev12 + rev13 + rev14]
 if not (args.rev12_only or args.rev13_only or args.rev14_only):
  sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt', Path(__file__).parent/'fixtures/HomeEntranceTest.kt']
