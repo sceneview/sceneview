@@ -129,6 +129,8 @@ final class RerunStageRenderer {
     private var keys: [String: Any] = [:]
 
     private var frame: RerunFrame?
+    private var framingHidden: Set<RerunGroup>?
+    private var framingBounds: (SIMD3<Float>, SIMD3<Float>)?
     private var clock: Double = 0
     private var frameAt: Double = -1
     private var statsAt: Double = -1
@@ -139,6 +141,7 @@ final class RerunStageRenderer {
     func install(in content: inout RealityViewCameraContent, session: RerunReplaySession,
                  compact: Bool, drift: Bool, overhead: Bool) {
         self.session = session
+        framingHidden = nil
         self.compact = compact
         orbit = RerunOrbitController(drift: drift)
         orbit.overhead = overhead
@@ -193,7 +196,14 @@ final class RerunStageRenderer {
         // A recording is framed whole from its first frame: the camera and the grid hold still
         // while it plays.
         let whole = session.whole
-        let bounds = RerunGeometry.contentBounds(whole)
+        // The recording is immutable: sample and sort clouds only when visibility changes.
+        if framingHidden != session.hidden {
+            // The dense cloud is not drawn by this stage yet (RerunPack.dense), so it is not framed:
+            // pass `dense:` once it is.
+            framingBounds = RerunGeometry.subjectBounds(whole, hidden: session.hidden)
+            framingHidden = session.hidden
+        }
+        let bounds = framingBounds
         let aspect = Float(viewport.width / max(viewport.height, 1))
         let home = RerunFraming.home(bounds: bounds, azimuth: orbit.home.azimuth, aspect: aspect,
                                      elevation: orbit.homeElevation, margin: RerunFraming.replayMargin)
