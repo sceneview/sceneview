@@ -80,17 +80,17 @@ if revision:
    copy.write_text(read_production(source))
    sources[i] = copy
  print('Production revision: ' + revision, flush=True)
-t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapMatrixTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
+t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
 sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt']
 
 def run(cmd):
  p=subprocess.run(list(map(str,cmd)),text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);print(p.stdout,flush=True)
  if p.returncode:raise SystemExit(p.returncode)
-run(['java','-Xmx512m','-cp',':'.join(map(str,compiler)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-jvm-target','21','-classpath',':'.join(map(str,cp)),'-d',work/'classes',*sources])
+run(['java','-Xmx512m','-cp',':'.join(map(str,compiler)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-jdk','-no-stdlib','-no-reflect','-jvm-target','21','-classpath',':'.join(map(str,cp)),'-d',work/'classes',*sources])
 print('Generated JVM sources: ' + str(work), flush=True)
 # Run both suites even though the baseline matrix deliberately fails.
 failed = False
-for suite in [tests[:1], tests[1:]]:
+for suite in [tests[:2], tests[2:]]:
  command = ['java', '-Xmx128m', '-cp', ':'.join(map(str, [work/'classes', *cp])), 'org.junit.runner.JUnitCore']
  command += ['io.github.sceneview.demo.' + f.removesuffix('.kt').replace('/', '.') for f in suite]
  result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
