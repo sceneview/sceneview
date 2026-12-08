@@ -560,10 +560,10 @@ private fun AnimationSection(onBack: () -> Unit) {
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
         screen = "animation",
         source = activeManipulator,
-        homeEye = freeHomeEye,
-        homeTarget = target,
+        homeEye = { freeHomeEye },
+        homeTarget = { target },
         key = activeModel,
-        onInteraction = { cameraMode = CameraMode.FREE },
+        onGesture = { cameraMode = CameraMode.FREE },
     )
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).

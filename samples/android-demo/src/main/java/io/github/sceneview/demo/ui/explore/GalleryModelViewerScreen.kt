@@ -610,9 +610,9 @@ private fun RenderContent(
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
         screen = "explore",
         source = openingCamera,
-        homeEye = Position(0f, 2f * (framing?.lookAtY ?: 0f) +
-            (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f), autoFitRadius),
-        homeTarget = Position(0f, framing?.lookAtY ?: 0f, 0f),
+        homeEye = { Position(0f, 2f * (framing?.lookAtY ?: 0f) +
+            (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f), autoFitRadius) },
+        homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
         key = instance,
         recenterGeneration = recenter?.generation ?: 0,
         modelCenter = Position(0f),

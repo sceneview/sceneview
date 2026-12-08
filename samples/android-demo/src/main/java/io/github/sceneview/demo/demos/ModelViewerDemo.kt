@@ -1591,14 +1591,13 @@ private fun SingleModelSection(
                     minEyeElevationDegrees = ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
                 )
             }
-            val doubleTapFraming = aimFraming()
             val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
                 screen = if (homeState == null) "model-viewer" else "model-viewer-home",
                 source = cameraManipulator,
-                homeEye = doubleTapFraming?.let { f ->
+                homeEye = { aimFraming()?.let { f ->
                     Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
-                } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f),
-                homeTarget = livePivot(),
+                } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f) },
+                homeTarget = livePivot,
                 key = activeModelInstance,
                 recenterGeneration = recenterGeneration,
                 modelCenter = modelCenter,
@@ -2427,8 +2426,8 @@ private fun MultiModelSection(
             val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
                 screen = "model-viewer-park",
                 source = cameraManipulator,
-                homeEye = parkView.eye,
-                homeTarget = parkView.target,
+                homeEye = { parkView.eye },
+                homeTarget = { parkView.target },
                 key = Unit,
             )
             SceneView(

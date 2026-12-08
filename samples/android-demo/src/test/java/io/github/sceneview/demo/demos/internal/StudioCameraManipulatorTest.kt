@@ -27,8 +27,10 @@ class StudioCameraManipulatorTest {
 
     @Test
     fun `double tap close up really halves the home radius and returns after stop inertia`() {
-        val home = CameraRig.poseFor(CameraView.Hero, CameraRig.SCENE_TARGET, 4.97f)
+        val home = CameraRig.poseFor(CameraView.Hero, io.github.sceneview.math.Position(y = 0.624f * 0.46f), 4.97f)
         val rig = StudioCameraManipulator(home, fitDistance = { home.distance })
+        assertTrue(rig.doubleTap(home, null, durationMillis = 0))
+        rig.flyTo(home, durationMillis = 0)
         rig.grabBegin(0, 0, false)
         rig.grabUpdate(120, 0)
         rig.grabEnd()
@@ -50,6 +52,21 @@ class StudioCameraManipulatorTest {
         assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
         rig.setDistance(home.distance)
         assertTrue(rig.doubleTap(home, null, durationMillis = 0))
+    }
+
+    @Test
+    fun `two finger tap requests the screen home while double tap uses its listener`() {
+        var requests = 0
+        val home = CameraRig.poseFor(CameraView.Hero, io.github.sceneview.math.Position(y = 0.624f * 0.46f), 2f)
+        val rig = StudioCameraManipulator(home.copy(distance = 1f), { 2f }, onHomeRequested = {
+            requests++
+            it.flyTo(home, durationMillis = 0)
+        })
+        rig.doubleTapZoom(0, 0, true)
+        assertEquals(0, requests)
+        rig.doubleTapZoom(0, 0, false)
+        assertEquals(1, requests)
+        assertEquals(home, rig.pose)
     }
 
     @Test

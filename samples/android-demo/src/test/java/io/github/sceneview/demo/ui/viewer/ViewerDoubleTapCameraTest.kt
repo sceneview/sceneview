@@ -31,20 +31,23 @@ class ViewerDoubleTapCameraTest {
     }
 
     private val home = Position(0f, 0f, 4f)
-    private val target = Position(0f)
+    private var target = Position(0f)
     private val source = FakeCamera(home, target)
     private var user: FakeCamera? = null
     private var homeEye = home
     private var externalDistance: Float? = null
     private var interactions = 0
     private val decisions = mutableListOf<Boolean>()
-    private fun camera(animated: Boolean = true) = ViewerDoubleTapCamera(
+    private var creations = 0
+    private val distances = mutableListOf<Float?>()
+    private fun camera(animated: Boolean = true, clamp: Boolean = false) = ViewerDoubleTapCamera(
         source = { source }, homeEye = { homeEye }, homeTarget = { target },
-        constrainEye = { eye, _ -> eye }, animationsEnabled = { animated },
+        constrainEye = { eye, pivot -> if (clamp) io.github.sceneview.demo.clampOrbitEyePitch(eye, pivot) else eye }, animationsEnabled = { animated },
         distanceOverride = { externalDistance },
+        onDistanceChange = { distances += it; externalDistance = it },
         onInteraction = { interactions++ },
         onDecision = { close, _, _, _ -> decisions += close },
-        userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it } },
+        userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it; creations++ } },
     )
     private fun tap(camera: ViewerDoubleTapCamera) {
         camera.down()
@@ -185,11 +188,13 @@ class ViewerDoubleTapCameraTest {
         camera.grabUpdate(50, 0)
         camera.grabEnd()
         camera.getTransform()
+        val created = creations
         for (distance in listOf(3f, 2.5f, 2f)) {
             externalDistance = distance
             assertEye(Position(distance, 0f, 0f), camera)
             assertFalse(camera.isFlying)
             assertEquals(target, camera.currentTarget())
+            assertEquals(created, creations)
         }
     }
 
@@ -228,6 +233,138 @@ class ViewerDoubleTapCameraTest {
         camera.doubleTapZoom(50, 50, false)
         assertEye(home, camera)
         assertEquals(listOf(true, false), decisions)
+    }
+
+    @Test fun `a gesture then live framing change translates both user eye and pivot`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.grabBegin(0, 0, false)
+        camera.grabUpdate(50, 0)
+        camera.grabEnd()
+        val eye = camera.getTransform().position
+        val pivot = camera.currentTarget()
+        val offset = Position(0f, 0.6f, -0.2f)
+        target += offset
+        homeEye += offset
+        source.eye += offset
+        source.target += offset
+        assertEye(eye + offset, camera)
+        assertEquals(pivot + offset, camera.currentTarget())
+    }
+
+    @Test fun `recenter releases user follows source framing and leaves distance override null`() {
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        land(camera)
+        camera.up()
+        assertEquals(2f, externalDistance)
+        camera.recenter()
+        land(camera)
+        assertEquals(null, externalDistance)
+        assertEquals(null, distances.last())
+        target = Position(0f, 1f, 0f)
+        source.target = target
+        source.eye = Position(0f, 1f, 6f)
+        homeEye = source.eye
+        assertEquals(source.getTransform(), camera.getTransform())
+        assertEquals(target, camera.currentTarget())
+        assertEquals(null, externalDistance)
+    }
+
+    @Test fun `double tap round trip follows later source framing with no zoom override`() {
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        land(camera)
+        tap(camera)
+        land(camera)
+        camera.up()
+        assertEquals(null, externalDistance)
+        target = Position(0f, 1f, 0f)
+        source.target = target
+        source.eye = Position(0f, 1f, 6f)
+        homeEye = source.eye
+        assertEye(source.eye, camera)
+        assertEquals(target, camera.currentTarget())
+    }
+
+    @Test fun `restored user pose keeps following live framing`() {
+        val camera = camera()
+        camera.restorePose(Position(4f, 0f, 0f), target)
+        camera.getTransform()
+        target = Position(0f, 0.5f, 0f)
+        homeEye += target
+        assertEye(Position(4f, 0.5f, 0f), camera)
+        assertEquals(target, camera.currentTarget())
+    }
+
+    @Test fun `pinch at the lower pitch limit publishes raw dolly without moving the pivot`() {
+        val camera = camera(clamp = true)
+        camera.getTransform()
+        camera.grabBegin(0, 0, false)
+        camera.grabEnd()
+        // Orbit below the 8 degree displayed limit. Native pose remains below the clamp.
+        user!!.eye = Position(0f, -2f, kotlin.math.sqrt(12f))
+        camera.getTransform()
+        assertEquals(target, camera.currentTarget())
+        // Pinch twice as close on the unchanged native view ray.
+        camera.scrollBegin(0, 0, 100f)
+        user!!.eye *= 0.5f
+        camera.scrollEnd()
+        camera.getTransform()
+        assertEquals(2f, externalDistance!!, 1e-4f)
+        val pivot = camera.currentTarget()
+        assertEquals(0f, pivot.x, 1e-4f)
+        assertEquals(0f, pivot.y, 1e-4f)
+        assertEquals(0f, pivot.z, 1e-4f)
+        tap(camera)
+        land(camera)
+        assertEye(home, camera)
+        assertEquals(listOf(false), decisions)
+    }
+
+    @Test fun `slider then pinch preserves pivot and publishes scaled native distance`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.grabBegin(0, 0, false)
+        camera.grabEnd()
+        externalDistance = 3f
+        assertEye(Position(0f, 0f, 3f), camera)
+        val created = creations
+        camera.scrollBegin(0, 0, 100f)
+        user!!.eye *= 0.5f
+        camera.scrollEnd()
+        assertEye(Position(0f, 0f, 1.5f), camera)
+        assertEquals(1.5f, externalDistance!!, 1e-4f)
+        assertEquals(target, camera.currentTarget())
+        assertEquals(created, creations)
+    }
+
+    @Test fun `return home restores starting radius even when script stopped at another radius`() {
+        source.eye = Position(8f, 0f, 0f)
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        land(camera)
+        assertEquals(listOf(false), decisions)
+        assertEye(home, camera)
+    }
+
+    @Test fun `simple touch leaves scripted mode until a real gesture starts`() {
+        var gestures = 0
+        val camera = ViewerDoubleTapCamera(
+            source = { source }, homeEye = { homeEye }, homeTarget = { target },
+            onGesture = { gestures++ },
+            userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot) },
+        )
+        camera.getTransform()
+        camera.down()
+        camera.stopInertia()
+        camera.up()
+        assertEquals(0, gestures)
+        camera.grabBegin(0, 0, false)
+        assertEquals(1, gestures)
     }
 
     @Test fun `reduced motion also makes a repeated round trip`() {

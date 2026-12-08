@@ -64,6 +64,7 @@ class StudioCameraManipulator(
     private val sensitivity: () -> Float = { CameraRig.DEFAULT_SENSITIVITY },
     private val inertiaEnabled: () -> Boolean = { true },
     private val requestRender: () -> Unit = {},
+    private val onHomeRequested: (StudioCameraManipulator) -> Unit = {},
 ) : CameraGestureDetector.CameraManipulator {
 
     /**
@@ -88,6 +89,11 @@ class StudioCameraManipulator(
         val destination = if (close) CameraRig.poseOf(target + (CameraRig.eye(pose) - target) * 0.5f, target) else home
         flyTo(destination, durationMillis = durationMillis)
         return close
+    }
+
+    /** The screen's double-tap listener handles close-ups; SDK two-finger taps request home. */
+    override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
+        if (!zoomIn) onHomeRequested(this)
     }
 
     /** `true` while a preset / focus flight is playing. */
