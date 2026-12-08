@@ -41,6 +41,14 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
+# The README summary follows dependency versions, independently of VERSION_NAME.
+# Older temporary fixtures do not carry the README generator.
+if [ -f "$REPO_ROOT/tools/sync-readme-dependencies.py" ]; then
+    if ! python3 "$REPO_ROOT/tools/sync-readme-dependencies.py" ${FIX_MODE:+"$FIX_MODE"}; then
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
 # ─── Source of truth ───────────────────────────────────────────────────────
 # SceneViewSwift, Flutter and React Native ended at this release (DEPRECATION.md).
 # Their install snippets must never follow the Android release version.
