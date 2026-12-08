@@ -228,7 +228,7 @@ internal class Rev12ExploreReplay(var measuredR: Float, var measuredLookAt: Floa
         if (startIn > 0 && --startIn == 0) clock = 0f
         if (clock >= 0f) { clock += REV12_DT; progress = ViewerOpeningMove.progressAt(clock); if (progress >= 1f) clock = -1f }
     }
-    override fun recompose() {}
+    override fun recompose() = Unit
     fun load(startTicks: Int = 4) { ev("loaded"); instance = true; R = measuredR; lookAtY = measuredLookAt; off = R * 0.06f
         orbit = mkOrbit(); continuity.contentShown = true; continuity.drive(orbit); opening.startOver(); progress = 0f; startIn = startTicks }
     fun reframe(newR: Float) { ev("reframe($newR)"); R = newR; off = R * 0.06f; orbit = mkOrbit(); continuity.drive(orbit) }

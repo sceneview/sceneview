@@ -604,6 +604,7 @@ private fun RenderContent(
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         subject = instance,
         ready = instance != null && framing != null,
+        requestRender = { renderInvalidator.requestRender() },
     )
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
         screen = "explore",
@@ -618,6 +619,7 @@ private fun RenderContent(
         },
         homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
         key = instance,
+        contentReady = instance != null && framing != null,
         modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
         modelCenter = Position(0f),
         onInteraction = { cameraTouched = true; spin.reset(spin.yawDegrees) },

@@ -478,8 +478,8 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     drag()
                     val before = frames.last()
                     if (surface in listOf("ModelViewer", "Home")) {
-                        // No subject is drawn between the two instances. The new subject must
-                        // start in its own authored camera, not fly from the old subject's fit.
+                        // No subject is drawn between the two instances. Retain the last shown
+                        // eye and gaze as the departure for the new authored entrance.
                         home = Position(0f, 0f, 1.4f); sourceEye = home
                         resetContent()
                         home = Position(0f, 1.6f, 6f); sourceEye = home
