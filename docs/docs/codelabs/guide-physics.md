@@ -32,24 +32,27 @@ fun PhysicsScreen() {
     SceneView(
         engine = engine,
         modelLoader = modelLoader,
-        environment = environment
+        environment = environment,
+        autoCenterContent = false
     ) {
-        // Create a sphere node
-        val sphere = remember(engine) {
-            SphereNode(engine, radius = 0.15f).apply {
-                position = Position(y = 3f)
-            }
-        }
+        // Declare a sphere node and capture its instance for PhysicsNode
+        var sphere by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+        SphereNode(
+            radius = 0.15f,
+            position = Position(y = 3f),
+            apply = { sphere = this }
+        )
 
         // Attach physics — it will fall and bounce
-        PhysicsNode(
-            node = sphere,
-            mass = 1f,
-            restitution = 0.7f,          // 70% energy preserved per bounce
-            linearVelocity = Position(),  // starts at rest, gravity pulls it down
-            floorY = 0f,                  // bounce off Y = 0
-            radius = 0.15f               // match the sphere radius
-        )
+        sphere?.let { node ->
+            PhysicsNode(
+                node = node,
+                restitution = 0.7f,          // 70% energy preserved per bounce
+                linearVelocity = Position(),  // starts at rest, gravity pulls it down
+                floorY = 0f,                  // bounce off Y = 0
+                radius = 0.15f               // match the sphere radius
+            )
+        }
     }
 }
 ```
@@ -60,33 +63,41 @@ fun PhysicsScreen() {
 
 | Parameter | Effect |
 |---|---|
-| `mass` | Object mass in kg (reserved for future force calculations) |
 | `restitution` | Bounciness `[0, 1]`. `0` = no bounce, `1` = perfectly elastic |
 | `linearVelocity` | Initial velocity in m/s — use `Position(x = 1f, y = 5f)` to launch at an angle |
 | `floorY` | Y-coordinate of the ground plane |
 | `radius` | Collision radius — offsets contact so the sphere surface touches the floor |
+
+*(The older overload accepting `mass` is `@Deprecated`: gravity-only Euler integration is mass-independent, so `mass` is a no-op.)*
 
 ---
 
 ## Step 3 — Multiple objects with different properties
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader, environment = environment) {
-    // Heavy bowling ball — low bounce
-    val heavyBall = remember(engine) {
-        SphereNode(engine, radius = 0.2f).apply {
-            position = Position(x = -0.5f, y = 4f)
-        }
-    }
-    PhysicsNode(node = heavyBall, mass = 5f, restitution = 0.2f, radius = 0.2f)
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    environment = environment,
+    autoCenterContent = false
+) {
+    // Low-bounce ball
+    var heavyBall by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+    SphereNode(
+        radius = 0.2f,
+        position = Position(x = -0.5f, y = 4f),
+        apply = { heavyBall = this }
+    )
+    heavyBall?.let { PhysicsNode(node = it, restitution = 0.2f, radius = 0.2f) }
 
-    // Rubber ball — high bounce
-    val rubberBall = remember(engine) {
-        SphereNode(engine, radius = 0.1f).apply {
-            position = Position(x = 0.5f, y = 3f)
-        }
-    }
-    PhysicsNode(node = rubberBall, mass = 0.5f, restitution = 0.9f, radius = 0.1f)
+    // High-bounce ball
+    var rubberBall by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+    SphereNode(
+        radius = 0.1f,
+        position = Position(x = 0.5f, y = 3f),
+        apply = { rubberBall = this }
+    )
+    rubberBall?.let { PhysicsNode(node = it, restitution = 0.9f, radius = 0.1f) }
 }
 ```
 
@@ -102,4 +113,4 @@ The physics system automatically:
 
 - Combine with `ModelNode` to drop 3D models instead of primitive spheres
 - Use `linearVelocity` to create projectile effects
-- See the `physics-demo` sample for a complete interactive example with colour selection and a bounciness slider
+- See the `rolling-balls` demo (`RollingBallsDemo.kt`) in `samples/android-demo` (and `samples/recipes/physics.md`) for an interactive physics example

@@ -8,7 +8,7 @@ Beginner level.
 
 | Codelab | What you build | Time |
 |---|---|---|
-| [3D with Compose](codelab-3d-compose.md) | Build your first 3D scene with a rotating glTF model, HDR lighting, and orbit camera gestures. | 25 min |
+| [3D with Compose](codelab-3d-compose.md) | Build your first 3D scene with a glTF model, HDR lighting, orbit camera gestures, and double-tap to scale. | 25 min |
 | [AR with Compose](codelab-ar-compose.md) | Place 3D objects in the real world using ARCore plane detection and anchor tracking. | 20 min |
 
 ## Advanced guides
