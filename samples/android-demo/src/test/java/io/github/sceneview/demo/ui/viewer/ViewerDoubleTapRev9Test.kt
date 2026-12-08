@@ -22,7 +22,8 @@ private fun allocateNativeHandle(): Manipulator {
     return type.getMethod("allocateInstance", Class::class.java).invoke(f.get(null), Manipulator::class.java) as Manipulator
 }
 /** Orbit/pan/dolly leaf with the SDK clamp [home*minFactor, home*maxFactor]; no JNI. */
-private class NativeProbe(eye: Position, var pivot: Position) : CameraGestureDetector.DefaultCameraManipulator(allocateNativeHandle()) {
+private class NativeProbe(eye: Position, var pivot: Position) : CameraGestureDetector.DefaultCameraManipulator(allocateNativeHandle()), ViewerCanonicalPose {
+    override fun canonicalPose() = ViewerDoubleTapCamera.Pose(pivot + dir() * dist, pivot)
     val homeD = length(eye - pivot)
     var dist = homeD
     var yaw = atan2(eye.x - pivot.x, eye.z - pivot.z)
@@ -53,18 +54,25 @@ private class NativeProbe(eye: Position, var pivot: Position) : CameraGestureDet
 private class RecordedFrame(val eye: Position, val fwd: Position, val pivot: Position, val ev: String)
 
 private abstract class ProbeReplay {
+    val expectedState = ViewerStateOracle()
     val recs = ArrayList<RecordedFrame>()
     val log = ArrayList<String>()
     var pendingEv = ""
     val post = ArrayList<() -> Unit>()   // recomposition side effects, end of tick
     abstract val camera: ViewerDoubleTapCamera
     abstract fun pre()
+    abstract fun homeFit(): Float
+    abstract fun homePivot(): Position
     abstract fun recompose()
+    open fun externalDistance(): Float? = null
+    open fun publishedDistance(): Float? = null
     fun ev(s: String) { pendingEv += "$s;"; log += "t=${recs.size} $s" }
     fun tick() {
         pre()
+        expectedState.frame(externalDistance(), publishedDistance())
         camera.update(FRAME_SECONDS)
         val t = camera.getTransform()
+        expectedState.check(camera, "$pendingEv frame=${recs.size}")
         val f = Position(-t.z.x, -t.z.y, -t.z.z)
         recs += RecordedFrame(t.position, f, camera.currentTarget(), pendingEv)
         pendingEv = ""
@@ -78,20 +86,21 @@ private abstract class ProbeReplay {
     fun doubleTap(hit: Position? = null, gap: Int = 4) {
         ev("doubleTap(hit=$hit)")
         camera.down(hit); camera.stopInertia(); tick(); camera.up(); run(gap)
-        camera.down(hit); camera.stopInertia(); camera.doubleTapZoom(20, 20, true); tick(); camera.up()
+        camera.down(hit); camera.stopInertia(); expectedState.fly(if (shouldCloseUp(radius(), homeFit(), length(recs.last().pivot - homePivot()))) "CloseUp" else "Home")
+        camera.doubleTapZoom(20, 20, true); tick(); camera.up()
     }
-    fun twoFinger() { ev("twoFingerTap"); camera.down(); tick(); camera.doubleTapZoom(20, 20, false); camera.up(); tick() }
+    fun twoFinger() { ev("twoFingerTap"); camera.down(); tick(); expectedState.fly("Home"); camera.doubleTapZoom(20, 20, false); camera.up(); tick() }
     fun drag(steps: Int, dx: Int, dy: Int, strafe: Boolean = false) {
         ev("drag($steps,$dx,$dy,strafe=$strafe)")
         camera.down(); camera.stopInertia(); tick()
-        camera.grabBegin(500, 500, strafe); 
+        expectedState.free(); camera.grabBegin(500, 500, strafe);
         repeat(steps) { camera.grabUpdate(500 + (it + 1) * dx, 500 + (it + 1) * dy); tick() }
         camera.grabEnd(); camera.up(); tick()
     }
     fun pinch(steps: Int, out: Boolean, rate: Float = 1f) {
         ev("pinch($steps,out=$out)")
         camera.down(); camera.stopInertia(); tick()
-        camera.scrollBegin(0, 0, 100f)
+        expectedState.free(); camera.scrollBegin(0, 0, 100f)
         repeat(steps) { camera.scrollUpdate(0, 0, 100f, if (out) 100f - rate else 100f + rate); tick() }
         camera.scrollEnd(); camera.up(); tick()
     }
@@ -105,14 +114,19 @@ private class ModelViewerReplay(val home0: Position = Position(0f, 1.1f, 4f), va
     var home = home0
     var live: Float? = null
     var composed: Float? = null
+    var published: Float? = null
+    override fun externalDistance() = composed
+    override fun publishedDistance() = published
+    override fun homeFit() = fit()
+    override fun homePivot() = target
     var progress = 1f
     var progressClock = -1f
     var framing: (() -> Unit)? = null
-    val entrance = EntranceCameraManipulator(eye = { home }, target = { target }, progress = { if (isHome) 1f else progress },
+    val entrance = EntranceCameraManipulator(eye = { home }, target = { target }, progress = { progress },
         fitDistance = { length(home - target) }, distanceOverride = { live }, onDistanceChange = { live = it })
     override val camera = ViewerDoubleTapCamera(
         source = { entrance }, homeEye = { home }, homeTarget = { target }, modelCenter = { center },
-        distanceOverride = { composed }, onDistanceChange = { live = it }, animationsEnabled = { true },
+        distanceOverride = { composed }, onDistanceChange = { live = it; published = it }, animationsEnabled = { true },
         minZoomFactor = VIEWER_MIN_ZOOM_FACTOR, maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
         constrainEye = { eye, pivot ->
             val pitched = clampOrbitEyePitch(eye, pivot)
@@ -138,9 +152,7 @@ private class ModelViewerReplay(val home0: Position = Position(0f, 1.1f, 4f), va
     }
     fun recenter() {
         ev("Recenter")
-        entrance.beginRecenterFlight(holdUntilFlight = !isHome)
-        live = null
-        post += { camera.recenter(); if (!isHome) { progress = 0f; progressClock = 0f } }
+        expectedState.fly("Home"); camera.recenter()
     }
 }
 
@@ -165,13 +177,15 @@ private class AnimationReplay : ProbeReplay() {
     fun baseY() = subject.base * tan(elev).toFloat()
     fun homeEye(): Position { val y = Math.toRadians(60.0); return target + Position(sin(y).toFloat() * subject.base, baseY(), cos(y).toFloat() * subject.base) }
     fun fit() = length(homeEye() - target)
+    override fun homeFit() = fit()
+    override fun homePivot() = target
     fun newScript(t: Position) = Class.forName("io.github.sceneview.demo.demos.ScriptedCameraManipulator")
         .declaredConstructors.single { it.parameterCount == 5 }.also { it.isAccessible = true }
         .newInstance(t, { yawAnim }, { radiusAnim }, { yAnim }, { trackingEye }) as CameraGestureDetector.CameraManipulator
     var scripted = newScript(target); var scriptKey: Any = "A" to target
     val continuity = ContinuousCameraManipulator(pivot = { target }, nanoTime = { now }).also { it.drive(scripted) }
     override val camera = ViewerDoubleTapCamera(source = { continuity }, homeEye = { homeEye() }, homeTarget = { target },
-        onGesture = { mode = "FREE" }, animationsEnabled = { true }, minZoomFactor = 0.15f, maxZoomFactor = 8f,
+        onInteraction = { mode = "FREE" }, onGesture = { mode = "FREE" }, animationsEnabled = { true }, minZoomFactor = 0.15f, maxZoomFactor = 8f,
         userFactory = { eye, pivot, fit -> NativeProbe(eye, pivot).also { val d = length(eye - pivot).coerceAtLeast(1e-4f)
             it.minZoomDistanceFactor = 0.15f * fit / d; it.maxZoomDistanceFactor = 8f * fit / d } })
     init { camera.setViewport(1080, 1920); run(3) }
@@ -189,7 +203,7 @@ private class AnimationReplay : ProbeReplay() {
         if (sk != scriptKey) { scriptKey = sk; scripted = newScript(target) }
         continuity.drive(scripted)                                   // driving()'s SideEffect
         val key = io.github.sceneview.demo.demos.animationContentKey(modelKey, instance)
-        if (key != composedKey) { composedKey = key; camera.resumeSource() }   // rememberViewerDoubleTap's SideEffect
+        if (key != composedKey) { composedKey = key; camera.modelChanged(ViewerModelPolicy.KeepAngle) }   // rememberViewerDoubleTap's SideEffect
         val ek = Triple(modelKey, subject.base, subject.height)
         if (mode != effectMode || ek != effectKey) {                 // the mode driver restarts
             effectMode = mode; effectKey = ek; staged = 0
@@ -201,8 +215,8 @@ private class AnimationReplay : ProbeReplay() {
         }
     }
     var loadIn = -1
-    fun modelChip(next: String, loadTicks: Int) { ev("modelChip($next,load=$loadTicks)"); modelKey = next; instance = if (loadTicks == 0) Any() else null; loadIn = loadTicks }
-    fun chip(m: String) { ev("chip($m)"); if (m != mode && m != "FREE") camera.resumeScriptedSource(); mode = m }
+    fun modelChip(next: String, loadTicks: Int) { camera.modelChanged(ViewerModelPolicy.KeepAngle); ev("modelChip($next,load=$loadTicks)"); modelKey = next; instance = if (loadTicks == 0) Any() else null; loadIn = loadTicks }
+    fun chip(m: String) { ev("chip($m)"); if (m != mode && m != "FREE") { expectedState.fly("ToSource"); camera.resumeScriptedSource() }; mode = m }
     fun step() { tick(); if (loadIn > 0 && --loadIn == 0) { instance = Any(); ev("loaded") } }
     fun steps(n: Int) = repeat(n) { step() }
 }
@@ -229,7 +243,7 @@ class ViewerDoubleTapRev9Test {
         r.run(50)
         r.camera.down(); r.tick()
         val before = r.recs.last()
-        r.camera.grabBegin(500, 500, false)
+        r.expectedState.free(); r.camera.grabBegin(500, 500, false)
         r.camera.grabUpdate(502, 500); r.tick()
         step(before, r.recs.last(), fit, "first 2px drag after max slider/framing")
     }
@@ -298,8 +312,8 @@ class ViewerDoubleTapRev9Test {
         // previous matrix cleared its history here and hid this exact frame.
         r.post += {
             r.home = Position(0f, 1.6f, 6f)
-            r.entrance.startOver(); r.progress = 0f
-            r.camera.resetContent()
+            r.progress = 0f
+            r.expectedState.present(); r.camera.resetContent()
         }
         r.tick(); r.tick()
         step(before, r.recs.last(), length(Position(0f, 1.1f, 4f)), "first visible model frame")
@@ -310,11 +324,77 @@ class ViewerDoubleTapRev9Test {
         // clamp the inherited pose before applying the first 2px gesture delta.
         val r = ModelViewerReplay(home0 = Position(0f, 0.01f, 4f), eyeFloor = 0.02f)
         val before = r.recs.last()
-        r.camera.down(); r.tick(); r.camera.grabBegin(500, 500, false)
+        r.camera.down(); r.tick(); r.expectedState.free(); r.camera.grabBegin(500, 500, false)
         r.camera.grabUpdate(502, 500); r.tick()
         val after = r.recs.last()
         val turn = acos((before.fwd.x * after.fwd.x + before.fwd.y * after.fwd.y + before.fwd.z * after.fwd.z).coerceIn(-1f, 1f))
         assertTrue("first 2px drag look-direction turn=$turn > 0.1 radians", turn <= 0.1f)
         step(before, after, r.fit(), "takeover eye and pivot")
     }
+    @Test fun authoredModelIntentHoldsRenderedEyeBeforeProgressRestart() {
+        val r = ModelViewerReplay()
+        r.drag(10, 5, 0); r.run(30)
+        val before = r.recs.last()
+        r.expectedState.present()
+        r.camera.modelChanged(ViewerModelPolicy.AuthoredEntrance)
+        repeat(3) { r.tick(); step(before, r.recs.last(), r.fit(), "chip before entrance effect") }
+        r.home = Position(0f, 1.6f, 6f); r.progress = 0f
+        r.camera.resetContent(); r.tick()
+        step(before, r.recs.last(), r.fit(), "entrance starts from shown")
+        repeat(60) { r.progress = (it + 1) / 60f; r.tick() }
+        assertTrue(length(r.eye() - r.home) < r.fit() * 0.0002f)
+    }
+
+    private fun restoredSequence(kind: String) {
+        val r = ModelViewerReplay()
+        val reference = ModelViewerReplay()
+        for (replay in listOf(r, reference)) {
+            when (kind) {
+                "Presenting" -> { replay.progress = 0.35f; replay.tick() }
+                "Free" -> { replay.drag(4, 4, 2, strafe = true); replay.run(10) }
+                "AtHome" -> { replay.doubleTap(); replay.run(40); replay.twoFinger(); replay.run(40) }
+                "CloseUp" -> { replay.doubleTap(); replay.run(8) }
+                "Home" -> { replay.drag(6, 4, 0); replay.twoFinger(); replay.run(8) }
+            }
+        }
+        val saved = r.camera.snapshot()
+        val expected = r.expectedState.snapshot()
+        r.camera.resetContent()
+        r.camera.restore(saved)
+        r.expectedState.restore(expected)
+        assertEquals("restored sealed state and canonical coordinates", saved.state, r.camera.state)
+        repeat(60) {
+            r.tick(); reference.tick()
+            assertTrue("restored $kind eye frame=$it", length(r.eye() - reference.eye()) < r.fit() * 0.0002f)
+            assertTrue("restored $kind pivot frame=$it", length(r.recs.last().pivot - reference.recs.last().pivot) < r.fit() * 0.0002f)
+            assertEquals(reference.camera.state::class, r.camera.state::class)
+        }
+    }
+    @Test fun tabRestoreKeepsPresentingSourceSeed() = restoredSequence("Presenting")
+    @Test fun tabRestoreKeepsCanonicalFreePoseAndPan() = restoredSequence("Free")
+    @Test fun tabRestoreKeepsAtHomeState() = restoredSequence("AtHome")
+    @Test fun tabRestoreKeepsCloseUpFlightPhase() = restoredSequence("CloseUp")
+    @Test fun tabRestoreKeepsHomeFlightPhase() = restoredSequence("Home")
+
+    @Test fun sampleCompatibilityBridgeFindsExactSdkRadiusAndEntranceFields() {
+        assertEquals(java.lang.Float.TYPE, CameraGestureDetector.DefaultCameraManipulator::class.java
+            .getDeclaredField("orbitDistance").type)
+        assertEquals(Position::class.java, EntranceCameraManipulator::class.java
+            .getDeclaredField("flightStartEye").type)
+        assertEquals(java.lang.Float::class.java, EntranceCameraManipulator::class.java
+            .getDeclaredField("recenterHoldProgress").type)
+    }
+
+    @Test fun keepAnglePreservesAtHomeDirectionAcrossModelFraming() {
+        val r = ModelViewerReplay()
+        r.twoFinger(); r.run(40)
+        val direction = (r.eye() - r.recs.last().pivot) / r.radius()
+        r.camera.modelChanged(ViewerModelPolicy.KeepAngle)
+        r.post += { r.home = Position(3f, 2f, 6f); r.target = Position(0.2f, 0.3f, 0.1f) }
+        r.run(90)
+        assertEquals(ViewerDoubleTapCamera.State.AtHome, r.camera.state)
+        assertEquals(r.fit(), r.radius(), r.fit() * 0.0002f)
+        assertTrue("AtHome retains its canonical home direction", length((r.eye() - r.recs.last().pivot) / r.radius() - direction) < 0.0002f)
+    }
+
 }

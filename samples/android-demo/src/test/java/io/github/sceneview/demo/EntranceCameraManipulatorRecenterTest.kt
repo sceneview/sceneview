@@ -189,6 +189,7 @@ class EntranceCameraManipulatorRecenterTest {
         assertPositionEquals(restingEye, camera.getTransform().position)
         eye = Position(0f, 1f, 3f)
         pivot = Position(0f, 1f, 0f)
+        repeat(12) { camera.update(0.05f); camera.getTransform() }
         assertPositionEquals(eye, camera.getTransform().position)
         assertEquals(null, distance)
     }

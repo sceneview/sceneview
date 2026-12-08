@@ -101,8 +101,6 @@ import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.demo.DemoSettings
-import io.github.sceneview.demo.CameraRecenter
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.HeroOrbitCameraManipulator
 import io.github.sceneview.demo.OrbitSpin
 import io.github.sceneview.demo.driving
@@ -196,9 +194,8 @@ fun GalleryModelViewerScreen(
         // Registered after the plain BackHandler so it wins while the live scene is up:
         // the back gesture then shrinks the hero toward its thumbnail under the finger.
         val heroBack = rememberHeroPredictiveBack(enabled = stage is Stage.Rendering, onBack = onDismiss)
-        // Owned here, next to the Close button that sits beside its control; the live scene below
-        // keys its orbit on it.
-        val recenter = rememberCameraRecenter()
+        // The toolbar calls the live controller directly, before any recomposition.
+        val viewerCamera = remember { arrayOfNulls<() -> Unit>(1) }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
@@ -264,7 +261,7 @@ fun GalleryModelViewerScreen(
                         environmentLoader = environmentLoader!!,
                         heroModifier = heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
                         heroBack = heroBack,
-                        recenter = recenter,
+                        onCamera = { viewerCamera[0] = it },
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
@@ -289,7 +286,7 @@ fun GalleryModelViewerScreen(
                 .padding(SceneViewTokens.Space.sm),
         ) {
             if (stage is Stage.Rendering) {
-                IconButton(onClick = recenter::recenter) {
+                IconButton(onClick = { viewerCamera[0]?.invoke() }) {
                     Icon(
                         imageVector = Icons.Outlined.RestartAlt,
                         contentDescription = stringResource(R.string.demo_recenter),
@@ -505,7 +502,7 @@ private fun RenderContent(
     environmentLoader: EnvironmentLoader,
     heroModifier: Modifier = Modifier,
     heroBack: HeroPredictiveBack? = null,
-    recenter: CameraRecenter? = null,
+    onCamera: (() -> Unit) -> Unit = {},
 ) {
     // Engine + loaders are now hoisted to the sheet root and pre-warmed on
     // Preview → Downloading transition (see KDoc on `engineNeeded` in
@@ -586,7 +583,7 @@ private fun RenderContent(
     val spin = remember(instance) { OrbitSpin().apply { reset(startingYawDegrees) } }
     val orbitTarget = Position(0f, framing?.lookAtY ?: 0f, 0f)
     val orbitRadius = DemoSettings.cameraDistance ?: autoFitRadius
-    val orbit = remember(instance, orbitRadius, framing, recenter?.generation) {
+    val orbit = remember(instance, orbitRadius, framing) {
         HeroOrbitCameraManipulator(
             yawProvider = { if (DemoSettings.qaMode) startingYawDegrees else spin.yawDegrees },
             radius = orbitRadius,
@@ -600,9 +597,6 @@ private fun RenderContent(
     }
     val cameraManipulator = rememberContinuousCameraManipulator(pivot = orbitTarget)
         .driving(orbit, contentShown = instance != null)
-    LaunchedEffect(recenter?.generation) {
-        if ((recenter?.generation ?: 0) != 0) renderInvalidator.requestRender()
-    }
     // The opening move every viewer shares (#4651): the camera flies onto the orbit's framing as
     // the model appears, and the first touch takes it over without a cut.
     val openingCamera = rememberViewerOpeningMove(
@@ -624,10 +618,11 @@ private fun RenderContent(
         },
         homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
         key = instance,
-        easeContentChanges = true,
-        recenterGeneration = recenter?.generation ?: 0,
+        modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
         modelCenter = Position(0f),
+        onInteraction = { cameraTouched = true; spin.reset(spin.yawDegrees) },
     )
+    SideEffect { onCamera { roundTripCamera.recenter(); renderInvalidator.requestRender() } }
     // The grid is drawn over the sheet, so it takes the sheet's theme.
     val gridDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
@@ -690,10 +685,6 @@ private fun RenderContent(
                     environment = environment,
                     cameraManipulator = roundTripCamera,
                     onTouchEvent = { event, hit ->
-                        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                            cameraTouched = true
-                            spin.reset(spin.yawDegrees)
-                        }
                         roundTripCamera.touch(event, hit)
                     },
                     renderInvalidator = renderInvalidator,

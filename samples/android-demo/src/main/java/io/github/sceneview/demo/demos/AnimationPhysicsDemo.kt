@@ -566,7 +566,8 @@ private fun AnimationSection(onBack: () -> Unit) {
         homeEye = { freeHomeEye },
         homeTarget = { target },
         key = animationContentKey(activeModel, modelInstance),
-        easeContentChanges = true,
+        modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
+        onInteraction = { cameraMode = CameraMode.FREE },
         onGesture = { cameraMode = CameraMode.FREE },
     )
     val firstFrame = rememberFirstFrameState(engine)
@@ -824,7 +825,10 @@ private fun AnimationSection(onBack: () -> Unit) {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     FilterChip(
                         selected = selectedModelIndex == index,
-                        onClick = { selectedModelIndex = index },
+                        onClick = {
+                            roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
+                            selectedModelIndex = index
+                        },
                         label = { Text(stringResource(model.nameRes)) },
                     )
                 }

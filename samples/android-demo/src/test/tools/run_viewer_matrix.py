@@ -64,7 +64,7 @@ s = read_production(b/'demos/ModelViewerDemo.kt')
 start = s.index('private class EasedFraming {'); end = s.index('\n}\n', start) + 3
 (work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + s[start:end])
 s = read_production(b/'demos/AnimationPhysicsDemo.kt')
-key_expression = re.search(r'key = ([^\n]+),\n        easeContentChanges = true', s).group(1)
+key_expression = re.search(r'key = ([^\n]+),\n        (?:easeContentChanges = true|modelPolicy = [^\n]+)', s).group(1)
 # Compile the production key helper verbatim. Older revisions used the key inline;
 # compile that exact expression as the same adapter so the current replay can test it.
 key_helper = re.search(r'^internal fun animationContentKey[^\n]+', s, re.MULTILINE)

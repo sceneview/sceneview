@@ -1,6 +1,6 @@
 # Viewer camera matrix (#5486)
 
-The launch 10a report below supersedes the historical launch 8a counts and results.
+The launch 10b section is current; the earlier sections are historical results.
 
 Run without Gradle, an emulator, a device or network downloads:
 
@@ -13,6 +13,170 @@ Compose 1.13.0 and JUnit 4.13.2 dependencies, and the Android 36 API stub.
 `GRADLE_USER_HOME` and `ANDROID_HOME` override the local cache/SDK defaults.
 It prints the temporary generated-source directory, runs the matrix and then
 the existing controller regression tests, and exits nonzero if either suite fails.
+
+
+## Launch 10b: explicit state machine
+
+The suite has **68 camera cases**: 50 parameterized replays and 18 reviewer,
+restoration and compatibility tests. The other **138** regression tests remain
+in the second suite. No case is removed or skipped. The eye/pivot arrival
+threshold remains `0.0002 * initialFit`, the ordinary frame budget remains
+`initialFit * 6 / 60`, and endpoint-derived flight budgets are unchanged.
+
+Each viewer frame checks an independent event oracle against the controller's
+internal sealed state. The oracle advances its own 450 ms clock, including the
+frame on which a delayed external slider value restarts a flight. DOWN/UP,
+framing, loading and KeepAngle events preserve the expected state. Studio
+continues to exercise its separate production rig directly and checks the
+expected flight/idle state after each frame. DOWN and UP also assert state
+preservation synchronously.
+
+| Event | Expected transition |
+| --- | --- |
+| Initial presentation | Presenting |
+| DOWN / UP / stop inertia | Same state |
+| Recognized drag / pinch | Presenting, AtHome or Flying → Free; Free → Free |
+| Double tap near home | Any → Flying(CloseUp) → Free |
+| Double tap away from home; two-finger tap; Recenter; home Reset | Any → Flying(Home) → AtHome |
+| Animation shot chip | Any → Flying(ToSource) → Presenting |
+| External distance differing from publication | Presenting or AtHome → Free; Free → Free; Flying keeps its kind and restarts from shown with the edited destination radius |
+| Publication echo | Same state |
+| Live framing; KeepAngle model chip; late bounds | Same state; canonical pose retained while F glides |
+| AuthoredEntrance model chip / key | Any → Presenting; source receives the rendered eye and holds it until its entrance starts |
+| Tab return | Saved sealed state, canonical coordinates, flight phase, framing glide and publication bookkeeping restored |
+
+| Case family | Expected state path |
+| --- | --- |
+| Single tap + Lighting / fullscreen | Presenting throughout |
+| Orbit + framing; pitch; pinch bounds | Presenting → Free, then Free throughout framing/pinch |
+| Repeated round trips; off-center hit | Flying(CloseUp) → Free → Flying(Home) → AtHome, repeated |
+| Close-up + Recenter / home Reset | Free → Flying(Home) → AtHome → Flying(CloseUp) → Free |
+| Tracking + round trip + Hero | Presenting → Flying(Home) → AtHome → round trip → Flying(ToSource) → Presenting |
+| Authored model replacement | Free → Presenting; first replacement frame retained and checked |
+| Animation / Explore model and delayed-fit cases | Free stays Free; Home flight stays Home; explicit shot flight stays ToSource |
+| Distance during flight | Flying(CloseUp) stays Flying(CloseUp) with the edited destination, then Free |
+| Explore Recenter vs double-tap home | Both land AtHome on the same eye and pivot |
+| Interrupted flight + 1% distance | Flying(CloseUp) → Free, then Free |
+| Untouched entrance + distance | Presenting → Free on the first composed external value |
+| First small gesture after max distance / framing | Free throughout; inherited pose is not clamped on takeover |
+| KeepAngle at home | AtHome retains its exact canonical direction across different model framing |
+| Authored chip before its effect | Free → Presenting; three pre-effect frames hold the rendered eye |
+| Tab restoration probes | Presenting (including its source seed), Free, AtHome, Flying(CloseUp), Flying(Home) each restored exactly, then compared with an uninterrupted reference for 60 frames |
+
+The native test leaves now expose their canonical eye/pivot pair, so pinch and
+pan are measured directly rather than inferred from eye translation. Fake
+inputs in the old controller unit tests use canonical units too. Assertions
+about abrupt framing now check the same exact arrival after the required glide;
+the roof close-up checks the unbounded inherited destination because the design
+applies elevation bounds only to gesture deltas. Allocation-count checks remain.
+
+The prior `11-slider-flight` case now starts a genuine close-up flight after F
+has settled: content refits no longer create camera flights. Its slider intent
+is queued for the next composition and its exact 9-unit arrival and angle checks
+remain. The original framing and delayed-bound sequences still run separately.
+
+The sample uses reflection for three existing private fields: the SDK's exact
+`orbitDistance` and Entrance's `flightStartEye` / `recenterHoldProgress`. This
+avoids changing the frozen SDK or DemoHelpers and avoids dolly inference. A
+compatibility case checks all three field types. The demo already keeps
+`io.github.sceneview.**` members in its shrinker rules. Native JNI behavior and
+Compose screen execution still require CI/device verification.
+
+Actual final standalone output (exit 0):
+
+```text
+JUnit version 4.13.2
+Time: 3,12
+OK (68 tests)
+
+JUnit version 4.13.2
+Time: 0,405
+OK (138 tests)
+
+Standalone production camera/controller tests, cached dependencies; no Gradle or app build.
+```
+
+The compiler reports one Kotlin style warning for the boxed `java.lang.Float`
+class literal in the compatibility assertion; there are no compilation errors.
+`check-changelog-fragments.sh` reports `58 changelog.d fragment(s) well-formed.`
+`git diff --check` passes. DemoHelpers and HeroOrbitResumeTest have an empty diff
+against `origin/main`. No full Gradle build, emulator, or device action was run.
+
+## Launch 10b implementation report
+
+All controller references below are under
+`samples/android-demo/src/main/java/io/github/sceneview/demo/ui/viewer/`.
+The state declaration is at ViewerDoubleTap.kt:58.
+
+| State | Rendered pose / owner | Implementation |
+| --- | --- | --- |
+| Presenting | Screen source, unchanged transform | ViewerDoubleTap.kt:236 |
+| AtHome | F.target + F.fit * homeDirC, looking at F.target | ViewerDoubleTap.kt:242 |
+| Free | Canonical native eye/pivot through F; inherited pose is retained | ViewerDoubleTap.kt:243 |
+| Flying | Canonical orbit-framing interpolation, 450 ms, production easing | ViewerDoubleTap.kt:273 |
+
+| Event | Implemented transition | Implementation |
+| --- | --- | --- |
+| DOWN / UP | Unchanged; DOWN stops inertia and calls onInteraction | ViewerDoubleTap.kt:108 |
+| Recognized drag or pinch | Presenting / AtHome / Flying → Free; Free remains Free | ViewerDoubleTap.kt:149 |
+| Double tap | Decision uses shown distance and pivot; Flying(CloseUp) or Flying(Home) | ViewerDoubleTap.kt:155 |
+| Two-finger tap | Flying(Home) | ViewerDoubleTap.kt:155 |
+| Recenter / home Reset | Flying(Home), synchronously | ViewerDoubleTap.kt:129 |
+| Animation shot chip | Flying(ToSource), synchronously; destination reread each frame | ViewerDoubleTap.kt:124 |
+| Flight arrival | CloseUp → Free; Home → AtHome; ToSource → Presenting | ViewerDoubleTap.kt:139 |
+| External distance | Presenting / AtHome → Free; Free radius edited immediately; Flying destination edited from shown | ViewerDoubleTap.kt:206 |
+| Distance echo | Ignored when equal to the last publication | ViewerDoubleTap.kt:209 |
+| Framing / KeepAngle | No camera-state transition; F retargets from its current value | ViewerDoubleTap.kt:188 |
+| AuthoredEntrance | Presenting; source seeded from shown and held until its progress restarts | ViewerDoubleTap.kt:115 |
+| Tab return | Saved state, canonical pose, home direction, flight phase, F glide and source seed restored | ViewerDoubleTap.kt:177 |
+
+The canonical native adapter is at ViewerDoubleTap.kt:315.
+Publication is at ViewerDoubleTap.kt:91; the single key SideEffect is at ViewerDoubleTap.kt:393.
+It applies only AuthoredEntrance. Recenter generations no longer select camera states.
+
+Changed files:
+
+| File (under `samples/android-demo/` unless specified) | Change |
+| --- | --- |
+| `src/main/.../ui/viewer/ViewerDoubleTap.kt` | Four sealed states; canonical native input; sliding F; exact distance publication/echo handling; source handoff; complete camera snapshot |
+| `src/main/.../demos/ModelViewerDemo.kt` | Synchronous Recenter/Reset and model intent; AuthoredEntrance; source hold; already-eased framing adapter; home source progress and camera restoration |
+| `src/main/.../demos/HomeModelViewerState.kt` | Camera snapshot and entrance/settle progress retained without native resources |
+| `src/main/.../demos/AnimationPhysicsDemo.kt` | KeepAngle; synchronous model and shot chips; DOWN stops the script through onInteraction |
+| `src/main/.../ui/explore/GalleryModelViewerScreen.kt` | KeepAngle; direct Recenter callback plus render wake-up; one canonical home; touch stops spin |
+| `src/test/.../ui/viewer/ViewerDoubleTapMatrixTest.kt` | Event/state oracle, Studio flight-state checks, canonical input leaf, explicit shot-vs-content replay wiring |
+| `src/test/.../ui/viewer/ViewerDoubleTapRev9Test.kt` | Canonical input; state assertions; five restoration states; pre-effect authored chip; private-field compatibility; AtHome angle retention |
+| `src/test/.../ui/viewer/ViewerDoubleTapCameraTest.kt` | Canonical fake units; synchronous DOWN/UP assertions; exact arrivals after the required framing glide; gesture-only bound semantics |
+| `src/test/.../EntranceCameraManipulatorRecenterTest.kt` | Existing exact framing assertion checked after the required glide |
+| `src/test/tools/run_viewer_matrix.py` | Production key extraction accepts explicit model policy |
+| `src/test/VIEWER_DOUBLE_TAP_MATRIX.md` | Counts, state tables, real output and this report |
+| `changelog.d/5486-viewers-demo-coherence.md` (repository root) | User-visible behavior for Model Viewer, home, Animation, Explore and Camera & Gestures |
+
+Implementation details relative to the design:
+
+- No behavioral exception to the transition table is intended. KeepAngle also retains the canonical home direction while AtHome; initial Presenting can still learn the measured starting direction.
+- Frozen SDK/DemoHelpers expose neither an exact native orbit-radius getter nor an explicit source seed setter. The sample-local compatibility bridge accesses their three existing private fields, with a field-type regression test. The existing demo shrinker rules keep those members. This is a coupling to those implementations, not a public SDK change.
+- Screen floor constraints still accept world-space heights. The controller maps the native canonical pair through F for that callback and maps the constrained result back before limiting correction to the gesture delta. Uniform translation/scale preserves the canonical elevation bound and inherited pose.
+- Native allocation is lazy until a recognized gesture. A distance edit of an existing native orbit uses the SDK pinch algebra rather than rebuilding the native input. Snapshot restoration retains geometry and flight phase; no native handles are retained across tab resource release.
+- The scripted source replay announces a model-induced script cut with `ContinuousCameraManipulator.easeNextCut()`, matching Animation's existing mode driver. F itself never changes the camera state or resets the flight clock.
+
+Verification limits: the standalone runner compiles the real controller and source
+camera bodies against cached Android dependencies with `-no-jdk`. It does not
+compile full Compose screens, execute native JNI, or exercise the Android lifecycle.
+The brief explicitly excludes a full Gradle build and emulator; those were not run.
+No device, package, install, uninstall, launch, start, stop, or adb-server action occurred.
+`DemoHelpers.kt` and `HeroOrbitResumeTest.kt` have an empty diff against `origin/main`;
+SDK, iOS, Materials, lighting, backgrounds and website files are untouched in 10b.
+
+Commit handoff is blocked by the harness. `git add` returned:
+
+```text
+fatal: Unable to create '/Users/thomasgorisse/Projects/sceneview/.git/worktrees/codex-viewers-demo-coherence/index.lock': Operation not permitted
+```
+
+The required escalation retry returned `Rejected("approval request failed")`.
+No commit, push or PR update was possible from this session. The parent must
+stage and commit these 12 files on `codex/viewers-demo-coherence`, then run its
+normal push/PR script. No Git configuration, remote, tag or worktree was changed.
 
 ## Historical launch 8a coverage
 

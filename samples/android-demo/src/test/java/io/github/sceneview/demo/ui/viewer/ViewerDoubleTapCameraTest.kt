@@ -12,7 +12,9 @@ import org.junit.Test
 
 /** No native Filament camera or Android animation clock: exercise the real flight controller. */
 class ViewerDoubleTapCameraTest {
-    private class FakeCamera(var eye: Position, var target: Position) : CameraGestureDetector.CameraManipulator {
+    private class FakeCamera(var eye: Position, var target: Position) : CameraGestureDetector.CameraManipulator, ViewerCanonicalPose {
+        override fun canonicalPose() = ViewerDoubleTapCamera.Pose(eye, target)
+        private val fit = dev.romainguy.kotlin.math.length(eye - target)
         var began = false
         var updates = 0
         override fun setViewport(width: Int, height: Int) = Unit
@@ -21,11 +23,15 @@ class ViewerDoubleTapCameraTest {
         override fun grabUpdate(x: Int, y: Int) {
             check(began) { "The first update must have a matching begin" }
             updates++
-            eye = Position(4f, 0f, 0f)
+            eye = Position(1f, 0f, 0f)
         }
         override fun grabEnd() { began = false }
         override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
-        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) = Unit
+        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+            val d = dev.romainguy.kotlin.math.length(eye - target)
+            val next = io.github.sceneview.gesture.zoomedDistanceForPinch(d, prevSeparation, currSeparation, 0.15f, 8f)
+            eye = target + (eye - target) * (next / d)
+        }
         override fun scrollEnd() = Unit
         override fun update(deltaTime: Float) = Unit
     }
@@ -50,11 +56,15 @@ class ViewerDoubleTapCameraTest {
         userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it; creations++ } },
     )
     private fun tap(camera: ViewerDoubleTapCamera, hit: Position? = null) {
+        val previous = camera.state
         camera.down(hit)
+        assertEquals("DOWN preserves the sealed state", previous, camera.state)
         camera.doubleTapZoom(50, 50, true)
         // SceneView dispatches this after doubleTapZoom on the same second DOWN.
+        val flight = camera.state
         camera.stopInertia()
         camera.up()
+        assertEquals("stop inertia and UP preserve the sealed state", flight, camera.state)
     }
     private fun land(camera: ViewerDoubleTapCamera) {
         repeat(12) { camera.update(0.05f); camera.getTransform() }
@@ -211,6 +221,7 @@ class ViewerDoubleTapCameraTest {
         source.eye = homeEye
         camera.resetContent()
         assertEye(homeEye, camera)
+        land(camera)
         tap(camera)
         land(camera)
         assertEye(Position(0f, 0f, 4f), camera)
@@ -309,6 +320,7 @@ class ViewerDoubleTapCameraTest {
         homeEye += offset
         source.eye += offset
         source.target += offset
+        land(camera)
         assertEye(eye + offset, camera)
         assertEquals(pivot + offset, camera.currentTarget())
     }
@@ -328,6 +340,7 @@ class ViewerDoubleTapCameraTest {
         source.target = target
         source.eye = Position(0f, 1f, 6f)
         homeEye = source.eye
+        land(camera)
         assertEquals(source.getTransform(), camera.getTransform())
         assertEquals(target, camera.currentTarget())
         assertEquals(null, externalDistance)
@@ -346,6 +359,7 @@ class ViewerDoubleTapCameraTest {
         source.target = target
         source.eye = Position(0f, 1f, 6f)
         homeEye = source.eye
+        land(camera)
         assertEye(source.eye, camera)
         assertEquals(target, camera.currentTarget())
     }
@@ -356,6 +370,7 @@ class ViewerDoubleTapCameraTest {
         camera.getTransform()
         target = Position(0f, 0.5f, 0f)
         homeEye += target
+        land(camera)
         assertEye(Position(4f, 0.5f, 0f), camera)
         assertEquals(target, camera.currentTarget())
     }
@@ -366,7 +381,7 @@ class ViewerDoubleTapCameraTest {
         camera.grabBegin(0, 0, false)
         camera.grabEnd()
         // Orbit below the 8 degree displayed limit. Native pose remains below the clamp.
-        user!!.eye = Position(0f, -2f, kotlin.math.sqrt(12f))
+        user!!.eye = Position(0f, -0.5f, kotlin.math.sqrt(12f) / 4f)
         camera.getTransform()
         assertEquals(target, camera.currentTarget())
         // Pinch twice as close on the unchanged native view ray.
@@ -465,6 +480,7 @@ class ViewerDoubleTapCameraTest {
         assertFalse(camera.isFrameActive)
         target = Position(0f, 0.6f, 0f)
         homeEye += target
+        land(camera)
         assertEye(homeEye, camera)
         assertEquals(target, camera.currentTarget())
     }
@@ -488,7 +504,7 @@ class ViewerDoubleTapCameraTest {
         camera.update(0.002f)
         val after = camera.getTransform().position
         assertTrue(dev.romainguy.kotlin.math.length(after - before) < 0.001f)
-        assertTrue(after.y > roof.y)
+        assertEquals((home.y + roof.y) * 0.5f, after.y, 1e-4f)
     }
 
     @Test fun `new animation subject eases from the displayed gesture to the new fit at the user angle`() {
@@ -500,7 +516,7 @@ class ViewerDoubleTapCameraTest {
         val before = camera.getTransform()
         homeEye = Position(0f, 1f, 6f)
         source.eye = homeEye
-        camera.resumeSource()
+        camera.modelChanged(ViewerModelPolicy.KeepAngle)
         assertEye(before.position, camera)
         land(camera)
         // Main kept the free camera where the user left it: the user's angle survives, only the fit changes.

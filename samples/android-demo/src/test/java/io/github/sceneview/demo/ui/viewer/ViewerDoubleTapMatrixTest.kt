@@ -81,7 +81,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
      * Orbit uses the real Studio rig; dolly uses the SDK pinch algebra and the native
      * bounds written by the production controller. No JNI methods are invoked.
      */
-    private class NativeInput(eye: Position, private val pivot: Position) : CameraGestureDetector.DefaultCameraManipulator(fakeNative()) {
+    private class NativeInput(eye: Position, private val pivot: Position) : CameraGestureDetector.DefaultCameraManipulator(fakeNative()), ViewerCanonicalPose {
         companion object {
             private fun fakeNative(): Manipulator {
                 val type = Class.forName("sun.misc.Unsafe")
@@ -90,6 +90,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     .invoke(field.get(null), Manipulator::class.java) as Manipulator
             }
         }
+        override fun canonicalPose() = ViewerDoubleTapCamera.Pose(shown, pivot)
         private val nativeFit = length(eye - pivot)
         override fun stopInertia() = Unit
         override val isFrameActive: Boolean get() = false
@@ -118,6 +119,8 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         var home = Position(0f, 1.1f, 4f)
         var sourceEye = home
         var now = 0L
+        val expectedState = ViewerStateOracle()
+        var published: Float? = null
         var distance: Float? = null
         var composedDistance: Float? = null
         var touched = false
@@ -157,7 +160,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         val camera = ViewerDoubleTapCamera(
             source = { when (surface) { "Explore" -> opening; "Animation" -> continuity; else -> entrance } },
             homeEye = { home }, homeTarget = { target }, modelCenter = { target },
-            distanceOverride = { composedDistance }, onDistanceChange = { distance = it },
+            distanceOverride = { composedDistance }, onDistanceChange = { distance = it; published = it },
             onInteraction = { touched = true; spin.reset(spin.yawDegrees) },
             onGesture = { if (surface == "Animation") { scriptedOrbit = false; sourceEye = home } },
             animationsEnabled = { true }, minZoomFactor = minFactor, maxZoomFactor = maxFactor,
@@ -174,8 +177,11 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         fun tick() {
             now += 16_666_667L
             framingStep?.invoke()
+            expectedState.frame(composedDistance, published)
             input.update(DT)
             val eye = input.getTransform().position // exactly one read per presented frame
+            if (surface != "Studio") expectedState.check(camera, "$label frame=${frames.size}")
+            else expectedState.checkStudio(studio.isFlying, "$label frame=${frames.size}")
             val pivot = if (surface == "Studio") studio.pose.target else camera.currentTarget()
             val frame = Frame(eye, pivot)
             val previous = frames.lastOrNull()
@@ -186,7 +192,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             composedDistance = distance
             if (surface == "Animation") {
                 val key = animationContentKey(modelKey, modelInstance)
-                if (contentKey != key) { contentKey = key; camera.resumeSource() }
+                if (contentKey != key) { contentKey = key; camera.modelChanged(ViewerModelPolicy.KeepAngle) }
             }
 
             previous?.let {
@@ -200,10 +206,30 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             }
         }
         fun waitFrames(count: Int = 90) { repeat(count) { tick() } }
-        fun event(name: String, action: () -> Unit) { label = name; action(); tick() }
+        fun event(name: String, action: () -> Unit) {
+            label = name
+            when (name) {
+                "drag begin", "pinch begin", "reverse pinch begin", "tab release and restore" -> expectedState.free()
+                "Hero chip" -> expectedState.fly("ToSource")
+                "Recenter" -> expectedState.fly("Home")
+            }
+            action(); tick()
+        }
         fun external(name: String, action: () -> Unit) { label = name; afterFrame += action; tick() }
-        fun down() { if (surface == "Studio") studio.stopInertia() else camera.down() }
-        fun up() { if (surface != "Studio") camera.up() }
+        fun down() {
+            if (surface == "Studio") studio.stopInertia() else {
+                val before = camera.state
+                camera.down()
+                assertEquals("DOWN preserves state", before, camera.state)
+            }
+        }
+        fun up() {
+            if (surface != "Studio") {
+                val before = camera.state
+                camera.up()
+                assertEquals("UP preserves state", before, camera.state)
+            }
+        }
         fun tap() = event("single tap") { down(); input.stopInertia(); up() }
         fun flightBudget(eye: Position, pivot: Position) {
             val before = frames.last()
@@ -222,6 +248,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             val close = shouldCloseUp(length(before.eye - before.pivot), length(home - target), length(before.pivot - target))
             val aim = if (close) hit ?: target else target
             flightBudget(if (close) aim + (before.eye - aim) * 0.5f else home, aim)
+            expectedState.fly(if (close) "CloseUp" else "Home")
             event("double tap") {
                 if (surface == "Studio") {
                     studio.stopInertia()
@@ -234,6 +261,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             assertFalse("double tap flight exceeds 0.6s", if (surface == "Studio") studio.isFlying else camera.isFlying)
             frameBudget = fit * 6f * DT
         }
+        fun resetContent() { expectedState.present(); camera.resetContent() }
         fun recenter() {
             flightBudget(home, target)
             event("Recenter") { if (surface == "Studio") studio.flyTo(CameraRig.poseOf(home, target), 450) else camera.recenter() }
@@ -376,7 +404,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                 "06-close-tab-return" -> {
                     close(Position(0.6f, 0.25f, 0f))
                     val retained = frames.last()
-                    event("tab release and restore") { camera.resetContent(); entrance.startOver(); camera.restorePose(retained.eye, retained.pivot) }
+                    event("tab release and restore") { resetContent(); entrance.startOver(); camera.restorePose(retained.eye, retained.pivot); expectedState.free() }
                     pose(retained.eye, retained.pivot, "tab restores retained rendered pose"); rest(); home()
                 }
                 "09-moving-focus" -> {
@@ -393,12 +421,19 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     flightBudget(Position(0f, 3.6f, 10.7f), Position(0f, 1f, 0f))
                     external("new fit") {
                         home = Position(0f, 3.6f, 10.7f); target = Position(0f, 1f, 0f); sourceEye = home
-                        camera.resumeSource()
+                        camera.modelChanged(ViewerModelPolicy.KeepAngle)
                     }
+                    waitFrames(60)
+                    // Framing is now independent of the camera state. Exercise the distance
+                    // edit during an actual close-up flight, after the new framing has landed.
+                    val start = frames.last()
+                    flightBudget(target + (start.eye - target) * 0.5f, target)
+                    expectedState.fly("CloseUp")
+                    event("close-up before slider") { camera.doubleTapZoom(20, 20, true) }
                     waitFrames(10)
                     val flightLimit = frameBudget
                     frameBudget = fit * 6f * DT
-                    event("slider during refit") { distance = 9f }
+                    external("slider during flight") { distance = 9f }
                     frameBudget = flightLimit
                     waitFrames(60)
                     assertEquals("slider destination radius", 9f, length(frames.last().eye - frames.last().pivot), EPS * fit)
@@ -412,7 +447,9 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     flightBudget(Position(0f, 1.6f, 6f), target)
                     external("model chip during Hero flight") {
                         home = Position(0f, 1.6f, 6f); sourceEye = home
-                        camera.resumeSource()
+                        // The screen's mode driver announces its new scripted pose.
+                        continuity.easeNextCut()
+                        camera.modelChanged(ViewerModelPolicy.KeepAngle)
                     }
                     waitFrames(90)
                     pose(home, target, "latest chip owns destination"); rest()
@@ -424,10 +461,10 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                         // No subject is drawn between the two instances. The new subject must
                         // start in its own authored camera, not fly from the old subject's fit.
                         home = Position(0f, 0f, 1.4f); sourceEye = home
-                        entrance.startOver(); camera.resetContent()
+                        resetContent()
                         home = Position(0f, 1.6f, 6f); sourceEye = home
                         entranceProgress = 0f
-                        entrance.startOver(); camera.resetContent()
+                        resetContent()
                         assertFalse("new model delegates to authored entrance, no wrapper dolly", camera.isFlying)
                         val authored = entrance.getTransform().position
                         assertTrue("first model frame is authored entrance", length(camera.getTransform().position - authored) < EPS)
@@ -451,7 +488,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                             opening.startOver(); openingProgress = 0f
                             var elapsed = 0f
                             framingStep = { elapsed += DT; openingProgress = ViewerOpeningMove.progressAt(elapsed) }
-                            camera.resumeSource()
+                            camera.modelChanged(ViewerModelPolicy.KeepAngle)
                         }
                     }
                     waitFrames(if (scenario == "10-delayed-fit-early") 4 else 90)
@@ -475,5 +512,48 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                 else -> error(scenario)
             }
         }
+    }
+}
+
+/** Independent event oracle: no expected state is read from the controller under test. */
+internal class ViewerStateOracle {
+    private var expected = "Presenting"
+    private var elapsed = 0f
+    private var observedExternal: Float? = null
+    fun snapshot() = Triple(expected, elapsed, observedExternal)
+    fun restore(saved: Triple<String, Float, Float?>) {
+        expected = saved.first; elapsed = saved.second; observedExternal = saved.third
+    }
+    fun free() { expected = "Free" }
+    fun present() { expected = "Presenting" }
+    fun fly(kind: String) { expected = "Flying($kind)"; elapsed = 0f }
+    fun frame(external: Float? = null, published: Float? = null) {
+        var restartedBySlider = false
+        if (external != observedExternal) {
+            observedExternal = external
+            if (external != null && external != published) {
+                if (expected.startsWith("Flying")) { elapsed = 0f; restartedBySlider = true } else free()
+            }
+        }
+        if (expected.startsWith("Flying") && !restartedBySlider) {
+            elapsed += 1f / 60f
+            if (elapsed >= 0.45f) expected = when (expected) {
+                "Flying(Home)" -> "AtHome"
+                "Flying(ToSource)" -> "Presenting"
+                else -> "Free"
+            }
+        }
+    }
+    fun checkStudio(flying: Boolean, event: String) {
+        assertEquals("Studio flight state after $event", expected.startsWith("Flying"), flying)
+    }
+    fun check(camera: ViewerDoubleTapCamera, event: String) {
+        val actual = when (val state = camera.state) {
+            ViewerDoubleTapCamera.State.Presenting -> "Presenting"
+            ViewerDoubleTapCamera.State.AtHome -> "AtHome"
+            is ViewerDoubleTapCamera.State.Free -> "Free"
+            is ViewerDoubleTapCamera.State.Flying -> "Flying(${state.kind})"
+        }
+        assertEquals("state after $event", expected, actual)
     }
 }
