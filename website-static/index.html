@@ -107,17 +107,17 @@
 </script>
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/demos-v4/hero-cube-3d.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="/assets/v2.css?v=5.4">
+<link rel="stylesheet" href="/assets/v2.css?v=5.5">
 
-<script src="/assets/v2.js?v=5.4" defer></script>
+<script src="/assets/v2.js?v=5.5" defer></script>
 
 
-<script src="/assets/scene-gate.js?v=5.4"></script>
+<script src="/assets/scene-gate.js?v=5.5"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
-<script src="/assets/home-demo.js?v=5.4" defer></script>
-<script src="/assets/home-interactive.js?v=5.4" defer></script>
-<script src="/assets/site-data.js?v=5.4" defer></script></head>
+<script src="/assets/home-demo.js?v=5.5" defer></script>
+<script src="/assets/home-interactive.js?v=5.5" defer></script>
+<script src="/assets/site-data.js?v=5.5" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="masthead">
@@ -318,74 +318,25 @@
 <div class="ar-compare-shell">
 <div class="ar-compare" data-ar-compare>
 <div class="ar-compare__layer ar-compare__layer--after">
-<svg class="ar-compare__room" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs>
-<linearGradient id="sv-wall-after" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0%" stop-color="#1E2436"/><stop offset="55%" stop-color="#181E2E"/><stop offset="100%" stop-color="#141927"/></linearGradient>
-<linearGradient id="sv-floor-after" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2A241E"/><stop offset="35%" stop-color="#3A2F25"/><stop offset="100%" stop-color="#1D1712"/></linearGradient>
-<radialGradient id="sv-window-glow" cx="76%" cy="22%" r="55%"><stop offset="0%" stop-color="#FFE6C2" stop-opacity="0.22"/><stop offset="55%" stop-color="#93C5FD" stop-opacity="0.06"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
-<radialGradient id="sv-plane-fade" cx="50%" cy="68%" r="36%"><stop offset="0%" stop-color="#fff" stop-opacity="0.72"/><stop offset="65%" stop-color="#fff" stop-opacity="0.24"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<mask id="sv-plane-mask"><rect width="1200" height="640" fill="url(#sv-plane-fade)"/></mask>
-<pattern id="sv-soft-dots" width="26" height="18" patternUnits="userSpaceOnUse"><circle cx="13" cy="9" r="1.45" fill="#ADC6FF" fill-opacity="0.7"/></pattern>
-<radialGradient id="sv-contact-shadow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#04050A" stop-opacity="0.92"/><stop offset="46%" stop-color="#070910" stop-opacity="0.62"/><stop offset="76%" stop-color="#070910" stop-opacity="0.22"/><stop offset="100%" stop-color="#070910" stop-opacity="0"/></radialGradient>
-<radialGradient id="sv-cast-shadow" cx="46%" cy="50%" r="50%"><stop offset="0%" stop-color="#05070C" stop-opacity="0.56"/><stop offset="65%" stop-color="#05070C" stop-opacity="0.18"/><stop offset="100%" stop-color="#05070C" stop-opacity="0"/></radialGradient>
-<linearGradient id="sv-table-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#374158"/><stop offset="100%" stop-color="#1E2538"/></linearGradient>
-<linearGradient id="sv-table-side" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#161C2C"/><stop offset="100%" stop-color="#0B0E16"/></linearGradient>
-</defs>
-<rect width="1200" height="390" fill="url(#sv-wall-after)"/>
-<rect width="1200" height="390" fill="url(#sv-window-glow)"/>
-<g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"><line x1="220" y1="0" x2="220" y2="372"/><line x1="980" y1="0" x2="980" y2="372"/><rect x="760" y="54" width="160" height="210" rx="4" fill="#FFFFFF" fill-opacity="0.025"/></g>
-<rect y="368" width="1200" height="22" fill="#121622"/>
-<line x1="0" y1="368" x2="1200" y2="368" stroke="#FFFFFF" stroke-opacity="0.08"/>
-<rect y="390" width="1200" height="250" fill="url(#sv-floor-after)"/>
-<g stroke="#0C0A08" stroke-opacity="0.34" stroke-width="1.2"><line x1="600" y1="210" x2="-220" y2="640"/><line x1="600" y1="210" x2="80" y2="640"/><line x1="600" y1="210" x2="340" y2="640"/><line x1="600" y1="210" x2="600" y2="640"/><line x1="600" y1="210" x2="860" y2="640"/><line x1="600" y1="210" x2="1120" y2="640"/><line x1="600" y1="210" x2="1420" y2="640"/><line x1="0" y1="432" x2="1200" y2="432"/><line x1="0" y1="486" x2="1200" y2="486"/><line x1="0" y1="556" x2="1200" y2="556"/></g>
-<g mask="url(#sv-plane-mask)"><polygon points="180,590 360,415 840,415 1020,590" fill="url(#sv-soft-dots)"/><ellipse cx="600" cy="512" rx="195" ry="54" fill="none" stroke="#ADC6FF" stroke-opacity="0.32" stroke-width="1.5" stroke-dasharray="4 7"/></g>
-<ellipse cx="566" cy="526" rx="210" ry="48" fill="url(#sv-cast-shadow)"/>
-<ellipse cx="598" cy="520" rx="154" ry="34" fill="url(#sv-contact-shadow)"/>
-<ellipse cx="598" cy="522" rx="112" ry="18" fill="#030408" fill-opacity="0.62"/>
-</svg>
-<div class="ar-compare__model ar-compare__model--after">
-<img src="/assets/home/vp-armchair.webp" alt="Tan leather armchair grounded with DPCF contact shadows, PBR IBL lighting, and real-time depth occlusion." width="1200" height="960" loading="lazy">
-</div>
-<svg class="ar-compare__occluder" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<ellipse cx="775" cy="588" rx="168" ry="30" fill="#04060B" fill-opacity="0.7"/>
-<path d="M645,496 L940,496 L995,552 L608,552 Z" fill="url(#sv-table-top)" stroke="#ADC6FF" stroke-opacity="0.22" stroke-width="1.2"/>
-<path d="M608,552 L995,552 L995,576 L608,576 Z" fill="url(#sv-table-side)"/>
-<rect x="634" y="576" width="16" height="64" rx="2" fill="#101522"/>
-<rect x="928" y="576" width="16" height="64" rx="2" fill="#101522"/>
-<rect x="742" y="458" width="38" height="44" rx="8" fill="#E2E8F0"/>
-<path d="M780,468 C794,468 794,492 780,492" fill="none" stroke="#CBD5E1" stroke-width="4"/>
-<ellipse cx="761" cy="460" rx="19" ry="5" fill="#F8FAFC"/>
-<path d="M645,496 L608,552 L608,576" fill="none" stroke="#73DC82" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="4 4"/>
-</svg>
+<img class="ar-compare__photo" src="/assets/home/ar-compare-after.webp" width="1200" height="640" loading="lazy" alt="SceneView 4.x AR placement: living 3D dragon anchored on real oak flooring with grounded DPCF shadows and natural room reflections.">
 <div class="ar-compare__tag ar-compare__tag--after">SceneView 4.x AR Engine</div>
 <div class="ar-compare__callouts ar-compare__callouts--after" aria-hidden="true">
 <span class="ar-callout ar-callout--ok ar-callout--ibl">Environmental HDR IBL</span>
 <span class="ar-callout ar-callout--ok ar-callout--shadow">Grounded DPCF contact shadow</span>
-<span class="ar-callout ar-callout--ok ar-callout--depth">Real-time depth occlusion</span>
 </div>
 </div>
 <div class="ar-compare__layer ar-compare__layer--before">
-<svg class="ar-compare__room" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<img class="ar-compare__photo ar-compare__photo--before" src="/assets/home/ar-compare-after.webp" width="1200" height="640" loading="lazy" alt="Raw AR placement without SceneView lighting: flat ambient look and unmasked plane-detection dot grid.">
+<svg class="ar-compare__grid-overlay" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <defs>
-<pattern id="sv-harsh-dots" width="32" height="22" patternUnits="userSpaceOnUse"><circle cx="16" cy="11" r="3.4" fill="#FFFFFF" fill-opacity="0.88"/><path d="M0,0 L32,22 M32,0 L0,22" stroke="#38BDF8" stroke-opacity="0.48" stroke-width="1"/></pattern>
+<pattern id="sv-harsh-dots" width="32" height="22" patternUnits="userSpaceOnUse"><circle cx="16" cy="11" r="3.4" fill="#FFFFFF" fill-opacity="0.88"/><path d="M0,0 L32,22 M32,0 L0,22" stroke="#38BDF8" stroke-opacity="0.52" stroke-width="1"/></pattern>
 </defs>
-<rect width="1200" height="390" fill="url(#sv-wall-after)"/>
-<rect y="368" width="1200" height="22" fill="#121622"/>
-<rect y="390" width="1200" height="250" fill="url(#sv-floor-after)"/>
-<polygon points="90,620 270,404 930,404 1110,620" fill="url(#sv-harsh-dots)" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.85"/>
-<path d="M645,496 L940,496 L995,552 L608,552 Z" fill="#2A3347" stroke="#FFFFFF" stroke-opacity="0.14"/>
-<path d="M608,552 L995,552 L995,576 L608,576 Z" fill="#141926"/>
-<rect x="634" y="576" width="16" height="64" rx="2" fill="#0E121D"/>
-<rect x="928" y="576" width="16" height="64" rx="2" fill="#0E121D"/>
-<rect x="742" y="458" width="38" height="44" rx="8" fill="#CBD5E1"/>
+<polygon points="80,628 280,360 920,360 1120,628" fill="url(#sv-harsh-dots)" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.85"/>
 </svg>
-<div class="ar-compare__model ar-compare__model--before">
-<img src="/assets/home/vp-armchair.webp" alt="Raw AR placement showing a floating armchair with flat lighting and no contact shadow." width="1200" height="960" loading="lazy">
-</div>
 <div class="ar-compare__tag ar-compare__tag--before">Raw AR Placement</div>
 <div class="ar-compare__callouts ar-compare__callouts--before" aria-hidden="true">
 <span class="ar-callout ar-callout--warn ar-callout--flat">Flat ambient lighting</span>
-<span class="ar-callout ar-callout--warn ar-callout--dots">Harsh plane dots · floating mesh</span>
+<span class="ar-callout ar-callout--warn ar-callout--dots">Harsh plane dots · washed shading</span>
 </div>
 </div>
 <div class="ar-compare__divider" aria-hidden="true"></div>
@@ -450,11 +401,6 @@
 </div>
 </div>
 </div>
-<ul class="hero-clarity-strip" aria-label="What SceneView does">
-<li><strong>5 lines of Jetpack Compose</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>.</span></li>
-<li><strong>Real-world ARCore physics</strong><span>Automatic grounded DPCF shadows, real-time depth occlusion behind furniture, and 3D room scans.</span></li>
-<li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence →</a>).</span></li>
-</ul>
 </section>
 
 <!-- 5 · WHAT YOU CAN BUILD & EXPLORE IN THE BROWSER — Rich Bento Capabilities & Live Web Tools -->
@@ -468,7 +414,7 @@
 <div class="bento-grid">
 <article class="card bento-card">
 <a class="bento-card__link" href="/web-demo/">
-<img class="app-shot" src="/assets/demos-v4/thumb-web-demo.webp" width="1200" height="670" loading="lazy" alt="Precision skeleton chronograph watch lit in PBR cobalt">
+<img class="app-shot" src="/assets/demos-v4/thumb-web-demo.webp" width="1200" height="670" loading="lazy" alt="Mars Perseverance Rover rendered in 3D by SceneView Web Filament WASM">
 <div class="bento-card__body">
 <span class="bento-tag">Browser · Filament WASM</span>
 <h3>Web Demo &amp; Material Viewer</h3>
@@ -749,11 +695,6 @@
 <a class="btn btn--secondary" href="/companies.html">Company &amp; paid support</a>
 </div>
 </div>
-<ul class="hero-clarity-strip" aria-label="What SceneView does">
-<li><strong>5 lines of Jetpack Compose</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>.</span></li>
-<li><strong>Real-world ARCore physics</strong><span>Automatic grounded DPCF shadows, real-time depth occlusion behind furniture, and 3D room scans.</span></li>
-<li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence →</a>).</span></li>
-</ul>
 </section>
 
 <!-- 11 · WHERE SCENEVIEW FITS + INTERACTIVE FAQ -->
