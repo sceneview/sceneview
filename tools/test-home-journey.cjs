@@ -247,21 +247,29 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
 test('home media and main-page static content satisfy the visitor contract', () => {
   for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
-  assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|apps.apple.com/);
+  assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
-  assert.doesNotMatch(home, /<video\b|60\s*fps|scan-terrace|scan-kitchen/i);
-  assert.doesNotMatch(home, /armchair|android-ar-placement/i);
   assert.match(home, /google-play-badge-trimmed\.png/);
-  const hero=home.split('<section class="hero-v4"')[1].split('id="code"')[0];
+  for (const video of home.matchAll(/<video([^>]*)>/g)) {
+    for (const attr of ['muted', 'playsinline', 'poster=']) assert.ok(video[1].includes(attr), attr);
+  }
+  const hero=home.split('<section class="hero-v5"')[1].split('id="code"')[0];
   assert.match(hero, /class="hero-cube-art" src="\/assets\/demos-v4\/hero-cube-3d\.webp"/);
-  assert.match(hero, /<h1[^>]*>3D &amp; AR, composed\.<\/h1>/);
-  assert.match(hero, /Android Stable · Filament PBR · ARCore/);
+  assert.match(hero, /<h1[^>]*>Declarative 3D/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
-  assert.match(hero, /href="\/playground.html">Live Playground/);
-  assert.match(hero.replace(/<[^>]+>/g, ''), /SceneView\(modifier = Modifier\.fillMaxSize\(\)\) \{\s*ModelNode\(modelInstance = model\)/);
-  assert.match(hero, /data-copy>Copy/);
+  assert.match(hero, /data-hero-install/);
+  assert.match(hero, /dragon-hero\.mp4/);
+  assert.match(hero, /data-hero-relight/);
   assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
   for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));
+  assert.match(home, /data-ar-compare/);
+  assert.match(home, /scan-kitchen-dark\.mp4/);
+  assert.match(home, /scan-terrace-dark\.mp4/);
+  assert.match(home, /cosmos-galaxy\.webp/);
+  assert.match(home, /id="mcp-pick"/);
+  assert.match(home, /verified-logos-wall/);
+  assert.match(home, /id="fund"/);
+  assert.match(home, /<details>/);
   assert.match(home, /Filament PBR · glTF 2\.0 · Apache 2\.0/);
   assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
