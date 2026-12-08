@@ -2,6 +2,10 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -88,6 +92,7 @@ import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.LocalDemoSceneSheetCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.demos.internal.MaterialStudio
 import io.github.sceneview.demo.demos.internal.rememberStudioEnvironment
 import io.github.sceneview.demo.demos.internal.MaterialTrait
@@ -1521,13 +1526,13 @@ private fun lerpColor(from: Color, to: Color, amount: Float): Color {
  * over from the retired `occlusion-material` demo (#1776), which #2239 Batch 4 folded in
  * here, with its framing unchanged (#2304).
  *
- * An armchair sits at the origin under a static camera. A plane stands between the two at
- * `z = +0.7 m` with its edge on the armchair's centre line.
+ * A subject sits at the origin under a static camera. A plane stands between the two at
+ * `z = +0.7 m` with its edge on the subject's centre line.
  *
  * - **Occluder visible ON** — the plane wears a tinted unlit material, so the user can see
- *   where it is. It hides the half of the armchair behind it because it is painted over it.
+ *   where it is. It hides the half of the subject behind it because it is painted over it.
  * - **Occluder visible OFF** — the same plane wears the occlusion material. It paints no
- *   pixels at all, yet still writes depth, so the half of the armchair behind it fails the
+ *   pixels at all, yet still writes depth, so the half of the subject behind it fails the
  *   depth test and disappears into the background. A sharp vertical cut, and nothing on top
  *   of it. That is the whole feature.
  *
@@ -1546,11 +1551,8 @@ private fun OcclusionSection(
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Hoisted so the armchair loads once — re-toggling the occluder never re-parses the GLB.
-    // The Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0) replaced the motorcycle
-    // helmet (2026-11-29 asset bar): a catalogue piece half-hidden by an invisible wall is what
-    // an occluder does in a room-planning app.
-    val carInstance = rememberModelInstance(modelLoader, "models/khronos_car_concept.glb")
+    // Hoisted so toggling the occluder keeps the same loaded subject.
+    val subjectInstance = rememberModelInstance(modelLoader, DemoSubjects.materialOcclusion.assetPath)
 
     val occlusionMaterial = rememberOcclusionMaterialInstance(materialLoader)
     // Ground truth, not the feature: a translucent slate plate that shows WHERE the plane is.
@@ -1559,13 +1561,13 @@ private fun OcclusionSection(
         Color(0.4f, 0.4f, 0.45f, 1f),
     )
 
-    // Default `false` so the section opens on the actual feature — an armchair visibly cut by an
+    // Default `false` so the section opens on the actual feature — a subject visibly cut by an
     // invisible plane — and the ground truth is one tap away, not the other way round.
     var occluderVisible by remember { mutableStateOf(false) }
 
     val firstFrame = rememberFirstFrameState(engine)
-    // The section is an armchair cut by a plane: without the armchair there is nothing to cut (#4459).
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = carInstance != null)
+    // The section is a subject cut by a plane: without the subject there is nothing to cut (#4459).
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = subjectInstance != null)
 
     DemoScaffold(
         title = stringResource(R.string.demo_materials_title),
@@ -1579,7 +1581,8 @@ private fun OcclusionSection(
                 R.string.demo_occlusion_material_status_visible
             } else {
                 R.string.demo_occlusion_material_status_occluding
-            }
+            },
+            DemoSubjects.materialOcclusion.displayName,
         ),
         onResetSettings = { occluderVisible = false },
         dock = listOf(
@@ -1614,7 +1617,7 @@ private fun OcclusionSection(
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             Text(
-                text = stringResource(R.string.demo_occlusion_material_explainer),
+                text = stringResource(R.string.demo_occlusion_material_explainer, DemoSubjects.materialOcclusion.displayName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1628,26 +1631,28 @@ private fun OcclusionSection(
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
-                // Studio IBL, no skybox: the occluded region has to read as *gone*, and it
+                // Garden IBL, no skybox: the occluded region has to read as *gone*, and it
                 // can only do that against a background the hidden half melts into.
-                environment = rememberModelDemoEnvironment(environmentLoader, firstFrame),
+                environment = rememberModelDemoEnvironment(
+                    environmentLoader, firstFrame, DemoSubjects.materialOcclusion.environmentPath(),
+                ),
                 // Static camera — the section is about depth ordering at a fixed viewpoint.
                 // eye x == target x == 0, so the occluder's edge (world x = 0) projects to
-                // the screen centre: a clean vertical cut down the armchair's middle (#2304).
+                // the screen centre: a clean vertical cut down the subject's middle (#2304).
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = Position(0f, 0.2f, 1.4f),
                     targetPosition = Position(0f, 0f, 0f),
                 ),
-                // The hand-authored armchair + plane positions are meaningful — keep them in
+                // The subject + plane positions are meaningful — keep them in
                 // world space instead of letting the union bbox auto-centre move them.
                 autoCenterContent = false,
             ) {
-                carInstance?.let { instance ->
-                    // Centred on the origin: the armchair's own origin sits under its base,
-                    // so without it the chair would hang above the occluder's cut.
+                subjectInstance?.let { instance ->
+                    // Centred on the origin: the asset's own origin may sit under its base,
+                    // so without it the subject would hang above the occluder's cut.
                     ModelNode(
                         modelInstance = instance,
-                        // 0.36 m wide: this camera's lens is long, and the whole chair has to
+                        // 0.36 m wide: this camera's lens is long, and the whole subject has to
                         // fit with room around it for the cut to read.
                         scaleToUnits = 0.36f,
                         centerOrigin = Position(0f, 0f, 0f),
@@ -1661,7 +1666,7 @@ private fun OcclusionSection(
                 )
             }
             LoadingScrim(
-                loading = carInstance == null,
+                loading = subjectInstance == null,
                 label = stringResource(R.string.demo_materials_loading),
             )
         }
@@ -1672,8 +1677,8 @@ private fun OcclusionSection(
 @Composable
 private fun VariantsSection(
     onBack: () -> Unit, mode: MaterialsMode, onModeChange: (MaterialsMode) -> Unit,
-    paths: List<String> = listOf("models/khronos_materials_variants_shoe.glb", "models/khronos_car_concept.glb"),
-    names: List<String> = listOf("Materials Variants Shoe", "Car Concept"),
+    paths: List<String> = DemoSubjects.materialVariants.map { it.assetPath },
+    names: List<String> = DemoSubjects.materialVariants.map { it.displayName },
 ) {
     var selected by remember { mutableIntStateOf(0) }
     var variant by remember(selected) { mutableStateOf<String?>(null) }
@@ -1681,18 +1686,22 @@ private fun VariantsSection(
     val loader = rememberModelLoader(engine)
     val environments = rememberEnvironmentLoader(engine)
     val instance = rememberModelInstance(loader, paths[selected])
+    val subjectExtent = remember(instance) { instance?.extentScaledTo(1f) ?: Size(1f) }
+    val orbitRadius = rememberFitOrbitRadius(
+        subjectExtent.x, subjectExtent.y, subjectExtent.z,
+        elevationDegrees = 11.31f, fill = 0.82f,
+    )
+
     val invalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
     firstFrame.holdUntilModels(loader, instancesLoaded = instance != null)
     val variants = remember(instance, selected) {
-        instance?.materialVariantNames.orEmpty().filter {
-            selected == 0 || it in listOf("Torched Graphite", "Pearly Swirly")
-        }.let { if (selected == 1) it.sortedBy { name -> name != "Torched Graphite" } else it }
+        instance?.materialVariantNames.orEmpty().toList()
     }
     LaunchedEffect(instance, variant) {
         val model = instance ?: return@LaunchedEffect
-        // Null preserves the baked default, including graphite when switching back to the car.
-        variant?.let { name ->
+        // Render the same first variant the controls select when a model opens.
+        (variant ?: variants.firstOrNull())?.let { name ->
             val index = model.materialVariantNames.indexOf(name)
             if (index >= 0) model.applyMaterialVariant(index)
         }
@@ -1716,10 +1725,24 @@ private fun VariantsSection(
         SceneView(
             modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader,
             environmentLoader = environments,
-            environment = rememberModelDemoEnvironment(environments, firstFrame),
+            environment = rememberModelDemoEnvironment(
+                environments, firstFrame,
+                DemoSubjects.materialVariants[selected].environmentPath(showroomIsDark()),
+                requestRender = invalidator::requestRender,
+            ),
             renderInvalidator = invalidator, onFrame = firstFrame.onFrame,
+            // The centred child is rotated by its parent; no authored pivot can shift the fit.
+            autoCenterContent = false,
+            cameraManipulator = rememberHeroOrbitCameraManipulator(
+                trigger = false, radius = orbitRadius, yHeight = orbitRadius * 0.2f,
+                staticYaw = 0f,
+            ),
         ) {
-            instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f, rotation = Rotation(y = 150f)) }
+            Node(rotation = Rotation(y = DemoSubjects.materialVariants[selected].presentationYawDegrees)) {
+                instance?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position())
+                }
+            }
         }
     }
 }

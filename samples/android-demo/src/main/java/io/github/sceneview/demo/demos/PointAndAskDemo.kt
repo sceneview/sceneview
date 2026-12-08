@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -188,9 +189,9 @@ private class AskFramePreview(
 private data class PropSpec(val asset: String, val label: String, val scaleUnits: Float)
 
 /** Drop-3D mode's picker options, in display order; the first is the default. */
-private val DROP_PROPS = listOf(
-    PropSpec(asset = "models/khronos_car_concept.glb", label = "Car Concept", scaleUnits = 1f),
-)
+private val DROP_PROPS = DemoSubjects.pointAndAskProps.map { subject ->
+    PropSpec(asset = subject.assetPath, label = subject.displayName, scaleUnits = subject.realSizeMetres)
+}
 
 /**
  * One long-press placement: a real-world anchor carrying whichever [PropSpec] was selected

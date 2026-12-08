@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.math.Size
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +69,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.LightingStage
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LightingStageFloor
 import io.github.sceneview.demo.demos.internal.StageFade
 import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
@@ -226,11 +229,20 @@ fun LightingDemo(onBack: () -> Unit) {
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
     val scene: FilamentScene = rememberScene(engine)
     val heroInstance = rememberModelInstance(modelLoader, LightingStage.HERO_MODEL)
+    val heroExtent = remember(heroInstance) {
+        heroInstance?.extentScaledTo(LightingStage.HERO_UNITS) ?: Size(LightingStage.HERO_UNITS)
+    }
+    val heroFootprint = maxOf(heroExtent.x, heroExtent.z)
+    val heroBaseY = LightingStage.FLOOR_TOP + 0.001f
+    val heroCenterY = heroBaseY + heroExtent.y / 2f
+    val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
+    val orbitTarget = Position(y = heroBaseY + stageHeight / 2f)
     val orbitRadius = rememberFitOrbitRadius(
-        extentX = LightingStage.SUBJECT_EXTENT_X,
-        extentY = LightingStage.SUBJECT_EXTENT_Y,
-        extentZ = LightingStage.SUBJECT_EXTENT_Z,
+        extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
+        extentY = stageHeight,
+        extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
         elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
+        fill = 0.82f,
     )
 
 
@@ -713,7 +725,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     // Re-solve the fade when a pinch or drag has moved the eye, so zooming out
                     // never brings the floor's edge back into view. With fog on, `FogNode` owns
                     // the view's fog and the fade stays out of its way.
-                    val distance = length(cameraNode.worldPosition)
+                    val distance = length(cameraNode.worldPosition - orbitTarget)
                     if (!fogEnabled && !(abs(distance - eyeDistance[0]) < EYE_DISTANCE_EPSILON)) {
                         eyeDistance[0] = distance
                         StageFade.apply(
@@ -756,8 +768,9 @@ fun LightingDemo(onBack: () -> Unit) {
                     yHeight = LightingStage.orbitHeight(orbitRadius),
                     durationMillis = LightingStage.ORBIT_DURATION_MILLIS,
                     staticYaw = LightingStage.STATIC_YAW,
+                    target = orbitTarget,
                     // Keeps an upward drag from carrying the camera under the floor (#3794).
-                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius),
+                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius, orbitTarget.y),
                 ),
             ) {
                 // ── Reflections and fog, on whichever rig is up ──────────────────────────────
@@ -784,15 +797,18 @@ fun LightingDemo(onBack: () -> Unit) {
                 // ── The stage ────────────────────────────────────────────────────────────────
                 LightingStageFloor()
                 heroInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = LightingStage.HERO_UNITS,
-                        // Base on the floor, not centre on the origin, so the chair stands on the
-                        // slab instead of hovering above it.
-                        centerOrigin = Position(y = -1f),
-                        position = Position(y = LightingStage.HERO_BASE_Y),
+                    // Centre before rotating: an off-origin GLB must turn about its own bounds,
+                    // not swing out of frame around its authored pivot.
+                    Node(
+                        position = Position(y = heroCenterY),
                         rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
-                    )
+                    ) {
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = LightingStage.HERO_UNITS,
+                            centerOrigin = Position(),
+                        )
+                    }
                 }
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (rig) {
@@ -1040,7 +1056,7 @@ private const val DEFAULT_FOG_DENSITY = 0.12f
 private const val FOG_DENSITY_MAX = 0.6f
 
 /** The photo-studio HDR: a dark surround with a few big softboxes, so it fills without modelling. */
-private const val STUDIO_ENVIRONMENT_FILE = "environments/studio_warm_2k.hdr"
+private val STUDIO_ENVIRONMENT_FILE = requireNotNull(DemoSubjects.lighting.environment?.alternate)
 
 /** Ambient floor under the studio rig, lux. Enough that a shadow is dark, not empty. */
 private const val STUDIO_IBL_INTENSITY = 1_800f
