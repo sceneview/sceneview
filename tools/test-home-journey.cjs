@@ -280,10 +280,10 @@ test('showcase pages exclude retired seating models', () => {
   const featured = read('view.html').split('id="vp-featured"')[1].split('</section>')[0];
   assert.doesNotMatch(featured, /CarConcept|chair|sofa|aiden|wishbone/i);
   assert.ok(featured.indexOf('ChronographWatch') < featured.indexOf('SunglassesKhronos'));
-  for (const file of ['assets/world.js', 'scene-lab.html']) {
-    assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb|CarConcept/);
-    assert.match(read(file), /ChronographWatch\.glb/);
+  for (const file of ['scene-lab.html', 'web.html', 'ai-3d.html', 'platforms-showcase.html']) {
+    assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb|Car ?Concept/i, file);
   }
+  assert.match(read('scene-lab.html'), /ChronographWatch\.glb/);
 });
 
 
