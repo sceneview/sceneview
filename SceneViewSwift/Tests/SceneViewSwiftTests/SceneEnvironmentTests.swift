@@ -240,3 +240,86 @@ final class VisionOSSkyboxTests: XCTestCase {
 }
 #endif
 #endif
+
+#if os(iOS) || os(macOS) || os(visionOS)
+final class EnvironmentHDRSanitizationTests: XCTestCase {
+    func testInvalidFloatTexelsAreClampedWithoutChangingOrdinaryValues() throws {
+        let input: [Float] = [
+            .infinity, .nan, 80_000, 1,
+            -2, -.infinity, 0.125, 1,
+            0.25, 1.5, 42, 1,
+            65_504, 1_024, 0, 1
+        ]
+        let image = try makeFloatImage(input)
+        let sanitized = SceneEnvironment.sanitizedEquirectangularImage(image)
+        XCTAssertFalse(sanitized === image)
+        XCTAssertEqual(sanitized.width, image.width)
+        XCTAssertEqual(sanitized.height, image.height)
+        XCTAssertEqual(sanitized.bitsPerComponent, 32)
+        let data = try XCTUnwrap(sanitized.dataProvider?.data)
+        let bytes = try XCTUnwrap(CFDataGetBytePtr(data))
+        let expected: [Float] = [
+            65_504, 0, 65_504, 1,
+            0, 0, 0.125, 1,
+            0.25, 1.5, 42, 1,
+            65_504, 1_024, 0, 1
+        ]
+        for index in expected.indices {
+            let value = UnsafeRawPointer(bytes).loadUnaligned(
+                fromByteOffset: index * MemoryLayout<Float>.size, as: Float.self
+            )
+            XCTAssertTrue(value.isFinite, "Component \(index) must be finite")
+            XCTAssertGreaterThanOrEqual(value, 0)
+            XCTAssertLessThanOrEqual(value, 65_504)
+            // RGB is radiance; the fourth component is unused context padding.
+            if index % 4 != 3 {
+                XCTAssertEqual(value, expected[index], accuracy: max(abs(expected[index]) * 1e-3, 1e-6))
+            }
+        }
+    }
+
+    func testFiniteFloatImageIsReturnedWithoutCopying() throws {
+        let image = try makeFloatImage([0.125, 1.5, 65_504, 1])
+        XCTAssertTrue(SceneEnvironment.sanitizedEquirectangularImage(image) === image)
+        // Unused pixel padding is not a radiance channel and must not trigger a redraw.
+        let padded = try makeFloatImage([0.125, 1.5, 65_504, .nan])
+        XCTAssertTrue(SceneEnvironment.sanitizedEquirectangularImage(padded) === padded)
+    }
+
+    func testHalfFloatOverflowIsSanitized() throws {
+        let values: [Float16] = [.infinity, 0.5, 2, 1]
+        let data = values.withUnsafeBytes { Data($0) }
+        let image = try XCTUnwrap(CGImage(
+            width: 1, height: 1, bitsPerComponent: 16, bitsPerPixel: 64,
+            bytesPerRow: 8, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedLinearSRGB)),
+            bitmapInfo: [.floatComponents, .byteOrder16Little,
+                         CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)],
+            provider: try XCTUnwrap(CGDataProvider(data: data as CFData)),
+            decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+        let sanitized = SceneEnvironment.sanitizedEquirectangularImage(image)
+        XCTAssertFalse(sanitized === image)
+        let output = try XCTUnwrap(sanitized.dataProvider?.data)
+        let bytes = try XCTUnwrap(CFDataGetBytePtr(output))
+        for (index, expected) in [Float(65_504), 0.5, 2].enumerated() {
+            XCTAssertEqual(
+                UnsafeRawPointer(bytes).loadUnaligned(fromByteOffset: index * 4, as: Float.self),
+                expected, accuracy: max(expected * 1e-3, 1e-6)
+            )
+        }
+    }
+
+    private func makeFloatImage(_ values: [Float]) throws -> CGImage {
+        let data = values.withUnsafeBytes { Data($0) }
+        return try XCTUnwrap(CGImage(
+            width: values.count / 4, height: 1, bitsPerComponent: 32, bitsPerPixel: 128,
+            bytesPerRow: values.count * MemoryLayout<Float>.size,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedLinearSRGB)),
+            bitmapInfo: [.floatComponents, .byteOrder32Little,
+                         CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)],
+            provider: try XCTUnwrap(CGDataProvider(data: data as CFData)),
+            decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+    }
+}
+#endif

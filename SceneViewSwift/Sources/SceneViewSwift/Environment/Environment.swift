@@ -160,9 +160,76 @@ public struct SceneEnvironment: Sendable {
                 let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                 let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
             else { continue }
-            return image
+            return sanitizedEquirectangularImage(image)
         }
         return nil
+    }
+
+    /// Keeps ImageIO's floating-point HDR texels safe for RealityKit's IBL prefilter (#4011).
+    /// `outdoor_cloudy.hdr` reaches ~74,000: above half-float's 65,504 maximum,
+    /// ImageIO produces 6 non-finite components (autumn_field: 22, chinese_garden: 2,
+    /// rooftop_night: 1). Redraw only affected images into extended linear sRGB,
+    /// the colour space ImageIO reports for these HDRs, before clamping each channel.
+    /// Scan first so images already in range retain their original storage and precision.
+    internal static func sanitizedEquirectangularImage(_ image: CGImage) -> CGImage {
+        guard image.bitmapInfo.contains(.floatComponents),
+              image.bitsPerComponent == 16 || image.bitsPerComponent == 32,
+              let data = image.dataProvider?.data,
+              let bytes = CFDataGetBytePtr(data)
+        else { return image }
+
+        let limit: Float = 65_504
+        let componentBytes = image.bitsPerComponent / 8
+        let componentsPerPixel = image.bitsPerPixel / image.bitsPerComponent
+        let componentsPerRow = image.width * componentsPerPixel
+        let byteOrder = image.bitmapInfo.intersection(.byteOrderMask)
+        let bigEndian = byteOrder == .byteOrder16Big || byteOrder == .byteOrder32Big
+        var needsSanitizing = false
+        for row in 0..<image.height {
+            for component in 0..<componentsPerRow {
+                let channel = component % componentsPerPixel
+                if image.alphaInfo == .noneSkipLast && channel == componentsPerPixel - 1 { continue }
+                if image.alphaInfo == .noneSkipFirst && channel == 0 { continue }
+                let offset = row * image.bytesPerRow + component * componentBytes
+                let pointer = UnsafeRawPointer(bytes.advanced(by: offset))
+                let value: Float
+                if componentBytes == 2 {
+                    let bits = pointer.loadUnaligned(as: UInt16.self)
+                    value = Float(Float16(bitPattern:
+                        bigEndian ? UInt16(bigEndian: bits) : UInt16(littleEndian: bits)
+                    ))
+                } else {
+                    let bits = pointer.loadUnaligned(as: UInt32.self)
+                    value = Float(bitPattern: bigEndian ? UInt32(bigEndian: bits) : UInt32(littleEndian: bits))
+                }
+                if !value.isFinite || value < 0 || value > limit {
+                    needsSanitizing = true
+                    break
+                }
+            }
+            if needsSanitizing { break }
+        }
+        guard needsSanitizing,
+              let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB),
+              let context = CGContext(
+                data: nil, width: image.width, height: image.height,
+                bitsPerComponent: 32, bytesPerRow: image.width * 4 * MemoryLayout<Float>.size,
+                space: space,
+                bitmapInfo: CGBitmapInfo.floatComponents.rawValue
+                    | CGBitmapInfo.byteOrder32Little.rawValue
+                    | CGImageAlphaInfo.noneSkipLast.rawValue
+              ),
+              let output = context.data
+        else { return image }
+
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let components = output.bindMemory(to: Float.self, capacity: image.width * image.height * 4)
+        for index in 0..<(image.width * image.height * 4) {
+            let value = components[index]
+            components[index] = value.isNaN ? 0 : min(max(value, 0), limit)
+        }
+        return context.makeImage() ?? image
     }
 
     /// Creates a custom environment from an HDR file in the bundle.
