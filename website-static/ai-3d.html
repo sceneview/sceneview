@@ -58,9 +58,9 @@
 
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-<script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-ai-3d>
 
   <!-- ===== NAVIGATION ===== -->
@@ -83,7 +83,7 @@
     <section class="ai3d-hero reveal page-intro">
       <div class="ai3d-hero__container">
         <div class="ai3d-hero__header">
-
+          <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>SceneView MCP · AI-Powered 3D &amp; AR</span></div>
           <h1 class="ai3d-hero__title">Ask your assistant. Get 3D</h1>
           <p class="ai3d-hero__subtitle lead">Describe what you want in natural language. Your AI coding assistant generates the SceneView code. See the result instantly in interactive 3D.</p>
           <p class="ai3d-hero__tools">The chat window below stands for whichever assistant you use. SceneView ships one MCP server and one set of rules files, and they are the same for <a href="/#ai-setup">Google&nbsp;Antigravity, Gemini, Cursor, GitHub&nbsp;Copilot, Codex, Claude&nbsp;Code, Cline, JetBrains AI&nbsp;Assistant</a> &mdash; and any other MCP client.</p>
@@ -104,12 +104,12 @@
               <div class="ai3d-chat__label">Conversation</div>
 
               <div class="ai3d-msg ai3d-msg--user">
-                <div class="ai3d-msg__bubble ai3d-msg__bubble--user">Show me a chronograph watch</div>
+                <div class="ai3d-msg__bubble ai3d-msg__bubble--user">Show me the Mars Perseverance Rover</div>
               </div>
 
               <div class="ai3d-msg">
                 <div class="ai3d-msg__bubble ai3d-msg__bubble--assistant">
-                  I'll load a chronograph watch using SceneView, rendered in real time with PBR materials and environment lighting.
+                  I'll load the Mars Perseverance Rover using SceneView, rendered in real time with PBR materials and environment lighting.
                 </div>
               </div>
 
@@ -129,7 +129,7 @@
             <!-- Preview Side -->
             <div class="ai3d-preview media">
               <div class="ai3d-preview__label">Preview</div>
-              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Chronograph Watch rendered from the model" loading="lazy">
+              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Mars Perseverance Rover rendered from the model" loading="lazy">
                 <div class="ai3d-preview__badge badge">Rendered by SceneView</div></div>
             </div>
           </div>
@@ -395,7 +395,7 @@
 
   <script src="script.js"></script>
   <script>
-    SVSceneGate.modelViewer('viewer-1', 'models/platforms/ChronographWatch.glb');
+    SVSceneGate.modelViewer('viewer-1', 'models/platforms/perseverance_rover.glb');
     SVSceneGate.modelViewer('viewer-2', 'models/platforms/WaterBottle.glb');
     SVSceneGate.modelViewer('viewer-3', 'models/platforms/MaterialsVariantsShoe.glb');
     SVSceneGate.modelViewer('viewer-4', 'web-demo/models/phoenix_bird.glb');
