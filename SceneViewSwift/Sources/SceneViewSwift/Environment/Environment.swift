@@ -192,17 +192,20 @@ public struct SceneEnvironment: Sendable {
                 if image.alphaInfo == .noneSkipFirst && channel == 0 { continue }
                 let offset = row * image.bytesPerRow + component * componentBytes
                 let pointer = UnsafeRawPointer(bytes.advanced(by: offset))
-                let value: Float
+                let invalid: Bool
                 if componentBytes == 2 {
-                    let bits = pointer.loadUnaligned(as: UInt16.self)
-                    value = Float(Float16(bitPattern:
-                        bigEndian ? UInt16(bigEndian: bits) : UInt16(littleEndian: bits)
-                    ))
+                    // Read the half-float bits directly: `Float16` does not exist on
+                    // macOS x86_64. All-ones exponent is inf/NaN; a set sign bit on a
+                    // non-zero value is negative; a finite half never exceeds 65,504.
+                    let raw = pointer.loadUnaligned(as: UInt16.self)
+                    let bits = bigEndian ? UInt16(bigEndian: raw) : UInt16(littleEndian: raw)
+                    invalid = bits & 0x7C00 == 0x7C00 || (bits & 0x8000 != 0 && bits & 0x7FFF != 0)
                 } else {
-                    let bits = pointer.loadUnaligned(as: UInt32.self)
-                    value = Float(bitPattern: bigEndian ? UInt32(bigEndian: bits) : UInt32(littleEndian: bits))
+                    let raw = pointer.loadUnaligned(as: UInt32.self)
+                    let value = Float(bitPattern: bigEndian ? UInt32(bigEndian: raw) : UInt32(littleEndian: raw))
+                    invalid = !value.isFinite || value < 0 || value > limit
                 }
-                if !value.isFinite || value < 0 || value > limit {
+                if invalid {
                     needsSanitizing = true
                     break
                 }

@@ -287,7 +287,9 @@ final class EnvironmentHDRSanitizationTests: XCTestCase {
     }
 
     func testHalfFloatOverflowIsSanitized() throws {
-        let values: [Float16] = [.infinity, 0.5, 2, 1]
+        // Half-float bit patterns (`Float16` does not exist on macOS x86_64):
+        // +inf, 0.5, 2, 1.
+        let values: [UInt16] = [0x7C00, 0x3800, 0x4000, 0x3C00]
         let data = values.withUnsafeBytes { Data($0) }
         let image = try XCTUnwrap(CGImage(
             width: 1, height: 1, bitsPerComponent: 16, bitsPerPixel: 64,
