@@ -1,10 +1,12 @@
 package io.github.sceneview.demo.ui.viewer
 
+import com.google.android.filament.utils.Manipulator
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookAt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import io.github.sceneview.demo.*
+import io.github.sceneview.demo.demos.animationContentKey
 import io.github.sceneview.demo.demos.internal.*
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.zoomedDistanceForPinch
@@ -40,6 +42,15 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             add(arrayOf("Home", "06-close-reset"))
             add(arrayOf("Home", "06-close-tab-return"))
             add(arrayOf("Studio", "09-moving-focus"))
+            for (surface in listOf("ModelViewer", "Home")) {
+                for (case in listOf("08-framing-wide-pinch", "08-framing-near-pinch", "10-model-change"))
+                    add(arrayOf(surface, case))
+            }
+            for (surface in listOf("Animation", "Explore")) {
+                for (case in listOf("10-delayed-fit", "11-slider-flight", "12-model-during-return"))
+                    if (case != "10-delayed-fit" || surface == "Animation") add(arrayOf(surface, case))
+            }
+            add(arrayOf("Animation", "10-delayed-fit-early"))
             add(arrayOf("Animation", "10-model-change"))
             add(arrayOf("Explore", "10-model-change"))
         }
@@ -66,10 +77,19 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
     }
 
     /** Native input seam, not a replacement source or flight controller.
-     * Orbit uses the real Studio rig; dolly uses the SDK's real pinch algebra. Wide native
-     * bounds intentionally let the viewer controller enforce its own slider limits.
+     * Orbit uses the real Studio rig; dolly uses the SDK pinch algebra and the native
+     * bounds written by the production controller. No JNI methods are invoked.
      */
-    private class NativeInput(eye: Position, private val pivot: Position) : CameraGestureDetector.CameraManipulator {
+    private class NativeInput(eye: Position, private val pivot: Position) : CameraGestureDetector.DefaultCameraManipulator(fakeNative()) {
+        companion object {
+            private fun fakeNative(): Manipulator {
+                val field = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe").also { it.isAccessible = true }
+                return (field.get(null) as sun.misc.Unsafe).allocateInstance(Manipulator::class.java) as Manipulator
+            }
+        }
+        private val nativeFit = length(eye - pivot)
+        override fun stopInertia() = Unit
+        override val isFrameActive: Boolean get() = false
         private val rig = StudioCameraManipulator(CameraRig.poseOf(eye, pivot), { length(eye - pivot) }, inertiaEnabled = { false })
         private var shown = eye
         override fun setViewport(width: Int, height: Int) = rig.setViewport(width, height)
@@ -80,7 +100,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
         override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
             val distance = length(shown - pivot)
-            val next = zoomedDistanceForPinch(distance, prevSeparation, currSeparation, 0.0001f, 10000f)
+            val next = zoomedDistanceForPinch(distance, prevSeparation, currSeparation, nativeFit * minZoomDistanceFactor, nativeFit * maxZoomDistanceFactor)
             shown = pivot + (shown - pivot) * (next / distance)
         }
         override fun scrollEnd() = Unit
@@ -88,6 +108,9 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
     }
 
     private inner class Replay {
+        var modelInstance: Any? = Any()
+        var modelKey: Any = "first"
+        var contentKey: Any? = animationContentKey(modelKey, modelInstance)
         var target = Position(0f)
         var home = Position(0f, 1.1f, 4f)
         var sourceEye = home
@@ -101,10 +124,13 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         var checkBounds = false
         val frames = mutableListOf<Frame>()
         val fit = length(home - target)
-        var frameBudget = fit * 8f * DT
+        // 10% of the starting radius per 60 Hz frame: rejects the former 13% event
+        // discontinuity. Flights retain their independent endpoint/easing derivative bound.
+        var frameBudget = fit * 6f * DT
         val minFactor = when (surface) { "Studio" -> CameraRig.MIN_DISTANCE_SCALE; "ModelViewer", "Home" -> VIEWER_MIN_ZOOM_FACTOR; else -> 0.15f }
         val maxFactor = when (surface) { "Studio" -> CameraRig.MAX_DISTANCE_SCALE; "ModelViewer", "Home" -> VIEWER_MAX_ZOOM_FACTOR; else -> 8f }
-        val entrance = EntranceCameraManipulator({ sourceEye }, { target }, { 1f })
+        var entranceProgress = 1f
+        val entrance = EntranceCameraManipulator({ sourceEye }, { target }, { entranceProgress })
         // The script is private in AnimationPhysicsDemo.kt; keep its visibility intact.
         val scripted = if (surface == "Animation") {
             Class.forName("io.github.sceneview.demo.demos.ScriptedCameraManipulator")
@@ -130,7 +156,10 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             onInteraction = { touched = true; spin.reset(spin.yawDegrees) },
             onGesture = { if (surface == "Animation") { scriptedOrbit = false; sourceEye = home } },
             animationsEnabled = { true }, minZoomFactor = minFactor, maxZoomFactor = maxFactor,
-            userFactory = { eye, pivot, _ -> NativeInput(eye, pivot) },
+            userFactory = { eye, pivot, fit -> NativeInput(eye, pivot).also {
+                it.minZoomDistanceFactor = minFactor * fit / length(eye - pivot)
+                it.maxZoomDistanceFactor = maxFactor * fit / length(eye - pivot)
+            } },
         )
         val input: CameraGestureDetector.CameraManipulator get() = if (surface == "Studio") studio else camera
         var label = "initial"
@@ -140,6 +169,10 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         fun tick() {
             now += 16_666_667L
             framingStep?.invoke()
+            if (surface == "Animation") {
+                val key = animationContentKey(modelKey, modelInstance)
+                if (contentKey != key) { contentKey = key; camera.resumeSource() }
+            }
             input.update(DT)
             val eye = input.getTransform().position // exactly one read per presented frame
             val pivot = if (surface == "Studio") studio.pose.target else camera.currentTarget()
@@ -153,7 +186,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             assertTrue("$label non-finite frame", listOf(eye.x, eye.y, eye.z, pivot.x, pivot.y, pivot.z).all { it.isFinite() })
             if (checkBounds) {
                 val radius = length(eye - pivot)
-                assertTrue("$label radius=$radius outside slider bounds", radius >= fit * minFactor - EPS && radius <= fit * maxFactor + EPS)
+                assertTrue("$label radius=$radius outside slider bounds", radius >= length(home - target) * minFactor - EPS && radius <= length(home - target) * maxFactor + EPS)
             }
         }
         fun waitFrames(count: Int = 90) { repeat(count) { tick() } }
@@ -188,13 +221,13 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             }
             waitFrames(36)
             assertFalse("double tap flight exceeds 0.6s", if (surface == "Studio") studio.isFlying else camera.isFlying)
-            frameBudget = fit * 8f * DT
+            frameBudget = fit * 6f * DT
         }
         fun recenter() {
             flightBudget(home, target)
             event("Recenter") { if (surface == "Studio") studio.flyTo(CameraRig.poseOf(home, target), 450) else camera.recenter() }
             waitFrames(36)
-            frameBudget = fit * 8f * DT
+            frameBudget = fit * 6f * DT
         }
         fun pose(eye: Position, pivot: Position, reason: String) {
             val actual = frames.last()
@@ -262,11 +295,18 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
         fun pinch(out: Boolean) {
             checkBounds = true
             event("pinch begin") { down(); input.scrollBegin(0, 0, 100f) }
-            repeat(1200) { event("pinch step") { input.scrollUpdate(0, 0, 100f, if (out) 99f else 101f) } }
+            // Smaller input steps keep even the far-bound pinch below the tighter frame budget.
+            repeat(2400) { event("pinch step") { input.scrollUpdate(0, 0, 100f, if (out) 99.5f else 100.5f) } }
             event("pinch end") { input.scrollEnd(); up() }
-            val expected = fit * if (out) maxFactor else minFactor
+            val expected = length(home - target) * if (out) maxFactor else minFactor
             assertEquals("pinch reaches slider bound", expected, length(frames.last().eye - frames.last().pivot), EPS * fit)
             rest()
+            event("reverse pinch begin") { down(); input.scrollBegin(0, 0, 100f) }
+            val bound = length(frames.last().eye - frames.last().pivot)
+            event("first reverse pinch step") { input.scrollUpdate(0, 0, 100f, if (out) 100.5f else 99.5f) }
+            val reversed = length(frames.last().eye - frames.last().pivot)
+            assertTrue("no dead step at pinch bound", if (out) reversed < bound - EPS else reversed > bound + EPS)
+            event("reverse pinch end") { input.scrollEnd(); up() }
             // Same callback/state as the distance slider; explicit user steps have their own speed.
             if (surface == "Studio") studio.setDistance(expected) else distance = expected
             tick()
@@ -284,6 +324,8 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                 "03-repeat-round-trip" -> repeat(2) { close(); home() }
                 "04-recenter-close" -> { close(); recenter(); pose(home, target, "Recenter"); rest(); close() }
                 "07-off-center" -> { close(); home(); close(Position(0.7f, 0.25f, 0.2f)) }
+                "08-framing-wide-pinch" -> { drag(); framing(false); pinch(false); pinch(true) }
+                "08-framing-near-pinch" -> { drag(); framing(true); pinch(false); pinch(true) }
                 "08-pinch-bounds" -> { pinch(false); pinch(true); pinch(false) }
                 "08-pitch-return" -> { drag(true); pinch(false); home() }
                 "05-tracking-round-trip-hero" -> {
@@ -315,7 +357,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     close(Position(0.6f, 0.25f, 0f))
                     val retained = frames.last()
                     event("tab release and restore") { camera.resetContent(); entrance.startOver(); camera.restorePose(retained.eye, retained.pivot) }
-                    rest(); home()
+                    pose(retained.eye, retained.pivot, "tab restores retained rendered pose"); rest(); home()
                 }
                 "09-moving-focus" -> {
                     target = Position(0.6f, 0.4f, 0f)
@@ -325,21 +367,84 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     home = CameraRig.eye(CameraRig.poseFor(CameraView.Hero, target, fit))
                     recenter(); pose(home, target, "moved focus Recenter"); rest(); close()
                 }
-                "10-model-change" -> {
+                "11-slider-flight" -> {
                     drag()
                     val before = frames.last()
-                    event("model change") {
+                    home = Position(0f, 3.6f, 10.7f); target = Position(0f, 1f, 0f); sourceEye = home
+                    flightBudget(home, target)
+                    event("new fit") { camera.resumeSource() }
+                    waitFrames(10)
+                    val flightLimit = frameBudget
+                    frameBudget = fit * 6f * DT
+                    event("slider during refit") { distance = 9f }
+                    frameBudget = flightLimit
+                    waitFrames(60)
+                    assertEquals("slider destination radius", 9f, length(frames.last().eye - frames.last().pivot), EPS * fit)
+                    pose(target + (before.eye - before.pivot) / length(before.eye - before.pivot) * 9f, target, "slider keeps new model pivot")
+                }
+                "12-model-during-return" -> {
+                    drag()
+                    flightBudget(home, target)
+                    event("Hero chip") { camera.resumeScriptedSource() }
+                    waitFrames(8)
+                    flightBudget(Position(0f, 1.6f, 6f), target)
+                    event("model chip during Hero flight") {
                         home = Position(0f, 1.6f, 6f); sourceEye = home
-                        if (surface == "Animation") camera.resumeSource() else {
+                        camera.resumeSource()
+                    }
+                    waitFrames(90)
+                    pose(home, target, "latest chip owns destination"); rest()
+                }
+                "10-model-change", "10-delayed-fit", "10-delayed-fit-early" -> {
+                    drag()
+                    val before = frames.last()
+                    if (surface in listOf("ModelViewer", "Home")) {
+                        // No subject is drawn between the two instances. The new subject must
+                        // start in its own authored camera, not fly from the old subject's fit.
+                        home = Position(0f, 0f, 1.4f); sourceEye = home
+                        entrance.startOver(); camera.resetContent()
+                        home = Position(0f, 1.6f, 6f); sourceEye = home
+                        entranceProgress = 0f
+                        entrance.startOver(); camera.resetContent()
+                        assertFalse("new model delegates to authored entrance, no wrapper dolly", camera.isFlying)
+                        val authored = entrance.getTransform().position
+                        assertTrue("first model frame is authored entrance", length(camera.getTransform().position - authored) < EPS)
+                        // Start a new visible sequence after the loading cover, then check every
+                        // frame of the real entrance against its own source and final framing.
+                        frames.clear(); tick(); flightBudget(home, target)
+                        repeat(90) { i ->
+                            entranceProgress = ViewerOpeningMove.progressAt((i + 1) * DT)
+                            tick(); pose(entrance.getTransform().position, target, "authored entrance frame $i")
+                        }
+                        pose(home, target, "authored entrance landed")
+                        return
+                    }
+                    flightBudget(Position(0f, 1.6f, 6f), target)
+                    event("model change") {
+                        modelKey = "second"; modelInstance = null
+                        home = Position(0f, 1.6f, 6f); sourceEye = home
+                        if (surface != "Animation") {
                             // Explore recreates its orbit and restarts the opening on a new key.
                             continuity.drive(HeroOrbitCameraManipulator({ 0f }, 6f, 1.6f, target, nanoTime = { now }))
                             opening.startOver(); openingProgress = 0f
                             var elapsed = 0f
                             framingStep = { elapsed += DT; openingProgress = ViewerOpeningMove.progressAt(elapsed) }
-                            camera.resetContent()
+                            camera.resumeSource()
                         }
                     }
-                    waitFrames()
+                    waitFrames(if (scenario == "10-delayed-fit-early") 4 else 90)
+                    if (scenario.startsWith("10-delayed-fit")) {
+                        // Same model key: only its real measured framing becomes available now.
+                        frameBudget = fit * 6f * DT
+                        event("measured bounds arrive after key") {
+                            home = Position(0f, 0.9f, 3.2f); target = Position(0f, 0.2f, 0f); sourceEye = home
+                            modelInstance = Any()
+                            continuity.easeNextCut()
+                        }
+                        flightBudget(target + (before.eye - before.pivot) *
+                            (length(home - target) / length(before.eye - before.pivot)), target)
+                        waitFrames(90)
+                    }
                     // Content re-fit preserves the user's azimuth and elevation, not the authored angle.
                     val expected = target + (before.eye - before.pivot) * (length(home - target) / length(before.eye - before.pivot))
                     pose(expected, target, "new model preserves user angle")
