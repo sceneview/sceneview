@@ -261,7 +261,8 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
             assertFalse("double tap flight exceeds 0.6s", if (surface == "Studio") studio.isFlying else camera.isFlying)
             frameBudget = fit * 6f * DT
         }
-        fun resetContent() { expectedState.present(); camera.resetContent() }
+        // Design: an authored entrance is entered through Flying(ToSource) from the shown pose, never by a direct cut.
+        fun resetContent() { expectedState.fly("ToSource"); camera.resetContent() }
         fun recenter() {
             flightBudget(home, target)
             event("Recenter") { if (surface == "Studio") studio.flyTo(CameraRig.poseOf(home, target), 450) else camera.recenter() }
@@ -484,15 +485,15 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                         home = Position(0f, 1.6f, 6f); sourceEye = home
                         entranceProgress = 0f
                         resetContent()
-                        assertFalse("new model delegates to authored entrance, no wrapper dolly", camera.isFlying)
-                        val authored = entrance.getTransform().position
-                        assertTrue("first model frame is authored entrance", length(camera.getTransform().position - authored) < EPS)
+                        // Design: the new model's authored entrance is joined through Flying(ToSource) from the
+                        // shown pose (gaze and eye glide); the source owns the camera once that flight lands.
+                        assertTrue("new model glides into the authored entrance from the shown pose", camera.isFlying)
                         // Retain the model-change frame: clearing history here hid the cut.
-                        // Then check every entrance frame against its source and final framing.
                         tick(); flightBudget(home, target)
                         repeat(90) { i ->
                             entranceProgress = ViewerOpeningMove.progressAt((i + 1) * DT)
-                            tick(); pose(entrance.getTransform().position, target, "authored entrance frame $i")
+                            tick()
+                            if ((i + 2) * DT > 0.45f + DT) pose(entrance.getTransform().position, target, "authored entrance frame $i")
                         }
                         pose(home, target, "authored entrance landed")
                         return

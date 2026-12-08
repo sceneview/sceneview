@@ -325,7 +325,7 @@ class ViewerDoubleTapRev9Test {
         r.post += {
             r.home = Position(0f, 1.6f, 6f)
             r.progress = 0f
-            r.expectedState.present(); r.camera.resetContent()
+            r.expectedState.fly("ToSource"); r.camera.resetContent()
         }
         r.tick(); r.tick()
         step(before, r.recs.last(), length(Position(0f, 1.1f, 4f)), "first visible model frame")
@@ -347,11 +347,12 @@ class ViewerDoubleTapRev9Test {
         val r = ModelViewerReplay()
         r.drag(10, 5, 0); r.run(30)
         val before = r.recs.last()
-        r.expectedState.present()
+        r.expectedState.fly("ToSource")
         r.camera.modelChanged(ViewerModelPolicy.AuthoredEntrance)
         repeat(3) { r.tick(); step(before, r.recs.last(), r.fit(), "chip before entrance effect") }
         r.home = Position(0f, 1.6f, 6f); r.progress = 0f
-        r.camera.resetContent(); r.tick()
+        // The loaded content restarts Flying(ToSource) from the shown pose (design), never a cut.
+        r.expectedState.fly("ToSource"); r.camera.resetContent(); r.tick()
         step(before, r.recs.last(), r.fit(), "entrance starts from shown")
         repeat(60) { r.progress = (it + 1) / 60f; r.tick() }
         assertTrue(length(r.eye() - r.home) < r.fit() * 0.0002f)

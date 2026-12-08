@@ -220,6 +220,9 @@ class ViewerDoubleTapCameraTest {
         homeEye = Position(0f, 0f, 8f)
         source.eye = homeEye
         camera.resetContent()
+        // The new subject is joined from the picture on screen, then lands on its own home.
+        assertEye(home, camera)
+        land(camera)
         assertEye(homeEye, camera)
         tap(camera)
         land(camera)
