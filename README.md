@@ -1,4 +1,3 @@
-<!-- ANTIGRAVITY: bandeau -->
 <p align="center">
   <a href="https://sceneview.dev/">
     <img src="website-static/assets/brand/sceneview-hero-banner.png" alt="SceneView — Declarative 3D & AR for Jetpack Compose & Web (Apache 2.0)" width="100%">
@@ -15,14 +14,12 @@
   <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a>
 </p>
 
-<!-- ANTIGRAVITY: accroche -->
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
 Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
 inside Android Compose or the browser without embedding a game engine. Powered by Google Filament,
 the maintained Apache 2.0 successor to Sceneform, with an official MCP server for AI coding
 assistants.
-<!-- ANTIGRAVITY: accroche -->
 
 | Building with | Entry point | Start here |
 |---|---|---|
@@ -159,7 +156,6 @@ Use the 4.x composable API for new code; compatibility shims keep many 2.x calls
 
 ## Runs on
 
-<!-- ANTIGRAVITY: captures runs-on -->
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
