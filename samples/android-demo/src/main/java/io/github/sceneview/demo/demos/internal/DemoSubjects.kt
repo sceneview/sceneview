@@ -16,7 +16,7 @@ internal data class DemoSubject(
     val realSizeMetres: Float,
     // AR subjects leave this null: their light comes from ARCore.
     val environment: DemoEnvironment? = null,
-    // Product-facing turn about the centred bounds, used by the Variants stage.
+    // Product-facing turn about the centred bounds, used by Lighting and Variants.
     val presentationYawDegrees: Float = 0f,
 ) {
     fun environmentPath(isDark: Boolean = false): String = requireNotNull(environment).path(isDark)
@@ -60,7 +60,7 @@ internal object DemoSubjects {
     private val smeg = DemoSubject("models/smeg_toaster.glb", "SMEG Toaster", 0.3f)
 
     val modelViewer = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = showroom)
-    val lighting = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = studio)
+    val lighting = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = studio, presentationYawDegrees = chronograph.presentationYawDegrees)
     val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = rooftop)
     val cameraGestures = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f, environment = showroom)
     val contactShadows = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f, environment = warmStudio)

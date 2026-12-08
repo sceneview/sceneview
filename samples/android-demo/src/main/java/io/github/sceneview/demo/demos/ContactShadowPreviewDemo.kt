@@ -61,6 +61,7 @@ import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.orbitLabelFadeAlpha
 import io.github.sceneview.demo.orbitYawDeviationDegrees
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Direction
@@ -168,13 +169,15 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // A neutral room: matte off-white wall, slightly darker floor, so the shadow gradient is
-    // the only thing carrying the grounding cue.
-    val wallMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFFE8E6E1), metallic = 0f, roughness = 0.9f)
+    // Keep the light room; the dark showroom's brighter floor pool preserves shadow contrast.
+    val dark = showroomIsDark()
+    val wallColor = if (dark) SceneViewTokens.Showroom.Dark.horizon else Color(0xFFE8E6E1)
+    val floorColor = if (dark) SceneViewTokens.Showroom.Dark.pool else Color(0xFFCFCBC4)
+    val wallMaterial = remember(materialLoader, wallColor) {
+        materialLoader.createColorInstance(wallColor, metallic = 0f, roughness = 0.9f)
     }
-    val floorMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFFCFCBC4), metallic = 0f, roughness = 0.85f)
+    val floorMaterial = remember(materialLoader, floorColor) {
+        materialLoader.createColorInstance(floorColor, metallic = 0f, roughness = 0.85f)
     }
     // The same subject on both sides; each has its own instance because an instance backs one node.
     val modelLoader = rememberModelLoader(engine)

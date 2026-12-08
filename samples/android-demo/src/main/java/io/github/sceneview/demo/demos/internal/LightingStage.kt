@@ -40,7 +40,8 @@ object LightingStage {
 
     /** The casting registry supplies the subject for every light rig. */
     val HERO_MODEL: String = DemoSubjects.lighting.assetPath
-    const val HERO_YAW_DEGREES: Float = 150f
+    // GLB Glass Face / Watch Face lie on +Z; share Variants' dial-facing presentation.
+    val HERO_YAW_DEGREES: Float = DemoSubjects.lighting.presentationYawDegrees
     const val HERO_UNITS: Float = 1f
 
     /** Fixed rig floor. The loaded hero's bounds determine its centre, 1 mm above this face. */
@@ -203,7 +204,8 @@ object LightingStage {
     const val ORBIT_DURATION_MILLIS: Int = 26_000
 
     /** Yaw the idle orbit freezes at in QA mode, so captures are comparable run to run. */
-    const val STATIC_YAW: Float = 32f
+    // With the subject at -30 degrees, +Z gives the QA shot a 30-degree view of the dial.
+    const val STATIC_YAW: Float = 0f
 
     // ── Three-point rig ──────────────────────────────────────────────────────────────────────
 

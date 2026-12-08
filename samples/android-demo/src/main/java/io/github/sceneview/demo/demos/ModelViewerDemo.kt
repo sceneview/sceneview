@@ -207,7 +207,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Car Concept by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -283,6 +283,12 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
         "models/phoenix_bird.glb",
     )
 }.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
+
+/**
+ * The picker list without the Car Concept: only this screen's picker still offers the car, so the
+ * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
+ */
+internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
 
 /**
  * An offline subject opened three-quarter like a catalogue product.
