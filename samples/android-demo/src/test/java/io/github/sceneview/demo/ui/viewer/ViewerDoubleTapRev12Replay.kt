@@ -224,7 +224,7 @@ internal class Rev12ExploreReplay(var measuredR: Float, var measuredLookAt: Floa
     fun homeEye(): Position { val y = Math.toRadians(45.0); return tgt() + Position(sin(y).toFloat() * R, lookAtY + off, cos(y).toFloat() * R) }
     fun fit() = length(homeEye() - tgt())
     override val camera = ViewerDoubleTapCamera(source = { opening }, homeEye = { homeEye() }, homeTarget = { tgt() }, modelCenter = { Position(0f) },
-        contentReady = { instance }, onInteraction = { touched = true; spin.reset(spin.yawDegrees) }, animationsEnabled = { true }, userFactory = rev12NativeFactory(0.15f, 8f))
+        contentReady = { instance }, presentsStartingView = { true }, onInteraction = { touched = true; spin.reset(spin.yawDegrees) }, animationsEnabled = { true }, userFactory = rev12NativeFactory(0.15f, 8f))
     init { camera.setViewport(1080, 1920); run(3) }
     override fun pre() {
         now += 16_666_667L

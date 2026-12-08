@@ -14,7 +14,7 @@ override the cache/SDK defaults. Generated sources use a unique temporary direct
 
 ## Current coverage
 
-**291 cases**: 6 P3 regression cases, 38 first-real-framing cases,
+**294 cases**: 6 P3 regression cases, 3 review-15 cases, 38 first-real-framing cases,
 11 entrance/loading cases, 90 matrix/reviewer/home cases, and 146
 camera/controller regression checks. No case is skipped or removed.
 
@@ -31,7 +31,7 @@ chip frame, key frame and every handoff frame.
 | Initial presentation | Presenting; source transform unchanged, including authored opening |
 | DOWN / UP / stop inertia | Preserve state; DOWN stops inertia and scripted motion |
 | Recognized drag / pinch | Presenting, AtHome or Flying → Free; Free remains Free |
-| Double tap | Presenting always chooses CloseUp; otherwise decide from shown distance/pivot; Flying(CloseUp) → Free or Flying(Home) → AtHome |
+| Double tap | Decide from shown distance/pivot against F; on a source that always presents the starting view (Explore), any distance between the old and new starting views during its 0.7 s reframe glide is the starting view (close-up at half the new one); Flying(CloseUp) → Free or Flying(Home) → AtHome |
 | Two-finger tap / Recenter / home Reset | Flying(Home) → AtHome on the same live home |
 | Shot chip | Flying(ToSource) → Presenting; destination reread each frame |
 | Slider differing from last publication | Set Free radius, or edit flight destination from shown; edited Home/ToSource lands Free |

@@ -16,6 +16,10 @@ import io.github.sceneview.demo.orbitFramingOffset
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.demo.ContinuousCameraManipulator
+
+/** How long a source eases a cut: the turntable glides a framing change over this. */
+private const val PRESENTED_GLIDE = ContinuousCameraManipulator.DEFAULT_CUT_BLEND_MILLIS / 1000f
 
 /** Model changes either retain the canonical pose or replay the screen's entrance. */
 internal enum class ViewerModelPolicy { KeepAngle, AuthoredEntrance }
@@ -47,6 +51,9 @@ internal class ViewerDoubleTapCamera(
     },
     private val framingAlreadyEased: () -> Boolean = { false },
     private val contentReady: () -> Boolean = { true },
+    // True when the source's Presenting picture is always the screen's starting view (Explore's
+    // turntable). Scripted shots (Animation) and authored entrances keep the table's decision.
+    private val presentsStartingView: () -> Boolean = { false },
     private val onAuthoredEntrance: (Position?) -> Unit = { eye ->
         (source() as? io.github.sceneview.demo.EntranceCameraManipulator)?.let { seedViewerEntrance(it, eye) }
     },
@@ -87,8 +94,10 @@ internal class ViewerDoubleTapCamera(
     // In Presenting F takes a live framing change at once, but the source (Explore's turntable)
     // eases towards it on its own. For that glide the double-tap decision also reads the framing
     // the source is still showing (design, "Suite de #5486", point 4).
+    // The window lasts as long as the source's own cut blend, and it opens only if the source was
+    // showing its starting view when the framing changed (never from a scripted shot).
     private var presentedFraming: Pose? = null
-    private var presentedAge = 0.45f
+    private var presentedAge = PRESENTED_GLIDE
     private fun canonical(p: Pose) = Pose((p.eye - framing.target) / fit, (p.target - framing.target) / fit)
     private fun world(p: Pose) = Pose(framing.target + p.eye * fit, framing.target + p.target * fit)
     // The starting view in canonical space, read from F: AtHome renders exactly F, and a change of
@@ -212,19 +221,22 @@ internal class ViewerDoubleTapCamera(
         // Decide against the F that AtHome renders, not the live framing it is still gliding towards.
         // In Presenting, while the source still eases a framing change, the framing it shows counts too.
         val distance = length(p.eye - p.target)
-        val shownFraming = presentedFraming?.takeIf { state == State.Presenting && presentedAge < 0.45f }
+        val shownFraming = presentedFraming?.takeIf { state == State.Presenting && presentedAge < PRESENTED_GLIDE }
         // Mid-glide the source sits between the two starting views: any distance between them,
         // within the usual 10 %, is still its starting view.
-        val close = zoomIn && (shouldCloseUp(distance, fit, length(p.target - framing.target)) ||
-            shownFraming?.let {
+        val glide = shownFraming?.let {
                 distance in minOf(it.k, fit) * 0.9f..maxOf(it.k, fit) * 1.1f &&
                     length(p.target - it.target) <= length(framing.target - it.target) + fit * 0.01f
-            } == true)
+            } == true
+        val close = zoomIn && (shouldCloseUp(distance, fit, length(p.target - framing.target)) || glide)
         val empty = !contentReady() && modelPicture != null
         val target = hit ?: if (empty) (lastModelCenter ?: framing.target) else modelCenter()
         // CloseUp and Home are calculated destinations and respect the screen bounds.
         // ToSource follows the authored source without these constraints.
-        val ray = if (empty) p.eye - p.target else p.eye - target
+        // Mid-glide the distance in transit is not the starting view: aim at half of the new one.
+        val ray = (if (empty) p.eye - p.target else p.eye - target).let {
+            if (glide && close) it * (fit / length(it).coerceAtLeast(1e-4f)) else it
+        }
         val to = boundedDestination(if (close) canonical(Pose(target + ray * 0.5f, target)) else home())
         onDecision(close, length(p.eye - p.target), to.k * fit, world(to).target)
         fly(to, if (close) Kind.CloseUp else Kind.Home)
@@ -262,12 +274,14 @@ internal class ViewerDoubleTapCamera(
         val live = Pose(homeEye(), homeTarget())
         if (state == State.Presenting || framingAlreadyEased()) {
             if (state == State.Presenting && length(live.eye - framing.eye) + length(live.target - framing.target) > 1e-5f) {
-                presentedFraming = framing; presentedAge = 0f
-            } else presentedAge = (presentedAge + dt).coerceAtMost(0.45f)
+                val p = picture()
+                val atStart = presentsStartingView() && shouldCloseUp(length(p.eye - p.target), framing.k, length(p.target - framing.target))
+                presentedFraming = framing.takeIf { atStart }; presentedAge = if (atStart) 0f else PRESENTED_GLIDE
+            } else presentedAge = (presentedAge + dt).coerceAtMost(PRESENTED_GLIDE)
             framing = live; framingFrom = live; framingGoal = live; framingTime = 0.45f
             return
         }
-        presentedAge = 0.45f
+        presentedAge = PRESENTED_GLIDE
         if (length(live.eye - framingGoal.eye) + length(live.target - framingGoal.target) > 1e-5f) {
             framingFrom = framing; framingTime = 0f
             framingGoal = live
@@ -536,6 +550,7 @@ internal fun rememberViewerDoubleTap(
     modelPolicy: ViewerModelPolicy = ViewerModelPolicy.AuthoredEntrance,
     framingAlreadyEased: Boolean = false,
     contentReady: Boolean = key != null,
+    presentsStartingView: Boolean = false,
     onAuthoredEntrance: (Position?) -> Unit = {},
     modelCenter: Position? = null,
     distanceOverride: Float? = null,
@@ -561,13 +576,14 @@ internal fun rememberViewerDoubleTap(
     val entrance = rememberUpdatedState(onAuthoredEntrance)
     val eased = rememberUpdatedState(framingAlreadyEased)
     val ready = rememberUpdatedState(contentReady)
+    val startingView = rememberUpdatedState(presentsStartingView)
     val camera = remember {
         ViewerDoubleTapCamera({ liveSource.value }, { eye.value() }, { target.value() },
             { center.value ?: target.value() }, { distance.value }, { changed.value(it) }, { e, t -> constrain.value(e, t) },
             onInteraction = { interaction.value() },
             onGesture = { gesture.value() },
             minZoomFactor = minZoomFactor, maxZoomFactor = maxZoomFactor,
-            framingAlreadyEased = { eased.value }, contentReady = { ready.value }, onAuthoredEntrance = { entrance.value(it) },
+            framingAlreadyEased = { eased.value }, contentReady = { ready.value }, presentsStartingView = { startingView.value }, onAuthoredEntrance = { entrance.value(it) },
             onDecision = { close, before, after, pivot ->
                 traceDoubleTap(screenName.value, close, before, after, pivot)
             })
