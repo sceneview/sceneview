@@ -19,7 +19,7 @@
   const IBL_INTENSITY = stage.dataset.viewer === 'playground' ? 46000 : 32000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let viewer, bounds, dragonBounds, roverBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
-  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false;
+  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false, lastBaseRadius = 0;
   const sceneCode = document.getElementById('playground-code');
   function updateSceneCode() {
     if (!sceneCode || !sceneLoaded) return;
@@ -85,18 +85,26 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     if (clipChoice) { clipChoice.replaceChildren(new Option('No model loaded')); clipChoice.disabled = true; }
     error.querySelector('.error-detail').textContent = reason?.message || 'The scene could not load. Check WebGL2 support and the model URL.';
   }
-  function fit(reset = false) {
+  function fit(reset = false, options = {}) {
     if (!viewer || !bounds || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
+    const resetAngle = options === true || Boolean(options?.resetAngle);
     const isHero = stage.dataset.viewer === 'hero';
     const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
     const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
-    const radius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
+    const baseRadius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
     const currentOrbit = typeof viewer.getCameraOrbit === 'function' ? viewer.getCameraOrbit() : null;
-    const keepAngle = (userHasInteracted || hasFittedOnce) && currentOrbit && Number.isFinite(currentOrbit.angle);
-    fittedOrbit = { ...orbit, radius, ...(keepAngle ? { angle: currentOrbit.angle } : (reset ? { angle: 0.55 } : {})) };
+    const preserveUser = !resetAngle && (userHasInteracted || (hasFittedOnce && !reset));
+    const keepAngle = preserveUser && currentOrbit && Number.isFinite(currentOrbit.angle);
+    const zoomRatio = (!reset && !resetAngle && hasFittedOnce && lastBaseRadius > 0 && currentOrbit && Number.isFinite(currentOrbit.radius))
+      ? (currentOrbit.radius / lastBaseRadius) : 1;
+    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? baseRadius * 0.5 : baseRadius * 0.45, maxRadius: isHero ? baseRadius * 1.45 : baseRadius * 2.5 };
+    const nextRadius = Math.max(fittedLimits.minRadius, Math.min(fittedLimits.maxRadius, baseRadius * zoomRatio));
+    const angle = keepAngle ? currentOrbit.angle : (reset || resetAngle ? 0.55 : (currentOrbit?.angle ?? 0.55));
+    fittedOrbit = { ...orbit, radius: nextRadius, angle };
+    lastBaseRadius = baseRadius;
     hasFittedOnce = true;
     viewer.setCameraOrbit(fittedOrbit);
-    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? radius * 0.5 : radius * 0.45, maxRadius: isHero ? radius * 1.45 : radius * 2.5 };
+    viewer._homeOrbit = { target: orbit.target.slice(), radius: baseRadius, height: orbit.height, angle };
     viewer.setOrbitLimits(fittedLimits);
     updateSceneCode();
   }
@@ -219,7 +227,7 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail(new Error('The graphics context was lost. Try loading the scene again.')); });
     motion.addEventListener('click', () => { paused = !paused; motionState(); });
     reduced.addEventListener('change', event => { paused = event.matches; motionState(); });
-    stage.querySelector('[data-action="reset"]').addEventListener('click', () => fit(true));
+    stage.querySelector('[data-action="reset"]').addEventListener('click', () => { userHasInteracted = false; fit(true, { resetAngle: true }); });
     clipChoice?.addEventListener('change', () => { clip = Number(clipChoice.value); viewer.playAnimation(clip, true); if (paused) { paused = false; motionState(); } updateSceneCode(); });
 
     heroModelBtns.forEach(button => {

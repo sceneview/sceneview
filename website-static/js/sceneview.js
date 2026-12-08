@@ -2217,6 +2217,8 @@
       this._tapTrack = null;
       this._lastTapAt = 0;
       this._lastTapPos = null;
+      this._lastTouchEndAt = 0;
+      this._lastMoveAt = null;
       this._cameraMode = 'orbit'; // 'orbit', 'map', or 'freelook'
 
       // Media node tracking
@@ -2965,9 +2967,7 @@
         this._orbitTarget = [cx, cy, cz];
         this._orbitRadius = radius;
         this._orbitHeight = cy;
-        if (!this._homeOrbit || !this._userInteracted) {
-          this._homeOrbit = { target: [cx, cy, cz], radius: radius, height: cy, angle: this._angle };
-        }
+        this._homeOrbit = { target: [cx, cy, cz], radius: radius, height: cy, angle: this._angle };
         // Scale the near plane and zoom limits with the model, so a 5 cm part is
         // not clipped by a 10 cm near plane and a 100 m scene can still zoom out.
         this._nearPlane = Math.min(0.1, this._orbitRadius / 100);
@@ -3548,10 +3548,16 @@
       this._velocityHeight = 0;
       this._reveal = withReveal && !_prefersReducedMotion() ? { start: null } : null;
       // A new framing opens on the model's front three-quarter, whatever the turntable
-      // did while the file was downloading.
-      if (withReveal) this._angle = 0.785 + (this._modelFrontYaw || 0);
+      // did while the file was downloading, unless the user already turned the view.
+      if (withReveal && !this._userInteracted) this._angle = 0.785 + (this._modelFrontYaw || 0);
       this._studioFramedAt = performance.now();
       this._studioClampLimits();
+      this._homeOrbit = {
+        target: this._orbitTarget.slice(),
+        radius: this._orbitRadius,
+        height: this._orbitHeight,
+        angle: this._angle
+      };
     }
 
     /**
@@ -4108,9 +4114,11 @@
     /** Keep the orbit inside setOrbitLimits(). @private */
     _clampOrbit() {
       var targetY = Array.isArray(this._orbitTarget) ? (this._orbitTarget[1] || 0) : 0;
-      var maxSpan = Math.max(0.15, (this._orbitRadius || 1) * 0.96);
-      var minH = typeof this._minHeight === 'number' ? this._minHeight : (targetY - maxSpan);
-      var maxH = typeof this._maxHeight === 'number' ? this._maxHeight : (targetY + maxSpan);
+      var maxSpan = Math.max(0.15, (this._orbitRadius || 1) * 11.4300523);
+      var minH = this._minHeight === null ? -Infinity
+        : (typeof this._minHeight === 'number' ? this._minHeight : (targetY - maxSpan));
+      var maxH = this._maxHeight === null ? Infinity
+        : (typeof this._maxHeight === 'number' ? this._maxHeight : (targetY + maxSpan));
       if (this._orbitHeight < minH) {
         this._orbitHeight = minH; this._velocityHeight = 0;
       }
@@ -5595,6 +5603,8 @@
       var radiusGoal = Number.isFinite(goal.radius) ? goal.radius : startRadius;
       var heightGoal = Number.isFinite(goal.height) ? goal.height : startHeight;
       var angleGoal = Number.isFinite(goal.angle) ? goal.angle : startAngle;
+      var angleDelta = ((angleGoal - startAngle + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      angleGoal = startAngle + angleDelta;
       this._velocityAngle = 0;
       this._velocityHeight = 0;
       if (reduced || !(durationMs > 0) || typeof performance === 'undefined') {
@@ -5635,6 +5645,13 @@
       var canvas = this._canvas;
       var self = this;
 
+      function nowMs() {
+        return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+          ? performance.now() : Date.now();
+      }
+      function isCompatMouse() {
+        return Boolean(self._lastTouchEndAt && (Date.now() - self._lastTouchEndAt) < 550);
+      }
       function stopAutoRotateOnGesture() {
         self._finishReveal();
         self._autoRotate = false;
@@ -5643,11 +5660,21 @@
         self._cameraAnim = null;
         if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
       }
+      function updateVelocity(dx, dy) {
+        var moveNow = nowMs();
+        var rawDt = self._lastMoveAt !== null && self._lastMoveAt !== undefined ? (moveNow - self._lastMoveAt) / 1000 : (1 / 60);
+        var moveDt = rawDt >= 0.002 ? Math.min(0.05, rawDt) : (1 / 60);
+        self._lastMoveAt = moveNow;
+        self._velocityAngle = -dx / moveDt;
+        self._velocityHeight = dy / moveDt;
+      }
 
       this._addListener(canvas, 'mousedown', function(e) {
+        if (isCompatMouse()) return;
         stopAutoRotateOnGesture();
         self._isDragging = true;
         self._lastMouse = { x: e.clientX, y: e.clientY };
+        self._lastMoveAt = nowMs();
         self._velocityAngle = 0;
         self._velocityHeight = 0;
         self.requestRender();
@@ -5656,8 +5683,7 @@
         if (!self._isDragging) return;
         var dx = (e.clientX - self._lastMouse.x) * 0.005;
         var dy = (e.clientY - self._lastMouse.y) * 0.01 * self._dragHeightScale;
-        self._velocityAngle = -dx;
-        self._velocityHeight = dy;
+        updateVelocity(dx, dy);
         self._angle -= dx;
         self._orbitHeight += dy;
         self._lastMouse = { x: e.clientX, y: e.clientY };
@@ -5665,12 +5691,15 @@
       });
       this._addListener(canvas, 'mouseup', function() {
         self._isDragging = false;
+        self._lastMoveAt = null;
       });
       this._addListener(canvas, 'mouseleave', function() {
         self._isDragging = false;
+        self._lastMoveAt = null;
       });
 
       this._addListener(canvas, 'dblclick', function(e) {
+        if (isCompatMouse()) return;
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
         stopAutoRotateOnGesture();
         if (typeof self._toggleDoubleTapZoom === 'function') self._toggleDoubleTapZoom();
@@ -5693,6 +5722,7 @@
         stopAutoRotateOnGesture();
         self._isDragging = true;
         self._lastMouse = { x: touch.clientX, y: touch.clientY };
+        self._lastMoveAt = nowMs();
         self._velocityAngle = 0;
         self._velocityHeight = 0;
         self.requestRender();
@@ -5700,6 +5730,7 @@
       // `coast` keeps the last velocity, so a flick carries on and slows down.
       function endTouchDrag(coast) {
         self._touchStart = null;
+        self._lastMoveAt = null;
         if (!self._isDragging) return;
         self._isDragging = false;
         if (!coast) {
@@ -5766,14 +5797,14 @@
         }
         var dx = (touch.clientX - self._lastMouse.x) * 0.005;
         var dy = (touch.clientY - self._lastMouse.y) * 0.01 * self._dragHeightScale;
-        self._velocityAngle = -dx;
-        self._velocityHeight = dy;
+        updateVelocity(dx, dy);
         self._angle -= dx;
         self._orbitHeight += dy;
         self._lastMouse = { x: touch.clientX, y: touch.clientY };
         self.requestRender();
       }, { passive: false });
       this._addListener(canvas, 'touchend', function(e) {
+        self._lastTouchEndAt = Date.now();
         if (self._pinchDist !== null && (!e.touches || e.touches.length < 2)) self._pinchDist = null;
         if (self._tapTrack && !self._tapTrack.moved && (!e.touches || e.touches.length === 0)) {
           var now = Date.now();
@@ -5781,6 +5812,7 @@
           if (prev && (now - (self._lastTapAt || 0)) < 320 && Math.hypot(self._tapTrack.x - prev.x, self._tapTrack.y - prev.y) < 32) {
             self._lastTapAt = 0;
             self._lastTapPos = null;
+            if (e && e.cancelable && typeof e.preventDefault === 'function') e.preventDefault();
             stopAutoRotateOnGesture();
             if (typeof self._toggleDoubleTapZoom === 'function') self._toggleDoubleTapZoom();
           } else {
@@ -5858,6 +5890,7 @@
         // GPU/CPU work; _maybeResume() restarts it when visibility returns.
         if (!self._shouldRender()) {
           self._rafId = null;
+          self._lastTickAt = null;
           return;
         }
 
@@ -5885,16 +5918,15 @@
           self._angle += (!self._studio ? 0.5236 : _STUDIO_TURN_RATE) * dt;
         }
 
-        // Frame-rate independent inertia damping after drag release
+        // Frame-rate independent inertia damping after drag release (velocity in rad/s & units/s)
         if (!self._isDragging && !self._cameraAnim) {
-          var scale60 = dt * 60;
-          var damp = Math.pow(self._dampingFactor, scale60);
-          self._angle += self._velocityAngle * scale60;
-          self._orbitHeight += self._velocityHeight * scale60;
+          var damp = Math.pow(self._dampingFactor, dt * 60);
+          self._angle += self._velocityAngle * dt;
+          self._orbitHeight += self._velocityHeight * dt;
           self._velocityAngle *= damp;
           self._velocityHeight *= damp;
-          if (Math.abs(self._velocityAngle) < 0.00005) self._velocityAngle = 0;
-          if (Math.abs(self._velocityHeight) < 0.00005) self._velocityHeight = 0;
+          if (Math.abs(self._velocityAngle) < 0.003) self._velocityAngle = 0;
+          if (Math.abs(self._velocityHeight) < 0.003) self._velocityHeight = 0;
         }
 
         // Update billboard transforms before rendering
@@ -5916,6 +5948,7 @@
         if (drawn && self._renderMode === 'onDemand' && self._isIdle()
             && !self._renderRequested) {
           self._rafId = null;
+          self._lastTickAt = null;
           return;
         }
         self._rafId = requestAnimationFrame(render);
