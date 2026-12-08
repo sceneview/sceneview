@@ -102,7 +102,6 @@ internal class ViewerDoubleTapCamera(
 
     /** A new subject delegates to its opening move without replacing this SDK-facing instance. */
     fun resetContent() {
-        if (refitUserContent()) return
         user = null
         holdingHome = false
         shown = null
@@ -144,7 +143,7 @@ internal class ViewerDoubleTapCamera(
 
     private fun refitUserContent(): Boolean {
         val pose = shown ?: return false
-        if (user == null) return false
+        if (user == null || returningToSource) return false
         val fit = length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
         if (kotlin.math.abs(fit - userFitDistance) < 1e-4f && homeTarget() == userHomeTarget) return false
         val center = pivot ?: userHomeTarget
@@ -247,7 +246,15 @@ internal class ViewerDoubleTapCamera(
         val external = distanceOverride()
         if (!touching && external != lastDistanceOverride) {
             lastDistanceOverride = external
-            if (holdingHome && external != null && external > 0f) {
+            if (fromEye != null && external != null && external > 0f) {
+                // The slider edits the destination of the move already on screen. Seed the
+                // revised flight from this frame, including its partially translated pivot.
+                val pose = shown
+                if (pose != null) {
+                    val ray = (toEye - toTarget) / length(toEye - toTarget).coerceAtLeast(1e-4f)
+                    fly(pose.position, pivot ?: fromTarget, toTarget + ray * external, toTarget)
+                }
+            } else if (holdingHome && external != null && external > 0f) {
                 val eye = homeEye()
                 val center = homeTarget()
                 user = makeUser(eye, center)
@@ -255,7 +262,7 @@ internal class ViewerDoubleTapCamera(
                 holdingHome = false
             }
             val pose = shown
-            if (user != null && external != null && external > 0f && pose != null &&
+            if (fromEye == null && user != null && external != null && external > 0f && pose != null &&
                 kotlin.math.abs(external - userDistance) > userDistance * 1e-4f) {
                 // Reuse the native orbit. Scale its radius without allocating another Manipulator.
                 returningToSource = false
@@ -293,8 +300,8 @@ internal class ViewerDoubleTapCamera(
             previousRaw = transform
             val fit = length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
             (user as? CameraGestureDetector.DefaultCameraManipulator)?.let {
-                it.minZoomDistanceFactor = minZoomFactor * fit / (nativeHomeDistance * distanceScale)
-                it.maxZoomDistanceFactor = maxZoomFactor * fit / (nativeHomeDistance * distanceScale)
+                it.minZoomDistanceFactor = minZoomFactor * userFitDistance / (nativeHomeDistance * distanceScale)
+                it.maxZoomDistanceFactor = maxZoomFactor * userFitDistance / (nativeHomeDistance * distanceScale)
             }
             val nextDistance = (rawDistance * distanceScale * fit / userFitDistance).coerceIn(fit * minZoomFactor, fit * maxZoomFactor)
             if (kotlin.math.abs(nextDistance - userDistance) > 1e-6f) {

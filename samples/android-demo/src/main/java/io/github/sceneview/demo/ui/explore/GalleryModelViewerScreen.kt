@@ -624,6 +624,7 @@ private fun RenderContent(
         },
         homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
         key = instance,
+        easeContentChanges = true,
         recenterGeneration = recenter?.generation ?: 0,
         modelCenter = Position(0f),
     )

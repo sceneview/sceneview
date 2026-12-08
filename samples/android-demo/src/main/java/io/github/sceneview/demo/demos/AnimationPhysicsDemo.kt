@@ -116,6 +116,9 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 //
 // Cinematic camera (Phase 3 — real cinematic shots)
 // --------------------------------------------------
+/** Loading completion is a content change even when the selected chip stays the same. */
+internal fun animationContentKey(activeModel: Any, modelInstance: Any?): Any = activeModel to modelInstance
+
 // The four scripted modes are not generic primitives ("orbit", "dolly", "crane") any
 // more — each one is a real cinematic shot type with its own keyframed choreography:
 //
@@ -562,7 +565,7 @@ private fun AnimationSection(onBack: () -> Unit) {
         source = activeManipulator,
         homeEye = { freeHomeEye },
         homeTarget = { target },
-        key = activeModel,
+        key = animationContentKey(activeModel, modelInstance),
         easeContentChanges = true,
         onGesture = { cameraMode = CameraMode.FREE },
     )
