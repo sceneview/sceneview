@@ -14,6 +14,7 @@ os.chdir(ROOT)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--production-revision', help='Compile production code from this git revision against the current tests')
 parser.add_argument('--rev12-only', action='store_true', help='Run only the section 12a regression cases')
+parser.add_argument('--rev13-only', action='store_true', help='Run only section 13a regression cases')
 args = parser.parse_args()
 revision = args.production_revision
 def read_production(path):
@@ -127,8 +128,9 @@ if revision:
  print('Production revision: ' + revision, flush=True)
 t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','RecenterCoverageTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
 rev12 = ['ui/viewer/ViewerDoubleTapRev12Test.kt']
-sources += [t/'ui/viewer/ViewerDoubleTapRev12Replay.kt'] + [t/f for f in rev12]
-if not args.rev12_only:
+rev13 = ['ui/viewer/ViewerDoubleTapRev13Test.kt']
+sources += [t/'ui/viewer/ViewerDoubleTapRev12Replay.kt'] + [t/f for f in rev12 + rev13]
+if not (args.rev12_only or args.rev13_only):
  sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt', Path(__file__).parent/'fixtures/HomeEntranceTest.kt']
 
 def run(cmd):
@@ -138,7 +140,7 @@ run(['java','-Xmx512m','-cp',':'.join(map(str,compiler)),'org.jetbrains.kotlin.c
 print('Generated JVM sources: ' + str(work), flush=True)
 # Run both suites even though the baseline matrix deliberately fails.
 failed = False
-for suite in ([rev12] if args.rev12_only else [rev12, tests[:3], tests[3:]]):
+for suite in ([rev13] if args.rev13_only else [rev12] if args.rev12_only else [rev13, rev12, tests[:3], tests[3:]]):
  command = ['java', '-Xmx128m', '-cp', ':'.join(map(str, [work/'classes', *cp])), 'org.junit.runner.JUnitCore']
  command += ['io.github.sceneview.demo.' + f.removesuffix('.kt').replace('/', '.') for f in suite]
  if suite == tests[:3]: command += ['io.github.sceneview.demo.ui.viewer.HomeEntranceTest']

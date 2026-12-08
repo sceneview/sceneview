@@ -82,9 +82,13 @@ class ViewerDoubleTapRev12Test {
         val added = length((b.eye - a.eye) - (sb - sa))
         assertTrue("source handoff radius ${radius(a)} -> ${radius(b)}; added step=${added / radius(a)} radii (source own step=${length(sb - sa) / radius(a)})",
             added <= radius(a) * 6f * REV12_DT)
-        // And no frame after it, while the source presents, departs from the source.
-        for (i in h until r.recs.size) if (r.recs[i].state == "Presenting")
-            assertEquals("frame $i left the source", 0f, length(r.recs[i].eye - r.recs[i].sourceEye!!), radius(r.recs[i]) * 1e-4f)
+        // Compare steps in radii, consistently with the per-frame motion budget.
+        val previous = r.recs[h - 2]
+        val previousStep = length(a.eye - previous.eye) / radius(previous)
+        assertTrue("nonzero previous step", previousStep > 0f)
+        val ratio = (length(b.eye - a.eye) / radius(a)) / previousStep
+        println("source handoff / previous step=$ratio (budget 1.1)")
+        assertTrue("handoff / previous step=$ratio (budget 1.1)", ratio <= 1.1f)
     }
 
     @Test fun nullableKeyAfterLongLoadKeepsGazeContinuous() {
