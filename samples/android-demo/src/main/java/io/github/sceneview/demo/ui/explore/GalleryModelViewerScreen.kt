@@ -100,9 +100,11 @@ import io.github.sceneview.fitDistanceForBounds
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.demo.CameraRecenter
-import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.HeroOrbitCameraManipulator
+import io.github.sceneview.demo.OrbitSpin
+import io.github.sceneview.demo.driving
+import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.sources.GalleryModel
 import io.github.sceneview.demo.sources.ModelSource
 import io.github.sceneview.demo.sources.attributionLine
@@ -192,9 +194,8 @@ fun GalleryModelViewerScreen(
         // Registered after the plain BackHandler so it wins while the live scene is up:
         // the back gesture then shrinks the hero toward its thumbnail under the finger.
         val heroBack = rememberHeroPredictiveBack(enabled = stage is Stage.Rendering, onBack = onDismiss)
-        // Owned here, next to the Close button that sits beside its control; the live scene below
-        // keys its orbit on it.
-        val recenter = rememberCameraRecenter()
+        // The toolbar calls the live controller directly, before any recomposition.
+        val viewerCamera = remember { arrayOfNulls<() -> Unit>(1) }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
@@ -260,7 +261,7 @@ fun GalleryModelViewerScreen(
                         environmentLoader = environmentLoader!!,
                         heroModifier = heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
                         heroBack = heroBack,
-                        recenter = recenter,
+                        onCamera = { viewerCamera[0] = it },
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
@@ -285,7 +286,7 @@ fun GalleryModelViewerScreen(
                 .padding(SceneViewTokens.Space.sm),
         ) {
             if (stage is Stage.Rendering) {
-                IconButton(onClick = recenter::recenter) {
+                IconButton(onClick = { viewerCamera[0]?.invoke() }) {
                     Icon(
                         imageVector = Icons.Outlined.RestartAlt,
                         contentDescription = stringResource(R.string.demo_recenter),
@@ -486,7 +487,7 @@ private fun DownloadingContent(
  *  - **Premium studio HDR by default** — `studio_2k.hdr` instead of the SDK's
  *    neutral_ibl, with `createSkybox = false` so the background stays the
  *    sheet's clean surface and the IBL just flatters the PBR materials.
- *  - **Hero auto-rotate** — `rememberHeroOrbitCameraManipulator` cycles the
+ *  - **Hero auto-rotate** — `HeroOrbitCameraManipulator` cycles the
  *    camera around the model on a 20 s loop, so the model presents itself
  *    from every angle without the user touching the screen.
  *  - **Cinematic vignette** — radial dark gradient on the corners (multiply
@@ -501,7 +502,7 @@ private fun RenderContent(
     environmentLoader: EnvironmentLoader,
     heroModifier: Modifier = Modifier,
     heroBack: HeroPredictiveBack? = null,
-    recenter: CameraRecenter? = null,
+    onCamera: (() -> Unit) -> Unit = {},
 ) {
     // Engine + loaders are now hoisted to the sheet root and pre-warmed on
     // Preview → Downloading transition (see KDoc on `engineNeeded` in
@@ -573,32 +574,29 @@ private fun RenderContent(
     val autoFitRadius = framing?.radius ?: 2.2f
 
     // 20 s automatic orbit around the (recentred) model. `trigger = instance != null`
-    // makes the orbit start the moment the GLB finishes loading. The default
-    // `resumeAfterMillis = 3_000L` means the auto-orbit resumes 3 s after the user
-    // releases a drag / pinch (#2225).
+    // makes the orbit start the moment the GLB finishes loading. A touch stops it
+    // for the rest of this viewer's lifetime.
     // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
     val renderInvalidator = rememberRenderInvalidator()
-    val cameraManipulator = rememberHeroOrbitCameraManipulator(
-        trigger = instance != null,
-        radius = autoFitRadius,
-        // Eye sits above the look target for a hero down-tilt (#2348), raised further for
-        // flat models (see ModelFraming.eyeHeightOffset) so a grass/terrain slab is not
-        // viewed edge-on. Falls back to the calibrated 0.06 tilt while bounds are unmeasured.
-        yHeight = (framing?.lookAtY ?: 0f) + (framing?.eyeHeightOffset ?: (autoFitRadius * 0.06f)),
-        // Aim the orbit pivot a little ABOVE the model's centre, not at the world origin
-        // (#2348). The model is recentred so its bbox centre is at origin, but the 440 dp
-        // render surface is the TOP portion of a taller camera viewport, so aiming dead at
-        // origin left the model floating in the upper half. Raising the look-point to
-        // `lookAtY` (a fraction of the model's half-height) drops the model to the visual
-        // centre of the surface. Measured on Scifi Girl + Porsche.
-        target = Position(0f, framing?.lookAtY ?: 0f, 0f),
-        durationMillis = 20_000,
-        // The measured fit arrives with the model, in front of an empty stage: taken at once.
-        // A rotation re-fits with the model in frame: that one is a camera move.
-        contentShown = instance != null,
-        recenterGeneration = recenter?.generation ?: 0,
-        requestRender = renderInvalidator::requestRender,
-    )
+    var cameraTouched by remember(instance) { mutableStateOf(false) }
+    val startingYawDegrees = 45f
+    val spin = remember(instance) { OrbitSpin().apply { reset(startingYawDegrees) } }
+    val orbitTarget = Position(0f, framing?.lookAtY ?: 0f, 0f)
+    val orbitRadius = DemoSettings.cameraDistance ?: autoFitRadius
+    val orbit = remember(instance, orbitRadius, framing) {
+        HeroOrbitCameraManipulator(
+            yawProvider = { if (DemoSettings.qaMode) startingYawDegrees else spin.yawDegrees },
+            radius = orbitRadius,
+            yHeight = orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
+            target = orbitTarget,
+            spin = spin,
+            spinDegreesPerSecond = {
+                if (instance != null && !cameraTouched && !DemoSettings.qaMode) 18f else 0f
+            },
+        )
+    }
+    val cameraManipulator = rememberContinuousCameraManipulator(pivot = orbitTarget)
+        .driving(orbit, contentShown = instance != null)
     // The opening move every viewer shares (#4651): the camera flies onto the orbit's framing as
     // the model appears, and the first touch takes it over without a cut.
     val openingCamera = rememberViewerOpeningMove(
@@ -606,7 +604,27 @@ private fun RenderContent(
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         subject = instance,
         ready = instance != null && framing != null,
+        requestRender = { renderInvalidator.requestRender() },
     )
+    val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        screen = "explore",
+        source = openingCamera,
+        homeEye = {
+            val yaw = Math.toRadians(startingYawDegrees.toDouble())
+            orbitTarget + Position(
+                kotlin.math.sin(yaw).toFloat() * autoFitRadius,
+                orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
+                kotlin.math.cos(yaw).toFloat() * autoFitRadius,
+            )
+        },
+        homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
+        key = instance,
+        contentReady = instance != null && framing != null,
+        modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
+        modelCenter = Position(0f),
+        onInteraction = { cameraTouched = true; spin.reset(spin.yawDegrees) },
+    )
+    SideEffect { onCamera { roundTripCamera.recenter(); renderInvalidator.requestRender() } }
     // The grid is drawn over the sheet, so it takes the sheet's theme.
     val gridDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
@@ -667,7 +685,10 @@ private fun RenderContent(
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
                     environment = environment,
-                    cameraManipulator = openingCamera,
+                    cameraManipulator = roundTripCamera,
+                    onTouchEvent = { event, hit ->
+                        roundTripCamera.touch(event, hit)
+                    },
                     renderInvalidator = renderInvalidator,
                 ) {
                     // The model renders at its TRUE glTF size and is recentred so its
@@ -735,6 +756,7 @@ private fun RenderContent(
                         materialInstance = shadowMaterialInstance,
                         position = Position(x = 0f, y = groundY, z = 0f),
                         apply = {
+                            isHittable = false
                             isShadowCaster = false
                             isShadowReceiver = true
                             setCulling(false)

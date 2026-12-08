@@ -517,6 +517,8 @@ private class EasedFraming {
         }
     }
 
+    fun isEasing(blend: Float): Boolean = from != null && (holding || blend < 1f)
+
     /** The ease has started from `0`: stop holding the captured pose. */
     fun release() {
         holding = false
@@ -657,7 +659,7 @@ private fun SingleModelSection(
     // Set once the scene block below creates the live manipulator, so the Recenter action —
     // declared here, ahead of that block in source order — can still reach it and capture the
     // pose actually on screen before the flight resets (#3622).
-    val cameraManipulatorRef = remember { mutableStateOf<EntranceCameraManipulator?>(null) }
+    val roundTripRef = remember { mutableStateOf<io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera?>(null) }
     var spinScene by remember { mutableStateOf(homeState?.spin ?: false) }
     var animationBarOpen by remember { mutableStateOf(false) }
     var animationPlaying by remember { mutableStateOf(homeState?.animationPlaying ?: true) }
@@ -989,11 +991,11 @@ private fun SingleModelSection(
     // Settle drop — the model rises the last few centimetres into its resting pose.
     // Driven, with the camera entrance below, by one effect gated on the first frame
     // that actually shows the model.
-    val fitProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
+    val fitProgress = remember { Animatable(homeState?.fitProgress ?: if (homeState != null) 1f else 0f) }
     // Camera entrance (#3406). One tween on `ease-expressive`: the camera starts wide,
     // swung off-axis and lifted, and flies to the resting framing while the model settles
     // under it. See [EntranceCameraManipulator] for the geometry.
-    val entranceProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
+    val entranceProgress = remember { Animatable(homeState?.entranceProgress ?: if (homeState != null) 1f else 0f) }
     // Which content `entranceProgress` currently belongs to (the `bounds` instance the entrance
     // effect last claimed it for). A manipulator rebuilt for a new model reads `0f` until the
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
@@ -1141,7 +1143,14 @@ private fun SingleModelSection(
     }
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
-        if (homeState != null || DemoSettings.qaMode) {
+        if (homeState != null) {
+            entranceProgress.snapTo(1f)
+            fitProgress.snapTo(1f)
+            entranceOwner.set(bounds)
+            renderInvalidator.requestRender()
+            return@LaunchedEffect
+        }
+        if (DemoSettings.qaMode) {
             entranceProgress.snapTo(1f)
             fitProgress.snapTo(1f)
             entranceOwner.set(bounds)
@@ -1276,21 +1285,9 @@ private fun SingleModelSection(
             listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
-                // Capture the pose actually on screen — post-orbit, pre-reset — before anything
-                // moves, so the flight below starts from there instead of snapping to the
-                // cold-open's synthetic swung-off-axis pose (#3622). The camera then holds that
-                // pose until the flight actually starts — a frame or more later, or only once the
-                // model being loaded is measured — instead of showing the resting pose meanwhile.
-                // QA mode lands at once, as every flight there does.
-                cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
-                // Recenter drops the zoom override too (#3403) — the camera returning to its
-                // framed home pose while keeping a 4x zoom is not "recentred".
-                setDistance(null)
+                roundTripRef.value?.recenter()
                 recenterGeneration++
-                // #3821 — the flight is read through `EntranceCameraManipulator.getTransform()`
-                // off `entranceProgress` and `fallback`, neither of which the `OnDemand` render
-                // loop's bookkeeping tracks on its own (same class of bug as #3718). Without this
-                // the tap had no visible effect until some unrelated gesture forced a frame.
+                // The controller's flight starts outside composition; wake the on-demand loop.
                 renderInvalidator.requestRender()
             })),
         // The animation bar is always composed when the model has clips, so it can slide
@@ -1547,13 +1544,8 @@ private fun SingleModelSection(
                 if (f == null) c
                 else Position(c.x, c.y + f.targetOffset.second, c.z + f.targetOffset.third)
             }
-            // Started over on the content alone (#3403 / #3404, see above) — NOT `recenterGeneration`.
-            // Rebuilding on every recenter tap used to be how the flight got a fresh start, but a
-            // fresh instance has no [EntranceCameraManipulator.flightStartEye] captured, so it fell
-            // through to the cold-open's synthetic swung-off-axis geometry instead of the pose the
-            // user had actually orbited to (#3622). `beginRecenterFlight` now does that job on the
-            // SAME instance, from the dock's onClick above, before `recenterGeneration` even changes.
-            //
+            // The controller owns Recenter. Only a new subject restarts this authored source;
+            // its captured eye is held until the entrance effect starts its progress at zero.
             // ONE instance for the screen, started over for each model rather than rebuilt: since
             // #3932 `SceneView` glides the camera from the pose on screen to a NEW manipulator's
             // pose over 0.6 s. A manipulator rebuilt per model therefore framed the next model
@@ -1577,13 +1569,10 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (homeState != null) 1f else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
+                        if (homeState != null) 1f
+                        else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
-                    distanceOverride = { if (homeState != null) homeDistance else DemoSettings.cameraDistance },
-                    // A pinch publishes its distance to the SAME state the slider writes, so the
-                    // two controls agree and the readout follows the gesture.
-                    onDistanceChange = { setDistance(it) },
                     // The web viewer's floor: the eye stays 2 % of the subject's size above it.
                     minEyeHeight = { liveEyeFloor.value },
                     // ...and looks down at it by a few degrees at least: lower, the lit floor
@@ -1591,6 +1580,36 @@ private fun SingleModelSection(
                     minEyeElevationDegrees = ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
                 )
             }
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = if (homeState == null) "model-viewer" else "model-viewer-home",
+                source = cameraManipulator,
+                homeEye = { aimFraming()?.let { f ->
+                    Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
+                } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f) },
+                homeTarget = livePivot,
+                key = activeModelInstance,
+                contentReady = activeModelInstance != null && framing != null,
+                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
+                framingAlreadyEased = easedFraming.isEasing(framingBlend.value),
+                onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
+                modelCenter = modelCenter,
+                distanceOverride = sliderDistance,
+                minZoomFactor = VIEWER_MIN_ZOOM_FACTOR,
+                maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
+                onDistanceChange = { value ->
+                    val latest = if (homeState != null) homeDistance else DemoSettings.cameraDistance
+                    if (latest == sliderDistance) setDistance(value)
+                },
+                onInteraction = { spinScene = false },
+                constrainEye = { eye, target ->
+                    val pitched = io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
+                    liveEyeFloor.value?.let { floor ->
+                        io.github.sceneview.demo.clampOrbitEyeHeight(
+                            pitched, target, floor, ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
+                        )
+                    } ?: pitched
+                },
+            )
             // A new model on stage: what a rebuilt manipulator used to start from — no orbit, no
             // captured flight, the content it frames. Applied with the node, so the first frame
             // that draws the model is aimed for it.
@@ -1606,18 +1625,28 @@ private fun SingleModelSection(
                     }
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
-                    cameraManipulator.startOver()
+                    io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, roundTripRef.value?.snapshot()?.shown?.position)
                     if (activeModelInstance != null && !restoredOrbit[0]) {
-                        homeState?.eye?.let(cameraManipulator::restoreEye)
+                        homeState?.eye?.let { eye ->
+                            entranceOwner.set(bounds)
+                            homeState.cameraSnapshot?.let(roundTripCamera::restore)
+                                ?: roundTripCamera.restorePose(eye, homeState.pivot ?: livePivot())
+                        }
                         restoredOrbit[0] = true
                     }
                 }
-                cameraManipulatorRef.value = cameraManipulator
+                roundTripRef.value = roundTripCamera
             }
             val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
             androidx.compose.runtime.DisposableEffect(cameraManipulator) {
                 onDispose {
-                    if (liveInstance.value != null) homeState?.eye = cameraManipulator.getTransform().position
+                    if (liveInstance.value != null && homeState != null) {
+                        homeState.entranceProgress = entranceProgress.value
+                        homeState.fitProgress = fitProgress.value
+                        homeState.cameraSnapshot = roundTripCamera.snapshot()
+                        homeState.eye = roundTripCamera.snapshot().shown?.position
+                        homeState.pivot = roundTripCamera.currentTarget()
+                    }
                 }
             }
             // #3543 — the near plane moves with the subject. The library default is 1 cm, which
@@ -1752,8 +1781,9 @@ private fun SingleModelSection(
                     autoCenterContent = false,
                     contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
                     cameraNode = cameraNode,
-                    cameraManipulator = cameraManipulator,
-                    onTouchEvent = { event, _ ->
+                    cameraManipulator = roundTripCamera,
+                    onTouchEvent = { event, hit ->
+                        roundTripCamera.touch(event, hit)
                         if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                             event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
                         ) homeCapture?.onGestureEnd()
@@ -1892,6 +1922,12 @@ private fun SingleModelSection(
             HdPackPerfProbe.start(it.key)
             if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
             homeState?.eye = null
+            homeState?.cameraSnapshot = null
+            homeState?.entranceProgress = null
+            homeState?.fitProgress = null
+            if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
+                roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
+            }
             onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
@@ -2393,6 +2429,14 @@ private fun MultiModelSection(
                 )
             }
             val cameraManipulator = rememberContinuousCameraManipulator().driving(parkManipulator)
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = "model-viewer-park",
+                source = cameraManipulator,
+                homeEye = { parkView.eye },
+                homeTarget = { parkView.target },
+                key = Unit,
+                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
+            )
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 onFrame = firstFrame.onFrame,
@@ -2407,7 +2451,11 @@ private fun MultiModelSection(
                 // models around the origin below, so the composition no longer depends on that
                 // race, and the camera can be aimed at a centre that is known before load.
                 autoCenterContent = false,
-                cameraManipulator = cameraManipulator,
+                cameraManipulator = roundTripCamera,
+                onTouchEvent = { event, hit ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
+                    roundTripCamera.touch(event, hit)
+                },
             ) {
                 // Grove arrangement, centred on the world origin: the hero model at the back of
                 // the formation, the two smaller ones in a front row, every one of them

@@ -222,8 +222,20 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
             elevationDegrees = CameraView.Hero.elevationDegrees,
         )
     }
-    val focusTarget = focus?.let {
-        CameraRig.focusTarget(it, Position(it.groundX, 0f, it.groundZ), subjectExtents.getValue(it).y)
+    // Node → subject, so a tap that lands on one of a model's renderable children still resolves
+    // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
+    // factory during composition and only ever read from a gesture callback.
+    val subjectNodes = remember { mutableMapOf<Node, RigSubject>() }
+
+    /**
+     * Where [subject] stands now: its node's spot on the floor, which Move mode may have dragged
+     * away from the authored one. `null` until the node exists.
+     */
+    fun standingSpot(subject: RigSubject): Position? =
+        subjectNodes.entries.firstOrNull { it.value == subject }?.key?.worldPosition
+
+    fun focusTarget() = focus?.let {
+        CameraRig.focusTarget(it, standingSpot(it) ?: Position(it.groundX, 0f, it.groundZ), subjectExtents.getValue(it).y)
     } ?: sceneTarget
     val focusFit = focus?.let { subjectFits.getValue(it) } ?: sceneFit
 
@@ -232,6 +244,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     val fitRef = rememberUpdatedState(focusFit)
     val sensitivityRef = rememberUpdatedState(sensitivity)
     val inertiaRef = rememberUpdatedState(inertia)
+    val homeRef = rememberUpdatedState { CameraRig.poseFor(CameraView.Hero, focusTarget(), focusFit) }
 
     val rig = remember {
         StudioCameraManipulator(
@@ -244,6 +257,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
             sensitivity = { sensitivityRef.value },
             inertiaEnabled = { inertiaRef.value },
             requestRender = renderInvalidator::requestRender,
+            onHomeRequested = { camera ->
+                selectedView = CameraView.Hero
+                camera.flyTo(homeRef.value(),
+                    durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
+            },
         )
     }
 
@@ -261,18 +279,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
 
     val readout = rememberRigReadout(rig)
 
-    // Node → subject, so a tap that lands on one of a model's renderable children still resolves
-    // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
-    // factory during composition and only ever read from a gesture callback.
-    val subjectNodes = remember { mutableMapOf<Node, RigSubject>() }
-
-    /**
-     * Where [subject] stands now: its node's spot on the floor, which Move mode may have dragged
-     * away from the authored one. `null` until the node exists.
-     */
-    fun standingSpot(subject: RigSubject): Position? =
-        subjectNodes.entries.firstOrNull { it.value == subject }?.key?.worldPosition
-
+    val tapHit = remember { arrayOfNulls<Position>(1) }
     /** Flies to [target]'s [view], keeping the chips and the HUD in step with the camera. */
     val flyTo: (RigSubject?, CameraView) -> Unit = { subject, cameraView ->
         focus = subject
@@ -423,18 +430,35 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 // per-subject focus targets would then point at nothing.
                 autoCenterContent = false,
                 cameraManipulator = rig,
+                onTouchEvent = { event, hit ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                        cinematic = false
+                        rig.cinematic = false
+                        rig.stopInertia()
+                        tapHit[0] = hit?.takeIf { subjectOf(it.nodeOrNull, subjectNodes) != null }?.getPoint()?.let {
+                            Position(it.x, it.y, it.z)
+                        }
+                    }
+                    false
+                },
                 onGestureListener = rememberOnGestureListener(
                     onSingleTapConfirmed = { _, node ->
                         // A tap that lands on a subject flies to it; a tap on the floor or the
                         // sky is not an accident to punish — it leaves the camera alone.
                         subjectOf(node, subjectNodes)?.let { flyTo(it, CameraView.Hero) }
                     },
-                    // This screen deliberately keeps its own meaning for the double-tap: back
-                    // to the whole stage. The SDK's built-in double-tap zoom (#3608) still runs
-                    // first — `onDoubleTapCamera` is dispatched before `listener.onDoubleTap` —
-                    // and this flight then supersedes it, which is exactly the priority a
-                    // consumer callback is supposed to have.
-                    onDoubleTap = { _, _ -> flyTo(null, CameraView.Hero) },
+                    onDoubleTap = { _, _ ->
+                        val home = CameraRig.poseFor(CameraView.Hero, focusTarget(), focusFit)
+                        val before = rig.pose.distance
+                        selectedView = CameraView.Hero
+                        val close = rig.doubleTap(home, tapHit[0],
+                            durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
+                        val accepted = rig.flightDestination ?: rig.pose
+                        io.github.sceneview.demo.ui.viewer.traceDoubleTap(
+                            "camera-gestures", close, before,
+                            accepted.distance, accepted.target,
+                        )
+                    },
                 ),
             ) {
                 PlaneNode(
