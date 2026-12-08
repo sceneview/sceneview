@@ -63,13 +63,6 @@
     "context": "| Build fails: `minCompileSdk` 36 | The Jetpack XR AARs declare `minCompileSdk=36` (and AGP 8.9.1+) in their AAR metadata \u2014 set `compileSdk = 36` or higher |"
   },
   {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 415,
-    "version": "35.6.7",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "- **Emulator**: v35.6.11 (meets the >= 35.6.7 requirement)"
-  },
-  {
     "file": "docs/docs/android-xr.md",
     "line": 17,
     "version": "1.0.0-beta02",
