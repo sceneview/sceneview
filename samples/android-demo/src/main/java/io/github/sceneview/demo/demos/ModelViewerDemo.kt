@@ -1626,7 +1626,7 @@ private fun SingleModelSection(
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
                     io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, roundTripRef.value?.snapshot()?.shown?.position)
-                    if (activeModelInstance != null && !restoredOrbit[0]) {
+                    if (shouldRestoreViewerOrbit(activeModelInstance, restoredOrbit[0])) {
                         homeState?.eye?.let { eye ->
                             entranceOwner.set(bounds)
                             homeState.cameraSnapshot?.let(roundTripCamera::restore)
@@ -2730,3 +2730,7 @@ internal fun viewerHomeFraming(
  * default bulged a car's bonnet towards the lens.
  */
 internal const val VIEWER_FOCAL_LENGTH_MM = 40.0
+
+/** Whether the newly composed instance should restore the saved tab orbit. */
+internal fun shouldRestoreViewerOrbit(activeModelInstance: Any?, restored: Boolean): Boolean =
+    activeModelInstance != null && !restored
