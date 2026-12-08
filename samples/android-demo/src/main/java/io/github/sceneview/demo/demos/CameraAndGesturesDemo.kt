@@ -407,7 +407,9 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                         cinematic = false
                         rig.cinematic = false
                         rig.stopInertia()
-                        tapHit[0] = hit?.getWorldPosition()
+                        tapHit[0] = hit?.takeIf { subjectOf(it.nodeOrNull, subjectNodes) != null }?.getPoint()?.let {
+                            Position(it.x, it.y, it.z)
+                        }
                     }
                     false
                 },
@@ -420,6 +422,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     onDoubleTap = { _, _ ->
                         val home = CameraRig.poseFor(CameraView.Hero, CameraRig.SCENE_TARGET, sceneFit)
                         val eye = CameraRig.eye(rig.pose)
+                        val before = rig.pose.distance
                         val close = io.github.sceneview.demo.ui.viewer.shouldCloseUp(
                             rig.pose.distance, home.distance,
                             dev.romainguy.kotlin.math.length(rig.pose.target - home.target), closeUp[0],
@@ -431,6 +434,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                         val destination = if (close) CameraRig.poseOf(target + (eye - target) * 0.5f, target) else home
                         rig.flyTo(destination,
                             durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
+                        val accepted = rig.flightDestination ?: rig.pose
+                        io.github.sceneview.demo.ui.viewer.traceDoubleTap(
+                            "camera-gestures", close, before,
+                            accepted.distance, accepted.target,
+                        )
                     },
                 ),
             ) {

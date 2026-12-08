@@ -555,12 +555,17 @@ private fun AnimationSection(onBack: () -> Unit) {
         source = scriptedManipulator,
     )
 
-    val freeHomeEye = remember(activeModel) { scriptedManipulator.currentEye() }
+    // The fitted starting shot is independent of the current script and the previous model's
+    // Animatable values (which may still be easing when this composition measures a new subject).
+    val homeYaw = Math.toRadians(ANIMATION_START_YAW_DEGREES.toDouble()).toFloat()
+    val freeHomeEye = target + Position(sin(homeYaw) * baseRadius, baseYHeight, cos(homeYaw) * baseRadius)
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        screen = "animation",
         source = activeManipulator,
         homeEye = freeHomeEye,
         homeTarget = target,
         key = activeModel,
+        onInteraction = { cameraMode = CameraMode.FREE },
     )
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
@@ -919,9 +924,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                 cameraNode = cameraNode,
                 cameraManipulator = roundTripCamera,
                 onTouchEvent = { event, hit ->
-                    val consumed = roundTripCamera.touch(event, hit)
-                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) cameraMode = CameraMode.FREE
-                    consumed
+                    roundTripCamera.touch(event, hit)
                 },
             ) {
                 // The ground the subject walks on: grounded at y = 0 like every subject here.

@@ -279,6 +279,24 @@ final class DemoViewerCameraTests: XCTestCase {
         XCTAssertEqual(camera.requested?.target, fit.target)
     }
 
+    func testManualOrbitThenCloseUpHomeEmptyCloseUpHome() async throws {
+        let camera = DemoViewerCamera()
+        camera.fitTo(home, reduceMotion: true)
+        var orbit = home
+        orbit.azimuth += 1
+        camera.touch()
+        camera.report(orbit)
+        camera.release(reduceMotion: true)
+        for index in 0..<4 {
+            camera.doubleTap(at: .zero, size: CGSize(width: 100, height: 100), entity: nil, reduceMotion: true)
+            try await Task.sleep(for: .milliseconds(100))
+            let pose = try XCTUnwrap(camera.requested)
+            XCTAssertEqual(pose.distance, index % 2 == 0 ? home.distance / 2 : home.distance, accuracy: 1e-4)
+            XCTAssertEqual(pose.target, home.target)
+            XCTAssertEqual(pose.azimuth, index == 0 ? orbit.azimuth : home.azimuth, accuracy: 1e-4)
+        }
+    }
+
     func testRecenterClearsCloseUpForTheNextTap() async throws {
         let camera = DemoViewerCamera()
         camera.fitTo(home, reduceMotion: true)

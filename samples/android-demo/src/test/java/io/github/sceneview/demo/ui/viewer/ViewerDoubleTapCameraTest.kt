@@ -35,9 +35,13 @@ class ViewerDoubleTapCameraTest {
     private val source = FakeCamera(home, target)
     private var user: FakeCamera? = null
     private var homeEye = home
+    private var interactions = 0
+    private val decisions = mutableListOf<Boolean>()
     private fun camera(animated: Boolean = true) = ViewerDoubleTapCamera(
         source = { source }, homeEye = { homeEye }, homeTarget = { target },
         constrainEye = { eye, _ -> eye }, animationsEnabled = { animated },
+        onInteraction = { interactions++ },
+        onDecision = { close, _, _, _ -> decisions += close },
         userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it } },
     )
     private fun tap(camera: ViewerDoubleTapCamera) {
@@ -71,7 +75,7 @@ class ViewerDoubleTapCameraTest {
         assertEye(home, camera)
     }
 
-    @Test fun `first drag has a begin and next double tap returns from an orbit`() {
+    @Test fun `manual orbit then model close up home empty close up home`() {
         val camera = camera()
         camera.getTransform()
         camera.down()
@@ -80,9 +84,24 @@ class ViewerDoubleTapCameraTest {
         assertEquals(1, user!!.updates)
         camera.grabEnd()
         assertEye(Position(4f, 0f, 0f), camera)
+        // Hit a model point away from the home pivot, then return to the original angle.
+        camera.down(Position(1f, 0f, 0f))
+        camera.doubleTapZoom(50, 50, true)
+        camera.stopInertia()
+        land(camera)
+        assertEye(Position(2.5f, 0f, 0f), camera)
         tap(camera)
         land(camera)
         assertEye(home, camera)
+        // Empty space uses the model centre, rather than the previous hit.
+        tap(camera)
+        land(camera)
+        assertEye(Position(0f, 0f, 2f), camera)
+        tap(camera)
+        land(camera)
+        assertEye(home, camera)
+        assertEquals(listOf(true, false, true, false), decisions)
+        assertTrue(interactions > 0)
     }
 
     @Test fun `automatic orbit at home radius still closes in`() {

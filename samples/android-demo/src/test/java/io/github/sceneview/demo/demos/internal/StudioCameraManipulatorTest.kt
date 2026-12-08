@@ -26,6 +26,29 @@ class StudioCameraManipulatorTest {
     )
 
     @Test
+    fun `double tap close up really halves the home radius and returns after stop inertia`() {
+        val home = CameraRig.poseFor(CameraView.Hero, CameraRig.SCENE_TARGET, 4.97f)
+        val rig = StudioCameraManipulator(home, fitDistance = { home.distance })
+        rig.grabBegin(0, 0, false)
+        rig.grabUpdate(120, 0)
+        rig.grabEnd()
+        rig.stopInertia()
+        val eye = CameraRig.eye(rig.pose)
+        val target = home.target
+        val close = CameraRig.poseOf(target + (eye - target) * 0.5f, target)
+        rig.flyTo(close, durationMillis = 450)
+        assertEquals(home.distance * 0.5f, rig.flightDestination!!.distance, 1e-4f)
+        rig.stopInertia()
+        repeat(30) { rig.update(0.02f) }
+        assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
+        rig.flyTo(home, durationMillis = 450)
+        rig.stopInertia()
+        repeat(30) { rig.update(0.02f) }
+        assertEquals(home, rig.pose)
+        assertFalse(rig.isFrameActive)
+    }
+
+    @Test
     fun `touch down stops inertia without cancelling the double tap flight`() {
         val rig = rig()
         val destination = OrbitPose(azimuthDegrees = 90f, elevationDegrees = 20f, distance = 1.5f)

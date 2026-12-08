@@ -1580,6 +1580,7 @@ private fun SingleModelSection(
             }
             val doubleTapFraming = aimFraming()
             val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = if (homeState == null) "model-viewer" else "model-viewer-home",
                 source = cameraManipulator,
                 homeEye = doubleTapFraming?.let { f ->
                     Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
@@ -1625,7 +1626,7 @@ private fun SingleModelSection(
             val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
             androidx.compose.runtime.DisposableEffect(cameraManipulator) {
                 onDispose {
-                    if (liveInstance.value != null) homeState?.eye = cameraManipulator.getTransform().position
+                    if (liveInstance.value != null) homeState?.eye = roundTripCamera.getTransform().position
                 }
             }
             // #3543 — the near plane moves with the subject. The library default is 1 cm, which
@@ -1760,12 +1761,10 @@ private fun SingleModelSection(
                     autoCenterContent = false,
                     contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
                     cameraNode = cameraNode,
-                    cameraManipulator = if (homeState == null) roundTripCamera else cameraManipulator,
+                    cameraManipulator = roundTripCamera,
                     onTouchEvent = { event, hit ->
-                        if (homeState == null) {
-                            roundTripCamera.touch(event, hit)
-                            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
-                        }
+                        roundTripCamera.touch(event, hit)
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
                         if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                             event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
                         ) homeCapture?.onGestureEnd()
@@ -2406,6 +2405,7 @@ private fun MultiModelSection(
             }
             val cameraManipulator = rememberContinuousCameraManipulator().driving(parkManipulator)
             val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = "model-viewer-park",
                 source = cameraManipulator,
                 homeEye = parkView.eye,
                 homeTarget = parkView.target,

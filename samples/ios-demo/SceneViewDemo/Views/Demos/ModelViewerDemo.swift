@@ -1149,9 +1149,8 @@ private struct EntranceStage: View {
             let target = max(controlsCover, pickerCover)
             stage(cover: cover)
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        camera.touch(orbited: value.translation.width * value.translation.width +
-                                     value.translation.height * value.translation.height > 64)
+                    .onChanged { _ in
+                        camera.touch()
                         entrance.stop(settle: true)
                     }
                     .onEnded { _ in camera.release(reduceMotion: reduceMotion) })

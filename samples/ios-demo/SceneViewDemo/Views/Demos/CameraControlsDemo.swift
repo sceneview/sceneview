@@ -87,9 +87,8 @@ struct CameraControlsDemo: View {
                 // Same `.studio` preset as ModelViewerDemo (#2114).
                 .environment(.studio)
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        camera.touch(orbited: value.translation.width * value.translation.width +
-                                     value.translation.height * value.translation.height > 64)
+                    .onChanged { _ in
+                        camera.touch()
                     }
                     .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
                 .simultaneousGesture(MagnifyGesture()

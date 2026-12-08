@@ -81,6 +81,7 @@ class StudioCameraManipulator(
 
     /** `true` while a preset / focus flight is playing. */
     val isFlying: Boolean get() = flightTo != null
+    internal val flightDestination: OrbitPose? get() = flightTo
 
     /** Turntable switch. Enabling it restarts the eased ramp from rest. */
     var cinematic: Boolean = false

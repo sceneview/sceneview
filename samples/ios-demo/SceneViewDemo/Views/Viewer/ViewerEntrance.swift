@@ -360,20 +360,18 @@ final class DemoViewerCamera {
     @ObservationIgnored private(set) var live: SceneCameraPose?
     @ObservationIgnored private var motion: Task<Void, Never>?
     @ObservationIgnored private var closeUp = false
-    @ObservationIgnored private var userOriented = false
     @ObservationIgnored private var touching = false
     @ObservationIgnored private var pendingFit: SceneCameraPose?
 
     func report(_ pose: SceneCameraPose) { live = pose }
     func resumeRotation() { touched = false }
-    func resetCloseUp() { closeUp = false; userOriented = false }
+    func resetCloseUp() { closeUp = false }
     func writeSweep(_ pose: SceneCameraPose) {
         guard !touching, !isMoving else { return }
         requested = pose
     }
 
-    func touch(orbited: Bool = false) {
-        userOriented = userOriented || orbited
+    func touch() {
         touched = true
         touching = true
         motion?.cancel()
@@ -466,9 +464,8 @@ final class DemoViewerCamera {
         touching = false
         guard let home = override ?? home, let current = live ?? requested else { return }
         let nearHome = Self.isNearHome(current, home: home)
-        let close = !closeUp && !userOriented && nearHome
+        let close = !closeUp && nearHome
         closeUp = close
-        userOriented = false
         if close {
             let center = entity?.visualBounds(relativeTo: nil).center ?? home.target
             let target = hit(at: point, size: size, pose: current, entity: entity) ?? center
@@ -480,7 +477,7 @@ final class DemoViewerCamera {
         }
     }
 
-    /// An automatic orbit changes azimuth without changing the starting framing.
+    /// Orbit angle never changes the starting framing, for manual and automatic orbits alike.
     static func isNearHome(_ current: SceneCameraPose, home: SceneCameraPose) -> Bool {
         home.distance.isFinite && home.distance > 0 && current.distance.isFinite &&
             abs(current.distance - home.distance) <= home.distance * 0.1 &&
@@ -522,7 +519,6 @@ final class DemoViewerCamera {
         live = nil
         touched = false
         closeUp = false
-        userOriented = false
         touching = false
         pendingFit = nil
     }
@@ -565,9 +561,8 @@ struct DemoOrbitStage: View {
                     if !Task.isCancelled { revealFallback = true }
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        camera.touch(orbited: value.translation.width * value.translation.width +
-                                     value.translation.height * value.translation.height > 64)
+                    .onChanged { _ in
+                        camera.touch()
                     }
                     .onEnded { _ in camera.release(reduceMotion: reduceMotion || qaMode) })
                 .simultaneousGesture(MagnifyGesture()

@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DoubleTapPolicyTest {
-    @Test fun `home and within ten percent close in regardless of automatic orbit azimuth`() {
-        // Azimuth is deliberately absent: an automatic turntable retains its home framing.
+    @Test fun `home and within ten percent close in regardless of manual or automatic orbit angle`() {
+        // Azimuth is deliberately absent: a manual orbit or automatic turntable retains its home framing.
         assertTrue(shouldCloseUp(4f, 4f, 0f, false))
         assertTrue(shouldCloseUp(4.39f, 4f, 0f, false))
         assertTrue(shouldCloseUp(3.61f, 4f, 0f, false))
