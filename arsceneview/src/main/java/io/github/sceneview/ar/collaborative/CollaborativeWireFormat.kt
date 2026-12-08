@@ -261,10 +261,7 @@ public object CollaborativeWireFormat {
         val type = stringField(trimmed, "type") ?: return null
         val peer = stringField(trimmed, "peer") ?: return null
         return when (type) {
-            TYPE_HELLO -> CollaborativeMessage.Hello(
-                peerId = peer,
-                displayName = stringField(trimmed, "name") ?: peer,
-            )
+            TYPE_HELLO -> parseHello(trimmed, peer)
             TYPE_BYE -> CollaborativeMessage.Bye(peerId = peer)
             TYPE_ANCHOR -> parseAnchor(trimmed, peer)
             TYPE_POSE -> parsePose(trimmed, peer)
@@ -274,13 +271,25 @@ public object CollaborativeWireFormat {
         }
     }
 
+    private fun parseHello(line: String, peer: String): CollaborativeMessage? {
+        // No name at all falls back to the peer id. A name that is there but
+        // unreadable (a malformed escape, no closing quote) is a bad line.
+        val name = if (hasField(line, "name")) {
+            stringField(line, "name") ?: return null
+        } else {
+            peer
+        }
+        return CollaborativeMessage.Hello(peerId = peer, displayName = name)
+    }
+
     private fun parseAnchor(line: String, peer: String): CollaborativeMessage? {
         val id = stringField(line, "id") ?: return null
-        return CollaborativeMessage.SharedAnchor(
-            peerId = peer,
-            cloudAnchorId = id,
-            name = stringField(line, "name") ?: id,
-        )
+        val name = if (hasField(line, "name")) {
+            stringField(line, "name") ?: return null
+        } else {
+            id
+        }
+        return CollaborativeMessage.SharedAnchor(peerId = peer, cloudAnchorId = id, name = name)
     }
 
     private fun parsePose(line: String, peer: String): CollaborativeMessage? {

@@ -404,6 +404,12 @@ class CollaborativeWireFormatTest {
                 "{\"type\":\"hello\",\"peer\":\"x\",\"name\":\"\\u-123\"}",
             ),
         )
+        // An optional field that is present but unreadable is not "absent".
+        assertNull(
+            CollaborativeWireFormat.parse(
+                "{\"type\":\"anchor\",\"peer\":\"x\",\"id\":\"ca\",\"name\":\"\\uZZZZ\"}",
+            ),
+        )
         // In the peer id too, which is read before the message type is known.
         assertNull(CollaborativeWireFormat.parse("{\"type\":\"bye\",\"peer\":\"\\u12G4\"}"))
     }
