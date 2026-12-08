@@ -25,18 +25,25 @@
     });
   }
 
-  /* 2. Hero 3D Cube parallax */
+  /* 2. Hero 3D Cube mouse parallax & scroll-reactive depth */
   const hero = document.querySelector('.hero-v5');
   if (hero && !reducedMotion.matches) {
     let raf = 0;
-    let targetX = 50, targetY = 42, rotX = 0, rotY = 0;
+    let targetX = 50, targetY = 42, rotX = 0, rotY = 0, scrollP = 0;
     const apply = () => {
       raf = 0;
       hero.style.setProperty('--mx', `${targetX.toFixed(1)}%`);
       hero.style.setProperty('--my', `${targetY.toFixed(1)}%`);
       hero.style.setProperty('--rx', `${rotX.toFixed(2)}deg`);
       hero.style.setProperty('--ry', `${rotY.toFixed(2)}deg`);
+      hero.style.setProperty('--scroll-p', scrollP.toFixed(3));
     };
+    const updateScroll = () => {
+      const h = Math.max(hero.offsetHeight || 720, 480);
+      scrollP = Math.min(1, Math.max(0, window.scrollY / h));
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    window.addEventListener('scroll', updateScroll, {passive: true});
     hero.addEventListener('pointermove', event => {
       if (event.pointerType === 'touch') return;
       const rect = hero.getBoundingClientRect();
@@ -53,6 +60,8 @@
       targetX = 50; targetY = 42; rotX = 0; rotY = 0;
       if (!raf) raf = requestAnimationFrame(apply);
     }, {passive: true});
+    window.addEventListener('pagehide', () => window.removeEventListener('scroll', updateScroll), {once: true});
+    updateScroll();
   }
 
   /* 3. Resolve {{SCENEVIEW_VERSION}} in hero install tabs on local dev and wire quick install tabs */

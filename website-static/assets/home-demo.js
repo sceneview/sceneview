@@ -12,7 +12,6 @@
   const models = {
     ChronographWatch: {poster: 'ChronographWatch', posterSrc: '/assets/demos-v4/thumb-web-demo.webp', label: 'Chronograph Watch'},
     dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},
-    canon_eos_rp_v2: {poster: 'canon_eos_rp_v2', label: 'Canon EOS RP Camera'},
     moto_helmet_v2: {poster: 'moto_helmet_v2', label: 'Moto Helmet'},
     SunglassesKhronos: {poster: 'SunglassesKhronos', label: 'Sunglasses'},
     MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Materials Shoe'},
