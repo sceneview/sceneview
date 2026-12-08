@@ -198,7 +198,9 @@ final class RerunStageRenderer {
         let whole = session.whole
         // The recording is immutable: sample and sort clouds only when visibility changes.
         if framingHidden != session.hidden {
-            framingBounds = RerunGeometry.subjectBounds(whole, dense: session.pack.dense, hidden: session.hidden)
+            // The dense cloud is not drawn by this stage yet (RerunPack.dense), so it is not framed:
+            // pass `dense:` once it is.
+            framingBounds = RerunGeometry.subjectBounds(whole, hidden: session.hidden)
             framingHidden = session.hidden
         }
         let bounds = framingBounds

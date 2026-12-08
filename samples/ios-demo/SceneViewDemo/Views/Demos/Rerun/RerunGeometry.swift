@@ -499,7 +499,7 @@ enum RerunGeometry {
         for a in 0..<3 {
             let axis = (0..<samples).map { i in
                 positions[positions.startIndex + i * count / samples][a]
-            }.sorted()
+            }.sorted { !$1.isTotallyOrdered(belowOrEqualTo: $0) } // NaN last, as Kotlin's sort
             lo[a] = axis[cut]
             hi[a] = axis[samples - 1 - cut]
         }
