@@ -1281,8 +1281,12 @@ private fun SingleModelSection(
                 // cold-open's synthetic swung-off-axis pose (#3622). The camera then holds that
                 // pose until the flight actually starts — a frame or more later, or only once the
                 // model being loaded is measured — instead of showing the resting pose meanwhile.
-                // QA mode lands at once, as every flight there does.
-                cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
+                // Home never resets entrance progress, so it must release the source at once.
+                cameraManipulatorRef.value?.beginRecenterFlight(
+                    holdUntilFlight = io.github.sceneview.demo.ui.viewer.holdViewerRecenter(
+                        isHomeScene = homeState != null, qaMode = DemoSettings.qaMode,
+                    ),
+                )
                 // Recenter drops the zoom override too (#3403) — the camera returning to its
                 // framed home pose while keeping a 4x zoom is not "recentred".
                 setDistance(null)

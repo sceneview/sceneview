@@ -232,7 +232,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     val fitRef = rememberUpdatedState(focusFit)
     val sensitivityRef = rememberUpdatedState(sensitivity)
     val inertiaRef = rememberUpdatedState(inertia)
-    val homeRef = rememberUpdatedState(CameraRig.poseFor(CameraView.Hero, sceneTarget, sceneFit))
+    val homeRef = rememberUpdatedState(CameraRig.poseFor(CameraView.Hero, focusTarget, focusFit))
 
     val rig = remember {
         StudioCameraManipulator(
@@ -246,7 +246,6 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
             inertiaEnabled = { inertiaRef.value },
             requestRender = renderInvalidator::requestRender,
             onHomeRequested = { camera ->
-                focus = null
                 selectedView = CameraView.Hero
                 camera.flyTo(homeRef.value,
                     durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
@@ -449,9 +448,8 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                         subjectOf(node, subjectNodes)?.let { flyTo(it, CameraView.Hero) }
                     },
                     onDoubleTap = { _, _ ->
-                        val home = CameraRig.poseFor(CameraView.Hero, sceneTarget, sceneFit)
+                        val home = CameraRig.poseFor(CameraView.Hero, focusTarget, focusFit)
                         val before = rig.pose.distance
-                        focus = null
                         selectedView = CameraView.Hero
                         val close = rig.doubleTap(home, tapHit[0],
                             durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)

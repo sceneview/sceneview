@@ -166,4 +166,31 @@ class EntranceCameraManipulatorRecenterTest {
         eye = restingEye
         assertPositionEquals(restingEye, manipulator.getTransform().position)
     }
+    @Test
+    fun `home close up reset never holds constant entrance progress and follows live framing`() {
+        var eye = restingEye
+        var pivot = target
+        var distance: Float? = 1f
+        val source = EntranceCameraManipulator(
+            eye = { eye }, target = { pivot }, progress = { 1f },
+            distanceOverride = { distance },
+        )
+        val camera = io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera(
+            source = { source }, homeEye = { eye }, homeTarget = { pivot },
+            distanceOverride = { distance }, onDistanceChange = { distance = it },
+            animationsEnabled = { true },
+        )
+        assertPositionEquals(Position(0f, 0f, 1f), camera.getTransform().position)
+        // Same dock ordering as ModelViewerDemo: capture source, clear distance, then recenter.
+        source.beginRecenterFlight(io.github.sceneview.demo.ui.viewer.holdViewerRecenter(true, false))
+        distance = null
+        camera.recenter()
+        repeat(12) { camera.update(0.05f); camera.getTransform() }
+        assertPositionEquals(restingEye, camera.getTransform().position)
+        eye = Position(0f, 1f, 3f)
+        pivot = Position(0f, 1f, 0f)
+        assertPositionEquals(eye, camera.getTransform().position)
+        assertEquals(null, distance)
+    }
+
 }

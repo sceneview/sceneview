@@ -563,6 +563,7 @@ private fun AnimationSection(onBack: () -> Unit) {
         homeEye = { freeHomeEye },
         homeTarget = { target },
         key = activeModel,
+        easeContentChanges = true,
         onGesture = { cameraMode = CameraMode.FREE },
     )
     val firstFrame = rememberFirstFrameState(engine)

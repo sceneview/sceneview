@@ -376,4 +376,108 @@ class ViewerDoubleTapCameraTest {
         tap(camera)
         assertEye(home, camera)
     }
+    @Test fun `Tracking return holds live home despite a stale real continuity source`() {
+        var now = 0L
+        val tracking = FakeCamera(Position(4f, 1f, 0f), target)
+        val continuity = io.github.sceneview.demo.ContinuousCameraManipulator(
+            pivot = { target }, nanoTime = { now },
+        )
+        continuity.drive(tracking)
+        val camera = ViewerDoubleTapCamera(
+            source = { continuity }, homeEye = { homeEye }, homeTarget = { target },
+            onGesture = { tracking.eye = homeEye },
+            animationsEnabled = { true },
+            userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot) },
+        )
+        camera.getTransform()
+        camera.doubleTapZoom(0, 0, false)
+        // Tracking turns off; the real source sees no getTransform during the 450 ms return.
+        repeat(30) { now += 16_666_667L; camera.update(1f / 60f) }
+        assertFalse(camera.isFlying)
+        assertTrue(dev.romainguy.kotlin.math.length(continuity.getTransform().position - homeEye) > 1f)
+        repeat(120) {
+            now += 16_666_667L
+            continuity.getTransform()
+            camera.update(1f / 60f)
+            assertEye(homeEye, camera)
+        }
+        assertFalse(camera.isFrameActive)
+        target = Position(0f, 0.6f, 0f)
+        homeEye += target
+        assertEye(homeEye, camera)
+        assertEquals(target, camera.currentTarget())
+    }
+
+    @Test fun `roof close up constrains destination before the last flight frame`() {
+        val camera = ViewerDoubleTapCamera(
+            source = { source }, homeEye = { homeEye }, homeTarget = { target },
+            animationsEnabled = { true },
+            constrainEye = { eye, pivot -> io.github.sceneview.demo.clampOrbitEyeHeight(
+                io.github.sceneview.demo.clampOrbitEyePitch(eye, pivot), pivot, 0f, 1f,
+            ) },
+            userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot) },
+        )
+        camera.getTransform()
+        val roof = Position(0f, 2f, 0f)
+        camera.down(roof)
+        camera.doubleTapZoom(0, 0, true)
+        repeat(8) { camera.update(0.05f); camera.getTransform() }
+        camera.update(0.049f)
+        val before = camera.getTransform().position
+        camera.update(0.002f)
+        val after = camera.getTransform().position
+        assertTrue(dev.romainguy.kotlin.math.length(after - before) < 0.001f)
+        assertTrue(after.y > roof.y)
+    }
+
+    @Test fun `new animation subject resumes through an ease from the displayed gesture`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.grabBegin(0, 0, false)
+        camera.grabUpdate(50, 0)
+        camera.grabEnd()
+        val before = camera.getTransform()
+        homeEye = Position(0f, 1f, 6f)
+        source.eye = homeEye
+        camera.resumeSource()
+        assertEye(before.position, camera)
+        land(camera)
+        assertEye(homeEye, camera)
+    }
+
+    @Test fun `Explore first touch stops the real spin with no residual rotation`() {
+        val spin = io.github.sceneview.demo.OrbitSpin()
+        var touched = false
+        val orbit = io.github.sceneview.demo.HeroOrbitCameraManipulator(
+            yawProvider = { spin.yawDegrees }, radius = 4f, yHeight = 1f,
+            target = target, spin = spin, spinDegreesPerSecond = { if (touched) 0f else 18f },
+        )
+        val camera = ViewerDoubleTapCamera(
+            source = { orbit }, homeEye = { homeEye }, homeTarget = { target },
+            onInteraction = { touched = true; spin.reset(spin.yawDegrees) },
+        )
+        repeat(60) { orbit.update(1f / 60f) }
+        assertTrue(spin.degreesPerSecond > 0f)
+        camera.getTransform()
+        camera.down()
+        val yaw = spin.yawDegrees
+        repeat(120) { camera.update(1f / 60f); camera.getTransform() }
+        assertEquals(yaw, spin.yawDegrees, 0f)
+        assertEquals(0f, spin.degreesPerSecond, 0f)
+    }
+
+    @Test fun `slider still applies immediately after a return to the live home`() {
+        val camera = camera(animated = false)
+        camera.getTransform()
+        tap(camera)
+        tap(camera)
+        camera.up()
+        externalDistance = 3f
+        assertEye(Position(0f, 0f, 3f), camera)
+        val count = creations
+        externalDistance = 2.5f
+        assertEye(Position(0f, 0f, 2.5f), camera)
+        assertEquals(count, creations)
+    }
+
 }
