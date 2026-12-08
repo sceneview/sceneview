@@ -1,0 +1,1 @@
+Website v5.2 fixes horizontal section centering (`max-width: var(--grid)`), expands the scroll-reactive 3D cube hero across the full viewport, and puts Jetpack Compose code directly above the live 3D/AR stage for instant 2-second clarity.

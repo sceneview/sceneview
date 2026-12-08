@@ -185,6 +185,14 @@
 <button type="button" class="hero-mode-tab" role="tab" id="hm-circuit" aria-controls="hero-panel-circuit" aria-selected="false" tabindex="-1" data-key="circuit">Night Circuit (Rain)</button>
 <button type="button" class="hero-mode-tab" role="tab" id="hm-cube" aria-controls="hero-panel-cube" aria-selected="false" tabindex="-1" data-key="cube">SceneView 3D Cube</button>
 </div>
+<div class="hero-relight-code">
+<div class="hero-relight-code-bar"><span>Jetpack Compose → Live 3D / AR Render</span><button class="hero-copy-btn" type="button" data-relight-copy data-copy-text="">Copy</button></div>
+<pre tabindex="0"><code><span class="f">SceneView</span>(
+    environment = <span class="f">rememberHDREnvironment</span>(envLoader, <span class="s" data-relight-env>"environments/studio_neutral.hdr"</span>),
+    mainLightNode = <span class="f">rememberMainLightNode</span>(engine) { <span data-relight-light>intensity = 90_000f</span> },
+    renderQuality = RenderQuality.<span class="k" data-relight-quality>Default</span>
+) { <span class="f">ModelNode</span>(modelInstance = sceneNode) <span class="c" data-relight-wire hidden>// PrimitiveType.LINES</span> }</code></pre>
+</div>
 <div id="hero-panel-dragon" role="tabpanel" aria-labelledby="hm-dragon" class="hero-stage-viewport">
 <video id="dragon-hero-video" class="hero-stage-video" src="/assets/home/dragon-hero.mp4" data-sound-src="/assets/home/dragon-showcase.mp4" poster="/assets/home/dragon-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Living AR Dragon anchored at 1:1 scale on a real room floor using ARCore and Filament"></video>
 <div class="hero-stage-grade" aria-hidden="true"></div>
@@ -206,28 +214,15 @@
 <div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span data-hero-hud-label>SceneView 3D Cube · Studio Neutral</span></div>
 </div>
 <div class="hero-relight" data-hero-relight>
-<div class="hero-relight-top">
-<span class="hero-relight-title">Studio Relight</span>
-<div class="hero-relight-toggles">
-<button type="button" class="relight-pill" aria-pressed="false" data-relight-wireframe>Wireframe</button>
-<button type="button" class="relight-pill" aria-pressed="true" data-relight-play><span>Pause</span></button>
-</div>
-</div>
 <div class="hero-relight-moods" role="radiogroup" aria-label="Studio lighting mood">
 <button type="button" class="mood-chip" role="radio" aria-checked="true" data-mood="neutral"><span class="swatch swatch--neutral" aria-hidden="true"></span>Neutral</button>
 <button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="golden"><span class="swatch swatch--golden" aria-hidden="true"></span>Golden</button>
 <button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="neon"><span class="swatch swatch--neon" aria-hidden="true"></span>Cyber Neon</button>
 <button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="gallery"><span class="swatch swatch--gallery" aria-hidden="true"></span>Gallery</button>
 </div>
-<div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · Live Scene</span><button class="hero-copy-btn" type="button" data-relight-copy data-copy-text="">Copy</button></div>
-<pre tabindex="0"><code><span class="f">SceneView</span>(
-    environment = <span class="f">rememberHDREnvironment</span>(envLoader, <span class="s" data-relight-env>"environments/studio_neutral.hdr"</span>),
-    mainLightNode = <span class="f">rememberMainLightNode</span>(engine) { <span data-relight-light>intensity = 90_000f</span> },
-    renderQuality = RenderQuality.<span class="k" data-relight-quality>Default</span>
-) {
-    <span class="f">ModelNode</span>(modelInstance = sceneNode) <span class="c" data-relight-wire hidden>// PrimitiveType.LINES</span>
-}</code></pre>
+<div class="hero-relight-toggles">
+<button type="button" class="relight-pill" aria-pressed="false" data-relight-wireframe>Wireframe</button>
+<button type="button" class="relight-pill" aria-pressed="true" data-relight-play><span>Pause</span></button>
 </div>
 </div>
 </div>
