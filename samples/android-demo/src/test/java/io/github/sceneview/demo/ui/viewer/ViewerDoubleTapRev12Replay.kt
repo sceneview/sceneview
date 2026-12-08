@@ -50,7 +50,7 @@ internal fun rev12NativeFactory(min: Float, max: Float): (Position, Position, Fl
     // Same bounds as production CanonicalNativeCamera: min / k0, max / k0.
     Rev12Native(eye, pivot).also { val d = length(eye - pivot); it.minZoomDistanceFactor = min / d; it.maxZoomDistanceFactor = max / d }
 }
-internal class Rev12Frame(val eye: Position, val fwd: Position, val pivot: Position, val ev: String, val state: String)
+internal class Rev12Frame(val eye: Position, val fwd: Position, val pivot: Position, val ev: String, val state: String, val sourceEye: Position? = null)
 internal fun rev12Format(p: Position) = "(%.3f, %.3f, %.3f)".format(p.x, p.y, p.z)
 private fun rev12Float(v: Float) = "%.4f".format(v)
 
@@ -62,13 +62,15 @@ internal abstract class Rev12Replay {
     abstract val camera: ViewerDoubleTapCamera
     abstract fun pre()
     abstract fun recompose()
+    /** The screen source's own eye this frame, read after the controller (side-effect free), to tell its authored motion from a controller cut. */
+    open fun sourceEye(): Position? = null
     fun ev(s: String) { pendingEv += "$s;"; log += "t=${recs.size} $s" }
     fun st() = when (val s = camera.state) { is ViewerDoubleTapCamera.State.Flying -> "Flying(${s.kind})"; is ViewerDoubleTapCamera.State.Free -> "Free"; is ViewerDoubleTapCamera.State.AtHome -> "AtHome"; else -> s.toString() }
     open fun tick() {
         pre()
         camera.update(REV12_DT)
         val t = camera.getTransform()
-        recs += Rev12Frame(t.position, Position(-t.z.x, -t.z.y, -t.z.z), camera.currentTarget(), pendingEv, st())
+        recs += Rev12Frame(t.position, Position(-t.z.x, -t.z.y, -t.z.z), camera.currentTarget(), pendingEv, st(), sourceEye())
         pendingEv = ""
         recompose()
         val p = ArrayList(post); post.clear(); p.forEach { it() }
@@ -134,6 +136,7 @@ internal class Rev12ModelReplay(val homeStage: Boolean = false, first: Rev12Subj
     var effectWait = -1; var clock = -1f
     var pendingLoad: Rev12Subject? = null; var loadIn = -1
     var framing: (() -> Unit)? = null
+    override fun sourceEye(): Position = entrance.getTransform().position
     val entrance = EntranceCameraManipulator(eye = { home }, target = { target },
         progress = { if (homeStage) 1f else if (owner === manipulatorContent) entranceProgress else 0f },
         fitDistance = { subject?.fit ?: 1.4f }, minEyeHeight = { eyeFloor }, minEyeElevationDegrees = 8f)

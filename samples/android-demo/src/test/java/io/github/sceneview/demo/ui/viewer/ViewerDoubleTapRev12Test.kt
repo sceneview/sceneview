@@ -70,10 +70,21 @@ class ViewerDoubleTapRev12Test {
         r.run(21)
         val landed = r.recs.size
         r.run(200)
-        val i = (landed until r.recs.size).first { r.recs[it - 1].state == "Flying(ToSource)" && r.recs[it].state == "Presenting" } + 1
-        val a = r.recs[i - 1]; val b = r.recs[i]
-        assertTrue("source handoff radius ${radius(a)} -> ${radius(b)}; eye step=${length(b.eye - a.eye) / radius(a)} radii",
-            length(b.eye - a.eye) <= radius(a) * 6f * REV12_DT)
+        // The handoff itself: the last Flying(ToSource) picture, then the first Presenting one.
+        // Presenting returns the source as it is (design, Presenting row), so the authored
+        // entrance's own speed is not the controller's to budget. What the controller adds on top
+        // of that motion at the handoff is: it must stay within the out-of-flight budget
+        // (6 radii/s). The 313da28 bounded destination added a 2.88 -> 4.67 cut here.
+        val h = (landed until r.recs.size).first { r.recs[it - 1].state == "Flying(ToSource)" && r.recs[it].state == "Presenting" }
+        val a = r.recs[h - 1]; val b = r.recs[h]
+        val sa = a.sourceEye!!; val sb = b.sourceEye!!
+        assertEquals("Presenting shows the source as it is", 0f, length(b.eye - sb), radius(b) * 1e-4f)
+        val added = length((b.eye - a.eye) - (sb - sa))
+        assertTrue("source handoff radius ${radius(a)} -> ${radius(b)}; added step=${added / radius(a)} radii (source own step=${length(sb - sa) / radius(a)})",
+            added <= radius(a) * 6f * REV12_DT)
+        // And no frame after it, while the source presents, departs from the source.
+        for (i in h until r.recs.size) if (r.recs[i].state == "Presenting")
+            assertEquals("frame $i left the source", 0f, length(r.recs[i].eye - r.recs[i].sourceEye!!), radius(r.recs[i]) * 1e-4f)
     }
 
     @Test fun nullableKeyAfterLongLoadKeepsGazeContinuous() {
