@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -60,6 +61,7 @@ import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.rememberCameraManipulator
@@ -86,24 +88,17 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * The subject: the Rivet Aiden armchair (Amazon Berkeley Objects, CC-BY 4.0), a real catalogue
- * piece, the object a furniture retailer shows from two angles at once. It replaced the
- * motorcycle helmet (2026-11-29 asset bar).
- */
-private const val HELMET_ASSET = "models/khronos_car_concept.glb"
+/** The camera subject is shared by the main view and the secondary view. */
+private val SUBJECT_ASSET = DemoSubjects.secondaryCamera.assetPath
 
-/**
- * The armchair's largest side (its width), in metres; it stands on the floor. The stage is a
- * tabletop model of a room, so the 93 cm chair is drawn at the 0.5 m the stage was framed for.
- */
-private const val HELMET_SIZE = 0.5f
+/** Normalised studio size, shared by both views' framing and picking. */
+private const val SUBJECT_SIZE = 0.5f
 
-/** How far from the centre a tap can walk the helmet: both cameras keep the whole stage in frame. */
+/** How far from the centre a tap can walk the subject: both cameras keep the whole stage in frame. */
 private const val STAGE_HALF_EXTENT = 0.35f
 
-/** A tap whose ray passes this close to the helmet's centre turns it rather than moving it. */
-private const val HELMET_PICK_RADIUS = 0.2f
+/** A tap whose ray passes this close to the subject's centre turns it rather than moving it. */
+private const val SUBJECT_PICK_RADIUS = 0.2f
 
 /** How long an edit takes to play out, in both views at once. */
 private const val EDIT_GLIDE_MILLIS = 450
@@ -132,7 +127,7 @@ private const val GRID_LINE_HEIGHT = 0.002f
 /**
  * Secondary camera (picture-in-picture) demo.
  *
- * Two [SceneView]s share the same engine/loaders and render the helmet
+ * Two [SceneView]s share the same engine/loaders and render the subject
  * simultaneously:
  *  - the main view uses the default orbital camera (user-interactive),
  *  - the small PiP overlay binds a dedicated [rememberCameraNode] and is
@@ -142,11 +137,11 @@ private const val GRID_LINE_HEIGHT = 0.002f
  * per-instance `cameraNode` binding is genuinely independent of the main view:
  *
  *  - **Fixed angles** (Top / Side / Front / Corner) park the PiP at a static
- *    eye position, so the inset shows the helmet from an angle the user has
+ *    eye position, so the inset shows the subject from an angle the user has
  *    not orbited the main view to.
  *  - **Orbit** runs an [LaunchedEffect] frame loop that continuously sweeps
  *    `pipCameraNode.position` around the model. The PiP keeps flying around
- *    the helmet on its own *while the user drags the main view* — the most
+ *    the subject on its own *while the user drags the main view* — the most
  *    direct demonstration of why you would reach for a second `cameraNode`:
  *    one scene, two cameras moving fully independently.
  *
@@ -160,7 +155,7 @@ private const val GRID_LINE_HEIGHT = 0.002f
  *     the GLB is parsed ONCE and the two instances share the asset's mesh /
  *     material / texture GPU resources, while each carries its own root
  *     entity hierarchy, so the two ModelNodes destroy distinct roots and
- *     never double-free. (See [rememberInstancedHelmet].)
+ *     never double-free. (See [rememberInstancedSubject].)
  *
  *  2. The PiP SceneView passes `cameraManipulator = null`. Without it, the
  *     SceneView frame loop (`SceneView.kt`) writes
@@ -169,14 +164,14 @@ private const val GRID_LINE_HEIGHT = 0.002f
  *     The chips would fire and the PiP would visually freeze at the
  *     manipulator's home position.
  *
- * Both views draw one shared scene state (#4083): the helmet's position on the
- * floor and its heading. A tap in either view — on the floor to walk the helmet
- * there, on the helmet to turn it — writes that state, so an edit made through
+ * Both views draw one shared scene state (#4083): the subject's position on the
+ * floor and its heading. A tap in either view — on the floor to walk the subject
+ * there, on the subject to turn it — writes that state, so an edit made through
  * one camera is visibly applied in the other. Each tap is resolved against the
  * tapped view's own camera (`View.screenToRay`), which is the other half of the
  * lesson: picking works per view, whichever camera the user is looking through.
  *
- * Both views also share one environment (studio IBL + themed stage sky), so it is
+ * Both views also share one environment (showroom IBL + themed stage sky), so it is
  * built once rather than once per SceneView; the stage fog is per view.
  *
  * The PiP uses [SurfaceType.TextureSurface] so it composites correctly over
@@ -193,7 +188,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Both views stand the helmet on the same floor under a themed stage sky (#4083): the
+    // Both views stand the subject on the same floor under a themed stage sky (#4083): the
     // neutral grey void this replaced gave neither camera a ground to read the other's edit
     // against. The skybox and IBL are shared; the fog is per view, because it lives on the view.
     val mainView = rememberView(engine)
@@ -205,7 +200,13 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     StageSkyFog(mainView, sky, renderInvalidator::requestRender)
     StageSkyFog(pipView, sky, pipRenderInvalidator::requestRender)
     val firstFrame = rememberFirstFrameState(engine)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.secondaryCamera.environmentPath(showroomIsDark()),
+        requestRender = {
+            renderInvalidator.requestRender()
+            pipRenderInvalidator.requestRender()
+        },
+    )
     val environment = remember(baseEnvironment, stageSkybox) {
         baseEnvironment.copy(skybox = stageSkybox)
     }
@@ -224,37 +225,37 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     }
 
     // One GLB parse, two resource-sharing instances — see invariant #1.
-    val helmet = rememberInstancedHelmet(modelLoader, count = 2)
-    val instances = helmet?.getOrNull().orEmpty()
+    val subject = rememberInstancedSubject(modelLoader, count = 2)
+    val instances = subject?.getOrNull().orEmpty()
     val mainInstance = instances.getOrNull(0)
     val pipInstance = instances.getOrNull(1)
 
     var cameraPreset by rememberSaveable { mutableStateOf(CameraPreset.CORNER) }
 
-    // The one scene state both views draw (#4083): where the helmet stands and which way it
+    // The one scene state both views draw (#4083): where the subject stands and which way it
     // faces. A tap in either view writes it and both views render it, so an edit made through
     // one camera shows up in the other at once — one scene, two cameras, not two copies.
-    var helmetX by rememberSaveable { mutableFloatStateOf(0f) }
-    var helmetZ by rememberSaveable { mutableFloatStateOf(0f) }
-    var helmetYaw by rememberSaveable { mutableFloatStateOf(0f) }
+    var subjectX by rememberSaveable { mutableFloatStateOf(0f) }
+    var subjectZ by rememberSaveable { mutableFloatStateOf(0f) }
+    var subjectYaw by rememberSaveable { mutableFloatStateOf(0f) }
     var lastEdit by rememberSaveable { mutableStateOf<EditSource?>(null) }
-    val animatedX by animateFloatAsState(helmetX, tween(EDIT_GLIDE_MILLIS), label = "helmetX")
-    val animatedZ by animateFloatAsState(helmetZ, tween(EDIT_GLIDE_MILLIS), label = "helmetZ")
-    val animatedYaw by animateFloatAsState(helmetYaw, tween(EDIT_GLIDE_MILLIS), label = "helmetYaw")
-    val helmetPosition = Position(animatedX, 0f, animatedZ)
-    val helmetRotation = Rotation(y = animatedYaw)
+    val animatedX by animateFloatAsState(subjectX, tween(EDIT_GLIDE_MILLIS), label = "subjectX")
+    val animatedZ by animateFloatAsState(subjectZ, tween(EDIT_GLIDE_MILLIS), label = "subjectZ")
+    val animatedYaw by animateFloatAsState(subjectYaw, tween(EDIT_GLIDE_MILLIS), label = "subjectYaw")
+    val subjectPosition = Position(animatedX, 0f, animatedZ)
+    val subjectRotation = Rotation(y = animatedYaw)
 
-    // A tap on the helmet turns it a quarter turn; a tap on the floor walks it there, kept on
+    // A tap on the subject turns it a quarter turn; a tap on the floor walks it there, kept on
     // the stage so neither camera loses it. Resolved against the tapped view's own camera.
     fun edit(view: View, xPx: Float, yPx: Float, source: EditSource) {
         val ray = view.screenToRay(xPx, yPx) ?: return
-        val centre = Float3(helmetX, HELMET_SIZE / 2f, helmetZ)
-        if (rayPassesWithin(ray, centre, HELMET_PICK_RADIUS)) {
-            helmetYaw += 90f
+        val centre = Float3(subjectX, SUBJECT_SIZE / 2f, subjectZ)
+        if (rayPassesWithin(ray, centre, SUBJECT_PICK_RADIUS)) {
+            subjectYaw += 90f
         } else {
             val floorHit = rayHitsFloor(ray) ?: return
-            helmetX = floorHit.x.coerceIn(-STAGE_HALF_EXTENT, STAGE_HALF_EXTENT)
-            helmetZ = floorHit.z.coerceIn(-STAGE_HALF_EXTENT, STAGE_HALF_EXTENT)
+            subjectX = floorHit.x.coerceIn(-STAGE_HALF_EXTENT, STAGE_HALF_EXTENT)
+            subjectZ = floorHit.z.coerceIn(-STAGE_HALF_EXTENT, STAGE_HALF_EXTENT)
         }
         lastEdit = source
     }
@@ -290,13 +291,13 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         }
     }
 
-    // "Scene ready" is two views of one helmet (#4459): both instances and their textures, and
+    // "Scene ready" is two views of one subject (#4459): both instances and their textures, and
     // the inset having presented a frame that carries its own.
-    var insetShowsHelmet by remember { mutableStateOf(false) }
+    var insetShowsSubject by remember { mutableStateOf(false) }
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instances.size == 2)
-    firstFrame.holdUntil(landed = insetShowsHelmet, what = "inset view")
-    LaunchedEffect(helmet, firstFrame) {
-        if (helmet?.isFailure == true) firstFrame.reportContentFailed()
+    firstFrame.holdUntil(landed = insetShowsSubject, what = "inset view")
+    LaunchedEffect(subject, firstFrame) {
+        if (subject?.isFailure == true) firstFrame.reportContentFailed()
     }
 
     DemoScaffold(
@@ -306,13 +307,13 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         bottomOverlay = {
-            // No helmet, nothing to move: the stage already says the load failed.
-            if (helmet?.isFailure != true) {
+            // No subject, nothing to move: the stage already says the load failed.
+            if (subject?.isFailure != true) {
                 DemoStatusBanner(
                     text = when (lastEdit) {
                         EditSource.MAIN -> stringResource(R.string.demo_secondary_camera_status_main_edit)
                         EditSource.PIP -> stringResource(R.string.demo_secondary_camera_status_pip_edit)
-                        null -> stringResource(R.string.demo_secondary_camera_status_prompt)
+                        null -> stringResource(R.string.demo_secondary_camera_status_prompt, DemoSubjects.secondaryCamera.displayName)
                     },
                     tone = DemoStatusTone.Guidance,
                 )
@@ -354,13 +355,13 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             }
             OutlinedButton(
                 onClick = {
-                    helmetX = 0f
-                    helmetZ = 0f
-                    helmetYaw = 0f
+                    subjectX = 0f
+                    subjectZ = 0f
+                    subjectYaw = 0f
                     lastEdit = null
                 },
                 enabled = lastEdit != null,
-            ) { Text(stringResource(R.string.demo_secondary_camera_reset)) }
+            ) { Text(stringResource(R.string.demo_secondary_camera_reset, DemoSubjects.secondaryCamera.displayName)) }
         },
         topOverlay = {
             val pipDescription = stringResource(
@@ -398,15 +399,15 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
                     environment = environment,
                     renderInvalidator = pipRenderInvalidator,
                     onFrame = {
-                        if (!insetShowsHelmet && pipInstance != null && !modelLoader.isLoading) {
-                            insetShowsHelmet = true
+                        if (!insetShowsSubject && pipInstance != null && !modelLoader.isLoading) {
+                            insetShowsSubject = true
                             // The main view may have parked: it has to see the answer.
                             renderInvalidator.requestRender()
                         }
                     },
                     cameraNode = pipCameraNode,
                     cameraManipulator = null,
-                    // The helmet moves; re-centring on the scene's bounds would move the stage.
+                    // The subject moves; re-centring on the scene's bounds would move the stage.
                     autoCenterContent = false,
                     onGestureListener = rememberOnGestureListener(
                         onSingleTapConfirmed = { event, _ ->
@@ -418,10 +419,10 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
                     pipInstance?.let { instance ->
                         ModelNode(
                             modelInstance = instance,
-                            scaleToUnits = HELMET_SIZE,
+                            scaleToUnits = SUBJECT_SIZE,
                             centerOrigin = Position(y = -1f),
-                            position = helmetPosition,
-                            rotation = helmetRotation,
+                            position = subjectPosition,
+                            rotation = subjectRotation,
                         )
                     }
                 }
@@ -445,12 +446,12 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         }
     ) {
         // #3426 — the main view is fitted to its subject. Since #4083 the subject is the stage
-        // the helmet can walk on, not the helmet alone, so a move to the stage's edge stays in
+        // the subject can walk on, not the subject alone, so a move to the stage's edge stays in
         // frame; a slight look-down shows the floor the edit lands on.
         val mainRadius = rememberFitOrbitRadius(
-            extentX = STAGE_HALF_EXTENT * 2f + HELMET_SIZE,
-            extentY = HELMET_SIZE,
-            extentZ = STAGE_HALF_EXTENT * 2f + HELMET_SIZE,
+            extentX = STAGE_HALF_EXTENT * 2f + SUBJECT_SIZE,
+            extentY = SUBJECT_SIZE,
+            extentZ = STAGE_HALF_EXTENT * 2f + SUBJECT_SIZE,
             elevationDegrees = MAIN_ELEVATION_DEGREES,
         )
         val mainPitch = Math.toRadians(MAIN_ELEVATION_DEGREES.toDouble())
@@ -464,7 +465,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             environment = environment,
             renderInvalidator = renderInvalidator,
             onFrame = firstFrame.onFrame,
-            // The helmet moves; re-centring on the scene's bounds would move the stage with it.
+            // The subject moves; re-centring on the scene's bounds would move the stage with it.
             autoCenterContent = false,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(
@@ -484,10 +485,10 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             mainInstance?.let { instance ->
                 ModelNode(
                     modelInstance = instance,
-                    scaleToUnits = HELMET_SIZE,
+                    scaleToUnits = SUBJECT_SIZE,
                     centerOrigin = Position(y = -1f),
-                    position = helmetPosition,
-                    rotation = helmetRotation,
+                    position = subjectPosition,
+                    rotation = subjectRotation,
                 )
             }
         }
@@ -499,7 +500,7 @@ private enum class EditSource { MAIN, PIP }
 
 /**
  * The floor both views share: a plane that runs out into the stage sky's fog, and a grid over
- * the stage the helmet can walk on, so a move reads as a distance in either camera.
+ * the stage the subject can walk on, so a move reads as a distance in either camera.
  */
 @Composable
 private fun SceneScope.StageFloor(
@@ -545,7 +546,7 @@ private fun rayPassesWithin(ray: Ray, point: Float3, radius: Float): Boolean {
 }
 
 /**
- * Loads the helmet GLB once and returns [count] resource-sharing
+ * Loads the subject GLB once and returns [count] resource-sharing
  * [ModelInstance]s via `ModelLoader.createInstancedModel`.
  *
  * Mirrors the threading contract of `rememberModelInstance`: the asset bytes
@@ -556,14 +557,14 @@ private fun rayPassesWithin(ray: Ray, point: Float3, radius: Float): Boolean {
  * (#4459).
  */
 @Composable
-private fun rememberInstancedHelmet(
+private fun rememberInstancedSubject(
     modelLoader: ModelLoader,
     count: Int,
 ): Result<List<ModelInstance>>? {
     val context = LocalContext.current
     return produceState<Result<List<ModelInstance>>?>(null, modelLoader, count) {
         val buffer = withContext(Dispatchers.IO) {
-            runCatching { context.assets.readBuffer(HELMET_ASSET) }
+            runCatching { context.assets.readBuffer(SUBJECT_ASSET) }
         }
         value = buffer.mapCatching { bytes ->
             modelLoader.createInstancedModel(bytes, count).also { created ->
@@ -571,7 +572,7 @@ private fun rememberInstancedHelmet(
             }
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
-            Log.w(TAG, "Failed to load $HELMET_ASSET", error)
+            Log.w(TAG, "Failed to load $SUBJECT_ASSET", error)
         }
     }.value
 }

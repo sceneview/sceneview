@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -206,7 +207,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Car Concept by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -269,19 +270,31 @@ fun ModelViewerDemo(
 
 /** The approved showcase, in picker order. Every model opens offline. */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    bundledFurniture("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
-    bundledFurniture("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
-    bundledFurniture("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
-    bundledFurniture("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
-    bundledFurniture("models/khronos_chronograph_watch.glb", "Chronograph Watch", R.string.demo_model_desc_watch),
-    bundledFurniture("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
-)
+    bundledSubject(DemoSubjects.modelViewer.assetPath, DemoSubjects.modelViewer.displayName, R.string.demo_model_desc_watch),
+    bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
+    bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
+    bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
+    bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
+    bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
+) + DemoSubjects.surprise.filter { subject ->
+    subject.assetPath !in setOf(
+        DemoSubjects.modelViewer.assetPath, "models/khronos_sunglasses.glb",
+        "models/khronos_materials_variants_shoe.glb", "models/khronos_diffuse_transmission_plant.glb",
+        "models/phoenix_bird.glb",
+    )
+}.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
 
 /**
- * A Poly Haven piece (CC0) bundled for the demos' own scenes: authored in metres and facing +Z,
- * opened three-quarter like a catalogue product.
+ * The picker list without the Car Concept: only this screen's picker still offers the car, so the
+ * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
  */
-private fun bundledFurniture(
+internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
+
+/**
+ * An offline subject opened three-quarter like a catalogue product.
+ * Attribution is resolved from the selected asset path by the bundled credits reader.
+ */
+private fun bundledSubject(
     assetPath: String,
     title: String,
     @StringRes description: Int,
@@ -627,7 +640,7 @@ private fun SingleModelSection(
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
     val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(ShowroomMath.hdrPath(showroomDark), "Showroom"),
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), "Showroom"),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", "Chinese Garden"),
         ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset"),
         ViewerEnvironment("environments/studio_warm_2k.hdr", "Studio"),
@@ -1175,7 +1188,7 @@ private fun SingleModelSection(
         }
     }
 
-    // Draw from the six offline showcase models in shuffle-bag order, avoiding the current model.
+    // Draw from the offline showcase models in shuffle-bag order, avoiding the current model.
     val rollSurprise: () -> Unit = {
         streamedFileUrl = null
         if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
@@ -1203,7 +1216,7 @@ private fun SingleModelSection(
         onSamples = onSamples,
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
         // A demo keeps its existing loading cover. The home scene uses the supplied full-frame
-        // car poster inside the scene slot, gated by the textured model's backend presentation.
+        // model poster inside the scene slot, gated by the textured model's backend presentation.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
         controls = {
             // Camera-distance slider — makes zoom discoverable without a pinch

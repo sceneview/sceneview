@@ -100,6 +100,11 @@ SceneView(
 }
 ```
 
+A label off the view axis that must stay a rectangle (a card beside the model) should not face
+the eye, which shows it as a parallelogram: see
+[What "facing the camera" means](../nodes.md#what-facing-the-camera-means) for the
+screen-parallel form.
+
 ### Parameters
 
 | Parameter | Effect |

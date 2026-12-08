@@ -425,6 +425,7 @@
     <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
     <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
     <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
+    <string name="demo_model_desc_bundled">Explore the surfaces and details of this bundled model.</string>
     <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
     <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
 </resources>

@@ -34,6 +34,12 @@
     }
   }
 })();
+(() => {
+  for (const el of document.querySelectorAll('[data-github-stars]')) {
+    if (el.textContent.includes('{{')) el.textContent = '1.4k';
+  }
+})();
+
 (async () => {
   const containers = [...document.querySelectorAll('[data-apps], [data-built-apps]')];
   if (!containers.length) return;

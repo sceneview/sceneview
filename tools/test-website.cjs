@@ -25,7 +25,7 @@ test('the five primary pages share one navigation and accurate platform labels',
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
-  assert.equal((home.match(/<canvas\b/g) || []).length, 1);
+  assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });

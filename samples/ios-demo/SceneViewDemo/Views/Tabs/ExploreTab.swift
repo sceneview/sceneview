@@ -1356,6 +1356,7 @@ struct ModelViewerScreen: View {
                 .padding()
                 .glassBackground()
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .viewerChrome()
                 .padding()
             }
 
@@ -1790,11 +1791,14 @@ struct GalleryModelViewerScreen: View {
                 #endif
             }
             .buttonStyle(.borderedProminent)
+            .tint(SceneViewTokens.HomeColor.primary)
+            .foregroundStyle(SceneViewTokens.HomeColor.onPrimary)
             .padding(.top, 4)
         }
         .padding()
         .glassBackground()
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .viewerChrome()
         .padding()
     }
 
@@ -1928,16 +1932,5 @@ private struct EnvironmentChipRow: View {
                 }
             }
         }
-    }
-}
-
-private extension View {
-    /// Chrome over a viewer's stage is media, not a themed surface: it stays
-    /// dark in both schemes (`DESIGN.md`, Demo Scaffold), as `DemoScaffold`
-    /// pins its own. Without the pin the iOS 26 glass follows a light system
-    /// theme and turns near-white under the white `on-glass` labels (#3882);
-    /// the pre-26 material stack gets its dark-scheme ceiling back too.
-    func viewerChrome() -> some View {
-        environment(\.colorScheme, .dark)
     }
 }

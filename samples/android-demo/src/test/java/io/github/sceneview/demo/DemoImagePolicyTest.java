@@ -51,7 +51,7 @@ public class DemoImagePolicyTest {
 
     // Generic app identity, the home-only live stage and related-app links are not demos.
     private static final Set<String> NON_DEMO_ART = Set.of("ic_sceneview_mark", "ic_notification",
-        "ic_sceneview_hero", "home_hero_still", "home_scene_poster_light", "home_scene_poster_dark",
+        "ic_sceneview_hero", "home_scene_poster_light", "home_scene_poster_dark",
         "about_app_ar_model_viewer", "about_app_will_it_fit");
 
     @Test public void demoImagesAreReferencedOnlyInTheCanonicalTable() throws IOException {

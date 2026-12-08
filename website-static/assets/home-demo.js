@@ -1,4 +1,4 @@
-/* The concept car / sunglasses / shoe experiment, with one explicitly gated canvas. */
+/* The chronograph / sunglasses / shoe experiment, with one explicitly gated canvas. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -9,7 +9,7 @@
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
   const status = document.getElementById('home-scene-status');
   const models = {
-    CarConcept: {poster: 'CarConcept', label: 'Car Concept', file: 'CarConcept-graphite', posterSrc: '/assets/posters/car-concept.webp'},
+    ChronographWatch: {poster: 'ChronographWatch', label: 'Chronograph'},
     SunglassesKhronos: {poster: 'SunglassesKhronos', label: 'Sunglasses'},
     MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Shoe'}
   };

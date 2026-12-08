@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demos.internal.CameraRig
@@ -175,7 +178,10 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // And for the subjects: all three are loaded up front so a swap is instant, and the rig
     // frames nothing until they are in (#4459).
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = allLoaded)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.cameraGestures.environmentPath(showroomIsDark()),
+        requestRender = renderInvalidator::requestRender,
+    )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
     // The floor is what makes a camera move legible: orbit swings its perspective lines, pan
@@ -196,22 +202,29 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
 
     // Auto-fit distance per focus, from the demo's real viewport aspect (#3426). Computed once
     // each, not tuned by hand, so a preset's `distanceScale` means the same thing on every device.
+    val subjectExtents = instances.mapValues { (subject, instance) ->
+        remember(instance) { instance?.extentScaledTo(subject.extent) ?: Size(subject.extent) }
+    }
+    val stageHeight = subjectExtents.values.maxOf { it.y }
+    val stageWidth = subjectExtents.values.maxOf { maxOf(it.x, it.z) }
+    val sceneTarget = Position(0f, stageHeight * 0.46f, 0f)
     val sceneFit = rememberFitOrbitRadius(
-        extentX = CameraRig.SCENE_EXTENT_X,
-        extentY = CameraRig.SCENE_EXTENT_Y,
-        extentZ = CameraRig.SCENE_EXTENT_Z,
+        extentX = stageWidth, extentY = stageHeight, extentZ = stageWidth,
         elevationDegrees = CameraView.Hero.elevationDegrees,
         fill = CameraRig.STAGE_FILL,
     )
     val subjectFits = RigSubject.entries.associateWith { subject ->
+        val extent = subjectExtents.getValue(subject)
+        // Square footprint contains the subject at every resting yaw and during a turn.
+        val footprint = maxOf(extent.x, extent.z)
         rememberFitOrbitRadius(
-            extentX = subject.extent,
-            extentY = subject.extent,
-            extentZ = subject.extent,
+            extentX = footprint, extentY = extent.y, extentZ = footprint,
             elevationDegrees = CameraView.Hero.elevationDegrees,
         )
     }
-    val focusTarget = focus?.let { CameraRig.focusTarget(it) } ?: CameraRig.SCENE_TARGET
+    val focusTarget = focus?.let {
+        CameraRig.focusTarget(it, Position(it.groundX, 0f, it.groundZ), subjectExtents.getValue(it).y)
+    } ?: sceneTarget
     val focusFit = focus?.let { subjectFits.getValue(it) } ?: sceneFit
 
     // Read through refs so the rig never has to be rebuilt: a new manipulator instance would drop
@@ -224,13 +237,20 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         StudioCameraManipulator(
             initialPose = CameraRig.poseFor(
                 view = CameraView.Hero,
-                focusTarget = CameraRig.SCENE_TARGET,
+                focusTarget = sceneTarget,
                 fitDistance = sceneFit,
             ),
             fitDistance = { fitRef.value },
             sensitivity = { sensitivityRef.value },
             inertiaEnabled = { inertiaRef.value },
             requestRender = renderInvalidator::requestRender,
+        )
+    }
+
+    // The first composition only has fallback bounds. Reframe once the loaded shape is known.
+    LaunchedEffect(allLoaded, sceneFit) {
+        if (allLoaded) rig.flyTo(
+            CameraRig.poseFor(CameraView.Hero, sceneTarget, sceneFit), durationMillis = 1,
         )
     }
 
@@ -263,8 +283,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
             CameraRig.poseFor(
                 view = cameraView,
                 focusTarget = subject?.let { s ->
-                    standingSpot(s)?.let { CameraRig.focusTarget(s, standsAt = it) } ?: CameraRig.focusTarget(s)
-                } ?: CameraRig.SCENE_TARGET,
+                    CameraRig.focusTarget(
+                        s, standsAt = standingSpot(s) ?: Position(s.groundX, 0f, s.groundZ),
+                        height = subjectExtents.getValue(s).y,
+                    )
+                } ?: sceneTarget,
                 fitDistance = subject?.let { subjectFits.getValue(it) } ?: sceneFit,
                 awayFrom = rig.pose.azimuthDegrees,
             )
@@ -284,7 +307,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // Move mode needs something to move: focusing the stage as a whole leaves it with no subject,
     // so the first subject takes focus rather than the toggle silently doing nothing.
     LaunchedEffect(moveMode) {
-        if (moveMode && focus == null) flyTo(RigSubject.Car, CameraView.Hero)
+        if (moveMode && focus == null) flyTo(RigSubject.Vespa, CameraView.Hero)
     }
 
     val resetAll = {
