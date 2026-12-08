@@ -84,6 +84,11 @@ internal class ViewerDoubleTapCamera(
     private var framingGoal = framing
     private var framingTime = 0.45f
     private val fit get() = framing.k
+    // In Presenting F takes a live framing change at once, but the source (Explore's turntable)
+    // eases towards it on its own. For that glide the double-tap decision also reads the framing
+    // the source is still showing (design, "Suite de #5486", point 4).
+    private var presentedFraming: Pose? = null
+    private var presentedAge = 0.45f
     private fun canonical(p: Pose) = Pose((p.eye - framing.target) / fit, (p.target - framing.target) / fit)
     private fun world(p: Pose) = Pose(framing.target + p.eye * fit, framing.target + p.target * fit)
     // The starting view in canonical space, read from F: AtHome renders exactly F, and a change of
@@ -204,9 +209,17 @@ internal class ViewerDoubleTapCamera(
         applyFirstFraming()
         val p = picture()
         onGesture()
-        // Presenting is the authored starting view. Otherwise decide against the F that
-        // AtHome renders, not the live framing it is still gliding towards.
-        val close = zoomIn && (state == State.Presenting || shouldCloseUp(length(p.eye - p.target), fit, length(p.target - framing.target)))
+        // Decide against the F that AtHome renders, not the live framing it is still gliding towards.
+        // In Presenting, while the source still eases a framing change, the framing it shows counts too.
+        val distance = length(p.eye - p.target)
+        val shownFraming = presentedFraming?.takeIf { state == State.Presenting && presentedAge < 0.45f }
+        // Mid-glide the source sits between the two starting views: any distance between them,
+        // within the usual 10 %, is still its starting view.
+        val close = zoomIn && (shouldCloseUp(distance, fit, length(p.target - framing.target)) ||
+            shownFraming?.let {
+                distance in minOf(it.k, fit) * 0.9f..maxOf(it.k, fit) * 1.1f &&
+                    length(p.target - it.target) <= length(framing.target - it.target) + fit * 0.01f
+            } == true)
         val empty = !contentReady() && modelPicture != null
         val target = hit ?: if (empty) (lastModelCenter ?: framing.target) else modelCenter()
         // CloseUp and Home are calculated destinations and respect the screen bounds.
@@ -248,9 +261,13 @@ internal class ViewerDoubleTapCamera(
         if (!contentReady() && modelPicture != null) return
         val live = Pose(homeEye(), homeTarget())
         if (state == State.Presenting || framingAlreadyEased()) {
+            if (state == State.Presenting && length(live.eye - framing.eye) + length(live.target - framing.target) > 1e-5f) {
+                presentedFraming = framing; presentedAge = 0f
+            } else presentedAge = (presentedAge + dt).coerceAtMost(0.45f)
             framing = live; framingFrom = live; framingGoal = live; framingTime = 0.45f
             return
         }
+        presentedAge = 0.45f
         if (length(live.eye - framingGoal.eye) + length(live.target - framingGoal.target) > 1e-5f) {
             framingFrom = framing; framingTime = 0f
             framingGoal = live
