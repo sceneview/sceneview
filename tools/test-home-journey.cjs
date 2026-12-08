@@ -51,7 +51,7 @@ test('an unresolved install placeholder uses version.json before enabling Copy',
 async function homeFixture({constrained=false}={}) {
   const canvas=element({clientWidth:600,clientHeight:480}),poster=element();
   const slot=element({querySelector:selector=>selector==='canvas'?canvas:poster});
-  const choice=element({value:'ChronographWatch'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
+  const choice=element({value:'NightCircuit'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
   const nodes={'home-demo':slot,'home-model':choice,'home-scale':slider,'home-scene-code':code,'home-scale-value':output,'home-scene-status':status};
   let enter, consent, loads=0, engine=0;
   const transforms=[], removed=[], handles=[],events={};
@@ -89,8 +89,8 @@ test('model and scale changes update actual transforms and copyable Compose code
   const f=await homeFixture();await f.enter();
   assert.equal(f.transforms.at(-1).scale,.25);
   f.slider.value='1.4';f.slider.listeners.input();assert.equal(f.transforms.at(-1).scale,.35);assert.match(f.code.textContent,/scaleToUnits = 1.4f/);
-  f.choice.value='SunglassesKhronos';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/models\/SunglassesKhronos.glb/);
-  assert.match(f.handles.at(-1).url,/SunglassesKhronos.glb$/);assert.equal(f.removed.length,1);assert.match(f.poster.src,/SunglassesKhronos.webp$/);
+  f.choice.value='perseverance_rover';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/models\/perseverance_rover.glb/);
+  assert.match(f.handles.at(-1).url,/perseverance_rover.glb$/);assert.equal(f.removed.length,1);assert.match(f.poster.src,/perseverance_rover.webp$/);
   f.events.pagehide();assert.equal(f.viewer.disposed,true);
 });
 test('SDK controls change orbit for mouse drag and a horizontal touch gesture', () => {
@@ -281,8 +281,8 @@ test('showcase pages exclude retired seating models', () => {
     assert.doesNotMatch(read(file), /Sheen Chair|SheenChair|Aiden/i, file);
   }
   const home = read('index.html');
-  assert.match(home, /models\/ChronographWatch\.glb/);
-  for (const name of ['ChronographWatch', 'SunglassesKhronos', 'MaterialsVariantsShoe']) {
+  assert.match(home, /models\/NightCircuit\.glb/);
+  for (const name of ['NightCircuit', 'perseverance_rover', 'AnimatedAstronaut']) {
     assert.ok(home.includes(`value="${name}"`));
   }
   const featured = read('view.html').split('id="vp-featured"')[1].split('</section>')[0];
