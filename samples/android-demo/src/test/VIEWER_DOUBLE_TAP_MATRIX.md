@@ -141,18 +141,15 @@ for the home scene), including provisional pictures and ongoing gestures.
 - `ongoingDragContinuesAcrossFirstRealFraming`
 - `exploreOngoingDragContinuesAcrossFirstRealFraming`
 
-## Unchanged specification conflicts
+## Expectations aligned with the clarified design (lead decision)
 
-Two assertions remain red under the clarified first-real-framing/AtHome design.
-Their expected values, thresholds and cases have not been edited:
+Two pre-13 expectations contradicted the first-real-framing / live-AtHome design and were
+rewritten by the lead, not relaxed:
 
-| Case | Assertion | Conflict |
+| Case | Before | Now |
 | --- | --- | --- |
-| Rev12 `exploreGestureBeforeFirstRealFramingResetsProvisionalZoom` | `gesture angle is retained` (absolute old/new ray turn ≤ 0.0005 rad) | Requires the provisional absolute ray; design reapplies its angular offset on the real home direction. Explore home pitch changes from about 3.43° to 9.88°. The k=1 assertion still passes. |
-| Rev9 `keepAnglePreservesAtHomeDirectionAcrossModelFraming` | `AtHome retains its canonical home direction` | Requires a captured home direction after changing the home eye and target; design requires AtHome to read the live home direction every frame. State and fit assertions still pass. |
-
-The brief requires leaving contradictory expectations red and explaining them.
-This is not a green run or merge recommendation.
+| Rev12 `exploreGestureBeforeFirstRealFramingResetsProvisionalZoom` | the absolute provisional ray is kept | the gesture's yaw and pitch offsets from the provisional starting view are kept on the real starting direction, ≤ 0.0005 rad; k = 1 unchanged |
+| Rev9 `keepAngleAtHomeFollowsTheLiveStartingViewAcrossModelFraming` (was `keepAnglePreservesAtHomeDirectionAcrossModelFraming`) | AtHome keeps a captured direction | AtHome ends on the live starting view (eye within 0.0002 fit), every picture of the F glide within 0.1 fit |
 
 ## Budgets and production limits
 

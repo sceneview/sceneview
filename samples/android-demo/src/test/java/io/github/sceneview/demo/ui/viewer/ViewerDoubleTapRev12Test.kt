@@ -56,6 +56,9 @@ class ViewerDoubleTapRev12Test {
     }
 
     private fun radius(f: Rev12Frame) = length(f.eye - f.pivot)
+    private fun yaw(f: Position) = atan2(f.x, f.z)
+    private fun pitch(f: Position) = asin((f.y / length(f)).coerceIn(-1f, 1f))
+    private fun wrap(a: Float): Float { var x = a; while (x > PI.toFloat()) x -= 2f * PI.toFloat(); while (x < -PI.toFloat()) x += 2f * PI.toFloat(); return x }
     private fun turn(a: Rev12Frame, b: Rev12Frame): Float {
         val dot = a.fwd.x * b.fwd.x + a.fwd.y * b.fwd.y + a.fwd.z * b.fwd.z
         return acos((dot / (length(a.fwd) * length(b.fwd))).coerceIn(-1f, 1f))
@@ -150,13 +153,22 @@ class ViewerDoubleTapRev12Test {
         // Eight seconds without a real framing; the first horizontal gesture takes
         // over the provisional source. The large watch bounds arrive afterwards.
         r.run(8 * 60)
+        // Starting gaze directions, provisional then real (the turntable never ran: no instance,
+        // then a touch stopped it).
+        val provisional = r.tgt() - r.homeEye()
         r.drag(4, 3, 0)
         assertEquals("Free", r.st())
         val before = r.recs.last()
         r.load(); r.run(120)
         val end = r.recs.last()
+        val realHome = r.tgt() - r.homeEye()
         assertEquals("first real fit must discard provisional k; actual=${r.radius() / r.fit()}", 1f, r.radius() / r.fit(), 0.0002f)
-        assertTrue("gesture angle is retained", turn(before, end) <= 0.0005f)
+        // Design, "Premier cadrage réel" 2: the gesture is kept as an angle offset from the
+        // provisional starting view, re-applied on the real starting direction (then bounded).
+        val yawKept = wrap(yaw(end.fwd) - yaw(realHome)) - wrap(yaw(before.fwd) - yaw(provisional))
+        val pitchKept = (pitch(end.fwd) - pitch(realHome)) - (pitch(before.fwd) - pitch(provisional))
+        assertTrue("gesture yaw offset is retained: off by $yawKept rad", abs(yawKept) <= 0.0005f)
+        assertTrue("gesture pitch offset is retained: off by $pitchKept rad", abs(pitchKept) <= 0.0005f)
         r.drag(4, 3, 0); r.run(60)
         assertEquals("next gesture stays at real fit", 1f, r.radius() / r.fit(), 0.0002f)
     }

@@ -398,16 +398,21 @@ class ViewerDoubleTapRev9Test {
             .getDeclaredField("recenterHoldProgress").type)
     }
 
-    @Test fun keepAnglePreservesAtHomeDirectionAcrossModelFraming() {
+    @Test fun keepAngleAtHomeFollowsTheLiveStartingViewAcrossModelFraming() {
         val r = ModelViewerReplay()
         r.twoFinger(); r.run(40)
-        val direction = (r.eye() - r.recs.last().pivot) / r.radius()
+        val first = r.recs.size
         r.camera.modelChanged(ViewerModelPolicy.KeepAngle)
         r.post += { r.home = Position(3f, 2f, 6f); r.target = Position(0.2f, 0.3f, 0.1f) }
         r.run(90)
+        // Design (AtHome row, precised after review 12): AtHome renders the live starting view,
+        // never a pose captured at flight time, so a later Recenter does not move the camera.
+        // F glides there over 0.45 s, within the per-picture budget.
         assertTrue(r.camera.state is ViewerDoubleTapCamera.State.AtHome)
         assertEquals(r.fit(), r.radius(), r.fit() * 0.0002f)
-        assertTrue("AtHome retains its canonical home direction", length((r.eye() - r.recs.last().pivot) / r.radius() - direction) < 0.0002f)
+        assertTrue("AtHome shows the live starting view: eye off by ${length(r.eye() - r.home)}", length(r.eye() - r.home) < r.fit() * 0.0002f)
+        for (i in first + 1 until r.recs.size)
+            assertTrue("picture $i steps ${length(r.recs[i].eye - r.recs[i - 1].eye) / r.fit()} fit", length(r.recs[i].eye - r.recs[i - 1].eye) <= r.fit() * 0.1f)
     }
 
 }
