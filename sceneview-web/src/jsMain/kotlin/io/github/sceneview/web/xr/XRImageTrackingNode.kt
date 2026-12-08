@@ -60,8 +60,8 @@ object XRImageTrackingState {
  * Usage:
  *
  * ```kotlin
- * // 1. Register the image at session creation time:
- * val image = ImageBitmap.fromUrl("/markers/poster.png")
+ * // 1. Register the image at session creation time (obtain an ImageBitmap via fetch + createImageBitmap):
+ * val image: dynamic = createImageBitmap(blob).await()
  * val sessionOptions = js("{}")
  * sessionOptions.requiredFeatures = arrayOf(XRFeature.IMAGE_TRACKING)
  * sessionOptions.trackedImages = arrayOf(js("{image: image, widthInMeters: 0.2}"))

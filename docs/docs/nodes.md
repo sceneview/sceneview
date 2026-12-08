@@ -372,7 +372,7 @@ LightNode(
         intensity(50_000f)         // candela for point/spot
         color(1f, 0.95f, 0.9f)
         falloff(10f)
-        spotLightCone(innerAngle = 0.1f, outerAngle = 0.5f)
+        spotLightCone(0.1f, 0.5f)
         castShadows(true)
     }
 )

@@ -128,8 +128,8 @@ import kotlinx.coroutines.launch
  * session.host(arSession, anchor) { id, ok -> /* share id out of band */ }
  * // or resolve (joining device):
  * session.resolve(engine, arSession, cloudAnchorId)
- * // every AR frame:
- * arSceneView.onSessionUpdated = { s, frame -> session.onFrame(frame) }
+ * // every AR frame (in ARSceneView):
+ * ARSceneView(onSessionUpdated = { _, frame -> session.onFrame(frame) }) { /* ... */ }
  * ```
  *
  * @param transport   the [CollaborativeTransport] relaying messages between peers.

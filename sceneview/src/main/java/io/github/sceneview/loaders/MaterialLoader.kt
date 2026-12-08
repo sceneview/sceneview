@@ -490,7 +490,7 @@ class MaterialLoader(
      * material pre-distorts its palette by the inverse of the view's tone mapper: PBR Neutral
      * ([io.github.sceneview.createView], the default here) or Filmic
      * ([io.github.sceneview.createARView]). A node carrying the instance picks the right one when
-     * it is added to a `Scene` or `ARScene`; an instance drawn some other way keeps PBR Neutral.
+     * it is added to a `SceneView` or `ARSceneView`; an instance drawn some other way keeps PBR Neutral.
      * Read back, every channel lands within 6 8-bit steps of its documented colour, and a
      * channel darker than `0x30` within 16 (in an AR view `VEHICLE`'s and `WATER`'s red would
      * need a negative value the colour buffer cannot hold).
