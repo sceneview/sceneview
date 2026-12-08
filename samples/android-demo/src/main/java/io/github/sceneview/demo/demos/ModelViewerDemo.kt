@@ -807,6 +807,14 @@ private fun SingleModelSection(
     // helmet whenever the streamed instance is null (no Surprise tap yet,
     // streamed load still in flight, or streamed load failed).
     val activeModelInstance = streamedModelInstance ?: hdModel?.instance ?: bundledModelInstance
+    // Use the loaded asset's identity: the selection can already name the next model.
+    // Asset keys survive disposal/reloading of native instances on a tab round trip.
+    val cameraModelKey = when {
+        streamedModelInstance != null -> streamedModel?.location
+        hdModel?.instance != null -> hdModel.location
+        bundledModelInstance != null -> bundledModel?.assetPath
+        else -> null
+    }
     // The opened file leaves `openedFile` when its replacement is on stage, not when it is picked:
     // a Surprise roll takes seconds to download and decode, and the file stays on screen meanwhile
     // under its own title, source chip and AR handoff. A pick records the instance on stage;
@@ -1626,7 +1634,7 @@ private fun SingleModelSection(
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
                     io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, roundTripRef.value?.snapshot()?.shown?.position)
-                    if (activeModelInstance != null && !restoredOrbit[0]) {
+                    if (shouldRestoreViewerOrbit(cameraModelKey, restoredOrbit[0], homeState?.cameraSnapshotModelKey)) {
                         homeState?.eye?.let { eye ->
                             entranceOwner.set(bounds)
                             homeState.cameraSnapshot?.let(roundTripCamera::restore)
@@ -1638,12 +1646,14 @@ private fun SingleModelSection(
                 roundTripRef.value = roundTripCamera
             }
             val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
+            val liveCameraModelKey = androidx.compose.runtime.rememberUpdatedState(cameraModelKey)
             androidx.compose.runtime.DisposableEffect(cameraManipulator) {
                 onDispose {
                     if (liveInstance.value != null && homeState != null) {
                         homeState.entranceProgress = entranceProgress.value
                         homeState.fitProgress = fitProgress.value
                         homeState.cameraSnapshot = roundTripCamera.snapshot()
+                        homeState.cameraSnapshotModelKey = liveCameraModelKey.value
                         homeState.eye = roundTripCamera.snapshot().shown?.position
                         homeState.pivot = roundTripCamera.currentTarget()
                     }
@@ -1923,6 +1933,7 @@ private fun SingleModelSection(
             if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
             homeState?.eye = null
             homeState?.cameraSnapshot = null
+            homeState?.cameraSnapshotModelKey = null
             homeState?.entranceProgress = null
             homeState?.fitProgress = null
             if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
@@ -2730,3 +2741,7 @@ internal fun viewerHomeFraming(
  * default bulged a car's bonnet towards the lens.
  */
 internal const val VIEWER_FOCAL_LENGTH_MM = 40.0
+
+/** Whether the newly composed instance should restore the saved tab orbit. */
+internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapshotModelKey: Any?): Boolean =
+    modelKey != null && !restored && modelKey == snapshotModelKey

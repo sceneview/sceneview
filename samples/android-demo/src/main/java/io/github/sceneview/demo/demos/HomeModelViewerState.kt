@@ -18,6 +18,7 @@ class HomeModelViewerState {
     internal var entranceProgress: Float? = null
     internal var fitProgress: Float? = null
     internal var cameraSnapshot: io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera.Snapshot? = null
+    internal var cameraSnapshotModelKey: Any? = null
     var eye: Position? = null
     var pivot: Position? = null
     var spin = false
