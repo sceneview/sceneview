@@ -199,7 +199,8 @@ internal class ViewerDoubleTapCamera(
     override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
         val p = picture()
         onGesture()
-        val close = zoomIn && shouldCloseUp(length(p.eye - p.target), length(homeEye() - homeTarget()), length(p.target - homeTarget()))
+        // Decided against F, the framing AtHome renders, not the live one it is still gliding to.
+        val close = zoomIn && shouldCloseUp(length(p.eye - p.target), fit, length(p.target - framing.target))
         val target = hit ?: modelCenter()
         // CloseUp and Home are calculated destinations and respect the screen bounds.
         // ToSource follows the authored source without these constraints.
@@ -254,6 +255,13 @@ internal class ViewerDoubleTapCamera(
     private fun applyFirstFraming() {
         if (!contentReady() || firstFramingApplied) return
         val provisional = orbitFramingOf(framing.eye, framing.target)
+        // A close-up decided on the empty stage had no subject: re-base it like Free, from the
+        // pose the user tapped from, i.e. their gesture only (design, "Premier cadrage réel" 2;
+        // review 13: 1.04 m under the floor).
+        (state as? State.Flying)?.takeIf { it.kind == Kind.CloseUp }?.let {
+            state = State.Free(it.from)
+            native = null
+        }
         val free = state as? State.Free
         val offset = free?.let {
             val current = orbitFramingOf(it.pose.eye, it.pose.target)
