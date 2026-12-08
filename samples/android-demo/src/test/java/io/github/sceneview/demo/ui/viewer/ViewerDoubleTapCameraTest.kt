@@ -491,7 +491,7 @@ class ViewerDoubleTapCameraTest {
         assertTrue(after.y > roof.y)
     }
 
-    @Test fun `new animation subject resumes through an ease from the displayed gesture`() {
+    @Test fun `new animation subject eases from the displayed gesture to the new fit at the user angle`() {
         val camera = camera()
         camera.getTransform()
         camera.grabBegin(0, 0, false)
@@ -503,7 +503,9 @@ class ViewerDoubleTapCameraTest {
         camera.resumeSource()
         assertEye(before.position, camera)
         land(camera)
-        assertEye(homeEye, camera)
+        // Main kept the free camera where the user left it: the user's angle survives, only the fit changes.
+        val ray = before.position - target
+        assertEye(target + ray / dev.romainguy.kotlin.math.length(ray) * dev.romainguy.kotlin.math.length(homeEye - target), camera)
     }
 
     @Test fun `Explore first touch stops the real spin with no residual rotation`() {
