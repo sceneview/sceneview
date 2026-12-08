@@ -157,7 +157,9 @@ internal class ViewerDoubleTapCamera(
         onGesture()
         val close = zoomIn && shouldCloseUp(length(p.eye - p.target), length(homeEye() - homeTarget()), length(p.target - homeTarget()))
         val target = hit ?: modelCenter()
-        val to = if (close) canonical(Pose(target + (p.eye - target) * 0.5f, target)) else home()
+        // A programmed destination respects the screen bounds (showroom roof, elevation floor); only the
+        // pose inherited when entering Free is left unbounded.
+        val to = if (close) canonical(Pose(constrainEye(target + (p.eye - target) * 0.5f, target), target)) else home()
         onDecision(close, length(p.eye - p.target), to.k * fit, world(to).target)
         fly(to, if (close) Kind.CloseUp else Kind.Home)
     }

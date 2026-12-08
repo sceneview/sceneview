@@ -504,7 +504,7 @@ class ViewerDoubleTapCameraTest {
         camera.update(0.002f)
         val after = camera.getTransform().position
         assertTrue(dev.romainguy.kotlin.math.length(after - before) < 0.001f)
-        assertEquals((home.y + roof.y) * 0.5f, after.y, 1e-4f)
+        assertTrue(after.y > roof.y)
     }
 
     @Test fun `new animation subject eases from the displayed gesture to the new fit at the user angle`() {
