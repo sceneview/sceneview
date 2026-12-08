@@ -1212,6 +1212,22 @@ body .vp-sample img { background:var(--surface-raised); }
 .faq-list details[open] summary::after{content:"−";}
 .faq-list details p{margin:12px 0 0;color:var(--text-dim);font-size:.94rem;line-height:1.55;}
 
+/* Geometry Demo workbench & studio presets */
+body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:auto;padding:28px var(--gutter) 56px;}
+.geometry-toolbar{display:grid;gap:14px;margin-bottom:24px;}
+.geometry-toolbar .presets{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px;width:fit-content;max-width:100%;}
+.geometry-toolbar .presets button{appearance:none;display:inline-flex;flex:0 0 auto;width:auto;align-items:center;border:1px solid var(--outline);background:var(--surface);color:var(--text-dim);border-radius:999px;padding:8px 16px;font-size:.84rem;font-weight:600;cursor:pointer;transition:border-color .18s ease,background-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease;}
+.geometry-toolbar .presets button:hover,.geometry-toolbar .presets button.active{background:color-mix(in srgb,var(--primary) 20%,var(--surface));color:var(--text);border-color:var(--primary);box-shadow:0 0 18px rgba(59,130,246,.24);}
+.geometry-stage{position:relative;min-height:420px;border-radius:20px;border:1px solid rgba(59,130,246,.34);background:radial-gradient(ellipse at center,rgba(37,99,235,.16),transparent 72%),var(--stage);overflow:hidden;box-shadow:0 20px 52px rgba(2,4,12,.42);margin-bottom:16px;}
+.geometry-stage canvas{display:block;width:100%;height:420px;}
+
+/* Calibrated fluid studio micro-animations (A3) */
+.demo-grid .card,.bento-card,.showcase-v5-card,.sc-app-card,.sc-live-card,.plat-card,.prod-team-card,.work-list article,.btn{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease,background-color .2s ease;}
+.demo-grid .card:hover,.bento-card:hover,.showcase-v5-card:hover,.sc-app-card:hover,.sc-live-card:hover,.plat-card:hover,.prod-team-card:hover,.work-list article:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.56);box-shadow:0 16px 40px rgba(2,4,12,.38),0 0 24px rgba(59,130,246,.16);}
+:root[data-theme="light"] .demo-grid .card:hover,:root[data-theme="light"] .bento-card:hover,:root[data-theme="light"] .showcase-v5-card:hover,:root[data-theme="light"] .sc-app-card:hover,:root[data-theme="light"] .sc-live-card:hover,:root[data-theme="light"] .plat-card:hover,:root[data-theme="light"] .prod-team-card:hover,:root[data-theme="light"] .work-list article:hover{box-shadow:0 14px 32px rgba(16,29,53,.10);border-color:var(--primary);}
+.btn:active,.presets button:active{transform:translateY(0) scale(.98);}
+@media(prefers-reduced-motion:reduce){.demo-grid .card,.bento-card,.showcase-v5-card,.sc-app-card,.sc-live-card,.plat-card,.prod-team-card,.work-list article,.btn,.presets button{transition:none;transform:none;}}
+
 @media(max-width:1060px){
  .hero-v5-grid,.scan-grid,.ai-grid,.fund-card{grid-template-columns:minmax(0,1fr);}
  .bento-grid{grid-template-columns:repeat(2,minmax(0,1fr));}

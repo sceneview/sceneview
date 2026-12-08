@@ -81,9 +81,9 @@
   }
   </script>
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-<script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-web>
 
   <!-- ===== NAVIGATION ===== -->
@@ -104,7 +104,7 @@
   <!-- ===== HERO ===== -->
   <section class="web-hero page-intro">
     <div class="web-hero__container">
-
+      <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Filament.js + WebGL2 · Alpha SDK</span></div>
       <h1 class="web-hero__title">3D for the web · Alpha</h1>
       <p class="web-hero__subtitle lead">
         Add interactive 3D models to your website.
@@ -112,7 +112,7 @@
       </p>
 
       <div class="web-hero__actions actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary button btn btn--primary">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button primary btn btn--primary">
 
           Get started
         </a>
@@ -143,15 +143,15 @@
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
         <p class="web-demo__subtitle lead">
-          The Chronograph Watch rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
+          The Mars Perseverance Rover rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
 
       <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
-          <p role="status">Loading the Chronograph Watch model…</p>
+          <p role="status">Loading the Mars Perseverance Rover model…</p>
         </div>
-        <img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Chronograph Watch rendered from the model">
+        <img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Mars Perseverance Rover rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge badge">
 
@@ -413,7 +413,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       var loading = document.getElementById('demoLoading');
       try {
         SVSceneGate.modelViewer('demoCanvas',
-          'models/platforms/ChronographWatch.glb',
+          'models/platforms/perseverance_rover.glb',
           { autoRotate: true }
         ).then(function() {
           if (loading) loading.classList.add('hidden');
