@@ -1,6 +1,7 @@
 # Viewer camera matrix (#5486)
 
-The launch 10b section is current; the earlier sections are historical results.
+Launch 11a adds red-only coverage; see [the per-case baseline report](VIEWER_DOUBLE_TAP_11A.md).
+The launch 10b section below records the previous implementation; earlier sections are historical results.
 
 Run without Gradle, an emulator, a device or network downloads:
 

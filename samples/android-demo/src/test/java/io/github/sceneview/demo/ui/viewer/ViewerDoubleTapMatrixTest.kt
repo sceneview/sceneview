@@ -47,7 +47,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     add(arrayOf(surface, case))
             }
             for (surface in listOf("Animation", "Explore")) {
-                for (case in listOf("10-delayed-fit", "11-slider-flight", "12-model-during-return"))
+                for (case in listOf("10-delayed-fit", "11-slider-flight", "11-slider-flight-live-framing", "12-model-during-return"))
                     if (case != "10-delayed-fit" || surface == "Animation") add(arrayOf(surface, case))
             }
             add(arrayOf("Animation", "10-delayed-fit-early"))
@@ -414,6 +414,25 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     target += Position(0.8f, 0f, 0.2f)
                     home = CameraRig.eye(CameraRig.poseFor(CameraView.Hero, target, fit))
                     recenter(); pose(home, target, "moved focus Recenter"); rest(); close()
+                }
+                "11-slider-flight-live-framing" -> {
+                    drag()
+                    val direction = (frames.last().eye - frames.last().pivot) / length(frames.last().eye - frames.last().pivot)
+                    val nextHome = Position(0f, 3.6f, 10.7f)
+                    val nextTarget = Position(0f, 1f, 0f)
+                    flightBudget(nextHome, nextTarget)
+                    external("live framing changes") {
+                        home = nextHome; target = nextTarget; sourceEye = home
+                        camera.modelChanged(ViewerModelPolicy.KeepAngle)
+                    }
+                    waitFrames(8) // F is still gliding: retain this original slider scenario.
+                    val desiredK = 0.8f
+                    val desired = length(home - target) * desiredK
+                    external("slider during live framing glide") { distance = desired }
+                    waitFrames(60)
+                    assertEquals("slider k uses live framing", desiredK, length(frames.last().eye - frames.last().pivot) / length(home - target), EPS)
+                    pose(target + direction * desired, target, "slider keeps orbit through live framing glide")
+                    assertTrue("slider owns Free", camera.state is ViewerDoubleTapCamera.State.Free)
                 }
                 "11-slider-flight" -> {
                     drag()

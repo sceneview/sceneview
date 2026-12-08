@@ -72,7 +72,47 @@ key_declaration = key_helper.group(0) if key_helper else 'internal fun animation
 (work/'AnimationContentKey.kt').write_text('package io.github.sceneview.demo.demos\n' + key_declaration + '\n')
 start = s.index('private class ScriptedCameraManipulator('); end = s.index('\n}\n', start) + 3
 (work/'ScriptedCameraManipulator.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.math.Transform\nimport io.github.sceneview.gesture.CameraGestureDetector\nimport kotlin.math.*\n' + s[start:end])
-sources=[work/f for f in ['ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['ui/viewer/ViewerRecenterPolicy.kt','HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
+# Replay the real home entrance progress lambda and bounds/recenter effect. Only
+# Compose scheduling/Animatable are replaced with recording doubles; body is verbatim.
+s = read_production(b/'demos/ModelViewerDemo.kt')
+start = s.index('    LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {')
+end = s.index('\n    // Back closes', start)
+effect = s[start:end]
+start = s.index('                    progress = {', s.index('val cameraManipulator = remember {'))
+end = s.index('\n                    fitDistance', start)
+progress = s[start:end].removeprefix('                    progress = ').rstrip().removesuffix(',')
+(work/'HomeEntranceFixture.kt').write_text('''package io.github.sceneview.demo.ui.viewer
+object DemoSettings { var qaMode = false }
+object SceneViewTokens { object Motion { fun spring() = Unit } }
+const val CAMERA_ENTRANCE_MILLIS = 450
+class RecordingProgress(var value: Float = 1f) {
+    val writes = mutableListOf<Float>()
+    fun snapTo(v: Float) { writes += v; value = v }
+    fun animateTo(v: Float, spec: Unit) { writes += v; value = v }
+    fun flyToOne(millis: Int, easing: Any) { writes += 1f; value = 1f }
+}
+class HomeEntranceFixture {
+    class Home { var cameraSnapshot: Any? = null }
+    val homeState: Home? = Home()
+    val bounds: Any? = Any()
+    var recenterGeneration = 0
+    var modelPresented = false
+    val fitProgress = RecordingProgress()
+    val entranceProgress = RecordingProgress()
+    val entranceOwner = java.util.concurrent.atomic.AtomicReference<Any?>(null)
+    val manipulatorContent = java.util.concurrent.atomic.AtomicReference<Any?>(bounds)
+    class Render { fun requestRender() = Unit }
+    val renderInvalidator = Render()
+    fun launch(block: () -> Unit) = block()
+    fun LaunchedEffect(vararg keys: Any?, block: () -> Unit) = block()
+    fun sourceProgress(): Float = (''' + progress + ''')()
+    fun runEffect() {
+''' + effect + '''
+    }
+}
+''')
+(work/'SteadyFrames.kt').write_text('package io.github.sceneview.demo\nfun awaitSteadyFrames() = Unit\n')
+sources=[work/f for f in ['HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['ui/viewer/ViewerRecenterPolicy.kt','HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
 if revision:
  for i, source in enumerate(sources):
   if not source.is_absolute():
@@ -80,8 +120,8 @@ if revision:
    copy.write_text(read_production(source))
    sources[i] = copy
  print('Production revision: ' + revision, flush=True)
-t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
-sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt']
+t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
+sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt', Path(__file__).parent/'fixtures/HomeEntranceTest.kt']
 
 def run(cmd):
  p=subprocess.run(list(map(str,cmd)),text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);print(p.stdout,flush=True)
@@ -90,9 +130,10 @@ run(['java','-Xmx512m','-cp',':'.join(map(str,compiler)),'org.jetbrains.kotlin.c
 print('Generated JVM sources: ' + str(work), flush=True)
 # Run both suites even though the baseline matrix deliberately fails.
 failed = False
-for suite in [tests[:2], tests[2:]]:
+for suite in [tests[:3], tests[3:]]:
  command = ['java', '-Xmx128m', '-cp', ':'.join(map(str, [work/'classes', *cp])), 'org.junit.runner.JUnitCore']
  command += ['io.github.sceneview.demo.' + f.removesuffix('.kt').replace('/', '.') for f in suite]
+ if suite == tests[:3]: command += ['io.github.sceneview.demo.ui.viewer.HomeEntranceTest']
  result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
  print(result.stdout, flush=True)
  failed = failed or result.returncode != 0

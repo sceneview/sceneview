@@ -221,7 +221,6 @@ class ViewerDoubleTapCameraTest {
         source.eye = homeEye
         camera.resetContent()
         assertEye(homeEye, camera)
-        land(camera)
         tap(camera)
         land(camera)
         assertEye(Position(0f, 0f, 4f), camera)
