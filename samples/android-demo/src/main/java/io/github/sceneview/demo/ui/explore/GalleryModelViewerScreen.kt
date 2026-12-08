@@ -577,7 +577,7 @@ private fun RenderContent(
     // for the rest of this viewer's lifetime.
     // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
     val renderInvalidator = rememberRenderInvalidator()
-    var cameraTouched by remember { mutableStateOf(false) }
+    var cameraTouched by remember(instance) { mutableStateOf(false) }
     val cameraManipulator = rememberHeroOrbitCameraManipulator(
         trigger = instance != null && !cameraTouched,
         radius = autoFitRadius,
@@ -593,7 +593,6 @@ private fun RenderContent(
         // centre of the surface. Measured on Scifi Girl + Porsche.
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         durationMillis = 20_000,
-        resumeAfterMillis = 0L,
         // The measured fit arrives with the model, in front of an empty stage: taken at once.
         // A rotation re-fits with the model in frame: that one is a camera move.
         contentShown = instance != null,
@@ -750,6 +749,7 @@ private fun RenderContent(
                         materialInstance = shadowMaterialInstance,
                         position = Position(x = 0f, y = groundY, z = 0f),
                         apply = {
+                            isHittable = false
                             isShadowCaster = false
                             isShadowReceiver = true
                             setCulling(false)

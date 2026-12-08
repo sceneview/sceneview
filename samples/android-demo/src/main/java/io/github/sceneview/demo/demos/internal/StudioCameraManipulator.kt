@@ -79,6 +79,17 @@ class StudioCameraManipulator(
     var gesture: RigGesture? = null
         private set
 
+    /** Shared pose-based round trip; presets, pinch and sliders need no separate zoom flag. */
+    internal fun doubleTap(home: OrbitPose, hit: Position?, durationMillis: Int): Boolean {
+        val close = io.github.sceneview.demo.ui.viewer.shouldCloseUp(
+            pose.distance, home.distance, dev.romainguy.kotlin.math.length(pose.target - home.target),
+        )
+        val target = hit ?: home.target
+        val destination = if (close) CameraRig.poseOf(target + (CameraRig.eye(pose) - target) * 0.5f, target) else home
+        flyTo(destination, durationMillis = durationMillis)
+        return close
+    }
+
     /** `true` while a preset / focus flight is playing. */
     val isFlying: Boolean get() = flightTo != null
     internal val flightDestination: OrbitPose? get() = flightTo

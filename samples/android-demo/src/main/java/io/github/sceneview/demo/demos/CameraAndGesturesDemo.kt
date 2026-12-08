@@ -262,7 +262,6 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     val readout = rememberRigReadout(rig)
 
     val tapHit = remember { arrayOfNulls<Position>(1) }
-    val closeUp = remember { booleanArrayOf(false) }
     // Node → subject, so a tap that lands on one of a model's renderable children still resolves
     // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
     // factory during composition and only ever read from a gesture callback.
@@ -444,18 +443,10 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     },
                     onDoubleTap = { _, _ ->
                         val home = CameraRig.poseFor(CameraView.Hero, CameraRig.SCENE_TARGET, sceneFit)
-                        val eye = CameraRig.eye(rig.pose)
                         val before = rig.pose.distance
-                        val close = io.github.sceneview.demo.ui.viewer.shouldCloseUp(
-                            rig.pose.distance, home.distance,
-                            dev.romainguy.kotlin.math.length(rig.pose.target - home.target), closeUp[0],
-                        )
-                        closeUp[0] = close
                         focus = null
                         selectedView = CameraView.Hero
-                        val target = tapHit[0] ?: CameraRig.SCENE_TARGET
-                        val destination = if (close) CameraRig.poseOf(target + (eye - target) * 0.5f, target) else home
-                        rig.flyTo(destination,
+                        val close = rig.doubleTap(home, tapHit[0],
                             durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
                         val accepted = rig.flightDestination ?: rig.pose
                         io.github.sceneview.demo.ui.viewer.traceDoubleTap(

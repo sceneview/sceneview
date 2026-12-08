@@ -542,8 +542,6 @@ private fun AnimationSection(onBack: () -> Unit) {
             radiusProvider = { radiusAnim.value },
             yHeightProvider = { yHeightAnim.value },
             eyeOverrideProvider = { trackingEye.value },
-            onGrabBegin = { _, _, _ -> cameraMode = CameraMode.FREE },
-            onScrollBegin = { _, _, _ -> cameraMode = CameraMode.FREE },
         )
     }
     // The loading scrim is translucent — the rooftop shows through it — so a new subject's camera
@@ -973,10 +971,7 @@ private fun AnimationSection(onBack: () -> Unit) {
  * a straight line, so [eyeOverrideProvider] returns a non-null absolute eye when
  * active — when present it bypasses the spherical math entirely.
  *
- * The screen's persistent double-tap controller owns gesture hand-off. These callbacks
- * also let standalone consumers switch to FREE mode using a manipulator seeded
- * at [currentEye]. From the user's point of view the cinematic shot was a starting
- * position, not a lock.
+ * The screen's persistent viewer controller owns gesture hand-off to a native manipulator.
  */
 private class ScriptedCameraManipulator(
     private val target: Position,
@@ -984,14 +979,7 @@ private class ScriptedCameraManipulator(
     private val radiusProvider: () -> Float,
     private val yHeightProvider: () -> Float,
     private val eyeOverrideProvider: () -> Position? = { null },
-    private val onGrabBegin: (x: Int, y: Int, strafe: Boolean) -> Unit = { _, _, _ -> },
-    private val onScrollBegin: (x: Int, y: Int, separation: Float) -> Unit = { _, _, _ -> },
 ) : CameraGestureDetector.CameraManipulator {
-
-    // The persistent viewer controller forwards surface dimensions to the scripted source.
-    private var lastWidth: Int = 0
-    private var lastHeight: Int = 0
-    fun lastViewport(): Pair<Int, Int> = lastWidth to lastHeight
 
     fun currentEye(): Position {
         // TRACKING (or any future linear-path mode) supplies an absolute eye and
@@ -1006,14 +994,7 @@ private class ScriptedCameraManipulator(
         )
     }
 
-    override fun setViewport(width: Int, height: Int) {
-        // Cache the viewport so a subsequent Free-mode swap can seed its manipulator
-        // with the right dimensions. Filament's underlying `Manipulator` returns a
-        // zero-delta transform until it knows the viewport, so without this capture
-        // the user's first gestures after entering Free mode produce no movement.
-        lastWidth = width
-        lastHeight = height
-    }
+    override fun setViewport(width: Int, height: Int) = Unit
 
     override fun getTransform(): Transform {
         val mat = dev.romainguy.kotlin.math.lookAt(
@@ -1024,17 +1005,12 @@ private class ScriptedCameraManipulator(
         return Transform(mat)
     }
 
-    // Any touch on the scene = "I want control". Forward the begin event (with its
-    // coordinates) to the host so it can flip into FREE mode AND replay the begin
-    // call on the freshly-built DefaultCameraManipulator. The replay is what makes
-    // the in-flight gesture actually move the camera — without it the new
-    // manipulator has no origin point recorded.
-    override fun grabBegin(x: Int, y: Int, strafe: Boolean) { onGrabBegin(x, y, strafe) }
+    override fun grabBegin(x: Int, y: Int, strafe: Boolean) = Unit
     @Suppress("EmptyFunctionBlock") // required interface stubs — no-ops are intentional
     override fun grabUpdate(x: Int, y: Int) {}
     @Suppress("EmptyFunctionBlock")
     override fun grabEnd() {}
-    override fun scrollBegin(x: Int, y: Int, separation: Float) { onScrollBegin(x, y, separation) }
+    override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
     @Suppress("EmptyFunctionBlock")
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {}
     @Suppress("EmptyFunctionBlock")

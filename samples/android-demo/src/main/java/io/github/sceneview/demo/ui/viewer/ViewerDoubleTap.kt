@@ -31,11 +31,13 @@ internal class ViewerDoubleTapCamera(
     private val onInteraction: () -> Unit = {},
     private val onDecision: (Boolean, Float, Float, Position) -> Unit = { _, _, _, _ -> },
     private val animationsEnabled: () -> Boolean = { ValueAnimator.areAnimatorsEnabled() },
+    private val minZoomFactor: Float = 0.15f,
+    private val maxZoomFactor: Float = 8f,
     private val userFactory: (Position, Position, Float) -> CameraGestureDetector.CameraManipulator = { eye, target, fit ->
         val distance = length(eye - target).coerceAtLeast(1e-4f)
         CameraGestureDetector.DefaultCameraManipulator(eyePosition = eye, targetPosition = target).also {
-            it.minZoomDistanceFactor = 0.15f * fit / distance
-            it.maxZoomDistanceFactor = 8f * fit / distance
+            it.minZoomDistanceFactor = minZoomFactor * fit / distance
+            it.maxZoomDistanceFactor = maxZoomFactor * fit / distance
         }
     },
 ) : CameraGestureDetector.CameraManipulator {
@@ -43,7 +45,6 @@ internal class ViewerDoubleTapCamera(
     private var shown: Transform? = null
     private var pivot: Position? = null
     private var hit: Position? = null
-    private var closeUp = false
     internal val isFlying: Boolean get() = fromEye != null
     private var touching = false
     private var userDistance = 1f
@@ -63,7 +64,7 @@ internal class ViewerDoubleTapCamera(
             val point = result?.getPoint()
             down(point?.let { Position(it.x, it.y, it.z) })
         } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            touching = false
+            up()
         }
         return false
     }
@@ -79,9 +80,10 @@ internal class ViewerDoubleTapCamera(
         onInteraction()
         touching = true
         hit = point
-        if (fromEye == null) takeControl()
         stopInertia()
     }
+
+    internal fun up() { touching = false }
 
     /** A new subject delegates to its opening move without replacing this SDK-facing instance. */
     fun resetContent() {
@@ -91,7 +93,6 @@ internal class ViewerDoubleTapCamera(
         hit = null
         fromEye = null
         returningToSource = false
-        closeUp = false
         touching = false
         lastDistanceOverride = distanceOverride()
     }
@@ -105,14 +106,12 @@ internal class ViewerDoubleTapCamera(
         toEye = pose.position
         toTarget = fromTarget
         elapsed = 0f
-        closeUp = false
         if (!animationsEnabled()) finish()
     }
 
     fun recenter() {
         val pose = shown ?: source().getTransform()
         fly(pose.position, pivot ?: homeTarget(), homeEye(), homeTarget())
-        closeUp = false
     }
 
     private fun fly(eye: Position, target: Position, destination: Position, destinationTarget: Position) {
@@ -138,17 +137,15 @@ internal class ViewerDoubleTapCamera(
     }
 
     override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
-        if (!zoomIn) return
         val pose = shown ?: source().getTransform()
         val eye = pose.position
         val home = homeEye()
         val center = homeTarget()
         val target = pivot ?: (eye - Position(pose.z.x, pose.z.y, pose.z.z) * length(eye - center))
         // Orbit angle never changes the decision, whether the orbit was scripted or manual.
-        val close = shouldCloseUp(length(eye - target), length(home - center), length(target - center), closeUp)
+        val close = zoomIn && shouldCloseUp(length(eye - target), length(home - center), length(target - center))
         toTarget = if (close) hit ?: modelCenter() else center
         toEye = if (close) toTarget + (eye - toTarget) * 0.5f else home
-        closeUp = close
         onDecision(close, length(eye - target), length(toEye - toTarget), toTarget)
         fly(eye, target, toEye, toTarget)
     }
@@ -169,6 +166,18 @@ internal class ViewerDoubleTapCamera(
         onDistanceChange(userDistance)
     }
 
+    /** Exact look-at pair retained while the home scene releases its native resources. */
+    fun currentTarget(): Position = pivot ?: homeTarget()
+
+    fun restorePose(eye: Position, target: Position) {
+        returningToSource = false
+        fromEye = null
+        pivot = target
+        user = makeUser(eye, target)
+        shown = Transform(lookAt(eye, target, Float3(0f, 1f, 0f)))
+        lastDistanceOverride = distanceOverride()
+    }
+
     override val isFrameActive: Boolean get() = fromEye != null || (user?.isFrameActive ?: source().isFrameActive)
     override fun setViewport(width: Int, height: Int) {
         this.width = width
@@ -184,12 +193,12 @@ internal class ViewerDoubleTapCamera(
             if (user != null && external != null && external > 0f && pose != null &&
                 kotlin.math.abs(external - userDistance) > userDistance * 1e-4f) {
                 val center = pivot ?: homeTarget()
-                fromEye = pose.position
-                fromTarget = center
+                // Slider input is already continuous: apply each value in this frame.
+                returningToSource = false
+                fromEye = null
                 toTarget = center
                 toEye = center + (pose.position - center) * (external / userDistance)
-                elapsed = 0f
-                if (!animationsEnabled()) finish()
+                finish()
             }
         }
         val start = fromEye
@@ -240,7 +249,6 @@ internal class ViewerDoubleTapCamera(
     }
     override fun stopInertia() {
         onInteraction()
-        if (fromEye == null && user == null) takeControl()
         user?.stopInertia()
     }
     override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
@@ -270,6 +278,8 @@ internal fun rememberViewerDoubleTap(
     distanceOverride: Float? = null,
     onDistanceChange: (Float) -> Unit = {},
     onInteraction: () -> Unit = {},
+    minZoomFactor: Float = 0.15f,
+    maxZoomFactor: Float = 8f,
     constrainEye: (Position, Position) -> Position = { eye, target ->
         io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
     },
@@ -287,6 +297,7 @@ internal fun rememberViewerDoubleTap(
         ViewerDoubleTapCamera({ liveSource.value }, { eye.value }, { target.value },
             { center.value }, { distance.value }, { changed.value(it) }, { e, t -> constrain.value(e, t) },
             onInteraction = { interaction.value() },
+            minZoomFactor = minZoomFactor, maxZoomFactor = maxZoomFactor,
             onDecision = { close, before, after, pivot ->
                 traceDoubleTap(screenName.value, close, before, after, pivot)
             })

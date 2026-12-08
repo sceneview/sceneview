@@ -221,17 +221,15 @@ class HeroOrbitResumeTest {
     }
 
     @Test
-    fun `a camera nobody was drawing from eases from its last visible pose`() {
+    fun `a camera nobody was drawing from comes back on the authored pose`() {
         val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
         manipulator.dragTo(USER_EYE)
 
-        val before = manipulator.getTransform()
         // Swapped out for another manipulator, or the app in the background: no frame at all.
         now += 60_000L * 1_000_000L
 
-        assertSamePicture(before, manipulator.getTransform())
+        assertEquals(authoredTransform(), manipulator.getTransform())
         assertFalse(manipulator.isPaused())
-        assertTrue("the return still owes animation frames", manipulator.isFrameActive)
     }
 
     @Test

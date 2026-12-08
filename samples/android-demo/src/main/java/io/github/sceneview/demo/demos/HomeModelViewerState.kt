@@ -16,6 +16,7 @@ class HomeModelViewerState {
     var showEnvironment = false
     var distance: Float? = null
     var eye: Position? = null
+    var pivot: Position? = null
     var spin = false
     var yaw = 0f
     var animationSelection: Any? = null

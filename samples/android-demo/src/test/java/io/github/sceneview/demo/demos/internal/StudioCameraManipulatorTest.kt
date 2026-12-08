@@ -33,19 +33,23 @@ class StudioCameraManipulatorTest {
         rig.grabUpdate(120, 0)
         rig.grabEnd()
         rig.stopInertia()
-        val eye = CameraRig.eye(rig.pose)
-        val target = home.target
-        val close = CameraRig.poseOf(target + (eye - target) * 0.5f, target)
-        rig.flyTo(close, durationMillis = 450)
+        assertTrue(rig.doubleTap(home, null, durationMillis = 450))
         assertEquals(home.distance * 0.5f, rig.flightDestination!!.distance, 1e-4f)
         rig.stopInertia()
         repeat(30) { rig.update(0.02f) }
         assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
-        rig.flyTo(home, durationMillis = 450)
+        assertFalse(rig.doubleTap(home, null, durationMillis = 450))
         rig.stopInertia()
         repeat(30) { rig.update(0.02f) }
         assertEquals(home, rig.pose)
         assertFalse(rig.isFrameActive)
+        // Recenter and preset chips use flyTo; the next decision reads their actual pose.
+        assertTrue(rig.doubleTap(home, null, durationMillis = 0))
+        rig.flyTo(home, durationMillis = 0)
+        assertTrue(rig.doubleTap(home, null, durationMillis = 0))
+        assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
+        rig.setDistance(home.distance)
+        assertTrue(rig.doubleTap(home, null, durationMillis = 0))
     }
 
     @Test

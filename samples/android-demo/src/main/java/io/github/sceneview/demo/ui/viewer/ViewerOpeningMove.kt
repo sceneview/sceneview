@@ -276,14 +276,14 @@ fun rememberViewerOpeningMove(
     }
     val qaMode = DemoSettings.qaMode
     LaunchedEffect(move, subject) {
-        if (!move.isTouched) move.startOver()
+        move.startOver()
+        progress.snapTo(0f)
     }
     LaunchedEffect(move, subject, ready, qaMode) {
         if (qaMode) {
             progress.snapTo(1f)
             return@LaunchedEffect
         }
-        if (move.isTouched) return@LaunchedEffect
         // Readiness must not rewind the pose already shown by the loading stage.
         if (!ready) return@LaunchedEffect
         // The frame that shows the subject is followed by the ones its upload drops; starting

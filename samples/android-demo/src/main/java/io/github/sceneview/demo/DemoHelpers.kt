@@ -1135,16 +1135,7 @@ class HeroOrbitCameraManipulator(
             val pivot = framing?.pivot ?: currentTarget()
             fallbackPivot = pivot
             fallback = userControlFactory(framing?.eye() ?: authoredEye(), pivot)
-                .also {
-                    if (it is io.github.sceneview.gesture.CameraGestureDetector.DefaultCameraManipulator) {
-                        val fit = sqrt(radius * radius + yHeight * yHeight)
-                        val distance = dev.romainguy.kotlin.math.length((framing?.eye() ?: authoredEye()) - pivot)
-                            .coerceAtLeast(1e-4f)
-                        it.minZoomDistanceFactor = 0.15f * fit / distance
-                        it.maxZoomDistanceFactor = 8f * fit / distance
-                    }
-                    it.setViewport(viewportW, viewportH)
-                }
+                .also { it.setViewport(viewportW, viewportH) }
             carried.clear()
         }
         // A new gesture is starting — clear the "idle since" stamp so the resume timer
@@ -1245,7 +1236,10 @@ class HeroOrbitCameraManipulator(
         if (idleNanos <= resumeNanos) return
         when {
             resume == HeroOrbitResume.KeepUserFraming -> handBack()
-            // Even after a long absence, resume from the last visible pose through an ease.
+            // Far past the deadline means nobody was calling: the manipulator was swapped out
+            // (Materials' two cameras) or the app was in the background. The demo that swaps it
+            // back in expects the authored pose, and there is no frame to be continuous with.
+            idleNanos > resumeNanos + UNWATCHED_MARGIN_NANOS -> dropUserFraming()
             else -> {
                 handBack()
                 // Nobody timed this one: it takes as long as the way home needs.
@@ -1370,6 +1364,9 @@ class HeroOrbitCameraManipulator(
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
+
+        /** Long enough to clear a dropped frame or two, short enough that nobody saw the pose. */
+        const val UNWATCHED_MARGIN_NANOS = 1_000L * NANOS_PER_MILLI
     }
 }
 

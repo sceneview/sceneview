@@ -1603,6 +1603,8 @@ private fun SingleModelSection(
                 recenterGeneration = recenterGeneration,
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,
+                minZoomFactor = VIEWER_MIN_ZOOM_FACTOR,
+                maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
                 onDistanceChange = { setDistance(it) },
                 constrainEye = { eye, target ->
                     val pitched = io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
@@ -1630,7 +1632,9 @@ private fun SingleModelSection(
                     manipulatorContent.set(bounds)
                     cameraManipulator.startOver()
                     if (activeModelInstance != null && !restoredOrbit[0]) {
-                        homeState?.eye?.let(cameraManipulator::restoreEye)
+                        homeState?.eye?.let { eye ->
+                            roundTripCamera.restorePose(eye, homeState.pivot ?: livePivot())
+                        }
                         restoredOrbit[0] = true
                     }
                 }
@@ -1639,7 +1643,10 @@ private fun SingleModelSection(
             val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
             androidx.compose.runtime.DisposableEffect(cameraManipulator) {
                 onDispose {
-                    if (liveInstance.value != null) homeState?.eye = roundTripCamera.getTransform().position
+                    if (liveInstance.value != null && homeState != null) {
+                        homeState.eye = roundTripCamera.getTransform().position
+                        homeState.pivot = roundTripCamera.currentTarget()
+                    }
                 }
             }
             // #3543 — the near plane moves with the subject. The library default is 1 cm, which
