@@ -16,6 +16,8 @@ internal data class DemoSubject(
     val realSizeMetres: Float,
     // AR subjects leave this null: their light comes from ARCore.
     val environment: DemoEnvironment? = null,
+    // Product-facing turn about the centred bounds, used by the Variants stage.
+    val presentationYawDegrees: Float = 0f,
 ) {
     fun environmentPath(isDark: Boolean = false): String = requireNotNull(environment).path(isDark)
 
@@ -41,9 +43,8 @@ internal object DemoSubjects {
         "environments/studio_warm_2k.hdr",
         alternate = "environments/outdoor_cloudy_2k.hdr",
     )
-    private val circuit = DemoEnvironment("environments/circuit_ibl.ktx")
     private val garden = DemoEnvironment("environments/chinese_garden_2k.hdr")
-    private val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f)
+    private val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, presentationYawDegrees = -30f)
     private val mavic = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f)
     private val airJordan = DemoSubject("models/air_jordan_1.glb", "Air Jordan 1", 0.3f)
     private val iridescentDish = DemoSubject("models/khronos_iridescent_dish.glb", "Iridescent Dish", 0.3f)
@@ -52,7 +53,7 @@ internal object DemoSubjects {
     private val motoHelmet = DemoSubject("models/moto_helmet_v2.glb", "Moto Helmet", 0.35f)
     private val vespa = DemoSubject("models/vespa_et3.glb", "Vespa ET3", 1.8f)
     private val plant = DemoSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", 0.6f)
-    private val shoe = DemoSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", 0.3f)
+    private val shoe = DemoSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", 0.3f, presentationYawDegrees = 150f)
     private val sunglasses = DemoSubject("models/khronos_sunglasses.glb", "Sunglasses", 0.15f)
     private val phoenix = DemoSubject("models/phoenix_bird.glb", "Phoenix", 0.6f)
     private val kitchenAid = DemoSubject("models/kitchenaid_stand_mixer.glb", "KitchenAid Stand Mixer", 0.4f)
@@ -63,7 +64,7 @@ internal object DemoSubjects {
     val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = rooftop)
     val cameraGestures = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f, environment = showroom)
     val contactShadows = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f, environment = warmStudio)
-    val secondaryCamera = DemoSubject("models/moto_helmet_v2.glb", "Moto Helmet", 0.35f, environment = circuit)
+    val secondaryCamera = DemoSubject("models/moto_helmet_v2.glb", "Moto Helmet", 0.35f, environment = showroom)
     val materialOcclusion = DemoSubject("models/shiba.glb", "Shiba", 0.7f, environment = garden)
     // The art direction asked for Shoe + Sunglasses; only the Shoe and the Chronograph declare
     // KHR_materials_variants in their shipped GLB JSON headers, so the Chronograph stands in.

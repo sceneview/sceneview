@@ -176,8 +176,8 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                     SurfaceShowcaseBanner.SCANNING -> stringResource(R.string.ar_surfaces_status_scanning)
                     // Surface found but the subject not in yet: its pill says why a tap waits.
                     SurfaceShowcaseBanner.FOUND ->
-                        subject.instance?.let { stringResource(R.string.ar_surfaces_status_found) }
-                    SurfaceShowcaseBanner.PLACED -> stringResource(R.string.ar_surfaces_status_placed)
+                        subject.instance?.let { stringResource(R.string.ar_surfaces_status_found, DemoSubjects.arSurfaces.displayName) }
+                    SurfaceShowcaseBanner.PLACED -> stringResource(R.string.ar_surfaces_status_placed, DemoSubjects.arSurfaces.displayName)
                     SurfaceShowcaseBanner.MOVE_PHONE -> stringResource(R.string.ar_surfaces_status_move)
                 },
                 tone = if (banner == SurfaceShowcaseBanner.MOVE_PHONE) {

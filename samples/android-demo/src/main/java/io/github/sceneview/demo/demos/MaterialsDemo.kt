@@ -1558,7 +1558,8 @@ private fun OcclusionSection(
                 R.string.demo_occlusion_material_status_visible
             } else {
                 R.string.demo_occlusion_material_status_occluding
-            }
+            },
+            DemoSubjects.materialOcclusion.displayName,
         ),
         onResetSettings = { occluderVisible = false },
         dock = listOf(
@@ -1593,7 +1594,7 @@ private fun OcclusionSection(
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             Text(
-                text = stringResource(R.string.demo_occlusion_material_explainer),
+                text = stringResource(R.string.demo_occlusion_material_explainer, DemoSubjects.materialOcclusion.displayName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1663,7 +1664,10 @@ private fun VariantsSection(
     val environments = rememberEnvironmentLoader(engine)
     val instance = rememberModelInstance(loader, paths[selected])
     val subjectExtent = remember(instance) { instance?.extentScaledTo(1f) ?: Size(1f) }
-    val orbitRadius = rememberFitOrbitRadius(subjectExtent.x, subjectExtent.y, subjectExtent.z)
+    val orbitRadius = rememberFitOrbitRadius(
+        subjectExtent.x, subjectExtent.y, subjectExtent.z,
+        elevationDegrees = 11.31f, fill = 0.82f,
+    )
 
     val invalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
@@ -1704,11 +1708,18 @@ private fun VariantsSection(
                 requestRender = invalidator::requestRender,
             ),
             renderInvalidator = invalidator, onFrame = firstFrame.onFrame,
+            // The centred child is rotated by its parent; no authored pivot can shift the fit.
+            autoCenterContent = false,
             cameraManipulator = rememberHeroOrbitCameraManipulator(
                 trigger = false, radius = orbitRadius, yHeight = orbitRadius * 0.2f,
+                staticYaw = 0f,
             ),
         ) {
-            instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f, rotation = Rotation(y = 150f)) }
+            Node(rotation = Rotation(y = DemoSubjects.materialVariants[selected].presentationYawDegrees)) {
+                instance?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position())
+                }
+            }
         }
     }
 }

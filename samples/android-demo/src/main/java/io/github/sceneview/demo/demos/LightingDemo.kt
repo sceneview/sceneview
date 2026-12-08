@@ -233,11 +233,16 @@ fun LightingDemo(onBack: () -> Unit) {
         heroInstance?.extentScaledTo(LightingStage.HERO_UNITS) ?: Size(LightingStage.HERO_UNITS)
     }
     val heroFootprint = maxOf(heroExtent.x, heroExtent.z)
+    val heroBaseY = LightingStage.FLOOR_TOP + 0.001f
+    val heroCenterY = heroBaseY + heroExtent.y / 2f
+    val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
+    val orbitTarget = Position(y = heroBaseY + stageHeight / 2f)
     val orbitRadius = rememberFitOrbitRadius(
         extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
-        extentY = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f),
+        extentY = stageHeight,
         extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
         elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
+        fill = 0.82f,
     )
 
 
@@ -720,7 +725,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     // Re-solve the fade when a pinch or drag has moved the eye, so zooming out
                     // never brings the floor's edge back into view. With fog on, `FogNode` owns
                     // the view's fog and the fade stays out of its way.
-                    val distance = length(cameraNode.worldPosition)
+                    val distance = length(cameraNode.worldPosition - orbitTarget)
                     if (!fogEnabled && !(abs(distance - eyeDistance[0]) < EYE_DISTANCE_EPSILON)) {
                         eyeDistance[0] = distance
                         StageFade.apply(
@@ -763,8 +768,9 @@ fun LightingDemo(onBack: () -> Unit) {
                     yHeight = LightingStage.orbitHeight(orbitRadius),
                     durationMillis = LightingStage.ORBIT_DURATION_MILLIS,
                     staticYaw = LightingStage.STATIC_YAW,
+                    target = orbitTarget,
                     // Keeps an upward drag from carrying the camera under the floor (#3794).
-                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius),
+                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius, orbitTarget.y),
                 ),
             ) {
                 // ── Reflections and fog, on whichever rig is up ──────────────────────────────
@@ -791,15 +797,18 @@ fun LightingDemo(onBack: () -> Unit) {
                 // ── The stage ────────────────────────────────────────────────────────────────
                 LightingStageFloor()
                 heroInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = LightingStage.HERO_UNITS,
-                        // Base on the floor, not centre on the origin, so the subject stands on the
-                        // slab instead of hovering above it.
-                        centerOrigin = Position(y = -1f),
-                        position = Position(y = LightingStage.HERO_BASE_Y),
+                    // Centre before rotating: an off-origin GLB must turn about its own bounds,
+                    // not swing out of frame around its authored pivot.
+                    Node(
+                        position = Position(y = heroCenterY),
                         rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
-                    )
+                    ) {
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = LightingStage.HERO_UNITS,
+                            centerOrigin = Position(),
+                        )
+                    }
                 }
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (rig) {

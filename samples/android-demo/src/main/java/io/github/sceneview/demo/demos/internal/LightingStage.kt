@@ -38,21 +38,13 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** The helmet visor and shell show changes to each light rig. */
+    /** The casting registry supplies the subject for every light rig. */
     val HERO_MODEL: String = DemoSubjects.lighting.assetPath
     const val HERO_YAW_DEGREES: Float = 150f
     const val HERO_UNITS: Float = 1f
 
-    /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
-    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
-
-    /**
-     * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
-     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
-     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
-     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
-     */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
+    /** Fixed rig floor. The loaded hero's bounds determine its centre, 1 mm above this face. */
+    const val FLOOR_TOP: Float = -0.501f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f
@@ -145,8 +137,6 @@ object LightingStage {
      * a 4 m ground would push the camera so far back the helmet became a speck.
      */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
-    const val SUBJECT_EXTENT_Y: Float = HERO_UNITS
-    const val SUBJECT_EXTENT_Z: Float = HERO_UNITS
 
     /**
      * Camera elevation above the stage centre.
@@ -187,7 +177,7 @@ object LightingStage {
      * [io.github.sceneview.demo.rememberHeroOrbitCameraManipulator]'s user-drag clamp (#3794).
      *
      * The clamp's own default (`179°`) only keeps the eye off the orbit pole, which does nothing
-     * here: [FLOOR_TOP] sits only `[HERO_UNITS] / 2` below the orbit target, so an upward drag
+     * here: [FLOOR_TOP] sits close below the bounds-derived orbit target, so an upward drag
      * reached it at a polar angle barely past 90° — nowhere near the pole. Below that angle the
      * camera looked at the floor slab from underneath: an unbroken grey-blue fill with the
      * helmet, the floor and the sky all gone (#3794's captures).
@@ -197,14 +187,14 @@ object LightingStage {
      * because the idle orbit also lifts the eye by [orbitHeight], and a drag starting from that
      * pose keeps its distance to the pivot, not its height.
      */
-    fun maxOrbitPolarDegrees(radius: Float): Float {
+    fun maxOrbitPolarDegrees(radius: Float, targetY: Float = 0f): Float {
         val sphereDistance = radius / cos(ORBIT_ELEVATION_DEGREES.toRadians())
         // A non-positive or non-finite radius has no orbit sphere to clamp against; fall back to
         // the clamp's own default rather than dividing by it.
         if (!sphereDistance.isFinite() || sphereDistance <= 0f) {
             return io.github.sceneview.demo.DEFAULT_MAX_ORBIT_POLAR_DEGREES
         }
-        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE
+        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE - targetY
         val cosPolar = (minEyeY / sphereDistance).coerceIn(-1f, 1f)
         return Math.toDegrees(acos(cosPolar).toDouble()).toFloat()
     }

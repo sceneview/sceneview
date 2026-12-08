@@ -208,7 +208,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
             stringResource(R.string.demo_ar_collaborative_synced, syncedCount)
         },
         dock = CollaborativePiece.entries.map { piece ->
-            val label = piece.label
+            val label = stringResource(R.string.demo_ar_collaborative_stool, piece.label)
             DockItem(
                 icon = piece.icon,
                 label = label,
@@ -218,9 +218,9 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
             )
         },
         controls = {
-            Text(stringResource(R.string.demo_ar_collaborative_local), style = SceneViewTokens.Type.body)
+            Text(stringResource(R.string.demo_ar_collaborative_local, DemoSubjects.arCollaborative.displayName), style = SceneViewTokens.Type.body)
             Spacer(Modifier.height(SceneViewTokens.Space.sm))
-            Text(stringResource(R.string.demo_ar_collaborative_devices), style = SceneViewTokens.Type.body)
+            Text(stringResource(R.string.demo_ar_collaborative_devices, DemoSubjects.arCollaborative.displayName), style = SceneViewTokens.Type.body)
             Spacer(Modifier.height(SceneViewTokens.Space.md))
             OutlinedButton(onClick = ::seedLivingRoom) {
                 Text(stringResource(R.string.demo_ar_collaborative_reset))

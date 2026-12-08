@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import struct
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[5]
 APP = ROOT / "samples/android-demo"
@@ -36,6 +37,17 @@ def subjects():
 
 
 class DemoSubjectsTest(unittest.TestCase):
+    def test_resource_copy_does_not_name_the_retired_car(self):
+        for path in (APP / "src/main/res").glob("values*/*.xml"):
+            for entry in ET.parse(path).getroot().findall("string"):
+                name = entry.get("name")
+                if name == "demo_model_desc_car_concept":
+                    continue
+                with self.subTest(resource=str(path.relative_to(APP)), name=name):
+                    text = "".join(entry.itertext()).lower()
+                    self.assertNotIn("concept car", text)
+                    self.assertNotRegex(text, r"\bthe car\b")
+
     def test_car_is_only_read_by_viewer_selector(self):
         allowed = {"demos/ModelViewerDemo.kt"}
         readers = {
@@ -50,7 +62,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_registered_environment_is_already_bundled(self):
         paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
-        self.assertEqual(9, len(paths))
+        self.assertEqual(8, len(paths))
         manifest_paths = {
             row["path"].removeprefix("samples/android-demo/src/main/assets/")
             for row in MANIFEST["files"] if row["scope"] == "android"

@@ -61,6 +61,7 @@ import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.rememberCameraManipulator
@@ -170,7 +171,7 @@ private const val GRID_LINE_HEIGHT = 0.002f
  * tapped view's own camera (`View.screenToRay`), which is the other half of the
  * lesson: picking works per view, whichever camera the user is looking through.
  *
- * Both views also share one environment (circuit IBL + themed stage sky), so it is
+ * Both views also share one environment (showroom IBL + themed stage sky), so it is
  * built once rather than once per SceneView; the stage fog is per view.
  *
  * The PiP uses [SurfaceType.TextureSurface] so it composites correctly over
@@ -200,7 +201,11 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     StageSkyFog(pipView, sky, pipRenderInvalidator::requestRender)
     val firstFrame = rememberFirstFrameState(engine)
     val baseEnvironment = rememberModelDemoEnvironment(
-        environmentLoader, firstFrame, DemoSubjects.secondaryCamera.environmentPath(),
+        environmentLoader, firstFrame, DemoSubjects.secondaryCamera.environmentPath(showroomIsDark()),
+        requestRender = {
+            renderInvalidator.requestRender()
+            pipRenderInvalidator.requestRender()
+        },
     )
     val environment = remember(baseEnvironment, stageSkybox) {
         baseEnvironment.copy(skybox = stageSkybox)
@@ -308,7 +313,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
                     text = when (lastEdit) {
                         EditSource.MAIN -> stringResource(R.string.demo_secondary_camera_status_main_edit)
                         EditSource.PIP -> stringResource(R.string.demo_secondary_camera_status_pip_edit)
-                        null -> stringResource(R.string.demo_secondary_camera_status_prompt)
+                        null -> stringResource(R.string.demo_secondary_camera_status_prompt, DemoSubjects.secondaryCamera.displayName)
                     },
                     tone = DemoStatusTone.Guidance,
                 )
@@ -356,7 +361,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
                     lastEdit = null
                 },
                 enabled = lastEdit != null,
-            ) { Text(stringResource(R.string.demo_secondary_camera_reset)) }
+            ) { Text(stringResource(R.string.demo_secondary_camera_reset, DemoSubjects.secondaryCamera.displayName)) }
         },
         topOverlay = {
             val pipDescription = stringResource(
