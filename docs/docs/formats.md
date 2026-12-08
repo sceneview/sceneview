@@ -18,7 +18,7 @@ the bytes, not from the file name** — a file shared into your app with no exte
 | **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimetres assumed. |
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colours; Apple reads it through ModelIO with its sidecar `.mtl`. |
 | **PLY** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colours. |
-| **3MF** | `.3mf` | Android · Apple | Android converts to GLB in memory (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honoured on both. On the web, the `sceneview-web` package does not load 3MF; the [3D viewer](https://sceneview.dev/view.html) and the Playground convert it to GLB with `sceneview-core` first. |
+| **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honoured. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.

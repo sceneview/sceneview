@@ -459,14 +459,14 @@
     "line": 29,
     "version": "9.4.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |"
+    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 29,
-    "version": "9.5.0",
+    "version": "9.5.2",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |"
+    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
   },
   {
     "file": "docs/docs/quickstart.md",
