@@ -72,6 +72,9 @@ if restore:
 else:
  condition = re.search(r'if \((activeModelInstance != null && !restoredOrbit\[0\])\)', s).group(1).replace('restoredOrbit[0]', 'restored')
  restore = 'internal fun shouldRestoreViewerOrbit(activeModelInstance: Any?, restored: Boolean): Boolean = ' + condition
+# Keep the old predicate's behavior when replaying a revision predating snapshot ownership.
+if 'snapshotModelKey:' not in restore:
+ restore = restore.replace('restored: Boolean)', 'restored: Boolean, snapshotModelKey: Any?)')
 (work/'TabRestore.kt').write_text('package io.github.sceneview.demo.demos\n' + restore + '\n')
 start = s.index('private class EasedFraming {'); end = s.index('\n}\n', start) + 3
 (work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + s[start:end])
@@ -127,7 +130,7 @@ s = read_production(b/'CameraRecenter.kt')
 start = s.index('class CameraRecenter {'); end = s.index('\n}\n', start) + 3
 (work/'CameraRecenter.kt').write_text('package io.github.sceneview.demo\nimport androidx.compose.runtime.*\n' + s[start:end])
 (work/'SteadyFrames.kt').write_text('package io.github.sceneview.demo\nfun awaitSteadyFrames() = Unit\n')
-sources=[work/f for f in ['TabRestore.kt','CameraRecenter.kt','HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['ui/viewer/ViewerRecenterPolicy.kt','HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
+sources=[work/f for f in ['TabRestore.kt','CameraRecenter.kt','HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
 if revision:
  for i, source in enumerate(sources):
   if not source.is_absolute():

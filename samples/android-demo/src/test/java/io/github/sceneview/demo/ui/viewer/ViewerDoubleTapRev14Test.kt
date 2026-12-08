@@ -117,7 +117,14 @@ class ViewerDoubleTapRev14Test {
         assertNotSame(savedModel, newModel)
         // onSelect clears the saved state; disposal of the old composition writes it again.
         // On return restoredOrbit is fresh. The production predicate must reject that stale save.
-        val restore = shouldRestoreViewerOrbit(newModel, false)
+        val assetKey = "models/watch.glb"
+        val reloadedKey = String(assetKey.toCharArray())
+        assertNotSame(assetKey, reloadedKey)
+        assertTrue("asset identity survives native reload", shouldRestoreViewerOrbit(reloadedKey, false, assetKey))
+        assertTrue("same model restores its snapshot", shouldRestoreViewerOrbit(savedModel, false, savedModel))
+        assertFalse("restore only once", shouldRestoreViewerOrbit(savedModel, true, savedModel))
+        assertFalse("empty scene cannot restore", shouldRestoreViewerOrbit(null, false, savedModel))
+        val restore = shouldRestoreViewerOrbit(newModel, false, savedModel)
         if (restore) r.camera.restore(saved)
         assertFalse("snapshot owner matches=${savedModel === newModel}; old snapshot restored=$restore", restore)
     }

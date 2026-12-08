@@ -10,14 +10,13 @@ The cached Kotlin 2.4.21 runner compiles the production camera declarations
 against SceneView 4.79.0, kotlin-math 1.8.0, Compose 1.13.0, JUnit 4.13.2 and
 the Android 36 API stub (`-no-jdk`). `GRADLE_USER_HOME` and `ANDROID_HOME`
 override the cache/SDK defaults. Generated sources use a unique temporary directory.
-`--rev12-only` and `--rev13-only` select the respective reviewer suites.
+`--rev12-only`, `--rev13-only` and `--rev14-only` select the respective reviewer suites.
 
 ## Current coverage
 
-**275 cases**: 28 first-real-framing cases, 11 entrance/loading cases,
-90 matrix/reviewer/home cases, and 146 camera/controller regression checks.
-No case is skipped or removed. The current result is **273 passing, two failing**;
-the unchanged specification conflicts are listed below.
+**291 cases**: 6 P3 regression cases, 38 first-real-framing cases,
+11 entrance/loading cases, 90 matrix/reviewer/home cases, and 146
+camera/controller regression checks. No case is skipped or removed.
 
 Each viewer frame checks an independent event oracle against the controller's
 internal sealed state. External slider, model key and framing changes arrive one
@@ -32,7 +31,7 @@ chip frame, key frame and every handoff frame.
 | Initial presentation | Presenting; source transform unchanged, including authored opening |
 | DOWN / UP / stop inertia | Preserve state; DOWN stops inertia and scripted motion |
 | Recognized drag / pinch | Presenting, AtHome or Flying → Free; Free remains Free |
-| Double tap | Decide from shown distance/pivot; Flying(CloseUp) → Free or Flying(Home) → AtHome |
+| Double tap | Presenting always chooses CloseUp; otherwise decide from shown distance/pivot; Flying(CloseUp) → Free or Flying(Home) → AtHome |
 | Two-finger tap / Recenter / home Reset | Flying(Home) → AtHome on the same live home |
 | Shot chip | Flying(ToSource) → Presenting; destination reread each frame |
 | Slider differing from last publication | Set Free radius, or edit flight destination from shown; edited Home/ToSource lands Free |
@@ -42,7 +41,7 @@ chip frame, key frame and every handoff frame.
 | First real framing | F snaps; provisional gesture angular offset reapplied on real home, k=1, bounded; active drag continues |
 | AtHome | Recompute live home direction each frame; never retain a captured pose |
 | Content wait | Honor slider; park within 1.5 s even if load/bounds never arrives |
-| Tab return | Restore sealed state, canonical geometry, flight phase, F glide and publication bookkeeping |
+| Tab return | Restore only on the owning model asset key; restore sealed state, canonical geometry, flight phase, F glide and publication bookkeeping |
 
 ## Screen replay families
 
@@ -107,7 +106,7 @@ The source handoff case checks the actual Flying → Presenting boundary and
 its step relative to the preceding step (maximum ratio 1.1). Current ratio:
 **1.0182184**. It does not assert tautological equality of Presenting to source.
 
-## First real framing and finite waits (28)
+## First real framing and finite waits (38)
 
 `ViewerDoubleTapRev13Test` uses the real replay wiring (`homeStage = true`
 for the home scene), including provisional pictures and ongoing gestures.
@@ -140,6 +139,16 @@ for the home scene), including provisional pictures and ongoing gestures.
 - `nonNullInstanceWithoutBoundsDoesNotBlockSourceFlight`
 - `ongoingDragContinuesAcrossFirstRealFraming`
 - `exploreOngoingDragContinuesAcrossFirstRealFraming`
+
+## P3 regressions (6)
+
+`ViewerDoubleTapRev14Test` checks Home flights through first loading (home and
+standalone, watch/car/plant, Recenter/two-finger/double tap, landing frames 1–4),
+Recenter and double tap in the first loaded frame, empty HD swaps, Presenting
+close-up decisions over 30 reframe frames, and model ownership of tab snapshots.
+The restoration predicate is extracted from production and also checks same-asset
+reloads, one-time restoration and empty-stage rejection. External values retain
+the replay's one-composition delivery delay.
 
 ## Expectations aligned with the clarified design (lead decision)
 

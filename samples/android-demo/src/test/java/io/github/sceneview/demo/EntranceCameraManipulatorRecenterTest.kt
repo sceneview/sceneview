@@ -182,7 +182,7 @@ class EntranceCameraManipulatorRecenterTest {
         )
         assertPositionEquals(Position(0f, 0f, 1f), camera.getTransform().position)
         // Same dock ordering as ModelViewerDemo: capture source, clear distance, then recenter.
-        source.beginRecenterFlight(io.github.sceneview.demo.ui.viewer.holdViewerRecenter(true, false))
+        source.beginRecenterFlight(false)
         distance = null
         camera.recenter()
         repeat(12) { camera.update(0.05f); camera.getTransform() }
