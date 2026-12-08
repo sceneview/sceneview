@@ -116,7 +116,7 @@
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
 <script src="/assets/home-demo.js?v=5.5" defer></script>
-<script src="/assets/home-interactive.js?v=5.5" defer></script>
+<script src="/assets/home-interactive.js?v=5.6" defer></script>
 <script src="/assets/site-data.js?v=5.5" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -144,7 +144,7 @@
 <!-- 1 · HERO — Luminous 3D SceneView Cube backdrop + AR Dragon live showcase + Studio Relight + 3-platform quick install -->
 <section class="hero-v5" aria-labelledby="hero-title">
 <div class="hero-cube-stage" aria-hidden="true">
-<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1344" height="768" fetchpriority="high" alt="">
+<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1920" height="1080" fetchpriority="high" alt="">
 </div>
 <div class="hero-v5-grid">
 <div class="hero-v5-copy">
@@ -208,10 +208,11 @@
 <a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/models/platforms/NightCircuit.glb">Inspect 3D ↗</a>
 </div>
 <div id="hero-panel-cube" role="tabpanel" aria-labelledby="hm-cube" class="hero-stage-viewport" hidden>
-<img class="hero-stage-cube-img" src="/assets/demos-v4/hero-cube-3d.webp" width="1344" height="768" alt="SceneView 3D metallic glass prism cube lit by cobalt neon studio rim light">
+<video id="cube-hero-video" class="hero-stage-video" src="/assets/demos-v4/logo-a-boucle.mp4" poster="/assets/demos-v4/logo-a-poster.webp" autoplay muted loop playsinline preload="metadata" aria-label="SceneView 3D neon prism cube oscillating in studio lighting"></video>
 <div class="hero-stage-grade" aria-hidden="true"></div>
 <div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
 <div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span data-hero-hud-label>SceneView 3D Cube · Studio Neutral</span></div>
+<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/assets/demos-v4/logo-d.glb">Inspect 3D ↗</a>
 </div>
 <div class="hero-relight" data-hero-relight>
 <div class="hero-relight-moods" role="radiogroup" aria-label="Studio lighting mood">
