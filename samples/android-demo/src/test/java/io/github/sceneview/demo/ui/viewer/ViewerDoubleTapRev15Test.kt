@@ -96,7 +96,7 @@ class ViewerDoubleTapRev15Test {
     /** P3: the turntable eases a cut over 0.7 s (DEFAULT_CUT_BLEND_MILLIS), not 0.45 s; the window covers it all. */
     @Test fun exploreGlideWindowCoversTheSourceBlend() {
         val failures = mutableListOf<String>()
-        for (ratio in listOf(0.3f, 0.5f, 2f, 3f)) for (frame in 1..50) {
+        for (ratio in listOf(0.3f, 0.5f, 0.77f, 1.3f, 1.5f, 2f, 3f)) for (frame in 1..70) {
             val r = Rev12ExploreReplay(14.88f, 1.7f)
             r.load(); r.run(120)
             r.camera.down(); r.camera.stopInertia(); r.tick(); r.camera.up(); r.run(2)
@@ -119,7 +119,22 @@ class ViewerDoubleTapRev15Test {
             r.camera.down(); r.camera.stopInertia(); r.camera.doubleTapZoom(20, 20, true); r.tick(); r.camera.up()
             r.run(120)
             val k = length(r.recs.last().eye - r.recs.last().pivot) / r.fit()
-            if (abs(k - 0.5f) > 0.05f) failures += "x$ratio frame=$frame: k=$k"
+            if (abs(k - 0.5f) > 0.002f) failures += "x$ratio frame=$frame: k=$k"
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** Review 15 delta, P3: a second framing change inside an open window keeps the window (and its origin). */
+    @Test fun exploreSecondReframeInsideTheGlideKeepsTheWindow() {
+        val failures = mutableListOf<String>()
+        for (gap in listOf(1, 5, 10)) for (frame in 1..60) {
+            val r = Rev12ExploreReplay(14.88f, 1.7f)
+            r.load(); r.run(120)
+            r.camera.down(); r.camera.stopInertia(); r.tick(); r.camera.up(); r.run(2)
+            r.reframe(14.88f * 1.3f); r.run(gap); r.reframe(14.88f * 1.3f * 1.3f); r.run(frame)
+            if (r.st() != "Presenting") continue
+            r.camera.down(); r.camera.stopInertia(); r.camera.doubleTapZoom(20, 20, true)
+            if (r.st() != "Flying(CloseUp)") failures += "gap=$gap frame=$frame: ${r.st()}"
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
