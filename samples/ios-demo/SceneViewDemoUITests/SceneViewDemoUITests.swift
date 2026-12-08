@@ -564,8 +564,18 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-03-filtered")
         XCTAssertTrue(chip.isSelected, "the What's new chip did not select")
-        XCTAssertFalse(app.descendants(matching: .any)["home-row-lines-paths"].exists,
-                       "a demo with nothing new is still listed")
+        // Every demo row left carries a "New" or "Updated" chip. Read from the
+        // rows themselves (their label leads with the chip), never from a
+        // demo named here: a named demo ages in or out of the window as its
+        // `@addedIn` / `@updatedIn` move (#4272).
+        let listed = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "home-row-"))
+            .allElementsBoundByIndex
+        XCTAssertFalse(listed.isEmpty, "the What's new filter left no demo")
+        for demoRow in listed {
+            XCTAssertTrue(demoRow.label.hasPrefix("New. ") || demoRow.label.hasPrefix("Updated. "),
+                          "a demo with nothing new is still listed: \(demoRow.identifier)")
+        }
         XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
         chip.tap()
         Thread.sleep(forTimeInterval: 1.5)
