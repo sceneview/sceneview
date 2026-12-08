@@ -2208,8 +2208,17 @@
       this._velocityAngle = 0;
       this._velocityHeight = 0;
       this._dampingFactor = 0.95;
-      this._wantsAutoRotate = true; // Remember initial preference for resume after drag
+      this._wantsAutoRotate = true; // Remember initial preference before first user gesture
       this._autoRotateTimer = null;
+      this._homeOrbit = null;
+      this._cameraAnim = null;
+      this._userInteracted = false;
+      this._pinchDist = null;
+      this._tapTrack = null;
+      this._lastTapAt = 0;
+      this._lastTapPos = null;
+      this._lastTouchEndAt = 0;
+      this._lastMoveAt = null;
       this._cameraMode = 'orbit'; // 'orbit', 'map', or 'freelook'
 
       // Media node tracking
@@ -2958,6 +2967,7 @@
         this._orbitTarget = [cx, cy, cz];
         this._orbitRadius = radius;
         this._orbitHeight = cy;
+        this._homeOrbit = { target: [cx, cy, cz], radius: radius, height: cy, angle: this._angle };
         // Scale the near plane and zoom limits with the model, so a 5 cm part is
         // not clipped by a 10 cm near plane and a 100 m scene can still zoom out.
         this._nearPlane = Math.min(0.1, this._orbitRadius / 100);
@@ -3095,7 +3105,7 @@
         angle: this._angle,
         height: this._orbitHeight,
         radius: this._orbitRadius,
-        target: this._orbitTarget.slice(),
+        target: Array.isArray(this._orbitTarget) ? this._orbitTarget.slice() : [0, 0, 0],
         fov: this._fov || 45,
       };
     }
@@ -3116,6 +3126,7 @@
     setCameraOrbit(orbit) {
       const o = orbit || {};
       this._reveal = null;  // an explicit pose ends the studio's move-in
+      this._cameraAnim = null;
       if (Number.isFinite(o.angle)) this._angle = o.angle;
       if (Number.isFinite(o.height)) this._orbitHeight = o.height;
       if (Number.isFinite(o.radius) && o.radius > 0) this._orbitRadius = o.radius;
@@ -3125,6 +3136,14 @@
       if (Number.isFinite(o.fov) && o.fov > 0 && o.fov < 180) {
         this._fov = o.fov;
         this._applyProjection();
+      }
+      if (!o._keepHome && (!this._homeOrbit || !this._userInteracted)) {
+        this._homeOrbit = {
+          target: this._orbitTarget.slice(),
+          radius: this._orbitRadius,
+          height: this._orbitHeight,
+          angle: this._angle
+        };
       }
       this._velocityAngle = 0;
       this._velocityHeight = 0;
@@ -3235,7 +3254,7 @@
     }
 
     _isIdle() {
-      if (this._autoRotate || this._isDragging || this._reveal) return false;
+      if (this._autoRotate || this._isDragging || this._reveal || this._cameraAnim) return false;
       if (this._velocityAngle !== 0 || this._velocityHeight !== 0) return false;
       if (this._pendingLoads > 0) return false;
       // Video quads are not listed: each new video frame wakes the loop itself.
@@ -3529,10 +3548,16 @@
       this._velocityHeight = 0;
       this._reveal = withReveal && !_prefersReducedMotion() ? { start: null } : null;
       // A new framing opens on the model's front three-quarter, whatever the turntable
-      // did while the file was downloading.
-      if (withReveal) this._angle = 0.785 + (this._modelFrontYaw || 0);
+      // did while the file was downloading, unless the user already turned the view.
+      if (withReveal && !this._userInteracted) this._angle = 0.785 + (this._modelFrontYaw || 0);
       this._studioFramedAt = performance.now();
       this._studioClampLimits();
+      this._homeOrbit = {
+        target: this._orbitTarget.slice(),
+        radius: this._orbitRadius,
+        height: this._orbitHeight,
+        angle: this._angle
+      };
     }
 
     /**
@@ -4088,11 +4113,17 @@
 
     /** Keep the orbit inside setOrbitLimits(). @private */
     _clampOrbit() {
-      if (typeof this._minHeight === 'number' && this._orbitHeight < this._minHeight) {
-        this._orbitHeight = this._minHeight; this._velocityHeight = 0;
+      var targetY = Array.isArray(this._orbitTarget) ? (this._orbitTarget[1] || 0) : 0;
+      var maxSpan = Math.max(0.15, (this._orbitRadius || 1) * 11.4300523);
+      var minH = this._minHeight === null ? -Infinity
+        : (typeof this._minHeight === 'number' ? this._minHeight : (targetY - maxSpan));
+      var maxH = this._maxHeight === null ? Infinity
+        : (typeof this._maxHeight === 'number' ? this._maxHeight : (targetY + maxSpan));
+      if (this._orbitHeight < minH) {
+        this._orbitHeight = minH; this._velocityHeight = 0;
       }
-      if (typeof this._maxHeight === 'number' && this._orbitHeight > this._maxHeight) {
-        this._orbitHeight = this._maxHeight; this._velocityHeight = 0;
+      if (this._orbitHeight > maxH) {
+        this._orbitHeight = maxH; this._velocityHeight = 0;
       }
     }
 
@@ -5561,97 +5592,168 @@
       this._listeners.push({ target: target, type: type, handler: handler, options: options });
     }
 
+    _startCameraAnim(goal, durationMs) {
+      var reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var startRadius = this._orbitRadius;
+      var startHeight = this._orbitHeight;
+      var startAngle = this._angle;
+      var startTarget = Array.isArray(this._orbitTarget) ? this._orbitTarget.slice() : [0, 0, 0];
+      var targetGoal = Array.isArray(goal.target) ? goal.target.slice() : startTarget;
+      var radiusGoal = Number.isFinite(goal.radius) ? goal.radius : startRadius;
+      var heightGoal = Number.isFinite(goal.height) ? goal.height : startHeight;
+      var angleGoal = Number.isFinite(goal.angle) ? goal.angle : startAngle;
+      var angleDelta = ((angleGoal - startAngle + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      angleGoal = startAngle + angleDelta;
+      this._velocityAngle = 0;
+      this._velocityHeight = 0;
+      if (reduced || !(durationMs > 0) || typeof performance === 'undefined') {
+        this._cameraAnim = null;
+        this._orbitRadius = radiusGoal;
+        this._orbitHeight = heightGoal;
+        this._angle = angleGoal;
+        this._orbitTarget = targetGoal;
+        return this.requestRender();
+      }
+      this._cameraAnim = {
+        start: performance.now(),
+        duration: durationMs,
+        from: { radius: startRadius, height: startHeight, angle: startAngle, target: startTarget },
+        to: { radius: radiusGoal, height: heightGoal, angle: angleGoal, target: targetGoal }
+      };
+      return this.requestRender();
+    }
+
+    _toggleDoubleTapZoom() {
+      var home = this._homeOrbit || {
+        target: Array.isArray(this._orbitTarget) ? this._orbitTarget.slice() : [0, 0, 0],
+        radius: this._orbitRadius,
+        height: this._orbitHeight,
+        angle: this._angle
+      };
+      this._homeOrbit = home;
+      var nearRadius = Math.abs(this._orbitRadius - home.radius) <= home.radius * 0.15;
+      var nearHeight = Math.abs(this._orbitHeight - home.height) <= Math.max(0.15, home.radius * 0.15);
+      if (nearRadius && nearHeight) {
+        var zoomInRadius = Math.max(this._minRadius || 0.25, home.radius * 0.5);
+        return this._startCameraAnim({ radius: zoomInRadius }, 380);
+      }
+      return this._startCameraAnim(home, 420);
+    }
+
     _setupControls() {
       var canvas = this._canvas;
       var self = this;
 
-      this._addListener(canvas, 'mousedown', function(e) {
+      function nowMs() {
+        return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+          ? performance.now() : Date.now();
+      }
+      function isCompatMouse() {
+        return Boolean(self._lastTouchEndAt && (Date.now() - self._lastTouchEndAt) < 550);
+      }
+      function stopAutoRotateOnGesture() {
         self._finishReveal();
+        self._autoRotate = false;
+        self._wantsAutoRotate = false;
+        self._userInteracted = true;
+        self._cameraAnim = null;
+        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
+      }
+      function updateVelocity(dx, dy) {
+        var moveNow = nowMs();
+        var rawDt = self._lastMoveAt !== null && self._lastMoveAt !== undefined ? (moveNow - self._lastMoveAt) / 1000 : (1 / 60);
+        var moveDt = rawDt >= 0.002 ? Math.min(0.05, rawDt) : (1 / 60);
+        self._lastMoveAt = moveNow;
+        self._velocityAngle = -dx / moveDt;
+        self._velocityHeight = dy / moveDt;
+      }
+
+      this._addListener(canvas, 'mousedown', function(e) {
+        if (isCompatMouse()) return;
+        stopAutoRotateOnGesture();
         self._isDragging = true;
         self._lastMouse = { x: e.clientX, y: e.clientY };
-        self._autoRotate = false;
+        self._lastMoveAt = nowMs();
         self._velocityAngle = 0;
         self._velocityHeight = 0;
-        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
         self.requestRender();
       });
       this._addListener(canvas, 'mousemove', function(e) {
         if (!self._isDragging) return;
         var dx = (e.clientX - self._lastMouse.x) * 0.005;
         var dy = (e.clientY - self._lastMouse.y) * 0.01 * self._dragHeightScale;
-        self._velocityAngle = -dx;
-        self._velocityHeight = dy;
+        updateVelocity(dx, dy);
         self._angle -= dx;
         self._orbitHeight += dy;
         self._lastMouse = { x: e.clientX, y: e.clientY };
         self.requestRender();
       });
-      // One resume timer at a time, as in endTouchDrag below: a mouseup followed by the
-      // mouseleave on the way to a pause button used to leave the first timer running,
-      // out of reach of setAutoRotate(false), and the rotation came back 3 s later.
       this._addListener(canvas, 'mouseup', function() {
         self._isDragging = false;
-        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
-        // Resume auto-rotate after 3s idle (like model-viewer)
-        if (self._wantsAutoRotate) {
-          self._autoRotateTimer = setTimeout(() => { self._autoRotate = true; self.requestRender(); }, 3000);
-        }
+        self._lastMoveAt = null;
       });
       this._addListener(canvas, 'mouseleave', function() {
         self._isDragging = false;
-        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
-        if (self._wantsAutoRotate) {
-          self._autoRotateTimer = setTimeout(() => { self._autoRotate = true; self.requestRender(); }, 3000);
-        }
+        self._lastMoveAt = null;
+      });
+
+      this._addListener(canvas, 'dblclick', function(e) {
+        if (isCompatMouse()) return;
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        stopAutoRotateOnGesture();
+        if (typeof self._toggleDoubleTapZoom === 'function') self._toggleDoubleTapZoom();
       });
 
       this._addListener(canvas, 'wheel', function(e) {
         e.preventDefault();
-        self._finishReveal();
+        stopAutoRotateOnGesture();
         self._orbitRadius *= (1 + e.deltaY * 0.001);
-        self._orbitRadius = Math.max(self._minRadius || 0.5, Math.min(self._maxRadius || 50, self._orbitRadius));
+        self._orbitRadius = Math.max(self._minRadius || 0.25, Math.min(self._maxRadius || 50, self._orbitRadius));
         self.requestRender();
       }, { passive: false });
 
-      // Touch: one finger orbits, and the page stays still under it.
-      //
-      // `touch-action: pan-y` on the canvas hands the vertical swipe back to the
-      // page, for a viewer that sits in a scrolling page: the drag then starts
-      // only once the finger has clearly moved sideways, and a vertical swipe
-      // scrolls the page as it does anywhere else. Read at every touchstart, so a
-      // page can change it at any time. Any other value keeps every move.
+      // Touch: one finger orbits, two fingers pinch-zoom, double-tap toggles zoom.
       function pagePansY() {
         var action = window.getComputedStyle(canvas).touchAction || '';
         return action.split(' ').indexOf('pan-y') !== -1;
       }
       function beginTouchDrag(touch) {
-        self._finishReveal();
+        stopAutoRotateOnGesture();
         self._isDragging = true;
         self._lastMouse = { x: touch.clientX, y: touch.clientY };
-        self._autoRotate = false;
+        self._lastMoveAt = nowMs();
         self._velocityAngle = 0;
         self._velocityHeight = 0;
-        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
         self.requestRender();
       }
       // `coast` keeps the last velocity, so a flick carries on and slows down.
       function endTouchDrag(coast) {
         self._touchStart = null;
+        self._lastMoveAt = null;
         if (!self._isDragging) return;
         self._isDragging = false;
         if (!coast) {
           self._velocityAngle = 0;
           self._velocityHeight = 0;
         }
-        if (self._autoRotateTimer) { clearTimeout(self._autoRotateTimer); self._autoRotateTimer = null; }
-        if (self._wantsAutoRotate) {
-          self._autoRotateTimer = setTimeout(() => { self._autoRotate = true; self.requestRender(); }, 3000);
-        }
+      }
+      function pinchDistance(touches) {
+        return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
       }
 
       this._addListener(canvas, 'touchstart', function(e) {
-        if (e.touches.length !== 1) { self._touchStart = null; return; }
+        if (e.touches.length === 2) {
+          endTouchDrag(false);
+          self._tapTrack = null;
+          stopAutoRotateOnGesture();
+          self._pinchDist = pinchDistance(e.touches);
+          return;
+        }
+        self._pinchDist = null;
+        if (e.touches.length !== 1) { self._touchStart = null; self._tapTrack = null; return; }
         var touch = e.touches[0];
+        self._tapTrack = { x: touch.clientX, y: touch.clientY, moved: false };
         self._touchPansY = pagePansY();
         if (self._touchPansY) {
           // Whose gesture this is gets decided on the first real move.
@@ -5661,8 +5763,22 @@
         }
       });
       this._addListener(canvas, 'touchmove', function(e) {
+        if (e.touches.length === 2 && self._pinchDist > 0) {
+          if (e.cancelable) e.preventDefault();
+          var nextDist = pinchDistance(e.touches);
+          if (nextDist > 0) {
+            self._orbitRadius *= (self._pinchDist / nextDist);
+            self._orbitRadius = Math.max(self._minRadius || 0.25, Math.min(self._maxRadius || 50, self._orbitRadius));
+            self._pinchDist = nextDist;
+            self.requestRender();
+          }
+          return;
+        }
         if (e.touches.length !== 1) return;
         var touch = e.touches[0];
+        if (self._tapTrack && Math.hypot(touch.clientX - self._tapTrack.x, touch.clientY - self._tapTrack.y) > 10) {
+          self._tapTrack.moved = true;
+        }
         if (self._touchStart) {
           var ax = Math.abs(touch.clientX - self._touchStart.x);
           var ay = Math.abs(touch.clientY - self._touchStart.y);
@@ -5681,18 +5797,33 @@
         }
         var dx = (touch.clientX - self._lastMouse.x) * 0.005;
         var dy = (touch.clientY - self._lastMouse.y) * 0.01 * self._dragHeightScale;
-        self._velocityAngle = -dx;
-        self._velocityHeight = dy;
+        updateVelocity(dx, dy);
         self._angle -= dx;
         self._orbitHeight += dy;
         self._lastMouse = { x: touch.clientX, y: touch.clientY };
         self.requestRender();
       }, { passive: false });
-      this._addListener(canvas, 'touchend', function() { endTouchDrag(true); });
-      // The system took the touch away (a call, a system gesture, the browser's
-      // own scroll): there is no touchend. Without this the drag never ended, and
-      // the viewer neither resumed its rotation nor went back to idle.
-      this._addListener(canvas, 'touchcancel', function() { endTouchDrag(false); });
+      this._addListener(canvas, 'touchend', function(e) {
+        self._lastTouchEndAt = Date.now();
+        if (self._pinchDist !== null && (!e.touches || e.touches.length < 2)) self._pinchDist = null;
+        if (self._tapTrack && !self._tapTrack.moved && (!e.touches || e.touches.length === 0)) {
+          var now = Date.now();
+          var prev = self._lastTapPos;
+          if (prev && (now - (self._lastTapAt || 0)) < 320 && Math.hypot(self._tapTrack.x - prev.x, self._tapTrack.y - prev.y) < 32) {
+            self._lastTapAt = 0;
+            self._lastTapPos = null;
+            if (e && e.cancelable && typeof e.preventDefault === 'function') e.preventDefault();
+            stopAutoRotateOnGesture();
+            if (typeof self._toggleDoubleTapZoom === 'function') self._toggleDoubleTapZoom();
+          } else {
+            self._lastTapAt = now;
+            self._lastTapPos = { x: self._tapTrack.x, y: self._tapTrack.y };
+          }
+        }
+        self._tapTrack = null;
+        endTouchDrag(true);
+      });
+      this._addListener(canvas, 'touchcancel', function() { self._pinchDist = null; self._tapTrack = null; endTouchDrag(false); });
     }
 
     /**
@@ -5759,6 +5890,7 @@
         // GPU/CPU work; _maybeResume() restarts it when visibility returns.
         if (!self._shouldRender()) {
           self._rafId = null;
+          self._lastTickAt = null;
           return;
         }
 
@@ -5766,20 +5898,35 @@
         // turntable, timed so a 120 Hz screen or a dropped frame does not change its pace.
         var lastTick = self._lastTickAt;
         self._lastTickAt = now;
+        var dt = lastTick ? Math.min(0.1, Math.max(0.001, (now - lastTick) / 1000)) : 1 / 60;
+        if (self._cameraAnim) {
+          var anim = self._cameraAnim;
+          var p = Math.min(1, Math.max(0, (now - anim.start) / anim.duration));
+          var e = 1 - Math.pow(1 - p, 3);
+          self._orbitRadius = anim.from.radius + (anim.to.radius - anim.from.radius) * e;
+          self._orbitHeight = anim.from.height + (anim.to.height - anim.from.height) * e;
+          self._angle = anim.from.angle + (anim.to.angle - anim.from.angle) * e;
+          self._orbitTarget = [
+            anim.from.target[0] + (anim.to.target[0] - anim.from.target[0]) * e,
+            anim.from.target[1] + (anim.to.target[1] - anim.from.target[1]) * e,
+            anim.from.target[2] + (anim.to.target[2] - anim.from.target[2]) * e
+          ];
+          if (p >= 1) self._cameraAnim = null;
+        }
         // The studio's turntable waits for the move-in, so it starts from the opening pose.
         if (self._autoRotate && !(self._reveal && self._reveal.start === null)) {
-          self._angle += !self._studio ? 0.00873
-            : _STUDIO_TURN_RATE * (lastTick ? Math.min(0.1, Math.max(0, now - lastTick) / 1000) : 1 / 60);
+          self._angle += (!self._studio ? 0.5236 : _STUDIO_TURN_RATE) * dt;
         }
 
-        // Inertia damping after drag release
-        if (!self._isDragging) {
-          self._angle += self._velocityAngle;
-          self._orbitHeight += self._velocityHeight;
-          self._velocityAngle *= self._dampingFactor;
-          self._velocityHeight *= self._dampingFactor;
-          if (Math.abs(self._velocityAngle) < 0.00005) self._velocityAngle = 0;
-          if (Math.abs(self._velocityHeight) < 0.00005) self._velocityHeight = 0;
+        // Frame-rate independent inertia damping after drag release (velocity in rad/s & units/s)
+        if (!self._isDragging && !self._cameraAnim) {
+          var damp = Math.pow(self._dampingFactor, dt * 60);
+          self._angle += self._velocityAngle * dt;
+          self._orbitHeight += self._velocityHeight * dt;
+          self._velocityAngle *= damp;
+          self._velocityHeight *= damp;
+          if (Math.abs(self._velocityAngle) < 0.003) self._velocityAngle = 0;
+          if (Math.abs(self._velocityHeight) < 0.003) self._velocityHeight = 0;
         }
 
         // Update billboard transforms before rendering
@@ -5801,6 +5948,7 @@
         if (drawn && self._renderMode === 'onDemand' && self._isIdle()
             && !self._renderRequested) {
           self._rafId = null;
+          self._lastTickAt = null;
           return;
         }
         self._rafId = requestAnimationFrame(render);
