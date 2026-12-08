@@ -1,4 +1,4 @@
-/* Flagship SceneView models (Night Circuit, Mars Rover, Astronaut, Triceratops, Mech Drone, Moto Helmet) with one gated canvas. */
+/* Flagship SceneView models (Mars Rover, Astronaut, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -10,11 +10,11 @@
   const webCode = document.getElementById('home-web-code');
   const status = document.getElementById('home-scene-status');
   const models = {
-    NightCircuit: {poster: 'NightCircuit', posterSrc: '/assets/home/hero-circuit-1920.webp', label: 'Night Circuit Rain'},
     perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
     AnimatedAstronaut: {poster: 'AnimatedAstronaut', label: 'Astronaut (Rigged)'},
     triceratops_skeleton: {poster: 'triceratops_skeleton', label: 'Triceratops Skeleton'},
     mech_drone: {poster: 'mech_drone', label: 'Mech Drone'},
+    dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},
     moto_helmet_v2: {poster: 'moto_helmet_v2', label: 'PBR Moto Helmet'}
   };
   let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;

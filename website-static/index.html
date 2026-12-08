@@ -254,7 +254,7 @@
     // engine and modelLoader come
     // from the SceneView scope
     rememberModelInstance(
-        modelLoader, "models/NightCircuit.glb"
+        modelLoader, "models/perseverance_rover.glb"
     )?.let { model -&gt;
         ModelNode(
             modelInstance = model,
@@ -272,17 +272,17 @@
 &lt;script&gt;
   SceneView.create(document.getElementById("viewer"), {
     iblUrl: "/environments/neutral_ibl.ktx"
-  }).then(v =&gt; v.addModel("models/NightCircuit.glb"));
+  }).then(v =&gt; v.addModel("models/perseverance_rover.glb"));
 &lt;/script&gt;</code></pre>
 </div>
 <div class="sdk-controls">
 <label for="home-model">Model</label>
 <span class="select-control"><select class="field" id="home-model">
-<option value="NightCircuit" selected>Night Circuit (Rain)</option>
-<option value="perseverance_rover">Mars Perseverance Rover</option>
+<option value="perseverance_rover" selected>Mars Perseverance Rover</option>
 <option value="AnimatedAstronaut">Astronaut (Rigged)</option>
 <option value="triceratops_skeleton">Triceratops Skeleton</option>
 <option value="mech_drone">Mech Drone</option>
+<option value="dji_mavic_3_v2">DJI Mavic 3 Drone</option>
 <option value="moto_helmet_v2">PBR Moto Helmet</option>
 </select></span>
 <label for="home-scale">scaleToUnits <output id="home-scale-value">1.0f</output></label>
@@ -291,15 +291,15 @@
 </div>
 <div class="code-stage-col">
 <div class="scene-slot sdk-demo-stage" id="home-demo">
-<img class="scene-poster" src="/assets/home/hero-circuit-1920.webp" width="1920" height="1080" alt="Night Circuit rainy pit-lane Filament scene, the selected sample model">
-<canvas id="home-canvas" aria-label="Night Circuit in 3D. Drag to orbit." tabindex="0"></canvas>
+<img class="scene-poster" src="/models/platforms/thumbnails/perseverance_rover.webp" width="1200" height="670" alt="Mars Perseverance Rover, the selected sample model">
+<canvas id="home-canvas" aria-label="Mars Perseverance Rover in 3D. Drag to orbit." tabindex="0"></canvas>
 </div>
 <div class="model-chips-row" role="group" aria-label="Quick model switcher">
-<button type="button" class="model-chip" data-model-chip="NightCircuit" aria-pressed="true"><img src="/assets/home/hero-circuit-1920.webp" width="24" height="24" alt="" loading="lazy">Circuit</button>
-<button type="button" class="model-chip" data-model-chip="perseverance_rover" aria-pressed="false"><img src="/models/platforms/thumbnails/perseverance_rover.webp" width="24" height="24" alt="" loading="lazy">Mars Rover</button>
+<button type="button" class="model-chip" data-model-chip="perseverance_rover" aria-pressed="true"><img src="/models/platforms/thumbnails/perseverance_rover.webp" width="24" height="24" alt="" loading="lazy">Mars Rover</button>
 <button type="button" class="model-chip" data-model-chip="AnimatedAstronaut" aria-pressed="false"><img src="/models/platforms/thumbnails/AnimatedAstronaut.webp" width="24" height="24" alt="" loading="lazy">Astronaut</button>
 <button type="button" class="model-chip" data-model-chip="triceratops_skeleton" aria-pressed="false"><img src="/models/platforms/thumbnails/triceratops_skeleton.webp" width="24" height="24" alt="" loading="lazy">Triceratops</button>
 <button type="button" class="model-chip" data-model-chip="mech_drone" aria-pressed="false"><img src="/models/platforms/thumbnails/mech_drone.webp" width="24" height="24" alt="" loading="lazy">Mech Drone</button>
+<button type="button" class="model-chip" data-model-chip="dji_mavic_3_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/dji_mavic_3_v2.webp" width="24" height="24" alt="" loading="lazy">Drone</button>
 <button type="button" class="model-chip" data-model-chip="moto_helmet_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/moto_helmet_v2.webp" width="24" height="24" alt="" loading="lazy">Helmet</button>
 </div>
 <p class="note" id="home-scene-status" role="status">Browser preview · Filament.js. Model files belong in your Android assets/models folder.</p>
