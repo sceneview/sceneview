@@ -7,11 +7,17 @@
   slot.addEventListener('wheel', event => event.stopPropagation(), {capture: true, passive: true});
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
+  const webCode = document.getElementById('home-web-code');
   const status = document.getElementById('home-scene-status');
   const models = {
-    ChronographWatch: {poster: 'ChronographWatch', label: 'Chronograph'},
+    ChronographWatch: {poster: 'ChronographWatch', posterSrc: '/assets/demos-v4/thumb-web-demo.webp', label: 'Chronograph Watch'},
+    dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},
+    canon_eos_rp_v2: {poster: 'canon_eos_rp_v2', label: 'Canon EOS RP Camera'},
+    moto_helmet_v2: {poster: 'moto_helmet_v2', label: 'Moto Helmet'},
     SunglassesKhronos: {poster: 'SunglassesKhronos', label: 'Sunglasses'},
-    MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Shoe'}
+    MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Materials Shoe'},
+    ToonCat: {poster: 'ToonCat', label: 'Cat, animated'},
+    vespa_et3: {poster: 'vespa_et3', label: 'Vespa Scooter'}
   };
   let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;
   function updateCode() {
@@ -22,6 +28,9 @@
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
         )\n    }\n}`;
+    if (webCode) {
+      webCode.textContent = `<!-- Web, Filament on WebAssembly -->\n<canvas id="viewer"></canvas>\n<script src="…/filament.js"></script>\n<script src="…/sceneview.js"></script>\n<script>\n  SceneView.create(document.getElementById("viewer"), {\n    iblUrl: "/environments/neutral_ibl.ktx"\n  }).then(v => v.addModel("models/${choice.value}.glb"));\n</script>`;
+    }
   }
   function transform() {
     if (!model || !baseBox) return;
