@@ -844,7 +844,7 @@ private fun AnimationSection(onBack: () -> Unit) {
                     FilterChip(
                         selected = cameraMode == camMode,
                         onClick = {
-                            if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeSource()
+                            if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeScriptedSource()
                             cameraMode = camMode
                         },
                         label = {

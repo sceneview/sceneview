@@ -61,6 +61,7 @@ internal class ViewerDoubleTapCamera(
     private var returningHome = false
     private var holdingHome = false
     private var nativeHomeDistance = 1f
+    private var userFitDistance = 1f
     private var fromEye: Position? = null
     private var fromTarget = Position(0f)
     private var toEye = Position(0f)
@@ -84,6 +85,7 @@ internal class ViewerDoubleTapCamera(
         distanceScale = 1f
         previousRaw = Transform(lookAt(eye, target, Float3(0f, 1f, 0f)))
         userHomeTarget = homeTarget()
+        userFitDistance = length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
         return userFactory(eye, target, length(homeEye() - homeTarget()).coerceAtLeast(1e-4f))
             .also { it.setViewport(width, height) }
     }
@@ -100,6 +102,7 @@ internal class ViewerDoubleTapCamera(
 
     /** A new subject delegates to its opening move without replacing this SDK-facing instance. */
     fun resetContent() {
+        if (refitUserContent()) return
         user = null
         holdingHome = false
         shown = null
@@ -113,6 +116,7 @@ internal class ViewerDoubleTapCamera(
 
     /** Explicitly selecting a scripted shot hands back from the current picture through an ease. */
     fun resumeSource() {
+        if (refitUserContent()) return
         val pose = shown ?: source().getTransform()
         // This controller owns the handover; discard any picture retained before home was held.
         (source() as? io.github.sceneview.demo.ContinuousCameraManipulator)?.forget()
@@ -129,7 +133,27 @@ internal class ViewerDoubleTapCamera(
         if (!animationsEnabled()) finish()
     }
 
-    fun recenter() = resumeSource()
+    fun recenter() = resumeScriptedSource()
+
+    /** Explicit shot selection ignores content-fit preservation. */
+    fun resumeScriptedSource() {
+        userFitDistance = length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
+        userHomeTarget = homeTarget()
+        resumeSource()
+    }
+
+    private fun refitUserContent(): Boolean {
+        val pose = shown ?: return false
+        if (user == null) return false
+        val fit = length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
+        if (kotlin.math.abs(fit - userFitDistance) < 1e-4f && homeTarget() == userHomeTarget) return false
+        val center = pivot ?: userHomeTarget
+        val ray = (pose.position - center) / length(pose.position - center).coerceAtLeast(1e-4f)
+        userFitDistance = fit
+        userHomeTarget = homeTarget()
+        fly(pose.position, center, homeTarget() + ray * fit, homeTarget())
+        return true
+    }
 
     private fun fly(eye: Position, target: Position, destination: Position, destinationTarget: Position, returnHome: Boolean = false) {
         holdingHome = false
@@ -236,7 +260,7 @@ internal class ViewerDoubleTapCamera(
                 // Reuse the native orbit. Scale its radius without allocating another Manipulator.
                 returningToSource = false
                 fromEye = null
-                distanceScale = external / rawDistance
+                distanceScale = external / (rawDistance * length(homeEye() - homeTarget()).coerceAtLeast(1e-4f) / userFitDistance)
                 userDistance = external
             }
         }
@@ -272,7 +296,7 @@ internal class ViewerDoubleTapCamera(
                 it.minZoomDistanceFactor = minZoomFactor * fit / (nativeHomeDistance * distanceScale)
                 it.maxZoomDistanceFactor = maxZoomFactor * fit / (nativeHomeDistance * distanceScale)
             }
-            val nextDistance = (rawDistance * distanceScale).coerceIn(fit * minZoomFactor, fit * maxZoomFactor)
+            val nextDistance = (rawDistance * distanceScale * fit / userFitDistance).coerceIn(fit * minZoomFactor, fit * maxZoomFactor)
             if (kotlin.math.abs(nextDistance - userDistance) > 1e-6f) {
                 userDistance = nextDistance
                 onDistanceChange(userDistance)
