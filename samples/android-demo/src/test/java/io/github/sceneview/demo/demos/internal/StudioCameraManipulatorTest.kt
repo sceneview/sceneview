@@ -130,16 +130,28 @@ class StudioCameraManipulatorTest {
         assertEquals(1, renderRequests)
         assertEquals(2.5f, rig.pose.distance, 1e-3f)
     }
-    @Test fun `selected subject focus and recenter both define the double tap home`() {
+    @Test fun `selected moved subject focus and recenter both define the double tap home`() {
         val subject = RigSubject.entries.first()
-        val target = CameraRig.focusTarget(subject, io.github.sceneview.math.Position(subject.groundX, 0f, subject.groundZ), rigSceneHeight())
+        val originalSpot = io.github.sceneview.math.Position(subject.groundX, 0f, subject.groundZ)
+        val movedSpot = originalSpot + io.github.sceneview.math.Position(0.6f, 0f, -0.5f)
+        val target = CameraRig.focusTarget(subject, movedSpot, rigSceneHeight())
         val home = CameraRig.poseFor(CameraView.Hero, target, 4.97f * 0.82f / 0.92f)
-        val rig = StudioCameraManipulator(home, { home.distance })
+        val rig = StudioCameraManipulator(home, { home.distance },
+            onHomeRequested = { it.flyTo(home, durationMillis = 0) })
         assertTrue(rig.doubleTap(home, null, durationMillis = 0))
         assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
-        rig.flyTo(home, durationMillis = 0)
+        assertEquals(target, rig.pose.target)
+        // A second double tap must return to the supplied home, including its angles and pivot.
+        assertFalse(rig.doubleTap(home, null, durationMillis = 0))
+        assertEquals(home, rig.pose)
+        // Recenter from a different shot, then repeat. A wrong home can no longer pass this test.
+        rig.flyTo(home.copy(azimuthDegrees = home.azimuthDegrees + 90f), durationMillis = 0)
+        rig.doubleTapZoom(0, 0, false)
+        assertEquals(home, rig.pose)
         assertTrue(rig.doubleTap(home, null, durationMillis = 0))
-        assertEquals(home.distance * 0.5f, rig.pose.distance, 1e-4f)
+        assertEquals(target, rig.pose.target)
+        assertFalse(rig.doubleTap(home, null, durationMillis = 0))
+        assertEquals(home, rig.pose)
     }
 
 }

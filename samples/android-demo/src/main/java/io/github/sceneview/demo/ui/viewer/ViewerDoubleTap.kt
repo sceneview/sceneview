@@ -114,6 +114,8 @@ internal class ViewerDoubleTapCamera(
     /** Explicitly selecting a scripted shot hands back from the current picture through an ease. */
     fun resumeSource() {
         val pose = shown ?: source().getTransform()
+        // This controller owns the handover; discard any picture retained before home was held.
+        (source() as? io.github.sceneview.demo.ContinuousCameraManipulator)?.forget()
         returningToSource = true
         returningHome = false
         holdingHome = false
@@ -130,6 +132,7 @@ internal class ViewerDoubleTapCamera(
     fun recenter() = resumeSource()
 
     private fun fly(eye: Position, target: Position, destination: Position, destinationTarget: Position, returnHome: Boolean = false) {
+        holdingHome = false
         returningToSource = returnHome
         returningHome = returnHome
         if (returnHome) {

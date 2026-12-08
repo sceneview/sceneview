@@ -582,12 +582,13 @@ private fun RenderContent(
     // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
     val renderInvalidator = rememberRenderInvalidator()
     var cameraTouched by remember(instance) { mutableStateOf(false) }
-    val spin = remember(instance) { OrbitSpin() }
+    val startingYawDegrees = 45f
+    val spin = remember(instance) { OrbitSpin().apply { reset(startingYawDegrees) } }
     val orbitTarget = Position(0f, framing?.lookAtY ?: 0f, 0f)
     val orbitRadius = DemoSettings.cameraDistance ?: autoFitRadius
     val orbit = remember(instance, orbitRadius, framing, recenter?.generation) {
         HeroOrbitCameraManipulator(
-            yawProvider = { if (DemoSettings.qaMode) 45f else spin.yawDegrees },
+            yawProvider = { if (DemoSettings.qaMode) startingYawDegrees else spin.yawDegrees },
             radius = orbitRadius,
             yHeight = orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
             target = orbitTarget,
@@ -613,8 +614,14 @@ private fun RenderContent(
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
         screen = "explore",
         source = openingCamera,
-        homeEye = { Position(0f, 2f * (framing?.lookAtY ?: 0f) +
-            (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f), autoFitRadius) },
+        homeEye = {
+            val yaw = Math.toRadians(startingYawDegrees.toDouble())
+            orbitTarget + Position(
+                kotlin.math.sin(yaw).toFloat() * autoFitRadius,
+                orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
+                kotlin.math.cos(yaw).toFloat() * autoFitRadius,
+            )
+        },
         homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
         key = instance,
         recenterGeneration = recenter?.generation ?: 0,

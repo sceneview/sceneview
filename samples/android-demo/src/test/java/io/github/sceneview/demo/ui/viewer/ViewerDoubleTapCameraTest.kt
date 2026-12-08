@@ -49,11 +49,12 @@ class ViewerDoubleTapCameraTest {
         onDecision = { close, _, _, _ -> decisions += close },
         userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it; creations++ } },
     )
-    private fun tap(camera: ViewerDoubleTapCamera) {
-        camera.down()
+    private fun tap(camera: ViewerDoubleTapCamera, hit: Position? = null) {
+        camera.down(hit)
         camera.doubleTapZoom(50, 50, true)
         // SceneView dispatches this after doubleTapZoom on the same second DOWN.
         camera.stopInertia()
+        camera.up()
     }
     private fun land(camera: ViewerDoubleTapCamera) {
         repeat(12) { camera.update(0.05f); camera.getTransform() }
@@ -78,6 +79,66 @@ class ViewerDoubleTapCameraTest {
         assertTrue(camera.isFlying)
         land(camera)
         assertEye(home, camera)
+    }
+
+    @Test fun `second off center close up keeps its eye and pivot after returning home`() {
+        for (animated in listOf(true, false)) {
+            externalDistance = null
+            val camera = camera(animated = animated)
+            camera.getTransform()
+            tap(camera)
+            land(camera)
+            tap(camera)
+            land(camera)
+            assertEye(home, camera)
+            val detail = Position(0.8f, 0.3f, 0.2f)
+            tap(camera, detail)
+            while (camera.isFlying) {
+                camera.update(0.05f)
+                camera.getTransform()
+            }
+            val expectedEye = (home + detail) * 0.5f
+            repeat(3) {
+                assertEye(expectedEye, camera)
+                val pivot = camera.currentTarget()
+                assertEquals(detail.x, pivot.x, 1e-4f)
+                assertEquals(detail.y, pivot.y, 1e-4f)
+                assertEquals(detail.z, pivot.z, 1e-4f)
+                camera.update(1f / 60f)
+            }
+        }
+    }
+
+    @Test fun `Hero resumes from held home without revisiting the real continuity last picture`() {
+        var now = 0L
+        val hero = FakeCamera(Position(4f, 0f, 0f), target)
+        val continuity = io.github.sceneview.demo.ContinuousCameraManipulator(
+            pivot = { target }, nanoTime = { now },
+        )
+        continuity.drive(hero)
+        val camera = ViewerDoubleTapCamera(
+            source = { continuity }, homeEye = { homeEye }, homeTarget = { target },
+            animationsEnabled = { true },
+            userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot) },
+        )
+        camera.getTransform()
+        tap(camera)
+        land(camera)
+        tap(camera)
+        land(camera)
+        // The script reaches Hero's start while the visible camera holds home unread.
+        hero.eye = home
+        repeat(120) {
+            now += 16_666_667L
+            camera.update(1f / 60f)
+            assertEye(home, camera)
+        }
+        camera.resumeSource()
+        repeat(120) {
+            now += 16_666_667L
+            camera.update(1f / 60f)
+            assertEye(home, camera)
+        }
     }
 
     @Test fun `manual orbit then model close up home empty close up home`() {
