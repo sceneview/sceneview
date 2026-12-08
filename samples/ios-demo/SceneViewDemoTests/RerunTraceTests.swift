@@ -127,6 +127,69 @@ final class RerunTraceTests: XCTestCase {
         XCTAssertEqual(playback.cursor, 0)
     }
 
+    // MARK: Replay framing
+
+    private func framingFrame(points: [SIMD3<Float>] = []) -> RerunFrame {
+        RerunFrame(time: 0, trail: [SIMD3(-1, 0, -1), SIMD3(1, 1, 1)], camera: nil,
+                   mapPoints: points[...], mapPointColors: nil, livePoints: [], liveKey: -1,
+                   planes: [], anchors: [], keyframes: [], keyframeImages: [], image: nil)
+    }
+
+    func testReplayFramesPointsBeyondTheOtherGeometryWithoutFramingOutliers() throws {
+        // A compact plane mesh lies inside the trail; the cloud body extends well beyond both.
+        var frame = framingFrame(points: (0..<100).map { SIMD3(Float($0 % 2 == 0 ? -4 : 4), 2, -3) }
+                                + [SIMD3(-10_000, -10_000, -10_000), SIMD3(10_000, 10_000, 10_000)])
+        frame.planes = [RerunPlane(id: 1, kind: .floor,
+                                  polygon: [SIMD3(-1, 0, -1), SIMD3(1, 0, -1), SIMD3(1, 0, 1)])]
+        let base = try XCTUnwrap(RerunGeometry.contentBounds(frame))
+        let bounds = try XCTUnwrap(RerunGeometry.subjectBounds(frame))
+        XCTAssertEqual(bounds.0, SIMD3(-4, 0, -3))
+        XCTAssertEqual(bounds.1, SIMD3(4, 2, 1))
+        let home = RerunFraming.home(bounds: bounds, azimuth: 35, aspect: 1)
+        XCTAssertGreaterThan(home.distance, RerunFraming.home(bounds: base, azimuth: 35, aspect: 1).distance)
+        XCTAssertEqual(home.target, (bounds.0 + bounds.1) / 2)
+        let hidden = try XCTUnwrap(RerunGeometry.subjectBounds(frame, hidden: [.points]))
+        XCTAssertEqual(hidden.0, base.0)
+        XCTAssertEqual(hidden.1, base.1)
+    }
+
+    func testDenseFramingKeepsThinWallsAndRejectsStrays() throws {
+        // A wall is 1% of the cloud: map-point trimming loses it, dense trimming retains it.
+        let points = Array(repeating: SIMD3<Float>(0, 0, 0), count: 988)
+            + Array(repeating: SIMD3<Float>(6, 3, -4), count: 10)
+            + [SIMD3(-10_000, -10_000, -10_000), SIMD3(10_000, 10_000, 10_000)]
+        let frame = framingFrame()
+        let dense = RerunDenseCloud(positions: points, colors: [])
+        let bounds = try XCTUnwrap(RerunGeometry.subjectBounds(frame, dense: dense))
+        XCTAssertEqual(bounds.0, SIMD3(-1, 0, -4))
+        XCTAssertEqual(bounds.1, SIMD3(6, 3, 1))
+        let mapBounds = try XCTUnwrap(RerunGeometry.robustBounds(points[...]))
+        XCTAssertEqual(mapBounds.1, .zero)
+        let hidden = try XCTUnwrap(RerunGeometry.subjectBounds(frame, dense: dense, hidden: [.points]))
+        XCTAssertEqual(hidden.1, SIMD3(1, 1, 1))
+    }
+
+    func testFramingPreservesEmptyAndSmallCloudFallbacks() throws {
+        let frame = framingFrame(points: Array(repeating: SIMD3(100, 100, 100), count: 31))
+        let bounds = try XCTUnwrap(RerunGeometry.subjectBounds(frame))
+        XCTAssertEqual(bounds.0, SIMD3(-1, 0, -1))
+        XCTAssertEqual(bounds.1, SIMD3(1, 1, 1))
+        XCTAssertNil(RerunGeometry.robustBounds([]))
+        XCTAssertNil(RerunGeometry.subjectBounds(framingFrame(), hidden: [.trail]))
+        XCTAssertNil(RerunGeometry.subjectBounds(frame, hidden: Set(RerunGroup.allCases)))
+    }
+
+    func testRobustBoundsMatchesAndroidSamplingAndSliceIndices() throws {
+        let points = (0..<8192).map { SIMD3(Float($0), Float(-$0), 0) }
+        // A nonzero slice start must not change the evenly spaced sampling rule.
+        let padded = [SIMD3<Float>(repeating: 1_000_000)] + points
+        let bounds = try XCTUnwrap(RerunGeometry.robustBounds(padded.dropFirst()))
+        // 4096 samples, every second point, floor(4096 * 0.04) = 163 trimmed per end.
+        XCTAssertEqual(bounds.0, SIMD3(326, -7864, 0))
+        XCTAssertEqual(bounds.1, SIMD3(7864, -326, 0))
+        XCTAssertNotNil(RerunGeometry.robustBounds(Array(repeating: .zero, count: 32)[...]))
+    }
+
     // MARK: Camera while paused
 
     func testCameraPauseRuleForButtonScrubEndAndBackground() {

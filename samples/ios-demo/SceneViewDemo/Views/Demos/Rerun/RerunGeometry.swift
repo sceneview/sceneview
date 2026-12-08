@@ -446,9 +446,8 @@ enum RerunGeometry {
         return (raw * 100).rounded() / 100
     }
 
-    /// Bounds of what the camera frames: trail, planes, anchors. Points are left out — one far
-    /// outlier would zoom the whole view out.
-    static func contentBounds(_ frame: RerunFrame) -> (SIMD3<Float>, SIMD3<Float>)? {
+    /// Bounds of the visible trail, planes and anchors; also used for the grid extent.
+    static func contentBounds(_ frame: RerunFrame, hidden: Set<RerunGroup> = []) -> (SIMD3<Float>, SIMD3<Float>)? {
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
         var any = false
@@ -457,10 +456,55 @@ enum RerunGeometry {
             lo = simd_min(lo, p)
             hi = simd_max(hi, p)
         }
-        frame.trail.forEach(add)
-        frame.planes.forEach { $0.polygon.forEach(add) }
-        frame.anchors.forEach { add($0.pose.position) }
+        if !hidden.contains(.trail) { frame.trail.forEach(add) }
+        if !hidden.contains(.planes) { frame.planes.forEach { $0.polygon.forEach(add) } }
+        if !hidden.contains(.anchors) { frame.anchors.forEach { add($0.pose.position) } }
         return any ? (lo, hi) : nil
+    }
+
+    /// Android's ArDebugGeometry.subjectBounds / robustBounds: include the cloud bodies, but
+    /// trim distant outliers so a single stray point cannot zoom the whole replay out.
+    /// Dense clouds use less trimming so thin walls remain in the frame.
+    static func subjectBounds(_ frame: RerunFrame, dense: RerunDenseCloud? = nil,
+                              hidden: Set<RerunGroup> = []) -> (SIMD3<Float>, SIMD3<Float>)? {
+        var bounds = contentBounds(frame, hidden: hidden)
+        if !hidden.contains(.points) {
+            let bodies = [robustBounds(frame.mapPoints),
+                          dense.flatMap { robustBounds($0.positions[...], trim: denseTrim) }]
+            for body in bodies.compactMap({ $0 }) {
+                if let (lo, hi) = bounds {
+                    bounds = (simd_min(lo, body.0), simd_max(hi, body.1))
+                } else {
+                    bounds = body
+                }
+            }
+        }
+        return bounds
+    }
+
+    static let robustTrim: Float = 0.04
+    static let denseTrim: Float = 0.005
+    static let robustSamples = 4096
+    static let robustMinPoints = 32
+
+    /// Per-axis quantiles on evenly spaced samples, with Android's constants and index rule.
+    /// Too few points cannot distinguish the cloud body from strays; nonfinite bounds are rejected.
+    static func robustBounds(_ positions: ArraySlice<SIMD3<Float>>, trim: Float = robustTrim)
+        -> (SIMD3<Float>, SIMD3<Float>)? {
+        let count = positions.count
+        guard count >= robustMinPoints else { return nil }
+        let samples = min(count, robustSamples)
+        let cut = Int(Float(samples) * trim)
+        var lo = SIMD3<Float>.zero, hi = SIMD3<Float>.zero
+        for a in 0..<3 {
+            let axis = (0..<samples).map { i in
+                positions[positions.startIndex + i * count / samples][a]
+            }.sorted()
+            lo[a] = axis[cut]
+            hi[a] = axis[samples - 1 - cut]
+        }
+        guard (0..<3).allSatisfy({ lo[$0].isFinite && hi[$0].isFinite }) else { return nil }
+        return (lo, hi)
     }
 
     /// Grid extent: the content bounds snapped to the grid.
