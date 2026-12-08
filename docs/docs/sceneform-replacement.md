@@ -73,8 +73,8 @@ centre reticle, tap-to-place and an instant-placement fallback. For placement wi
 | `ModelRenderable.builder().setSource(…).build()` | `rememberModelInstance(modelLoader, "models/x.glb")` — `null` while loading |
 | `.sfb` / `.sfa` assets | standard glTF: `.glb` or `.gltf` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = anchor) { … }` inside the scene block |
-| `TransformableNode` | `ModelNode(…, isEditable = true)` — drag, pinch and twist |
-| `setOnTapArPlaneListener` | `PlacementScene(onPlaced = …)`, or `ARSceneView(onTouchEvent = { event, hitResult -> … })` |
+| `TransformableNode` | `ModelNode(…, isEditable = true)` — pinch and two-finger twist (plus `isPositionEditable = true` for drag) |
+| `setOnTapArPlaneListener` | `PlacementScene(onPlaced = …)`, or `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)` |
 | `node.setParent(null)` / `destroy()` | remove the node from composition (an `if`, a list) |
 | `onResume` / `onPause` / `onDestroy` forwarding | nothing to write — the Compose lifecycle handles it |
 
