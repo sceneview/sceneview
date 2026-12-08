@@ -58,9 +58,9 @@ internal class ViewerDoubleTapCamera(
     internal enum class Kind { CloseUp, Home, ToSource }
     internal sealed class State {
         data object Presenting : State()
-        data class AtHome(val pose: Pose) : State()
+        data object AtHome : State()
         data class Free(val pose: Pose, val previousNative: Pose? = null, val pendingDistance: Float? = null, val authoredDistance: Boolean = false) : State()
-        data class Flying(val from: Pose, val to: Pose, val t: Float, val kind: Kind, val distanceEdited: Boolean = false, val awaitingContent: Boolean = false) : State()
+        data class Flying(val from: Pose, val to: Pose, val t: Float, val kind: Kind, val distanceEdited: Boolean = false, val awaitingContent: Boolean = false, val waitTime: Float = 0f) : State()
     }
     internal var state: State = State.Presenting
         private set
@@ -70,6 +70,8 @@ internal class ViewerDoubleTapCamera(
     private var modelPicture: Pose? = null
     private var firstFramingApplied = contentReady()
     private var native: CameraGestureDetector.CameraManipulator? = null
+    private data class Drag(val x: Int, val y: Int, val strafe: Boolean)
+    private var drag: Drag? = null
     private var hit: Position? = null
     private var width = 1
     private var height = 1
@@ -177,7 +179,7 @@ internal class ViewerDoubleTapCamera(
     private fun finish(to: Pose, kind: Kind, distanceEdited: Boolean = false) {
         state = when (kind) {
             Kind.CloseUp -> State.Free(to)
-            Kind.Home -> if (distanceEdited) State.Free(to) else State.AtHome(to)
+            Kind.Home -> if (distanceEdited) State.Free(to) else State.AtHome
             Kind.ToSource -> if (distanceEdited) State.Free(to) else State.Presenting
         }
         val p = world(to)
@@ -185,14 +187,10 @@ internal class ViewerDoubleTapCamera(
         publish(if (state is State.Free) to.k * fit else null)
     }
     private fun takeControl() {
-        val p = if (modelPicture == null && contentReady()) {
-            // Input may follow the framing update but precede its first rendered picture.
-            val old = picture()
-            firstFramingApplied = true
-            Pose((old.eye - old.target) / old.k, Position(0f))
-        } else canonical(picture())
+        applyFirstFraming()
+        val p = if (modelPicture == null && contentReady() && state !is State.Free) home() else canonical(picture())
         onGesture()
-        if (state !is State.Free || (modelPicture == null && contentReady())) state = State.Free(p)
+        if (state !is State.Free) state = State.Free(p)
         else state = (state as State.Free).copy(pendingDistance = null, authoredDistance = false)
         if (native == null) makeNative((state as State.Free).pose)
     }
@@ -250,23 +248,51 @@ internal class ViewerDoubleTapCamera(
         framing = Pose(framingFrom.eye + (live.eye - framingFrom.eye) * t,
             framingFrom.target + (live.target - framingFrom.target) * t)
     }
-    override fun getTransform(): Transform {
-        if (contentReady() && !firstFramingApplied) {
-            firstFramingApplied = true
-            (state as? State.Free)?.let { s ->
-                if (s.pendingDistance == null) {
-                    state = State.Free(Pose((s.pose.eye - s.pose.target) / s.pose.k, Position(0f)))
-                    native = null
-                }
+    /** The empty stage has no authored pose to leave: rebase once, before any new input. */
+    private fun applyFirstFraming() {
+        if (!contentReady() || firstFramingApplied) return
+        val provisional = orbitFramingOf(framing.eye, framing.target)
+        val free = state as? State.Free
+        val offset = free?.let {
+            val current = orbitFramingOf(it.pose.eye, it.pose.target)
+            val pending = native?.let { leaf ->
+                val next = nativePose(leaf, it.pose.k)
+                val previous = it.previousNative ?: it.pose
+                orbitFramingOffset(orbitFramingOf(next.eye, next.target), orbitFramingOf(previous.eye, previous.target))
             }
+            orbitFramingOffset(if (pending == null) current else current.offsetBy(pending, 1f), provisional)
         }
+        firstFramingApplied = true
+        framing = Pose(homeEye(), homeTarget())
+        framingFrom = framing; framingGoal = framing; framingTime = 0.45f
+        if (free != null && free.pendingDistance == null && offset != null) {
+            val real = orbitFramingOf(home().eye, home().target).offsetBy(
+                offset.copy(pivot = Position(0f), distanceScale = 1f), 1f,
+            )
+            val pose = boundedDestination(Pose(real.eye(), real.pivot))
+            state = State.Free(pose)
+            if (native != null) {
+                makeNative(pose)
+                drag?.let { native?.grabBegin(it.x, it.y, it.strafe) }
+            }
+            val p = world(pose)
+            shown = transform(p); shownTarget = p.target
+        }
+    }
+    override fun getTransform(): Transform {
+        applyFirstFraming()
         val external = distanceOverride()
         if (external != lastExternal) {
             lastExternal = external
             if (external != null && external > 0f && external != lastPublished) {
-                val k = (external / length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)).coerceIn(minZoomFactor, maxZoomFactor)
+                val distanceFit = if ((state as? State.Flying)?.awaitingContent == true) fit
+                    else length(homeEye() - homeTarget()).coerceAtLeast(1e-4f)
+                val k = (external / distanceFit).coerceIn(minZoomFactor, maxZoomFactor)
                 when (val s = state) {
-                    is State.Flying -> state = s.copy(from = canonical(picture()), to = boundedDestination(s.to.distance(k)), t = 0f, distanceEdited = true)
+                    is State.Flying -> {
+                        val edited = boundedDestination((if (s.awaitingContent) canonical(picture()) else s.to).distance(k))
+                        state = s.copy(from = canonical(picture()), to = edited, t = 0f, distanceEdited = true)
+                    }
                     else -> {
                         val p = (if (s is State.Free) s.pose else canonical(picture())).distance(k)
                         onGesture()
@@ -297,7 +323,7 @@ internal class ViewerDoubleTapCamera(
                 if (contentReady()) modelPicture = Pose(t.position, target)
                 return t
             }
-            is State.AtHome -> world(s.pose)
+            is State.AtHome -> world(home())
             is State.Free -> {
                 val leaf = native
                 val next = leaf?.let { nativePose(it, s.pose.k) } ?: s.previousNative ?: s.pose
@@ -345,9 +371,13 @@ internal class ViewerDoubleTapCamera(
                 world(pose)
             }
             is State.Flying -> {
+                if (s.awaitingContent && !s.distanceEdited) {
+                    publish(length(picture().eye - picture().target))
+                    return shown ?: transform(picture())
+                }
                 val to = when (s.kind) {
-                    Kind.Home -> s.to
-                    Kind.ToSource -> {
+                    Kind.Home -> if (s.distanceEdited) s.to else boundedDestination(home())
+                    Kind.ToSource -> if (s.awaitingContent) s.to else {
                         val t = source().getTransform()
                         val target = t.position - Position(t.z.x, t.z.y, t.z.z) * length(t.position - homeTarget())
                         val destination = canonical(Pose(t.position, target))
@@ -378,13 +408,19 @@ internal class ViewerDoubleTapCamera(
     }
     override fun update(deltaTime: Float) {
         val dt = ViewerOpeningMove.step(deltaTime)
+        applyFirstFraming()
         slideFraming(dt)
         when (val s = state) {
             is State.Flying -> {
                 if (s.kind == Kind.ToSource) {
                     source().update(deltaTime)
                 }
-                state = s.copy(t = if (s.awaitingContent) 0f else s.t + dt)
+                if (s.awaitingContent && s.waitTime + dt >= 1.5f - 1e-6f) {
+                    // A missing model must not keep the render loop awake indefinitely.
+                    state = State.Free(canonical(picture()))
+                    framingTime = 0.45f
+                } else state = s.copy(t = if (s.awaitingContent && !s.distanceEdited) 0f else s.t + dt,
+                    waitTime = if (s.awaitingContent) s.waitTime + dt else s.waitTime)
             }
             is State.Free -> {
                 native?.update(deltaTime)
@@ -395,9 +431,9 @@ internal class ViewerDoubleTapCamera(
         }
     }
     override fun stopInertia() { onInteraction(); native?.stopInertia() }
-    override fun grabBegin(x: Int, y: Int, strafe: Boolean) { takeControl(); native?.grabBegin(x, y, strafe) }
-    override fun grabUpdate(x: Int, y: Int) { native?.grabUpdate(x, y) }
-    override fun grabEnd() { native?.grabEnd() }
+    override fun grabBegin(x: Int, y: Int, strafe: Boolean) { takeControl(); drag = Drag(x, y, strafe); native?.grabBegin(x, y, strafe) }
+    override fun grabUpdate(x: Int, y: Int) { applyFirstFraming(); native?.grabUpdate(x, y); drag = drag?.copy(x = x, y = y) }
+    override fun grabEnd() { native?.grabEnd(); drag = null }
     override fun scrollBegin(x: Int, y: Int, separation: Float) { takeControl(); native?.scrollBegin(x, y, separation) }
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) { native?.scrollUpdate(x, y, prevSeparation, currSeparation) }
     override fun scrollEnd() { native?.scrollEnd() }
