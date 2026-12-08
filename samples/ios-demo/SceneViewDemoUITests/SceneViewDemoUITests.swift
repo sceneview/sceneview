@@ -545,12 +545,11 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-02-sheet")
 
-        // Out by the scrim, then by a swipe if the scrim did not take the tap.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.08)).tap()
-        if !waitForDisappearance(of: sheet, timeout: 4) {
-            sheet.swipeDown(velocity: .fast)
-            XCTAssertTrue(waitForDisappearance(of: sheet, timeout: 6), "the What's new sheet did not close")
-        }
+        let close = app.buttons["whats-new-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the What's new close button is missing")
+        XCTAssertTrue(close.isHittable, "the What's new close button is not reachable")
+        close.tap()
+        XCTAssertTrue(waitForDisappearance(of: sheet, timeout: 6), "the What's new sheet did not close")
 
         let chip = app.buttons["home-chip-whats-new"]
         let showAll = app.descendants(matching: .any)["home-show-all"]
