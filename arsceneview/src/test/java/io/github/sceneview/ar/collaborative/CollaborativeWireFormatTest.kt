@@ -388,4 +388,75 @@ class CollaborativeWireFormatTest {
             assertTrue(e.message!!.contains("translation"))
         }
     }
+
+    // ── Untrusted input: a line must be dropped, never throw ──────────────
+
+    @Test
+    fun `parse returns null for a non-hex unicode escape`() {
+        assertNull(
+            CollaborativeWireFormat.parse(
+                "{\"type\":\"hello\",\"peer\":\"x\",\"name\":\"\\uZZZZ\"}",
+            ),
+        )
+        // A sign is not a hex digit either.
+        assertNull(
+            CollaborativeWireFormat.parse(
+                "{\"type\":\"hello\",\"peer\":\"x\",\"name\":\"\\u-123\"}",
+            ),
+        )
+        // In the peer id too, which is read before the message type is known.
+        assertNull(CollaborativeWireFormat.parse("{\"type\":\"bye\",\"peer\":\"\\u12G4\"}"))
+    }
+
+    @Test
+    fun `parse returns null for a unicode escape cut short by the end of the line`() {
+        val prefix = "{\"type\":\"hello\",\"peer\":\"x\",\"name\":\""
+        for (tail in listOf("\\u", "\\u0", "\\u00", "\\u004", "\\u0041")) {
+            assertNull("tail $tail", CollaborativeWireFormat.parse(prefix + tail))
+        }
+    }
+
+    @Test
+    fun `parse still decodes a well-formed unicode escape`() {
+        val msg = CollaborativeWireFormat.parse(
+            "{\"type\":\"hello\",\"peer\":\"x\",\"name\":\"\\u0041\\u00e9\\u00E9\"}",
+        ) as CollaborativeMessage.Hello
+        assertEquals("A\u00e9\u00e9", msg.displayName)
+    }
+
+    @Test
+    fun `parse returns null for a non-finite pose component`() {
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "+Infinity", "1e40", "-1e40")) {
+            assertNull(
+                "translation $bad",
+                CollaborativeWireFormat.parse(
+                    "{\"type\":\"pose\",\"peer\":\"p\",\"t\":1," +
+                        "\"translation\":[0.0,$bad,0.0],\"quaternion\":[0.0,0.0,0.0,1.0]}",
+                ),
+            )
+            assertNull(
+                "quaternion $bad",
+                CollaborativeWireFormat.parse(
+                    "{\"type\":\"pose\",\"peer\":\"p\",\"t\":1," +
+                        "\"translation\":[0.0,0.0,0.0],\"quaternion\":[0.0,0.0,0.0,$bad]}",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `parse returns null for a non-finite node component`() {
+        fun node(translation: String, quaternion: String, scale: String) =
+            CollaborativeWireFormat.parse(
+                "{\"type\":\"node\",\"peer\":\"p\",\"node\":\"n\",\"model\":\"m\"," +
+                    "\"translation\":[$translation],\"quaternion\":[$quaternion]," +
+                    "\"scale\":[$scale],\"clock\":1}",
+            )
+        assertNotNull(node("0.0,0.0,0.0", "0.0,0.0,0.0,1.0", "1.0,1.0,1.0"))
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e40")) {
+            assertNull("translation $bad", node("$bad,0.0,0.0", "0.0,0.0,0.0,1.0", "1.0,1.0,1.0"))
+            assertNull("quaternion $bad", node("0.0,0.0,0.0", "0.0,$bad,0.0,1.0", "1.0,1.0,1.0"))
+            assertNull("scale $bad", node("0.0,0.0,0.0", "0.0,0.0,0.0,1.0", "1.0,1.0,$bad"))
+        }
+    }
 }

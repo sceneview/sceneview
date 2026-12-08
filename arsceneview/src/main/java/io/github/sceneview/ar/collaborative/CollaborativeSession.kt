@@ -11,6 +11,7 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.node.CloudAnchorNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -289,7 +290,20 @@ public constructor(
 
         // Reader loop — merges inbound lines one at a time, in arrival order.
         run.scope.launch {
-            for (inbound in run.inbox) merge(run, inbound.peerId, inbound.bytes)
+            for (inbound in run.inbox) {
+                // One bad line must not end the loop: this scope has no
+                // exception handler, so a throw here would reach the thread's
+                // uncaught handler and take the app down with the session.
+                try {
+                    merge(run, inbound.peerId, inbound.bytes)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logWarning(
+                        "dropped a message from ${inbound.peerId} that failed to merge: $e",
+                    )
+                }
+            }
         }
 
         // Writer loop — one wake-up drains every pending outbound line, so the
