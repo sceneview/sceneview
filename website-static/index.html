@@ -107,17 +107,17 @@
 </script>
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/demos-v4/hero-cube-3d.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="/assets/v2.css?v=5.3">
+<link rel="stylesheet" href="/assets/v2.css?v=5.4">
 
-<script src="/assets/v2.js?v=5.3" defer></script>
+<script src="/assets/v2.js?v=5.4" defer></script>
 
 
-<script src="/assets/scene-gate.js?v=5.3"></script>
+<script src="/assets/scene-gate.js?v=5.4"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
-<script src="/assets/home-demo.js?v=5.3" defer></script>
-<script src="/assets/home-interactive.js?v=5.3" defer></script>
-<script src="/assets/site-data.js?v=5.3" defer></script></head>
+<script src="/assets/home-demo.js?v=5.4" defer></script>
+<script src="/assets/home-interactive.js?v=5.4" defer></script>
+<script src="/assets/site-data.js?v=5.4" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="masthead">
@@ -254,7 +254,7 @@
     // engine and modelLoader come
     // from the SceneView scope
     rememberModelInstance(
-        modelLoader, "models/ChronographWatch.glb"
+        modelLoader, "models/perseverance_rover.glb"
     )?.let { model -&gt;
         ModelNode(
             modelInstance = model,
@@ -272,19 +272,18 @@
 &lt;script&gt;
   SceneView.create(document.getElementById("viewer"), {
     iblUrl: "/environments/neutral_ibl.ktx"
-  }).then(v =&gt; v.addModel("models/ChronographWatch.glb"));
+  }).then(v =&gt; v.addModel("models/perseverance_rover.glb"));
 &lt;/script&gt;</code></pre>
 </div>
 <div class="sdk-controls">
 <label for="home-model">Model</label>
 <span class="select-control"><select class="field" id="home-model">
-<option value="ChronographWatch" selected>Chronograph Watch</option>
+<option value="perseverance_rover" selected>Mars Perseverance Rover</option>
+<option value="AnimatedAstronaut">Astronaut (Rigged)</option>
+<option value="triceratops_skeleton">Triceratops Skeleton</option>
+<option value="mech_drone">Mech Drone</option>
 <option value="dji_mavic_3_v2">DJI Mavic 3 Drone</option>
-<option value="moto_helmet_v2">Moto Helmet</option>
-<option value="SunglassesKhronos">Sunglasses</option>
-<option value="MaterialsVariantsShoe">Materials Shoe</option>
-<option value="ToonCat">Animated Cat</option>
-<option value="vespa_et3">Vespa Scooter</option>
+<option value="moto_helmet_v2">PBR Moto Helmet</option>
 </select></span>
 <label for="home-scale">scaleToUnits <output id="home-scale-value">1.0f</output></label>
 <input id="home-scale" type="range" min="0.5" max="1.4" step="0.1" value="1">
@@ -292,17 +291,16 @@
 </div>
 <div class="code-stage-col">
 <div class="scene-slot sdk-demo-stage" id="home-demo">
-<img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" width="1200" height="670" alt="Chronograph Watch, the selected sample model">
-<canvas id="home-canvas" aria-label="Chronograph Watch in 3D. Drag to orbit." tabindex="0"></canvas>
+<img class="scene-poster" src="/models/platforms/thumbnails/perseverance_rover.webp" width="1200" height="670" alt="Mars Perseverance Rover, the selected sample model">
+<canvas id="home-canvas" aria-label="Mars Perseverance Rover in 3D. Drag to orbit." tabindex="0"></canvas>
 </div>
 <div class="model-chips-row" role="group" aria-label="Quick model switcher">
-<button type="button" class="model-chip" data-model-chip="ChronographWatch" aria-pressed="true"><img src="/models/platforms/thumbnails/ChronographWatch.webp" width="24" height="24" alt="" loading="lazy">Watch</button>
+<button type="button" class="model-chip" data-model-chip="perseverance_rover" aria-pressed="true"><img src="/models/platforms/thumbnails/perseverance_rover.webp" width="24" height="24" alt="" loading="lazy">Mars Rover</button>
+<button type="button" class="model-chip" data-model-chip="AnimatedAstronaut" aria-pressed="false"><img src="/models/platforms/thumbnails/AnimatedAstronaut.webp" width="24" height="24" alt="" loading="lazy">Astronaut</button>
+<button type="button" class="model-chip" data-model-chip="triceratops_skeleton" aria-pressed="false"><img src="/models/platforms/thumbnails/triceratops_skeleton.webp" width="24" height="24" alt="" loading="lazy">Triceratops</button>
+<button type="button" class="model-chip" data-model-chip="mech_drone" aria-pressed="false"><img src="/models/platforms/thumbnails/mech_drone.webp" width="24" height="24" alt="" loading="lazy">Mech Drone</button>
 <button type="button" class="model-chip" data-model-chip="dji_mavic_3_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/dji_mavic_3_v2.webp" width="24" height="24" alt="" loading="lazy">Drone</button>
 <button type="button" class="model-chip" data-model-chip="moto_helmet_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/moto_helmet_v2.webp" width="24" height="24" alt="" loading="lazy">Helmet</button>
-<button type="button" class="model-chip" data-model-chip="SunglassesKhronos" aria-pressed="false"><img src="/models/platforms/thumbnails/SunglassesKhronos.webp" width="24" height="24" alt="" loading="lazy">Glasses</button>
-<button type="button" class="model-chip" data-model-chip="MaterialsVariantsShoe" aria-pressed="false"><img src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" width="24" height="24" alt="" loading="lazy">Shoe</button>
-<button type="button" class="model-chip" data-model-chip="ToonCat" aria-pressed="false"><img src="/models/platforms/thumbnails/ToonCat.webp" width="24" height="24" alt="" loading="lazy">Cat</button>
-<button type="button" class="model-chip" data-model-chip="vespa_et3" aria-pressed="false"><img src="/models/platforms/thumbnails/vespa_et3.webp" width="24" height="24" alt="" loading="lazy">Scooter</button>
 </div>
 <p class="note" id="home-scene-status" role="status">Browser preview · Filament.js. Model files belong in your Android assets/models folder.</p>
 </div>
