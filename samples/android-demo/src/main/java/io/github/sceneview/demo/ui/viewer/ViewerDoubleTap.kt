@@ -84,7 +84,9 @@ internal class ViewerDoubleTapCamera(
     private val fit get() = framing.k
     private fun canonical(p: Pose) = Pose((p.eye - framing.target) / fit, (p.target - framing.target) / fit)
     private fun world(p: Pose) = Pose(framing.target + p.eye * fit, framing.target + p.target * fit)
-    private fun home() = Pose((homeEye() - homeTarget()) / length(homeEye() - homeTarget()).coerceAtLeast(1e-4f), Position(0f))
+    // The starting view in canonical space, read from F: AtHome renders exactly F, and a change of
+    // the live starting direction glides with F instead of cutting (design, AtHome row).
+    private fun home() = Pose((framing.eye - framing.target) / fit, Position(0f))
     private fun transform(p: Pose) = Transform(lookAt(p.eye, p.target, Float3(0f, 1f, 0f)))
     private fun picture(): Pose {
         val t = shown ?: source().getTransform().also { shown = it }
