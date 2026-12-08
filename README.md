@@ -13,16 +13,15 @@
   <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
   <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a>
   <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a>
-  <a href="https://discord.gg/UbNDDBTNqb"><img src="https://img.shields.io/discord/893787194295222292?color=7389D8&label=Discord&logo=discord&logoColor=ffffff" alt="Discord"></a>
-  <a href="https://opencollective.com/sceneview"><img src="https://img.shields.io/opencollective/all/sceneview?label=Open%20Collective&color=7FADF2&logo=opencollective" alt="Open Collective"></a>
 </p>
 
 <!-- ANTIGRAVITY: accroche -->
-> **The AI-first 3D & AR SDK for Jetpack Compose — and the web.**
+> **Declarative 3D & AR for Jetpack Compose — and the web.**
 
-Declarative 3D and AR for app developers who want a model on screen, or in the room, without a
-game engine: Filament + ARCore on Android, Filament.js + WebXR in the browser, and a Compose
-Multiplatform viewer. It is the maintained successor to Google Sceneform. Open source, Apache 2.0.
+Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
+inside Android Compose or the browser without embedding a game engine. Powered by Google Filament,
+the maintained Apache 2.0 successor to Sceneform, with an official MCP server for AI coding
+assistants.
 <!-- ANTIGRAVITY: accroche -->
 
 | Building with | Entry point | Start here |
@@ -164,8 +163,8 @@ Use the 4.x composable API for new code; compatibility shims keep many 2.x calls
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.79.0` / `io.github.sceneview:arsceneview:4.79.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="Earlier Android Model Viewer demo" height="160"> |
-| Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="Earlier web demo with Toy Car" height="100"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.79.0` / `io.github.sceneview:arsceneview:4.79.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
 | Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.79.0` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
