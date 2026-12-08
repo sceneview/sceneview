@@ -704,6 +704,7 @@ Confirmed by the team (November and December 2026):
 - **[Forty](https://www.forty.co.il/)** — pregnancy and cycle tracker: [Google Play](https://play.google.com/store/apps/details?id=com.forty.eliran.forum) · [App Store](https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033).
 - **Lascade** — [AR Measure Tape: SmartRuler](https://play.google.com/store/apps/details?id=com.lascade.measure).
 - **Arte** — [Arte: 3D Art Gallery Studio](https://play.google.com/store/apps/details?id=in.xrconnect.gallerypreview) (Google Play).
+- **[Rendr](https://www.rendr.fr/)** — [Legendr](https://play.google.com/store/apps/details?id=com.rendrsoftworks.legendr) (Google Play).
 
 **Your team ships SceneView?** Write to [hello@sceneview.dev](mailto:hello@sceneview.dev?subject=Our%20app%20ships%20SceneView) with the app's name. It goes into this list once you've approved the line, and you can reach the maintainer directly when something breaks.
 
