@@ -61,8 +61,16 @@ class ViewerDoubleTapRev14Test {
             } else r.recenter()
             r.tick(); r.camera.up(); r.run(2); r.present(); r.run(200)
             val f = r.recs[first]
-            // The pre-load downward gesture rebases to the 8 degree minimum, at k=1.
-            val expected = r.constrain(s.target + io.github.sceneview.math.Position(0f, 0f, s.fit), s.target)
+            // Design, "Premier cadrage réel" point 2 and P3 point 2: the intent starts from the pose the
+            // first real framing gives without it, i.e. the pre-load gesture kept as an angle offset on
+            // the real home direction (yaw included), at home k, bounded. A twin without the intent gives
+            // that pose; the first loaded picture may differ from it by one flight step at most.
+            val twin = Rev12ModelReplay(homeStage = home, first = null)
+            twin.run(10); twin.drag(8, 0, -25); twin.run(10)
+            twin.camera.down(); twin.camera.stopInertia(); twin.tick(); twin.camera.up(); twin.run(3)
+            val twinFirst = twin.recs.size
+            twin.land(s); twin.tick()
+            val expected = twin.recs[twinFirst].eye
             val error = length(f.eye - expected) / s.fit
             val worst = (first + 1 until r.recs.size).filter {
                 !r.recs[it].state.startsWith("Flying") && !r.recs[it - 1].state.startsWith("Flying")
@@ -93,7 +101,7 @@ class ViewerDoubleTapRev14Test {
         assertTrue("empty pivotError=$pivotError k=$k reloadStep=$worst", pivotError < 0.0002f && kotlin.math.abs(k-0.5f) < 0.0002f && worst <= 6f * REV12_DT)
     }
 
-    @Test fun presentingAlwaysChoosesCloseUpAfterReframe() {
+    @Test fun presentingChoosesCloseUpThroughReframeGlide() {
         val failures = mutableListOf<String>()
         for (frame in 1..30) {
             val r = Rev12ExploreReplay(14.88f, 1.7f)
