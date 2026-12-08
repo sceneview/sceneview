@@ -1,4 +1,4 @@
-/* Desktop-only concept car, in an ordinary hero frame. No scroll camera.
+/* Desktop-only chronograph watch, in an ordinary hero frame. No scroll camera.
  * SceneView owns IntersectionObserver and tab-visibility render suspension. */
 (async () => {
   const world = document.querySelector('.world');
@@ -14,9 +14,9 @@
     viewer.setPixelRatio(1.5);
     viewer.setCameraOrbit({target: [0, 0.8, 0.3], angle: -0.3, radius: 8, height: 2});
     const scene = viewer.loadScene({models: [
-      {id: 'car', src: '/models/platforms/CarConcept-graphite.glb', role: 'primary'},
+      {id: 'chronograph', src: '/models/platforms/ChronographWatch.glb', role: 'primary'},
     ]}, {when: 'immediate'});
-    if (!await scene.primary) throw new Error('The concept car could not load.');
+    if (!await scene.primary) throw new Error('The chronograph model could not load.');
     await viewer.whenReady();
     world.classList.add('is-live');
     canvas.addEventListener('webglcontextlost', event => {event.preventDefault(); world.classList.remove('is-live');});

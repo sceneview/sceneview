@@ -10,7 +10,7 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/assets/posters/car-concept.webp">
+  <link rel="preload" as="image" href="/models/platforms/thumbnails/ChronographWatch.webp">
 
 <script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
@@ -45,7 +45,7 @@
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
-      <img class="poster" id="poster" src="/assets/posters/car-concept.webp" alt="" width="1200" height="960" fetchpriority="high">
+      <img class="poster" id="poster" src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="512" height="512" fetchpriority="high">
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
@@ -117,10 +117,10 @@
     var env = dark ? '/environments/studio_showroom_dark_ibl.ktx' : '/environments/studio_showroom_light_ibl.ktx';
     var descriptor = {
       environment: { url: env, intensity: 30000 },
-      // Frame the concept car with smaller product samples alongside it.
-      camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 9.5 * Math.max(1, (4 / 3) / stageAspect()) },
+      // Frame the chronograph watch with smaller product samples alongside it.
+      camera: { target: [0, 0.35, 0], angle: 0.5, height: 1.4, radius: 4.5 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
-        { id: 'Car Concept', role: 'primary', src: M + 'CarConcept-graphite.glb' },
+        { id: 'Chronograph Watch', role: 'primary', src: M + 'ChronographWatch.glb' },
         { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3.6, 0, 1.2], scale: 5 },
         { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3.6, 0, 1.2], scale: 4 }
       ]
