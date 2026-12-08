@@ -327,6 +327,127 @@ final class RerunTraceTests: XCTestCase {
         XCTAssertEqual(RerunFormat.compactCount(12_400), "12k")
     }
 
+    // MARK: Hostile files
+
+    private static let bareManifest = Data(#"{"frameRate":10,"frames":0,"textures":[],"media":[]}"#.utf8)
+
+    private func hostilePack(log: String) throws -> RerunPack {
+        try RerunPack.load(manifest: Self.bareManifest, log: Data(log.utf8), media: Data(), title: "Hostile")
+    }
+
+    /// A session kept with a 1e20 m path (two poses 1e20 m apart once passed the import) made
+    /// the landing trap on `Int(metres)` at every launch. The card's text now saturates.
+    func testStoredSessionWithAnAbsurdPathStillFormats() {
+        XCTAssertEqual(RerunFormat.distance(1e20), "9,223,372,036,854,775,807 m")
+        XCTAssertEqual(RerunFormat.distance(.infinity), "0 m")
+        XCTAssertEqual(RerunFormat.distance(250), "250 m")
+        XCTAssertFalse(RerunFormat.clock(1e20).isEmpty)
+        let session = RerunStoredSession(
+            id: UUID(), title: "Broken", createdAt: Date(), source: .rrd,
+            duration: 1e20, pathMetres: 1e20, points: 2, planes: 0, photos: 0
+        )
+        XCTAssertTrue(RerunSessionCard.figures(session).hasPrefix("9,223,372,036,854,775,807 m · 2 points"))
+    }
+
+    /// The same two poses no longer reach a session: the far one is ignored at import.
+    func testPoseFarFromTheOriginIsIgnoredAtImport() throws {
+        let pack = try hostilePack(log: """
+        {"t":0,"type":"camera_pose","translation":[0,0,0],"quaternion":[0,0,0,1]}
+        {"t":1000000000,"type":"camera_pose","translation":[1e20,0,0],"quaternion":[0,0,0,1]}
+        {"t":2000000000,"type":"camera_pose","translation":[3,0,0],"quaternion":[0,0,0,1]}
+        """)
+        XCTAssertEqual(pack.ignoredCount, 1)
+        XCTAssertEqual(pack.trace.poseCount, 2)
+        let stats = RerunStats(frame: pack.trace.frameAt(pack.trace.duration))
+        XCTAssertEqual(stats.pathMetres, 3, accuracy: 1e-4)
+        XCTAssertEqual(RerunFormat.distance(stats.pathMetres), "3.0 m")
+    }
+
+    /// `Int64.min` then `Int64.max`: their difference overflowed `nanos - originNanos!`.
+    func testTimesAtBothEndsOfInt64SaturateInsteadOfOverflowing() throws {
+        let pack = try hostilePack(log: """
+        {"t":-9223372036854775808,"type":"camera_pose","translation":[0,0,0],"quaternion":[0,0,0,1]}
+        {"t":9223372036854775807,"type":"camera_pose","translation":[1,0,0],"quaternion":[0,0,0,1]}
+        {"t":0,"type":"camera_pose","translation":[2,0,0],"quaternion":[0,0,0,1]}
+        """)
+        XCTAssertEqual(pack.trace.poseCount, 2)
+        XCTAssertEqual(pack.trace.duration, Float(Double(Int64.max) / 1e9))
+        XCTAssertFalse(RerunFormat.clock(pack.trace.duration).isEmpty)
+
+        // And the other way round: a time before the origin reads as the origin.
+        let trace = RerunTrace()
+        XCTAssertEqual(trace.secondsOf(.max), 0)
+        XCTAssertEqual(trace.secondsOf(.min), 0)
+    }
+
+    /// `1e39` is `inf` as a `Float` and `1e19` is past `Int.max`: `Int(v)` trapped on both
+    /// before the clamp. Channels now clamp as floats.
+    func testColourChannelsPastTheIntRangeClamp() throws {
+        XCTAssertEqual(RerunLog.packRGB([.infinity, 1e19, .nan]), 0xFFFF_FF00)
+        XCTAssertEqual(RerunLog.packRGB([-.infinity, 127.9, 300]), 0xFF00_7FFF)
+        let line = #"{"t":0,"type":"point_cloud","positions":[[1,2,3]],"colors":[[1e39,1e19,12]]}"#
+        guard case let .points(_, positions, _, colors)? = RerunLog.parseLine(line) else {
+            return XCTFail("The point cloud must parse")
+        }
+        XCTAssertEqual(positions, [SIMD3(1, 2, 3)])
+        XCTAssertEqual(colors, [0xFFFF_FF0C])
+    }
+
+    /// A point at 1e30 m trapped in `voxelKey` when it came from a `.svscan` (only the `.rrd`
+    /// reader checked the range). It is now ignored and counted, its colour with it.
+    func testPointsFarFromTheOriginAreIgnoredAndCounted() throws {
+        let line = #"{"t":0,"type":"point_cloud","positions":[[1e30,0,0],[1,1,1],[0,-2e6,0]],"#
+            + #""colors":[[255,0,0],[0,255,0],[0,0,255]],"confidences":[1,0.5,1]}"#
+        var ignored = 0
+        guard case let .points(_, positions, confidences, colors)? = RerunLog.parseLine(Data(line.utf8), ignored: &ignored) else {
+            return XCTFail("The point cloud must parse")
+        }
+        XCTAssertEqual(ignored, 2)
+        XCTAssertEqual(positions, [SIMD3(1, 1, 1)])
+        XCTAssertEqual(confidences, [0.5])
+        XCTAssertEqual(colors, [0xFF00_FF00])
+
+        let pack = try hostilePack(log: line)
+        XCTAssertEqual(pack.ignoredCount, 2)
+        XCTAssertEqual(pack.trace.mapPointCount, 1)
+
+        // A plane keeps its plausible vertices, or is dropped when too few are left.
+        let plane = #"{"t":0,"type":"plane","entity":"world/planes/1","kind":"vertical","polygon":[[0,0,0],[1,0,0],[1,1,0],[1e30,0,0]]}"#
+        guard case let .plane(_, _, _, polygon)? = RerunLog.parseLine(Data(plane.utf8), ignored: &ignored) else {
+            return XCTFail("The plane must parse")
+        }
+        XCTAssertEqual(polygon.count, 3)
+        XCTAssertEqual(ignored, 3)
+
+        // Behind the import, the conversions themselves no longer trap.
+        _ = RerunTrace.voxelKey(SIMD3(1e30, -1e30, .nan))
+        _ = RerunCaptureRecorder.voxelKey(SIMD3(.infinity, -1e30, .nan), size: 0.03)
+        XCTAssertEqual(RerunTrace.voxelKey(SIMD3(0.04, -0.01, 0)), (1 << 42) | (0x1FFFFF << 21))
+        let trace = RerunTrace()
+        trace.addPoints(0, positions: [SIMD3(1e30, 0, 0)])
+        XCTAssertEqual(trace.mapPointCount, 0)
+        XCTAssertEqual(RerunBounds.int(Float.greatestFiniteMagnitude), .max)
+        XCTAssertEqual(RerunBounds.int(-Double.infinity), .min)
+        XCTAssertEqual(RerunBounds.int(Double.nan), 0)
+        XCTAssertEqual(RerunBounds.int(-3.7), -3)
+    }
+
+    /// A dense cloud whose header scales its points out of bounds is refused whole.
+    func testDenseCloudOutOfBoundsIsRefused() {
+        let far = RerunDenseCloud(positions: [SIMD3(1e30, 0, 0), .zero], colors: [SIMD3(1, 2, 3), SIMD3(4, 5, 6)])
+        XCTAssertNil(RerunDenseCloud.decode(far.encoded(), voxelM: 0.02))
+        let near = RerunDenseCloud(positions: [SIMD3(1, 0, 0), .zero], colors: [SIMD3(1, 2, 3), SIMD3(4, 5, 6)])
+        XCTAssertEqual(RerunDenseCloud.decode(near.encoded(), voxelM: 0.02)?.positions.count, 2)
+    }
+
+    /// Bounds a file stretched to its limit draw a capped grid, not millions of lines.
+    func testStageGridIsCappedForHugeBounds() {
+        var out: [RerunLayer: RerunMesh] = [:]
+        let far = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        RerunGeometry.buildStage(bounds: (-far, far), y: 0, style: RerunStyle(metresPerPixel: 0.002), into: &out)
+        XCTAssertFalse(out.isEmpty)
+    }
+
     /// The same indices Android's `filmstripFrames` picks.
     func testFilmstripFramesMatchAndroid() {
         XCTAssertEqual(rerunFilmstripFrames(count: 184, slots: 5), [0, 46, 92, 137, 183])

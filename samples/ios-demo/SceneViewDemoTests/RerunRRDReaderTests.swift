@@ -457,9 +457,9 @@ final class RerunRRDReaderTests: XCTestCase {
         assertFails(try RerunRRDWriter.data(for: scene), with: .malformed("point outside voxel range"))
     }
 
-    /// The replay floors `coordinate / voxel` into an `Int64`, which traps from 2^63 up and
-    /// below -2^63. The reader refuses exactly those coordinates: the nearest `Float` inside
-    /// the range still opens, on every axis and at both ends.
+    /// `coordinate / voxel` leaves the `Int64` range from 2^63 up and below -2^63. The reader
+    /// refuses exactly those coordinates; the nearest `Float` inside the range still opens, on
+    /// every axis and at both ends, and the point — far outside `RerunBounds` — is ignored.
     func testVoxelRangeEndsAtTheLastCoordinateThatConverts() throws {
         let voxel = RerunTrace.pointVoxel
         let limit = Float(sign: .plus, exponent: 63, significand: 1) // 2^63, one past Int64.max.
@@ -476,8 +476,9 @@ final class RerunRRDReaderTests: XCTestCase {
                 scene.points[0][axis] = refused
                 assertFails(try RerunRRDWriter.data(for: scene), with: .malformed("point outside voxel range"))
                 scene.points[0][axis] = accepted
-                let frame = try reread(scene).pack.trace.frameAt(4)
-                XCTAssertTrue(frame.mapPoints.contains(scene.points[0]), "axis \(axis), \(accepted)")
+                let pack = try reread(scene).pack
+                XCTAssertGreaterThan(pack.ignoredCount, 0, "axis \(axis), \(accepted)")
+                XCTAssertFalse(pack.trace.frameAt(4).mapPoints.contains(scene.points[0]), "axis \(axis), \(accepted)")
             }
         }
     }

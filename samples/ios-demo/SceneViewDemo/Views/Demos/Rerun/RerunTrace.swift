@@ -97,6 +97,29 @@ struct RerunFrame: Sendable {
 /// event. Bounded like Android's: poses thinned by motion and capped, points merged into a
 /// voxel map, planes and anchors one snapshot per change.
 ///
+/// What a file may claim. A `.svscan` or a `.rrd` arrives by AirDrop or Mail, so every number
+/// in it is hostile: a coordinate is checked here once, at import, and a float only becomes an
+/// integer through ``int(_:)``, which cannot trap.
+enum RerunBounds {
+    /// Farther than this from the origin is not a room: the point is ignored (and counted).
+    static let maxMetres: Float = 1e6
+
+    /// Finite and within ``maxMetres`` on every axis.
+    static func isPlausible(_ p: SIMD3<Float>) -> Bool {
+        abs(p.x) <= maxMetres && abs(p.y) <= maxMetres && abs(p.z) <= maxMetres // false for NaN
+    }
+
+    /// `value` truncated to an integer, saturating instead of trapping; NaN reads as zero.
+    static func int(_ value: Double) -> Int {
+        if value.isNaN { return 0 }
+        if value >= 0x1p63 { return .max }
+        if value <= -0x1p63 { return .min }
+        return Int(value)
+    }
+
+    static func int(_ value: Float) -> Int { int(Double(value)) }
+}
+
 /// Built once (the log parsed, or a capture replayed), then only read — which is why it may
 /// cross from the loading task to the main actor.
 final class RerunTrace: @unchecked Sendable {
@@ -151,8 +174,12 @@ final class RerunTrace: @unchecked Sendable {
 
     /// Seconds since the first event for an event at `nanos`; the first call sets the origin.
     func secondsOf(_ nanos: Int64) -> Float {
-        if originNanos == nil { originNanos = nanos }
-        return Float(Double(max(0, nanos - originNanos!)) / 1e9)
+        let origin = originNanos ?? nanos
+        originNanos = origin
+        // A file may hold any two times: their difference saturates instead of overflowing.
+        let (delta, overflow) = nanos.subtractingReportingOverflow(origin)
+        let elapsed = overflow ? (nanos > origin ? Int64.max : 0) : max(0, delta)
+        return Float(Double(elapsed) / 1e9)
     }
 
     private func touch(_ time: Float) {
@@ -208,7 +235,7 @@ final class RerunTrace: @unchecked Sendable {
         seen.reserveCapacity(positions.count)
         for (i, p) in positions.enumerated() {
             if let confidences, i < confidences.count, confidences[i] < Self.minPointConfidence { continue }
-            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { continue }
+            guard RerunBounds.isPlausible(p) else { continue }
             let key = Self.voxelKey(p)
             var index = voxelIndex[key] ?? -1
             if index < 0, points.count < Self.maxMapPoints {
@@ -336,10 +363,8 @@ final class RerunTrace: @unchecked Sendable {
 
     /// Packs the voxel of `p` into one key: 21 signed bits per axis.
     static func voxelKey(_ p: SIMD3<Float>) -> Int64 {
-        let ix = Int64((p.x / pointVoxel).rounded(.down)) & 0x1FFFFF
-        let iy = Int64((p.y / pointVoxel).rounded(.down)) & 0x1FFFFF
-        let iz = Int64((p.z / pointVoxel).rounded(.down)) & 0x1FFFFF
-        return (ix << 42) | (iy << 21) | iz
+        func cell(_ v: Float) -> Int64 { Int64(RerunBounds.int((v / pointVoxel).rounded(.down))) & 0x1FFFFF }
+        return (cell(p.x) << 42) | (cell(p.y) << 21) | cell(p.z)
     }
 
     /// Number of leading entries of the sorted `values` that are `<= t`.
@@ -381,12 +406,18 @@ enum RerunEvent {
 /// lines, are skipped rather than failing the log (a log cut mid-line must still open).
 enum RerunLog {
     static func parse(_ data: Data) -> [RerunEvent] {
+        var ignored = 0
+        return parse(data, ignored: &ignored)
+    }
+
+    /// `ignored` grows by one for each pose, point or vertex outside ``RerunBounds``.
+    static func parse(_ data: Data, ignored: inout Int) -> [RerunEvent] {
         var events: [RerunEvent] = []
         var start = data.startIndex
         let newline = UInt8(ascii: "\n")
         while start < data.endIndex {
             let end = data[start...].firstIndex(of: newline) ?? data.endIndex
-            if let event = parseLine(data[start..<end]) { events.append(event) }
+            if let event = parseLine(data[start..<end], ignored: &ignored) { events.append(event) }
             start = end < data.endIndex ? data.index(after: end) : end
         }
         return events
@@ -395,6 +426,13 @@ enum RerunLog {
     static func parseLine(_ line: String) -> RerunEvent? { parseLine(Data(line.utf8)) }
 
     static func parseLine(_ line: Data) -> RerunEvent? {
+        var ignored = 0
+        return parseLine(line, ignored: &ignored)
+    }
+
+    /// The one place a file's coordinates are validated, for `.svscan` and `.rrd` alike (a
+    /// `.rrd` is rewritten as this log before it is read).
+    static func parseLine(_ line: Data, ignored: inout Int) -> RerunEvent? {
         guard let first = line.first(where: { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D }), first == UInt8(ascii: "{"),
               let obj = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
               let nanos = (obj["t"] as? NSNumber)?.int64Value,
@@ -403,29 +441,39 @@ enum RerunLog {
         let entity = obj["entity"] as? String
         switch type {
         case "camera_pose":
-            return pose(obj).map { .cameraPose(nanos: nanos, pose: $0) }
+            return pose(obj, ignored: &ignored).map { .cameraPose(nanos: nanos, pose: $0) }
         case "anchor":
-            return pose(obj).map { .anchor(nanos: nanos, id: entityId(entity) ?? 0, pose: $0) }
+            return pose(obj, ignored: &ignored).map { .anchor(nanos: nanos, id: entityId(entity) ?? 0, pose: $0) }
         case "point_cloud":
             guard let positions = vectors(obj["positions"]) else { return nil }
-            let confidences = (obj["confidences"] as? [Any])?.compactMap { ($0 as? NSNumber)?.floatValue }
-            let colors = (obj["colors"] as? [Any])?.compactMap { entry -> UInt32? in
+            var confidences = (obj["confidences"] as? [Any])?.compactMap { ($0 as? NSNumber)?.floatValue }
+            var colors = (obj["colors"] as? [Any])?.compactMap { entry -> UInt32? in
                 guard let rgb = floats(entry), rgb.count == 3 else { return nil }
                 // A negative channel marks a point no photo showed: no colour, as on Android.
                 return rgb.contains { $0 < 0 } ? 0 : packRGB(rgb)
             }
+            if confidences?.count != positions.count { confidences = nil }
+            if colors?.count != positions.count { colors = nil }
+            let kept = positions.indices.filter { RerunBounds.isPlausible(positions[$0]) }
+            ignored += positions.count - kept.count
             return .points(
                 nanos: nanos,
-                positions: positions,
-                confidences: confidences?.count == positions.count ? confidences : nil,
-                colors: colors?.count == positions.count ? colors : nil
+                positions: kept.map { positions[$0] },
+                confidences: confidences.map { all in kept.map { all[$0] } },
+                colors: colors.map { all in kept.map { all[$0] } }
             )
         case "plane":
+            let outline = vectors(obj["polygon"]) ?? []
+            let polygon = outline.filter(RerunBounds.isPlausible)
+            ignored += outline.count - polygon.count
+            // An outline that lost vertices and is no longer a polygon is no snapshot at all
+            // (an empty one would read as "the plane went away").
+            if polygon.count != outline.count, polygon.count < 3 { return nil }
             return .plane(
                 nanos: nanos,
                 id: entityId(entity) ?? 0,
                 kind: RerunPlaneKind(wire: obj["kind"] as? String),
-                polygon: vectors(obj["polygon"]) ?? []
+                polygon: polygon
             )
         case "image":
             guard let path = obj["path"] as? String, !path.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
@@ -437,7 +485,8 @@ enum RerunLog {
 
     /// `[r, g, b]` in 0…255 → `0xFFRRGGBB`, each channel clamped.
     static func packRGB(_ rgb: [Float]) -> UInt32 {
-        func channel(_ v: Float) -> UInt32 { UInt32(min(max(Int(v), 0), 255)) }
+        // Clamped as a float first: `Int(v)` traps on `inf` and past `Int.max`. NaN reads as 0.
+        func channel(_ v: Float) -> UInt32 { v.isNaN ? 0 : UInt32(min(max(v, 0), 255)) }
         return 0xFF00_0000 | channel(rgb[0]) << 16 | channel(rgb[1]) << 8 | channel(rgb[2])
     }
 
@@ -451,9 +500,13 @@ enum RerunLog {
         return Int(hash)
     }
 
-    private static func pose(_ obj: [String: Any]) -> RerunPose? {
+    private static func pose(_ obj: [String: Any], ignored: inout Int) -> RerunPose? {
         guard let t = floats(obj["translation"]), t.count == 3 else { return nil }
         let q = floats(obj["quaternion"]).flatMap { $0.count == 4 ? $0 : nil } ?? [0, 0, 0, 1]
+        guard RerunBounds.isPlausible(SIMD3(t[0], t[1], t[2])), q.allSatisfy(\.isFinite) else {
+            ignored += 1
+            return nil
+        }
         return RerunPose(x: t[0], y: t[1], z: t[2], qx: q[0], qy: q[1], qz: q[2], qw: q[3])
     }
 
@@ -623,6 +676,9 @@ struct RerunPack: Sendable {
     /// The static v2 cloud is carried by the replay session; the stage does not draw it yet.
     var dense: RerunDenseCloud? = nil
 
+    /// Poses, points and vertices the log held outside ``RerunBounds``, left out of the trace.
+    var ignoredCount = 0
+
     /// Photo `path`'s bytes, `nil` when the manifest does not index it.
     func bytes(for path: String) -> Data? {
         guard let span = manifest.media[path], span.offset <= media.count, span.length <= media.count - span.offset else { return nil }
@@ -632,8 +688,10 @@ struct RerunPack: Sendable {
 
     static func load(manifest: Data, log: Data, media: Data, title: String, isShowcase: Bool = false) throws -> RerunPack {
         guard let parsed = RerunManifest.parse(manifest) else { throw LoadError.unreadableManifest }
-        let trace = RerunTrace.of(RerunLog.parse(log), keyframeSpacing: replayKeyframeSpacing)
+        var ignored = 0
+        let trace = RerunTrace.of(RerunLog.parse(log, ignored: &ignored), keyframeSpacing: replayKeyframeSpacing)
         var pack = RerunPack(title: title, manifest: parsed, trace: trace, media: media, isShowcase: isShowcase)
+        pack.ignoredCount = ignored
         pack.scope = RerunScanScope.of(manifest: manifest)
         if let dense = parsed.dense, let bytes = pack.bytes(for: dense.path) {
             pack.dense = RerunDenseCloud.decode(bytes, voxelM: dense.voxelM)
@@ -760,7 +818,7 @@ struct RerunStats: Equatable, Sendable {
 enum RerunFormat {
     /// `72.4` → `1:12`. Negative and non-finite inputs read as zero.
     static func clock(_ seconds: Float) -> String {
-        let total = seconds.isFinite && seconds > 0 ? Int(seconds) : 0
+        let total = seconds.isFinite && seconds > 0 ? RerunBounds.int(seconds) : 0
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
@@ -769,7 +827,8 @@ enum RerunFormat {
         if !metres.isFinite || metres <= 0 { return "0 m" }
         if metres < 1 { return "\(Int(metres * 100)) cm" }
         if metres < 100 { return String(format: "%.1f m", metres) }
-        return "\(count(Int(metres))) m"
+        // A session kept before imports were bounded may hold any figure: never `Int(metres)`.
+        return "\(count(RerunBounds.int(metres))) m"
     }
 
     /// `3812` → `3,812`.
@@ -814,7 +873,7 @@ struct RerunFpsMeter: Sendable {
         frames += 1
         let elapsed = seconds - start
         guard elapsed >= window else { return false }
-        let next = Int((Double(frames) / elapsed).rounded())
+        let next = RerunBounds.int((Double(frames) / elapsed).rounded())
         frames = 0
         windowStart = seconds
         defer { fps = next }
@@ -878,7 +937,7 @@ struct RerunDenseCloud: Sendable, Equatable {
         for i in 0..<count {
             var p = origin
             for a in 0..<3 { p[a] += Float(Int16(bitPattern: UInt16(uint(32 + (i * 3 + a) * 2, 2)))) * scale }
-            guard [p.x, p.y, p.z].allSatisfy({ $0.isFinite }) else { return nil }
+            guard RerunBounds.isPlausible(p) else { return nil }
             positions.append(p)
             let at = 32 + count * 6 + i * 3
             colors.append(SIMD3(bytes[at], bytes[at + 1], bytes[at + 2]))
