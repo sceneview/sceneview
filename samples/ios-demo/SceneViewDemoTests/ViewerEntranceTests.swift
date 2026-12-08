@@ -218,3 +218,77 @@ final class ViewerEntranceTests: XCTestCase {
         XCTAssertNil(pbr?.sheen)
     }
 }
+
+@MainActor
+final class DemoViewerCameraTests: XCTestCase {
+    private let home = SceneCameraPose(azimuth: 0, elevation: 0.2, distance: 4, target: .zero)
+
+    func testHomeDecisionIgnoresAutomaticOrbitAzimuth() {
+        var rotated = home
+        rotated.azimuth = 2
+        XCTAssertTrue(DemoViewerCamera.isNearHome(rotated, home: home))
+        rotated.distance = 4.5
+        XCTAssertFalse(DemoViewerCamera.isNearHome(rotated, home: home))
+        rotated = home
+        rotated.target.x = 0.041
+        XCTAssertFalse(DemoViewerCamera.isNearHome(rotated, home: home))
+    }
+
+    func testRotationCanExplicitlyResumeAfterTouch() {
+        let camera = DemoViewerCamera()
+        camera.touch()
+        XCTAssertTrue(camera.touched)
+        camera.release(reduceMotion: true)
+        camera.resumeRotation()
+        XCTAssertFalse(camera.touched)
+    }
+
+    func testReducedMotionRepeatedReturnWritesLivePoseFirst() async throws {
+        let camera = DemoViewerCamera()
+        camera.fitTo(home, reduceMotion: true)
+        var away = home
+        away.azimuth = 1
+        away.distance = 2
+        for _ in 0..<2 {
+            camera.report(away)
+            camera.move(to: home, reduceMotion: true)
+            XCTAssertEqual(camera.requested, away)
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertEqual(camera.requested, home)
+            XCTAssertFalse(camera.isMoving)
+        }
+    }
+
+    func testRefitMovesTargetAndStartsFromLiveFlightPose() async throws {
+        let camera = DemoViewerCamera()
+        camera.fitTo(home, reduceMotion: true)
+        var destination = home
+        destination.distance = 2
+        camera.move(to: destination, reduceMotion: false)
+        try await Task.sleep(for: .milliseconds(80))
+        let mid = try XCTUnwrap(camera.live)
+        XCTAssertLessThan(mid.distance, home.distance)
+        XCTAssertGreaterThan(mid.distance, destination.distance)
+        var fit = home
+        fit.distance = 8
+        fit.target = [1, 0, 0]
+        camera.fitTo(fit, reduceMotion: false)
+        XCTAssertEqual(camera.requested, mid)
+        try await Task.sleep(for: .milliseconds(650))
+        XCTAssertEqual(try XCTUnwrap(camera.requested).distance, mid.distance * 2, accuracy: 1e-4)
+        XCTAssertEqual(camera.requested?.target, fit.target)
+    }
+
+    func testRecenterClearsCloseUpForTheNextTap() async throws {
+        let camera = DemoViewerCamera()
+        camera.fitTo(home, reduceMotion: true)
+        camera.doubleTap(at: .zero, size: CGSize(width: 100, height: 100), entity: nil, reduceMotion: true)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(try XCTUnwrap(camera.requested).distance, home.distance / 2, accuracy: 1e-4)
+        camera.resetCloseUp()
+        camera.report(home)
+        camera.doubleTap(at: .zero, size: CGSize(width: 100, height: 100), entity: nil, reduceMotion: true)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(try XCTUnwrap(camera.requested).distance, home.distance / 2, accuracy: 1e-4)
+    }
+}

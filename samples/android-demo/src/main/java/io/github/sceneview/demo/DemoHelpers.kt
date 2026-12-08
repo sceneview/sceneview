@@ -976,8 +976,8 @@ data class OrbitState(val yaw: Float, val radius: Float, val yHeight: Float) {
  * class, and what #3640 reads as "the camera resets when I flip a switch": the switch is just
  * what the user is reaching for three seconds after framing the subject.
  *
- * The default [resumeAfterMillis] is `0L`: the first gesture keeps control for the rest of
- * the screen's lifetime. A scripted presentation can explicitly opt into an eased hand-back.
+ * Set [resumeAfterMillis] to `0L` or negative to disable the resume — the manipulator then
+ * stays in user control forever after the first touch (legacy behaviour).
  */
 @Suppress("TooManyFunctions") // Manipulator contract + the hand-over surface of #3692, kept together
 class HeroOrbitCameraManipulator(
@@ -985,7 +985,7 @@ class HeroOrbitCameraManipulator(
     private val radius: Float,
     private val yHeight: Float,
     private val target: Position,
-    private val resumeAfterMillis: Long = 0L,
+    private val resumeAfterMillis: Long = 3_000L,
     /**
      * Optional live override of [radius], read once per frame. A demo that animates the
      * framing — zooming onto a picked object and back out (#3609) — passes the animation's
@@ -1416,7 +1416,7 @@ fun rememberHeroOrbitCameraManipulator(
     durationMillis: Int = 20_000,
     staticYaw: Float = 45f,
     target: Position = Position(0f, 0f, 0f),
-    resumeAfterMillis: Long = 0L,
+    resumeAfterMillis: Long = 3_000L,
     resume: HeroOrbitResume = HeroOrbitResume.KeepUserFraming,
     contentShown: Boolean = true,
     /**
@@ -1445,9 +1445,6 @@ fun rememberHeroOrbitCameraManipulator(
     // and its speed — carry on across the rebuild.
     val spin = androidx.compose.runtime.remember { OrbitSpin() }
     val running = androidx.compose.runtime.rememberUpdatedState(trigger)
-    androidx.compose.runtime.LaunchedEffect(trigger) {
-        if (!trigger) spin.reset(spin.yawDegrees)
-    }
     val turnMillis = androidx.compose.runtime.rememberUpdatedState(durationMillis)
     // Deep-link zoom override (#1571): a non-null DemoSettings.cameraDistance wins over the
     // caller's auto-fit `radius`. Reading the Compose state here (not inside remember{})

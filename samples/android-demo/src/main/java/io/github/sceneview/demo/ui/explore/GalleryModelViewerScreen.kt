@@ -593,6 +593,7 @@ private fun RenderContent(
         // centre of the surface. Measured on Scifi Girl + Porsche.
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         durationMillis = 20_000,
+        resumeAfterMillis = 0L,
         // The measured fit arrives with the model, in front of an empty stage: taken at once.
         // A rotation re-fits with the model in frame: that one is a camera move.
         contentShown = instance != null,
@@ -612,7 +613,8 @@ private fun RenderContent(
         homeEye = Position(0f, 2f * (framing?.lookAtY ?: 0f) +
             (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f), autoFitRadius),
         homeTarget = Position(0f, framing?.lookAtY ?: 0f, 0f),
-        key = instance to (recenter?.generation ?: 0),
+        key = instance,
+        recenterGeneration = recenter?.generation ?: 0,
         modelCenter = Position(0f),
     )
     // The grid is drawn over the sheet, so it takes the sheet's theme.

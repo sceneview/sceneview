@@ -180,7 +180,6 @@ class StudioCameraManipulator(
 
     override fun stopInertia() {
         cinematic = false
-        cancelFlight()
         stopCoast()
     }
 

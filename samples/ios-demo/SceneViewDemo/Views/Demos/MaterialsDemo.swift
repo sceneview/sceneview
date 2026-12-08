@@ -32,10 +32,6 @@ import SceneViewSwift
 struct MaterialsDemo: View {
 
     @State private var wall = MaterialWall()
-    @State private var camera = DemoViewerCamera()
-    @State private var pendingFocus: Task<Void, Never>?
-    @State private var suppressFocusUntil = Date.distantPast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The ball the camera flew onto, `nil` on the wall view.
     @State private var focused: Int?
     /// Android's "Animate": the camera sweeps the wall so reflections move.
@@ -43,6 +39,8 @@ struct MaterialsDemo: View {
     /// Sweep phase at the moment the sweep (re)started, and when that was.
     @State private var sweepStart = Date()
     @State private var sweepStartPhase: Double = MaterialWall.staticSweepPhase
+    /// The pose the camera holds while the sweep is paused.
+    @State private var heldPose: SceneCameraPose?
     @State private var viewport: CGSize = .zero
     @State private var metallic: Double = 0
     @State private var roughness: Double = 0
@@ -55,13 +53,11 @@ struct MaterialsDemo: View {
             stage
                 .onAppear {
                     viewport = proxy.size
+                    heldPose = wallPose(phase: MaterialWall.staticSweepPhase)
                 }
                 .onChange(of: proxy.size) { _, size in
                     viewport = size
-                    if focused == nil {
-                        if camera.touched { sweeping = false }
-                        camera.fitTo(wallPose(phase: currentPhase()), reduceMotion: reduceMotion)
-                    }
+                    if focused == nil { heldPose = wallPose(phase: currentPhase()) }
                 }
         }
         .ignoresSafeArea()
@@ -75,7 +71,6 @@ struct MaterialsDemo: View {
         ) {
             controlsSheet
         }
-        .onDisappear { camera.stop(); pendingFocus?.cancel() }
         .onChange(of: metallic) { _, _ in pushFocusedMaterial() }
         .onChange(of: roughness) { _, _ in pushFocusedMaterial() }
     }
@@ -87,54 +82,20 @@ struct MaterialsDemo: View {
             LinearGradient(colors: [SceneViewTokens.Stage.skyHorizon, SceneViewTokens.Stage.skyGround],
                            startPoint: .top, endPoint: .bottom)
             TimelineView(.animation(minimumInterval: 1.0 / 30,
-                                    paused: !sweeping || focused != nil || qaMode || reduceMotion)) { context in
+                                    paused: !sweeping || focused != nil || qaMode)) { context in
                 SceneView { root in
-                    wall.root = root
                     wall.install(in: root, dark: colorScheme == .dark)
                 }
                 .environment(Self.environment)
                 .cameraControls(.orbit)
-                .autoCenterContent(camera.home == nil)
+                .autoCenterContent(false)
                 .contentID(colorScheme == .dark ? "dark" : "light")
-                .cameraPose(camera.requested)
-                .opacity(camera.home == nil ? 0 : 1)
-                .onChange(of: context.date) { _, date in
-                    if sweeping, focused == nil, !camera.isMoving, camera.home != nil {
-                        camera.writeSweep(wallPose(phase: phase(at: date)))
-                    }
-                }
+                .cameraPose(pose(at: context.date))
                 .onCameraChanged { pose in
-                    Task { @MainActor in
-                        camera.report(pose)
-                        if camera.home == nil, viewport.width > 0 {
-                            camera.fitTo(wallPose(phase: currentPhase()), reduceMotion: reduceMotion)
-                            sweepStart = Date().addingTimeInterval(reduceMotion ? 0 : 0.45)
-                        }
-                    }
+                    Task { @MainActor in noteCamera(pose) }
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in stopForTouch() }
-                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
-                .simultaneousGesture(MagnifyGesture()
-                    .onChanged { _ in stopForTouch() }
-                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
-                .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in
-                    pendingFocus?.cancel()
-                    suppressFocusUntil = Date().addingTimeInterval(0.5)
-                    camera.doubleTap(at: tap.location, size: viewport, entity: wall.root,
-                                     reduceMotion: reduceMotion)
-                })
                 .onEntityTapped { entity in
-                    guard Date() >= suppressFocusUntil else { return }
-                    pendingFocus?.cancel()
-                    if let index = MaterialWall.index(of: entity) {
-                        pendingFocus = Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(350))
-                            guard !Task.isCancelled else { return }
-                            camera.release(reduceMotion: reduceMotion)
-                            focus(index)
-                        }
-                    }
+                    if let index = MaterialWall.index(of: entity) { focus(index) }
                 }
             }
         }
@@ -150,11 +111,17 @@ struct MaterialsDemo: View {
 
     // MARK: Camera
 
+    private func pose(at date: Date) -> SceneCameraPose? {
+        if let focused { return focusPose(focused) }
+        guard sweeping else { return heldPose }
+        return wallPose(phase: phase(at: date))
+    }
+
     /// Sweep phase at `date`. QA mode keeps Animate on, as Android does, but holds the camera
     /// on Android's still frame so the capture is deterministic.
     private func phase(at date: Date) -> Double {
-        if qaMode || reduceMotion { return MaterialWall.staticSweepPhase }
-        return sweepStartPhase + max(0, date.timeIntervalSince(sweepStart)) / MaterialWall.sweepPeriod
+        if qaMode { return MaterialWall.staticSweepPhase }
+        return sweepStartPhase + date.timeIntervalSince(sweepStart) / MaterialWall.sweepPeriod
     }
 
     private func currentPhase() -> Double {
@@ -188,25 +155,28 @@ struct MaterialsDemo: View {
                         target: MaterialWall.position(of: index))
     }
 
-    /// Touch-down cancels scripted motion before the SDK applies the first drag delta.
-    private func stopForTouch() {
-        pendingFocus?.cancel()
-        if sweeping {
+    /// A drag while the sweep runs means the viewer wants the camera: stop the sweep where
+    /// they took it, like Android's orbit hand-off.
+    private func noteCamera(_ reported: SceneCameraPose) {
+        guard sweeping, focused == nil else { return }
+        let expected = wallPose(phase: phase(at: Date()))
+        let moved = abs(reported.azimuth - expected.azimuth) > 0.08
+            || abs(reported.elevation - expected.elevation) > 0.08
+            || abs(reported.distance - expected.distance) > 0.15
+        if moved {
             sweepStartPhase = phase(at: Date())
+            heldPose = reported
             sweeping = false
         }
-        camera.touch()
     }
 
     private func setSweeping(_ on: Bool) {
         if on {
             focused = nil
-            // Explicit Play is a flight onto the sweep, never a jump to its path.
-            sweepStart = Date().addingTimeInterval(reduceMotion ? 0 : 0.45)
-            camera.move(to: wallPose(phase: sweepStartPhase), reduceMotion: reduceMotion)
+            sweepStart = Date()
         } else {
             sweepStartPhase = phase(at: Date())
-            camera.stop()
+            heldPose = wallPose(phase: sweepStartPhase)
         }
         sweeping = on
     }
@@ -214,7 +184,6 @@ struct MaterialsDemo: View {
     private func focus(_ index: Int) {
         if sweeping { setSweeping(false) }
         focused = index
-        camera.move(to: focusPose(index), reduceMotion: reduceMotion)
         let material = MaterialWall.library[index]
         metallic = Double(material.metallic)
         roughness = Double(material.roughness)
@@ -226,10 +195,10 @@ struct MaterialsDemo: View {
     private func showWall() {
         focused = nil
         wall.reset(except: nil)
+        heldPose = wallPose(phase: MaterialWall.staticSweepPhase)
         sweepStartPhase = MaterialWall.staticSweepPhase
         sweepStart = Date()
-        sweeping = false
-        camera.move(to: wallPose(phase: MaterialWall.staticSweepPhase), reduceMotion: reduceMotion)
+        sweeping = true
     }
 
     private func pushFocusedMaterial() {
@@ -321,8 +290,6 @@ struct StudioMaterial: Sendable {
 /// rebuilding the scene.
 @MainActor
 final class MaterialWall {
-    weak var root: Entity?
-
     private var balls: [ModelEntity] = []
     /// The ball the sliders retuned, kept so a rebuilt wall (theme switch) keeps the tuning.
     private var tuning: (index: Int, metallic: Float, roughness: Float)?

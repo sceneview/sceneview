@@ -1,7 +1,10 @@
 package io.github.sceneview.demo.ui.viewer
 
-/** A double tap closes in only while the eye is within 10% of its starting view. */
-internal fun shouldCloseUp(eyeDisplacement: Float, homeDistance: Float, closeUp: Boolean): Boolean =
-    !closeUp && homeDistance.isFinite() && homeDistance > 0f &&
-        eyeDisplacement.isFinite() && eyeDisplacement <= homeDistance * 0.1f
+import kotlin.math.abs
 
+/** Auto-orbit azimuth is irrelevant: compare the radius (10%) and pivot (1%) only. */
+internal fun shouldCloseUp(distance: Float, homeDistance: Float, targetDisplacement: Float, closeUp: Boolean): Boolean =
+    !closeUp && homeDistance.isFinite() && homeDistance > 0f && distance.isFinite() &&
+        targetDisplacement.isFinite() && targetDisplacement >= 0f &&
+        abs(distance - homeDistance) <= homeDistance * 0.1f &&
+        targetDisplacement <= homeDistance * 0.01f

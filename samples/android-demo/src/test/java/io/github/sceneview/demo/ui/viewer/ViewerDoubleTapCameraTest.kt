@@ -1,0 +1,157 @@
+package io.github.sceneview.demo.ui.viewer
+
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.lookAt
+import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** No native Filament camera or Android animation clock: exercise the real flight controller. */
+class ViewerDoubleTapCameraTest {
+    private class FakeCamera(var eye: Position, var target: Position) : CameraGestureDetector.CameraManipulator {
+        var began = false
+        var updates = 0
+        override fun setViewport(width: Int, height: Int) = Unit
+        override fun getTransform(): Transform = Transform(lookAt(eye, target, Float3(0f, 1f, 0f)))
+        override fun grabBegin(x: Int, y: Int, strafe: Boolean) { began = true }
+        override fun grabUpdate(x: Int, y: Int) {
+            check(began) { "The first update must have a matching begin" }
+            updates++
+            eye = Position(4f, 0f, 0f)
+        }
+        override fun grabEnd() { began = false }
+        override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
+        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) = Unit
+        override fun scrollEnd() = Unit
+        override fun update(deltaTime: Float) = Unit
+    }
+
+    private val home = Position(0f, 0f, 4f)
+    private val target = Position(0f)
+    private val source = FakeCamera(home, target)
+    private var user: FakeCamera? = null
+    private var homeEye = home
+    private fun camera(animated: Boolean = true) = ViewerDoubleTapCamera(
+        source = { source }, homeEye = { homeEye }, homeTarget = { target },
+        constrainEye = { eye, _ -> eye }, animationsEnabled = { animated },
+        userFactory = { eye, pivot, _ -> FakeCamera(eye, pivot).also { user = it } },
+    )
+    private fun tap(camera: ViewerDoubleTapCamera) {
+        camera.down()
+        camera.doubleTapZoom(50, 50, true)
+        // SceneView dispatches this after doubleTapZoom on the same second DOWN.
+        camera.stopInertia()
+    }
+    private fun land(camera: ViewerDoubleTapCamera) {
+        repeat(12) { camera.update(0.05f); camera.getTransform() }
+        assertFalse(camera.isFlying)
+    }
+    private fun assertEye(expected: Position, camera: ViewerDoubleTapCamera) {
+        val actual = camera.getTransform().position
+        assertEquals(expected.x, actual.x, 1e-4f)
+        assertEquals(expected.y, actual.y, 1e-4f)
+        assertEquals(expected.z, actual.z, 1e-4f)
+    }
+
+    @Test fun `DOWN double tap stop inertia preserves flight and makes a complete round trip`() {
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        assertTrue(camera.isFlying)
+        assertEye(home, camera)
+        land(camera)
+        assertEye(Position(0f, 0f, 2f), camera)
+        tap(camera)
+        assertTrue(camera.isFlying)
+        land(camera)
+        assertEye(home, camera)
+    }
+
+    @Test fun `first drag has a begin and next double tap returns from an orbit`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.down()
+        camera.grabBegin(0, 0, false)
+        camera.grabUpdate(50, 0)
+        assertEquals(1, user!!.updates)
+        camera.grabEnd()
+        assertEye(Position(4f, 0f, 0f), camera)
+        tap(camera)
+        land(camera)
+        assertEye(home, camera)
+    }
+
+    @Test fun `automatic orbit at home radius still closes in`() {
+        source.eye = Position(4f, 0f, 0f)
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        land(camera)
+        assertEye(Position(2f, 0f, 0f), camera)
+        tap(camera)
+        land(camera)
+        assertEye(home, camera)
+    }
+
+    @Test fun `a real drag interrupts flight while a DOWN preserves it`() {
+        val camera = camera()
+        camera.getTransform()
+        tap(camera)
+        camera.update(0.1f)
+        val mid = camera.getTransform().position
+        camera.down()
+        assertTrue(camera.isFlying)
+        camera.grabBegin(0, 0, false)
+        assertFalse(camera.isFlying)
+        assertEye(mid, camera)
+    }
+
+    @Test fun `recenter starts from the displayed orbit and content reset keeps the instance`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.down()
+        camera.grabBegin(0, 0, false)
+        camera.grabUpdate(50, 0)
+        camera.grabEnd()
+        val mid = camera.getTransform().position
+        camera.recenter()
+        assertEye(mid, camera)
+        land(camera)
+        assertEye(home, camera)
+        homeEye = Position(0f, 0f, 8f)
+        source.eye = homeEye
+        camera.resetContent()
+        assertEye(homeEye, camera)
+        tap(camera)
+        land(camera)
+        assertEye(Position(0f, 0f, 4f), camera)
+    }
+
+    @Test fun `explicit scripted shot resumes through an ease from the user picture`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.down()
+        camera.grabBegin(0, 0, false)
+        camera.grabUpdate(50, 0)
+        camera.grabEnd()
+        val mid = camera.getTransform().position
+        camera.resumeSource()
+        assertEye(mid, camera)
+        land(camera)
+        assertEye(source.eye, camera)
+    }
+
+    @Test fun `reduced motion also makes a repeated round trip`() {
+        val camera = camera(animated = false)
+        camera.getTransform()
+        tap(camera)
+        assertFalse(camera.isFlying)
+        assertEye(Position(0f, 0f, 2f), camera)
+        tap(camera)
+        assertEye(home, camera)
+    }
+}

@@ -796,6 +796,7 @@ struct ModelViewerDemo: View {
     /// the SDK re-fit. Without a flight (qa_mode, Reduce Motion, nothing
     /// landed yet) the re-fit alone, which cuts straight to rest.
     private func recenter() {
+        viewerCamera.resetCloseUp()
         viewerCamera.clearRequest()
         if flightsEnabled, entrance.recenter(landed: { recenterGeneration += 1 }) { return }
         entrance.stop(settle: true)
@@ -1148,7 +1149,11 @@ private struct EntranceStage: View {
             let target = max(controlsCover, pickerCover)
             stage(cover: cover)
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in camera.touch(); entrance.stop(settle: true) }
+                    .onChanged { value in
+                        camera.touch(orbited: value.translation.width * value.translation.width +
+                                     value.translation.height * value.translation.height > 64)
+                        entrance.stop(settle: true)
+                    }
                     .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { _ in camera.touch(); entrance.stop(settle: true) }
@@ -1161,7 +1166,10 @@ private struct EntranceStage: View {
                                      home: entrance.rest, reduceMotion: reduceMotion)
                 })
                 .onChange(of: entity?.id) { _, _ in camera.reset() }
-                .onChange(of: recenterGeneration) { _, _ in camera.clearRequest() }
+                .onChange(of: recenterGeneration) { _, _ in
+                    camera.resetCloseUp()
+                    camera.clearRequest()
+                }
                 .onChange(of: entrance.pose) { _, _ in
                     if !camera.isMoving { camera.clearRequest() }
                 }

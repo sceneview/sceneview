@@ -26,6 +26,18 @@ class StudioCameraManipulatorTest {
     )
 
     @Test
+    fun `touch down stops inertia without cancelling the double tap flight`() {
+        val rig = rig()
+        val destination = OrbitPose(azimuthDegrees = 90f, elevationDegrees = 20f, distance = 1.5f)
+        rig.flyTo(destination, durationMillis = 100)
+        rig.stopInertia()
+        assertTrue(rig.isFrameActive)
+        repeat(10) { rig.update(0.02f) }
+        assertEquals(destination, rig.pose)
+        assertFalse(rig.isFrameActive)
+    }
+
+    @Test
     fun `an idle rig lets the scene park`() {
         val rig = rig()
         assertFalse(rig.isFrameActive)

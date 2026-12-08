@@ -360,16 +360,20 @@ final class DemoViewerCamera {
     @ObservationIgnored private(set) var live: SceneCameraPose?
     @ObservationIgnored private var motion: Task<Void, Never>?
     @ObservationIgnored private var closeUp = false
+    @ObservationIgnored private var userOriented = false
     @ObservationIgnored private var touching = false
     @ObservationIgnored private var pendingFit: SceneCameraPose?
 
     func report(_ pose: SceneCameraPose) { live = pose }
+    func resumeRotation() { touched = false }
+    func resetCloseUp() { closeUp = false; userOriented = false }
     func writeSweep(_ pose: SceneCameraPose) {
         guard !touching, !isMoving else { return }
         requested = pose
     }
 
-    func touch() {
+    func touch(orbited: Bool = false) {
+        userOriented = userOriented || orbited
         touched = true
         touching = true
         motion?.cancel()
@@ -404,6 +408,7 @@ final class DemoViewerCamera {
         // A resize changes framing distance, keeping the angle and pan the user chose.
         var next = current
         next.distance *= fit.distance / max(oldHome.distance, 1e-4)
+        next.target += fit.target - oldHome.target
         move(to: next, reduceMotion: reduceMotion)
     }
 
@@ -411,12 +416,25 @@ final class DemoViewerCamera {
         motion?.cancel()
         isMoving = false
         guard !touching else { return }
-        guard !reduceMotion, let start = live ?? requested else {
+        guard let start = live ?? requested else {
             requested = destination
+            live = destination
             return
         }
         isMoving = true
+        // First echo the live pose so an unchanged destination is a fresh SDK request.
         requested = start
+        if reduceMotion {
+            motion = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(32))
+                guard let self, !Task.isCancelled else { return }
+                self.requested = destination
+                self.live = destination
+                self.isMoving = false
+                self.motion = nil
+            }
+            return
+        }
         motion = Task { [weak self] in
             var elapsed = 0.0
             var last = ContinuousClock.now
@@ -431,11 +449,13 @@ final class DemoViewerCamera {
                 var yaw = destination.azimuth - start.azimuth
                 while yaw > .pi { yaw -= 2 * .pi }
                 while yaw < -.pi { yaw += 2 * .pi }
-                self.requested = SceneCameraPose(
+                let pose = SceneCameraPose(
                     azimuth: start.azimuth + yaw * t,
                     elevation: start.elevation + (destination.elevation - start.elevation) * t,
                     distance: start.distance + (destination.distance - start.distance) * t,
                     target: start.target + (destination.target - start.target) * t)
+                self.requested = pose
+                self.live = pose
                 if elapsed >= 0.45 { self.motion = nil; self.isMoving = false; return }
             }
         }
@@ -445,9 +465,10 @@ final class DemoViewerCamera {
                    home override: SceneCameraPose? = nil, reduceMotion: Bool) {
         touching = false
         guard let home = override ?? home, let current = live ?? requested else { return }
-        let nearHome = simd_distance(current.cameraPosition(), home.cameraPosition()) <= home.distance * 0.1
-        let close = !closeUp && nearHome
+        let nearHome = Self.isNearHome(current, home: home)
+        let close = !closeUp && !userOriented && nearHome
         closeUp = close
+        userOriented = false
         if close {
             let center = entity?.visualBounds(relativeTo: nil).center ?? home.target
             let target = hit(at: point, size: size, pose: current, entity: entity) ?? center
@@ -457,6 +478,13 @@ final class DemoViewerCamera {
         } else {
             move(to: home, reduceMotion: reduceMotion)
         }
+    }
+
+    /// An automatic orbit changes azimuth without changing the starting framing.
+    static func isNearHome(_ current: SceneCameraPose, home: SceneCameraPose) -> Bool {
+        home.distance.isFinite && home.distance > 0 && current.distance.isFinite &&
+            abs(current.distance - home.distance) <= home.distance * 0.1 &&
+            simd_distance(current.target, home.target) <= home.distance * 0.01
     }
 
     /// Same bounding-box hit policy as Android's scene collision system, using the 60° lens.
@@ -494,6 +522,7 @@ final class DemoViewerCamera {
         live = nil
         touched = false
         closeUp = false
+        userOriented = false
         touching = false
         pendingFit = nil
     }
@@ -507,11 +536,14 @@ struct DemoOrbitStage: View {
     let entity: Entity?
     var initialPose: ((CGSize) -> SceneCameraPose)? = nil
     var rotating = false
+    var rotationGeneration = 0
     var rotationSpeed: Float = 0.4
     var elevation: Float = .pi / 12
     var framingMargin: Float = SceneViewSwift.CameraControls.defaultFitMargin
     var framingToken = 0
     @State private var camera = DemoViewerCamera()
+    @State private var revealFallback = false
+    @AppStorage(DeepLinkRouter.qaModeDefaultsKey) private var qaMode = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -526,19 +558,28 @@ struct DemoOrbitStage: View {
                         if camera.home == nil, entity?.parent != nil { fit(proxy.size, initialize: true) }
                     }
                 }
-                .opacity(camera.home == nil ? 0 : 1)
+                .opacity(camera.home == nil && !revealFallback ? 0 : 1)
+                .task(id: entity?.id) {
+                    revealFallback = false
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if !Task.isCancelled { revealFallback = true }
+                }
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
-                    .onChanged { _ in camera.touch() }
-                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                    .onChanged { value in
+                        camera.touch(orbited: value.translation.width * value.translation.width +
+                                     value.translation.height * value.translation.height > 64)
+                    }
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion || qaMode) })
                 .simultaneousGesture(MagnifyGesture()
                     .onChanged { _ in camera.touch() }
-                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion || qaMode) })
                 .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in
                     camera.doubleTap(at: tap.location, size: proxy.size, entity: entity, reduceMotion: reduceMotion)
                 })
                 .onChange(of: proxy.size, initial: true) { _, size in fit(size) }
                 .onChange(of: entity?.id) { _, _ in fit(proxy.size) }
                 .onChange(of: framingToken) { _, _ in fit(proxy.size) }
+                .onChange(of: rotationGeneration) { _, _ in camera.resumeRotation() }
         }
         .onDisappear { camera.stop() }
     }
@@ -546,7 +587,7 @@ struct DemoOrbitStage: View {
     private func fit(_ size: CGSize, initialize: Bool = false) {
         guard size.width > 0, size.height > 0, initialize || camera.home != nil else { return }
         if let initialPose {
-            camera.fitTo(initialPose(size), reduceMotion: reduceMotion)
+            camera.fitTo(initialPose(size), reduceMotion: reduceMotion || qaMode)
         } else if let entity {
             let box = entity.visualBounds(relativeTo: nil)
             guard simd_length(box.extents) > 1e-4 else { return }
@@ -556,7 +597,7 @@ struct DemoOrbitStage: View {
                                                aspect: Float(size.width / size.height), margin: framingMargin)
             camera.fitTo(SceneCameraPose(azimuth: 0, elevation: elevation,
                                          distance: distance, target: box.center),
-                         reduceMotion: reduceMotion)
+                         reduceMotion: reduceMotion || qaMode)
         }
     }
 }

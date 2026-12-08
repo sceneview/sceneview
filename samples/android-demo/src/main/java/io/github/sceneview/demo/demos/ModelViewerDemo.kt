@@ -1585,7 +1585,8 @@ private fun SingleModelSection(
                     Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
                 } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f),
                 homeTarget = livePivot(),
-                key = activeModelInstance to recenterGeneration,
+                key = activeModelInstance,
+                recenterGeneration = recenterGeneration,
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,
                 onDistanceChange = { setDistance(it) },

@@ -1302,6 +1302,7 @@ struct ModelViewerScreen: View {
     /// deterministic — mirrors Android's `qa_mode` intent extra.
     @AppStorage(DeepLinkRouter.qaModeDefaultsKey) private var qaMode: Bool = false
     @State private var autoRotate = true
+    @State private var rotationGeneration = 0
     @State private var loadedModel: ModelNode?
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -1381,6 +1382,7 @@ struct ModelViewerScreen: View {
 
                 Button {
                     autoRotate.toggle()
+                    if autoRotate { rotationGeneration += 1 }
                     #if os(iOS)
                     SceneViewHaptic.shared.selection()
                     #endif
@@ -1450,7 +1452,8 @@ struct ModelViewerScreen: View {
             .cameraControls(.orbit)
             .contentID(loadedModel == nil ? nil : "loaded"),
             entity: loadedModel?.entity,
-            rotating: autoRotate && !qaMode
+            rotating: autoRotate && !qaMode,
+            rotationGeneration: rotationGeneration
         )
     }
 
@@ -1552,6 +1555,7 @@ struct GalleryModelViewerScreen: View {
     /// Frozen to `false` when `qa_mode` is active — see `DeepLinkRouter.qaModeDefaultsKey`.
     @AppStorage(DeepLinkRouter.qaModeDefaultsKey) private var qaMode: Bool = false
     @State private var autoRotate = true
+    @State private var rotationGeneration = 0
     /// Drives the thumbnail Ken-Burns zoom during download, and the post-reveal
     /// cross-fade once the SceneView is ready.
     @State private var thumbnailZoom: CGFloat = 1.0
@@ -1651,6 +1655,7 @@ struct GalleryModelViewerScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     autoRotate.toggle()
+                    if autoRotate { rotationGeneration += 1 }
                     #if os(iOS)
                     SceneViewHaptic.shared.selection()
                     #endif
@@ -1841,7 +1846,8 @@ struct GalleryModelViewerScreen: View {
             .cameraControls(.orbit)
             .contentID(loadedNode == nil ? nil : "loaded"),
             entity: loadedNode?.entity,
-            rotating: autoRotate && !qaMode
+            rotating: autoRotate && !qaMode,
+            rotationGeneration: rotationGeneration
         )
     }
 

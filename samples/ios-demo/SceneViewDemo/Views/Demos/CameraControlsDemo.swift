@@ -14,6 +14,9 @@ import SceneViewSwift
 /// when you return to orbit mode.
 struct CameraControlsDemo: View {
     @State private var mode: CameraControlMode = .orbit
+    @State private var camera = DemoViewerCamera()
+    @State private var subject: Entity?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// When on, returning to `.orbit` snaps the orbit pivot back to the
     /// scene centroid so repeated pan→orbit cycles don't drift (#1236).
     @State private var recenterOnOrbit = false
@@ -27,56 +30,79 @@ struct CameraControlsDemo: View {
 
     @ViewBuilder
     private var sceneContent: some View {
-        ZStack {
-            SceneView { root in
-                // Central object — orange PBR cube
-                let cube = GeometryNode.cube(
-                    size: 0.35,
-                    material: .pbr(color: .systemOrange, metallic: 0.7, roughness: 0.2),
-                    cornerRadius: 0.025
-                )
-                cube.entity.position = .init(x: 0, y: 0, z: -2)
-                root.addChild(cube.entity)
+        GeometryReader { proxy in
+            ZStack {
+                SceneView { root in
+                    // Central object — orange PBR cube
+                    let cube = GeometryNode.cube(
+                        size: 0.35,
+                        material: .pbr(color: .systemOrange, metallic: 0.7, roughness: 0.2),
+                        cornerRadius: 0.025
+                    )
+                    cube.entity.position = .init(x: 0, y: 0, z: -2)
+                    root.addChild(cube.entity)
+                    Task { @MainActor in subject = cube.entity }
 
-                // Reference grid so .pan and .firstPerson translations are visible.
-                let grid = PathNode.grid(
-                    size: 2.0,
-                    divisions: 10,
-                    thickness: 0.002,
-                    color: .init(white: 0.2, alpha: 1)
-                ).position(.init(x: 0, y: -0.3, z: -2))
-                root.addChild(grid.entity)
+                    // Reference grid so .pan and .firstPerson translations are visible.
+                    let grid = PathNode.grid(
+                        size: 2.0,
+                        divisions: 10,
+                        thickness: 0.002,
+                        color: .init(white: 0.2, alpha: 1)
+                    ).position(.init(x: 0, y: -0.3, z: -2))
+                    root.addChild(grid.entity)
 
-                // Axis gizmo to anchor user orientation when panning/looking around.
-                let gizmo = LineNode.axisGizmo(
-                    at: .init(x: -0.8, y: -0.29, z: -1.2),
-                    length: 0.2,
-                    thickness: 0.004
-                )
-                for line in gizmo {
-                    root.addChild(line.entity)
+                    // Axis gizmo to anchor user orientation when panning/looking around.
+                    let gizmo = LineNode.axisGizmo(
+                        at: .init(x: -0.8, y: -0.29, z: -1.2),
+                        length: 0.2,
+                        thickness: 0.004
+                    )
+                    for line in gizmo {
+                        root.addChild(line.entity)
+                    }
+
+                    let xLabel = TextNode(text: "X", fontSize: 0.04, color: .red, depth: 0.005)
+                        .position(.init(x: -0.55, y: -0.27, z: -1.2))
+                    root.addChild(xLabel.entity)
+                    let yLabel = TextNode(text: "Y", fontSize: 0.04, color: .green, depth: 0.005)
+                        .position(.init(x: -0.8, y: -0.05, z: -1.2))
+                    root.addChild(yLabel.entity)
+                    let zLabel = TextNode(text: "Z", fontSize: 0.04, color: .systemBlue, depth: 0.005)
+                        .position(.init(x: -0.8, y: -0.27, z: -0.95))
+                    root.addChild(zLabel.entity)
                 }
-
-                let xLabel = TextNode(text: "X", fontSize: 0.04, color: .red, depth: 0.005)
-                    .position(.init(x: -0.55, y: -0.27, z: -1.2))
-                root.addChild(xLabel.entity)
-                let yLabel = TextNode(text: "Y", fontSize: 0.04, color: .green, depth: 0.005)
-                    .position(.init(x: -0.8, y: -0.05, z: -1.2))
-                root.addChild(yLabel.entity)
-                let zLabel = TextNode(text: "Z", fontSize: 0.04, color: .systemBlue, depth: 0.005)
-                    .position(.init(x: -0.8, y: -0.27, z: -0.95))
-                root.addChild(zLabel.entity)
+                .cameraPose(camera.requested)
+                .onCameraChanged { pose in
+                    Task { @MainActor in
+                        camera.report(pose)
+                        if camera.home == nil { camera.fitTo(pose, reduceMotion: true) }
+                    }
+                }
+                .cameraControls(mode)
+                .recentersTargetOnOrbit(recenterOnOrbit)
+                // The central object is an explicit "orange PBR cube" (metallic
+                // 0.7, roughness 0.2) — without an IBL it has nothing to reflect
+                // and renders flat regardless of which camera mode is active.
+                // Same `.studio` preset as ModelViewerDemo (#2114).
+                .environment(.studio)
+                .simultaneousGesture(DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        camera.touch(orbited: value.translation.width * value.translation.width +
+                                     value.translation.height * value.translation.height > 64)
+                    }
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                .simultaneousGesture(MagnifyGesture()
+                    .onChanged { _ in camera.touch() }
+                    .onEnded { _ in camera.release(reduceMotion: reduceMotion) })
+                .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in
+                    camera.doubleTap(at: tap.location, size: proxy.size, entity: subject, reduceMotion: reduceMotion)
+                })
+                .ignoresSafeArea()
             }
-            .cameraControls(mode)
-            .recentersTargetOnOrbit(recenterOnOrbit)
-            // The central object is an explicit "orange PBR cube" (metallic
-            // 0.7, roughness 0.2) — without an IBL it has nothing to reflect
-            // and renders flat regardless of which camera mode is active.
-            // Same `.studio` preset as ModelViewerDemo (#2114).
-            .environment(.studio)
-            .ignoresSafeArea()
+            .background(Color.black)
         }
-        .background(Color.black)
+        .onDisappear { camera.stop() }
     }
 
     @ViewBuilder

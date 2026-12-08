@@ -1,3 +1,3 @@
 <!-- category: Fixed -->
-- **Demo app: double-tap to explore a detail, then double-tap to return.** Explore, Models, free Animation and Camera & Gestures share an eased round trip. Touching a viewer stops its automatic orbit; camera opening and zoom limits stay stable.
-- **iOS demo viewers keep the camera under your control.** Explore, Models and Animation share the double-tap round trip; resizing preserves the viewing angle, Materials stops sweeping on touch and animates focus and reset. The displayed app version is 4.79.0.
+- **Demo viewers: double-tap for a detail, then double-tap to return home.** Android Explore, Model Viewer, Animation and Camera & Gestures preserve camera flights through touch-down and keep one controller per screen. Explore stops automatic rotation on touch; other demos retain their existing idle-resume policy.
+- **iOS Explore, Model Viewer, Animation and Camera Controls share the round trip.** Framing eases from the live pose, Reduce Motion supports repeated returns, and Explore can explicitly restart rotation. The displayed app version is 4.79.0. The iOS park and Materials demos are unchanged.

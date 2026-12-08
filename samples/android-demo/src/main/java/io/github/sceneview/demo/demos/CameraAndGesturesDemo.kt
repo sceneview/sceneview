@@ -420,9 +420,9 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     onDoubleTap = { _, _ ->
                         val home = CameraRig.poseFor(CameraView.Hero, CameraRig.SCENE_TARGET, sceneFit)
                         val eye = CameraRig.eye(rig.pose)
-                        val homeEye = CameraRig.eye(home)
                         val close = io.github.sceneview.demo.ui.viewer.shouldCloseUp(
-                            dev.romainguy.kotlin.math.length(eye - homeEye), home.distance, closeUp[0],
+                            rig.pose.distance, home.distance,
+                            dev.romainguy.kotlin.math.length(rig.pose.target - home.target), closeUp[0],
                         )
                         closeUp[0] = close
                         focus = null
