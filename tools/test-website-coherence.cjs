@@ -6,7 +6,7 @@ const {tmpdir} = require('node:os');
 const {join, resolve} = require('node:path');
 const {spawnSync} = require('node:child_process');
 const nav = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'].map(href => `<a href="${href}">Link</a>`).join('');
-function check({css = '', pageCss = '', copy = '', head = '', body = ''} = {}) {
+function check({css = '', pageCss = '', copy = '', head = '', body = '', transform = html => html} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
   const site = join(dir, 'website-static');
   mkdirSync(site);
@@ -18,7 +18,7 @@ function check({css = '', pageCss = '', copy = '', head = '', body = ''} = {}) {
     copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(site, 'tools/check-coherence.mjs'));
     writeFileSync(join(site, 'assets/v2.css'), css);
     if (pageCss) writeFileSync(join(site, 'assets/page.css'), pageCss);
-    writeFileSync(join(site, 'index.html'), `<html><head><link rel="canonical" href="https://sceneview.dev/"><meta property="og:url" content="https://sceneview.dev/"><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`);
+    writeFileSync(join(site, 'index.html'), transform(`<html><head><link rel="canonical" href="https://sceneview.dev/"><meta property="og:url" content="https://sceneview.dev/"><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`));
     const result = spawnSync(process.execPath, [join(site, 'tools/check-coherence.mjs')], {encoding:'utf8'});
     return {code:result.status, output:result.stdout + result.stderr};
   } finally { rmSync(dir, {recursive:true, force:true}); }
@@ -28,19 +28,10 @@ test('coherence accepts semantic colours, calculated CSS mixes and code copy', (
 });
 for (const [label, fixture, diagnostic] of [
   ['old public domain', {copy:'<a href="https://sceneview.github.io/docs/">Docs</a>'}, 'public URLs must use sceneview.dev'],
-  ['hex', {css:'p{color:#abcdef}'}, 'literal colour'],
-  ['rgb', {css:'p{color:rgb(10,20,30)}'}, 'literal colour'],
-  ['hsl', {css:'p{color:hsl(200 80% 30%)}'}, 'literal colour'],
   ['legacy import', {css:'@import url("/assets/tokens.css");'}, 'legacy tokens.css/styles.css'],
   ['legacy link', {head:'<link rel="stylesheet" href="styles.css">'}, 'legacy tokens.css/styles.css'],
   ['second stylesheet', {head:'<link rel="stylesheet" href="/assets/v2.css">'}, 'load only'],
-  ['superlative', {copy:'<p>A stunning model</p>'}, 'superlative'],
   ['manual version', {copy:'<code>sceneview:4.62.0</code>'}, 'handwritten version'],
-  ['gradient text', {css:'h1{background-clip:text}'}, 'gradient text'],
-  ['unsupported font', {css:'p{font-family:"Georgia"}'}, 'unsupported font-family'],
-  ['mono eyebrow', {css:'.eyebrow{font-family:var(--font-code);font-variant-ligatures:none;text-transform:uppercase;letter-spacing:.03em}'}, 'uppercase labels'],
-  ['Inter eyebrow', {css:'.label{font-family:Inter;text-transform:uppercase;letter-spacing:.1em}'}, 'uppercase labels'],
-  ['pixel tracking', {css:'.label{text-transform:uppercase;letter-spacing:1px}'}, 'uppercase labels'],
   ['material symbols', {body:'<span class="material-symbols-outlined">gavel</span>'}, 'icon-font classes'],
   ['material icons', {body:"<span class='small material-icons'>devices</span>"}, 'icon-font classes'],
   ['two canvases', {body:'<canvas></canvas><canvas></canvas>'}, 'more than one eager viewer'],
@@ -61,9 +52,6 @@ test('coherence allows uppercase with tracking at the limit and normal mixed-cas
 });
 
 for (const [label, css, diagnostic] of [
-  ['card shadow', '.product-card:hover{box-shadow:0 4px 12px var(--outline)}', 'card box-shadow must be none or a generated --shadow-* token'],
-  ['square panel', '.panel{border-radius:0}', 'containers require a radius token'],
-  ['square constrained frame', '.viewer-frame{width:100%;max-width:var(--grid);border-radius:0px}', 'containers require a radius token'],
   ['code ligatures', 'pre{font:var(--web-code)}', 'code typography requires'],
   ['code family ligatures', 'code{font-family:var(--font-code)}', 'code typography requires'],
   ['flattened code', 'pre{white-space:normal}', 'pre must preserve'],
@@ -98,4 +86,27 @@ test('coherence allows documented unique controls and component child typography
 test('coherence checks all subjects of functional selector lists', () => {
   assert.equal(check({pageCss:':is(.new-card, .content){padding:var(--space-12)}'}).code, 1);
   assert.equal(check({pageCss:'.content:has(.card){display:grid}'}).code, 0);
+});
+
+ test('v3 permits expressive colour, fonts, typography and lighting', () => {
+  const result = check({css:'/* Components — START. */ .card{color:#abcdef;background:rgb(10,20,30);box-shadow:0 4px 12px #2563eb;border-radius:0} /* Components — END. */ h1{background-clip:text;font-family:Georgia;text-transform:uppercase;letter-spacing:.1em}', copy:'A stunning model'});
+  assert.equal(result.code, 0, result.output);
+ });
+ test('decorative hero canvas does not count as an eager viewer', () => {
+  assert.equal(check({body:'<canvas data-hero-canvas aria-hidden="true"></canvas><canvas></canvas>'}).code, 0);
+  assert.equal(check({body:'<canvas data-hero-canvas></canvas><canvas></canvas><model-viewer></model-viewer>'}).code, 1);
+  assert.equal(check({body:'<model-viewer data-hero-canvas></model-viewer><canvas></canvas>'}).code, 1);
+ });
+
+for (const [label, transform, diagnostic] of [
+  ['missing canonical', html => html.replace(/<link rel="canonical"[^>]+>/, ''), 'requires canonical and og:url'],
+  ['missing og:url', html => html.replace(/<meta property="og:url"[^>]+>/, ''), 'requires canonical and og:url'],
+  ['missing theme script', html => html.replace('<header>', '<header class="masthead">'), 'shared header requires'],
+  ['extra header', html => html.replace('<main>', '<header></header><main>'), 'require one header'],
+  ['missing footer', html => html.replace(/<footer>.*?<\/footer>/, ''), 'require one footer'],
+  ['incomplete navigation', html => html.replace('<a href="/demos/">Link</a>', ''), 'five shared links'],
+]) test(`coherence retains technical guard: ${label}`, () => {
+  const result = check({transform});
+  assert.equal(result.code, 1, result.output);
+  assert.ok(result.output.includes(diagnostic), result.output);
 });
