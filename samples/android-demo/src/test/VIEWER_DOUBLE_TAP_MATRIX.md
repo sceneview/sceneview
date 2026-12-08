@@ -14,7 +14,7 @@ override the cache/SDK defaults. Generated sources use a unique temporary direct
 
 ## Current coverage
 
-**294 cases**: 6 P3 regression cases, 3 review-15 cases, 38 first-real-framing cases,
+**295 cases**: 6 P3 regression cases, 4 review-15 cases, 38 first-real-framing cases,
 11 entrance/loading cases, 90 matrix/reviewer/home cases, and 146
 camera/controller regression checks. No case is skipped or removed.
 

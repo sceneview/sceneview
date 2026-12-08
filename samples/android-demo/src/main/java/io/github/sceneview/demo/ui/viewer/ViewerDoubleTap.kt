@@ -274,9 +274,13 @@ internal class ViewerDoubleTapCamera(
         val live = Pose(homeEye(), homeTarget())
         if (state == State.Presenting || framingAlreadyEased()) {
             if (state == State.Presenting && length(live.eye - framing.eye) + length(live.target - framing.target) > 1e-5f) {
-                val p = picture()
-                val atStart = presentsStartingView() && shouldCloseUp(length(p.eye - p.target), framing.k, length(p.target - framing.target))
-                presentedFraming = framing.takeIf { atStart }; presentedAge = if (atStart) 0f else PRESENTED_GLIDE
+                val open = presentedFraming != null && presentedAge < PRESENTED_GLIDE
+                // A second change inside an open window keeps its origin: the source is still in transit.
+                val atStart = presentsStartingView() && (open || picture().let {
+                    shouldCloseUp(length(it.eye - it.target), framing.k, length(it.target - framing.target))
+                })
+                presentedFraming = if (!atStart) null else if (open) presentedFraming else framing
+                presentedAge = if (atStart) 0f else PRESENTED_GLIDE
             } else presentedAge = (presentedAge + dt).coerceAtMost(PRESENTED_GLIDE)
             framing = live; framingFrom = live; framingGoal = live; framingTime = 0.45f
             return
