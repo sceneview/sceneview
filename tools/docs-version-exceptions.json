@@ -242,7 +242,7 @@
     "line": 597,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "## SceneView 3.6.x to 4.0.0 (Release Candidate)"
+    "context": "## SceneView 3.6.x to 4.0.0"
   },
   {
     "file": "docs/docs/migration.md",
@@ -253,10 +253,24 @@
   },
   {
     "file": "docs/docs/migration.md",
+    "line": 665,
+    "version": "3.6.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "implementation(\"io.github.sceneview:sceneview:3.6.4\")"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 666,
+    "version": "3.6.4",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "implementation(\"io.github.sceneview:arsceneview:3.6.4\")"
+  },
+  {
+    "file": "docs/docs/migration.md",
     "line": 663,
     "version": "4.0.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// After (4.0.0)"
+    "context": "// After (4.0.0+)"
   },
   {
     "file": "docs/docs/migration.md",
@@ -369,13 +383,6 @@
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:2.3.0\")"
-  },
-  {
-    "file": "docs/docs/migration.md",
-    "line": 1087,
-    "version": "4.0.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| Bump dependency to `4.0.0` | Update `build.gradle` |"
   },
   {
     "file": "docs/docs/migration.md",
@@ -884,30 +891,23 @@
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 73,
-    "version": "4.67.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 73,
     "version": "1.77.3",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
+    "context": "| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 73,
     "version": "1.57.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
+    "context": "| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 73,
     "version": "2.4.21",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |"
+    "context": "| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1313,7 +1313,7 @@
     "line": 284,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Compose screens, the fix is in **4.40.0 and later**"
+    "context": "Compose screens, the fix is in **4.40.0 and later**: default `rememberEngine()` keeps a shared"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1324,17 +1324,17 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 295,
-    "version": "4.67.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x raises the floor of the app that depends on it. For 4.67.0:"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
     "line": 301,
     "version": "9.4.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| Android Gradle Plugin | 9.4.0 or newer |"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 302,
+    "version": "2.4.21",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "| Kotlin | 2.3 or newer (compiled with 2.4.21) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1349,20 +1349,6 @@
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "implementation(\"io.github.sceneview:arsceneview:2.3.4\")"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 314,
-    "version": "4.67.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:sceneview:4.67.0\")"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 315,
-    "version": "4.67.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:arsceneview:4.67.0\")"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1481,7 +1467,7 @@
     "line": 454,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed,"
+    "context": "Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",

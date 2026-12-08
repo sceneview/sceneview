@@ -201,7 +201,7 @@ Approximately **5 MB** (native Filament libraries + Kotlin code). ARSceneView ad
 
 ### Can I share the Engine across screens?
 
-Yes — create the engine at a higher scope (e.g., ViewModel or CompositionLocal) and pass it to each `SceneView`. This avoids creating multiple Filament engines.
+`rememberEngine()` already shares a single process-wide Filament `Engine` by default across all `SceneView` / `ARSceneView` screens and keeps it alive across transitions. You only need to hoist `engine` (e.g., via `CompositionLocal`) if you also want to share loaders/resources explicitly or use a custom engine factory.
 
 ---
 
