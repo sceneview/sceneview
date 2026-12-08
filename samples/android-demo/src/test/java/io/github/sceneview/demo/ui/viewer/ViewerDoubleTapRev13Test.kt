@@ -168,4 +168,44 @@ class ViewerDoubleTapRev13Test {
         assertEquals("Explore ongoing drag: ${Math.toDegrees(moved.toDouble())} degrees", 30 * 6 * 0.003f, moved, 0.0002f)
     }
 
+
+    // Review 13, P2: a double tap on the still-empty home stage, the model landing during the
+    // close-up flight. The close-up was decided against the provisional framing (no subject):
+    // at the first real framing it is re-based like Free (angle offset kept, k of the starting
+    // view, bounded), so the camera never ends under the floor (was 1.04 m under it).
+    private fun closeUpThroughFirstFraming(s: Rev12Subject, swipe: Boolean, landingAfter: Int) {
+        val r = Rev12ModelReplay(homeStage = true, first = null)
+        r.run(10)
+        if (swipe) { r.drag(8, 0, -25); r.run(10) }
+        r.doubleTap(); r.run(landingAfter)
+        val first = r.recs.size
+        r.land(s); r.run(3); r.present(); r.run(200)
+        val frames = r.recs.drop(first + 1)
+        val low = frames.minOf(::elevation)
+        val floor = frames.minOf { it.eye.y }
+        assertTrue("${s.name} swipe=$swipe n=$landingAfter: min elevation=$low, min eye.y=$floor, floor=${s.eyeFloor}",
+            low >= 8f - 0.0002f && floor >= s.eyeFloor - 0.0002f)
+        assertEquals("Free", r.st())
+        assertEquals("k of the starting view", 1f, r.k(), 0.0002f)
+        if (!swipe) assertEquals("no gesture offset: the real starting pitch", s.pitchDeg, elevation(r.recs.last()), 0.0002f)
+    }
+
+    @Test fun closeUpThroughFirstFramingWatchSwipe2() = closeUpThroughFirstFraming(watch, true, 2)
+    @Test fun closeUpThroughFirstFramingWatchSwipe10() = closeUpThroughFirstFraming(watch, true, 10)
+    @Test fun closeUpThroughFirstFramingWatchSwipe20() = closeUpThroughFirstFraming(watch, true, 20)
+    @Test fun closeUpThroughFirstFramingPlantSwipe10() = closeUpThroughFirstFraming(plant, true, 10)
+    @Test fun closeUpThroughFirstFramingWatchNoSwipe() = closeUpThroughFirstFraming(watch, false, 10)
+
+    // Review 13, P3: AtHome renders F, so the double-tap decision must read F too. Explore at
+    // home, the framing grows x1.3, a double tap one picture later is a close-up (was: "home",
+    // ignored).
+    @Test fun doubleTapRightAfterReframeAtHomeIsACloseUp() {
+        val r = Rev12ExploreReplay(14.88f, 1.7f)
+        r.load(); r.run(120)
+        r.twoFinger(); r.run(60)
+        assertEquals("AtHome", r.st())
+        r.reframe(14.88f * 1.3f); r.run(1)
+        r.doubleTap(); r.run(2)
+        assertEquals("Flying(CloseUp)", r.st())
+    }
 }
