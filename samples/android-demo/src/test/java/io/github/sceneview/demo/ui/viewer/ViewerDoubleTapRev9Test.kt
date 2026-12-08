@@ -123,10 +123,15 @@ private class ModelViewerReplay(val home0: Position = Position(0f, 1.1f, 4f), va
     var progressClock = -1f
     var framing: (() -> Unit)? = null
     val entrance = EntranceCameraManipulator(eye = { home }, target = { target }, progress = { progress },
-        fitDistance = { length(home - target) }, distanceOverride = { live }, onDistanceChange = { live = it })
+        fitDistance = { length(home - target) })
     override val camera = ViewerDoubleTapCamera(
         source = { entrance }, homeEye = { home }, homeTarget = { target }, modelCenter = { center },
-        distanceOverride = { composed }, onDistanceChange = { live = it; published = it }, animationsEnabled = { true },
+        distanceOverride = { composed }, onDistanceChange = {
+            if (live == composed) {
+                live = it
+            }
+            published = it
+        }, animationsEnabled = { true },
         minZoomFactor = VIEWER_MIN_ZOOM_FACTOR, maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
         constrainEye = { eye, pivot ->
             val pitched = clampOrbitEyePitch(eye, pivot)
@@ -216,7 +221,14 @@ private class AnimationReplay : ProbeReplay() {
     }
     var loadIn = -1
     fun modelChip(next: String, loadTicks: Int) { camera.modelChanged(ViewerModelPolicy.KeepAngle); ev("modelChip($next,load=$loadTicks)"); modelKey = next; instance = if (loadTicks == 0) Any() else null; loadIn = loadTicks }
-    fun chip(m: String) { ev("chip($m)"); if (m != mode && m != "FREE") { expectedState.fly("ToSource"); camera.resumeScriptedSource() }; mode = m }
+    fun chip(m: String) {
+        ev("chip($m)")
+        if (m != mode && m != "FREE") {
+            expectedState.fly("ToSource")
+            camera.resumeScriptedSource()
+        }
+        mode = m
+    }
     fun step() { tick(); if (loadIn > 0 && --loadIn == 0) { instance = Any(); ev("loaded") } }
     fun steps(n: Int) = repeat(n) { step() }
 }
@@ -392,7 +404,7 @@ class ViewerDoubleTapRev9Test {
         r.camera.modelChanged(ViewerModelPolicy.KeepAngle)
         r.post += { r.home = Position(3f, 2f, 6f); r.target = Position(0.2f, 0.3f, 0.1f) }
         r.run(90)
-        assertEquals(ViewerDoubleTapCamera.State.AtHome, r.camera.state)
+        assertTrue(r.camera.state is ViewerDoubleTapCamera.State.AtHome)
         assertEquals(r.fit(), r.radius(), r.fit() * 0.0002f)
         assertTrue("AtHome retains its canonical home direction", length((r.eye() - r.recs.last().pivot) / r.radius() - direction) < 0.0002f)
     }

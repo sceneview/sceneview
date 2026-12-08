@@ -1143,11 +1143,11 @@ private fun SingleModelSection(
     }
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
-        if (homeState?.cameraSnapshot != null && !DemoSettings.qaMode) {
+        if (homeState != null) {
+            entranceProgress.snapTo(1f)
+            fitProgress.snapTo(1f)
             entranceOwner.set(bounds)
-            launch { fitProgress.animateTo(1f, SceneViewTokens.Motion.spring()) }
             renderInvalidator.requestRender()
-            entranceProgress.flyToOne(CAMERA_ENTRANCE_MILLIS, ViewerOpeningMove.easing)
             return@LaunchedEffect
         }
         if (DemoSettings.qaMode) {
@@ -1569,13 +1569,10 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
+                        if (homeState != null) 1f
+                        else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
-                    distanceOverride = { if (homeState != null) homeDistance else DemoSettings.cameraDistance },
-                    // A pinch publishes its distance to the SAME state the slider writes, so the
-                    // two controls agree and the readout follows the gesture.
-                    onDistanceChange = { setDistance(it) },
                     // The web viewer's floor: the eye stays 2 % of the subject's size above it.
                     minEyeHeight = { liveEyeFloor.value },
                     // ...and looks down at it by a few degrees at least: lower, the lit floor
@@ -1591,6 +1588,7 @@ private fun SingleModelSection(
                 } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f) },
                 homeTarget = livePivot,
                 key = activeModelInstance,
+                contentReady = activeModelInstance != null && framing != null,
                 modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
                 framingAlreadyEased = easedFraming.isEasing(framingBlend.value),
                 onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
@@ -1598,7 +1596,10 @@ private fun SingleModelSection(
                 distanceOverride = sliderDistance,
                 minZoomFactor = VIEWER_MIN_ZOOM_FACTOR,
                 maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
-                onDistanceChange = { setDistance(it) },
+                onDistanceChange = { value ->
+                    val latest = if (homeState != null) homeDistance else DemoSettings.cameraDistance
+                    if (latest == sliderDistance) setDistance(value)
+                },
                 onInteraction = { spinScene = false },
                 constrainEye = { eye, target ->
                     val pitched = io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
@@ -1924,7 +1925,9 @@ private fun SingleModelSection(
             homeState?.cameraSnapshot = null
             homeState?.entranceProgress = null
             homeState?.fitProgress = null
-            roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
+            if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
+                roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
+            }
             onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill

@@ -416,6 +416,31 @@ class ViewerDoubleTapCameraTest {
         assertEquals(created, creations)
     }
 
+    @Test fun `first loaded subject keeps the resting source without a wrapper entrance`() {
+        val camera = camera()
+        camera.getTransform()
+        camera.contentChanged(null)
+        assertEquals(ViewerDoubleTapCamera.State.Presenting, camera.state)
+        assertFalse(camera.isFlying)
+        assertEye(home, camera)
+    }
+
+    @Test fun `distance edited during source flight remains user owned on landing`() {
+        val camera = camera()
+        camera.getTransform()
+        externalDistance = 2f
+        camera.getTransform()
+        camera.resumeSource()
+        repeat(5) { camera.update(1f / 60f); camera.getTransform() }
+        externalDistance = 3.2f
+        camera.getTransform()
+        land(camera)
+        assertTrue(camera.state is ViewerDoubleTapCamera.State.Free)
+        assertEye(Position(0f, 0f, 3.2f), camera)
+        assertEquals(3.2f, externalDistance!!, 1e-4f)
+        repeat(5) { camera.update(1f / 60f); assertEye(Position(0f, 0f, 3.2f), camera) }
+    }
+
     @Test fun `return home restores starting radius even when script stopped at another radius`() {
         source.eye = Position(8f, 0f, 0f)
         val camera = camera()

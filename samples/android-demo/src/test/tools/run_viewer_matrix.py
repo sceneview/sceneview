@@ -111,8 +111,11 @@ class HomeEntranceFixture {
     }
 }
 ''')
+s = read_production(b/'CameraRecenter.kt')
+start = s.index('class CameraRecenter {'); end = s.index('\n}\n', start) + 3
+(work/'CameraRecenter.kt').write_text('package io.github.sceneview.demo\nimport androidx.compose.runtime.*\n' + s[start:end])
 (work/'SteadyFrames.kt').write_text('package io.github.sceneview.demo\nfun awaitSteadyFrames() = Unit\n')
-sources=[work/f for f in ['HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['ui/viewer/ViewerRecenterPolicy.kt','HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
+sources=[work/f for f in ['CameraRecenter.kt','HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['ui/viewer/ViewerRecenterPolicy.kt','HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
 if revision:
  for i, source in enumerate(sources):
   if not source.is_absolute():
@@ -120,7 +123,7 @@ if revision:
    copy.write_text(read_production(source))
    sources[i] = copy
  print('Production revision: ' + revision, flush=True)
-t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
+t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','RecenterCoverageTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
 sources += [t/f for f in tests] + [t/'demos/internal/RigSceneBounds.kt', Path(__file__).parent/'fixtures/HomeEntranceTest.kt']
 
 def run(cmd):

@@ -569,7 +569,7 @@ internal class ViewerStateOracle {
     fun check(camera: ViewerDoubleTapCamera, event: String) {
         val actual = when (val state = camera.state) {
             ViewerDoubleTapCamera.State.Presenting -> "Presenting"
-            ViewerDoubleTapCamera.State.AtHome -> "AtHome"
+            is ViewerDoubleTapCamera.State.AtHome -> "AtHome"
             is ViewerDoubleTapCamera.State.Free -> "Free"
             is ViewerDoubleTapCamera.State.Flying -> "Flying(${state.kind})"
         }

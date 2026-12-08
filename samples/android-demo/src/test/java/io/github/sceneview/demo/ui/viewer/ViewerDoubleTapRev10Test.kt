@@ -65,7 +65,7 @@ private abstract class Rev10Replay {
     abstract fun pre()
     abstract fun recompose()
     fun ev(s: String) { pendingEv += "$s;"; log += "t=${recs.size} $s" }
-    fun st() = when (val s = camera.state) { is ViewerDoubleTapCamera.State.Flying -> "Flying(${s.kind})"; is ViewerDoubleTapCamera.State.Free -> "Free"; else -> s.toString() }
+    fun st() = when (val s = camera.state) { is ViewerDoubleTapCamera.State.Flying -> "Flying(${s.kind})"; is ViewerDoubleTapCamera.State.Free -> "Free"; is ViewerDoubleTapCamera.State.AtHome -> "AtHome"; else -> s.toString() }
     open fun tick() {
         pre()
         camera.update(REV10_FRAME_SECONDS)
@@ -117,7 +117,7 @@ private class Rev10ModelReplay(home0: Position = Position(0f, 1.1f, 4f), val eye
     var eased = false
     var instance: Any? = Any(); var composedInstance: Any? = instance
     val entrance = EntranceCameraManipulator(eye = { home }, target = { target }, progress = { progress },
-        fitDistance = { length(home - target) }, distanceOverride = { live }, onDistanceChange = { live = it },
+        fitDistance = { length(home - target) },
         minEyeHeight = { eyeFloor }, minEyeElevationDegrees = 8f)
     val constrain: (Position, Position) -> Position = { eye, pivot ->
         val pitched = clampOrbitEyePitch(eye, pivot)
@@ -125,9 +125,9 @@ private class Rev10ModelReplay(home0: Position = Position(0f, 1.1f, 4f), val eye
     }
     override val camera = ViewerDoubleTapCamera(
         source = { entrance }, homeEye = { home }, homeTarget = { target }, modelCenter = { center },
-        distanceOverride = { composed }, onDistanceChange = { live = it }, animationsEnabled = { true },
+        distanceOverride = { composed }, onDistanceChange = { if (live == composed) live = it }, animationsEnabled = { true },
         minZoomFactor = min, maxZoomFactor = max, constrainEye = constrain,
-        framingAlreadyEased = { eased },
+        framingAlreadyEased = { eased }, contentReady = { instance != null },
         userFactory = rev10NativeFactory(min, max),
     )
     init { camera.setViewport(1080, 1920); run(3) }
@@ -146,7 +146,11 @@ private class Rev10ModelReplay(home0: Position = Position(0f, 1.1f, 4f), val eye
     fun framingEase(scale: Float, dy: Float, frames: Int = 21, flag: Boolean = true) {
         ev("framing(x$scale,dy=$dy)")
         val h0 = home; val t0 = target; val t1 = t0 + Position(0f, dy, 0f); val h1 = t1 + (h0 - t0) * scale; var i = 0
-        post += { if (flag) eased = true; framing = { i++; val t = (i.toFloat() / frames).coerceAtMost(1f); val e = t * t * (3 - 2 * t)
+        post += {
+            if (flag) {
+                eased = true
+            }
+            framing = { i++; val t = (i.toFloat() / frames).coerceAtMost(1f); val e = t * t * (3 - 2 * t)
             home = h0 + (h1 - h0) * e; target = t0 + (t1 - t0) * e; if (i >= frames) { framing = null; post += { eased = false } } } }
     }
     fun recenter() { ev("Recenter"); camera.recenter() }
@@ -184,7 +188,7 @@ private class Rev10ExploreReplay(val measuredR: Float, val measuredLookAt: Float
         if (startIn > 0 && --startIn == 0) clock = 0f
         if (clock >= 0f) { clock += REV10_FRAME_SECONDS; progress = ViewerOpeningMove.progressAt(clock); if (progress >= 1f) clock = -1f }
     }
-    override fun recompose() {}
+    override fun recompose() = Unit
     fun load(startTicks: Int = 4) { ev("loaded"); instance = true; R = measuredR; lookAtY = measuredLookAt; off = R * 0.06f
         orbit = mkOrbit(); continuity.contentShown = true; continuity.drive(orbit); opening.startOver(); progress = 0f; startIn = startTicks }
     fun reframe(newR: Float) { ev("reframe($newR)"); R = newR; off = R * 0.06f; orbit = mkOrbit(); continuity.drive(orbit) }

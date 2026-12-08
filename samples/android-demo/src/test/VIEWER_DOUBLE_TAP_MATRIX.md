@@ -16,6 +16,27 @@ It prints the temporary generated-source directory, runs the matrix and then
 the existing controller regression tests, and exits nonzero if either suite fails.
 
 
+## Launch 11b: corrections and remaining specification conflicts
+
+The current runner executes **90 matrix/reviewer cases** and **146 regression
+checks**, including six Recenter coverage checks and two new controller
+regressions (cold home loading and source-flight slider ownership): **236 total, 231 passing, five failing**. All **22 cases added in
+11a pass**. See [the 11b report](VIEWER_DOUBLE_TAP_11B.md) for the actual output,
+file/line mapping and the five unchanged expectations that contradict the required
+`Flying(ToSource)` entrance. The run is not green; no failure is ignored.
+
+`AtHome` now owns its canonical home pose; `Free` owns its previous native input
+and any pre-load absolute distance; `Flying` owns its edited destination and
+content-wait phase. Authored model intent holds `Flying(ToSource)` until loaded
+content can begin its 450 ms transfer, then enters `Presenting`. Presenting reads
+F directly from the live framing. An edited Home destination lands in Free.
+
+The roof close-up destination is **bounded**, including its canonical zoom factor.
+Only the pose inherited on entry to Free is left unbounded for continuity.
+A sustained native drag accumulates on the previously bounded pose each frame.
+
+The sections below record earlier launches and their historical counts/results.
+
 ## Launch 10b: explicit state machine
 
 The suite has **68 camera cases**: 50 parameterized replays and 18 reviewer,
@@ -68,8 +89,8 @@ The native test leaves now expose their canonical eye/pivot pair, so pinch and
 pan are measured directly rather than inferred from eye translation. Fake
 inputs in the old controller unit tests use canonical units too. Assertions
 about abrupt framing now check the same exact arrival after the required glide;
-the roof close-up checks the unbounded inherited destination because the design
-applies elevation bounds only to gesture deltas. Allocation-count checks remain.
+the roof close-up checks the bounded programmed destination; only the pose
+inherited on entry to Free remains unbounded. Allocation-count checks remain.
 
 The prior `11-slider-flight` case now starts a genuine close-up flight after F
 has settled: content refits no longer create camera flights. Its slider intent
