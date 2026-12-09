@@ -319,6 +319,7 @@ jobs:
               - 'samples/desktop-demo/**'
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
+              - 'tools/test-web-model-resource-load.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -1100,6 +1101,9 @@ jobs:
 
       - name: Website studio lighting and colour regressions
         run: node --test tools/test-web-tone-mapping.cjs
+
+      - name: Model resource loading lifecycle regressions
+        run: node --test tools/test-web-model-resource-load.cjs
 
       - name: Build web targets
         run: |

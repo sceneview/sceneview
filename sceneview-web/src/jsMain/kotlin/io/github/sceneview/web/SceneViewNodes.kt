@@ -35,14 +35,12 @@ import io.github.sceneview.web.nodes.SplatNode
  * node tree — the web mirror of Android's `ModelNode(modelInstance)`.
  *
  * The returned node is usable immediately; the model content attaches to it
- * asynchronously (`node.asset` is `null` until the glTF parses — transforms
- * set in the meantime apply to the pivot and are inherited by the model when
- * it lands, before the first frame can paint it).
+ * asynchronously. Transforms set in the meantime apply to the pivot and are
+ * inherited by the model before the first frame can paint it. `node.asset`
+ * becomes readable once resources finish loading.
  *
- * If the node is destroyed before the async load lands, the content is NOT
- * adopted and stays flat legacy content owned by the asset tracker (freed on
- * `destroy()` or a same-URL reload, #1597) — node-owned asset lifecycle
- * arrives with P4's root-node centering.
+ * Each node owns an independent asset, including when URLs match. Destroying
+ * the node releases its asset and cancels any pending adoption or load callback.
  */
 fun SceneView.addModelNode(
     url: String,
@@ -52,6 +50,7 @@ fun SceneView.addModelNode(
     onLoaded: ((FilamentAsset) -> Unit)? = null,
 ): ModelNode {
     val node = ModelNode(engine, newEntity())
+    node.onReleaseAsset = { releaseModelAsset(node) }
     addNode(node, parent)
     loadModelInternal(
         url,
@@ -61,6 +60,7 @@ fun SceneView.addModelNode(
             // asset-space, and the asset root was scaled by [scale] at load
             // (#2432) — scale the box so it matches the rendered extent.
             if (!node.isDestroyed) {
+                node.asset = asset
                 node.collisionShape = assetCollisionBox(asset, scale)
             }
             onLoaded?.invoke(asset)
@@ -69,17 +69,9 @@ fun SceneView.addModelNode(
         scale = scale,
         // Node-owned: this content is framed via its ModelNode pivot, so the
         // flat-content auto-centre pass (P4) must not also re-parent/centre it.
-        nodeOwned = true,
+        modelNode = node,
         onAssetCreated = { asset ->
-            if (node.isDestroyed) {
-                console.warn(
-                    "SceneView: ModelNode for $url was destroyed before its " +
-                        "load finished — content stays unparented (tracker-owned)",
-                )
-            } else {
-                node.adoptChildEntity(asset.getRoot())
-                node.asset = asset
-            }
+            node.adoptChildEntity(asset.getRoot())
         },
     )
     return node

@@ -165,18 +165,29 @@ class SceneView private constructor(
         engine.destroySkybox(it)
     }
 
+    /** Resource jobs also retain assets detached while loading. */
+    private val resourceLoads = mutableMapOf<FilamentAsset, ModelResourceLoad>()
+
     /**
-     * Single owner of every gltfio [FilamentAsset] live in the scene — both
-     * URL-loaded models ([loadModel], keyed by URL) and procedural geometry
-     * ([addGeometry], keyed by a synthetic id). Destroying a replaced asset
-     * before adopting its successor stops the #1597 GPU leak (a 2nd `loadModel`
-     * of the same URL previously orphaned the prior asset), and [release] tears
+     * Single owner of every gltfio [FilamentAsset] live in the scene: URL-loaded
+     * models ([loadModel], keyed by URL), model nodes (keyed by node), and
+     * procedural geometry ([addGeometry], keyed by a synthetic id). Destroying
+     * a replaced asset once its resource loader stops prevents both the #1597
+     * GPU leak and native access to freed assets. Releasing the tracker tears
      * down everything still held at [destroy] time. Mirrors the
      * [indirectLight] / [skybox] leak-free-swap pattern of #1496.
      */
     private val loadedAssets = AssetResourceTracker<FilamentAsset> { asset ->
+        models.removeAll { model ->
+            (model.asset == asset).also { if (it) model.superseded = true }
+        }
         scene.removeEntities(asset.getEntities())
-        assetLoader?.destroyAsset(asset)
+        val job = resourceLoads[asset]
+        if (job != null) {
+            job.release { assetLoader?.destroyAsset(asset) }
+        } else {
+            assetLoader?.destroyAsset(asset)
+        }
     }
 
     /**
@@ -263,9 +274,10 @@ class SceneView private constructor(
         var loaded: Boolean = false
 
         /**
-         * `true` once this model's [asset] has been destroyed — either
+         * `true` once this model has been removed from rendering — either
          * replaced by a 2nd `loadModel` of the same URL, or torn down by
-         * [destroy]. Set the instant the asset is freed so the still-pending
+         * [destroy]. Native destruction waits for resource loading to stop.
+         * Set immediately so the still-pending
          * `loadResources(onDone=...)` callback can detect it: a stale `onDone`
          * for a superseded model must become a safe no-op and never touch the
          * freed `FilamentAsset` (`releaseSourceData()`), never flip [loaded],
@@ -592,6 +604,9 @@ class SceneView private constructor(
      * 4. Call loadResources() to fetch external textures/buffers
      * 5. Release source data to free memory
      *
+     * Loading the same URL again replaces the previous direct load. Use
+     * [addModelNode] for independent instances of the same model.
+     *
      * @param url URL to the .glb, .gltf or .3mf file — including a `blob:` URL, which is how a
      *   file the user dropped on the page is loaded
      * @param onLoaded Optional callback when the model is fully loaded (with resources)
@@ -632,9 +647,10 @@ class SceneView private constructor(
         onLoaded: ((FilamentAsset) -> Unit)? = null,
         autoAnimate: Boolean = true,
         scale: Float = 1f,
-        nodeOwned: Boolean = false,
+        modelNode: ModelNode? = null,
         onAssetCreated: ((FilamentAsset) -> Unit)? = null,
     ) {
+        val assetKey: Any = modelNode ?: url
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // Derive the base path for resolving relative resource URIs
@@ -646,6 +662,7 @@ class SceneView private constructor(
         // error) so the count can never under- or over-shoot.
         pendingLoads++
         var loadSettled = false
+        var createdAsset: FilamentAsset? = null
         fun settleLoad() {
             if (!loadSettled) {
                 loadSettled = true
@@ -665,10 +682,10 @@ class SceneView private constructor(
             // this initial continuation. Mirrors loadEnvironment's KTX guard
             // (#2687) — same `destroyed` flag, checked before the first engine
             // call.
-            if (destroyed) {
+            if (destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed before fetch resolved)",
+                        "(SceneView or ModelNode destroyed before fetch resolved)",
                 )
                 settleLoad()
                 return@then null
@@ -688,10 +705,10 @@ class SceneView private constructor(
             val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
             // destroy() can also land DURING the async WebP transcode — same use-after-free
             // hazard as the fetch above, so the guard is repeated on this continuation.
-            if (destroyed) {
+            if (destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed during WebP transcode)",
+                        "(SceneView or ModelNode destroyed during WebP transcode)",
                 )
                 settleLoad()
                 return@then
@@ -702,22 +719,11 @@ class SceneView private constructor(
             // hand-authored sceneview.js does after `response.arrayBuffer()`.
             val asset = loader.createAsset(Uint8Array(modelBytes))
             if (asset != null) {
-                // #1597: a 2nd loadModel of the same URL must release the prior
-                // asset for this logical model before adopting the replacement,
-                // otherwise the previous FilamentAsset leaks on the GPU. The
-                // tracker's destroyer also removes the old entities from the
-                // scene. Drop the stale LoadedModel from `models` here too so
-                // the render loop / auto-center pass never touch a freed asset.
-                //
-                // #1597 (Tier-2): the prior model's `loadResources` may still
-                // be in flight — flag it `superseded` so its pending `onDone`
-                // becomes a no-op instead of touching the asset we destroy
-                // below via `replaceWith` (use-after-free on the WASM heap).
-                loadedAssets.current(url)?.let { prior ->
-                    models.removeAll { stale ->
-                        (stale.asset == prior).also { if (it) stale.superseded = true }
-                    }
-                }
+                createdAsset = asset
+                // Adopt before any subsequent setup can fail. The tracker removes
+                // the prior render state immediately and defers native destruction
+                // while that asset's resource loader still uses it.
+                loadedAssets.replaceWith(assetKey, asset)
 
                 // Add all entities to the scene so they become visible
                 val entities = asset.getEntities()
@@ -740,9 +746,8 @@ class SceneView private constructor(
 
                 val loadedModel = LoadedModel(
                     asset, assetAnimatorOrNull(asset), autoAnimate = autoAnimate, scale = scale,
-                ).apply { this.nodeOwned = nodeOwned }
+                ).apply { this.nodeOwned = modelNode != null }
                 models.add(loadedModel)
-                loadedAssets.replaceWith(url, asset)
 
                 // A new model changes the content bounds, so the auto-center pass
                 // must re-frame. The #1391-style diagonal-stability gate already
@@ -754,49 +759,54 @@ class SceneView private constructor(
 
                 // Load external resources (textures, buffers) referenced by the glTF.
                 // This is REQUIRED for models to render with correct materials.
-                asset.loadResources(
+                val job = createModelResourceLoad(
+                    engine, asset, basePath,
                     onDone = {
-                        // #1597 (Tier-2): if a 2nd loadModel of this URL — or
-                        // destroy() — replaced/freed `asset` before its
-                        // resources finished, this callback is stale. Bail out
-                        // before touching the freed FilamentAsset: no
-                        // releaseSourceData() on a dead handle, no `loaded`
-                        // flip, no gate reset, no onLoaded for a model that is
-                        // no longer in the scene.
-                        if (loadedModel.superseded) {
-                            console.log(
-                                "SceneView: dropped stale loadResources for $url " +
-                                    "(asset superseded before resources finished)",
-                            )
+                        resourceLoads.remove(asset)
+                        try {
+                            // The loader has stopped and any deferred destruction
+                            // has run. A removed model must never touch its asset.
+                            if (!loadedModel.superseded) {
+                                asset.releaseSourceData()
+                                loadedModel.loaded = true
+                                autoCenterGate.reset()
+                                console.log("SceneView: Model loaded from $url (${entities.size} entities)")
+                                onLoaded?.invoke(asset)
+                            }
+                        } finally {
                             settleLoad()
-                            return@loadResources
                         }
-                        // Release the source glTF data now that resources are loaded
-                        asset.releaseSourceData()
-                        // #1597: only now is getBoundingBox() readable — mark the
-                        // model loaded so the auto-center pass starts including it.
-                        loadedModel.loaded = true
-                        // The model just became framable — re-arm the gate so the
-                        // auto-center pass re-frames on this freshly readable box.
+                    },
+                    onError = { error ->
+                        resourceLoads.remove(asset)
+                        // Only release this load's slot; a replacement may already
+                        // own the key. Removed assets were freed by the job itself.
+                        if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                        if (!destroyed) console.error("SceneView: Error loading resources from $url", error)
                         autoCenterGate.reset()
-                        console.log("SceneView: Model loaded from $url (${entities.size} entities)")
-                        onLoaded?.invoke(asset)
-                        // Resources are uploaded — request a repaint and let the
-                        // gate's settle tail flush the final texture uploads (#2332).
                         settleLoad()
                     },
-                    onFetched = null,
-                    basePath = basePath,
-                    asyncInterval = null
                 )
+                resourceLoads[asset] = job
+                job.start()
             } else {
                 console.error("SceneView: AssetLoader failed to parse model from $url")
                 settleLoad()
             }
         }.catch { error ->
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+            }
             console.error("SceneView: Error fetching model from $url", error)
             settleLoad()
         }
+    }
+
+    /** Detach immediately; native destruction waits until resource loading stops. */
+    internal fun releaseModelAsset(node: ModelNode) {
+        loadedAssets.release(node)
+        autoCenterGate.reset()
+        requestRender()
     }
 
     /**
@@ -1543,6 +1553,7 @@ class SceneView private constructor(
 
     /** Clean up all Filament resources. */
     fun destroy() {
+        if (destroyed) return
         // #1597 (Tier-2): flag FIRST so any async callback still in flight
         // (loadEnvironment's KTX fetches) bails out instead of calling into
         // the freed engine/scene below.
@@ -1560,11 +1571,10 @@ class SceneView private constructor(
         sceneGraph.rootNodes.toList().forEach { sceneGraph.removeNode(it) }
         graphNodes.forEach { (it as? Node)?.destroy() }
 
-        // #1597 (Tier-2): mark every model superseded BEFORE releasing its
-        // asset so any in-flight loadResources callback that fires after
-        // teardown is a no-op instead of a use-after-free on a freed
-        // FilamentAsset.
+        // Stop every loader/timer before freeing the asset loader or engine.
+        // This includes jobs for nodes already removed from loadedAssets.
         models.forEach { it.superseded = true }
+        resourceLoads.values.toList().forEach { it.cancel() }
 
         // Destroy every loaded gltfio asset (#1597). The tracker is the single
         // owner of all live FilamentAssets — URL models and geometry alike —
