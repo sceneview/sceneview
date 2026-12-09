@@ -910,6 +910,7 @@ body[data-sheet-scene-lab] main { grid-template-columns:minmax(0,1fr) minmax(0,4
 body[data-sheet-scene-lab] .table table { table-layout:auto; width:100%; }
 body[data-sheet-scene-lab] .table :is(th,td) { white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:none; text-align:left; }
 body[data-sheet-scene-lab] .table :is(th,td):not(:first-child) { white-space:nowrap; text-align:right; }
+body[data-sheet-scene-lab] .stage.scene-pending>img.poster { object-position:center; }
 body[data-sheet-preview]>.empty code { padding:var(--space-16); }
 body[data-sheet-preview]>.empty code+p { margin-top:var(--space-24); }
 body .credits-card__license.badge { white-space:normal; overflow-wrap:break-word; max-width:100%; height:auto; }

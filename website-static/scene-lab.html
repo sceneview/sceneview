@@ -10,8 +10,6 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/assets/demos-v4/thumb-ai-3d.webp">
-
 <script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
 <script src="/assets/theme.js"></script>
@@ -45,7 +43,12 @@
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
-      <img class="poster" id="poster" src="/assets/demos-v4/thumb-ai-3d.webp" alt="Illustration of a knot sculpture, half wireframe and half chrome" width="1600" height="900" fetchpriority="high">
+      <img class="poster" id="poster" alt="A still frame of this scene, rendered by SceneView Web on this page: a running shoe, headphones, sunglasses and a speaker" width="1200" height="900" fetchpriority="high">
+      <script>
+        // The still frame for the page's theme, captured from this scene's own render.
+        document.getElementById('poster').src = '/assets/demos/scene-lab-' +
+          (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') + '.webp';
+      </script>
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
@@ -66,7 +69,8 @@
       </dl>
       <h2>Load</h2>
       <dl>
-        <div class="row"><dt>Downloaded</dt><dd id="l-bytes">–</dd></div>
+        <div class="row"><dt>Models</dt><dd id="l-bytes">–</dd></div>
+        <div class="row"><dt>Total</dt><dd id="l-page">–</dd></div>
         <div class="row"><dt>Triangles</dt><dd id="l-tris">–</dd></div>
         <div class="row"><dt>Frame time</dt><dd id="l-frame">–</dd></div>
       </dl>
@@ -98,7 +102,8 @@
     var params = new URLSearchParams(location.search);
     var forced = params.get('tier');
     var when = params.get('when') === 'immediate' ? 'immediate' : 'idle';
-    var dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    // The page's theme (theme.js), which the stage's color and the still frame follow too.
+    var dark = document.documentElement.dataset.theme !== 'light';
     var $ = function (id) { return document.getElementById(id); };
     var lab = window.sceneLabStats = { forcedTier: forced, when: when, frames: null };
 
@@ -107,22 +112,26 @@
       a.setAttribute('aria-current', String(t === forced || (!t && !forced)));
     });
 
-    // Hosted sample models; licences and authors are listed on the credits page.
+    // Hosted sample models; licenses and authors are listed on the credits page.
     // `bytes` and `triangles` are hints, so an entry over the budget is skipped unfetched.
+    // Every entry fits the low tier's budget (5 MB, 100,000 triangles): 3.1 MB and
+    // 56,000 triangles in all, 1.9 MB without the optional headphones.
     function stageAspect() {
       var c = $('stage');
       return c.clientHeight ? c.clientWidth / c.clientHeight : 4 / 3;
     }
     var M = '/models/platforms/';
     var env = dark ? '/environments/studio_showroom_dark_ibl.ktx' : '/environments/studio_showroom_light_ibl.ktx';
+    var PRIMARY = 'Running shoe';
     var descriptor = {
       environment: { url: env, intensity: 30000 },
-      // Frame the chronograph watch with smaller product samples alongside it.
-      camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 9.5 * Math.max(1, (4 / 3) / stageAspect()) },
+      // Products at their real size, in meters, framed as one group: a narrower stage backs off.
+      camera: { target: [0.01, 0.1, 0.05], angle: 0.25, height: 0.36, radius: 0.72 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
-        { id: 'Chronograph Watch', role: 'primary', src: M + 'ChronographWatch.glb', scale: 0.32, position: [0, 0.94, 0] },
-        { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3.6, 0, 1.2], scale: 5 },
-        { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3.6, 0, 1.2], scale: 4 }
+        { id: PRIMARY, role: 'primary', src: M + 'reebok_fueltrain.glb', bytes: 1160972, triangles: 27552, position: [0.02, 0, 0.02], rotation: [0, -65, 0] },
+        { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', bytes: 371188, triangles: 13396, position: [-0.13, 0, 0.25], rotation: [0, 20, 0] },
+        { id: 'Speaker', src: M + 'ue_boom_speaker.glb', bytes: 366592, triangles: 4594, position: [0.25, 0, -0.07] },
+        { id: 'Headphones', optional: true, src: M + 'sony_mdr_7506.glb', bytes: 1153892, triangles: 10795, position: [-0.25, 0, -0.03], rotation: [0, 30, 0] }
       ]
     };
 
@@ -142,20 +151,58 @@
     var sceneStart = 0;
     function at(ms) { return ms == null ? null : Math.round(sceneStart + ms); }
 
+    // What the page itself downloaded, read from the browser's resource timing: the
+    // engine and the environment are outside the models' budget, so they are named.
+    function pageWeight() {
+      var parts = { engine: 0, environment: 0, models: 0, total: 0 };
+      var nav = performance.getEntriesByType('navigation')[0];
+      parts.total = nav ? (nav.encodedBodySize || nav.transferSize || 0) : 0;
+      performance.getEntriesByType('resource').forEach(function (e) {
+        var size = e.encodedBodySize || e.transferSize || 0;
+        var path = new URL(e.name).pathname;
+        parts.total += size;
+        if (/^\/js\/(?:filament\/|sceneview\.js)/.test(path)) parts.engine += size;
+        else if (/\.ktx$/.test(path)) parts.environment += size;
+        else if (/\.glb$/.test(path)) parts.models += size;
+      });
+      return parts;
+    }
+
+    // The status once the scene settles: what loaded, and what this tier left out and why.
+    // loadScene() lists the environment and a scene-wide error among the failures, by those ids.
+    function summary(stats) {
+      if (stats.aborted) return 'Aborted';
+      var failed = stats.failed.filter(function (f) { return f.id !== 'environment' && f.id !== 'scene'; }).length;
+      var out = failed ? [failed + (failed === 1 ? ' model' : ' models') + ' failed'] : [];
+      stats.failed.forEach(function (f) {
+        if (f.id === 'environment') out.push('the environment failed');
+        if (f.id === 'scene') out.push('the scene stopped on an error');
+      });
+      if (out.length) return 'Scene incomplete — ' + out.join(', ');
+      var kept = stats.models.length, skipped = stats.skipped.length;
+      if (!kept) return 'No model loaded — all ' + skipped + ' skipped on this tier';
+      if (skipped) return 'Scene complete — ' + kept + ' of ' + (kept + skipped) + ' models, ' + skipped + ' skipped on this tier';
+      return 'Scene complete';
+    }
+
     function render(stats) {
       lab.stats = stats;
       set('d-tier', stats.tier + (forced ? ' (forced)' : ''),
         'detected ' + stats.detectedTier + (stats.reasons.length ? ': ' + stats.reasons.join(', ') : ''));
       var b = stats.budget;
       set('d-budget', mb(b.bytes) + ' MB · ' + int(b.triangles) + ' tris',
-        'textures ≤ ' + b.textureSize + ' px · pixel ratio ≤ ' + b.pixelRatio + (b.optional ? '' : ' · no optional entries'));
+        'models only · textures ≤ ' + b.textureSize + ' px · pixel ratio ≤ ' + b.pixelRatio + (b.optional ? '' : ' · no optional entries'));
+      var primaryOut = stats.skipped.concat(stats.failed).filter(function (s) { return s.id === PRIMARY; })[0];
       set('t-first', stats.firstModelAt == null ? '–' : int(at(stats.firstModelAt)),
-        stats.primaryReadyAt == null ? '' : 'textures in at ' + int(at(stats.primaryReadyAt)));
+        stats.primaryReadyAt != null ? 'textures in at ' + int(at(stats.primaryReadyAt)) :
+          primaryOut ? PRIMARY + ' ' + (primaryOut.reason ? 'skipped: ' + primaryOut.reason : 'failed') : '');
       set('t-env', stats.environmentAt == null ? '–' : int(at(stats.environmentAt)));
       set('t-full', stats.completeAt == null ? (stats.aborted ? 'aborted' : '–') : int(at(stats.completeAt)),
         stats.modelsAt == null ? '' : 'geometry in at ' + int(at(stats.modelsAt)));
       $('k-full').textContent = stats.completeAt == null ? '–' : int(at(stats.completeAt));
-      set('l-bytes', mb(stats.bytes) + ' MB', 'of ' + mb(b.bytes) + ' MB');
+      set('l-bytes', mb(stats.bytes) + ' MB', 'of the ' + mb(b.bytes) + ' MB budget');
+      var w = pageWeight();
+      set('l-page', mb(w.total) + ' MB', 'engine ' + mb(w.engine) + ' · environment ' + mb(w.environment) + ' · models ' + mb(w.models));
       set('l-tris', int(stats.triangles), 'of ' + int(b.triangles));
       var rows = stats.models.map(function (m) {
         return '<tr><td data-label="Entry">' + m.id + (m.lod !== 'src' ? ' (' + m.lod + ')' : '') + (m.textures.resized ? ' · ' + m.textures.resized + ' tex resized' : '') +
@@ -239,49 +286,63 @@
       return startSteady;
     }
 
-    window.addEventListener('DOMContentLoaded', function () { SVSceneGate.run('stage', function () {
-      var tier = SceneView.deviceTier({ tier: forced });
-      lab.device = tier;
-      SceneView.create('stage', {
-        autoRotate: false,
-        backgroundColor: rgb('--stage'),
-        iblUrl: env,           // the scene's environment: loadScene() reuses it
-        iblIntensity: 30000
-      }).then(function (sv) {
-        window.sv = sv;
-        lab.engineAt = Math.round(performance.now());
-        set('t-engine', int(lab.engineAt));
-        $('status').textContent = 'Loading Chronograph Watch';
-        var startSteady = trackFrames(sv);
-        sceneStart = performance.now();
-        var scene = window.scene = sv.loadScene(descriptor, {
-          tier: forced || undefined,
-          when: when,
-          onProgress: function (e) {
-            render(e.stats);
-            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Chronograph Watch…';
-          }
+    // The still frame goes once the live render has something to show, or nothing will come.
+    function clearPoster() { $('poster').classList.add('gone'); }
+
+    window.addEventListener('DOMContentLoaded', function () {
+      // Only a phone, a slow link or reduced motion waits for a tap; elsewhere the scene starts at once.
+      if (!SVSceneGate.still()) $('lab-hint').hidden = true;
+      SVSceneGate.run('stage', function () {
+        var tier = SceneView.deviceTier({ tier: forced });
+        lab.device = tier;
+        SceneView.create('stage', {
+          autoRotate: false,
+          backgroundColor: rgb('--stage'),
+          iblUrl: env,           // the scene's environment: loadScene() reuses it
+          iblIntensity: 30000
+        }).then(function (sv) {
+          window.sv = sv;
+          lab.engineAt = Math.round(performance.now());
+          set('t-engine', int(lab.engineAt));
+          $('status').textContent = 'Loading ' + PRIMARY;
+          var startSteady = trackFrames(sv);
+          sceneStart = performance.now();
+          var scene = window.scene = sv.loadScene(descriptor, {
+            tier: forced || undefined,
+            when: when,
+            onProgress: function (e) {
+              render(e.stats);
+              if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading the models around ' + PRIMARY + '…';
+            }
+          });
+          render(scene.stats);
+          scene.primary.then(function (primaryModel) { return primaryModel && primaryModel.ready.then(function () { return primaryModel; }); }).then(function (primaryModel) {
+            // Skipped or failed: the still frame would stand in for a model this tier does not show.
+            clearPoster();
+            if (primaryModel) $('status').textContent = PRIMARY + ' ready — loading the models around it';
+          }, clearPoster);
+          scene.complete.then(function (stats) {
+            render(stats);
+            clearPoster();
+            $('status').textContent = summary(stats);
+            lab.done = true;
+            startSteady();
+          });
+        }).catch(function (e) {
+          clearPoster();
+          $('status').textContent = 'The engine did not start';
+          lab.error = String(e && e.message || e);
         });
-        render(scene.stats);
-        scene.primary.then(function (primaryModel) { return primaryModel && primaryModel.ready.then(function () { return primaryModel; }); }).then(function (primaryModel) {
-          if (!primaryModel) return;
-          $('poster').classList.add('gone');
-          $('status').textContent = 'Chronograph Watch ready — loading the surrounding scene';
-        }, function () {});
-        scene.complete.then(function (stats) {
-          render(stats);
-          $('status').textContent = stats.aborted ? 'Aborted' : stats.failed.length ? 'Scene incomplete — ' + stats.failed.length + ' models failed' : 'Scene complete';
-          lab.done = true;
-          startSteady();
-        });
+        var poll = setInterval(function () {
+          if (window.__posterAt) { lab.posterAt = window.__posterAt; set('t-poster', int(window.__posterAt)); clearInterval(poll); }
+        }, 50);
       }).catch(function (e) {
-        $('status').textContent = 'The engine did not start';
+        // The engine's scripts did not arrive: the still frame would pose as a scene that never comes.
+        clearPoster();
+        $('status').textContent = 'The engine did not load';
         lab.error = String(e && e.message || e);
       });
-      var poll = setInterval(function () {
-        if (window.__posterAt) { lab.posterAt = window.__posterAt; set('t-poster', int(window.__posterAt)); clearInterval(poll); }
-      }, 50);
-    }); });
+    });
   })();
   </script>
 <footer class="site-footer">

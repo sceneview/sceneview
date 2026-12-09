@@ -1197,3 +1197,154 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
   events.stop();
   assert.deepEqual(calls.map(c => c[0]), ['loadModel', 'stopAnimation']);
 });
+
+test('scene-lab loads models that fit the lowest budget it shows, with hints that match the files', () => {
+  const html = read('scene-lab.html');
+  const manifest = JSON.parse(readFileSync(resolve(root, '..', 'assets/manifest.json'), 'utf8'));
+  const sizeOf = Object.fromEntries(manifest.files.map(f => [f.path.split('/').pop(), f.size]));
+  const entries = [...html.matchAll(/\{ id: [^}]*?src: M \+ '([\w-]+\.glb)', bytes: (\d+), triangles: (\d+)[^}]*\}/g)]
+    .map(m => ({ file: m[1], bytes: +m[2], triangles: +m[3], optional: /optional: true/.test(m[0]) }));
+  assert.equal(entries.length, 4);
+  for (const e of entries) assert.equal(e.bytes, sizeOf[e.file], `${e.file}: the bytes hint is the hosted file's size`);
+  const low = read('js/sceneview.js').match(/low: \{ bytes: ([\de.]+), triangles: (\d+)/);
+  const sum = (list, key) => list.reduce((total, e) => total + e[key], 0);
+  // The whole scene, optional entries included, fits the low tier: no tier downloads a model it then skips.
+  assert.ok(sum(entries, 'bytes') <= Number(low[1]), `${sum(entries, 'bytes')} bytes`);
+  assert.ok(sum(entries, 'triangles') <= Number(low[2]), `${sum(entries, 'triangles')} triangles`);
+  assert.doesNotMatch(html, /ChronographWatch|MaterialsVariantsShoe|demos-v4|thumb-ai-3d|Illustration/);
+  // The budget is the models' alone; the total names the engine and the environment beside them.
+  assert.match(html, /'models only · textures ≤ '/);
+  assert.match(html, /<dt>Total<\/dt><dd id="l-page">/);
+});
+
+// Runs Scene Lab's main script against a stub DOM and engine. `gate` and `create` stand in for
+// SVSceneGate.run and SceneView.create; the default scene is the low tier with the primary over
+// budget, the case where the still stayed up over "Scene complete".
+async function runSceneLab({ gate = (target, start) => Promise.resolve().then(start), create } = {}) {
+  const html = read('scene-lab.html');
+  const main = html.match(/<script>\s*(\(function \(\) \{\s*var params = new URLSearchParams[\s\S]*?)<\/script>/)[1];
+  const elements = new Map();
+  const element = () => ({ textContent: '', innerHTML: '', hidden: false, clientWidth: 756, clientHeight: 567, children: [],
+    classes: new Set(), get classList() { const c = this.classes; return { add: n => c.add(n), contains: n => c.has(n) }; },
+    appendChild(child) { this.children.push(child); }, setAttribute() {} });
+  const byId = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  const stats = { tier: 'low', detectedTier: 'high', reasons: [],
+    budget: { bytes: 5e6, triangles: 1e5, textureSize: 1024, pixelRatio: 1.25, optional: false },
+    firstModelAt: null, primaryReadyAt: null, environmentAt: 10, modelsAt: 20, completeAt: 30, bytes: 371188, triangles: 13396,
+    models: [{ id: 'Sunglasses', lod: 'src', bytes: 371188, triangles: 13396, textures: {}, at: 20 }],
+    skipped: [{ id: 'Running shoe', reason: 'bytes' }, { id: 'Headphones', reason: 'optional' }], failed: [], aborted: false };
+  let onReady;
+  const context = {
+    URLSearchParams, URL, Promise, Math, Number, String,
+    location: { search: '?tier=low' },
+    performance: { now: () => 0, getEntriesByType: () => [] },
+    document: { getElementById: byId, querySelectorAll: () => [], createElement: () => element(),
+      documentElement: { dataset: { theme: 'dark' } } },
+    getComputedStyle: () => ({ getPropertyValue: () => '#080D1C' }),
+    setInterval: () => 0, clearInterval() {}, setTimeout() {},
+    SVSceneGate: { still: () => false, run: gate },
+    SceneView: {
+      deviceTier: () => ({ tier: 'low' }),
+      create: create || (() => Promise.resolve({ onFrame() {}, loadScene: () => ({ stats, primary: Promise.resolve(null), complete: Promise.resolve(stats) }) }))
+    },
+  };
+  context.window = { addEventListener: (type, cb) => { if (type === 'DOMContentLoaded') onReady = cb; } };
+  runInNewContext(main, context);
+  onReady();
+  for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+  return byId;
+}
+
+test('scene-lab shows a still of its own render, and clears it and reports skips on every tier', async () => {
+  const html = read('scene-lab.html');
+  const { statSync } = require('node:fs');
+  for (const theme of ['dark', 'light']) assert.ok(statSync(resolve(root, `assets/demos/scene-lab-${theme}.webp`)).size > 1000, theme);
+  assert.match(html, /<img class="poster" id="poster" alt="A still frame of this scene, rendered by SceneView Web on this page/);
+  // Two columns: the stage stays in view beside the measurements instead of leaving an empty column.
+  assert.match(read('assets/pages/scene-lab.css'), /@media \(min-width: 821px\) \{\.stage\{position:sticky;/);
+
+  const byId = await runSceneLab();
+  assert.ok(byId('poster').classList.contains('gone'), 'the still frame goes when the primary is skipped');
+  assert.equal(byId('status').textContent, 'Scene complete — 1 of 3 models, 2 skipped on this tier');
+  assert.equal(byId('t-first').children[0].textContent, 'Running shoe skipped: bytes');
+  assert.equal(byId('lab-hint').hidden, true, 'no "Tap View in 3D" hint where there is no tap');
+});
+
+test('scene-lab clears its still and says so when the engine does not load or start', async () => {
+  // The engine's scripts never arrive: SVSceneGate.run rejects before the page's start runs.
+  let byId = await runSceneLab({ gate: () => Promise.reject(new Error('The 3D renderer could not load.')) });
+  assert.ok(byId('poster').classList.contains('gone'), 'no still frame posing as a scene that never comes');
+  assert.equal(byId('status').textContent, 'The engine did not load');
+  // The scripts arrive but the engine fails to start.
+  byId = await runSceneLab({ create: () => Promise.reject(new Error('WebGL2 unavailable')) });
+  assert.ok(byId('poster').classList.contains('gone'));
+  assert.equal(byId('status').textContent, 'The engine did not start');
+});
+
+test('the AR session viewer sample is a real scan, described on the page', () => {
+  const page = read('rerun/index.html');
+  const meta = JSON.parse(read('assets/demos/garden-scan.json'));
+  const rrd = readFileSync(resolve(root, 'assets/demos/garden-scan.rrd'));
+  assert.equal(rrd.subarray(0, 4).toString('latin1'), 'RRF2');
+  // The garden scan's camera, photos, planes and dense cloud, not a placeholder of a few KB.
+  for (const entity of ['world/dense', 'world/camera', 'world/camera_path', 'world/planes', 'EncodedImage', 'Pinhole']) {
+    assert.ok(rrd.includes(entity), `the sample logs ${entity}`);
+  }
+  assert.ok(rrd.length > 2e6 && rrd.length < 8e6, `the sample weighs ${rrd.length} bytes`);
+  // One outline per plane that ended with a polygon, as the Android export writes them: a plane
+  // merged into another ends with no vertex and has no outline to draw.
+  const logged = [...new Set(rrd.toString('latin1').match(/world\/planes\/\d+/g))].sort();
+  const session = resolve('samples/android-demo/src/main/assets/rerun/example/example-session.jsonl');
+  if (require('node:fs').existsSync(session)) {
+    const last = new Map();
+    for (const line of readFileSync(session, 'utf8').split('\n')) {
+      const e = line.trim() && JSON.parse(line);
+      if (e && e.type === 'plane') last.set(e.entity, e.polygon);
+    }
+    assert.deepEqual(logged, [...last].filter(([, polygon]) => polygon.length >= 2).map(([entity]) => entity).sort());
+  }
+  assert.equal(logged.length, 5);
+  assert.match(page, /href="\/rerun\/\?url=\/assets\/demos\/garden-scan\.rrd&amp;m=\/assets\/demos\/garden-scan\.json"/);
+  assert.equal(meta.title, 'Garden scan');
+  // The empty state, sample button included, is a template in the page's script.
+  const said = page.replace(/\s+/g, ' ');
+  assert.match(said, /The sample is a real garden scan from the 3D Scan demo on a Pixel 9/);
+  assert.ok(said.includes(`${meta.frameCount} photos`), 'the page counts the photos the recording holds');
+  assert.ok(said.includes(`${(rrd.length / 1e6).toFixed(1)}&nbsp;MB`), 'the page states the sample\'s real size');
+});
+
+test('the AR session viewer asks a same-site recording whether it is there, without downloading it', async () => {
+  const page = read('rerun/index.html');
+  const fn = (name) => page.match(new RegExp(`async function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}\\n`))[0];
+  const calls = [];
+  let reads = 0;
+  const answer = (status, head) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    body: { getReader() { reads++; let sent = false; return { read: async () => (sent ? { done: true } : (sent = true, { done: false, value: new TextEncoder().encode(head) })) }; } },
+  });
+  let next = () => answer(200, 'RRF2rest');
+  const context = {
+    URL, AbortController, TextEncoder, setTimeout, START_PAGE: 'this page',
+    location: { origin: 'https://sceneview.dev', href: 'https://sceneview.dev/rerun/' },
+    document: { addEventListener() {}, removeEventListener() {} },
+    fetch: async (url, init = {}) => { calls.push([url, init.method || 'GET', init.mode]); return next(); },
+  };
+  runInNewContext(`${fn('startsWithRrdHeader')}${fn('checkReachable')}globalThis.checkReachable = checkReachable;`, context);
+
+  await context.checkReachable('https://sceneview.dev/assets/demos/garden-scan.rrd');
+  assert.deepEqual(calls, [['https://sceneview.dev/assets/demos/garden-scan.rrd', 'HEAD', undefined]]);
+  assert.equal(reads, 0, 'no byte of the sample before the viewer downloads it, once');
+
+  next = () => answer(404, '');
+  await assert.rejects(context.checkReachable('https://sceneview.dev/assets/demos/missing.rrd'), /There is no file at this link/);
+
+  // Another host keeps the GET and the RRF2 check: a link signed for GET can refuse a HEAD.
+  calls.length = 0;
+  next = () => answer(200, 'RRF2rest');
+  await context.checkReachable('https://example.com/session.rrd');
+  assert.deepEqual(calls, [['https://example.com/session.rrd', 'GET', undefined]]);
+  assert.equal(reads, 1);
+  next = () => answer(200, '<!do');
+  await assert.rejects(context.checkReachable('https://example.com/page.rrd'), /not a Rerun recording/);
+});

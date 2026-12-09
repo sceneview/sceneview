@@ -260,7 +260,8 @@
 
             <div class="panel card">
 
-              <h2 class="panel-title">Drop a <code>.rrd</code> file</h2><p><a class="btn btn--secondary" href="/rerun/?url=/assets/demos/example.rrd">Open the sample recording</a></p>
+              <h2 class="panel-title">Drop a <code>.rrd</code> file</h2><p><a class="btn btn--secondary" href="/rerun/?url=/assets/demos/garden-scan.rrd&amp;m=/assets/demos/garden-scan.json">Open the sample recording</a></p>
+              <p class="panel-body">The sample is a real garden scan from the 3D Scan demo on a Pixel 9: 66 seconds of camera path, 152 photos, the detected planes and every second point of its depth cloud (5.7&nbsp;MB).</p>
               <p class="panel-body">Or paste an https link to one. Its host has to let other websites read the file (CORS).</p>
 
               <label class="dropzone" id="dropzone">
@@ -421,6 +422,11 @@
     async function checkReachable(url) {
       if (url.startsWith('blob:')) return; // a file picked on this device
       const host = new URL(url).host;
+      // A file on this site, like the sample, is only asked whether it is there (HEAD): a GET
+      // cancelled after its first four bytes had already brought a small recording whole, and
+      // the viewer then downloaded it a second time. Another host keeps the GET and the header
+      // check, as a link signed for GET can refuse a HEAD.
+      const sameSite = new URL(url).origin === location.origin;
       let blockedByPolicy = false;
       const onViolation = (e) => { if (e.effectiveDirective === 'connect-src') blockedByPolicy = true; };
       document.addEventListener('securitypolicyviolation', onViolation);
@@ -428,7 +434,7 @@
       try {
         let response;
         try {
-          response = await fetch(url, { signal: request.signal });
+          response = await fetch(url, { method: sameSite ? 'HEAD' : 'GET', signal: request.signal });
         } catch (err) {
           await new Promise((resolve) => setTimeout(resolve)); // the violation event comes as a task
           if (blockedByPolicy) {
@@ -449,7 +455,7 @@
             ? `There is no file at this link: ${host} answered 404 (not found). Check the address.`
             : `${host} answered ${response.status} instead of a recording. The file may be private or the link may have expired.`);
         }
-        if (!(await startsWithRrdHeader(response))) {
+        if (!sameSite && !(await startsWithRrdHeader(response))) {
           throw new Error(`The file at this link is not a Rerun recording: a .rrd file starts with "RRF2", and this one does not. Check that the link goes to the file itself, not to a page about it.`);
         }
         // The viewer tells a recording by the end of the link's path — a query string after it

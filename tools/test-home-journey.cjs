@@ -299,7 +299,9 @@ test('showcase pages exclude retired seating models', () => {
   for (const file of ['scene-lab.html', 'web.html', 'ai-3d.html', 'platforms-showcase.html']) {
     assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb|Car ?Concept/i, file);
   }
-  assert.match(read('scene-lab.html'), /ChronographWatch\.glb/);
+  // The lab's products fit the lowest tier's budget: the 7 MB watch and shoe made it a 19.5 MB page.
+  assert.match(read('scene-lab.html'), /reebok_fueltrain\.glb/);
+  assert.doesNotMatch(read('scene-lab.html'), /ChronographWatch|MaterialsVariantsShoe/);
 });
 
 
@@ -375,6 +377,8 @@ test('demo catalogue balances six interactive entries in its primary grid', () =
   const demos=read('demos/index.html');
   const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];
   assert.equal((main.match(/<article\b/g)||[]).length,6);
-  for(const name of ['playground','web-demo','open-model','geometry-demo','showcase','scene-lab']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
+  for(const name of ['playground','web-demo','open-model','geometry-demo','showcase']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
+  // Scene Lab's card shows the still the lab itself opens on, a capture of its own render.
+  assert.ok(demos.includes('/assets/demos/scene-lab-dark.webp'),'scene-lab');
   assert.doesNotMatch(demos,/demos-v4\/thumb-/);
 });
