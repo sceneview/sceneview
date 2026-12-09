@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.common.placement
 
-import io.github.sceneview.demo.ar.onCameraStartupTimeout
-
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +19,7 @@ import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.*
 import io.github.sceneview.ar.arcore.configure
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.R

@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.ar.onCameraStartupTimeout
-
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +61,7 @@ import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.rememberArGuidanceState
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.ARCameraInitScrim
 import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS

@@ -1,8 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
-import io.github.sceneview.demo.ar.onCameraStartupTimeout
-
 import io.github.sceneview.ar.rememberHostLifecycle
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
 import io.github.sceneview.demo.telemetry.ArFunnelLog
 import io.github.sceneview.demo.telemetry.LocalSampleId
