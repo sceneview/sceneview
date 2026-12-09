@@ -40,6 +40,12 @@ describe("isLocalOnlyTool", () => {
   });
 });
 
+it("gives HTTP users the local stdio command for analyze_project", () => {
+  const readme = readFileSync(path.join(here, "..", "README.md"), "utf8");
+  const httpSetup = readme.split("### Remote server (Streamable HTTP)")[1]?.split("\n---")[0];
+  expect(httpSetup).toMatch(/`analyze_project`[^`]*`npx sceneview-mcp`[^.]*stdio/);
+});
+
 describe("no paid tier survives in the shipped source", () => {
   const srcDir = path.join(here);
 

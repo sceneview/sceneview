@@ -57,7 +57,7 @@ export function generatePythonSidecar(options: PythonSidecarOptions = {}): strin
   // `port` is written into the script as a bare number: anything that is not
   // an integer (a string from an untyped client, NaN) would be code.
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`Invalid port "${port}". Must be between 1 and 65535.`);
+    throw new Error(`Invalid port "${port}". Must be an integer between 1 and 65535.`);
   }
   if (!recordingName.trim()) {
     throw new Error("recordingName cannot be empty");
@@ -65,12 +65,8 @@ export function generatePythonSidecar(options: PythonSidecarOptions = {}): strin
   if (!shareBaseUrl.trim()) {
     throw new Error("shareBaseUrl cannot be empty");
   }
-  // `shareBaseUrl` is also quoted in the module docstring, where no escaping
-  // applies: a URL has no business holding these characters anyway.
-  if (/[\s"'\\]|[^\x21-\x7e]/.test(shareBaseUrl)) {
-    throw new Error(
-      "shareBaseUrl cannot contain whitespace, quotes, backslashes or non-ASCII characters",
-    );
+  if (/[\p{Cc}\u2028\u2029]/u.test(shareBaseUrl)) {
+    throw new Error("shareBaseUrl cannot contain control characters or line separators");
   }
 
   // Default-mode flag the CLI parser flips when --save / --spawn aren't passed.
@@ -98,8 +94,8 @@ Then on your device:
     Android: adb reverse tcp:${port} tcp:${port}
     iOS:     point the bridge at this machine's LAN IP
 
-Host the resulting .rrd at a public https address that ends in .rrd and share via:
-    ${shareBaseUrl}?url=<encoded-public-url>
+Host the resulting .rrd at a public HTTPS address ending in .rrd. The sidecar
+prints sharing instructions with the configured viewer URL after saving.
 The host has to allow cross-origin requests (CORS): a public GitHub
 repository's raw.githubusercontent.com link and GitHub Pages do, a GitHub
 release asset does not (checked 2026-10-13); an R2 or S3 bucket does with a
@@ -114,6 +110,7 @@ import socket
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import numpy as np
 import rerun as rr
@@ -201,10 +198,15 @@ def _timestamp_filename() -> str:
 
 def _print_save_instructions() -> None:
     """Explain local viewing and sharing without inventing a hosted address."""
-    print(f"[rerun-bridge] view locally -> drop the .rrd file on {SHARE_BASE_URL}", flush=True)
+    # Keep URI delimiters and existing percent escapes when encoding the viewer URL.
+    viewer_url = quote(SHARE_BASE_URL, safe=":/?#[]@!$&'()*+,;=%")
+    viewer = urlsplit(viewer_url)
+    query = f"{viewer.query}&" if viewer.query else ""
+    share_url = viewer._replace(query=query + "url=<encoded-public-url>").geturl()
+    print(f"[rerun-bridge] view locally -> drop the .rrd file on {viewer_url}", flush=True)
     print(
         f"[rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd "
-        f"with CORS enabled, then share {SHARE_BASE_URL}?url=<encoded-public-url>",
+        f"with CORS enabled, then share {share_url}",
         flush=True,
     )
 
