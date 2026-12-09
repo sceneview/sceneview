@@ -3,6 +3,7 @@ package io.github.sceneview.ar.recording
 import android.util.Range
 import android.util.Size
 import com.google.ar.core.CameraConfig
+import com.google.ar.core.RecordingStatus
 import com.google.ar.core.exceptions.RecordingFailedException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -358,6 +359,85 @@ class ARRecorderCameraConfigTest {
     }
 
     @Test
+    fun `closed and detached resolution recording cannot block a replacement session`() {
+        // Detach itself forgets restoration, whether or not a later stop resets the UI.
+        for (stopAfterDetach in listOf(false, true)) {
+            val low = config(640, 480)
+            val high = config(1920, 1080)
+            val first = ARRecorderTest.FakeSession(
+                supportedCameraConfigs = listOf(low, high), isRunning = true,
+            )
+            val recorder = ARRecorder()
+            assertTrue(recorder.start(first, outFile, recordingResolution = high.imageSize))
+            first.close()
+            recorder.detach()
+            if (stopAfterDetach) assertEquals(outFile, recorder.stop())
+            recorder.clearError()
+
+            val replacementConfig = config(1280, 720)
+            val replacement = ARRecorderTest.FakeSession(
+                initialCameraConfig = replacementConfig, isRunning = true,
+            )
+            val nextFile = File(temporaryFolder.root, "replacement.mp4")
+            assertTrue(recorder.start(replacement, nextFile))
+            assertEquals(ARRecorder.State.RECORDING, recorder.state)
+            assertEquals(nextFile, recorder.recordingFile)
+            assertEquals(nextFile, recorder.stop())
+
+            assertEquals(0, first.stopRecordingCount)
+            assertEquals("close", first.events.last())
+            assertEquals(listOf("start", "stop"), replacement.events)
+            assertSame(replacementConfig, replacement.cameraConfig)
+            assertNull(replacement.lastSetCameraConfig)
+        }
+    }
+
+    @Test
+    fun `publishing a replacement session forgets the old session restoration`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val first = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        assertTrue(recorder.start(first, outFile, recordingResolution = high.imageSize))
+        first.close()
+
+        val replacement = ARRecorderTest.FakeSession(initialCameraConfig = low)
+        recorder.recordFrame(replacement)
+        assertTrue(recorder.start(outFile))
+        recorder.stop()
+
+        assertEquals(listOf("start", "stop"), replacement.events)
+        assertNull(replacement.lastSetCameraConfig)
+    }
+
+    @Test
+    fun `native auto stop retains restoration only for the same session`() {
+        val low = config(640, 480)
+        val high = config(1920, 1080)
+        val session = ARRecorderTest.FakeSession(
+            supportedCameraConfigs = listOf(low, high), isRunning = true,
+        )
+        val recorder = ARRecorder()
+        assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
+        session.pause()
+        session.resume()
+        recorder.recordFrame(session)
+        assertEquals(ARRecorder.State.IDLE, recorder.state)
+        assertEquals(RecordingStatus.NONE, session.recordingStatus)
+
+        assertFalse(recorder.start(outFile))
+        assertSame(high, session.cameraConfig)
+        assertEquals(1, session.startRecordingCount)
+        recorder.stop()
+        assertSame(low, session.cameraConfig)
+        assertTrue(session.isRunning)
+        assertTrue(recorder.start(outFile))
+        recorder.stop()
+    }
+
+    @Test
     fun `duplicate starts without a config swap cannot replace the original recording`() {
         // Exercise both ERROR from a duplicate start and IDLE after clearing that error.
         for (clearError in listOf(false, true)) {
@@ -369,12 +449,14 @@ class ARRecorderCameraConfigTest {
             val recorder = ARRecorder()
             assertTrue(recorder.start(session, outFile))
             val originalConfig = session.lastConfig
+            val rejectedFile = File(temporaryFolder.root, "rejected.mp4")
 
-            assertFalse(recorder.start(outFile))
+            assertFalse(recorder.start(rejectedFile))
             assertEquals(ARRecorder.State.ERROR, recorder.state)
             if (clearError) recorder.clearError()
+            recorder.recordFrame(session)
 
-            assertFalse(recorder.start(session, outFile, recordingResolution = high.imageSize))
+            assertFalse(recorder.start(session, rejectedFile, recordingResolution = high.imageSize))
             assertEquals(ARRecorder.State.ERROR, recorder.state)
             assertEquals(listOf("start"), session.events)
             assertEquals(1, session.startRecordingCount)
@@ -386,7 +468,7 @@ class ARRecorderCameraConfigTest {
 
             assertEquals(outFile, recorder.stop())
             assertEquals(listOf("start", "stop"), session.events)
-            // Only stop releases the guard, permitting a new take with another resolution.
+            // Stopping the active take permits a new take with another resolution.
             assertTrue(recorder.start(session, outFile, recordingResolution = high.imageSize))
             assertSame(high, session.cameraConfig)
             assertEquals(2, session.startRecordingCount)
