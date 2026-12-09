@@ -296,6 +296,7 @@ class ModelNodeFrameWorkTest {
     /** A real animation index for the test that stops playback through the public API. */
     @Implements(Animator::class)
     class SingleAnimation {
+        @Suppress("FunctionOnlyReturningConstant") // Robolectric shadows mirror the native signature
         @Implementation
         fun getAnimationCount(): Int = 1
     }
