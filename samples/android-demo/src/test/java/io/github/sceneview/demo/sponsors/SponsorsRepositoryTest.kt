@@ -21,6 +21,7 @@ class SponsorsRepositoryTest {
     private val published = """{"version":1,"sponsors":[{"name":"North","tier":"gold"}]}"""
     private val cached = requireNotNull(parseSponsorsFeed(published))
     private val empty = """{"version":1,"sponsors":[]}"""
+    private val confirmedEmpty = SponsorsFeed.Loaded(emptyList())
 
     private suspend fun load(url: String) = SponsorsRepository({ folder.root }, url).load().toList()
 
@@ -35,8 +36,8 @@ class SponsorsRepositoryTest {
             assertEquals(1, server.requestCount)
 
             assertTrue(folder.root.listFiles()!!.single().setLastModified(1_000L))
-            assertEquals(listOf(cached, SponsorsFeed()), load(url))
-            assertEquals(listOf(SponsorsFeed()), load(url))
+            assertEquals(listOf(cached, confirmedEmpty), load(url))
+            assertEquals(listOf(confirmedEmpty), load(url))
             assertEquals(2, server.requestCount)
         }
     }
@@ -62,17 +63,32 @@ class SponsorsRepositoryTest {
         assertEquals(listOf(cached), load(offlineUrl))
     }
 
-    @Test fun `a first visit without a valid response yields an empty feed`() = runBlocking {
+    @Test fun `an expired empty cache waits for refresh before deciding whether there are sponsors`() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val url = server.url("/sponsors.json").toString()
+            server.enqueue(MockResponse.Builder().body(empty).build())
+            assertEquals(listOf(confirmedEmpty), load(url))
+            assertTrue(folder.root.listFiles()!!.single().setLastModified(1_000L))
+
+            server.enqueue(MockResponse.Builder().code(404).build())
+            assertEquals(listOf(SponsorsFeed.Unavailable), load(url))
+            server.enqueue(MockResponse.Builder().body(published).build())
+            assertEquals(listOf(cached), load(url))
+        }
+    }
+
+    @Test fun `a first visit without a valid response yields unavailable`() = runBlocking {
         val offlineUrl = MockWebServer().use { server ->
             server.start()
             val url = server.url("/sponsors.json").toString()
             server.enqueue(MockResponse.Builder().code(404).body(published).build())
-            assertEquals(listOf(SponsorsFeed()), load(url))
+            assertEquals(listOf(SponsorsFeed.Unavailable), load(url))
             server.enqueue(MockResponse.Builder().body("{").build())
-            assertEquals(listOf(SponsorsFeed()), load(url))
+            assertEquals(listOf(SponsorsFeed.Unavailable), load(url))
             url
         }
-        assertEquals(listOf(SponsorsFeed()), load(offlineUrl))
+        assertEquals(listOf(SponsorsFeed.Unavailable), load(offlineUrl))
         assertTrue(folder.root.listFiles()!!.isEmpty())
     }
 }

@@ -16,15 +16,18 @@ internal data class Sponsor(
     val url: String?,
 )
 
-internal data class SponsorsFeed(
-    val sponsors: List<Sponsor> = emptyList(),
-)
+internal sealed interface SponsorsFeed {
+    data object Loading : SponsorsFeed
+    data object Unavailable : SponsorsFeed
+    data class Loaded(val sponsors: List<Sponsor>) : SponsorsFeed
+}
 
 // The parser keeps only named Gold and Silver sponsors.
-internal fun shouldShowSponsorsEntry(feed: SponsorsFeed): Boolean = feed.sponsors.isNotEmpty()
+internal fun shouldShowSponsorsEntry(feed: SponsorsFeed): Boolean =
+    feed is SponsorsFeed.Loaded && feed.sponsors.isNotEmpty()
 
 /** A null result keeps the previous feed. A valid empty list replaces it. */
-internal fun parseSponsorsFeed(body: String): SponsorsFeed? = try {
+internal fun parseSponsorsFeed(body: String): SponsorsFeed.Loaded? = try {
     JsonReader(StringReader(body)).use { reader ->
         var version: String? = null
         var sponsors: List<Sponsor>? = null
@@ -36,7 +39,7 @@ internal fun parseSponsorsFeed(body: String): SponsorsFeed? = try {
             }
         }
         if (reader.peek() != JsonToken.END_DOCUMENT || version != "1") return@use null
-        sponsors?.let(::SponsorsFeed)
+        sponsors?.let { SponsorsFeed.Loaded(it) }
     }
 } catch (_: IOException) {
     null
@@ -73,7 +76,9 @@ private fun JsonReader.readSponsor(): Sponsor? {
                 "silver" -> SponsorTier.Silver
                 else -> null
             }
-            "logo" -> logo = httpsUri(readString())?.toString()
+            "logo" -> logo = httpsUri(readString())
+                ?.takeIf { it.path.substringAfterLast('.', "").lowercase() in logoExtensions }
+                ?.toString()
             "url" -> url = httpsUri(readString())?.takeUnless { it.isFundingPage() }?.toString()
             else -> skipValue()
         }
@@ -107,14 +112,16 @@ private fun httpsUri(raw: String?): URI? = try {
 // if they are accidentally published there. Its name and logo can still be displayed.
 private fun URI.isFundingPage(): Boolean {
     val domain = host.lowercase().trimEnd('.')
-    val segments = path.lowercase().split('/').filter { it.isNotEmpty() }
+    val segments = normalize().path.lowercase().split('/').filter { it.isNotEmpty() }
+    val page = segments.joinToString("/").removeSuffix("/index.html")
     return fundingDomains.any { domain == it || domain.endsWith(".$it") } ||
         segments.any { it.substringBefore('.') in donationPaths } ||
         (domain.removePrefix("www.") == "github.com" && segments.firstOrNull() == "sponsors") ||
-        (domain in sceneViewDomains && segments in sceneViewFundingPaths)
+        (domain in sceneViewDomains && page in sceneViewFundingPaths)
 }
 
+private val logoExtensions = setOf("png", "webp", "jpg")
 private val fundingDomains = setOf("opencollective.com", "ko-fi.com", "buymeacoffee.com", "paypal.me")
 private val donationPaths = setOf("donate", "donation", "donations")
 private val sceneViewDomains = setOf("sceneview.dev", "www.sceneview.dev", "sceneview.github.io")
-private val sceneViewFundingPaths = setOf(listOf("sponsors"), listOf("sponsors.html"), listOf("go", "sponsor"))
+private val sceneViewFundingPaths = setOf("sponsors", "sponsors.html", "go/polar", "go/sponsor")

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -74,7 +73,7 @@ class HomeSceneNavigationTest {
                             )
                         }
                         composable("sponsors") {
-                            SponsorsScreen(feed = sponsorsFeed.collectAsState().value, onBack = { nav.popBackStack() })
+                            SponsorsScreen(feed = sponsorsFeed, onBack = { nav.popBackStack() })
                         }
                         composable("demo/{id}") { entry ->
                             Column {
@@ -108,8 +107,8 @@ class HomeSceneNavigationTest {
         rule.onNodeWithText("Sponsors").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun `an empty feed hides the entry and an empty refresh clears an open screen`() {
-        val feed = MutableStateFlow(SponsorsFeed())
+    @Test fun `an empty refresh returns to About and hides the Sponsors entry`() {
+        val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loading)
         setUp(feed)
         rule.onNodeWithText("About").performClick()
         rule.onNodeWithTag("about-whats-new").assertExists()
@@ -123,12 +122,11 @@ class HomeSceneNavigationTest {
         rule.onNodeWithText("Sponsors").performScrollTo().performClick()
         rule.onNodeWithText("Silver").assertIsDisplayed()
         rule.onNodeWithText("South").assertIsDisplayed()
-        rule.runOnIdle { feed.value = SponsorsFeed() }
+        rule.runOnIdle { feed.value = SponsorsFeed.Loaded(emptyList()) }
         rule.onNodeWithText("South").assertDoesNotExist()
         rule.onNodeWithText("Silver").assertDoesNotExist()
         rule.onNodeWithText("Become a sponsor").assertDoesNotExist()
         rule.onNodeWithText("SceneView has no Silver or Gold sponsor yet.").assertDoesNotExist()
-        rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("about-whats-new").assertExists()
         rule.onNodeWithText("Sponsors").assertDoesNotExist()
     }

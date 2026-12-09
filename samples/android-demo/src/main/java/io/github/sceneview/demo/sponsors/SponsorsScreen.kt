@@ -17,11 +17,17 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -31,17 +37,39 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.telemetry.AnalyticsEvent
+import io.github.sceneview.demo.telemetry.DemoAnalytics
+import io.github.sceneview.demo.telemetry.SCREEN_CLASS_TAB
+import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ScrollAwareTopBar
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import io.github.sceneview.demo.ui.openAboutLink
+import kotlinx.coroutines.flow.StateFlow
 
 /** Donations in the Play build use in-app billing. Only sponsor websites may be opened here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SponsorsScreen(feed: SponsorsFeed, onBack: () -> Unit) {
-    val context = LocalContext.current
+internal fun SponsorsScreen(
+    feed: StateFlow<SponsorsFeed>,
+    onBack: () -> Unit,
+    analytics: DemoAnalytics = Telemetry.analytics,
+) {
+    var loggedScreenView by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!loggedScreenView) {
+            analytics.log(AnalyticsEvent.ScreenView(screenName = "sponsors", screenClass = SCREEN_CLASS_TAB))
+            loggedScreenView = true
+        }
+    }
+
+    val state = feed.collectAsStateWithLifecycle().value
+    if (state is SponsorsFeed.Loaded && state.sponsors.isEmpty()) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -57,26 +85,40 @@ internal fun SponsorsScreen(feed: SponsorsFeed, onBack: () -> Unit) {
             )
         },
     ) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(insets),
-            contentPadding = PaddingValues(SceneViewTokens.Space.md),
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-        ) {
-            feed.sponsors.groupBy { it.tier }.forEach { (tier, sponsors) ->
-                item {
-                    val title = when (tier) {
-                        SponsorTier.Gold -> R.string.sponsors_gold
-                        SponsorTier.Silver -> R.string.sponsors_silver
-                    }
-                    Text(
-                        text = stringResource(title),
-                        modifier = Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+        val content = Modifier.padding(insets)
+        when (state) {
+            SponsorsFeed.Loading -> LinearProgressIndicator(modifier = content.fillMaxWidth())
+            SponsorsFeed.Unavailable -> Text(
+                text = stringResource(R.string.sponsors_unavailable),
+                modifier = content.padding(SceneViewTokens.Space.md),
+            )
+            is SponsorsFeed.Loaded -> SponsorList(state.sponsors, modifier = content)
+        }
+    }
+}
+
+@Composable
+private fun SponsorList(sponsors: List<Sponsor>, modifier: Modifier) {
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(SceneViewTokens.Space.md),
+        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+    ) {
+        sponsors.groupBy { it.tier }.forEach { (tier, members) ->
+            item {
+                val title = when (tier) {
+                    SponsorTier.Gold -> R.string.sponsors_gold
+                    SponsorTier.Silver -> R.string.sponsors_silver
                 }
-                items(sponsors) { sponsor -> SponsorRow(sponsor, onOpenLink = context::openAboutLink) }
+                Text(
+                    text = stringResource(title),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
+            items(members) { sponsor -> SponsorRow(sponsor, onOpenLink = context::openAboutLink) }
         }
     }
 }

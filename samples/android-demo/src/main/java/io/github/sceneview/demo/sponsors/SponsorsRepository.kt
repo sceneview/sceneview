@@ -30,7 +30,7 @@ internal fun rememberSponsorsFeed(): StateFlow<SponsorsFeed> {
     val scope = rememberCoroutineScope()
     return remember(context, scope) {
         SponsorsRepository(cacheDir = { context.cacheDir }).load()
-            .stateIn(scope, SharingStarted.WhileSubscribed(), SponsorsFeed())
+            .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), SponsorsFeed.Loading)
     }
 }
 
@@ -38,7 +38,7 @@ internal class SponsorsRepository(
     private val cacheDir: () -> File,
     private val feedUrl: String = "https://sceneview.dev/assets/data/sponsors.json",
 ) {
-    /** Serve the last good response immediately, including while refreshing an expired copy. */
+    /** Keep cached credits visible during refresh. Only a fresh result can confirm an empty list. */
     fun load(): Flow<SponsorsFeed> = flow {
         refreshLock.withLock {
             val file = AtomicFile(File(cacheDir(), "sponsors-v1.json"))
@@ -52,9 +52,12 @@ internal class SponsorsRepository(
                 null
             }
             if (cached != null) {
-                emit(cached)
                 val age = System.currentTimeMillis() - file.baseFile.lastModified()
-                if (age in 0 until CACHE_TTL_MILLIS) return@withLock
+                if (age in 0 until CACHE_TTL_MILLIS) {
+                    emit(cached)
+                    return@withLock
+                }
+                if (cached.sponsors.isNotEmpty()) emit(cached)
             }
 
             val body = try {
@@ -70,8 +73,8 @@ internal class SponsorsRepository(
                     // Still display the fresh response if storage is full or unavailable.
                 }
                 emit(refreshed)
-            } else if (cached == null) {
-                emit(SponsorsFeed())
+            } else if (cached?.sponsors.isNullOrEmpty()) {
+                emit(SponsorsFeed.Unavailable)
             }
         }
     }.flowOn(Dispatchers.IO)

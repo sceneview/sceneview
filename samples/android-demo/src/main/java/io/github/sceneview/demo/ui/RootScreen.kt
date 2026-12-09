@@ -142,6 +142,7 @@ import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
 import io.github.sceneview.demo.whatsnew.WhatsNewRelease
@@ -564,7 +565,7 @@ internal fun RootScreen(
                     onSessionActiveChange = { arSessionActive = it },
                 )
                 RootTab.About -> AboutTabContent(
-                    sponsorsFeed = sponsorsFeed.collectAsState().value,
+                    sponsorsFeed = sponsorsFeed.collectAsStateWithLifecycle().value,
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
                     onSponsorsClick = onSponsorsClick,

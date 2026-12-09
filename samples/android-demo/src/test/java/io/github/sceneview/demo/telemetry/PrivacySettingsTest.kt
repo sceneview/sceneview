@@ -67,7 +67,7 @@ class PrivacySettingsTest {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         AboutTabContent(
-                            sponsorsFeed = SponsorsFeed(),
+                            sponsorsFeed = SponsorsFeed.Loaded(emptyList()),
                             onSupportClick = {},
                             onSponsorsClick = {},
                             onWhatsNewClick = {},

@@ -828,9 +828,13 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                     )
                 }
             }
-            composable("sponsors") {
-                val feed by sponsorsFeed.collectAsState()
-                SponsorsScreen(feed = feed, onBack = { navController.popBackStack() })
+            composable("sponsors") { entry ->
+                SponsorsScreen(
+                    feed = sponsorsFeed,
+                    onBack = {
+                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                    },
+                )
             }
             composable(
                 route = "demo/{id}?model={model}&answer={answer}",

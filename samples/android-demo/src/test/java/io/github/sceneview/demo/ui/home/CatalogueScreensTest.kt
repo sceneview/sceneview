@@ -73,7 +73,7 @@ class CatalogueScreensTest {
         var team by mutableStateOf(false)
         var whatsNewOpens = 0
         val demos = ALL_DEMOS.filterNot { it.isArDemo }
-        val sponsorsFeed = MutableStateFlow(SponsorsFeed())
+        val sponsorsFeed = MutableStateFlow(SponsorsFeed.Loaded(emptyList()))
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {

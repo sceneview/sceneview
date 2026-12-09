@@ -20,7 +20,7 @@ class SponsorsFeedTest {
                  "url":"https://example.org/north","extra":true},{"name":"South","tier":"silver"}]}""",
         )
         assertEquals(
-            SponsorsFeed(
+            SponsorsFeed.Loaded(
                 listOf(
                     Sponsor("North", SponsorTier.Gold, "https://example.org/n.png", "https://example.org/north"),
                     Sponsor("South", SponsorTier.Silver, null, null),
@@ -68,15 +68,39 @@ class SponsorsFeedTest {
         listOf(
             "https://opencollective.com/sceneview",
             "https://WWW.OpenCollective.com./sceneview/contribute",
+            "https://github.com/sponsors",
             "https://github.com/sponsors/sceneview",
+            "https://sceneview.dev/go/polar/",
+            "https://sceneview.dev/go/polar/index.html?from=demo",
             "https://sceneview.dev/go/sponsor/",
+            "https://sceneview.dev/go/sponsor/index.html",
             "https://sceneview.dev/sponsors.html",
+            "https://sceneview.dev/sponsors",
             "https://example.org/en/donate?amount=10",
         ).forEach { url ->
             val feed = requireNotNull(parseSponsorsFeed(
                 """{"version":1,"sponsors":[{"name":"North","tier":"gold","url":"$url"}]}""",
             ))
             assertEquals(url, Sponsor("North", SponsorTier.Gold, null, null), feed.sponsors.single())
+        }
+    }
+
+    @Test fun `only PNG WebP and JPG logo paths are kept`() {
+        listOf(
+            "mark.png" to true,
+            "mark.WEBP?version=1" to true,
+            "mark.jpg#logo" to true,
+            "mark.svg?fallback=.png" to false,
+            "mark.gif" to false,
+            "mark.jpeg" to false,
+            "logo?format=jpg" to false,
+        ).forEach { (path, accepted) ->
+            val url = "https://example.org/$path"
+            val feed = requireNotNull(parseSponsorsFeed(
+                """{"version":1,"sponsors":[{"name":"North","tier":"gold","logo":"$url"}]}""",
+            ))
+            val expected = Sponsor("North", SponsorTier.Gold, if (accepted) url else null, null)
+            assertEquals(path, expected, feed.sponsors.single())
         }
     }
 
