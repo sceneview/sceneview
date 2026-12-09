@@ -20,6 +20,6 @@ Choose your target to install SceneView and render a first model.
 - [Samples](samples.md): complete demo apps.
 - [Migration guide](migration.md): update an existing integration.
 - [Troubleshooting](troubleshooting.md): symptoms and fixes.
-- [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/): generated Android reference.
+- API reference: [3D (`sceneview`)](https://sceneview.dev/api/sceneview/latest/sceneview/) and [AR (`arsceneview`)](https://sceneview.dev/api/sceneview/latest/arsceneview/), generated Android reference.
 - [Platform support](platforms.md): capabilities and retained documentation for retired packages.
 - [Changelog](changelog.md): releases grouped by minor version.

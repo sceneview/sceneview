@@ -389,7 +389,7 @@
     "line": 3,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Maintained: Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
+    "context": "description: \"Maintained: Android (Compose, Stable), Android TV, web and Compose Multiplatform desktop (Alpha). SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
   },
   {
     "file": "docs/docs/platforms.md",
@@ -1678,5 +1678,33 @@
     "version": "4.77.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 87,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Activity + XML layout \u00b7 imperative node tree built in callbacks \u00b7 `.sfb` assets (1.15 and earlier, and 1.17.1; only the open-source 1.16 reads glTF)"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 123,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 153,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "earlier read `.sfb`, and 1.17.1 is identical to 1.15. No Compose support."
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 174,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |"
   }
 ]

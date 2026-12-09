@@ -1,6 +1,6 @@
 ---
 title: Supported Platforms — SceneView 3D & AR SDK
-description: "Maintained: Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available."
+description: "Maintained: Android (Compose, Stable), Android TV, web and Compose Multiplatform desktop (Alpha). SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available."
 ---
 
 # Supported Platforms

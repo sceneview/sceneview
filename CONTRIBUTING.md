@@ -14,7 +14,7 @@ Thanks for your interest in contributing! This guide covers everything you need 
   declare no JVM toolchain, so the JDK that runs Gradle compiles them.
   `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`: Gradle uses an
   installed JDK 21, or downloads one through the foojay resolver in `settings.gradle`.
-- **Android Studio** with an Android Gradle Plugin 9.5 release (the build uses AGP 9.5.2,
+- **Android Studio** with an Android Gradle Plugin 9.5 release (the exact version is `agp` in
   `gradle/libs.versions.toml`)
 - **bash, python3 and curl** on the `PATH` for `tools/fetch-assets.sh`, which the Android,
   TV demo builds run (see [Assets](#assets)). On macOS
