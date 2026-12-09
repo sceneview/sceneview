@@ -1,5 +1,8 @@
 """Check release grouping and source-link repair without a browser or MkDocs install."""
+import contextlib
 import importlib.util
+import inspect
+import io
 from pathlib import Path
 import re
 import unittest
@@ -203,9 +206,17 @@ class PublicContentTests(unittest.TestCase):
         self.assertIn('The build moved to Android Gradle Plugin 9.4.0 on Gradle 9.7.1.', self.pages['changelog/4.35.md'])
         self.assertIn('`sceneview-swift` SPM mirror retired in favor of monorepo-direct package resolution.', self.pages['changelog/4.4.md'])
         # A new public API stays, though its label is about QA: the page names the API, not the QA run.
-        self.assertIn('`LocalARSessionProbe` hands a recorded ARCore session to every `ARSceneView` below it',
-                      self.pages['changelog/4.66.md'])
+        self.assertIn('`LocalARSessionProbe` lets one probe hand a recorded ARCore session to every `ARSceneView` below it and '
+                      'watch its frames; `ARReplayProbe` counts the frames replayed and the anchors tracking, records the frame at '
+                      'which the first plane tracked', self.pages['changelog/4.66.md'])
         self.assertNotIn('AR replay QA grades every demo on real checks.', self.pages['changelog/4.66.md'])
+        # A highlight written for the page belongs to its release and label: another release with the same label
+        # publishes its own words.
+        self.assertEqual(h('- **API consistency polish ([#1844](u)).** Tier-2 Wave-4 follow-ups bundled:', '4.12.0'),
+                         hook.HIGHLIGHTS[('4.12.0', 'API consistency polish')])
+        self.assertEqual(h('- **API consistency polish.** `Node.scale` takes a `Float` everywhere.', '4.90.0'),
+                         'API consistency polish. `Node.scale` takes a `Float` everywhere.')
+        self.assertIsNone(h('- **AR replay QA grades every demo on real checks.** The demo QA uses it.', '4.90.0'))
         self.assertEqual(h('- **HitResultNode defaults to plane-only.** Caught by the device-QA pass; `ARScene.kt` updated.'),
                          'HitResultNode defaults to plane-only.')
         self.assertEqual(h('- `ViewNode.WindowManager.resume()` now arms the retry listener. It reddened the Render Tests workflow.'),
@@ -234,7 +245,7 @@ class PublicContentTests(unittest.TestCase):
                          '"Scene ready" in QA mode.', 'as in ARMV.', 'AR replay QA grades every demo on real checks.',
                          'Demo app (SV QA build)', '(a 246 cm sofa in Will It Fit)', 'submitted for App Store review'):
             self.assertNotIn(sentence, self.text)
-        self.assertNotRegex(self.text, r'\bQA\b|qa_mode|qaMode|\bSprint-\d|\bTier-\d|(?i:follow-ups?\b|review[- ]nits?|hardening review)'
+        self.assertNotRegex(self.text, r'\bQA\b|qa_mode|qaMode|\bSprint-\d|\bTier-\d|(?i:review follow-ups?\b|review[- ]nits?|hardening review)'
                                        r'|feedback-worker|DESIGN\.md|MARKETING_VERSION|\bTODO\b|(?i:auto-merg)|marketing surfaces?'
                                        r'|AI sessions?|\bARMV\b|Will It Fit|internal asset tooling')
         # The change a bench aside qualifies still publishes.
@@ -268,7 +279,7 @@ class PublicContentTests(unittest.TestCase):
         self.assertEqual(h('- llms.txt now documents the Sprint-1 placement UX kit.'), 'llms.txt now documents the placement UX kit.')
         for note in ('- **`qa_mode` now actually freezes auto-rotation.** Details.', '- **iOS QA mode deep-link arg.** Details.',
                      '- **One QA state-pin extra instead of two ([#3455](u)).**', '- PhysicsDemo layout refined for Pixel 9 QA',
-                     '- Review-nit follow-ups from the perf PRs.', '- **Demo — Museum & Space follow-ups.** Details.',
+                     '- Review-nit follow-ups from the perf PRs.',
                      '- Post-merge Tier-2 review follow-up for the new `renderQuality`: fixed a line.',
                      '- **`DESIGN.md` now prescribes Material 3 and Apple HIG instead of a house look.** Details.',
                      # Internal tools, anywhere in the note.
@@ -290,6 +301,104 @@ class PublicContentTests(unittest.TestCase):
         # A TODO deep in a note's detail is not the note's subject.
         self.assertEqual(h('- **The docs no longer promise a camera mode the SDK cannot honor.** A `TODO(#1049)` went with it.'),
                          'The docs no longer promise a camera mode the SDK cannot honor.')
+
+    def test_tests_and_bench_findings_are_not_published(self):
+        # Test classes and counts, the maintainers' emulator, the QA state pin, the store screenshot compositor and a
+        # build "you signed off" are the bench, not the release (independent review, 2026-12-09).
+        for sentence in ('`testSearchReturnsResults`', 'Feedback (FeedbackContextTest)', '`DeepLinkRouterTest.kt` updated',
+                         'reproducible in-repo', 'the last build you signed off', 'store build can no longer be pinned',
+                         'The AR screenshot now shows the app', 'refused frames after the home hero loads are the emulator',
+                         '89 unit tests for MCP validator', '834 tests across all tools.', '(590 tests)', '2360 tests across 98 suites',
+                         'Add 63 KMP tests', 'Fix 8 MCP test regressions', 'Severity: moderate (CVSS 6.1).', 'in the same set',
+                         'What the check does not cover', 'Package name `io.github.sceneview.demo` matches the Cloud Console',
+                         '`AndroidManifest.xml` carries'):
+            self.assertNotIn(sentence, self.text)
+        self.assertIn('\n- MCP v3.4.9: `create_3d_artifact` tool.\n', self.pages['changelog/3.4.md'])
+        self.assertIn('\n- Updated MCP tool count: 22 → 26 tools.\n', self.pages['changelog/3.6.md'])
+        self.assertIn('the iOS entity-drag delta bug, and a new Engine-backed test tier that pins the transform caches',
+                      self.pages['changelog/4.17.md'])
+        h = hook.highlight
+        self.assertEqual(h('- Fixed the pose write and the drag delta (`NodeSmoothFollowTest` pins it).'),
+                         'Fixed the pose write and the drag delta.')
+        self.assertEqual(h('- MCP v3.4.9: `create_3d_artifact` tool (590 tests).'), 'MCP v3.4.9: `create_3d_artifact` tool.')
+        self.assertEqual(h('- Updated the MCP tool count: 22 → 26 tools, 2360 tests across 98 suites.'),
+                         'Updated the MCP tool count: 22 → 26 tools.')
+        for note in ('- iOS: `testSearchReturnsResults` hit the live Sketchfab API.', '- `LargeModelLoadTest` no longer fails on timing.',
+                     '- **Feedback (FeedbackContextTest):** fix stale KDoc mentioning the removed `route` key.', '- 834 tests across all tools.',
+                     '- **The demo tells you what changed since the last build *you* signed off.** Details.',
+                     '- **The grass-prim strip is now reproducible in-repo.** Details.',
+                     '- **Demo cold start: the refused frames are the emulator, not the helmet.** Details.',
+                     '- **The store build can no longer be pinned to a state.** The seam (`--es qa_state <id>`) is gone.',
+                     '- **The AR screenshot now shows the app.** It is composited by `compose.py` from a capture.',
+                     '- A flaky search test could fail unrelated PRs on a transient TLS error.',
+                     '- `postcss` bumped to 8.5.14 in the same set — resolves an XSS.',
+                     '- **What the check does not cover:** indices stored in a `data:` buffer.'):
+            self.assertIsNone(h(note), note)
+        # What only the detail says does not drop the note: "in-repo", a test class, the emulator it was checked on.
+        self.assertEqual(h('- **`ModelNode.centerOrigin` aligns the bounding box with the origin.** The in-repo demos passed a no-op.'),
+                         '`ModelNode.centerOrigin` aligns the bounding box with the origin.')
+        self.assertEqual(h('- **Snackbars no longer overlap the bottom navigation.** `DemoScaffoldTest` covers it on `emulator-5554`.'),
+                         'Snackbars no longer overlap the bottom navigation.')
+        self.assertIn('\n- Android demo snackbars no longer overlap the bottom navigation.', self.pages['changelog/4.33.md'])
+        self.assertEqual(h('- Demo app: the tabs no longer hang offline or on the emulator.'),
+                         'Demo app: the tabs no longer hang offline or on the emulator.')
+        page = hook.changelog_pages('## v4.3.6 — 2026-05-15\n\nInvestigation confirmed every surface is healthy:\n'
+                                    '- `Config.CloudAnchorMode.ENABLED` is set in `sessionConfiguration`\n\n### Changed\n\n'
+                                    '- Cloud Anchor errors now name the API restriction that refused them.\n'
+                                    '### Security — `fast-xml-parser` bumped via npm overrides ([Dependabot alert #139](u))\n\n'
+                                    '- **Severity**: moderate (CVSS 6.1).\n')['changelog/4.3.md']
+        self.assertNotIn('CloudAnchorMode', page)
+        self.assertNotIn('Severity', page)
+        self.assertIn('- Cloud Anchor errors now name the API restriction that refused them.', page)
+
+    def test_follow_ups_and_found_by_phrases(self):
+        h = hook.highlight
+        # "follow-up" is a review round only as "review follow-ups", a count of them, or a follow-up to a review or PR.
+        for note, expected in (('- **AR depth occlusion follow-ups.** `ARSceneView` now occludes models behind people.',
+                                'AR depth occlusion follow-ups. `ARSceneView` now occludes models behind people.'),
+                               ('- `ModelNode`: follow-up to the scale fix, a scaled model stays centered.',
+                                '`ModelNode`: follow-up to the scale fix, a scaled model stays centered.'),
+                               ('- Point & Ask: ask a follow-up question without leaving AR.',
+                                'Point & Ask: ask a follow-up question without leaving AR.'),
+                               ('- **Demo — Museum & Space follow-ups.** Details.', 'Demo — Museum & Space follow-ups. Details.')):
+            self.assertEqual(h(note), expected)
+        for note in ('- **Demo: Measure review follow-ups.** Details.', '- Review-nit follow-ups from the perf PRs.',
+                     '- **AR cleanup batch — 4 follow-ups.** Details.', '- Fixed two drifts (follow-up to the review).'):
+            self.assertIsNone(h(note), note)
+        self.assertEqual(h('- **`LightEstimator` robustness — 3 follow-ups to #1091 / #1095** (CORR-B audit).'), '`LightEstimator` robustness.')
+        self.assertIn('Demo — Museum & Space follow-ups.', self.pages['changelog/4.49.md'])
+        # Only a QA or review round after "after" is the bench; the change after it stays.
+        self.assertEqual(h('- Fixed a crash after rotation found in QA.'), 'Fixed a crash after rotation.')
+        self.assertEqual(h('- `ARSession` resumes after the QA-reported pause/resume race, without dropping anchors.'),
+                         '`ARSession` resumes after the pause/resume race, without dropping anchors.')
+        self.assertEqual(h('- Hardened the recording feature after a review — capped the recording at 60 s.'),
+                         'Hardened the recording feature — capped the recording at 60 s.')
+        # The 3D Scan's own review screen is not a review round.
+        self.assertEqual(h('- 3D Scan: coming back from the review screen keeps the scan.'),
+                         '3D Scan: coming back from the review screen keeps the scan.')
+        # A bench clause is cut at the last boundary before it: the clauses before it stay.
+        self.assertEqual(h('- Placement stands ahead; the reticle follows the floor; the tag turns to the camera, as in ARMV.'),
+                         'Placement stands ahead; the reticle follows the floor; the tag turns to the camera.')
+
+    def test_code_paths_are_repository_paths(self):
+        path = hook.code_path
+        for text in ('`samples/android-demo`', '`docs/docs/llms.txt`', '`react-native/`', '`~/.gradle`', '`**/*.md`',
+                     '`flutter/sceneview_flutter`', '`tools/release.sh`', '`./gradlew :sceneview:test`', '`a/b/c`',
+                     '`rememberModelInstance(loader, "models/file.glb")`'):
+            self.assertTrue(path(text), text)
+        for text in ('`setExposure(16, 1/125, 100)`', '`X.X / Y.Y MB`', '`<GeometryNode unlit={true} />`', '`/view`',
+                     '`@sceneview/sceneview-web`', '`sceneview://api`', '`text/markdown`', '`LightNode.shadowColor(_:)`',
+                     '`SceneEnvironment.showSkybox = true`', '`bounds.extents.y/2`', '`π/2`', '`sceneview.dev/open`'):
+            self.assertFalse(path(text), text)
+        # Notes the old rule dropped for a fraction, a closing tag or a member named like a script.
+        for minor, line in (('4.1', '- Exposure neutralized — `setExposure(16, 1/125, 100) → (12, 1/200, 200)`'),
+                            ('4.0', '- React Native — `<GeometryNode unlit={true} />` exposed through the JS Fabric bridge'),
+                            ('4.16', '- Sketchfab viewer — the loading sheet now shows a determinate `LinearProgressIndicator` + `X.X / Y.Y MB`'),
+                            ('4.1', '- `LightNode.shadowColor(_:)` — `DirectionalLightComponent.Shadow` has no `color` property'),
+                            ('4.40', '- Website: open any 3D model from a link at `sceneview.dev/view`.')):
+            self.assertIn('\n' + line, self.pages[f'changelog/{minor}.md'], line)
+        self.assertEqual(hook.highlight('- **Camera exposure.** `setExposure(16, 1/200, 100)` matches a sunny day.'),
+                         'Camera exposure. `setExposure(16, 1/200, 100)` matches a sunny day.')
 
     def test_bare_labels_are_not_published(self):
         # A label of three words or fewer, with no API name in it, says nothing to a visitor.
@@ -318,7 +427,27 @@ class PublicContentTests(unittest.TestCase):
         # A release whose prose opens on "**Status:** stable." publishes the sentence after it.
         self.assertIn('Critical bug fix release. All v4.1.0 consumers should upgrade.', self.pages['changelog/4.1.md'])
         h = hook.highlight
-        self.assertIsNone(h('- **Exposure neutralised** ([`ad81c52a`](u)) — `setExposure(16, 1/125, 100) → (12, 1/200, 200)`.'))
+        self.assertEqual(h('- **Exposure neutralised** ([`ad81c52a`](u)) — `setExposure(16, 1/125, 100) → (12, 1/200, 200)`.'),
+                         'Exposure neutralized — `setExposure(16, 1/125, 100) → (12, 1/200, 200)`.')
+        # A version number is news on its own.
+        self.assertEqual(h('- **Filament 1.82.0.**'), 'Filament 1.82.0.')
+        self.assertFalse(hook.fragment('Filament 1.82.0.'))
+        # A bare label that nothing marks as maintainer detail publishes nothing, and says so at generation.
+        warnings = []
+        self.assertIsNone(h('- **Samples cleanup.**', '4.6.0', warnings.append))
+        self.assertIsNone(h('- PhysicsDemo layout refined for Pixel 9 QA', '4.0.0', warnings.append))
+        # A label whose detail is maintainer detail is marked: it goes without a warning.
+        self.assertIsNone(h('- **No-key build.** The FAB is hidden in CI builds.', '4.3.0', warnings.append))
+        self.assertEqual(warnings, ['4.6.0: "Samples cleanup." publishes nothing; give the note a sentence that says what changed.'])
+        warnings = []
+        hook.changelog_pages('## v4.6.0 — 2026-05-16\n### Changed\n- **Samples cleanup.**\n- Load models faster on every device.\n',
+                             warnings.append)
+        self.assertEqual(len(warnings), 1)
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            hook.report(warnings[0])
+        self.assertEqual(stderr.getvalue(), 'changelog pages: ' + warnings[0] + '\n')
+        self.assertIn('changelog_pages(source, report)', inspect.getsource(hook.on_files))
         self.assertIsNone(h('- **No-key build.** The FAB is hidden when `apiKey == null` (App Store / no-secret CI builds).'))
         self.assertIsNone(h('- 1204 tests passing'))
         # A label too short to publish before is not brought back by its detail.
@@ -343,7 +472,8 @@ class PublicContentTests(unittest.TestCase):
         for path, page in self.pages.items():
             bullets = [line for line in page.splitlines() if line.startswith('- ')]
             self.assertEqual(len(bullets), len(set(bullets)), path)
-        self.assertEqual(self.pages['changelog/4.16.md'].count('Sketchfab viewer'), 1)
+        self.assertEqual(self.pages['changelog/4.16.md'].count('- Sketchfab viewer — models no longer float on a blank background.'), 1)
+        self.assertNotIn('- Sketchfab viewer.\n', self.pages['changelog/4.16.md'])
         page = hook.changelog_pages('## v4.9.1 — 2026-12-03\n### Fixed\n- Load models faster on every device.\n- Fix a crash on resume.\n'
                                     '## v4.9.0 — 2026-12-02\n### Added\n- Load models faster on every device.\n')['changelog/4.9.md']
         self.assertEqual(page.count('Load models faster on every device.'), 1)
@@ -364,6 +494,15 @@ class PublicContentTests(unittest.TestCase):
                                      '## v4.47.0 — 2026-09-28\n- Demo (Android): the home reads like the iOS one.\n')['changelog.md']
         self.assertIn(hook.DEMO_ONLY + ' Rolling Balls is its own demo.', index)
         self.assertIn(hook.DEMO_ONLY + ' The home reads like the iOS one.', index)
+        # A narrower scope would read as a library change: the line says "demo updates" alone.
+        index = hook.changelog_pages('## v3.1.1 — 2026-03-20\n- autopilot-demo: remove deprecated engine parameter from PlaneNode.\n')['changelog.md']
+        self.assertIn('\n    ' + hook.DEMO_ONLY + '\n', index)
+        self.assertNotIn('autopilot-demo', index)
+        for bullet in ('- Autopilot demo (Android): Remove the deprecated engine parameter from PlaneNode.',
+                       '- `autopilot-demo` drops the deprecated engine parameter from PlaneNode.'):
+            index = hook.changelog_pages('## v3.1.1 — 2026-03-20\n' + bullet + '\n')['changelog.md']
+            self.assertIn('\n    ' + hook.DEMO_ONLY + '\n', index, bullet)
+        self.assertRegex(self.pages['changelog.md'], r'3\.1\.x\]\([^)]+\) — [\d-]+\n\n    ' + re.escape(hook.DEMO_ONLY) + '\n')
 
     def test_published_text_is_american_english(self):
         spell = hook.us_spelling
@@ -376,11 +515,16 @@ class PublicContentTests(unittest.TestCase):
                          '`colour_space` and `HomeCatalogue` in [the guide](docs/colour.md) and colour.xml')
         self.assertEqual(spell('Surprise me, otherwise exercise a precise promise; COLOUR stays; four tours of your hour.'),
                          'Surprise me, otherwise exercise a precise promise; COLOUR stays; four tours of your hour.')
-        prose = re.sub(r'`[^`\n]*`|\]\([^)\n]*\)|https?://\S+', ' ', self.text)
+        # A plural noun, a quoted UI string and a camelCase identifier stay; "stylised" and "centring" change.
+        self.assertEqual(spell('The analyses run; "Replay + analyse" and “colourful rain” stay; greyScale stays.'),
+                         'The analyses run; "Replay + analyse" and “colourful rain” stay; greyScale stays.')
+        self.assertEqual(spell('A stylised model, re-centring the camera, analysed.'), 'A stylized model, re-centering the camera, analyzed.')
+        self.assertIn('"Replay + analyse" mode in the AR Recording demo.', self.pages['changelog/4.15.md'])
+        prose = re.sub(r'`[^`\n]*`|"[^"\n]*"|“[^”]*”|\]\([^)\n]*\)|https?://\S+', ' ', self.text)
         self.assertNotRegex(prose, r'(?i)\b(?:colou?rs?\w*(?<=our)|colour\w*|centre[sd]?|\w*metres?|grey\w*|catalogue[sd]?|analogue'
                                    r'|\w*(?:neutral|normal|organ|recogn|stabil|standard|summar|synchron|linear|parameter|optim|initial'
-                                   r'|serial|visual|custom|ellips)is(?:e[sd]?|ing|ation)|behaviour\w*|favour\w*|honour\w*|labell\w*'
-                                   r'|cancell(?:ed|ing)|artefacts?|analys(?:e|ed|ing))\b')
+                                   r'|serial|visual|custom|ellips|styl)is(?:e[sd]?|ing|ation)|behaviour\w*|favour\w*|honour\w*|labell\w*'
+                                   r'|cancell(?:ed|ing)|artefacts?|analys(?:e|ed|ing)|centring)\b')
 
     def test_removed_references_leave_no_punctuation(self):
         h = hook.highlight
