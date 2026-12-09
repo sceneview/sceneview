@@ -249,7 +249,8 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
   assert.match(spatialSource, /addEventListener\('click', \(\) => \{ userHasInteracted = false; fit\(true, \{ resetAngle: true \}\); \}\)/);
 });
 test('home media and main-page static content satisfy the visitor contract', () => {
-  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+  // The floor wording is the only fixed star figure allowed; it never overstates the live count.
+  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file).replace(/more than 1,300 stars on GitHub/g,''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
@@ -272,7 +273,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
-  assert.match(home, /cosmos-galaxy\.webp/);
+  assert.match(home, /android-cosmos\.webp/);
   assert.match(home, /id="mcp-pick"/);
   assert.match(home, /verified-logos-wall/);
   assert.match(home, /id="fund"/);
@@ -374,5 +375,6 @@ test('demo catalogue balances six interactive entries in its primary grid', () =
   const demos=read('demos/index.html');
   const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];
   assert.equal((main.match(/<article\b/g)||[]).length,6);
-  for(const name of ['playground','open-model','geometry','ar-viewer']) assert.ok(demos.includes(`/assets/demos-v4/thumb-${name}.webp`));
+  for(const name of ['playground','web-demo','open-model','geometry-demo','showcase','scene-lab']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
+  assert.doesNotMatch(demos,/demos-v4\/thumb-/);
 });

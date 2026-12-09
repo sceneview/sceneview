@@ -259,7 +259,11 @@ fun ModelViewerDemo(
     // sheet opened from the Park can open a model directly (#3828) — it used to
     // offer only the Damaged Helmet there — and coming back from a scene finds the model the
     // user left rather than the default.
-    var selectedModel by remember { mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first()) }
+    // Saveable by key so the standalone viewer (no [homeState]) still shows the user's model
+    // when they come back from View in AR, whose screen replaced this one (#5572).
+    var selectedModel by rememberSaveable(stateSaver = BundledViewerModelSaver) {
+        mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
+    }
     SideEffect { homeState?.selectedModel = selectedModel }
     val openModel: (BundledViewerModel) -> Unit = {
         selectedModel = it
@@ -270,6 +274,12 @@ fun ModelViewerDemo(
         ModelViewerMode.Multi -> MultiModelSection(onBack, mode, onModeChange, openModel)
     }
 }
+
+/** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
+internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
+    save = { it.key },
+    restore = { key -> BUNDLED_VIEWER_MODELS.firstOrNull { it.key == key } },
+)
 
 /** The approved showcase, in picker order. Every model opens offline. */
 internal val BUNDLED_VIEWER_MODELS = listOf(

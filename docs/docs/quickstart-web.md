@@ -11,7 +11,7 @@ your target browsers before adopting it.
 
 ![A KitchenAid stand mixer rendered in the SceneView browser demo](assets/images/web-demo-browser.jpg)
 
-[Open the Web demo](/web-demo/) · Capture from the browser demo.
+*The KitchenAid stand mixer in the SceneView web demo.* [Open the Web demo](/web-demo/)
 
 ## Install
 
@@ -58,7 +58,7 @@ different API; its methods cannot be mixed with this package.
 | `viewer.setEnvironment(iblUrl)` | Apply a Filament KTX environment |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment and skybox |
 | `viewer.setAutoRotate(enabled)` | Toggle camera auto-rotation |
-| `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in metres |
+| `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in meters |
 | `viewer.fitToModels(margin)` | Frame loaded content |
 | `viewer.dispose()` | Release the viewer when the page/component leaves |
 
@@ -79,7 +79,7 @@ parent/child relationships and `destroy()`. Use `viewer.hitTest(x, y)` with canv
 coordinates to pick nodes.
 
 Gaussian splats accept INRIA binary little-endian `.ply` and Niantic `.spz` files.
-The Web renderer currently uses isotropic billboards and degree-zero colour.
+The Web renderer currently uses isotropic billboards and degree-zero color.
 WebXR features depend on browser/device capabilities and are separate from this model
 viewer setup.
 

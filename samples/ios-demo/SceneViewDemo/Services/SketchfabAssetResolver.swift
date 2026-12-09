@@ -34,10 +34,6 @@ actor SketchfabAssetResolver {
     /// constant churn can't silently fill half a gigabyte of user storage.
     static let maxCacheBytes: Int64 = 250 * 1024 * 1024
 
-    /// Permissible bounding-sphere radius window, in metres.
-    static let minBoundsRadiusMeters: Float = 0.05
-    static let maxBoundsRadiusMeters: Float = 5.0
-
     /// Cache subdirectory the bundled fallbacks are staged into, directly under
     /// the streamed-download root. Both paths hand back a `URL`, so this
     /// directory name is the only thing that distinguishes them — see

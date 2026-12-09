@@ -2,16 +2,16 @@
 @scope (:root:has(body[data-sheet-privacy])) {
 .privacy-page{padding-top:0;}
 .privacy-hero{padding:calc(var(--space-4) * 20) 0 var(--space-48);text-align:left;position:relative;overflow:hidden;}
-.privacy-hero__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
+.privacy-hero__container{max-width:840px;margin:0 auto;padding:0 var(--gutter);}
 .privacy-hero__title{margin-bottom:var(--space-12);}
 .privacy-hero__updated{font:var(--web-body);color:var(--text-dim);}
-.privacy-content{max-width:var(--grid);margin:0 auto;padding:var(--space-48) var(--gutter) calc(var(--space-4) * 20);}
+.privacy-content{max-width:840px;margin:0 auto;padding:var(--space-48) var(--gutter) calc(var(--space-4) * 20);}
 .privacy-content h2{margin-top:calc(var(--space-4) * 10);margin-bottom:var(--space-12);padding-bottom:var(--space-8);border-bottom:1px solid var(--hairline);}
 .privacy-content h2:first-of-type{margin-top:0;}
 .privacy-content h3{margin-top:var(--space-24);margin-bottom:var(--space-8);}
-.privacy-content p{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-12);}
+.privacy-content p{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-12);max-width:none;}
 .privacy-content ul{padding-left:var(--space-24);margin-bottom:var(--space-16);list-style:disc;}
-.privacy-content li{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-8);}
+.privacy-content li{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-8);max-width:none;}
 .privacy-content table{border-collapse:collapse;width:100%;margin:var(--space-16) 0;font:var(--web-body);border-radius:var(--radius-card);overflow:hidden;border:1px solid var(--hairline);}
 .privacy-content th{padding:var(--space-12) var(--space-16);text-align:left;color:var(--text-dim);border-bottom:1px solid var(--hairline);}.privacy-content td{padding:var(--space-12) var(--space-16);text-align:left;color:var(--text-dim);border-bottom:1px solid var(--hairline);}
 .privacy-content th{background:var(--surface);font:var(--web-body);color:var(--text);}

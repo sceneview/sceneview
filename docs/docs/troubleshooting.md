@@ -76,7 +76,7 @@ textures encoded as `EXT_texture_webp` (`image/webp`): they log
 `Missing texture provider for image/webp` while the model renders untextured
 on Android and the web.
 
-**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`
+**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`
 re-encodes WebP textures to PNG with Android's own decoder before handing the asset to Filament;
 `sceneview-web` does the same in the browser (`createImageBitmap` → canvas → PNG) before
 `createAsset`. Either way a WebP-textured glTF loads with its textures. This costs one decode +
@@ -89,7 +89,7 @@ untextured; the rest of the model loads. On the web, separate `.webp` files are 
 converted (logged too): only images embedded in a GLB buffer view or in a `data:` URI are. A
 resource you feed yourself later with `resourceLoader.addResourceData` is not converted either.
 
-On the web there is one more caveat: a canvas 2D context stores premultiplied colour, so a texture
+On the web there is one more caveat: a canvas 2D context stores premultiplied color, so a texture
 with *partial* transparency comes back with rounding error in its low-alpha texels. Fully opaque
 textures round-trip exactly.
 
@@ -108,12 +108,13 @@ loads **untextured or broken**. `ModelLoader` now checks it before any Filament 
 unsupported extensions under the `ModelLoader` tag and loads the model as before.
 
 The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in exports from
-generation or optimisation pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
+generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
-**Fix:** re-export with PNG, JPEG or KTX2 textures and `EXT_meshopt_compression`, e.g.
-`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress webp` (SceneView converts
-WebP for you) or `--texture-compress ktx2`.
+**Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
+(or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
+`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
+(`optimize` writes `EXT_meshopt_compression` by default).
 
 ### Black screen / no rendering
 
@@ -169,7 +170,7 @@ modelLoader.loadModelInstanceAsync("models/helmet.glb") { instance ->
 
 ### AR session fails to start
 
-If the AR session never initialises or immediately throws an exception:
+If the AR session never initializes or immediately throws an exception:
 
 1. **Camera permission.** `ARSceneView` requires `android.permission.CAMERA`. Inside a
    `ComponentActivity`, `ARSceneView`'s default `permissionHandler` requests it automatically;
@@ -213,7 +214,7 @@ If the AR session never initialises or immediately throws an exception:
 ### Low FPS / jank
 
 - **Reduce polygon count.** Use decimated or LOD versions of your models. Tools like Blender or
-  `gltfpack` can optimise meshes.
+  `gltfpack` can optimize meshes.
 - **Compress textures.** Convert textures to KTX2 with Basis Universal compression. This reduces
   GPU memory bandwidth and upload time.
 - **Limit lights.** Each additional dynamic light adds rendering cost. One directional main light
@@ -228,8 +229,6 @@ If the AR session never initialises or immediately throws an exception:
 - **Share the engine.** With default factories, `rememberEngine()` already shares a single
   process-wide `Engine` across screens. Avoid passing custom per-screen `engineCreator` /
   `eglContextCreator` factories unless you intentionally want separate engines.
-- **Use `scaleToUnits`.** Models exported at real-world scale (e.g. a building at 50 m) allocate
-  large bounding volumes. Set `scaleToUnits` on `ModelNode` to normalise them.
 - **Dispose unused instances.** When a model is no longer displayed, make sure its `ModelInstance`
   is not held in a long-lived reference. Let the composable lifecycle handle disposal, or call
   `modelLoader.destroyModel(instance.model)` (and `modelNode.destroy()` for a `ModelNode`) in

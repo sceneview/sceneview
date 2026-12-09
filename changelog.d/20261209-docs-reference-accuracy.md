@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Reference docs match ARCore, Jetpack XR and the SDK.** AR recording and testing no longer promise deterministic replay (ARCore re-runs tracking on playback), the Android XR page lists Jetpack XR SceneCore and Runtime 1.0.0 and Compose for XR 1.0.0-rc01, and the performance and troubleshooting guides drop a wrong frame rate, a "cached" `getUpdatedPlanes()` call, an overdraw tool that does not see the 3D scene and a `scaleToUnits` memory tip.

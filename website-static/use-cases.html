@@ -86,7 +86,7 @@
           <a class="uc-index__item card" href="#room-outline">
 
             <span class="uc-index__title">A room outline for a listing</span>
-            <span class="uc-index__who">An estate agent who wants a shape next to the photos.</span>
+            <span class="uc-index__who">A real estate agent who wants a shape next to the photos.</span>
           </a>
         </nav>
       </div>
@@ -100,7 +100,7 @@
 
           <div>
             <h2 class="uc-case__title">Remember how the room looked</h2>
-            <p class="uc-case__who">A tenant gets the keys to an empty flat and wants to keep how each room looked that day, to look at again when they move out.</p>
+            <p class="uc-case__who">A tenant gets the keys to an empty apartment and wants to keep how each room looked that day, to look at again when they move out.</p>
           </div>
         </div>
 
@@ -128,7 +128,6 @@
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
                 <li>The SDK plays the recording back through the camera view. The 3D room you can turn around in the picture is demo code you can copy, not one SDK call.</li>
-                <li>On iPhone, where the SDK is <a href="/docs/end-of-life/">end of life</a>, it records a video of the walk and nothing more. The iPhone demo has its own scan and 3D replay, also as sample code.</li>
                 <li>The file the Android code records plays back on Android phones, not on an iPhone.</li>
               </ul>
             </div>
@@ -177,7 +176,6 @@
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRerunDemo.kt" target="_blank" rel="noopener">ARRerunDemo.kt</a>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunScan.kt" target="_blank" rel="noopener">RerunScan.kt</a>
             <a href="https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RerunReplayScene.kt" target="_blank" rel="noopener">Recorded room replay</a>
-            <a href="https://github.com/sceneview/sceneview/tree/main/samples/ios-demo/SceneViewDemo/Views/Demos/Rerun" target="_blank" rel="noopener">iOS demo: Rerun/</a>
           </p>
         </div>
       </article>
@@ -196,8 +194,8 @@
           <div class="uc-case__side">
           <figure class="uc-shot">
             <div class="uc-shot__frame">
-              <img class="uc-shot__img uc-shot__img--light" src="assets/demos/use-case-room-size-light.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square metres." loading="lazy">
-              <img class="uc-shot__img uc-shot__img--dark" src="assets/demos/use-case-room-size-dark.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square metres." loading="lazy">
+              <img class="uc-shot__img uc-shot__img--light" src="assets/demos/use-case-room-size-light.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square meters." loading="lazy">
+              <img class="uc-shot__img uc-shot__img--dark" src="assets/demos/use-case-room-size-dark.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square meters." loading="lazy">
             </div>
             <figcaption>The same replay, top of the screen. The last line is the room: two lengths and the floor they make.</figcaption>
           </figure>
@@ -211,15 +209,14 @@
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay reads the room off the scan and shows it as <code>Room 3.9 &times; 3.8 m &middot; 15 m&sup2;</code> &mdash; the rectangle that fits the floor, squared to the walls.</li>
-                <li><strong>In your own app:</strong> the phone hands you every patch of floor it has found, with its outline in metres. Adding them up is a dozen lines.</li>
+                <li><strong>In your own app:</strong> the phone hands you every patch of floor it has found, with its outline in meters. Adding them up is a dozen lines.</li>
               </ul>
             </div>
 
             <div class="uc-block card">
               <h3 class="uc-block__title">What it does not do</h3>
               <ul class="uc-list uc-list--limits">
-                <li>It is an estimate, never a surveyed figure. It grows as you walk, and floor hidden under a bed or a sofa is not counted until the camera has seen it.</li>
-                <li>Room measurements are estimates. Check dimensions on site before making fitting decisions.</li>
+                <li>It is an estimate, never a surveyed figure: check dimensions on site before making fitting decisions. It grows as you walk, and floor hidden under a bed or a sofa is not counted until the camera has seen it.</li>
                 <li>The rectangle is demo code to copy. The code below uses the SDK alone and counts the floor the camera has seen, which is a different, smaller figure.</li>
               </ul>
             </div>
@@ -228,7 +225,7 @@
         </div>
 
         <div class="uc-code">
-          <p class="uc-code__intro">The smallest version: add up the floor the phone has found so far and show it in square metres.</p>
+          <p class="uc-code__intro">The smallest version: add up the floor the phone has found so far and show it in square meters.</p>
           <div class="code-card code-card--kotlin card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
@@ -297,7 +294,7 @@
 
           <div>
             <h2 class="uc-case__title">A room outline for a listing</h2>
-            <p class="uc-case__who">An estate agent wants the shape of the living room, with its two lengths, to put next to the photos.</p>
+            <p class="uc-case__who">A real estate agent wants the shape of the living room, with its two lengths, to put next to the photos.</p>
           </div>
         </div>
 
@@ -317,7 +314,7 @@
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay draws the outline of the floor with its two lengths, and a <strong>Map</strong> button turns the view to look at the room from straight above.</li>
-                <li><strong>In your own app:</strong> the corners of the floor, in metres, ready to draw at any size.</li>
+                <li><strong>In your own app:</strong> the corners of the floor, in meters, ready to draw at any size.</li>
               </ul>
             </div>
 
@@ -327,7 +324,6 @@
                 <li><strong>There is no plan to download.</strong> Neither the SDK nor the demo writes a PDF, an image or a drawing file of the outline. Today the way to put it in a listing is a screenshot of the view from above.</li>
                 <li>The demo can share the scan as a 3D file (<code>.glb</code>, <code>.ply</code>, <code>.rrd</code>) for people who work in a 3D tool. That is a model of the room, not a plan.</li>
                 <li>The outline follows what the camera saw: it is ragged where furniture stands against a wall, and it has no doors or windows.</li>
-                <li>The iPhone demo has the view from above, without the two lengths.</li>
               </ul>
             </div>
           </div>
@@ -352,7 +348,7 @@
 <span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.polygon
 
-<span class="uc-syn-comment">/** The corners of one floor patch on the ground, in metres: x across, y deep. */</span>
+<span class="uc-syn-comment">/** The corners of one floor patch on the ground, in meters: x across, y deep. */</span>
 <span class="syn-pink">fun</span> <span class="syn-purple">Plane</span>.<span class="syn-blue">outline</span>(): <span class="syn-purple">List</span>&lt;<span class="syn-purple">Offset</span>&gt; {
     <span class="syn-pink">val</span> local = polygon
     <span class="syn-pink">return</span> <span class="syn-purple">List</span>(local.<span class="syn-blue">limit</span>() / <span class="syn-orange">2</span>) { i -&gt;
@@ -413,7 +409,7 @@
       <!-- ===== TRY IT ===== -->
       <section class="uc-try">
         <h2 class="uc-try__title">Try it on your phone</h2>
-        <p class="uc-try__text">The scan and its replay are in the SceneView demo app, under <strong>3D Scan</strong>. It comes with a recorded room, so you can look around before scanning your own.</p>
+        <p class="uc-try__text">The scan and its replay are in the SceneView Demo app, under <strong>3D Scan</strong>. It comes with a recorded room, so you can look around before scanning your own.</p>
         <div class="uc-try__actions actions">
           <a class="uc-btn uc-btn--primary button btn btn--primary" href="/open/?demo=ar-rerun" target="_blank" rel="noopener">Open it in the demo app</a>
           <a class="uc-btn button btn btn--secondary" href="/rerun/">Replay a session in the browser</a>
@@ -430,7 +426,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>

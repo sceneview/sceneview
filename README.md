@@ -17,9 +17,9 @@
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
 Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
-inside Android Compose or the browser without embedding a game engine. Powered by Google Filament,
-the maintained Apache 2.0 successor to Sceneform, with an official MCP server for AI coding
-assistants.
+inside Android Compose or the browser without embedding a game engine. SceneView is the maintained
+Apache 2.0 successor to Sceneform, powered by Google Filament, with an official MCP server for AI
+coding assistants.
 
 | Building with | Entry point | Start here |
 |---|---|---|
@@ -176,14 +176,14 @@ npx -y sceneview-mcp
 claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 ```
 
-- **Codex / ChatGPT:** [SceneView plugin](agents/OPENAI-PLUGIN.md).
+- **Codex:** `codex mcp add sceneview -- npx -y sceneview-mcp`. **ChatGPT:** register `https://mcp.sceneview.dev/mcp` as a connector in developer mode ([details](mcp/README.md#use-as-a-remote-connector)).
 - **Claude Code:** marketplace `sceneview/claude-marketplace`, plugin `sceneview@sceneview` (skills `sceneview` and `sceneview-web`); configure MCP separately with the command above.
 - **Cursor:** [plugin](.cursor-plugin/plugin.json) with skills, [Kotlin rule](agents/cursor/sceneview.mdc) and MCP.
 - **Gemini CLI:** `gemini extensions install https://github.com/sceneview/sceneview`.
 - **Other assistants:** copy [the app-project snippet](agents/AGENTS-snippet.md) into your project's instructions.
 
 MCP can validate code, look up APIs, search models, analyze a project, generate a 3D model
-(Meshy, Tripo, TRELLIS or parametric), preview it with `view_3d_model`, and show it in AR at real size with `show_in_space`.
+(Meshy, Tripo, TRELLIS or parametric), preview it with `view_3d_model`, and show a box of given dimensions in AR at real size with `show_in_space`.
 Code and documentation tools need no key; AI generation uses your provider key. Parametric generation needs no key.
 Without MCP: [complete API reference](https://sceneview.dev/llms.txt) (about 670 kB),
 [compact overview](https://sceneview.dev/llms-full.txt) (about 15 kB); the filenames reverse the usual convention.
@@ -237,8 +237,6 @@ Recurring contributions fund bug fixes, Filament updates, documentation and rele
 Sponsorship supports shared maintenance. It does not include a support contract or priority on issues. Thank you to everyone who contributes code, reports bugs, improves the docs or sponsors SceneView.
 
 Questions about SceneView in your product: [hello@sceneview.dev](mailto:hello@sceneview.dev).
-
-<a href="https://opencollective.com/sceneview"><img src="https://opencollective.com/sceneview/organizations.svg?avatarHeight=56&width=830" alt="Logos of the companies sponsoring SceneView on Open Collective"></a>
 
 <a href="https://opencollective.com/sceneview"><img src="https://opencollective.com/sceneview/individuals.svg?avatarHeight=40&width=830&button=false" alt="Avatars of the people backing SceneView on Open Collective"></a>
 

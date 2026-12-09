@@ -21,18 +21,19 @@ test('the five primary pages share one navigation and accurate platform labels',
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    // The only fixed star figure allowed is the floor wording; everything else stays dynamic.
+    assert.doesNotMatch(staticHtml(html).replace(/more than 1,300 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
   assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
-  assert.match(home, /Web \+ Desktop <b>Alpha/);
+  assert.match(home, /Android TV, web and desktop <b>Alpha/);
 });
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
   const apps = JSON.parse(read('assets/data/apps.json'));
-  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Forty','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
   for (const file of ['index.html','companies.html']) {
@@ -45,7 +46,86 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   // Every store entry says which build was checked, when, and what was found.
   for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
   assert.ok(apps.every(app => !('record' in app)));
+  // AR claims that were false on the live site stay out: Scene Viewer's intent closes on open
+  // (google/model-viewer#5210), and WebXR is not in the published web package or the web demo.
+  assert.doesNotMatch(read('view.html'), /arvr\.google\.com|googlequicksearchbox/);
+  const repo = (path) => readFileSync(resolve(root, '..', path), 'utf8');
+  for (const text of [home, repo('llms.txt'), repo('docs/docs/llms-full.txt'), repo('docs/docs/sceneform-replacement.md')]) {
+    assert.doesNotMatch(text, /WebXR is experimental|Safari iOS 18\+|Firefox Reality/);
+  }
+  // A store link reads "on Google Play" only when it goes to Google Play.
+  assert.match(read('assets/site-data.js'), /\/\^https:\\\/\\\/play\\\.google\\\.com\\\/\/\.test\(item\.url\)/);
+  // Forty rests on its developer's word, and the entry names that source and its date.
+  const forty = apps.find(app => app.name === 'Forty');
+  assert.equal(forty.evidence, 'Confirmed by its developer');
+  assert.match(forty.links[0].check, /the Forty team confirmed in .*20\d\d/);
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
+  // Safie rests on a public talk only: no Google Play build is claimed until one is checked.
+  const safie = apps.find(app => app.name === 'Safie Viewer');
+  assert.equal(safie.evidence, 'Public conference talk');
+  assert.doesNotMatch(JSON.stringify(safie), /play\.google\.com|Play build/);
+  assert.match(read('assets/site-data.js'), /startsWith\('Public conference'\) \? `\$\{item\.name\} conference talk`/);
+});
+
+test('public pages carry no working notes, dead fallbacks or links that hide their destination', () => {
+  const { readdirSync } = require('node:fs');
+  const pages = (dir) => readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(entry => {
+    const rel = dir ? dir + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) return ['api', 'node_modules', 'js'].includes(rel) ? [] : pages(rel);
+    return entry.name.endsWith('.html') ? [rel] : [];
+  });
+  for (const file of pages('')) {
+    const html = read(file);
+    // Maintainer notes and a link text that says nothing about where it goes.
+    for (const [, note] of html.matchAll(/<!--([\s\S]*?)-->/g)) {
+      assert.doesNotMatch(note, /uncomment once|not yet published|gh api |edit the three together/i, file);
+    }
+    assert.doesNotMatch(html, />\s*Click here\s*</i, file);
+    // A footer that links the 3D API reference links the AR one next to it.
+    if (html.includes('href="/api/sceneview/latest/sceneview/">API reference</a>')) assert.match(html, /href="\/api\/sceneview\/latest\/arsceneview\/">AR API reference</, file);
+    // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
+    assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
+    // A preload must name a file the page uses.
+    for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
+      assert.ok(html.split(href).length > 2, file + ' preloads ' + href + ' without using it');
+    }
+  }
+  // "Dependency source" links open the build file that declares SceneView, not a repository root.
+  for (const app of JSON.parse(read('assets/data/apps.json')).filter(app => app.evidence === 'Public build dependency')) {
+    assert.match(app.links[0].url, /\/blob\/[^/]+\/.+\.(?:toml|kts)$/, app.name);
+  }
+  // Short links land on what they announce.
+  const goWeb = read('go/web/index.html');
+  assert.doesNotMatch(goWeb, /sceneview\.dev\/preview\//);
+  assert.equal(goWeb.match(/https:\/\/sceneview\.dev\/web-demo\//g).length, 4);
+  assert.doesNotMatch(read('go/codex/index.html'), /href="\/go\/">Pick another assistant/);
+  assert.match(read('ai-3d.html'), /<a href="\/docs\/ai-agents\/" class="ai3d-cta__btn ai3d-cta__btn--white/);
+  // Private vulnerability reporting is enabled on the repository: the link is live, not commented out.
+  assert.match(staticHtml(companies), /href="https:\/\/github\.com\/sceneview\/sceneview\/security\/advisories\/new"/);
+  // Draft text and dead viewer calls on the platforms page.
+  const platforms = read('platforms-showcase.html');
+  assert.doesNotMatch(platforms, /in one paragraph|SVSceneGate|data-scene-src/);
+  assert.match(platforms, /<h1>Maintained and retired platforms<\/h1>/);
+  // web.html: no interface note or implementation aside in the product copy.
+  assert.doesNotMatch(read('web.html'), /Long code lines scroll|separate internal helper/);
+  // The scene lab clears to a color token that exists.
+  const lab = read('scene-lab.html');
+  assert.doesNotMatch(lab, /--lab-stage/);
+  assert.match(read('assets/v2.css'), /--stage:#/);
+  // The embed preview accepts only what sceneview.js renders.
+  assert.doesNotMatch(read('preview/embed.html'), /usdz\)/);
+  // Catalogue tiles keep their full product name, and the viewer titles a catalogue model with it.
+  const view = read('view.html');
+  assert.doesNotMatch(view, /<span> /);
+  assert.match(view, /<span>Ultimate Ears BOOM speaker<small>/);
+  assert.match(view, /var fileName = catalogueLabel\(modelUrl\) \|\| fileNameOf\(modelUrl\);/);
+  // The two-column /shopify/ layout is not overridden by the one-column base rule placed after it.
+  const css = read('assets/v2.css');
+  const base = css.indexOf('body[data-sheet-shopify] :is(.workflow,.faq,.shopify-concierge) { display:grid;');
+  const wide = css.indexOf('body[data-sheet-shopify] .shopify-concierge,body[data-sheet-shopify] .workflow,body[data-sheet-shopify] .faq {');
+  assert.ok(base > 0 && wide > base, 'the one-column base rule must precede the 900px two-column rule');
+  // Bordered intro cards keep an inner padding.
+  assert.doesNotMatch(css, /\.vp-container>\.page-intro\{padding:var\(--space-24\) 0;\}|\.recording-page>\.page-intro\{padding-inline:0;\}/);
 });
 
 test('the demo and reference pages are real pages again, reachable from the current site', () => {
@@ -382,6 +462,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
   assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
   assert.equal(tiers.children[0].children[3].href, 'https://opencollective.com/sceneview/contribute/backer-42', 'Open Collective tier pages need slug-legacyId');
+  assert.match(status.textContent, /does not buy support, private features or priority on issues/, 'live tiers replace the static note, so the status line must keep what a sponsorship does not buy');
   assert.equal(members.children.length, 1);
   assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
   assert.equal(members.children[0].children[0].textContent, 'Backer');
@@ -425,14 +506,43 @@ test('product catalogue copy matches its unique sample cards', () => {
   assert.equal(cards.length, 63);
   assert.equal(new Set(cards.map(match => match[1])).size, cards.length);
   for (const html of [viewer, read('playground.html')]) {
-    assert.match(html, new RegExp(`\\b${cards.length} real products\\b`));
-    assert.doesNotMatch(html, /\b(?:59|61) real products\b/);
+    assert.match(html, new RegExp(`\\b${cards.length} models\\b`));
+    // The count includes samples, museum pieces and a sci-fi drone: never call all of them real products.
+    assert.doesNotMatch(html, /\b\d+ real products\b/);
   }
+  // Catalogue tiles carry no USDZ, so AR is promised on Android only.
+  assert.doesNotMatch(viewer, /in AR on your phone/);
+});
+
+test('public claims stay within what ships and what is measured', () => {
+  const ai3d = read('ai-3d.html'), web = read('web.html'), geometry = read('geometry-demo.html');
+  // The MCP terminal shows the server's real stderr banner, never an invented tool count.
+  assert.doesNotMatch(ai3d, /tools available|MCP server started/);
+  const banner = ai3d.match(/\[sceneview-mcp\] ([^<]+)</)[1];
+  const mcpSource = readFileSync(resolve(__dirname, '../mcp/src/index.ts'), 'utf8').replace(/`\s*\+\s*`/g, '');
+  assert.ok(mcpSource.includes('`[sceneview-mcp] ' + banner + '`'), banner);
+  assert.doesNotMatch(ai3d, /Live demos of AI-powered 3D model generation/);
+  // sceneview-web on npm has no WebXR and no Kotlin/JS artifact on Maven Central.
+  for (const html of [web, home]) assert.doesNotMatch(html, /Kotlin\/JS package|WebXR placement/);
+  assert.doesNotMatch(web, /~210 KB|~50 lines|One Line 3D|Fully supported/);
+  // Geometry is a hand-written WebGL2 sketch: it must not claim SceneView.
+  assert.doesNotMatch(geometry, /Powered by <a href="https:\/\/sceneview\.dev"|SceneView procedural 3D geometry renderer/);
+  assert.match(geometry, /Standalone WebGL2 sketch/);
+  assert.match(read('demos/index.html'), /except Geometry, a standalone WebGL2 sketch/);
+  assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
+  // Home: no AR physics, the allowed star wording, and only two donation buttons.
+  assert.doesNotMatch(home, /ARCore physics|hallucinating/);
+  assert.match(home, /more than 1,300 stars on GitHub/);
+  const fund = home.match(/<div class="fund-actions">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual([...fund.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
+  // Open Collective backers are people only.
+  assert.doesNotMatch(read('sponsors.html'), /people and companies/);
+  assert.match(read('js/sceneview.js'), /@license Apache-2\.0/);
 });
 
 test('SDK telemetry and public website analytics are disclosed separately', () => {
   assert.match(companies, /Zero SDK telemetry/);
-  assert.match(companies, /libraries send nothing[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
+  assert.match(companies, /SDK libraries collect nothing; the web package fetches its default lighting from the SceneView website \(its GitHub Pages address or sceneview\.dev, depending on the release\)[\s\S]*?href="#data"[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 
@@ -556,6 +666,101 @@ test('/open/ initializes route without TDZ, shares one viewer across drops and g
   assert.ok(revoked.includes('blob:1'));
 });
 
+test('/open/ downloads a linked model once, and a phone opts in before the download', async () => {
+  const script = read('open/index.html').match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace("await import('../js/qrcode-min.js')", "Promise.resolve({renderQrSvg:()=>''})");
+  // A minimal GLB: 12-byte header, then the JSON chunk.
+  const glb = gltf => {
+    let json = new TextEncoder().encode(JSON.stringify(gltf));
+    const pad = (4 - json.length % 4) % 4, out = new Uint8Array(20 + json.length + pad), view = new DataView(out.buffer);
+    view.setUint32(0, 0x46546C67, true); view.setUint32(4, 2, true); view.setUint32(8, out.length, true);
+    view.setUint32(12, json.length + pad, true); view.setUint32(16, 0x4E4F534A, true);
+    out.set(json, 20); out.fill(0x20, 20 + json.length);
+    return out.buffer;
+  };
+  async function open(buffer, {still = false, gate = async () => {}} = {}) {
+    const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
+    const elements = new Map(), getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
+    const order = [], loaded = [], winEvents = {};
+    let blobN = 0;
+    const scope = {
+      location:{search:'?url=https%3A%2F%2Fexample.com%2Fcar.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Fcar.glb', hash:'', replace(){}},
+      navigator:{userAgent:'Desktop', platform:'MacIntel', maxTouchPoints:0},
+      URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL(){}}),
+      Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
+      setTimeout, clearTimeout, atob, btoa,
+      window:{addEventListener(t, cb){ winEvents[t] = cb; }},
+      document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:() => { const el = {}; queueMicrotask(() => el.onload?.()); return el; }},
+      SVSceneGate:{still:() => still, wait(){ order.push('gate'); return gate(); }},
+      SceneView:{async create(){ return {async loadModel(u){ loaded.push(u); }}; }},
+      fetch:async u => { order.push('fetch ' + u); return {ok:true, arrayBuffer:async () => buffer}; }
+    };
+    scope.window.SVSceneGate = scope.SVSceneGate; scope.window.SceneView = scope.SceneView;
+    runInNewContext(`(async () => {\n${script}\n})()`, scope);
+    for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+    return {order, loaded, winEvents, status: getEl('viewer-status-text').textContent, source: () => getEl('viewer-source').textContent};
+  }
+  // Self-contained GLB: one download, and the viewer gets those bytes.
+  let run = await open(glb({asset:{version:'2.0'}, buffers:[{byteLength:0}]}));
+  assert.deepEqual(run.order.filter(o => o.startsWith('fetch')), ['fetch https://example.com/car.glb']);
+  assert.deepEqual(run.loaded, ['blob:1']);
+  assert.doesNotMatch(run.source(), /3MF/, 'a GLB is not labelled as a converted 3MF');
+  // A GLB that points at an external texture keeps its URL, so the texture still resolves.
+  run = await open(glb({asset:{version:'2.0'}, images:[{uri:'paint.png'}]}));
+  assert.deepEqual(run.loaded, ['https://example.com/car.glb']);
+  // A phone: the opt-in comes before the download.
+  run = await open(glb({asset:{version:'2.0'}}), {still: true});
+  assert.equal(run.order[0], 'gate');
+  assert.equal(run.order[1], 'fetch https://example.com/car.glb');
+  // A file dropped while the link waits on the opt-in: after the tap, only the file loads.
+  let openGate;
+  const pending = new Promise(r => { openGate = r; });
+  run = await open(glb({asset:{version:'2.0'}}), {still: true, gate: () => pending});
+  assert.match(run.status, /Select View in 3D/);
+  const dropped = glb({asset:{version:'2.0'}});
+  run.winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'dropped.glb', arrayBuffer:async () => dropped}]}});
+  for (let i = 0; i < 4; i++) await new Promise(setImmediate);
+  openGate();
+  for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+  assert.equal(run.order.filter(o => o.startsWith('fetch')).length, 0, 'the superseded link never downloads');
+  assert.deepEqual(run.loaded, ['blob:1']);
+  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
+  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
+});
+
+test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
+  // The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
+  const rule = (css, selector) => {
+    const at = css.indexOf(selector + '{');
+    assert.ok(at >= 0, `missing rule ${selector}`);
+    const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
+    return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
+  };
+  // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
+  // took the whole frame and pushed the canvas below it, out of sight (embed: y = 798, preview: y = 1,353).
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
+    const poster = rule(read(sheet), `${frame}>.scene-poster`);
+    assert.equal(poster.position, 'absolute', sheet);
+    assert.equal(poster.inset, '0', sheet);
+    assert.equal(poster['object-fit'], 'scale-down', `${sheet}: the 256 px poster is never enlarged`);
+  }
+  // The button rule sits next to `.scene-activate` in v2.css: in the page sheets an earlier layer loses to it.
+  const v2 = read('assets/v2.css');
+  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate';
+  assert.deepEqual(rule(v2, button), {position:'absolute', top:'50%', left:'50%', transform:'translate(-50%,-50%)', margin:'0'});
+  assert.ok(v2.indexOf(button) > v2.indexOf('.scene-activate{position:relative;'), 'the frame rule follows the base button rule');
+  // The preview canvas lives in a frame of its own size, the first screen under the header.
+  const preview = read('preview/index.html');
+  assert.match(preview, /<div class="viewer-frame"><canvas id="viewer"><\/canvas><\/div>/);
+  const frame = rule(read('assets/pages/preview.css'), '.viewer-frame');
+  assert.equal(frame.position, 'relative');
+  assert.match(frame.height, /^calc\(100svh - /);
+  // The no-model help is hidden unless the script finds no model.
+  assert.equal(rule(read('assets/pages/preview.css'), '.empty').display, 'none');
+  assert.match(preview, /\} else \{\s*viewerContainer\.hidden = true;\s*empty\.classList\.add\('is-flex-visible'\);/);
+  assert.match(read('assets/chrome.css'), /\.is-flex-visible\{display:flex!important\}/);
+});
+
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
   const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
   const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
@@ -634,6 +839,15 @@ test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concie
   for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
   }
+  // The app is not listed yet: the hero, the plans and the billing answer say it cannot be installed or bought.
+  // Same wording as 3d.sceneview.dev ("isn’t on the Shopify App Store yet"). A paused or resubmitted review is
+  // not "in review", so the page says neither; it changes, with the listing link, on approval day.
+  const visible = shopify.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> SceneView 3D cannot be installed today/);
+  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
+  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D isn’t on the Shopify App Store yet, so nothing can be bought today\./);
+  assert.doesNotMatch(visible, /\bin review\b/i);
+  assert.doesNotMatch(visible, /\b(Install now|Start (your )?free trial|Subscribe now|Add app)\b/i);
 });
 
 test('/shopify/ only promises what its targets do', () => {
@@ -652,9 +866,14 @@ test('/shopify/ only promises what its targets do', () => {
   assert.doesNotMatch(shopify, /SceneView Shopify 3D|SceneView for Shopify/);
   assert.doesNotMatch(shopify.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1], /"Person"/);
   assert.doesNotMatch(shopify, /<!--[\s\S]*?-->/);
-  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in seconds|wrapping up|review completes/i);
+  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in minutes|in seconds|wrapping up|review completes/i);
+  // /open/ shows the ?title= the QR carries, as text, before the file name.
+  assert.match(read('open/index.html'), /viewModel\(modelUrl, titleParam \|\| lastPathSegment\(modelUrl\)\)/);
+  assert.match(shopify, /href="https:\/\/sceneview\.dev\/open\/\?url=[^"]+&amp;title=Aiden%20Armchair"/);
   assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
   assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+  // Link labels say what the destination gives, not a bare domain.
+  assert.doesNotMatch(shopify, />\s*Open 3d\.sceneview\.dev\s*</);
 });
 
 test('published notes carry no local machine paths', () => {
@@ -717,6 +936,8 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   assert.equal(observed, 1);
   assert.equal(dims.textContent, '93 × 77 × 80 cm (W × H × D)');
   assert.match(arLink.getAttribute('href'), /rivet_aiden_armchair_homepage_meshopt\.glb/);
+  // The phone page titles the product, not the raw file name.
+  assert.match(arLink.getAttribute('href'), /&title=Aiden%20Armchair$/);
   pills[1].events.click();
   assert.equal(dims.textContent, '219 × 79 × 102 cm (W × H × D)');
   assert.equal(pills[1].getAttribute('aria-pressed'), 'true');

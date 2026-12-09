@@ -107,7 +107,6 @@ kotlinxSerialization = "1.13.0"
 
 # UI
 googleMaterial = "1.14.0"
-media3 = "1.11.1"
 
 # TV
 tvFoundation = "1.0.0"
@@ -201,7 +200,6 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
-androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
@@ -259,10 +257,6 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 # Material
 google-material = { group = "com.google.android.material", name = "material", version.ref = "googleMaterial" }
 
-# Media
-androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
-androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
-
 # TV
 androidx-tv-foundation = { group = "androidx.tv", name = "tv-foundation", version.ref = "tvFoundation" }
 androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
@@ -303,15 +297,6 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiAutomator" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
-
-# Gradle Plugins (for buildSrc / build-logic compileOnly)
-kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
-publish-gradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
-
-# Code Quality
-# detekt 2.x uses dev.detekt:detekt-gradle-plugin (renamed from io.gitlab.arturbosch.detekt:detekt-gradle-plugin).
-detekt-gradlePlugin = { group = "dev.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

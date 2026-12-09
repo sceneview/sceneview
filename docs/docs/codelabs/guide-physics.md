@@ -1,3 +1,7 @@
+---
+description: "Drop and bounce objects with SceneView's built-in PhysicsNode: gravity, floor collisions and restitution."
+---
+
 # Advanced guide: Physics simulation
 
 **Time:** ~15 minutes
@@ -113,4 +117,4 @@ The physics system automatically:
 
 - Combine with `ModelNode` to drop 3D models instead of primitive spheres
 - Use `linearVelocity` to create projectile effects
-- See the `rolling-balls` demo (`RollingBallsDemo.kt`) in `samples/android-demo` (and `samples/recipes/physics.md`) for an interactive physics example
+- See the `rolling-balls` demo ([`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt)) in `samples/android-demo` (and the [physics recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md)) for an interactive physics example

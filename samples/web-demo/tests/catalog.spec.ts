@@ -29,8 +29,8 @@ import {
  *  - samples the WebGL canvas to assert a non-blank render,
  *  - asserts no console errors and no unhandled rejections.
  *
- * WebXR/AR is out of scope (umbrella defers IWER to a future delta) — only the
- * `#enter-ar` DOM-presence check is kept.
+ * WebXR/AR is out of scope here: the demo has no XR entry point (see
+ * webxr.spec.ts).
  *
  * Headless-GPU note: Chromium is launched with `--enable-unsafe-swiftshader`
  * (see `playwright.config.ts`), so even GPU-less CI runners get a real WebGL
@@ -532,12 +532,5 @@ test.describe('Web Demo — catalog coverage', () => {
     }
 
     expectNoPageErrors(diag, 'tab round-trip');
-  });
-
-  test('WebXR AR/VR buttons are present in the DOM (presence only)', async ({ page }) => {
-    await page.goto('/?studio=false');
-    // DOM-presence check only — WebXR sessions are out of scope for this suite.
-    await expect(page.locator('#enter-ar')).toBeAttached();
-    await expect(page.locator('#enter-vr')).toBeAttached();
   });
 });

@@ -323,7 +323,7 @@ fun ARPlacementDemo(
     // One back ladder for both phases, so the camera can never be exited by accident and the
     // chooser can never trap the user in the demo. Pure rung, unit-tested.
     val onBackPressed: () -> Unit = {
-        when (placementBackAction(flow.phase)) {
+        when (placementBackAction(flow.phase, handoff = firstTry)) {
             PlacementBackAction.RETURN_TO_CHOOSER -> {
                 // Close this session generation AND recreate the holder: `state` lives
                 // outside the phase branches, so the next camera entry would otherwise

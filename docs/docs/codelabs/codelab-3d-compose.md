@@ -1,4 +1,9 @@
-# CodeLab: Your first 3D scene with SceneView
+---
+title: "Codelab: Your first 3D scene with SceneView"
+description: "Build a 3D model viewer with SceneView and Jetpack Compose step by step: glTF loading, HDR lighting, orbit camera, gestures and a Compose overlay."
+---
+
+# Codelab: Your first 3D scene with SceneView
 
 **Time:** ~25 minutes
 
@@ -47,14 +52,14 @@ Create `app/src/main/assets/models/` and put a `.glb` file inside it.
 
 For this codelab, use the **Toy Car** from the Khronos glTF sample assets (CC0):
 
-- Download: https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb
+- Download: [ToyCar.glb](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb)
 - Save as: `app/src/main/assets/models/toy_car.glb`
 
 ### Add an HDR environment
 
 Download a sky HDR for ambient lighting:
 
-- Download: https://polyhaven.com/a/industrial_sunset_02_puresky (2K HDR, free)
+- Download: [Industrial Sunset 02 (Pure Sky) on Poly Haven](https://polyhaven.com/a/industrial_sunset_02_puresky) (2K HDR, free)
 - Or use any equirectangular `.hdr` file
 - Save as: `app/src/main/assets/environments/sky_2k.hdr`
 
@@ -123,7 +128,7 @@ fun ModelViewerScreen() {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = 1.0f   // fit into a 1-metre cube
+                scaleToUnits = 1.0f   // fit into a 1-meter cube
             )
         }
     }
@@ -132,7 +137,7 @@ fun ModelViewerScreen() {
 
 Run the app. The model will appear (after a brief load) in the center of the scene.
 
-The model is already lit by SceneView's default directional lights and neutral IBL environment. In the next step you'll customise the lighting with a brighter sun and an HDR sky.
+The model is already lit by SceneView's default directional lights and neutral IBL environment. In the next step you'll customize the lighting with a brighter sun and an HDR sky.
 
 ---
 
@@ -186,7 +191,7 @@ SceneView(
 }
 ```
 
-`Position(z = 2.5f)` places the camera 2.5 metres in front of the model.
+`Position(z = 2.5f)` places the camera 2.5 meters in front of the model.
 
 ---
 
@@ -317,15 +322,15 @@ fun ModelViewerScreen() {
 }
 ```
 
-That's ~35 lines. A production-quality 3D model viewer with orbit camera, HDR lighting, and gestures.
+That's the whole screen in under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
 
 ---
 
 ## Step 12 — What's next?
 
-- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
+- **Add AR** → See the [AR codelab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
 - **Add geometry** → Try `CubeNode`, `SphereNode`, `CylinderNode` in the scene block
 - **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `SceneView`
 - **Explore samples** → The [samples page](../samples.md) covers the Android, Web, Desktop, and Android TV demos and code recipes
-- **Read the API docs** → [sceneview source on GitHub](https://github.com/sceneview/sceneview/tree/main/sceneview) (KDoc-decorated) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
+- **Read the API docs** → [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/) (generated from the KDoc) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
 - **Building for iOS?** → See [End of life](/docs/end-of-life/) for the archived v4.68.0 SwiftUI codelab and RealityKit source

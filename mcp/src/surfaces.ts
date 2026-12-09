@@ -5,9 +5,9 @@
 // August 2026 and both of its URLs (`/mcp` and `/pricing`) have answered 404
 // ever since, so the upsell that pointed at them was removed.
 //
-// The anonymous HTTP endpoint withholds the generation tools. MCPize runs
-// them with per-user credentials. Both withhold analyze_project because its
-// report would describe the host's filesystem.
+// The anonymous HTTP endpoint withholds the generation tools; MCPize serves
+// them. Both withhold analyze_project because its report would describe the
+// host's filesystem.
 const GENERATION_TOOLS: readonly string[] = [
   "render_3d_preview",
   "create_3d_artifact",

@@ -50,6 +50,24 @@ class DependencyPolicyTest(unittest.TestCase):
             with self.subTest(group=group):
                 self.assertFalse(any(pattern.fullmatch(group) for pattern in self.google_groups))
 
+    def test_diagnostics_extract_missing_coordinates(self):
+        source = (ROOT / ".github/actions/setup-gradle/dependency-resolution-diagnostics.groovy").read_text()
+        # The slashy Groovy literal has no slashes, so it is the same pattern in Python.
+        pattern = re.compile(re.search(r"def coordinates = message =~ /(.*)/\n", source)[1])
+        cases = {
+            # Gradle's message for a plugin marker it could not fetch (#5584).
+            "Plugin Repositories (could not resolve plugin artifact "
+            "'org.jetbrains.kotlin.android:org.jetbrains.kotlin.android.gradle.plugin:2.4.21')":
+                [("org.jetbrains.kotlin.android", "org.jetbrains.kotlin.android.gradle.plugin", "2.4.21")],
+            "Could not resolve com.example:lib:1.2.3.": [("com.example", "lib", "1.2.3.")],
+            "Could not find androidx.core:core:1.15.0.": [("androidx.core", "core", "1.15.0.")],
+            "Could not GET 'https://repo.maven.apache.org/x' (com.example:lib:1.0)": [("com.example", "lib", "1.0")],
+            "Could not resolve all files for configuration ':app:debugRuntimeClasspath'.": [],
+        }
+        for message, expected in cases.items():
+            with self.subTest(message=message):
+                self.assertEqual([m.groups() for m in pattern.finditer(message)], expected)
+
     def test_ci_options_preserve_existing_options_without_writing_user_home(self):
         action = (ROOT / ".github/actions/setup-gradle/action.yml").read_text()
         step = action.split("    - name: Configure CI repository retries and timeouts\n", 1)[1]

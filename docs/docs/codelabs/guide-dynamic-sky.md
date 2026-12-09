@@ -1,3 +1,7 @@
+---
+description: "Animate a time-of-day sun with DynamicSkyNode and add height fog with FogNode in SceneView."
+---
+
 # Advanced guide: Dynamic sky and fog
 
 **Time:** ~15 minutes
@@ -59,7 +63,7 @@ fun SkyScreen() {
 }
 ```
 
-### Sun colour model
+### Sun color model
 
 | Time | Appearance |
 |---|---|
@@ -78,7 +82,13 @@ val view = rememberView(engine)
 var fogEnabled by remember { mutableStateOf(true) }
 var fogDensity by remember { mutableFloatStateOf(0.05f) }
 
-SceneView(engine = engine, modelLoader = modelLoader, view = view) {
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    view = view,
+    mainLightNode = null,
+    fillLightNode = null
+) {
     DynamicSkyNode(timeOfDay = timeOfDay)
 
     FogNode(
@@ -86,7 +96,7 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
         enabled = fogEnabled,
         density = fogDensity,     // [0.0–1.0], higher = thicker
         height = 1.0f,            // exponential height falloff rate (View.FogOptions.heightFalloff)
-        color = Color(0xFFCCDDFF) // androidx.compose.ui.graphics.Color, light blue-grey
+        color = Color(0xFFCCDDFF) // androidx.compose.ui.graphics.Color, light blue-gray
     )
 
     // Your scene content
@@ -99,7 +109,7 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 |---|---|
 | `density` | Volumetric fog thickness `[0.0, 1.0]`. Try `0.02` for light haze, `0.15` for dense fog |
 | `height` | Exponential height falloff rate (`View.FogOptions.heightFalloff`) — higher values thin the fog faster above `y = 0` |
-| `color` | Fog colour. Match your sky tint for realism |
+| `color` | Fog color. Match your sky tint for realism |
 | `enabled` | Toggle fog on/off reactively |
 
 ---
@@ -109,9 +119,16 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 The real power is combining both. As the sun sets, increase fog density for a moody twilight:
 
 ```kotlin
-val fogDensity = if (timeOfDay in 6f..18f) 0.02f else 0.12f
+// Light haze all day, thickening over the two hours before sunset (16 → 18): 0.02 → 0.12
+val fogDensity = 0.02f + (timeOfDay - 16f).coerceIn(0f, 2f) * 0.05f
 
-SceneView(engine = engine, modelLoader = modelLoader, view = view) {
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    view = view,
+    mainLightNode = null,
+    fillLightNode = null
+) {
     DynamicSkyNode(timeOfDay = timeOfDay, turbidity = 3f)
     FogNode(view = view, density = fogDensity, color = Color(0xFFEED8AA))
 }
@@ -121,5 +138,5 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 
 ## What's next
 
-- See the `lighting` demo (`LightingDemo.kt`, Sun rig) in `samples/android-demo` for a full interactive implementation with a time slider
+- See the `lighting` demo ([`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt), Sun rig) in `samples/android-demo` for a full interactive implementation with a time slider
 - Combine with `ReflectionProbeNode` for indoor/outdoor transitions

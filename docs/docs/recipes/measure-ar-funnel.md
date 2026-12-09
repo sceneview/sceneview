@@ -30,7 +30,7 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 ## A sink you own
 
 Keep the analytics vendor out of your AR code. One interface, one implementation per
-build flavour, and your screen stays testable:
+build flavor, and your screen stays testable:
 
 ```kotlin
 interface ArFunnel {

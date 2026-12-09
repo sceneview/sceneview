@@ -821,8 +821,10 @@ jobs:
         # separately by snippets-check.yml (llms.txt is `paths-ignore`d here).
         # If this step is ever narrowed to explicit tasks, add
         # `:snippets-check:compileDebugKotlin` so that coverage is kept.
+        # `retry-on-429.sh`: reruns only on a Maven 429 or a plugin that could
+        # not be resolved before any task ran (#5584).
         run: |
-          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             assembleDebug \
             :samples:android-demo:assembleDebug \
             :samples:android-tv-demo:assembleDebug \

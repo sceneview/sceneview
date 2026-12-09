@@ -26,7 +26,7 @@ The Android demo contains **46 demos**. A phone lists 44: the Android XR demo is
 | **3D** | Model viewers, materials, lighting, animation and physics scenes. |
 | **AR** | Place models in your room, measure, track images and explore camera-based demos. |
 
-Search finds demos across the catalogue.
+Search finds demos across the catalog.
 
 [![Get it on Google Play](/assets/brand/stores/google-play-badge-trimmed.png){ width="180" }](https://play.google.com/store/apps/details?id=io.github.sceneview.demo)
 
@@ -53,7 +53,6 @@ Browser 3D viewer with:
 - Filament.js WASM rendering (same engine as Android)
 - Models tab: source-agnostic multi-source catalog — curated SceneView samples, Icosa Gallery and
   Poly Haven (keyless CC catalogs, rendered in-app).
-- WebXR session APIs in the Kotlin/JS package; the demo offers experimental Enter AR / Enter VR controls only on supported browsers and devices
 - Orbit camera, auto-resize
 
 A plain static site (HTML and JavaScript), not a Gradle module. Open it at

@@ -58,15 +58,16 @@ on:
         required: false
         type: string
       # Listing-only maintenance run (#3658). Skips build + publish entirely
-      # and runs `sync-listing` alone, with the two opt-in flags that move the
-      # store's default language to en-US and delete every other locale.
+      # and runs `sync-listing` alone: every locale folder in the repository is
+      # synced and the store's default language moves to en-US. It deletes
+      # nothing on the store (2026-12-09: the former --prune-other-locales
+      # flag removed 12 live translations the repository did not hold).
       #
-      # It is a SEPARATE input rather than the default behaviour because it is
-      # the only path in this repo that deletes something on the live store.
-      # A tag push must never take it: the automatic release keeps syncing
-      # text and nothing else, exactly as before.
+      # It is a SEPARATE input rather than the default behaviour because it
+      # changes the store's default language. A tag push must never take it:
+      # the automatic release keeps syncing text and nothing else.
       listing_only:
-        description: 'Sync ONLY the store listing (no build, no publish), set the default language to en-US and DELETE every other listing locale. Destructive — run it deliberately.'
+        description: 'Sync ONLY the store listing (no build, no publish) for every locale folder in the repository, and set the default language to en-US. Never deletes a locale.'
         required: false
         default: false
         type: boolean
@@ -598,15 +599,17 @@ jobs:
           #
           # LISTING_FLAGS is empty on every automatic run: a release syncs the
           # text and touches nothing else, as it always has. Only the manual
-          # `listing_only` dispatch adds the two opt-in flags that move the
-          # store's default language and delete the other locales (#3658).
+          # `listing_only` dispatch moves the store's default language to en-US
+          # (#3658). It never passes --prune-other-locales: on 2026-12-09 that
+          # flag deleted 12 live translations that were missing from the
+          # repository. Every locale folder under play-store/ is updated; a
+          # locale that is live but absent from the repository is left alone.
           LISTING_FLAGS=""
           if [ "$LISTING_ONLY" = "true" ]; then
-            LISTING_FLAGS="--set-default-locale en-US --prune-other-locales"
-            echo "listing_only: default language -> en-US, other locales will be DELETED"
-            # Read first, on the same credentials, so the run log records what
-            # the destructive call is about to remove. Read-only; never fails
-            # the job (`|| true`) — the apply below is the operation that counts.
+            LISTING_FLAGS="--set-default-locale en-US"
+            echo "listing_only: default language -> en-US, every repository locale is synced, none is deleted"
+            # Read first, on the same credentials, so the run log records the
+            # drift. Read-only; never fails the job (`|| true`).
             # shellcheck disable=SC2086 # deliberate word-splitting of the flags
             /tmp/listing-venv/bin/python3 .claude/scripts/store-sync/play_listing.py \
               --dry-run $LISTING_FLAGS || true

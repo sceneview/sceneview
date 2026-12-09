@@ -9,9 +9,8 @@
  *   - `"stdio"`  — lists and runs every tool, in-process. Every tool is free
  *                  and nothing is forwarded anywhere.
  *   - `"remote"` — the anonymous public surface. Lists everything except the
- *                  local-only tools of `surfaces.ts` (the ones needing your
- *                  own third-party credentials) and refuses those names at
- *                  call time with a clear `isError` text.
+ *                  local-only tools of `surfaces.ts` and refuses those names
+ *                  at call time with a clear `isError` text.
  *
  * Resources (`sceneview://api`, `sceneview://known-issues`, the two
  * `examples://` patterns and the `ui://widget/3d-viewer.html` MCP Apps
@@ -73,8 +72,7 @@ export function remoteToolDefinitions(): ToolDefinition[] {
 /** The refusal a remote caller gets for a local-only tool name. Exported for tests. */
 export function remoteUnavailableRefusal(toolName: string): string {
   return (
-    `\`${toolName}\` is not available on this remote server: it needs your own ` +
-    `third-party credentials, which a shared anonymous endpoint cannot hold. ` +
+    `\`${toolName}\` is not served by this remote endpoint. ` +
     `Run the package locally (\`npx sceneview-mcp\`) to use it. It is free.`
   );
 }

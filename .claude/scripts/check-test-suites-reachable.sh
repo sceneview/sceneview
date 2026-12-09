@@ -60,11 +60,11 @@
 # * FOUR path segments are excluded, not two: `node_modules/`, `dist/`,
 #   `build/` and `out/` — the `grep -vE` that builds `TEST_FILES`, named rather
 #   than cited by line, because a pinned line number rots the first time
-#   anything above it moves and then reads as authoritative. This repo
-#   versions compiled `dist/` output
-#   for three MCP packages, so their `*.test.js` copies would otherwise be
-#   counted as separate suites that nothing runs — true, and useless; the other
-#   three are the same case by convention. All four are named here because a
+#   anything above it moves and then reads as authoritative. Three MCP
+#   packages version their compiled `dist/` output (without the `*.test.js`
+#   copies, which `.gitignore` keeps out); a local `tsc` still writes them, and
+#   they are never separate suites. The other three are the same case by
+#   convention. All four are named here because a
 #   suite living under one of them leaves the report ENTIRELY — no MISSING, no
 #   line at all — which is the silent-drop this gate exists to prevent. An
 #   exclusion the footer does not name is indistinguishable from coverage.

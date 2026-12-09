@@ -17,6 +17,17 @@ class ModelViewerAvailabilityTest {
     }
 
     @Test
+    fun `the selected viewer model survives a save and restore by its key`() {
+        BUNDLED_VIEWER_MODELS.forEach { model ->
+            val saved = with(BundledViewerModelSaver) {
+                androidx.compose.runtime.saveable.SaverScope { true }.save(model)
+            }
+            assertEquals(model, saved?.let { BundledViewerModelSaver.restore(it) })
+        }
+        assertNull(BundledViewerModelSaver.restore("not-a-bundled-model"))
+    }
+
+    @Test
     fun `the proxy picker offers Park without a client key`() {
         assertEquals(listOf(ViewerScene.Park), ViewerScene.available())
         assertEquals(R.drawable.model_picker_park_streamed, ViewerScene.Park.preview)

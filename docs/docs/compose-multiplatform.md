@@ -71,7 +71,7 @@ app uses the published dependency above.
 
 ## Scope
 
-This viewer has no AR, custom materials, post-processing or full Android node catalogue.
+This viewer has no AR, custom materials, post-processing or full Android node catalog.
 Use [the Android SDK](quickstart.md) for those Android features and
 [AR Compose](codelabs/codelab-ar-compose.md) for ARCore.
 The retained iOS host depends on the [end-of-life Apple SDK](end-of-life.md).
