@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- Android demo: the Location anchors and Streetscape screens now ask for the approximate and the precise location in one request, at first and on retry — asked alone, the precise location is ignored on some releases of Android 12, which left the screen on its permission card. Choosing "Approximate" no longer reads as a plain refusal: the card says the precise location is needed, and the scene opens only once it is granted. A re-scan merged into a `.svscan` copies its photos through the same overflow-safe range check as the rest of the replay.
