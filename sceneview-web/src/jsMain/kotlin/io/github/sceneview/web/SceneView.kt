@@ -21,6 +21,7 @@ import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Uint8Array
 import org.w3c.dom.HTMLCanvasElement
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * SceneView for Web -- Filament.js based 3D viewer.
@@ -46,7 +47,7 @@ import org.w3c.dom.HTMLCanvasElement
  * }
  * ```
  */
-class SceneView private constructor(
+class SceneView internal constructor(
     val canvas: HTMLCanvasElement,
     val engine: Engine,
     val renderer: Renderer,
@@ -115,6 +116,8 @@ class SceneView private constructor(
 
     private val models = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
+    // Includes initial fetch/transcode work, before an asset or resource job exists.
+    private val modelLoadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
     private val lightEntities = mutableListOf<Entity>()
 
     /**
@@ -171,7 +174,7 @@ class SceneView private constructor(
     /**
      * Single owner of every gltfio [FilamentAsset] live in the scene: URL-loaded
      * models ([loadModel], keyed by URL), model nodes (keyed by node), and
-     * procedural geometry ([addGeometry], keyed by a synthetic id). Destroying
+     * procedural geometry ([addGeometry], keyed by node or a synthetic id). Destroying
      * a replaced asset once its resource loader stops prevents both the #1597
      * GPU leak and native access to freed assets. Releasing the tracker tears
      * down everything still held at [destroy] time. Mirrors the
@@ -649,8 +652,14 @@ class SceneView private constructor(
         scale: Float = 1f,
         modelNode: ModelNode? = null,
         onAssetCreated: ((FilamentAsset) -> Unit)? = null,
+        onError: ((Throwable) -> Unit)? = null,
     ) {
+        if (destroyed) {
+            onError?.invoke(CancellationException("SceneView has been destroyed"))
+            return
+        }
         val assetKey: Any = modelNode ?: url
+        modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // Derive the base path for resolving relative resource URIs
@@ -663,15 +672,24 @@ class SceneView private constructor(
         pendingLoads++
         var loadSettled = false
         var createdAsset: FilamentAsset? = null
-        fun settleLoad() {
-            if (!loadSettled) {
-                loadSettled = true
-                pendingLoads--
-                requestRender()
+        fun settleLoad(error: Throwable? = null): Boolean {
+            if (loadSettled) return false
+            loadSettled = true
+            modelLoadCancellations.remove(assetKey)
+            pendingLoads--
+            requestRender()
+            if (error != null) onError?.invoke(error)
+            return true
+        }
+        modelLoadCancellations[assetKey] = { error ->
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
             }
+            settleLoad(error)
         }
 
         window.fetch(url).then { response ->
+            if (!response.ok) error("Failed to fetch model from $url (HTTP ${response.status})")
             response.arrayBuffer()
         }.then { buffer ->
             // #1597 (Tier-2): if destroy() ran while this initial GLB fetch was
@@ -682,12 +700,12 @@ class SceneView private constructor(
             // this initial continuation. Mirrors loadEnvironment's KTX guard
             // (#2687) — same `destroyed` flag, checked before the first engine
             // call.
-            if (destroyed || modelNode?.isDestroyed == true) {
+            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
                         "(SceneView or ModelNode destroyed before fetch resolved)",
                 )
-                settleLoad()
+                settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then null
             }
             // #3482: a `.3mf` — what ChatGPT emits for a printable model, and what every slicer
@@ -705,12 +723,12 @@ class SceneView private constructor(
             val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
             // destroy() can also land DURING the async WebP transcode — same use-after-free
             // hazard as the fetch above, so the guard is repeated on this continuation.
-            if (destroyed || modelNode?.isDestroyed == true) {
+            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
                         "(SceneView or ModelNode destroyed during WebP transcode)",
                 )
-                settleLoad()
+                settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then
             }
             // Filament.js gltfio `createAsset` expects a typed-array VIEW
@@ -771,10 +789,13 @@ class SceneView private constructor(
                                 loadedModel.loaded = true
                                 autoCenterGate.reset()
                                 console.log("SceneView: Model loaded from $url (${entities.size} entities)")
-                                onLoaded?.invoke(asset)
+                                if (settleLoad()) onLoaded?.invoke(asset)
+                            } else {
+                                settleLoad(CancellationException("Model load cancelled: $url"))
                             }
-                        } finally {
-                            settleLoad()
+                        } catch (error: Throwable) {
+                            if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                            settleLoad(error)
                         }
                     },
                     onError = { error ->
@@ -784,26 +805,28 @@ class SceneView private constructor(
                         if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
                         if (!destroyed) console.error("SceneView: Error loading resources from $url", error)
                         autoCenterGate.reset()
-                        settleLoad()
+                        settleLoad(Throwable("Error loading model resources from $url: $error"))
                     },
                 )
                 resourceLoads[asset] = job
                 job.start()
             } else {
-                console.error("SceneView: AssetLoader failed to parse model from $url")
-                settleLoad()
+                val error = IllegalArgumentException("AssetLoader failed to parse model from $url")
+                console.error("SceneView: ${error.message}")
+                settleLoad(error)
             }
         }.catch { error ->
             createdAsset?.let { asset ->
                 if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
             }
             console.error("SceneView: Error fetching model from $url", error)
-            settleLoad()
+            settleLoad(error)
         }
     }
 
-    /** Detach immediately; native destruction waits until resource loading stops. */
-    internal fun releaseModelAsset(node: ModelNode) {
+    /** Release node-owned model/geometry content; native destruction waits for its loader. */
+    internal fun releaseModelAsset(node: Node) {
+        modelLoadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
         loadedAssets.release(node)
         autoCenterGate.reset()
         requestRender()
@@ -1151,7 +1174,14 @@ class SceneView private constructor(
      *   `null` if the geometry build failed. Callers that don't need the
      *   handle can keep ignoring it — the return is additive (#2024 slice 2).
      */
-    fun addGeometry(config: GeometryConfig, nodeOwned: Boolean = false): FilamentAsset? {
+    fun addGeometry(config: GeometryConfig, nodeOwned: Boolean = false): FilamentAsset? =
+        addGeometryInternal(config, nodeOwned)
+
+    internal fun addGeometryInternal(
+        config: GeometryConfig,
+        nodeOwned: Boolean,
+        assetKey: Any = "geometry#${assetKeySeq++}",
+    ): FilamentAsset? {
         val glbBuffer = GeometryGLBBuilder.buildGLB(config)
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
@@ -1163,23 +1193,21 @@ class SceneView private constructor(
             if (!geomSettled) { geomSettled = true; pendingLoads--; requestRender() }
         }
 
+        var createdAsset: FilamentAsset? = null
         try {
             // Uint8Array view, not the raw ArrayBuffer `buildGLB` returns —
             // gltfio's createAsset throws an embind BindingError on a bare
             // ArrayBuffer (see loadModel).
             val asset = loader.createAsset(Uint8Array(glbBuffer))
             if (asset != null) {
+                createdAsset = asset
+                loadedAssets.replaceWith(assetKey, asset)
                 val entities = asset.getEntities()
                 scene.addEntities(entities)
 
                 val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset))
                     .apply { this.nodeOwned = nodeOwned }
                 models.add(loadedModel)
-                // Track for leak-free teardown (#1597). Geometry has no logical
-                // URL identity, so synthesise a unique key — each primitive is
-                // a distinct asset, never a replacement.
-                loadedAssets.replaceWith("geometry#${assetKeySeq++}", asset)
-
                 // Re-arm the auto-center pass — a new primitive grows the union
                 // bounds. The diagonal-stability gate also re-frames on its own
                 // (#1540), but resetting keeps geometry added after a latched
@@ -1188,39 +1216,48 @@ class SceneView private constructor(
 
                 // Finalize the asset — loadResources uploads vertex/index buffers to GPU.
                 // Even for self-contained GLBs (no external resources), this step is required.
-                asset.loadResources(
+                val job = createModelResourceLoad(
+                    engine, asset, "",
                     onDone = {
-                        // #1597 (Tier-2): destroy() can free this geometry
-                        // asset before its buffers finish uploading — guard
-                        // the stale callback so it never touches a dead
-                        // FilamentAsset. (Geometry has a unique key so it is
-                        // never replaced, but teardown still races it.)
-                        if (loadedModel.superseded) {
+                        resourceLoads.remove(asset)
+                        try {
+                            if (!loadedModel.superseded) {
+                                asset.releaseSourceData()
+                                loadedModel.loaded = true
+                                autoCenterGate.reset()
+                            }
+                        } finally {
                             settleGeometry()
-                            return@loadResources
                         }
-                        asset.releaseSourceData()
-                        // #1597: getBoundingBox() is only readable post-load —
-                        // mark loaded so the auto-center pass includes it.
-                        loadedModel.loaded = true
+                    },
+                    onError = { error ->
+                        resourceLoads.remove(asset)
+                        if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                        (assetKey as? GeometryNode)?.let { node ->
+                            node.asset = null
+                            node.collisionShape = null
+                        }
+                        if (!destroyed) console.error("SceneView: Error loading geometry resources", error)
                         autoCenterGate.reset()
-                        // Buffers uploaded — repaint + flush via the settle tail (#2332).
                         settleGeometry()
                     },
-                    onFetched = null,
-                    basePath = "",
-                    asyncInterval = null
                 )
+                resourceLoads[asset] = job
+                job.start()
                 // The scene graph just changed — paint it (#2332).
                 requestRender()
                 console.log("SceneView: Geometry '${config.geometryType.name.lowercase()}' added")
-                return asset
+                // A synchronous resource-loader failure already released the asset.
+                return asset.takeIf { loadedAssets.current(assetKey) == it }
             } else {
                 console.error("SceneView: Failed to create geometry asset for ${config.geometryType}")
                 settleGeometry()
                 return null
             }
         } catch (e: Throwable) {
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+            }
             console.error("SceneView: Error creating geometry ${config.geometryType}", e)
             settleGeometry()
             return null
@@ -1558,6 +1595,9 @@ class SceneView private constructor(
         // (loadEnvironment's KTX fetches) bails out instead of calling into
         // the freed engine/scene below.
         destroyed = true
+        modelLoadCancellations.values.toList().forEach {
+            it(CancellationException("SceneView destroyed"))
+        }
         stopRendering()
         cameraController?.dispose()
 
