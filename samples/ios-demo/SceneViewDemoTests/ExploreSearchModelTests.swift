@@ -264,33 +264,52 @@ final class ExploreSearchModelTests: XCTestCase {
 /// chooses — the only way to make an old request finish after a newer one.
 @MainActor
 private final class FeedGate {
+    struct RequestCountMismatch: Error {
+        let expected: Int
+        let received: Int
+    }
+
     /// The Animated flag of every request received so far, in arrival order.
     private(set) var requests: [Bool] = []
-    private var pending: [CheckedContinuation<[GalleryModel], Never>] = []
+    private var pending: [Int: CheckedContinuation<[GalleryModel], Never>] = [:]
+    private var isClosed = false
 
     func next(animatedOnly: Bool) async -> [GalleryModel] {
         await withCheckedContinuation { continuation in
+            guard !isClosed else {
+                continuation.resume(returning: [])
+                return
+            }
+            pending[requests.count] = continuation
             requests.append(animatedOnly)
-            pending.append(continuation)
         }
     }
 
-    /// Waits until `count` requests are parked at the gate.
-    func waitForRequests(_ count: Int) async {
-        var attempts = 0
-        while requests.count < count, attempts < 5_000 {
-            try? await Task.sleep(for: .milliseconds(1))
-            attempts += 1
+    func waitForRequests(_ count: Int, timeout: Duration = .seconds(5)) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while requests.count < count && clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
         }
-        XCTAssertEqual(requests.count, count, "the feed request never reached the source")
+        guard requests.count == count else {
+            throw RequestCountMismatch(expected: count, received: requests.count)
+        }
     }
 
     func answer(_ index: Int, with models: [GalleryModel]) {
-        guard pending.indices.contains(index) else {
+        guard let continuation = pending.removeValue(forKey: index) else {
             XCTFail("no request \(index) to answer")
             return
         }
-        pending[index].resume(returning: models)
+        continuation.resume(returning: models)
+    }
+
+    func close() {
+        isClosed = true
+        for continuation in pending.values {
+            continuation.resume(returning: [])
+        }
+        pending.removeAll()
     }
 }
 
@@ -303,7 +322,8 @@ private struct GatedSource: ModelSource {
     var rendersInApp: Bool { true }
 
     func feed(kind: FeedKind, animatedOnly: Bool, limit: Int) async throws -> [GalleryModel] {
-        await gate.next(animatedOnly: animatedOnly)
+        try Task.checkCancellation()
+        return await gate.next(animatedOnly: animatedOnly)
     }
 
     func search(query: String, limit: Int) async throws -> [GalleryModel] { [] }
@@ -353,11 +373,12 @@ final class ExploreFeedsModelTests: XCTestCase {
             generation: 2, latest: 2, key: plain, selection: otherSource))
     }
 
-    func testALoneLoadPublishesItsFeedAndStopsTheIndicator() async {
+    func testALoneLoadPublishesItsFeedAndStopsTheIndicator() async throws {
         let gate = FeedGate()
+        defer { gate.close() }
         let feeds = ExploreFeedsModel()
         let pending = load(feeds, GatedSource(gate: gate), FeedSelection(), animatedOnly: false)
-        await gate.waitForRequests(1)
+        try await gate.waitForRequests(1)
         XCTAssertTrue(feeds.isLoading)
 
         gate.answer(0, with: [model("helmet")])
@@ -366,24 +387,67 @@ final class ExploreFeedsModelTests: XCTestCase {
         XCTAssertEqual(ids(feeds), ["helmet"])
     }
 
+    func testAlreadyCancelledRefreshLeavesTheActiveLoadInControl() async throws {
+        let gate = FeedGate()
+        defer { gate.close() }
+        let source = GatedSource(gate: gate)
+        let selection = FeedSelection()
+        let feeds = ExploreFeedsModel()
+
+        let active = load(feeds, source, selection, animatedOnly: false)
+        try await gate.waitForRequests(1)
+        let refresh = load(feeds, source, selection, animatedOnly: false, force: true)
+        // Both tasks run on the main actor. Cancel before yielding to the refresh.
+        refresh.cancel()
+        await refresh.value
+        XCTAssertTrue(feeds.isLoading)
+
+        gate.answer(0, with: [model("helmet")])
+        await active.value
+        XCTAssertEqual(ids(feeds), ["helmet"])
+        XCTAssertFalse(feeds.isLoading)
+    }
+
+    func testGateTimeoutReleasesPendingAndLateRequestsOnExit() async throws {
+        let gate = FeedGate()
+        let finished = XCTestExpectation(description: "pending and late feed requests returned")
+        Task {
+            _ = await gate.next(animatedOnly: false)
+            _ = await gate.next(animatedOnly: true)
+            finished.fulfill()
+        }
+        do {
+            defer { gate.close() }
+            try await gate.waitForRequests(1)
+            try await gate.waitForRequests(2, timeout: .zero)
+            XCTFail("expected the missing second request to time out")
+        } catch let error as FeedGate.RequestCountMismatch {
+            XCTAssertEqual(error.expected, 2)
+            XCTAssertEqual(error.received, 1)
+        }
+        let result = await XCTWaiter.fulfillment(of: [finished], timeout: 5)
+        XCTAssertEqual(result, .completed)
+    }
+
     /// The Animated toggle restarts the feeds task. The cancelled run ends
     /// while the new one is still waiting: its `defer` must leave the
     /// indicator on.
-    func testAnOldLoadEndingFirstLeavesTheIndicatorOn() async {
+    func testAnOldLoadEndingFirstLeavesTheIndicatorOn() async throws {
         let gate = FeedGate()
+        defer { gate.close() }
         let source = GatedSource(gate: gate)
         let selection = FeedSelection()
         let feeds = ExploreFeedsModel()
 
         let old = load(feeds, source, selection, animatedOnly: false)
-        await gate.waitForRequests(1)
+        try await gate.waitForRequests(1)
 
         // What the chip does, then what `.task(id:)` does.
         feeds.clearFeeds()
         selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
         old.cancel()
         let new = load(feeds, source, selection, animatedOnly: true)
-        await gate.waitForRequests(2)
+        try await gate.waitForRequests(2)
         XCTAssertEqual(gate.requests, [false, true])
 
         gate.answer(0, with: [model("old")])
@@ -400,19 +464,20 @@ final class ExploreFeedsModelTests: XCTestCase {
     /// Retry runs in a `Task` nothing cancels. Started before the toggle, it
     /// can answer after the filtered load, on the right source with the old
     /// filter: the filtered models must stay.
-    func testAnOldRetryEndingLastKeepsTheFilteredModels() async {
+    func testAnOldRetryEndingLastKeepsTheFilteredModels() async throws {
         let gate = FeedGate()
+        defer { gate.close() }
         let source = GatedSource(gate: gate)
         let selection = FeedSelection()
         let feeds = ExploreFeedsModel()
 
         let retry = load(feeds, source, selection, animatedOnly: false, force: true)
-        await gate.waitForRequests(1)
+        try await gate.waitForRequests(1)
 
         feeds.clearFeeds()
         selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
         let filtered = load(feeds, source, selection, animatedOnly: true)
-        await gate.waitForRequests(2)
+        try await gate.waitForRequests(2)
 
         gate.answer(1, with: [model("animated")])
         await filtered.value
@@ -427,13 +492,14 @@ final class ExploreFeedsModelTests: XCTestCase {
 
     /// The same Retry with no newer load to outrank it: the filter moved on
     /// while it was in flight, so its unfiltered models are not for this key.
-    func testALoadWhoseFilterMovedOnPublishesNothing() async {
+    func testALoadWhoseFilterMovedOnPublishesNothing() async throws {
         let gate = FeedGate()
+        defer { gate.close() }
         let selection = FeedSelection()
         let feeds = ExploreFeedsModel()
 
         let retry = load(feeds, GatedSource(gate: gate), selection, animatedOnly: false, force: true)
-        await gate.waitForRequests(1)
+        try await gate.waitForRequests(1)
         feeds.clearFeeds()
         selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
 
