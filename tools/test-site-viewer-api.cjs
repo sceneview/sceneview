@@ -236,7 +236,7 @@ function element(dataset={}) {
   };
 }
 const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
-async function fixture({intersection} = {}) {
+async function fixture({intersection, theme} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
@@ -266,7 +266,7 @@ async function fixture({intersection} = {}) {
   let resize, observed;
   // Blob URLs name the file they hold, so the test can read which bytes went where.
   class PageURL extends URL { static createObjectURL(blob){return `blob:${blob.source}`;} static revokeObjectURL(url){revoked.push(url);} }
-  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async url=>{fetches.push(url);return failing.has(url) ? {ok:false,status:503} : {ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]}),blob:async()=>({source:url})};},navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>{calls.push(['prepare',url]);return url;}}};
   if (intersection) scope.IntersectionObserver=class{constructor(callback){intersection.callback=callback;} observe(target){intersection.target=target;} disconnect(){intersection.disconnected=true;}};
@@ -410,6 +410,47 @@ test('preset clicks call real environment API; latest wins and failures retain t
   assert.deepEqual(ktx,['/environments/neutral_ibl.ktx','/environments/studio_showroom_dark_ibl.ktx','/environments/circuit_ibl.ktx','/environments/studio_showroom_light_ibl.ktx']);
   const dark=f.presets[1].emit('click');await settle();f.envRequests[4].reject(new Error('HTTP 404'));await dark;
   assert.equal(f.stage.dataset.environment,'neutral');assert.match(f.relightStatus.textContent,/could not load/);
+});
+
+test('the poster studio follows the site theme before the scene answers', async () => {
+  // The phoenix poster has a dark studio baked in; the light site shows its light twin.
+  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/phoenix-web-light.webp');
+  const dark=await fixture({theme:'dark'});
+  assert.equal(dark.poster.src,'/assets/posters/phoenix-web.webp');
+  dark.choice.value='dragon';await dark.choice.emit('change');
+  assert.equal(dark.poster.src,'/assets/posters/dragon-web-dark.webp');
+  const light=await fixture({theme:'light'});
+  light.choice.value='dragon';await light.choice.emit('change');
+  assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');
+});
+
+test('a failed animation envelope is not cached and the next load fetches it again', async () => {
+  const f=await fixture();
+  f.failFetch('/assets/dragon-bounds.json');
+  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  assert.equal(f.stage.dataset.loaded,undefined);
+  assert.equal(f.detail.textContent,'The animation envelope could not load.');
+  f.heal('/assets/dragon-bounds.json');
+  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  assert.equal(f.stage.dataset.loaded,'true');
+  assert.equal(f.fetches.filter(url=>url==='/assets/dragon-bounds.json').length,2);
+});
+
+test('a model downloaded early but replaced before the renderer is ready is released', async () => {
+  const intersection={};
+  const f=await fixture({intersection});
+  await settle();
+  intersection.callback([{isIntersecting:true}]);
+  // Bounded: a page that never prefetches must fail here, not spin forever.
+  for (let i=0; i<1000 && !f.calls.some(c=>c[0]==='prepare'); i++) await Promise.resolve();
+  assert.ok(f.calls.some(c=>c[0]==='prepare'));
+  assert.ok(!f.calls.some(c=>c[0]==='create'));
+  f.choice.value='canon';await f.choice.emit('change');
+  await f.started;
+  const phoenix='https://sceneview.dev/web-demo/models/phoenix_bird.glb';
+  assert.ok(f.revoked.includes(phoenix));
+  assert.deepEqual(f.calls.filter(c=>c[0]==='loadModel').map(c=>c[1]),['https://sceneview.dev/web-demo/models/canon_eos_rp_v2.glb']);
+  assert.equal(f.choice.value,'canon');
 });
 
 test('a failed lighting download is not cached and the next click tries again', async () => {
