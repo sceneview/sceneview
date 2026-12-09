@@ -147,3 +147,57 @@ test('copyable code on the site and in the docs only uses APIs and commands that
   assert.doesNotMatch(read('docs/docs/performance.md'), /Enable \*\*Draco|Draco compressed,/);
   assert.doesNotMatch(read('website-static/embed/README.md'), /^\| `(?:ar|poster)`|ar=true|1a1a2e/m);
 });
+
+test('documentation claims match their evidence', () => {
+  const {join} = require('node:path');
+  const files = [];
+  const walk = (dir) => fs.readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
+    else if (/\.(md|txt|json)$/.test(entry.name) && entry.name !== 'changelog.md') files.push(path);
+  });
+  walk('docs/docs');
+  const unproven = [
+    /archived (?:it )?(?:in )?2021|deprecated in 2021/i,        // Google's Sceneform README says "Archived" since May 2020
+    /APK size impact|APK footprint|~5\s?MB footprint|adds (?:only )?~5\s?MB|Approximately \*\*5 MB|40–350 MB/i, // no published APK measurement
+    /99%\+ of active devices|60fps on mid-range|60fps mobile/i,
+    /Google Search and Google Play/i,
+    /no hallucinated methods/i,
+    /community fork has unresolved/i,                            // Sceneform Maintained 1.24.0 ships 16 KB support
+    /pre-v3\.6 name/,                                            // the Scene → SceneView rename is v4.0.0
+    /FaceID/,
+    /Apple Quickstart|retained Apple API cheatsheet|retained \[Apple API Cheatsheet\]/i,
+    /Jetpack XR itself is not stable yet|Project Moohan|SpatialPanel \(recommended\)/,
+    /\/assets\/demos\/geometry\.webp/,                           // a Blender render, not a SceneView capture
+  ];
+  const hits = [];
+  for (const file of files) {
+    const source = read(file);
+    for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
+  }
+  assert.deepEqual(hits, []);
+  // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
+  assert.doesNotMatch(read('docs/docs/nodes.md').split('\n').slice(0, 10).join('\n'), /complete reference|every node (?:composable|type)/i);
+  assert.doesNotMatch(read('docs/docs/cheatsheet.md'), /Complete API reference/);
+  assert.doesNotMatch(read('docs/docs/manifest.json'), /Complete API reference/);
+  assert.doesNotMatch(read('website-static/showcase.html'), /space probe/);
+  for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
+});
+
+test('sponsors.json lists only real Gold and Silver sponsors, read by the docs and the demo app', () => {
+  // Served at https://sceneview.dev/assets/data/sponsors.json. The Android demo's Sponsors screen
+  // and the docs sidebar read it at runtime; an empty list shows "Become a sponsor".
+  const data = JSON.parse(read('website-static/assets/data/sponsors.json'));
+  assert.equal(data.version, 1);
+  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(data.source, 'https://opencollective.com/sceneview');
+  assert.match(data.becomeSponsorUrl, /^https:\/\/opencollective\.com\/sceneview(\/|$)/);
+  assert.ok(Array.isArray(data.sponsors));
+  for (const sponsor of data.sponsors) {
+    assert.equal(typeof sponsor.name, 'string');
+    assert.ok(sponsor.name.trim().length > 0);
+    assert.ok(['gold', 'silver'].includes(sponsor.tier), `${sponsor.name}: tier must be gold or silver`);
+    assert.match(sponsor.url, /^https:\/\//, `${sponsor.name}: url must be https`);
+    if (sponsor.logo !== undefined) assert.match(sponsor.logo, /^https:\/\//, `${sponsor.name}: logo must be https`);
+  }
+});

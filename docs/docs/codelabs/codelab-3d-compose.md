@@ -317,7 +317,7 @@ fun ModelViewerScreen() {
 }
 ```
 
-That's ~35 lines. A production-quality 3D model viewer with orbit camera, HDR lighting, and gestures.
+That's the whole screen in under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
 
 ---
 

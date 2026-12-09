@@ -12,8 +12,9 @@ SceneView uses **native renderers per platform**: Filament on Android and deskto
 
 ## The layer cake
 
-SceneView is a stack of five layers.  Each layer only talks to the one directly below it,
-keeping responsibilities clean and dependencies one-directional.
+SceneView is organised in layers: your app, the SceneView composables, the `SceneNodeManager`
+bridge and the Filament renderer, with ARCore alongside Filament for AR and `sceneview-core`
+underneath for shared math, collision and geometry.
 
 ```text
 Jetpack Compose UI
@@ -32,7 +33,8 @@ Jetpack Compose UI
 | **SceneView composables** | `SceneView`, `ARSceneView`, `SceneScope`, `ARSceneScope`, and every node type (`ModelNode`, `LightNode`, `CubeNode`, etc.). These are `@Composable` functions that translate Compose state into scene-graph operations. |
 | **SceneNodeManager** | A class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
 | **Google Filament** | The C++ physically-based rendering engine, accessed through JNI. Owns the `Engine`, `Scene`, `View`, `Renderer`, and all GPU resources. |
-| **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module. |
+| **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module, which uses it alongside Filament. |
+| **sceneview-core** | Kotlin Multiplatform module with the shared math, collision and geometry. |
 
 ---
 
@@ -141,22 +143,26 @@ maintains an idempotent `managedNodes` set to prevent double-add/remove.
 
 **`rememberModelInstance`** demonstrates the correct pattern:
 
-1. `produceState` launches on the main thread's coroutine context.
-2. File bytes are read on `Dispatchers.IO` via `withContext`.
-3. Execution returns to `Main`, where `modelLoader.createModelInstance(buffer)` calls
-   Filament's `AssetLoader` through JNI -- safely on the main thread.
+1. `produceState` launches on the main thread's coroutine context, keyed on the loader and
+   the file location.
+2. The suspend `modelLoader.loadModelInstance(fileLocation)` reads the bytes on
+   `Dispatchers.IO`, converts other formats off the main thread, and makes the Filament
+   `AssetLoader` calls back on `Main`.
+3. A `DisposableEffect` destroys the model when the key changes or the composable leaves the
+   composition.
 
 ```kotlin
+// Simplified from SceneView.kt: the real overloads also take a ModelUnit and a resource resolver
 @Composable
-fun rememberModelInstance(modelLoader: ModelLoader, assetFileLocation: String): ModelInstance? {
-    val context = LocalContext.current
-    return produceState<ModelInstance?>(initialValue = null, modelLoader, assetFileLocation) {
-        val buffer = withContext(Dispatchers.IO) {
-            context.assets.readBuffer(assetFileLocation)
-        } ?: return@produceState
-        // Back on Main -- safe for Filament JNI
-        value = modelLoader.createModelInstance(buffer)
+fun rememberModelInstance(modelLoader: ModelLoader, fileLocation: String): ModelInstance? {
+    val instance = produceState<ModelInstance?>(initialValue = null, modelLoader, fileLocation) {
+        // Bytes on IO, conversion off Main, Filament JNI back on Main
+        value = modelLoader.loadModelInstance(fileLocation)
     }.value
+    DisposableEffect(instance) {
+        onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
+    }
+    return instance
 }
 ```
 

@@ -10,7 +10,7 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/assets/demos-v4/thumb-web-demo.webp">
+  <link rel="preload" as="image" href="/assets/demos-v4/thumb-ai-3d.webp">
 
 <script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
@@ -244,7 +244,7 @@
       lab.device = tier;
       SceneView.create('stage', {
         autoRotate: false,
-        backgroundColor: rgb('--lab-stage'),
+        backgroundColor: rgb('--stage'),
         iblUrl: env,           // the scene's environment: loadScene() reuses it
         iblIntensity: 30000
       }).then(function (sv) {

@@ -73,7 +73,8 @@
 <h2>Describe your integration</h2>
 <p>The form opens a pre-filled email to <a class="text-link" href="mailto:hello@sceneview.dev?subject=SceneView%20for%20teams">hello@sceneview.dev</a> in your mail app. Nothing is stored on this site. You can also write to that address directly.</p>
 <p class="note">Please don't send credentials, keys or confidential source code in a first message.</p></div>
-<form class="teams-form" id="teams-form" action="mailto:hello@sceneview.dev" method="post" enctype="text/plain">
+<form class="teams-form" id="teams-form" method="post">
+<noscript><p class="note">This form needs JavaScript. Email <a class="text-link" href="mailto:hello@sceneview.dev?subject=SceneView%20for%20teams">hello@sceneview.dev</a> instead.</p></noscript>
 <label for="teams-company">Company</label>
 <input id="teams-company" name="company" autocomplete="organization" required class="field">
 <label for="teams-app">App or product (store link or name)</label>

@@ -65,8 +65,8 @@ visionOS), Flutter and React Native are end of life at 4.68.0, with no new relea
 ### AI-assisted development
 
 SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable `llms.txt` API
-reference. An assistant connected to the server can read the current API instead of
-guessing it from older versions.
+reference. Assistants that use them work from the current API, and the server's
+`validate_code` tool flags outdated patterns before you run the code.
 
 ---
 
@@ -89,14 +89,13 @@ guessing it from older versions.
 
 ## Production rendering — Google Filament
 
-Built on [Filament](https://github.com/google/filament), the same physically-based
-rendering engine used inside Google Search and Google Play Store.
+Built on [Filament](https://github.com/google/filament), Google's open-source
+physically-based rendering engine.
 
 - Physically-based rendering (PBR) with metallic/roughness workflow
 - HDR environment lighting (IBL) from `.hdr` and `.ktx` files
 - Dynamic shadows, reflections, ambient occlusion
 - Post-processing: bloom, depth-of-field, SSAO, fog
-- 60fps on mid-range devices
 
 ---
 
@@ -140,7 +139,7 @@ ARSceneView(
 
 ## Real-world use cases
 
-### E-commerce: product viewer in 10 lines
+### E-commerce: a product viewer
 
 Replace a static `Image()` with a `SceneView {}` on your product detail page:
 
@@ -181,16 +180,14 @@ attach 3D objects to landmarks. Front-camera AR.
 
 ---
 
-## The numbers
+## At a glance
 
 | Metric | Value |
 |---|---|
-| **Node types** | Composable scene nodes |
-| **Rendering** | Google Filament — PBR, 60fps mobile |
-| **AR backend** | ARCore — latest features |
+| **Rendering** | Google Filament — PBR |
+| **AR backend** | ARCore |
 | **Platforms** | Android (stable); Android TV, web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
 | **Model viewer** | 6 lines of Kotlin (above) |
-| **AR placement** | ~15 lines of Kotlin |
-| **APK size impact** | ~5 MB |
+| **AR placement** | About 20 lines of Kotlin (above) |
 | **License** | Apache 2.0 |

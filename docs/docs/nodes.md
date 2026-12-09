@@ -1,13 +1,11 @@
 ---
-title: SceneView nodes reference — ModelNode, AnchorNode, LightNode and every node composable
-description: "Every node composable of SceneView and ARSceneView on Android: what it is, its parameters, a copy-paste example and the traps around lifecycle, recomposition and threading."
+title: SceneView nodes reference — ModelNode, AnchorNode, LightNode and the most-used node composables
+description: "The most-used node composables of SceneView and ARSceneView on Android: what each is, its parameters, a copy-paste example and the traps around lifecycle, recomposition and threading."
 ---
 
-# SceneView nodes — complete reference
+# SceneView nodes — reference
 
-![Procedural geometry rendered with SceneView](/assets/demos/geometry.webp)
-
-A scannable, AI-first reference for every node type exposed by `SceneView` and `ARSceneView` on Android. Each section answers four questions:
+A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms.txt`](https://sceneview.dev/llms.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
 
 1. **What is it?** — one line
 2. **Signature** — the composable parameters (source of truth: `SceneScope.kt` / `ARSceneScope.kt`)
@@ -46,6 +44,9 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [CubeNode](#cubenode) — box
 - [SphereNode](#spherenode) — sphere
 - [CylinderNode](#cylindernode) — cylinder
+- [ConeNode](#conenode) — cone
+- [TorusNode](#torusnode) — torus
+- [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
 - [LineNode](#linenode) — line segment
 - [PathNode](#pathnode) — polyline
@@ -81,7 +82,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 
 ## SceneView
 
-`SceneView` is the Composable that hosts a Filament scene. All other node composables are declared inside its trailing content block. (`Scene { }` is the pre-v3.6 name and still works as a `@Deprecated` alias.)
+`SceneView` is the Composable that hosts a Filament scene. All other node composables are declared inside its trailing content block. (`Scene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
 val engine = rememberEngine()
@@ -123,7 +124,7 @@ SceneView(
 
 ## ARSceneView
 
-Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-v3.6 name and still works as a `@Deprecated` alias.)
+Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
 ARSceneView(
@@ -203,7 +204,7 @@ Common factory methods on `MaterialLoader`:
 | `createImageInstance(imageTexture, sampler)` | Unlit image on a quad |
 | `createVideoInstance(videoTexture, chromaKeyColor?)` | Video texture, optional chroma key |
 
-**Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `Scene` recompositions — use `remember(materialLoader)`.
+**Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `SceneView` recompositions — use `remember(materialLoader)`.
 
 ---
 
@@ -1080,7 +1081,7 @@ ARSceneView(
 
 ## AugmentedFaceNode
 
-Front-camera face tracking (iOS-like FaceID style overlays). Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
+Front-camera face tracking for face-mesh effects such as masks and make-up. Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
 
 ```kotlin
 AugmentedFaceNode(
@@ -1339,6 +1340,6 @@ LightNode(
 ## See also
 
 - [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the machine-readable API surface consumed by `sceneview-mcp`
-- [Design system](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `Scene`
+- [Design system](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `SceneView`
 - [Samples](samples.md) — runnable apps for every platform
 - [sceneview-mcp](https://www.npmjs.com/package/sceneview-mcp) — MCP server that exposes this reference to any MCP client
