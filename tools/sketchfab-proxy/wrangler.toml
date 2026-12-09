@@ -4,7 +4,13 @@ compatibility_date = "2026-11-25"
 workers_dev = true
 preview_urls = false
 
-# SKETCHFAB_API_KEY is a Worker secret. Never put its value in this file.
+# SKETCHFAB_API_KEY comes from the account's Secrets Store (put there once by
+# profile-private/scripts/cles.sh). Never put its value in this file.
+[[secrets_store_secrets]]
+binding = "SKETCHFAB_API_KEY"
+store_id = "b77ba5071cc143088f768589cba1999a"
+secret_name = "SKETCHFAB_API_KEY"
+
 [[ratelimits]]
 name = "SKETCHFAB_RATE_LIMITER"
 namespace_id = "735502"

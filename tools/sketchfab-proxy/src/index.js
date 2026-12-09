@@ -88,7 +88,13 @@ export function createWorker({ fetchUpstream = fetch, getCache = () => caches.de
       } catch {
         return failure(503, "Rate limiter unavailable");
       }
-      const key = env.SKETCHFAB_API_KEY;
+      let key = env.SKETCHFAB_API_KEY;
+      try {
+        // Secrets Store binding (production) or plain Worker secret (tests, fallback).
+        if (typeof key?.get === "function") key = await key.get();
+      } catch {
+        key = undefined;
+      }
       if (typeof key !== "string" || !key.trim()) return failure(503, "Service unavailable");
 
       const download = upstream.pathname.endsWith("/download");

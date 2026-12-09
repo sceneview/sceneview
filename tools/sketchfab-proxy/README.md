@@ -16,8 +16,18 @@ was performed while implementing this change.
    will interrupt Explore in installed versions at this first step. Coordinate
    that interruption with the release; do not assume overlapping tokens work.
 
-2. **Deploy the Worker** from this directory, using an authenticated Wrangler
-   CLI (`wrangler login` first if needed). No custom route or domain is needed:
+2. **Store the token once in the account's Secrets Store** under the name
+   `SKETCHFAB_API_KEY` (scope `workers`). `wrangler.toml` binds it, so no
+   `wrangler secret put` is needed. Enter the value at the private prompt; never
+   append it to the command:
+
+   ```sh
+   wrangler secrets-store secret create b77ba5071cc143088f768589cba1999a \
+     --name SKETCHFAB_API_KEY --scopes workers --remote
+   ```
+
+3. **Deploy the Worker** from this directory with an authenticated Wrangler CLI
+   (`wrangler login` first if needed). No custom route or domain is needed:
 
    ```sh
    cd tools/sketchfab-proxy
@@ -25,17 +35,10 @@ was performed while implementing this change.
    ```
 
    Wrangler prints `https://sketchfab-proxy.mcp-tools-lab.workers.dev`.
-   Until the secret is set, allowed requests return 503. `wrangler.toml` has
+   If the secret is missing, allowed requests return 503. `wrangler.toml` has
    the same native `ratelimits` binding pattern as `tools/ask-ar-proxy`, with a
    separate namespace and a limit of 60 requests per IP per 60 seconds.
    JavaScript uses only Worker APIs, so no npm dependencies are needed.
-
-3. **Set the new token only as a Worker secret**, entering it at the private
-   prompt (never append the value to the command):
-
-   ```sh
-   wrangler secret put SKETCHFAB_API_KEY
-   ```
 
 4. **Verify the proxy without a client token**. Substitute the origin printed
    by Wrangler; no Authorization header should be supplied:

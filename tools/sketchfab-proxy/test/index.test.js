@@ -137,6 +137,21 @@ test("missing IP and missing Worker secret fail without an upstream request", as
   assert.equal(h.calls.length, 0);
 });
 
+test("reads the token from a Secrets Store binding and fails closed when it is missing", async () => {
+  const h = harness();
+  h.env.SKETCHFAB_API_KEY = { async get() { return SECRET; } };
+  const ok = await h.request();
+  assert.equal(ok.status, 200);
+  assert.equal(h.calls[0].options.headers.Authorization, `Token ${SECRET}`);
+  assert.ok(!(await ok.text()).includes(SECRET));
+  const missing = harness();
+  missing.env.SKETCHFAB_API_KEY = { async get() { throw new Error(SECRET); } };
+  const unavailable = await missing.request();
+  assert.equal(unavailable.status, 503);
+  assert.ok(!(await unavailable.text()).includes(SECRET));
+  assert.equal(missing.calls.length, 0);
+});
+
 test("caches metadata for 60 seconds under a canonical, credential-free cache key", async () => {
   const h = harness();
   for (const path of [SEARCH, FEED, `/v3/models/${UID}`]) {
