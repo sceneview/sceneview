@@ -150,7 +150,6 @@ class DepthCollider private constructor(
             positionsWorld = snapshot.positions,
             indices = snapshot.indices,
             x = x,
-            y = y,
             z = z,
             radius = radius,
         )
