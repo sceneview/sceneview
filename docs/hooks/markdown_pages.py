@@ -9,6 +9,7 @@ matter removed): the docs use no include syntax, so nothing is left unresolved.
 from pathlib import Path
 import itertools
 import re
+import sys
 
 
 def on_page_read_source(page, config, **kwargs):
@@ -83,20 +84,59 @@ MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Test(?:s|ed)?|Build|In
 # Words that make a published sentence maintainer detail. Applied to the label and the published
 # sentence only: deeper in a note they say how a public change was made or checked (most library
 # notes name a source path; judging whole notes would drop about a third of the highlights).
-MAINTAINER_DETAIL = re.compile(r"\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|(?:\b(?:samples|mcp|tools|gpt|scripts)|(?<![\w.])\.(?:github|codex-plugin|claude))/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\bfragment changelog\b|\btowncrier\b|\brelease tags?\b|\btagged as a patch\b|(?i:\bstore listings?\b)|(?<!Google )\bPlay listing\b|\b(?:two|both) listings\b|\b(?:App|Play) Store (?:listing|production|release|deploy|submission)|\b(?:App|Play) Store\b[^.]*\bscreenshots?\b|\b[Ss]tore[- ]screenshots?\b|\bdeploy(?:s|ed|ment)?\b|\bAAB\b|\bscreenshot diff\b|\.filamat\b|\bmatc\b|^Verified on\b|\baudit\b|(?i:\b\w+-QA\b(?!-))|\bQA (?:pass|runs?)\b|\bstale\b.{0,40}?\breferences\b"
+MAINTAINER_DETAIL = re.compile(r"\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|(?:\b(?:samples|mcp|tools|gpt|scripts)|(?<![\w.])\.(?:github|codex-plugin|claude))/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\bfragment changelog\b|\btowncrier\b|\brelease tags?\b|\btagged as a patch\b|(?i:\bstore listings?\b)|(?<!Google )\bPlay listing\b|\b(?:two|both) listings\b|\b(?:App|Play) Store (?:listing|production|release|deploy|submission|review)|\b(?:App|Play) Store\b[^.]*\bscreenshots?\b|\b[Ss]tore[- ]screenshots?\b|\bdeploy(?:s|ed|ment)?\b|\bAAB\b|\bscreenshot diff\b|\.filamat\b|\bmatc\b|^Verified on\b|\baudit\b|(?i:\b\w+-QA\b(?!-))|\bQA (?:pass|runs?)\b|\bstale\b.{0,40}?\breferences\b"
                                r"|\bApp Review\b|(?i:\brelease pipeline\b|\bnpm token\b|\bdetekt\b|\brender (?:tests?|goldens?)\b|\bCloudflare workers?\b)|\b(?:[Rr]epo|freshness) guards?\b"
                                r"|\bchangelog lint\b|\bBiome\b|\bthis PR\b|\bpool AVD\b|\bemulator (?:leg|pool|script)\b|\bverified end-to-end\b"
-                               r"|\bscreenshot regression\b|\bscreenshots (?:are|were) (?:re-)?captured\b|\bcopilot-instructions\b|\bDependabot\b")
-# A code span naming a repository path or script; spans pair from the left, so "`A` / `B`" is no path.
-# A site route ("`/view`"), a URI ("`sceneview://api`") and a media type ("`text/markdown`") are public,
-# not paths in the repository.
-CODE_PATH = re.compile(r"^`(?!/)[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))")
+                               r"|\bscreenshot regression\b|\bscreenshots (?:are|were) (?:re-)?captured\b|\bcopilot-instructions\b|\bDependabot\b"
+                               r"|\bTODO\b|\bmarketing surfaces?\b")
+# A code span naming a script or a path in the repository; spans pair from the left, so "`A` / `B`" is
+# no path. A path is a folder ("`react-native/`"), a file ("`docs/docs/llms.txt`", "`~/.gradle`"), a glob,
+# three segments or more, or a top-level folder of the repository ("`samples/android-demo`"). A fraction
+# ("`1/125`"), a division ("`X.X / Y.Y MB`"), a closing tag ("`/>`"), a site route ("`/view`"), an npm
+# package ("`@sceneview/sceneview-web`"), a URI ("`sceneview://api`") and a media type ("`text/markdown`")
+# are not; nor is a member that starts like a script name ("`LightNode.shadowColor`").
+SCRIPT = re.compile(r"[\w*>-]\.(?:sh|py|tsx?|yml|yaml|mjs|cjs|kts)\b")
+REPOSITORY_FOLDER = re.compile(r"(?:\.?agents|arsceneview[\w-]*|assets|branding|buildSrc|changelog\.d|design|docs|flutter|gpt"
+                               r"|gradle|mcp[\w*-]*|pro|react-native|samples|sceneview(?:-[\w-]+)?|SceneViewSwift|[\w-]+-worker"
+                               r"|tools|website-static|origin|claude)")
 URI = re.compile(r"[a-z][\w+.-]*://[^\s`\"')]*|\b(?:text|image|model|application|audio|video|font)/[\w.+-]+")
 # The maintainers' agent set-up, automation, release secrets and repository chores. A note that names
 # one anywhere is about the repository, even when its first sentence does not say so.
 INTERNAL_DETAIL = re.compile(r"\b(?:CLAUDE|AGENTS)\.md\b|\bCodex (?:CLI|delegat\w*|prompt)|\bworktrees?\b|\bPostToolUse\b|\bpre-push\b|\bClaim Gate\b|\bmulti-agent\b|\bship-blocker\b|\brebase[- ]rescue\b|\bvisual revert\b|\brejected visuals\b|\bplaceholder items\b|\bMarketplace clone\b|\bGitHub secrets?\b|_API_KEY\b[^.\n]*\bsecret|\bDistribution certificate\b|\bprovisioning profile\b|\$\{\{|\bworking method\b|\bscan replay bench(?:mark)?\b|\bversion bumper\b|\bGA4\b|\bsubmission packet\b|\bmerge grader\b|\bagent jobs?\b|\bcontent gate\b|\bpr-review\b|\bself-hosted\b[^.\n]*\brunners?\b|/issue-batch\b|\bmutants?\b|\bfork (?:PRs?|pull requests?)\b|\.(?:cursor|windsurf)rules\b|\bautomation-map\b|\bagent harness\b"
                              r"|\bauto-fil(?:ed|ers?)\b|\bmissing[- ]verdict\b|\bREVIEW_INCOMPLETE\b|\bself-modification guard\b|\brelease bod(?:y|ies)\b"
-                             r"|\bsimctl\b|\bandroid-tooling\b|\bandroid_cli_\w+|\bmutation-tested\b|\bissue-form\b|\bstale-bot\b", re.I)
+                             r"|\bsimctl\b|\bandroid-tooling\b|\bandroid_cli_\w+|\bmutation-tested\b|\bissue-form\b|\bstale-bot\b"
+                             # The in-app feedback backend, the demo's store version number, the QA build and the
+                             # store screenshot build, merge automation and repository housekeeping.
+                             r"|\bfeedback-worker\b|\bMARKETING_VERSION\b|\bauto-merg\w*|\brepo(?:sitory)? clean-?ups?\b"
+                             r"|\btracked in git\b|\binternal (?:asset )?tooling\b|\bQA (?:build|flavou?r|APK)\b|\bcapture build\b"
+                             # The QA state pin, the store screenshot compositor and tests that fail other pull requests.
+                             r"|\bqa_state\b|\bcompose\.py\b|\bunrelated (?:PRs|pull requests)\b", re.I)
+# The maintainers' test bench and review rounds (how a change was found or checked), their design
+# notes, AI sessions and the author's other apps. Never in a published sentence: a parenthesis or a
+# trailing clause that names one goes first (without_asides), so the change it qualifies still publishes.
+# Tests are part of the bench: a test class or method ("`DemoFreshnessTest`", "`testSearchReturnsResults`")
+# and a test count ("834 tests across all tools", "(590 tests)").
+TEST_NAME = r"\b(?:[A-Z]\w*Tests?(?:\.kt|\.swift)?|test[A-Z]\w*)\b"
+BENCH = re.compile(r"\bQA\b|\bqa_mode\b|\bqaMode\b|\bSprint-\d+\b|\bTier-\d\b|\bDESIGN\.md\b|\bARMV\b|\bWill It Fit\b|" + TEST_NAME +
+                   r"|(?i:\breview follow-ups?\b|\b(?:\d+|two|three|four|five) follow-ups\b"
+                   r"|\bfollow-ups? (?:to|from|of) (?:the )?(?:\S+ )?(?:review|audit|sweep|batch|PRs?)\b"
+                   r"|\breview[- ]nits?\b|\b(?:hardening|security|device|post-merge) review\b|\bAI sessions?\b"
+                   r"|\bafter (?:an? |the )?(?:on-device |device )?review\b"
+                   r"|\b\d[\d,]*\+? (?:[A-Za-z]+ )?tests?\b|\bsign(?:ed)?[- ]off\b|\bin-repo\b|\b(?:is|are|was|were) the emulator\b)")
+# A trailing clause that only adds bench detail: "…; aligned with `DESIGN.md`", "…, as in ARMV",
+# "…, 2360 tests across 98 suites".
+ASIDE_BOUNDARY = r";\s|\s[—–]\s|,\s(?=as in\b|\d[\d,]* (?:[A-Za-z]+ )?tests\b)"
+# "… regressions surfaced by Tier-2 Wave 4 security review: …", "… raised after on-device QA measured …":
+# the phrase goes up to the next punctuation. "after the QA-reported race" only loses "QA-reported".
+FOUND_BY = re.compile(r"\s+(?:(?:surfaced|caught|found|flagged|spotted|reported) (?:by|in|during)"
+                      r"|after (?:an? |the )?(?:on-device |device )?(?:QA|review)\b)(?:[^:;,.—–()]*[^\s:;,.—–()])?")
+REPORTED_BY = re.compile(r"\b(?:on-device |device[- ])?(?:QA|review)-(?:reported|found|flagged|caught|spotted)\s+")
+# A sentence that points at the note before it ("all shipped this broken pair") says nothing alone.
+LEANS_ON_PREVIOUS = re.compile(r"\b(?:this|these|those) (?:broken|faulty|same) \w+|\breading this as\b"
+                               r"|\bin the same (?:set|batch|pass)\b", re.I)
+# A highlight of this many words or fewer, with no API name or version number in it, is a bare label
+# ("Exposure neutralised.", "No-key build."). A label takes the first clause of its detail instead, or goes.
+FRAGMENT_WORDS = 3
 # A note without a bold label is judged as a whole: naming a script, a workflow or GitHub Actions
 # anywhere makes it a note about the repository ("Claude now starts some work without being asked.").
 TOOLING = re.compile(r"\b[\w-]+\.(?:sh|py|yml|mjs|cjs)\b|\.github/|\bactions/[\w-]+|\[skip ci\]|\bCI Gate\b|\bgh pr\b")
@@ -121,6 +161,47 @@ PUBLIC_WORDING = (
     # Other viewers did open .3mf (three.js has a 3MF loader), so the claim stays out of the highlights.
     (re.compile(r", that nothing on Android or the web could view"), ""),
 )
+# Highlights written for the public page, keyed by release and bold label, where the note's own words
+# would not do. Another release with the same label publishes its own words.
+HIGHLIGHTS = {
+    # The label alone said nothing; its detail opened on the review round that produced it.
+    ("4.12.0", "API consistency polish"):
+        "API consistency polish: `onSessionFailed` is soft-deprecated in favor of the typed `onSessionFailure`, "
+        "`DepthHitResultNode` takes a custom `hitTest` lambda, and `cameraConfigFilter` takes sets for `depthSensor` "
+        "and `stereoCamera`.",
+    # The public API this release added, not the maintainers' replay QA that uses it (ARReplayProbe.kt).
+    ("4.66.0", "AR replay QA grades every demo on real checks"):
+        "`LocalARSessionProbe` lets one probe hand a recorded ARCore session to every `ARSceneView` below it and "
+        "watch its frames; `ARReplayProbe` counts the frames replayed and the anchors tracking, records the frame "
+        "at which the first plane tracked, and measures how much of the screen the visible models cover.",
+    # The label alone named a date without giving it.
+    ("4.72.0", "Migration guide: the right 16 KB page-size date"):
+        "Migration guide: Google Play requires 16 KB page-size support for updates of apps targeting API 35+ "
+        "from February 1, 2027.",
+}
+# The site is in American English. Words of the published text change; code spans, link targets,
+# URLs, file names, quoted UI strings ("Replay + analyse") and identifiers (a capital after the first
+# letter: "greyScale", "UI") do not.
+US_SPELLING = (
+    (re.compile(r"^(colo|behavio|favo|hono|flavo|neighbo|harbo|labo|rumo|vapo|armo|humo|odo|savo|endeavo)ur"
+                r"(s|ed|ing|ful|less|ite|ites|al|ally|able|ably)?$"), r"\1r\2"),
+    (re.compile(r"^((?:centi|milli|kilo|micro|nano)?met|cent|lit|fib|calib|theat|spect|lust|sab|meag)re(s?)$"), r"\1er\2"),
+    (re.compile(r"^((?:centi|milli|kilo|micro|nano)?met|cent|lit|fib|calib|theat|spect|lust|sab|meag)red$"), r"\1ered"),
+    (re.compile(r"^centring$"), "centering"),
+    (re.compile(r"^grey(s|ed|ing|ish|scale|ness)?$"), r"gray\1"),
+    (re.compile(r"^(catalog|analog)ue(s?)$"), r"\1\2"),
+    (re.compile(r"^(catalog|analog)ued$"), r"\1ed"),
+    (re.compile(r"^(\w*?(?:normal|neutral|organ|recogn|stabil|standard|summar|synchron|linear|parameter|parametr|optim"
+                r"|initial|serial|visual|minim|maxim|priorit|custom|final|util|categor|emphas|author|local|special"
+                r"|sanit|character|memor|random|token|general|harmon|central|capital|digit|apolog|critic|real|modern"
+                r"|penal|polar|rational|symbol|theor|virtual|quant|raster|vector|materi|amort|monet|equal|formal"
+                r"|anonym|ellips|personal|styl|industrial|commercial|internal|external|tessell?at|deserial))"
+                r"is(e|es|ed|ing|ation|ations|er|ers|able)$"), r"\1iz\2"),
+    # "analyses" stays: it is the plural of "analysis" more often than a verb.
+    (re.compile(r"^(anal|paral|catal)ys(e|ed|ing|er|ers)$"), r"\1yz\2"),
+    (re.compile(r"^(\w*?(?:label|cancel|model|travel|level|signal|tunnel|channel|fuel|funnel|dial|pedal))l(ed|ing|er|ers)$"), r"\1\2"),
+    (re.compile(r"^artefact(s?)$"), r"artifact\1"),
+)
 # Release dates missing from old headings, as published on GitHub Releases.
 RELEASE_DATES = {
     "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11", "3.6.2": "2026-04-07",
@@ -142,8 +223,11 @@ EXTERNAL_PATCHES = {
 }
 # Summaries on the index prefer a library change over demo app, website, docs or MCP news.
 NOT_LIBRARY = re.compile(r"\b(?:demos?|demo's|android-demo|ios-demo|samples?|sample apps?|3D Scan|scan's|website|sceneview\.dev|playground|README|docs?|documentation|branding|Play listing|MCP|sceneview-mcp|GPT|Thanks|Bug report|launcher|Sketchfab|Rolling Balls)\b", re.I)
-# Index summary of a release whose highlights are all demo app, sample or website changes.
+# Index summary of a release whose highlights are all demo app, sample or website changes; one of them
+# may follow (see changelog_pages).
 DEMO_ONLY = "Demo app and sample updates; no library change among the highlights."
+DEMO_SCOPE = re.compile(r"^(?i:demo(?: app)?s?|sample apps?|website|playground|(?:android|ios|macos|web) demo(?: app)?)"
+                        r"(?: \([^)]*\))?: (\w)")
 # A minor version whose latest patch does not say what the minor was about.
 MINOR_SUMMARIES = {
     "3.0": "Compose-native rewrite: the entire public API is redesigned around Jetpack Compose.",
@@ -159,8 +243,9 @@ RESTORED = {target: source for source, target in PROTECTED.items()}
 # leaves no sentence behind once it is removed.
 LEANS_ON_REFERENCE = re.compile("^" + REF + r"\s+[a-z]|\b(?:pre|post)-" + REF + r"|\bat " + REF + r"|[—–:]\s*" + REF + r"\s+[a-z]")
 CLAUSE_END = r"(?<!e\.g)[:;]\s|\s[—–]\s"
-# A note that opens on the one before it ("Its …", "The same gate …") says nothing on its own.
-FOLLOWS_PREVIOUS = re.compile(r"^(?:Its|Relatedly|The same|The helper|The suite|Hardened the same)\b")
+# A note that opens on the one before it ("Its …", "The same gate …", "What the check does not cover:")
+# says nothing on its own.
+FOLLOWS_PREVIOUS = re.compile(r"^(?:Its|Relatedly|The same|The helper|The suite|Hardened the same|What the \w+ does not)\b")
 
 
 def balanced(text):
@@ -235,22 +320,82 @@ def without_references(text):
     return re.sub(r"\(\s+", "(", text).replace(" )", ")").strip().translate(RESTORED)
 
 
+def repository_path(token):
+    """"samples/android-demo", "docs/docs/llms.txt", "react-native/", "~/.gradle", "**/*.md"."""
+    segments = token.split("/")
+    first, last = segments[0], segments[-1]
+    if (len(segments) < 2 or not first or "" in segments[1:-1] or first.startswith("@")
+            or not re.search(r"[^\W\d]|[~.*<{…]", first)):
+        return False
+    return bool(last == "" or re.search(r"\.[A-Za-z]\w*$", last) or len(segments) > 2 or first[0] in "~.*"
+                or "*" in token or REPOSITORY_FOLDER.fullmatch(first))
+
+
 def code_path(text):
-    return any(CODE_PATH.search(URI.sub("", span)) for span in re.findall(r"`[^`]*`", text))
+    spans = (URI.sub("", span) for span in re.findall(r"`[^`]*`", text))
+    return any(SCRIPT.search(span) or any(map(repository_path, re.split(r"[\s\"'()\[\]=,;`]+", span))) for span in spans)
 
 
 def maintainer_detail(text):
     return bool(MAINTAINER_DETAIL.search(text) or code_path(text))
 
 
+def us_spelling(text):
+    """British spellings of the published words become American ones ("colour" → "color")."""
+    def word(match):
+        original = match[0]
+        if any(c.isupper() for c in original[1:]):
+            return original  # an identifier or an acronym
+        lower = original.lower()
+        for pattern, replacement in US_SPELLING:
+            if pattern.match(lower):
+                lower = pattern.sub(replacement, lower)
+                return lower[:1].upper() + lower[1:] if original[:1].isupper() else lower
+        return original
+
+    # Code spans, quoted strings, link targets and URLs are left as written.
+    parts = re.split(r"(`[^`]*`|\"[^\"\n]*\"|“[^”]*”|\]\([^)]*\)|[a-z][\w+.-]*://[^\s`\"')]*)", text)
+    return "".join(part if index % 2 else re.sub(r"(?<![\w./@#\\])[A-Za-z]+(?![\w(/@\\]|\.\w)", word, part)
+                   for index, part in enumerate(parts))
+
+
 def public_wording(sentence):
     for pattern, replacement in PUBLIC_WORDING:
         sentence = pattern.sub(replacement, sentence)
-    return sentence
+    return us_spelling(sentence)
 
 
-def highlight(bullet):
-    """One complete sentence for a top-level release-note bullet, or None for maintainer detail."""
+def fragment(sentence):
+    """A bare label: a few words, no API name and no version number ("Exposure neutralised.", "React
+    Native."). "Filament 1.82.0." says what changed."""
+    return ("`" not in sentence and not re.search(r"\b\d+\.\d+\b", sentence)
+            and len(sentence.split()) <= FRAGMENT_WORDS)
+
+
+def without_asides(sentence):
+    """Drop what only names the test bench, a review round or another app: a parenthesis
+    ("(Pixel 9 device review)"), a "found by" phrase ("surfaced by Tier-2 … review") or a trailing
+    clause ("; aligned … with `DESIGN.md`", ", as in ARMV"). The change it qualifies stays."""
+    text = re.sub(r"`[^`]*`", lambda span: span[0].translate(PROTECTED), sentence)  # code keeps its parentheses
+    bench = lambda part: BENCH.search(part.translate(RESTORED))
+    aside = lambda match: "" if bench(match[0]) else match[0]
+    # A parenthesis before a colon is part of the scope ("Feedback (FeedbackContextTest): …"), not an aside.
+    text = re.sub(r"\s*\((?:[^()]|\([^()]*\))*\)(?!:)", aside, text)
+    text = REPORTED_BY.sub("", text)  # "after the QA-reported race" keeps "after the race"
+    text = FOUND_BY.sub(aside, text)
+    text = re.sub(r"\bSprint-\d+\s+", "", text)  # "the Sprint-1 placement UX kit"
+    # "A; B; C, as in ARMV." keeps "A; B; C": the cut is at the last boundary before the bench term.
+    term = bench(text)
+    heads = [text[:boundary.start()] for boundary in re.finditer(ASIDE_BOUNDARY, text) if boundary.start() < term.start()] if term else []
+    head = next((head for head in reversed(heads) if balanced(head) and not fragment(head)), None)
+    if head is not None:
+        text = head.rstrip(" .,:;") + "."
+    return text.translate(RESTORED)
+
+
+def highlight(bullet, version=None, warn=None):
+    """One complete sentence for a top-level release-note bullet, or None for maintainer detail. `warn`
+    hears of a bare label that publishes nothing though nothing marks it as maintainer detail."""
     text = " ".join(re.split(r"\n[ \t]+[-*] ", bullet)[0].split())[2:]
     titled = re.match(r"\*\*(.+?)\*\*\s*(.*)", text)
     label = titled[1].replace("*", "").strip() if titled else ""
@@ -263,6 +408,9 @@ def highlight(bullet):
         label, titled = label.rstrip(". ") + ":", re.match(r"(.*?)\s*:\s*(.*)", label + ": " + titled[2].lstrip()[1:].strip())
     elif titled and re.fullmatch(r"\[[^\]]+\]", label):
         label = label[1:-1] + ":"  # "**[Android AR]** Fix …" is a scope too
+    written = HIGHLIGHTS.get((version, without_references(label).rstrip(" .:")))
+    if written:
+        return written
     if MAINTAINER_LABEL.match(label or text) or maintainer_detail(label or ""):
         return None
     # The whole note, not only the sentence kept from it, says whether it is about the repository.
@@ -300,13 +448,38 @@ def highlight(bullet):
             sentence = label.rstrip(" .,:;") + (joiner + clause if len(clause.split()) > 3 and len(label + joiner + clause) < 240 else "") + "."
     if LEANS_ON_REFERENCE.search(mark_references(sentence)):
         return None
-    for candidate in [sentence] + alone:
+    detail = []  # a bare label takes the first clause of its detail
+    bare = without_references(label).rstrip(" .,:;")
+    if titled and rest and fragment(bare + ".") and len(bare) >= 12 and not BENCH.search(bare):
+        lead = re.sub(r"^(?:\((?:[^()]|\([^()]*\))*\)\s*)+", "", rest)
+        joiner = " — " if lead[:1] in "—–" else ": " if lead[:1] == ":" else " " if lead[:1].islower() else ". "
+        clause = cut(first_sentence(lead.lstrip("—–:;, ")), CLAUSE_END).rstrip(" .,:;")
+        # A parenthesis is dropped from the clause, but what it says is judged first.
+        if not maintainer_detail(clause) and not BENCH.search(clause):
+            clause = re.sub(r"\s+\((?:[^()]|\([^()]*\))*\)", "", clause)
+            if len(bare + joiner + clause) >= 240:
+                clause = cut(clause, r",\s")
+            if len(clause.split()) > 3 and len(bare + joiner + clause) < 240:
+                detail = [bare + joiner + clause + "."]
+    marked, bare_label = False, None
+    for candidate in [sentence] + alone + detail:
         candidate = public_wording(without_references(candidate).replace("**", ""))
         if maintainer_detail(candidate) or not balanced(candidate):
+            marked = marked or maintainer_detail(candidate)
+            continue
+        # A bench aside goes after the sentence is judged, so cutting it never clears maintainer detail.
+        candidate = without_asides(candidate)
+        if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate):
+            marked = True
+            continue
+        if fragment(candidate):
+            bare_label = bare_label or candidate
             continue
         if INTERNAL_DETAIL.search(candidate) or COMMERCIAL.search(candidate) or UNPROVEN_BRANDS.search(candidate) or len(candidate) < 12:
             return None
         return candidate
+    if bare_label and not marked and warn:
+        warn(f'{version or "unreleased"}: "{bare_label}" publishes nothing; give the note a sentence that says what changed.')
     return None
 
 
@@ -320,20 +493,27 @@ def release_heading(heading):
     return f"## {version[1]}" + (f" — {date}" if date else "")
 
 
-def published(section):
+def published(section, warn=None):
     """Each note a release section publishes: its category, the category heading as written, the note
     as written and its highlight sentence."""
     category, heading, skipping = None, None, False
-    for block in re.finditer(r"(?m)^(### [^\n]+)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
+    version = re.match(r"## \[?v?(\d+\.\d+\.\d+(?:-[\w.]+)?)", section)
+    version = version and version[1]
+    for block in re.finditer(r"(?m)^(### [^\n]+)$|^(Investigation\b[^\n]*:)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
+        if block[2]:
+            skipping = True  # "Investigation confirmed every code-side surface is healthy:" lists findings, not changes
+            continue
         if block[1]:
             # "### Added — detail of one batch" keeps only its category.
             title = without_references(block[1])[4:].strip()
             name, detail = (re.split(r"\s+[—–]\s+", title, maxsplit=1) + [""])[:2]
             category, heading = "### " + name, block[1]
-            # Tests, CI, tooling or sales sections are maintainer notes, not release highlights.
-            skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title))
+            # Tests, CI, tooling or sales sections are maintainer notes, not release highlights, and so is
+            # a Dependabot alert's write-up ("Severity: moderate (CVSS 6.1).").
+            skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title)
+                            or re.search(r"\bDependabot\b", block[1]))
             continue
-        sentence = None if skipping else highlight(block[0])
+        sentence = None if skipping else highlight(block[0], version, warn)
         if sentence:
             yield category, heading, block[0], sentence
 
@@ -343,9 +523,11 @@ def breaking(section):
     return any(BREAKING.search(heading or "") or BREAKING.search(note) for _, heading, note, _ in published(section))
 
 
-def public_section(section):
+def public_section(section, seen=None, warn=None):
     """Release headings keep version and date; each top-level bullet becomes one highlight sentence,
-    and a category named twice in one release (### Fixed … ### Fixed — iOS) is listed once."""
+    and a category named twice in one release (### Fixed … ### Fixed — iOS) is listed once. A highlight
+    already in `seen` (published by the same page) is not repeated."""
+    seen = set() if seen is None else seen
     heading = release_heading(section.splitlines()[0])
     version = re.match(r"## (v?(\d+\.\d+\.\d+(?:-[\w.]+)?))\b", heading)
     if version and version[2] not in UNPUBLISHED and version[2] not in NO_RELEASE_NOTES:
@@ -354,8 +536,10 @@ def public_section(section):
     lines, categories = [heading], {}
     if version and version[2] in UNPUBLISHED:
         lines.append(f"\n!!! note\n    {version[2]} was never published; its changes first shipped in {UNPUBLISHED[version[2]]}.")
-    for category, _, _, sentence in published(section):
-        categories.setdefault(category, []).append("- " + sentence)
+    for category, _, _, sentence in published(section, warn):
+        if sentence not in seen:
+            seen.add(sentence)
+            categories.setdefault(category and us_spelling(category), []).append("- " + sentence)
     for name, bullets in categories.items():
         if name:
             lines.append("\n" + name + "\n")
@@ -363,9 +547,18 @@ def public_section(section):
     if not categories:
         prose = [p for p in re.split(r"\n\s*\n", "\n".join(section.splitlines()[1:]).strip())
                  if p.strip() and not p.lstrip().startswith(("#", "-", "|", "```", "!!!"))]
-        sentence = without_references(first_sentence(" ".join(prose[0].split()))) if prose else ""
-        lines.append("\n" + (sentence if sentence and not maintainer_detail(sentence)
-                              and not COMMERCIAL.search(sentence) else "Maintenance and stability updates."))
+        # "**Status:** stable. Activates …" is about the release, not a change: the sentence after it is.
+        prose = [re.sub(r"^\*\*Status:?\*\*:?\s*[^.]*\.\s*", "", " ".join(p.split())).replace("**", "") for p in prose[:1]]
+        sentence = first_sentence(prose[0]) if prose and prose[0] else ""
+        if sentence and len(sentence.split()) <= 4 and len(prose[0]) > len(sentence):
+            # "Critical bug fix release." says more with the sentence after it.
+            sentence += " " + first_sentence(prose[0][len(sentence):])
+        sentence = public_wording(without_references(sentence)) if sentence else ""
+        public = (sentence and not maintainer_detail(sentence) and not COMMERCIAL.search(sentence)
+                  and not INTERNAL_DETAIL.search(sentence))
+        sentence = without_asides(sentence) if public else ""
+        lines.append("\n" + (sentence if sentence and not BENCH.search(sentence) and not fragment(sentence)
+                              else "Maintenance and stability updates."))
     return repository_links("\n".join(lines) + "\n")
 
 
@@ -413,13 +606,45 @@ def brief(summary, limit=200):
     return shorter if len(shorter) < len(summary) and len(clause.split()) >= 3 else summary
 
 
-def changelog_pages(source):
+def changelog_pages(source, warn=None):
     """Group the release history by minor version as public highlights; the full notes stay in CHANGELOG.md."""
-    groups, written = {}, {}
+    written = {}
     for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
-        minor = f"{match[1]}.{match[2]}"
-        groups.setdefault(minor, []).append(public_section(match[0]))
-        written.setdefault(minor, []).append(match[0])
+        written.setdefault(f"{match[1]}.{match[2]}", []).append(match[0])
+    groups, options = {}, {}
+    for minor, sections in written.items():
+        # A page lists a highlight once: a note that a later patch repeats stays with the release that shipped it first.
+        seen = set()
+        groups[minor] = [public_section(section, seen, warn) for section in reversed(sections)][::-1]
+        bullets = re.findall(r"^(?:### (.+)|- (.+))$", groups[minor][0], re.M)
+        # The scope of a bullet is its category and what comes before its first colon, dash or parenthesis.
+        scoped = list(zip(itertools.accumulate((c for c, _ in bullets), lambda prev, c: c or prev), (b for _, b in bullets)))
+        library = [b for c, b in scoped
+                   if b and not NOT_LIBRARY.search(c) and not NOT_LIBRARY.search(re.split(r":\s|\s[—–]\s|\s\(", b, maxsplit=1)[0][:80])]
+        version = re.match(r"## \[?v?([\d.]+[^\]\s]*)", groups[minor][0])
+        if minor in MINOR_NOTICES:
+            options[minor] = [MINOR_NOTICES[minor].replace("](../", "](")]
+        elif version and version[1] in UNPUBLISHED:
+            options[minor] = [f"Never published; its changes first shipped in {UNPUBLISHED[version[1]]}."]
+        elif minor in MINOR_SUMMARIES:
+            options[minor] = [MINOR_SUMMARIES[minor]]
+        elif library:
+            options[minor] = [brief(plain(b)) for b in library]
+        elif any(b for _, b in bullets):
+            # Only demo, sample or website highlights: say so, then name one whose scope only says "demo app" or
+            # "website" (dropped) or that has none. A narrower scope ("autopilot-demo: remove …") would read as a
+            # library change; without an example, the line says so alone.
+            examples = [DEMO_SCOPE.sub(lambda m: m[1].upper(), plain(b)) for _, b in scoped
+                        if b and (DEMO_SCOPE.match(plain(b)) or not re.match(r"[^:]{1,40}:\s", plain(b)))]
+            options[minor] = [DEMO_ONLY + " " + brief(example, 140) for example in examples if not example[:1].islower()] + [DEMO_ONLY]
+        else:
+            options[minor] = ["Maintenance and stability updates."]
+    # Each index line says something of its own: a summary that an older line already gives goes to the
+    # older release, which shipped it first, and the newer line takes its next highlight.
+    used, chosen = set(), {}
+    for minor in sorted(groups, key=lambda minor: tuple(int(n) for n in minor.split("."))):
+        chosen[minor] = next((option for option in options[minor] if option not in used), options[minor][0])
+        used.add(chosen[minor])
     intro = (f"[All versions](../changelog.md) · [GitHub Releases]({GITHUB_RELEASES})\n\n"
              "Highlights of each release. Where a release has notes on GitHub, its version number links to them.\n\n")
     entries, pages = [], {}
@@ -427,23 +652,8 @@ def changelog_pages(source):
         latest = sections[0]
         date = re.search(r"\d{4}-\d{2}-\d{2}", latest.splitlines()[0])
         date = EXTERNAL_PATCHES[minor][0] if minor in EXTERNAL_PATCHES else date[0] if date else None
-        bullets = re.findall(r"^(?:### (.+)|- (.+))$", latest, re.M)
-        # The scope of a bullet is its category and what comes before its first colon, dash or parenthesis.
-        library = [b for c, b in zip(itertools.accumulate((c for c, _ in bullets), lambda prev, c: c or prev), (b for _, b in bullets))
-                   if b and not NOT_LIBRARY.search(c) and not NOT_LIBRARY.search(re.split(r":\s|\s[—–]\s|\s\(", b, maxsplit=1)[0][:80])]
-        if library:
-            summary = brief(plain(library[0]))
-        elif any(b for _, b in bullets):
-            # Only demo, sample or website highlights: say so instead of leading with one of them.
-            summary = DEMO_ONLY
-        else:
-            summary = "Maintenance and stability updates."
-        summary = MINOR_SUMMARIES.get(minor) or summary
+        summary = chosen[minor]
         version = re.match(r"## \[?v?([\d.]+[^\]\s]*)", latest)
-        if version and version[1] in UNPUBLISHED:
-            summary = f"Never published; its changes first shipped in {UNPUBLISHED[version[1]]}."
-        if minor in MINOR_NOTICES:
-            summary = MINOR_NOTICES[minor].replace("](../", "](")
         if any(breaking(section) for section in written[minor]):
             summary += " Includes breaking changes."
         if minor in EXTERNAL_PATCHES:
@@ -472,11 +682,16 @@ def changelog_pages(source):
     return pages
 
 
+def report(message):
+    """A bare label is reported on stderr, not fatal: the build goes on and the note stays off the page."""
+    print(f"changelog pages: {message}", file=sys.stderr)
+
+
 def on_files(files, config, **kwargs):
     from mkdocs.structure.files import File
     root = Path(__file__).resolve().parents[2]
     source = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    for name, content in changelog_pages(source).items():
+    for name, content in changelog_pages(source, report).items():
         existing = files.get_file_from_path(name)
         if existing:
             files.remove(existing)
