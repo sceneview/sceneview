@@ -166,10 +166,10 @@ class SceneView private constructor(
     }
 
     /**
-     * Single owner of every gltfio [FilamentAsset] live in the scene — both
-     * URL-loaded models ([loadModel], keyed by URL) and procedural geometry
-     * ([addGeometry], keyed by a synthetic id). Destroying a replaced asset
-     * before adopting its successor stops the #1597 GPU leak (a 2nd `loadModel`
+     * Single owner of every gltfio [FilamentAsset] live in the scene: URL-loaded
+     * models ([loadModel], keyed by URL), model nodes (keyed by node), and
+     * procedural geometry ([addGeometry], keyed by a synthetic id). Destroying
+     * a replaced asset before adopting its successor stops the #1597 GPU leak (a 2nd `loadModel`
      * of the same URL previously orphaned the prior asset), and [release] tears
      * down everything still held at [destroy] time. Mirrors the
      * [indirectLight] / [skybox] leak-free-swap pattern of #1496.
@@ -592,6 +592,9 @@ class SceneView private constructor(
      * 4. Call loadResources() to fetch external textures/buffers
      * 5. Release source data to free memory
      *
+     * Loading the same URL again replaces the previous direct load. Use
+     * [addModelNode] for independent instances of the same model.
+     *
      * @param url URL to the .glb, .gltf or .3mf file — including a `blob:` URL, which is how a
      *   file the user dropped on the page is loaded
      * @param onLoaded Optional callback when the model is fully loaded (with resources)
@@ -632,9 +635,10 @@ class SceneView private constructor(
         onLoaded: ((FilamentAsset) -> Unit)? = null,
         autoAnimate: Boolean = true,
         scale: Float = 1f,
-        nodeOwned: Boolean = false,
+        modelNode: ModelNode? = null,
         onAssetCreated: ((FilamentAsset) -> Unit)? = null,
     ) {
+        val assetKey: Any = modelNode ?: url
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // Derive the base path for resolving relative resource URIs
@@ -665,10 +669,10 @@ class SceneView private constructor(
             // this initial continuation. Mirrors loadEnvironment's KTX guard
             // (#2687) — same `destroyed` flag, checked before the first engine
             // call.
-            if (destroyed) {
+            if (destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed before fetch resolved)",
+                        "(SceneView or ModelNode destroyed before fetch resolved)",
                 )
                 settleLoad()
                 return@then null
@@ -688,10 +692,10 @@ class SceneView private constructor(
             val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
             // destroy() can also land DURING the async WebP transcode — same use-after-free
             // hazard as the fetch above, so the guard is repeated on this continuation.
-            if (destroyed) {
+            if (destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed during WebP transcode)",
+                        "(SceneView or ModelNode destroyed during WebP transcode)",
                 )
                 settleLoad()
                 return@then
@@ -713,7 +717,7 @@ class SceneView private constructor(
                 // be in flight — flag it `superseded` so its pending `onDone`
                 // becomes a no-op instead of touching the asset we destroy
                 // below via `replaceWith` (use-after-free on the WASM heap).
-                loadedAssets.current(url)?.let { prior ->
+                loadedAssets.current(assetKey)?.let { prior ->
                     models.removeAll { stale ->
                         (stale.asset == prior).also { if (it) stale.superseded = true }
                     }
@@ -740,9 +744,9 @@ class SceneView private constructor(
 
                 val loadedModel = LoadedModel(
                     asset, assetAnimatorOrNull(asset), autoAnimate = autoAnimate, scale = scale,
-                ).apply { this.nodeOwned = nodeOwned }
+                ).apply { this.nodeOwned = modelNode != null }
                 models.add(loadedModel)
-                loadedAssets.replaceWith(url, asset)
+                loadedAssets.replaceWith(assetKey, asset)
 
                 // A new model changes the content bounds, so the auto-center pass
                 // must re-frame. The #1391-style diagonal-stability gate already
@@ -796,6 +800,18 @@ class SceneView private constructor(
         }.catch { error ->
             console.error("SceneView: Error fetching model from $url", error)
             settleLoad()
+        }
+    }
+
+    /** Remove render state and invalidate pending callbacks before freeing a node's asset. */
+    internal fun releaseModelAsset(node: ModelNode) {
+        loadedAssets.current(node)?.let { asset ->
+            models.removeAll { model ->
+                (model.asset == asset).also { if (it) model.superseded = true }
+            }
+            loadedAssets.release(node)
+            autoCenterGate.reset()
+            requestRender()
         }
     }
 

@@ -4860,8 +4860,17 @@
       var imageData = ctx.getImageData(0, 0, width, height);
       var pixels = new Uint8Array(imageData.data.buffer);
 
-      // If the texture dimensions changed, we need a new texture
-      if (nodeInfo.texWidth !== width || nodeInfo.texHeight !== height) {
+      var recreate = nodeInfo.texWidth !== width || nodeInfo.texHeight !== height;
+      if (!recreate) {
+        // Same size — try the existing texture before recreating it once.
+        try {
+          var pb2 = Filament.PixelBuffer(pixels, Filament.PixelDataFormat.RGBA, Filament.PixelDataType.UBYTE);
+          nodeInfo.texture.setImage(this._engine, 0, pb2);
+        } catch (e) {
+          recreate = true;
+        }
+      }
+      if (recreate) {
         // Create new texture with updated dimensions
         var newTex = Filament.Texture.Builder()
           .width(width)
@@ -4872,7 +4881,12 @@
           .build(this._engine);
 
         var pb = Filament.PixelBuffer(pixels, Filament.PixelDataFormat.RGBA, Filament.PixelDataType.UBYTE);
-        newTex.setImage(this._engine, 0, pb);
+        try {
+          newTex.setImage(this._engine, 0, pb);
+        } catch (e) {
+          try { this._engine.destroyTexture(newTex); } catch (cleanupError) { /* ignore */ }
+          throw e;
+        }
 
         // Update the material instance's texture
         var rebound = false;
@@ -4919,15 +4933,6 @@
         nodeInfo.texture = newTex;
         nodeInfo.texWidth = width;
         nodeInfo.texHeight = height;
-      } else {
-        // Same size — just re-upload pixels to existing texture
-        try {
-          var pb2 = Filament.PixelBuffer(pixels, Filament.PixelDataFormat.RGBA, Filament.PixelDataType.UBYTE);
-          nodeInfo.texture.setImage(this._engine, 0, pb2);
-        } catch (e) {
-          // Fallback: create new texture
-          this._updateQuadTexture(entity, canvas);
-        }
       }
     }
 

@@ -10,6 +10,97 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const sdkSource = read('js/sceneview.js');
 const sdk = {};
 runInNewContext(sdkSource.replace('global.SceneView = {', 'global.Viewer = SceneViewInstance; global.SceneView = {'), sdk);
+
+function textureFixture({ oldFails = false, newFails = false, resized = false } = {}) {
+  const uploads = [], created = [], destroyed = [], bound = [];
+  const failure = new Error('Persistent setImage failure');
+  let pixelReads = 0;
+  const oldTexture = { setImage() { uploads.push(oldTexture); if (oldFails) throw failure; } };
+  const filament = {
+    Texture: { Builder() {
+      const builder = {
+        width() { return builder; }, height() { return builder; }, levels() { return builder; },
+        sampler() { return builder; }, format() { return builder; },
+        build() {
+          const texture = { setImage() { uploads.push(texture); if (newFails) throw failure; } };
+          created.push(texture);
+          return texture;
+        },
+      };
+      return builder;
+    } },
+    Texture$Sampler: { SAMPLER_2D: 0 }, Texture$InternalFormat: { SRGB8_A8: 0 },
+    PixelBuffer: pixels => pixels, PixelDataFormat: { RGBA: 0 }, PixelDataType: { UBYTE: 0 },
+    TextureSampler: function () {}, MinFilter: { LINEAR_MIPMAP_LINEAR: 0 },
+    MagFilter: { LINEAR: 0 }, WrapMode: { CLAMP_TO_EDGE: 0 },
+  };
+  const context = { Filament: filament };
+  runInNewContext(sdkSource.replace('global.SceneView = {', 'global.Viewer = SceneViewInstance; global.SceneView = {'), context);
+  const material = { setTextureParameter(name, texture) { bound.push(texture); } };
+  const nodeInfo = {
+    asset: { getRenderableEntities: () => [1] }, texture: oldTexture,
+    texWidth: resized ? 1 : 2, texHeight: 2,
+  };
+  const viewer = Object.assign(Object.create(context.Viewer.prototype), {
+    _mediaNodes: new Map([[1, nodeInfo]]), requestRender() {},
+    _engine: {
+      destroyTexture(texture) { destroyed.push(texture); },
+      getRenderableManager: () => ({ getInstance: entity => entity, getMaterialInstanceAt: () => material }),
+    },
+  });
+  const canvas = { width: 2, height: 2, getContext: () => ({ getImageData() {
+    pixelReads++;
+    // Fail fast on recursion, keeping a regression from overflowing the test runner's stack.
+    assert.ok(pixelReads <= 1, 'pixels must be read only once per update');
+    return { data: new Uint8ClampedArray(16) };
+  } }) };
+  return { viewer, canvas, nodeInfo, oldTexture, failure, uploads, created, destroyed, bound, pixelReads: () => pixelReads };
+}
+
+test('persistent same-size texture upload failure tries at most twice and propagates the error', () => {
+  const f = textureFixture({ oldFails: true, newFails: true });
+  assert.throws(() => f.viewer.updateTexture(1, f.canvas), error => error === f.failure);
+  assert.equal(f.uploads.length, 2);
+  assert.equal(f.created.length, 1);
+  assert.equal(f.pixelReads(), 1);
+  assert.deepEqual(f.destroyed, f.created, 'the failed replacement must be freed');
+  assert.equal(f.nodeInfo.texture, f.oldTexture, 'retain the original binding on failure');
+  assert.deepEqual(f.bound, []);
+});
+
+test('same-size upload failure recovers by rebinding one new texture', () => {
+  const f = textureFixture({ oldFails: true });
+  f.viewer.updateTexture(1, f.canvas);
+  assert.equal(f.uploads.length, 2);
+  assert.equal(f.created.length, 1);
+  assert.equal(f.pixelReads(), 1);
+  assert.equal(f.nodeInfo.texture, f.created[0]);
+  assert.deepEqual(f.bound, f.created);
+  assert.deepEqual(f.destroyed, [f.oldTexture]);
+});
+
+test('successful same-size upload reuses the texture', () => {
+  const f = textureFixture();
+  f.viewer.updateTexture(1, f.canvas);
+  assert.deepEqual(f.uploads, [f.oldTexture]);
+  assert.deepEqual(f.created, []);
+  assert.deepEqual(f.destroyed, []);
+});
+
+for (const newFails of [false, true]) {
+  test(`resized texture upload ${newFails ? 'propagates failure without retrying' : 'rebinds the new dimensions'}`, () => {
+    const f = textureFixture({ resized: true, newFails });
+    if (newFails) assert.throws(() => f.viewer.updateTexture(1, f.canvas), error => error === f.failure);
+    else f.viewer.updateTexture(1, f.canvas);
+    assert.equal(f.created.length, 1);
+    assert.deepEqual(f.uploads, f.created);
+    assert.equal(f.pixelReads(), 1);
+    assert.equal(f.nodeInfo.texWidth, newFails ? 1 : 2);
+    assert.equal(f.nodeInfo.texture, newFails ? f.oldTexture : f.created[0]);
+    assert.deepEqual(f.destroyed, newFails ? f.created : [f.oldTexture]);
+  });
+}
+
 const pages = ['index.html','playground.html','docs.html','production.html','sponsors.html'];
 const decode = text => text.replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
 const plain = text => decode(text.replace(/<[^>]*>/g, ''));
