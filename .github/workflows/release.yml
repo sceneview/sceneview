@@ -324,6 +324,7 @@ jobs:
       # If the published tree cannot be read, the job fails before deploying:
       # a deploy without it would overwrite latest/ and lose that version.
       - name: Carry over and prune published API versions
+        id: carry-api
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           VERSION: ${{ steps.arrange-dokka.outputs.version }}
@@ -369,6 +370,14 @@ jobs:
             previous="$(sed -nE '1s/^deploy: API docs for v([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\1/p' <<< "$message")"
           fi
           [[ "$previous" =~ $semver ]] && [ "$previous" != "$VERSION" ] || previous=""
+          # A rerun of an older tag must not replace newer docs: latest/ is the
+          # only published copy of the current release.
+          if [ -n "$previous" ] && [ "$(printf '%s\n%s\n' "$previous" "$VERSION" | sort -V | tail -1)" = "$previous" ]; then
+            echo "::warning::latest/ already documents v$previous, newer than v$VERSION; API docs not deployed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$live"
+            exit 0
+          fi
           echo "latest/ held ${previous:-an unverified version}; it becomes v$VERSION."
           # Mirror the would-be tree as empty folders and let the pruning
           # script pick the survivors. A folder named after the version being
@@ -406,7 +415,7 @@ jobs:
       # margin under GitHub Pages' 1 GB limit (#5587). Sizes come from the
       # site's git tree listing; nothing is downloaded.
       - name: Check the published site stays under 950 MB
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.carry-api.outputs.deploy != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -436,7 +445,7 @@ jobs:
       # may not match a published tag, so we skip to avoid mislabelling
       # `latest/`.
       - name: Deploy Dokka to sceneview.dev
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.carry-api.outputs.deploy != 'false'
         uses: peaceiris/actions-gh-pages@v4
         with:
           deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}

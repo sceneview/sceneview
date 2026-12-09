@@ -431,12 +431,19 @@ jobs:
             tmp="$(mktemp -d)"
             if git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
                   https://github.com/sceneview/sceneview.github.io.git "$tmp" &&
-               git -C "$tmp" sparse-checkout set api &&
-               [ -d "$tmp/api" ]; then
+               git -C "$tmp" sparse-checkout set api; then
               rm -rf site/api
-              cp -R "$tmp/api" site/api
+              if [ -z "$(git -C "$tmp" ls-tree HEAD -- api)" ]; then
+                echo "sceneview.github.io has no /api/ yet; deploying without it."
+              elif [ -d "$tmp/api" ]; then
+                cp -R "$tmp/api" site/api
+                echo "Refreshed site/api from sceneview.github.io under the deploy lock."
+              else
+                rm -rf "$tmp"
+                echo "::error::/api/ exists on sceneview.github.io but was not checked out; not deploying."
+                exit 1
+              fi
               rm -rf "$tmp"
-              echo "Refreshed site/api from sceneview.github.io under the deploy lock."
               exit 0
             fi
             rm -rf "$tmp"
@@ -445,6 +452,22 @@ jobs:
           done
           echo "::error::Could not re-read /api/ from sceneview.github.io; not deploying a snapshot that may predate a release."
           exit 1
+
+      # The release's own check measured its API docs against the site as it
+      # was then; this deploy publishes the newly built site with them, so
+      # it is measured again here, as pushed (#5587).
+      - name: Check the published site stays under 950 MB
+        run: |
+          set -euo pipefail
+          bytes() { find "$1" -type f -exec wc -c {} + 2>/dev/null | awk '$2 != "total" { s += $1 } END { print s + 0 }'; }
+          total=$(bytes site); models=0
+          [ -d site/models ] && models=$(bytes site/models)
+          mb() { awk -v b="$1" 'BEGIN { printf "%.0f MB", b / 1000000 }'; }
+          echo "Published site: $(mb "$total") (models/ $(mb "$models")); limit 950 MB."
+          if [ "$total" -gt 950000000 ]; then
+            echo "::error::sceneview.github.io would be $(mb "$total"), over the 950 MB budget under GitHub Pages' 1 GB limit. The next thing to move out is models/ ($(mb "$models")), to R2 (#5587)."
+            exit 1
+          fi
 
       # Publish the COMPLETE assembled tree (landing page + /docs/ +
       # /web-demo/ + /api/sceneview/) to the user-facing repo. This is the
