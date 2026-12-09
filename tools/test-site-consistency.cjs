@@ -447,3 +447,54 @@ test('docs search mounts: a [for=__search] label inside <header>, and its open s
   // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
   assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
 });
+
+test('demo cards show captures of what they open, never generated illustrations', () => {
+  const pages = ['index.html', 'demos/index.html', 'showcase.html', 'geometry-demo.html'];
+  // Generated stills that posed as renders (sphere and prism, wireframe chair, jewel, phone
+  // projecting a prism, wireframe room, space probe); none of them may come back.
+  const generated = /thumb-(?:playground|open-model|geometry|showcase|scene-lab|ar-viewer)\.webp|demos\/geometry\.webp|web-catalogue(?:-dark)?\.webp/;
+  for (const page of pages) {
+    const html = read(`website-static/${page}`);
+    assert.doesNotMatch(html, generated, page);
+    assert.doesNotMatch(html, /alt="Illustration of/, page);
+    for (const [, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/assets\/demos\/[^"]+)"/g)) {
+      assert.ok(fs.existsSync(`website-static${src}`), `${page}: ${src}`);
+    }
+  }
+  const demos = read('website-static/demos/index.html');
+  const thumb = href => (demos.match(new RegExp(`<a href="${href}"><img[^>]*src="([^"]+)"`)) || [])[1];
+  assert.equal(thumb('/playground.html'), '/assets/demos/capture-playground.webp');
+  assert.equal(thumb('/web-demo/'), '/assets/demos/capture-web-demo.webp');
+  assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
+  assert.equal(thumb('/geometry-demo.html'), '/assets/demos/capture-geometry-demo.webp');
+  assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
+  assert.equal(thumb('/scene-lab.html'), '/assets/demos/capture-scene-lab.webp');
+  // The AR session viewer's sample recording has no honest still yet: text only.
+  assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
+  const showcase = read('website-static/showcase.html');
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-light\.webp"[^>]*alt="The SceneView web demo as it opens/);
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-dark\.webp"/);
+  assert.match(showcase, /href="\/geometry-demo\.html"[\s\S]{0,120}src="\/assets\/demos\/capture-geometry-demo\.webp"/);
+  assert.match(read('website-static/geometry-demo.html'), /class="geometry-poster" src="\/assets\/demos\/geometry-demo-poster\.webp"/);
+  assert.doesNotMatch(read('website-static/assets/v2.css'), /\.geometry-poster\{[^}]*transform:scale/);
+});
+
+test('home cards that open an Android demo name it and say where it opens', () => {
+  const home = read('website-static/index.html');
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const build = home.split('id="build-title"')[1].split('</section>')[0];
+  const cards = [...build.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)">([\s\S]*?)<\/a>/g)];
+  assert.deepEqual(cards.map(m => m[1]), ['cosmos', 'ar-placement', 'two-d-in-three-d']);
+  for (const [, id, card] of cards) {
+    const h3 = card.match(/<h3>([\s\S]*?)<\/h3>/)[1].replace(/&amp;/g, '&');
+    assert.ok(titles[id] && h3.startsWith(titles[id]), `${id}: "${h3}" vs "${titles[id]}"`);
+    assert.match(card, /opens in the SceneView demo app on an Android phone/, id);
+    assert.match(card, /src="\/assets\/demos\/android-[\w-]+\.webp"[^>]*alt="[^"]*on Android"/, id);
+  }
+  assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
+  // Every image in the section is a capture of its destination: no generated still.
+  assert.doesNotMatch(build, /demos-v4\/thumb-|Illustration of|cosmos-galaxy/);
+  const desktop = read('website-static/open/index.html').match(/<div id="content-desktop"[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(desktop, /retired|Apple/);
+  assert.match(desktop, /SceneView demo app on Android/);
+});

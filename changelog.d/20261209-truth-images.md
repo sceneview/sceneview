@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website demo cards show what they open.** The home page, the demos page, the showcase and the geometry demo replace generated stills with captures of each demo's own render (Android captures for app demos), the AR session viewer card drops its picture until the sample recording is worth showing, and the home cards that open an Android demo now carry that demo's name and say they open in the Android app.
