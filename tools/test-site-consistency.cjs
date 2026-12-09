@@ -481,7 +481,9 @@ test('demo cards show captures of what they open, never generated illustrations'
   assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
   assert.equal(thumb('/geometry-demo.html'), '/assets/demos/capture-geometry-demo.webp');
   assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
-  assert.equal(thumb('/scene-lab.html'), '/assets/demos/capture-scene-lab.webp');
+  // Scene Lab's card is the still the lab itself shows before its scene loads: a capture of its own render.
+  assert.equal(thumb('/scene-lab.html'), '/assets/demos/scene-lab-dark.webp');
+  assert.match(demos, /src="\/assets\/demos\/scene-lab-dark\.webp"[^>]*alt="The Scene loading lab's stage, rendered by SceneView Web: a running shoe, headphones, sunglasses and a speaker"/);
   // The AR session viewer's sample recording has no honest still yet: text only.
   assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
   const showcase = read('website-static/showcase.html');
