@@ -18,16 +18,9 @@ enum SceneViewTheme {
 
     // MARK: - Status Colors
 
-    static let statusStable = Color.green
-    static let statusBeta = Color.blue
     static let statusAlpha = Color.purple
-    static let statusPlanned = Color.gray
 
     // MARK: - Semantic Colors
-
-    /// Surface for elevated cards/sheets — `systemBackground` on iOS,
-    /// `windowBackgroundColor` on macOS.
-    static let surfaceElevated = Color.systemBackground
 
     /// Secondary surface (grouped backgrounds) — `secondarySystemBackground`
     /// on iOS, `underPageBackgroundColor` on macOS.
@@ -61,20 +54,7 @@ enum SceneViewTheme {
     /// Card corner radius
     static let cardRadius: CGFloat = 16
 
-    /// Button corner radius
-    static let buttonRadius: CGFloat = 12
-
-    /// Chip / badge corner radius
-    static let chipRadius: CGFloat = 8
-
     // MARK: - Spacing
-
-    static let spacingXS: CGFloat = 4
-    static let spacingSM: CGFloat = 8
-    static let spacingMD: CGFloat = 16
-    static let spacingLG: CGFloat = 24
-    static let spacingXL: CGFloat = 32
-    static let spacing2XL: CGFloat = 48
 }
 
 // MARK: - Design tokens (DESIGN.md) — the SwiftUI twin of Android's `SceneViewTokens.kt`
@@ -146,14 +126,6 @@ enum SceneViewTokens {
         )
         static let skyGround = Color(
             light: Color(red: 0xF1 / 255, green: 0xF3 / 255, blue: 0xF5 / 255),
-            dark: Color(red: 0x0B / 255, green: 0x0F / 255, blue: 0x16 / 255)
-        )
-
-        /// Flat studio backdrop behind a character on a turntable (Animation) —
-        /// Android's themed studio skybox: the neutral grey it renders to in
-        /// light (#C2C2C4), `stage-background` (#0B0F16) in dark.
-        static let studioBackdrop = Color(
-            light: Color(red: 0xC2 / 255, green: 0xC2 / 255, blue: 0xC4 / 255),
             dark: Color(red: 0x0B / 255, green: 0x0F / 255, blue: 0x16 / 255)
         )
 
@@ -740,10 +712,6 @@ enum SceneViewTokens {
         /// not a queue.
         static let staggerStep: Double = 0.045
         static let staggerMaxDelay: Double = 0.32
-
-        /// Home hero turntable, radians per second — a slow drift, well under
-        /// the viewer's own orbit, because the hero is a poster and not a demo.
-        static let heroOrbitSpeed: Float = 0.14
     }
 
     /// `DESIGN.md` — one spring: `spring(dampingRatio 0.85, stiffness 450)`.
@@ -1174,24 +1142,6 @@ extension View {
     /// the chrome it sits under.
     func materialGlassBackground<S: InsettableShape>(in shape: S) -> some View {
         modifier(GlassBackground(shape: shape, interactive: false, id: nil, native: false))
-    }
-
-    /// Apply SceneView card styling
-    func sceneViewCard() -> some View {
-        self
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: SceneViewTheme.cardRadius))
-    }
-
-    /// Apply status badge styling
-    func statusBadge(color: Color) -> some View {
-        self
-            .font(.caption2.bold())
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
     }
 }
 
