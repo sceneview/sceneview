@@ -53,7 +53,8 @@ class ChangelogTests(unittest.TestCase):
     def test_undated_headings_take_the_github_release_date(self):
         pages = hook.changelog_pages('## 2.3.0\n- Updated rendering.\n')
         # 2.3.1 to 2.3.4 are on GitHub Releases only: the index dates the group by 2.3.4 and says where they are.
-        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    Updated rendering. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
+        # The summary names the release it describes, since the date is the later patch's.
+        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    2.3.0: Updated rendering. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
         self.assertIn('!!! note\n    2.3.1 to 2.3.4 are maintenance releases', pages['changelog/2.3.md'])
         self.assertIn('## [2.3.0](https://github.com/sceneview/sceneview/releases/tag/v2.3.0) — 2025-04-19', pages['changelog/2.3.md'])
         # A version with no known date shows none, rather than a placeholder sentence.
@@ -169,7 +170,13 @@ class PublicContentTests(unittest.TestCase):
                                        r'|Dependabot|submission packet|scan replay bench|_API_KEY\b[^.\n]*\bsecret|merge grader|agent jobs'
                                        r'|content gate|PR-review gate|self-hosted\b[^.\n]*\brunner|/issue-batch|\bpre-push\b|\bmutants?\b'
                                        r'|\bfork (?:PRs?|pull requests?)\b|\bQA pass\b|\[skip ci\]|\bThe gateway\b'
-                                       r'|\.(?:cursor|windsurf)rules\b|copilot-instructions|automation-map|agent harness')
+                                       r'|\.(?:cursor|windsurf)rules\b|copilot-instructions|automation-map|agent harness'
+                                       r'|store listings?|(?<!Google )Play listing|App Review|release pipeline|changelog lint|npm token'
+                                       r'|\bdetekt\b|\bBiome\b|AR replay QA runs|(?-i:Device QA)|Maestro 3D|zoom-QA|\bthis PR\b|pool AVD|emulator leg'
+                                       r'|verified end-to-end|render (?:tests?|goldens?)|Auto-filed|missing-verdict|blocking verdict'
+                                       r'|self-modification guard|android-tooling|android_cli_|mutation-tested|issue-form|stale-bot|simctl'
+                                       r'|Cloudflare Worker|[Rr]epo guards|freshness guards|screenshots are captured|screenshot regression'
+                                       r'|(?m:^- (?:Its|Relatedly|The same|The helper|The suite|Hardened the same)\b)')
         # Notes whose first sentence reads as public but whose text is about the maintainers' automation.
         for sentence in ('Claude now starts some work without being asked.', 'A dispatched review used to review the wrong code entirely.',
                          'The weekly community-metrics PR no longer carries `[skip ci]` in its commit subject.',
@@ -183,7 +190,20 @@ class PublicContentTests(unittest.TestCase):
         self.assertIsNone(h('- **The event-driven agent jobs now carry daily budgets.** Details.'))
         self.assertIsNone(h('- **Fork pull requests no longer route to the self-hosted macOS runner.** Details.'))
         self.assertIsNone(h('- **`.cursorrules` and `.github/copilot-instructions.md` handed Copilot a stale coordinate.** Details.'))
+        # Store listings, release automation and notes that only continue the one before them.
+        self.assertIsNone(h('- **Store listings**: the Play listing says what 3D Scan gives.'))
+        self.assertIsNone(h('- Play listing: the promo video is now portrait.'))
+        self.assertIsNone(h('- **Releases no longer use an npm token ([#5128](u)).** Trusted publishing only.'))
+        self.assertIsNone(h('- **A blocking verdict now names its own cause.** The red check read `REVIEW_INCOMPLETE` and nothing else.'))
+        self.assertIsNone(h('- Its `check_device` claimed "either `android` or `adb` is fine", then required `adb`.'))
+        self.assertIsNone(h('- **The same gate could also pass while comparing no screenshot at all.** Details.'))
         # A library change keeps its highlight when its detail only says how it was checked.
+        self.assertEqual(h('- **The build moved to Android Gradle Plugin 9.4.0.** Two bumps failed no matter how often Dependabot rebased.'),
+                         'The build moved to Android Gradle Plugin 9.4.0.')
+        self.assertIn('The build moved to Android Gradle Plugin 9.4.0 on Gradle 9.7.1.', self.pages['changelog/4.35.md'])
+        self.assertIn('`sceneview-swift` SPM mirror retired in favour of monorepo-direct package resolution.', self.pages['changelog/4.4.md'])
+        # A new public API stays, though its label is about QA.
+        self.assertIn('AR replay QA grades every demo on real checks.', self.pages['changelog/4.66.md'])
         self.assertEqual(h('- **HitResultNode defaults to plane-only.** Caught by the device-QA pass; `ARScene.kt` updated.'),
                          'HitResultNode defaults to plane-only.')
         self.assertEqual(h('- `ViewNode.WindowManager.resume()` now arms the retry listener. It reddened the Render Tests workflow.'),
@@ -219,10 +239,39 @@ class PublicContentTests(unittest.TestCase):
         self.assertIsNone(h('- The caveat pointed readers at\n  [#3072], which tracks another problem.'))
         self.assertIsNone(h('- #2855 moved the phone class to set v2.'))
         self.assertIsNone(h('- **Frames are re-captured from a post-#2897 build**, clearing the caveat.'))
+        self.assertIsNone(h('- **Known consequence — #2897 becomes live.** The intensity is applied as an exponent.'))
+        # A bare "#1" is a rank, not an issue.
+        self.assertEqual(h('- **Docs no longer call SceneView "the #1 open-source 3D & AR SDK".** The claim could not be checked.'),
+                         'Docs no longer call SceneView "the #1 open-source 3D & AR SDK".')
+        self.assertIn('"the #1 open-source 3D & AR SDK"', self.pages['changelog/4.41.md'])
+        # A reference that names the thing after it keeps its preposition.
+        self.assertEqual(h('- **iOS sample — `ARLightingDemo.swift` companion to #1151 fillLightNode port** ([#1155](u))'),
+                         'iOS sample — `ARLightingDemo.swift` companion to the fillLightNode port.')
+        self.assertEqual(h('- **Picking fixed** — the guard added in #5159 now applies to every node.'), 'Picking fixed — the guard added now applies to every node.')
 
     def test_labels_join_their_detail_cleanly(self):
         h = hook.highlight
-        self.assertEqual(h('- **`ModelNode.isEditable`** — `SideEffect` was resetting it.'), 'ModelNode.isEditable — `SideEffect` was resetting it.')
+        self.assertEqual(h('- **`ModelNode.isEditable`** — `SideEffect` was resetting it.'), '`ModelNode.isEditable` — `SideEffect` was resetting it.')
+        # A label keeps its code spans, so "`dispose()`" keeps its parentheses; a path in a label reads as plain words.
+        self.assertEqual(h('- **Web: `dispose()` frees the engine.**'), 'Web: `dispose()` frees the engine.')
+        self.assertIn('`SceneView.mainLight(_:)` + `SceneView.fillLight(_:)` modifiers.', self.pages['changelog/4.2.md'])
+        self.assertIn('iOS `ViewNode<Content>` documentation is now honest.', self.pages['changelog/4.15.md'])
+        # Code spans do not count against a label's length: a short label still joins its detail.
+        self.assertIn('`PhysicsNode.applyImpulse` applies an impulse. It used `addForce`', self.pages['changelog/4.39.md'])
+        self.assertEqual(h('- **Web: `sceneview-web.d.ts` matches the Kotlin source.**'), 'Web: sceneview-web.d.ts matches the Kotlin source.')
+        # A site route or a URI in a code span is public; a parenthesis that only names a repository path goes.
+        self.assertIn('Web viewer (`sceneview.js`, behind `/view`, `/open`, the playground and the web demo): ten site models',
+                      self.pages['changelog/4.58.md'])
+        self.assertEqual(h('- **`rememberModelInstance(modelLoader, "https://…")` now loads the URL.** Details.'),
+                         '`rememberModelInstance(modelLoader, "https://…")` now loads the URL.')
+        self.assertEqual(h('- **Flutter** ([`flutter/sceneview_flutter`](flutter/sceneview_flutter)) — `GeometryNode(..., unlit: true)` constructor.'),
+                         'Flutter — `GeometryNode(..., unlit: true)` constructor.')
+        # A label that ends on a comma or a colon still ends as a sentence.
+        self.assertEqual(h('- **`realWorldSizeMeters` is measured, not estimated,** for the three new rows (2.19 m). More.'),
+                         '`realWorldSizeMeters` is measured, not estimated.')
+        self.assertEqual(h('- **iOS demo — Model Viewer at parity with Android:**\n  - **Picker cards:** the same cards.'),
+                         'iOS demo — Model Viewer at parity with Android.')
+        self.assertNotRegex(self.text, r'(?m)^- .*[:,;]\.$')
         self.assertEqual(h('- **A 3MF is an untrusted file**, and it is opened like one.'), 'A 3MF is an untrusted file, and it is opened like one.')
         self.assertEqual(h('- **All modules aligned to 3.3.0.** — sceneview, arsceneview.'), 'All modules aligned to 3.3.0 — sceneview, arsceneview.')
         self.assertEqual(h('- **[Android AR]** Fix `DepthMeshNode` never rendering.'), 'Android AR: Fix `DepthMeshNode` never rendering.')
@@ -352,8 +401,15 @@ class PublicContentTests(unittest.TestCase):
         index = hook.changelog_pages(source)['changelog.md']
         self.assertIn('ModelNode warns when two live nodes share one model instance. Includes breaking changes.', index)
         self.assertNotIn('Includes breaking', hook.changelog_pages('## v3.4.0 — 2026-03-26\n### Breaking fix\n- Orbit drag fixed.\n')['changelog.md'])
+        # Breaking changes are read in CHANGELOG.md, where a heading's detail says so, but only for what the page publishes.
+        flagged = lambda source: 'Includes breaking' in hook.changelog_pages(source)['changelog.md']
+        self.assertTrue(flagged('## v4.0.0 — 2026-04-12\n### New — Declarative Compose DSL (breaking rename, additive)\n- `Scene { }` replaces `SceneView { }`.\n'))
+        self.assertFalse(flagged('## v4.0.0 — 2026-04-12\n### API surface — non-breaking by design\n- `Scene { }` is added.\n'))
+        self.assertFalse(flagged('## v4.29.0 — 2026-08-20\n### Changed\n- `/release` derives the version from the changelog fragments (breaking → minor).\n- Faster loads.\n'))
         index = self.pages['changelog.md']
-        self.assertRegex(index, r'4\.38\.x\]\([^)]+\) — [\d-]+\n\n    [^\n]*Includes breaking changes\.')
+        for minor in ('4.38', '4.4', '4.0'):
+            self.assertRegex(index, minor.replace('.', r'\.') + r'\.x\]\([^)]+\) — [\d-]+\n\n    [^\n]*Includes breaking changes\.')
+        self.assertNotRegex(index, r'4\.29\.x\]\([^)]+\) — [\d-]+\n\n    [^\n]*Includes breaking')
         self.assertRegex(index, r'4\.76\.x\]\([^)]+\) — [\d-]+\n\n    ModelNode')
         self.assertNotRegex(index, r'\n    (?:Demo app|Demo):')
         self.assertIn('https://github.com/sceneview/sceneview/releases', index)
