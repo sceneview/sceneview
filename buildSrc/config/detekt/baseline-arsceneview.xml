@@ -8,11 +8,9 @@
     <ID>ComplexCondition:DepthMeshGeometry.kt:!valid[tl] || !valid[tr] || !valid[bl] || !valid[br]</ID>
     <ID>ConstructorParameterNaming:ARSceneScope.kt:ARSceneScope$_nodes: SnapshotStateList&lt;NodeImpl></ID>
     <ID>CyclomaticComplexMethod:ARSessionFailure.kt:ARSessionFailure.Companion$@JvmStatic public fun from: ARSessionFailure</ID>
-    <ID>CyclomaticComplexMethod:DepthMeshCollision.kt:@Suppress("UNUSED_PARAMETER") // y reserved for a future 3D variant — keep stable API internal fun nearestSurfaceYBelow: Float?</ID>
     <ID>CyclomaticComplexMethod:LightEstimator.kt:LightEstimator$fun update: Estimation?</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:ARFogNodeTest.kt:ARFogNodeTest$(depth, density, start, end)</ID>
     <ID>LongMethod:ARSessionFailureTest.kt:ARSessionFailureTest$@Test fun `from() maps every ARCore exception subclass to its typed ARSessionFailure subtype`</ID>
-    <ID>LongMethod:DepthMeshCollision.kt:@Suppress("UNUSED_PARAMETER") // y reserved for a future 3D variant — keep stable API internal fun nearestSurfaceYBelow: Float?</ID>
     <ID>LongMethod:DepthMeshGeometry.kt:internal fun buildDepthMeshGeometry: DepthMeshGeometry</ID>
     <ID>LongMethod:LightEstimator.kt:LightEstimator$fun update: Estimation?</ID>
     <ID>LongMethod:LightEstimatorConcurrentDestroyTest.kt:LightEstimatorConcurrentDestroyTest$@Test fun `100 iterations of concurrent update + destroy at 50 percent — zero crashes`</ID>

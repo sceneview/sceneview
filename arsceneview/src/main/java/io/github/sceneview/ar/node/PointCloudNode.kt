@@ -91,7 +91,9 @@ open class PointCloudNode(
     // before the first valid point cloud populates the real bounds — see DepthMeshNode #1783.
     boundingBox = Box(
         0f, 0f, 0f,
-        DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
     ),
     materialInstance = materialInstance,
     builder = builder,
@@ -265,12 +267,6 @@ open class PointCloudNode(
 
         /** Initial buffer capacity (in points). ARCore typically tracks a few hundred points. */
         internal const val INITIAL_POINT_CAPACITY: Int = 256
-
-        /**
-         * Half-extent (metres) for the degenerate AABB used before the first real point cloud.
-         * Filament SIGABRTs on an empty AABB — see [DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M].
-         */
-        internal const val DEGENERATE_AABB_HALF_EXTENT_M: Float = 1e-3f
 
         private fun createVertexBuffer(engine: Engine, count: Int): VertexBuffer =
             VertexBuffer.Builder()

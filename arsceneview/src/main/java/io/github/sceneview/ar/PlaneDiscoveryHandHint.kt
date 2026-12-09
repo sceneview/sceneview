@@ -109,7 +109,7 @@ fun PlaneDiscoveryHandHint(
 /**
  * Draws the phone-with-thumb glyph for [PlaneDiscoveryHandHint], centred on [center].
  */
-internal fun DrawScope.drawCoachPhone(
+private fun DrawScope.drawCoachPhone(
     center: Offset,
     width: Float,
     color: Color,
