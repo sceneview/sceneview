@@ -1,5 +1,5 @@
-// The Gold tier (Open Collective, GitHub Sponsors) promises "your logo in the documentation sidebar". The slot is
-// docs/overrides/partials/sponsors.html, fed by website-static/assets/data/sponsors.json, which
+// The Gold tier (Open Collective, GitHub Sponsors) promises "your logo in the documentation sidebar"; Silver promises
+// the home page and the demo apps' Sponsors screen, not the sidebar. The slot is docs/overrides/partials/sponsors.html, fed by website-static/assets/data/sponsors.json, which
 // the demo app's Sponsors screen reads too. These tests keep the file honest (no invented logo,
 // schema intact) and the slot's empty state in place. tools/test-site-consistency.cjs requires
 // this file, so CI (ci.yml, docs.yml) runs it with the other site tests.
@@ -12,6 +12,7 @@ const read = file => fs.readFileSync(file, 'utf8');
 const DATA = 'website-static/assets/data/sponsors.json';
 const PARTIAL = 'docs/overrides/partials/sponsors.html';
 const SCRIPT = 'website-static/assets/sponsors-slot.js';
+const SIDEBAR_TIERS = read(PARTIAL).match(/data-sponsors-tiers="([^"]*)"/)[1];
 
 test('sponsors.json keeps its schema and lists only real sponsors with self-hosted logos', () => {
   const data = JSON.parse(read(DATA));
@@ -46,7 +47,8 @@ test('sponsors.json keeps its schema and lists only real sponsors with self-host
 
 test('the documentation sidebar slot reads sponsors.json and ships an honest empty state', () => {
   const markup = read(PARTIAL).replace(/\{#[\s\S]*?#\}/g, '');
-  assert.match(markup, /<div class="sv-sponsors" data-sponsors-slot data-sponsors-src="\/assets\/data\/sponsors\.json" data-sponsors-tiers="gold silver"/);
+  // Gold only: the sidebar is a Gold placement (Open Collective tier descriptions).
+  assert.match(markup, /<div class="sv-sponsors" data-sponsors-slot data-sponsors-src="\/assets\/data\/sponsors\.json" data-sponsors-tiers="gold"/);
   const empty = markup.match(/<a\b[^>]*\bdata-sponsors-empty\b[^>]*>([^<]*)<\/a>/);
   assert.ok(empty, 'the empty state is in the static markup, shown without JavaScript');
   assert.match(empty[0], /href="https:\/\/opencollective\.com\/sceneview\/contribute"/);
@@ -79,7 +81,7 @@ function element(tag, attrs = {}) {
 }
 async function renderSlot(respond, attrs = {}) {
   const empty = element('a', {'data-sponsors-empty': ''});
-  const slot = element('div', {'data-sponsors-slot': '', 'data-sponsors-src': '/assets/data/sponsors.json', 'data-sponsors-tiers': 'gold silver', ...attrs});
+  const slot = element('div', {'data-sponsors-slot': '', 'data-sponsors-src': '/assets/data/sponsors.json', 'data-sponsors-tiers': SIDEBAR_TIERS, ...attrs});
   slot.querySelector = selector => selector === '[data-sponsors-empty]' ? empty : null;
   const requests = [];
   const context = {
@@ -98,6 +100,18 @@ async function renderSlot(respond, attrs = {}) {
 }
 const json = data => () => Promise.resolve({ok: true, json: () => Promise.resolve(data)});
 
+test('the sidebar slot shows Gold logos only', async () => {
+  const {list} = await renderSlot(json({version: 1, sponsors: [
+    {name: 'Silver Co', tier: 'silver', url: 'https://silver.example', logo: 'https://sceneview.dev/assets/sponsors/silver.svg'},
+    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'},
+  ]}));
+  assert.deepEqual(list.children.map(item => item.dataset.tier), ['gold']);
+  assert.equal(list.children[0].children[0].children[0].alt, 'Gold Co');
+  // Silver sponsors alone leave the empty state.
+  const silverOnly = await renderSlot(json({version: 1, sponsors: [{name: 'Silver Co', tier: 'silver', url: 'https://silver.example'}]}));
+  assert.equal(silverOnly.list, undefined);
+});
+
 test('the slot keeps its empty state when the list is empty or unreachable', async () => {
   for (const respond of [
     json({version: 1, updated: '2026-12-09', source: 'https://opencollective.com/sceneview', becomeSponsorUrl: 'https://opencollective.com/sceneview/contribute', sponsors: []}),
@@ -115,11 +129,11 @@ test('the slot keeps its empty state when the list is empty or unreachable', asy
   assert.deepEqual(offsite.requests, []);
 });
 
-test('the slot shows Gold then Silver, with safe links and self-hosted logos only', async () => {
+test('a slot with several tiers lists them in order, with safe links and self-hosted logos only', async () => {
   const {list} = await renderSlot(json({version: 1, sponsors: [
     {name: 'Silver Co', tier: 'silver', url: 'javascript:alert(1)', logo: 'https://tracker.example/pixel.png'},
     {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'},
-  ]}));
+  ]}), {'data-sponsors-tiers': 'gold silver'});
   assert.equal(list.tag, 'ul');
   assert.deepEqual(list.children.map(item => item.dataset.tier), ['gold', 'silver']);
   const [gold, silver] = list.children.map(item => item.children[0]);

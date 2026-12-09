@@ -1,4 +1,5 @@
-// Gold and Silver sponsor logos for every [data-sponsors-slot] (the documentation sidebar).
+// Sponsor logos for every [data-sponsors-slot], for the tiers in its data-sponsors-tiers, in that order.
+// The documentation sidebar lists "gold" only: Silver promises the home page and the demo apps' Sponsors screen.
 // The list is /assets/data/sponsors.json, curated by hand from Open Collective and GitHub Sponsors. The slot's
 // static markup is the empty state ("Your logo here — Become a sponsor"); it stays when the
 // list is empty, malformed or unreachable, so no logo is ever invented.
@@ -18,7 +19,7 @@
     slot.setAttribute('data-sponsors-ready', '');
     const src = slot.getAttribute('data-sponsors-src') || '';
     if (!/^\/(?!\/)/.test(src)) continue;
-    const tiers = (slot.getAttribute('data-sponsors-tiers') || 'gold silver').split(/\s+/).filter(Boolean);
+    const tiers = (slot.getAttribute('data-sponsors-tiers') || 'gold').split(/\s+/).filter(Boolean);
     fetch(src).then(response => {
       if (!response.ok) throw new Error('Sponsors unavailable');
       return response.json();
