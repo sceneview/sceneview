@@ -13,9 +13,10 @@
     <meta name="theme-color" content="#11131A" media="(prefers-color-scheme: dark)">
     <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
     <meta property="og:title" content="SceneView web demo: 3D in your browser">
-    <meta property="og:description" content="Realistic 3D models in a photo studio, geometry, lights, animation, physics and spatial audio, in the browser. The same SceneView API ships on Android, iOS and the web.">
+    <meta property="og:description" content="Realistic 3D models in a photo studio, geometry, lights, animation, physics and spatial audio, in the browser. Rendered by SceneView Web (Alpha), the browser side of the SceneView SDK for Android.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://sceneview.dev/web-demo/">
+    <link rel="canonical" href="https://sceneview.dev/web-demo/">
     <meta property="og:site_name" content="SceneView">
     <meta property="og:locale" content="en_US">
     <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -218,7 +219,7 @@
         .logo-icon { width: 32px; height: 32px; color: var(--md-sys-color-on-surface); }
         .logo-text { font: var(--md-sys-typescale-title-large); white-space: nowrap; }
         .page-title {
-            display: flex; align-items: center; gap: var(--s-2);
+            display: flex; align-items: center; gap: var(--s-2); margin-top: 0; margin-bottom: 0;
             padding-left: var(--s-3); margin-left: var(--s-1);
             border-left: 1px solid var(--md-sys-color-outline-variant);
             font: var(--md-sys-typescale-title-medium);
@@ -551,21 +552,6 @@
             .controls-info .mouse { display: none; }
             .controls-info .touch { display: inline; }
         }
-        .xr-buttons {
-            position: absolute; right: var(--s-4); bottom: var(--s-4); z-index: 6;
-            display: flex; gap: var(--s-3);
-        }
-        /* M3 extended FAB. Shown only where AR / VR can actually start. */
-        .xr-btn {
-            display: none; align-items: center; gap: var(--s-3);
-            height: 56px; padding: 0 var(--s-5) 0 var(--s-4);
-            border: 0; border-radius: var(--md-sys-shape-corner-large);
-            background: var(--md-sys-color-primary-container);
-            color: var(--md-sys-color-on-primary-container);
-            box-shadow: var(--md-sys-elevation-3);
-            font: var(--md-sys-typescale-label-large); cursor: pointer;
-        }
-        .xr-btn.available { display: inline-flex; }
 
         /* Loading: an opaque surface over the stage only, so the rest of the page
            is usable from the first paint. */
@@ -698,7 +684,6 @@
             .panel-title { font: var(--md-sys-typescale-title-medium); }
             .model-results { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
             .stage { margin-bottom: 0; }
-            .xr-buttons { bottom: calc(var(--md-sys-shape-corner-extra-large) + var(--s-3)); }
             .controls-info { display: none; }
             .model-caption { top: var(--s-3); left: var(--s-3); }
             .loading-chip { top: auto; bottom: calc(var(--md-sys-shape-corner-extra-large) + var(--s-3)); }
@@ -750,11 +735,11 @@
     <div class="app">
         <!-- Top app bar -->
         <header class="top-bar">
-            <a href="/" class="logo" title="SceneView — 3D and AR for Compose, SwiftUI and the web">
+            <a href="/" class="logo" title="SceneView — 3D and AR for Android and the web">
                 <svg class="logo-icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg>
                 <span class="logo-text">SceneView</span>
             </a>
-            <span class="page-title">Web demo <span class="logo-version">v4.79.0</span></span>
+            <h1 class="page-title">Web demo <span class="logo-version">v4.79.0</span></h1>
             <div class="top-right">
                 <button id="auto-rotate-toggle" class="icon-btn auto-rotate-btn active state" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="true">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#ms-360"/></svg>
@@ -858,7 +843,7 @@
             <section id="panel-lighting" class="panel geometry-panel">
                 <div class="panel-head">
                     <h2 class="panel-title">Lights</h2>
-                    <p class="panel-sub">Directional, point and spot lights with <code>addLight()</code>.</p>
+                    <p class="panel-sub">Directional, point and spot lights.</p>
                 </div>
                 <div class="geo-card">
                     <div class="geo-card-header">
@@ -901,7 +886,7 @@
             <section id="panel-animation" class="panel geometry-panel">
                 <div class="panel-head">
                     <h2 class="panel-title">Animation</h2>
-                    <p class="panel-sub">glTF keyframe and skinned animation with <code>playAnimation()</code>.</p>
+                    <p class="panel-sub">glTF keyframe and skinned animation.</p>
                 </div>
                 <div class="geo-card">
                     <label class="field-stack">Model
@@ -926,7 +911,7 @@
             <section id="panel-text" class="panel geometry-panel">
                 <div class="panel-head">
                     <h2 class="panel-title">3D text</h2>
-                    <p class="panel-sub">Text rendered on a textured quad with <code>createText()</code>.</p>
+                    <p class="panel-sub">Text rendered on a textured quad.</p>
                 </div>
                 <div class="geo-card">
                     <label class="field-stack">Text
@@ -966,7 +951,7 @@
                     <label class="field-row"><span class="field-label">Color</span>
                         <input type="color" id="env-bg-color" class="color-picker" value="#222833">
                     </label>
-                    <p class="panel-note">A background colour replaces the photo studio. Turn it back on in Settings.</p>
+                    <p class="panel-note">A background color replaces the photo studio. Turn it back on in Settings.</p>
                 </div>
                 <div class="env-card">
                     <div class="toggle-row">
@@ -983,7 +968,7 @@
             <section id="panel-physics" class="panel geometry-panel">
                 <div class="panel-head">
                     <h2 class="panel-title">Physics</h2>
-                    <p class="panel-sub">A chaotic double pendulum, the same simulation as on Android and iOS.</p>
+                    <p class="panel-sub">A chaotic double pendulum, the same simulation as in the Android demo.</p>
                 </div>
                 <div class="geo-card">
                     <div class="geo-controls">
@@ -1029,9 +1014,9 @@
                     </div>
                 </div>
                 <p class="panel-note">
-                    A looping bell plays as a <code>SpatialAudioNode</code>: it pans between your ears and
-                    fades with distance, through a Web Audio <code>PannerNode</code> in HRTF mode. The
-                    listener follows the orbit camera, as in the Android and iOS demos.
+                    A looping bell pans between your ears and fades with distance, through a Web Audio
+                    <code>PannerNode</code> in HRTF mode, the model behind SceneView's <code>SpatialAudioNode</code>.
+                    The listener follows the orbit camera, as in the Android demo.
                 </p>
             </section>
 
@@ -1078,7 +1063,7 @@
                 </div>
                 <div class="credits-intro">
                     SceneView is Apache 2.0. The models, environments and sounds in this demo keep the
-                    licence their authors granted. Open a card to see the original.
+                    license their authors granted. Open a card to see the original.
                     <a href="https://github.com/sceneview/sceneview/blob/main/assets/catalog.json" target="_blank" rel="noopener">Generated from assets/catalog.json</a>.
                 </div>
                 <div id="credits-list"></div>
@@ -1122,15 +1107,6 @@
                 <span class="mouse"><kbd>Right-drag</kbd> to pan</span>
                 <span class="touch"><kbd>Drag</kbd> to orbit</span>
                 <span class="touch"><kbd>Pinch</kbd> to zoom</span>
-            </div>
-
-            <div class="xr-buttons">
-                <button id="enter-ar" class="xr-btn state">
-                    <svg class="icon" aria-hidden="true"><use href="#ms-view_in_ar"/></svg>View in your space
-                </button>
-                <button id="enter-vr" class="xr-btn state">
-                    <svg class="icon" aria-hidden="true"><use href="#ms-vrpano"/></svg>Enter VR
-                </button>
             </div>
 
             <!-- Update snackbar — shown when sceneview.dev/version.json reports
@@ -1305,7 +1281,6 @@
         setupPhysics();
         setupAudio();
         setupSettings();
-        setupXR();
         setupDeepLink();
       }
 
@@ -2787,77 +2762,6 @@
           // Keep the Environment-tab background picker in sync.
           var envBgColor = document.getElementById('env-bg-color');
           if (envBgColor) envBgColor.value = bgColor.value;
-        });
-      }
-
-      // ---- WebXR ----
-
-      // "View in your space": on Android, Google's Scene Viewer places the model on
-      // screen in the room (ARCore), with no WebXR needed. Elsewhere, a browser
-      // with WebXR immersive-ar (Chrome on Android, Quest) starts a session.
-      var isAndroid = /Android/i.test(navigator.userAgent || '');
-
-      function sceneViewerIntent(fileUrl, title) {
-        var fallback = location.href.split('#')[0];
-        return 'intent://arvr.google.com/scene-viewer/1.0' +
-          '?file=' + encodeURIComponent(fileUrl) +
-          '&mode=ar_preferred' +
-          (title ? '&title=' + encodeURIComponent(title) : '') +
-          '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;' +
-          'action=android.intent.action.VIEW;' +
-          'S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end;';
-      }
-
-      function setupXR() {
-        var arBtn = document.getElementById('enter-ar');
-        var vrBtn = document.getElementById('enter-vr');
-        if (isAndroid) arBtn.classList.add('available');
-        if (navigator.xr) {
-          navigator.xr.isSessionSupported('immersive-ar').then(function(supported) {
-            if (supported) arBtn.classList.add('available');
-          }).catch(function() {});
-
-          navigator.xr.isSessionSupported('immersive-vr').then(function(supported) {
-            if (supported) vrBtn.classList.add('available');
-          }).catch(function() {});
-        }
-
-        arBtn.addEventListener('click', function() {
-          // Scene Viewer needs a model it can fetch over http(s).
-          if (isAndroid && currentModelUrl && /^https?:/.test(currentModelUrl)) {
-            track('ar_enter', { xr_mode: 'scene-viewer', model_name: currentModelName || '' });
-            location.href = sceneViewerIntent(currentModelUrl, currentModelName);
-            return;
-          }
-          if (navigator.xr) {
-            navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'] })
-              .then(function(session) {
-                track('ar_enter', { xr_mode: 'webxr-ar', model_name: currentModelName || '' });
-                console.log('AR session started');
-                session.addEventListener('end', function() {
-                  console.log('AR session ended');
-                });
-              })
-              .catch(function(err) {
-                alert('Failed to start AR: ' + err.message);
-              });
-          }
-        });
-
-        vrBtn.addEventListener('click', function() {
-          if (navigator.xr) {
-            navigator.xr.requestSession('immersive-vr')
-              .then(function(session) {
-                track('ar_enter', { xr_mode: 'webxr-vr', model_name: currentModelName || '' });
-                console.log('VR session started');
-                session.addEventListener('end', function() {
-                  console.log('VR session ended');
-                });
-              })
-              .catch(function(err) {
-                alert('Failed to start VR: ' + err.message);
-              });
-          }
         });
       }
 
