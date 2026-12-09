@@ -309,6 +309,42 @@ jobs:
           echo "Arranged Dokka HTML for v$VERSION (+ latest/) under aggregated-dokka/"
           find aggregated-dokka -maxdepth 2 -type d | sort
 
+      # Keep only `latest/` and the last API_DOCS_KEEP_MINORS minor versions
+      # under sceneview.dev/api/sceneview/ (#5587). With `keep_files: true`
+      # every release only added a 58 MB Dokka snapshot: 66 of them made the
+      # site 4.46 GB against GitHub Pages' 1 GB limit, and Pages builds began
+      # failing at random. Here the versions already published are copied
+      # next to the new one, pruned, and the deploy below replaces only the
+      # `api/sceneview/` subtree with the result (peaceiris runs
+      # `git rm -r '*'` inside `destination_dir` alone, never the site root).
+      # Links to a removed version are redirected by the site's 404 page
+      # (#5586). If the published tree cannot be read, nothing is pruned and
+      # the deploy keeps the existing files, as before.
+      - name: Carry over and prune published API versions
+        id: carry-api
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.arrange-dokka.outputs.version }}
+          API_DOCS_KEEP_MINORS: "3"
+        run: |
+          set -euo pipefail
+          live="$RUNNER_TEMP/site-api"
+          if ! git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
+                https://github.com/sceneview/sceneview.github.io.git "$live" ||
+             ! git -C "$live" sparse-checkout set api/sceneview ||
+             [ ! -d "$live/api/sceneview" ]; then
+            echo "::warning::Could not read the published API versions; deploying without pruning."
+            echo "carried=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for d in "$live"/api/sceneview/*/; do
+            name="$(basename "$d")"
+            [ -e "aggregated-dokka/$name" ] || cp -R "$d" "aggregated-dokka/$name"
+          done
+          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS" "$VERSION"
+          echo "carried=true" >> "$GITHUB_OUTPUT"
+          du -sh aggregated-dokka
+
       # Publish the versioned Dokka tree to the marketing-site repo
       # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`
       # finally serves a browseable API reference (was 404 since v4.3.3).
@@ -317,12 +353,12 @@ jobs:
       # `docs.yml` already uses for the cross-repo Pages push, so no
       # new secret is required.
       #
-      # `keep_files: true` is critical: the target repo also hosts the
-      # marketing site + docs (deployed by docs.yml) and previously-released
-      # API versions — without it, actions-gh-pages would wipe everything not
-      # in `publish_dir`. With `destination_dir: api/sceneview`, only that
-      # subtree is touched; the site root and other `/api/sceneview/<ver>/`
-      # folders are preserved across deploys.
+      # `destination_dir` is critical: the target repo also hosts the
+      # marketing site + docs (deployed by docs.yml). With
+      # `destination_dir: api/sceneview`, only that subtree is touched, even
+      # with `keep_files: false`; the site root is preserved across deploys.
+      # Which `/api/sceneview/<ver>/` folders survive is decided by the
+      # carry-over and pruning step above.
       #
       # Only runs on real tag pushes — on workflow_dispatch the working tree
       # may not match a published tag, so we skip to avoid mislabelling
@@ -336,7 +372,9 @@ jobs:
           publish_branch: main
           publish_dir: ./aggregated-dokka
           destination_dir: api/sceneview
-          keep_files: true
+          # false only once the step above carried the published versions
+          # over: the subtree is then replaced by the pruned set.
+          keep_files: ${{ steps.carry-api.outputs.carried != 'true' }}
           commit_message: "deploy: API docs for ${{ github.ref_name }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
