@@ -179,6 +179,7 @@ test('documentation claims match their evidence', () => {
   // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
   assert.doesNotMatch(read('docs/docs/nodes.md').split('\n').slice(0, 10).join('\n'), /complete reference|every node (?:composable|type)/i);
   assert.doesNotMatch(read('docs/docs/cheatsheet.md'), /Complete API reference/);
+  assert.doesNotMatch(read('docs/docs/manifest.json'), /Complete API reference/);
   assert.doesNotMatch(read('website-static/showcase.html'), /space probe/);
   for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
 });

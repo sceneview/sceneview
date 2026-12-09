@@ -21,32 +21,35 @@ An honest comparison for developers evaluating 3D and AR options.
 
 ---
 
-## Side-by-side: adding a 3D model viewer
+## Side-by-side: tap to place a model in AR
 
 === "SceneView"
 
     ```kotlin
     // build.gradle
-    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
     // One composable
     @Composable
-    fun ModelViewer() {
+    fun TapToPlaceScreen() {
         val engine = rememberEngine()
         val modelLoader = rememberModelLoader(engine)
-        val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-
-        SceneView(
+        PlacementScene(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
-            modelLoader = modelLoader
-        ) {
-            model?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
-        }
+            modelLoader = modelLoader,
+            onPlaced = { anchor ->
+                AnchorNode(anchor = anchor) {
+                    rememberModelInstance(modelLoader, "models/helmet.glb")?.let {
+                        ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+                    }
+                }
+            },
+        )
     }
     ```
 
-    **~15 lines** · 1 file · 0 XML · 0 lifecycle callbacks · 0 manual cleanup
+    1 file · no XML layout · the screen asks for the camera permission and checks that ARCore is installed · standard `.glb` models
 
 === "Sceneform (archived)"
 
@@ -81,7 +84,7 @@ An honest comparison for developers evaluating 3D and AR options.
     }
     ```
 
-    **~30 lines** · Activity + XML layout · Manual node cleanup · `.sfb` format deprecated
+    Activity + XML layout · imperative node tree built in callbacks · `.sfb` format deprecated
 
 === "Raw ARCore"
 
