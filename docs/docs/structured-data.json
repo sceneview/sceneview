@@ -13,7 +13,7 @@
       "height": 192
     },
     "image": "https://sceneview.dev/assets/images/hero-banner.svg",
-    "description": "Open-source 3D & AR SDK for Android and iOS — Compose-native on Android, SwiftUI-native on iOS, shared core via Kotlin Multiplatform. SwiftUI, Flutter and React Native are end of life at 4.68.0.",
+    "description": "Open-source 3D & AR SDK for Jetpack Compose on Android, with a web package (alpha) and a shared Kotlin Multiplatform core. The iOS (SwiftUI), Flutter and React Native packages are end of life at 4.68.0.",
     "foundingDate": "2021",
     "founder": {
       "@type": "Person",
@@ -117,8 +117,7 @@
       "Reflection probes for local IBL",
       "Gesture support (tap, double-tap, long press, editing)",
       "MCP server for AI-assisted development",
-      "15 working sample apps",
-      "~5MB APK footprint"
+      "15 working sample apps"
     ],
     "screenshot": [
       {
@@ -197,7 +196,7 @@
     "@type": "SoftwareSourceCode",
     "@id": "https://sceneview.dev/#sourcecode",
     "name": "SceneView",
-    "description": "Open-source 3D & AR SDK for Android and iOS — Compose-native on Android, SwiftUI-native on iOS, shared core via Kotlin Multiplatform. SwiftUI, Flutter and React Native are end of life at 4.68.0.",
+    "description": "Open-source 3D & AR SDK for Jetpack Compose on Android, with a web package (alpha) and a shared Kotlin Multiplatform core. The iOS (SwiftUI), Flutter and React Native packages are end of life at 4.68.0.",
     "url": "https://github.com/sceneview/sceneview",
     "codeRepository": "https://github.com/sceneview/sceneview",
     "codeSampleType": "full solution",
@@ -252,7 +251,7 @@
         "name": "What replaced Google Sceneform?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "SceneView is the official community successor to Google Sceneform, which was deprecated in 2021. SceneView provides a modern, Compose-native API that is actively maintained and significantly more capable than the original Sceneform."
+          "text": "SceneView is the community successor to Google Sceneform, which Google archived in 2020. SceneView provides a modern, Compose-native API that is actively maintained and significantly more capable than the original Sceneform."
         }
       },
       {
@@ -276,7 +275,7 @@
         "name": "How does SceneView compare to Unity or Unreal for Android 3D?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "SceneView adds only ~5MB to APK size compared to ~50MB for Unity and ~100MB for Unreal. SceneView is Compose-native on Android and SwiftUI-native on iOS, meaning it integrates naturally with each platform's native UI framework, while Unity and Unreal require bridge layers. SceneView has a much lower learning curve, making it the best choice for non-game 3D and AR apps. SwiftUI, Flutter and React Native are end of life at 4.68.0 and are not recommended for new code."
+          "text": "SceneView is a Gradle dependency, with no embedded game-engine runtime as with Unity or Unreal. SceneView is Compose-native on Android, so it fits into an existing Jetpack Compose UI, while Unity and Unreal need a bridge layer. It has a lower learning curve, which makes it a fit for non-game 3D and AR apps. The iOS (SwiftUI), Flutter and React Native packages are end of life at 4.68.0 and are not recommended for new code."
         }
       },
       {
@@ -525,8 +524,8 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "@id": "https://sceneview.dev/cheatsheet/#techarticle",
-    "headline": "SceneView API Cheatsheet — Complete Reference for Node Types",
-    "description": "Complete API reference for SceneView SDK covering all node types, composables, resource loading, camera controls, gestures, and AR features.",
+    "headline": "SceneView API Cheatsheet — Quick Reference",
+    "description": "Quick reference for SceneView's most-used Android APIs: composable nodes, resource loading, camera, gestures and AR.",
     "url": "https://sceneview.dev/cheatsheet/",
     "author": {
       "@id": "https://sceneview.dev/#organization"

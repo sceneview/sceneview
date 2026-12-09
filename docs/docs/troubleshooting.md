@@ -76,7 +76,7 @@ textures encoded as `EXT_texture_webp` (`image/webp`): they log
 `Missing texture provider for image/webp` while the model renders untextured
 on Android and the web.
 
-**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`
+**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`
 re-encodes WebP textures to PNG with Android's own decoder before handing the asset to Filament;
 `sceneview-web` does the same in the browser (`createImageBitmap` → canvas → PNG) before
 `createAsset`. Either way a WebP-textured glTF loads with its textures. This costs one decode +

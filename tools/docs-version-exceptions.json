@@ -484,24 +484,10 @@
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
-    "line": 21,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "entities. Its API was inspected in 4.76.0; it has not been verified on a headset."
-  },
-  {
-    "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
     "line": 84,
     "version": "1.1.0-alpha02",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
-  },
-  {
-    "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
-    "line": 155,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "All snippets were verified by source inspection at 4.76.0; none were compiled or run on a device."
   },
   {
     "file": "docs/docs/recipes/ios-visual-polish.md",
@@ -534,9 +520,9 @@
   {
     "file": "docs/docs/troubleshooting.md",
     "line": 79,
-    "version": "4.28.0",
+    "version": "4.64.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`"
+    "context": "**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1611,10 +1597,10 @@
   },
   {
     "file": "docs/docs/cheatsheet.md",
-    "line": 544,
+    "line": 546,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet."
+    "context": "End of life at 4.68.0: see [End of life](end-of-life.md)."
   },
   {
     "file": "docs/docs/faq.md",

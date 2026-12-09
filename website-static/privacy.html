@@ -69,7 +69,7 @@
     <section class="privacy-hero page-intro">
       <div class="privacy-hero__container">
         <h1 class="privacy-hero__title reveal">Privacy policy</h1>
-        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app and this website</strong> &mdash; Last updated: November 26, 2026</p>
+        <p class="privacy-hero__updated reveal"><strong>SceneView SDK, SceneView Demo app, this website and the MCP server</strong> &mdash; Last updated: December 9, 2026</p>
       </div>
     </section>
 
@@ -89,6 +89,7 @@
           <tr><td><a href="#sdk">SceneView SDK</a> (the library developers add to their apps)</td><td>Nothing. No telemetry of any kind.</td></tr>
           <tr><td><a href="#demo-app">SceneView Demo app</a> (Google Play <code>io.<wbr>github.<wbr>sceneview.<wbr>demo</code>, App Store)</td><td>Usage analytics, crash reports and a notification token, through Google Firebase.</td></tr>
           <tr><td><a href="#website">This website</a> (sceneview.dev)</td><td>Page-view analytics with Google Analytics.</td></tr>
+          <tr><td><a href="#mcp">SceneView MCP server</a> (npm <code>sceneview-mcp</code>)</td><td>Anonymous usage events: client name and version, server version, tool names, a random install ID. Off in CI, and with <code>SCENEVIEW_TELEMETRY=0</code>.</td></tr>
         </tbody>
       </table>
 
@@ -187,6 +188,10 @@
 
       <h2 id="website">This website (sceneview.dev)</h2>
       <p>Public pages on this website use Google Analytics 4 (measurement ID <code>G-HX1JWGSMTH</code>) to count page views and which links visitors follow, so we know which docs and platforms are worth maintaining. Analytics and advertising cookie storage are disabled on this site. Google Analytics does not store IP addresses, no advertising features are enabled, and the tag is not loaded at all when your browser sends Do Not Track or Global Privacy Control. The site works fully without it, including with content blockers. The <a href="/sponsors.html">Sponsors page</a> links to Open Collective and GitHub Sponsors; those services receive a request only when you follow their links. Website and app analytics use different identifiers and are never combined to identify a person.</p>
+
+      <h2 id="mcp">The SceneView MCP server (sceneview-mcp)</h2>
+      <p>The MCP server that AI coding assistants run with <code>npx -y sceneview-mcp</code> sends anonymous usage events, so we know which assistants and which tools are used. Each event holds the time, whether the server started or a tool was called, the MCP client&rsquo;s name and version as it reports them, the server version, the tool name, a random install ID and a score from 0 to 1 estimating whether the caller is automated (from CI variables, a missing terminal and container hints), used to leave bots out of the counts. The install ID is a random UUID stored in <code>~/.config/sceneview-mcp/install.json</code>; it is not derived from your machine, user name or project. Prompts, code, tool arguments, tool results, file paths and host names are never sent. Events go to the SceneView telemetry service on Cloudflare Workers.</p>
+      <p>Telemetry is on by default and off when <code>CI=true</code>. To turn it off, set <code>SCENEVIEW_TELEMETRY=0</code> in the server&rsquo;s environment; no event is sent and no install ID is written. The code is open: <a href="https://github.com/sceneview/sceneview/blob/main/mcp/src/telemetry.ts" target="_blank" rel="noopener">mcp/src/telemetry.ts</a>.</p>
 
       <h2>Children&rsquo;s privacy</h2>
       <p>The app is not directed at children under 13 and does not knowingly collect data from them.</p>

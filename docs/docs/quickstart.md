@@ -230,7 +230,7 @@ fun ModelScreenWithLoading() {
 2. After a brief loading moment, you will see the Toy Car rendered in your viewport.
 3. **Drag** to orbit around the model, **pinch** to zoom, and **two-finger drag** to pan.
 
-That is a production-quality, physically-based 3D viewer in under 30 lines of code.
+That is a complete physically-based 3D viewer in one short file.
 
 ---
 
@@ -297,4 +297,4 @@ camera features to the app.
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
 - **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the AI-first machine-readable reference covering every composable, node type, and loader.
-- **Building for Apple platforms?** — See the [Apple Quickstart](/docs/end-of-life/) for iOS, macOS, and visionOS setup with SwiftUI and RealityKit.
+- **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

@@ -3,9 +3,17 @@
 Step-by-step guide to running SceneView in the Android XR emulator for demos,
 screenshots, and video recordings.
 
+!!! warning "Experimental"
+    Rendering SceneView inside a `SpatialPanel` has not been validated on the XR emulator or a
+    headset yet (see the [Android XR roadmap](android-xr.md#roadmap), Phase 1). Treat this setup
+    as experimental. The Jetpack XR betas pinned below predate the stable SceneCore release and the
+    Compose for XR release candidate.
+
 !!! info "Prerequisites"
-    - **Android Studio Ladybug** (stable) or **Canary** (recommended for latest XR tools)
-    - **macOS with Apple Silicon** (ARM64) — the XR system image is `arm64-v8a`
+    - The latest **Canary** build of Android Studio, configured for XR development, as Google
+      requires for the [Android XR Emulator](https://developer.android.com/develop/xr/jetpack-xr-sdk/run/create-avds/xr-headsets-glasses)
+    - A host that meets Google's system requirements for it (macOS 13.3+ on Apple Silicon, or
+      Windows 11). The commands below install the `arm64-v8a` image used on Apple Silicon
     - Android SDK with command-line tools installed
     - At least **8 GB free disk space** for the XR system image
 
@@ -319,15 +327,15 @@ Android XR Emulator
 │   │   └── SceneView {} (Filament renderer)
 │   │       ├── ModelNode (glTF/GLB models)
 │   │       ├── LightNode (PBR lighting)
-│   │       └── ... (all SceneView nodes work)
+│   │       └── ... (other SceneView nodes)
 │   ├── Orbiter (floating controls)
 │   └── SpatialRow / SpatialColumn (3D layout)
 └── SpatialEnvironment (passthrough / skybox)
 ```
 
 SceneView renders via Filament inside a `SpatialPanel`, which the XR runtime places
-in 3D space. All existing SceneView features (model loading, animation, physics,
-procedural geometry, lighting) work unchanged inside the panel.
+in 3D space. Rendering SceneView inside a `SpatialPanel` has not been validated on the XR
+emulator or a headset yet; treat this setup as experimental.
 
 ## 7. Adaptive code: XR + phone from one APK
 

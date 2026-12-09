@@ -40,8 +40,6 @@ annotations and editing rules. Follow [model loading](recipes.md#loading-display
 
 ## Education and data: procedural geometry
 
-![Procedural shapes rendered in the SceneView geometry demo](/assets/demos/geometry.webp)
-
 Build diagrams and manipulable shapes with geometry, text labels and Compose controls.
 Use [geometry nodes](nodes.md#cubenode), [lines and text](codelabs/guide-lines-text.md)
 and [Material 3 integration](integrations.md#material-3-material-design).
