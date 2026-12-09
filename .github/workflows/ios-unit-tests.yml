@@ -62,20 +62,9 @@ jobs:
           echo "Using Xcode: $(xcode-select -p)"
           xcodebuild -version
 
-      # SceneViewSwift's tests are pure logic (environment decoding, math) and
-      # run on the macOS host: no simulator needed.
-      - name: SceneViewSwift tests (swift test)
-        working-directory: SceneViewSwift
-        shell: bash
-        # Full output to a file; the log keeps the suite verdicts, the
-        # failures and the end, so a suite that never ran is visible.
-        run: |
-          swift test > swift-test.log 2>&1 && status=0 || status=$?
-          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests" swift-test.log || true
-          tail -20 swift-test.log
-          exit "$status"
-
-      # The demo's test target is hosted by the app, so it needs a simulator.
+      # Both suites run on a simulator: many SceneViewSwift tests are
+      # `#if os(iOS)` and never compile under `swift test` on the macOS host,
+      # and the demo's test target is hosted by the app.
       # Resolved by UDID after CoreSimulator is ready (#3174); the assignment
       # form is load-bearing, see render-tests.yml.
       - name: Resolve an iOS Simulator destination
@@ -84,6 +73,24 @@ jobs:
           . .claude/scripts/lib/ios-simulator.sh
           IOS_DEST="$(ios_simulator_destination)"
           printf 'IOS_DEST=%s\n' "$IOS_DEST" >> "$GITHUB_ENV"
+
+      - name: SceneViewSwift tests (iOS Simulator)
+        working-directory: SceneViewSwift
+        shell: bash
+        run: |
+          xcodebuild test \
+            -scheme SceneViewSwift-Package \
+            -destination "$IOS_DEST" \
+            -resultBundlePath PackageTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > package-tests.log 2>&1 && status=0 || status=$?
+          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests|\*\* TEST" package-tests.log || true
+          tail -20 package-tests.log
+          exit "$status"
+
+      - name: List failing SceneViewSwift tests
+        if: always()
+        run: python3 .github/scripts/xcresult_failures.py SceneViewSwift/PackageTests.xcresult "SceneViewSwift tests"
 
       - name: Cache iOS demo Swift Package dependencies
         uses: actions/cache@v6
