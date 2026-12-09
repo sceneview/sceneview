@@ -4621,7 +4621,10 @@ costs a 4-byte comparison.
 **On the web it is the same story — no new call:**
 ```js
 // `sceneview-web` sniffs the payload it fetched, so a .3mf URL goes where a .glb URL goes.
-sceneview.modelViewer("canvas", "print.3mf").catch(error => console.error("Could not load print", error));
+sceneview.modelViewer("canvas", "print.3mf").catch(error => {
+  console.error("Could not load print", error);
+  error.viewer?.dispose();
+});
 ```
 
 When you already have the bytes of a dropped file, you can convert it to GLB directly.
@@ -4635,6 +4638,7 @@ if (sceneview.isThreeMf(buffer)) {
     await sceneview.modelViewer("canvas", url).finally(() => URL.revokeObjectURL(url));
   } catch (error) {
     console.error("Could not open 3MF", error);
+    error.viewer?.dispose();
   }
 }
 ```
@@ -6377,17 +6381,24 @@ controller.dispose()
 
 ### JavaScript API (window.sceneview — from script-tag usage)
 
-```js
-// Both model helpers resolve after the initial model and its resources load.
-// On load failure they dispose the viewer and reject with the load error.
-sceneview.modelViewer(canvasId, modelUrl)
-  .then(sv => { /* SceneViewer instance */ })
-  .catch(error => console.error("Could not open viewer", error))
+Both model helpers resolve after the initial model and its resources load. If the model fails to
+load, they reject with the original error. The caller owns `error.viewer` and can call
+`loadModel(url)` on it to retry, or `dispose()` when finished. Initialization errors have no viewer.
 
-// Model viewer with autoRotate toggle
-sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
-  .then(sv => { /* SceneViewer instance */ })
-  .catch(error => console.error("Could not open viewer", error))
+```js
+const viewer = await sceneview.modelViewer(canvasId, modelUrl).catch(async error => {
+  if (!error.viewer) throw error;
+  try {
+    await error.viewer.loadModel(fallbackUrl);
+    return error.viewer;
+  } catch (retryError) {
+    error.viewer.dispose();
+    throw retryError;
+  }
+});
+
+// Use the same error handling with the explicit auto-rotate option.
+// await sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
 
 // 3MF (#3482) — a `.3mf` URL needs nothing extra; these are for raw bytes.
 sceneview.isThreeMf(bytes)      // ArrayBuffer | ArrayBufferView -> boolean, never throws

@@ -411,15 +411,14 @@ open class Node internal constructor(
         _childNodes.forEach { it.propagateInvalidate(hook) }
     }
 
-    private fun invalidateWorldTransform() {
+    private fun invalidateWorldTransform(): Boolean {
         val hook = onInvalidate
         if (hook != null) {
             hook()
-        } else {
-            // An unregistered pivot can still move a visible subtree. Follow its current
-            // children so reparenting also transfers which ancestor can wake the renderer.
-            _childNodes.forEach { it.invalidateWorldTransform() }
+            return true
         }
+        // An unregistered pivot can move visible descendants. One repaint covers them all.
+        return _childNodes.any { it.invalidateWorldTransform() }
     }
 
     private val parentNode: Node? get() = parent as Node?

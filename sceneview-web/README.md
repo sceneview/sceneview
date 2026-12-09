@@ -97,7 +97,10 @@ To have SceneView use a CDN-provided runtime, load the two scripts in the
 | `sceneview.haptic` | Cross-platform haptic facade (`sceneview.haptic.light()` etc.); no-op where the browser has no vibration API |
 | `sceneview.version` | Library version string |
 
-Every factory returns a `Promise<SceneViewer>`.
+Every factory returns a `Promise<SceneViewer>`. If the initial model fails to load,
+`modelViewer` and `modelViewerAutoRotate` reject with the original error. Use
+`error.viewer.loadModel(url)` to retry on the same canvas or `error.viewer.dispose()`
+to release it. Initialization errors have no viewer.
 
 ### Viewer instance methods
 

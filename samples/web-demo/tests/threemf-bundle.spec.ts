@@ -48,12 +48,13 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
   );
 
   for (const helper of ['modelViewer', 'modelViewerAutoRotate'] as const) {
-    test(`${helper} rejects an oversized 3MF and releases its engine`, async ({ page }) => {
-      const bytes = readFileSync(join(__dirname, '../site/models/two-colour-cube.3mf'));
+    test(`${helper} can retry on the same viewer after an oversized 3MF`, async ({ page }) => {
+      const valid = readFileSync(join(__dirname, '../site/models/two-colour-cube.3mf'));
+      const oversized = Buffer.from(valid);
       // Only the declared size changes. Detection succeeds without inflating a large fixture.
-      const record = bytes.lastIndexOf('3D/3dmodel.model') - 46;
-      expect(bytes.readUInt32LE(record)).toBe(0x02014b50);
-      bytes.writeUInt32LE(128 * 1024 * 1024 + 1, record + 24);
+      const record = oversized.lastIndexOf('3D/3dmodel.model') - 46;
+      expect(oversized.readUInt32LE(record)).toBe(0x02014b50);
+      oversized.writeUInt32LE(128 * 1024 * 1024 + 1, record + 24);
 
       const pageErrors: string[] = [];
       page.on('pageerror', error => pageErrors.push(error.message));
@@ -61,28 +62,33 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
         contentType: 'text/html',
         body: '<canvas id="canvas"></canvas><script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
       }));
-      await page.route('**/oversized.3mf', async route => {
-        // The helper has created its engine by the time the model request arrives.
-        await page.evaluate(() => {
-          const engine = (window as any).Filament.Engine;
-          const destroy = engine.destroy;
-          (window as any).enginesReleased = 0;
-          engine.destroy = function (instance: unknown) {
-            destroy.call(engine, instance);
-            (window as any).enginesReleased++;
-          };
-        });
-        await route.fulfill({ contentType: 'application/octet-stream', body: bytes });
-      });
+      let requests = 0;
+      await page.route('**/print.3mf', route => route.fulfill({
+        contentType: 'application/octet-stream',
+        body: ++requests === 1 ? oversized : valid,
+      }));
 
       await page.goto('/kotlin-bundle/factory.html');
-      const opened = page.evaluate(async method => {
+      const result = await page.evaluate(async method => {
         const api = (window as any).sceneview;
-        if (method === 'modelViewer') await api.modelViewer('canvas', 'oversized.3mf');
-        else await api.modelViewerAutoRotate('canvas', 'oversized.3mf', false);
+        const url = 'print.3mf';
+        try {
+          if (method === 'modelViewer') await api.modelViewer('canvas', url);
+          else await api.modelViewerAutoRotate('canvas', url, false);
+        } catch (error: any) {
+          const viewer = error.viewer;
+          if (!viewer) throw error;
+          try {
+            return { message: error.message, loaded: await viewer.loadModel(url) };
+          } finally {
+            viewer.dispose();
+          }
+        }
+        throw new Error('The oversized 3MF unexpectedly loaded');
       }, helper);
-      await expect(opened).rejects.toThrow(/134217728-byte limit/);
-      expect(await page.evaluate(() => (window as any).enginesReleased)).toBe(1);
+      expect(result.message).toMatch(/134217728-byte limit/);
+      expect(result.loaded).toBe('print.3mf');
+      expect(requests).toBe(2);
       expect(pageErrors).toEqual([]);
     });
   }

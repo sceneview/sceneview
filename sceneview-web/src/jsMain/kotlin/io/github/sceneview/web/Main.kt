@@ -82,7 +82,7 @@ fun jsCreateViewerFull(
 
 /**
  * Resolves with the viewer once its initial model and resources have loaded.
- * A failed load disposes the viewer and rejects the promise with the load error.
+ * A failed model load rejects with the original error. Its `viewer` can retry or be disposed.
  */
 fun jsModelViewer(canvasId: String, modelUrl: String): Promise<SceneViewJS> =
     jsModelViewerAutoRotate(canvasId, modelUrl, autoRotate = true)
@@ -93,7 +93,7 @@ fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Bool
         viewer.loadModel(modelUrl).then(
             onFulfilled = { viewer },
             onRejected = { error ->
-                viewer.dispose()
+                error.asDynamic().viewer = viewer
                 throw error
             },
         )
