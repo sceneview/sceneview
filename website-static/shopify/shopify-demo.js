@@ -1,25 +1,27 @@
-/* Interactive merchant 3D + 1:1 AR QR preview and zero-storage concierge form for /shopify/. */
+/* Interactive merchant 3D preview, QR to open it in 3D on a phone, and zero-storage concierge form for /shopify/. */
 (() => {
   'use strict';
 
+  // dims: bounding box of each served GLB (node transforms included), rounded to
+  // the centimetre, width (X) × height (Y) × depth (Z).
   const MODELS = {
     armchair: {
       file: 'rivet_aiden_armchair_homepage_meshopt.glb',
       poster: '/models/platforms/thumbnails/rivet_aiden_armchair.webp',
       label: 'Aiden Armchair',
-      dims: '78 × 84 × 82 cm',
+      dims: '93 × 77 × 80 cm (W × H × D)',
     },
     sofa: {
       file: 'VelvetSofa.glb',
       poster: '/models/platforms/thumbnails/VelvetSofa.webp',
       label: 'Velvet Sofa',
-      dims: '218 × 92 × 84 cm',
+      dims: '219 × 79 × 102 cm (W × H × D)',
     },
     chair: {
       file: 'SheenChair.glb',
       poster: '/models/platforms/thumbnails/SheenChair.webp',
-      label: 'Sheen Accent Chair',
-      dims: '76 × 81 × 85 cm',
+      label: 'Accent Chair',
+      dims: '83 × 69 × 57 cm (W × H × D)',
     },
   };
 
@@ -100,7 +102,7 @@
       })
       .catch(() => {
         if (disposed || req !== qrGeneration) return;
-        qrBox.textContent = 'AR link ready';
+        qrBox.textContent = '3D link ready';
       });
   }
 
@@ -143,11 +145,11 @@
       if (disposed || req !== loadGeneration) return;
       slot.classList.add('scene-live');
       if (statusEl) {
-        statusEl.textContent = `${entry.label} · ${entry.dims}. Drag to orbit or scan the QR for 1:1 AR.`;
+        statusEl.textContent = `${entry.label} · ${entry.dims}. Drag to orbit or scan the QR to open it in 3D on your phone.`;
       }
     } catch {
       if (!disposed && req === loadGeneration && statusEl) {
-        statusEl.textContent = `${entry.label} poster shown. Scan the QR code to preview in 1:1 AR on your phone.`;
+        statusEl.textContent = `${entry.label} poster shown. Scan the QR code to open it in 3D on your phone.`;
       }
     }
   }
@@ -169,7 +171,9 @@
     updateQrAndMeta(entry);
     if (viewer) loadSelectedModel();
     else if (statusEl) {
-      statusEl.textContent = `${entry.label} · ${entry.dims}. Scan the QR code for 1:1 AR or tap View in 3D.`;
+      // scene-gate.js adds the "View in 3D" button only on small, touch or reduced-motion screens.
+      const tapHint = slot.querySelector('.scene-activate') ? ' or tap View in 3D' : '';
+      statusEl.textContent = `${entry.label} · ${entry.dims}. Scan the QR code to open it in 3D on your phone${tapHint}.`;
     }
   }
 
@@ -208,7 +212,7 @@
       await loadSelectedModel();
     } catch {
       if (statusEl) {
-        statusEl.textContent = '3D preview unavailable in this browser; scan the QR code for mobile 1:1 AR.';
+        statusEl.textContent = '3D preview unavailable in this browser; scan the QR code to open it in 3D on your phone.';
       }
     }
   }
