@@ -16,10 +16,6 @@ enum SceneViewTheme {
     static let tertiary = Color(light: .init(red: 0.392, green: 0.275, blue: 0.804),
                                  dark: .init(red: 0.824, green: 0.659, blue: 1.0))
 
-    // MARK: - Status Colors
-
-    static let statusAlpha = Color.purple
-
     // MARK: - Semantic Colors
 
     /// Secondary surface (grouped backgrounds) — `secondarySystemBackground`
@@ -53,8 +49,6 @@ enum SceneViewTheme {
 
     /// Card corner radius
     static let cardRadius: CGFloat = 16
-
-    // MARK: - Spacing
 }
 
 // MARK: - Design tokens (DESIGN.md) — the SwiftUI twin of Android's `SceneViewTokens.kt`
@@ -985,17 +979,6 @@ extension Color {
 // MARK: - Cross-platform System Colors
 
 extension Color {
-    /// `UIColor.systemBackground` on iOS; `NSColor.windowBackgroundColor` on macOS.
-    static var systemBackground: Color {
-        #if canImport(UIKit)
-        Color(uiColor: .systemBackground)
-        #elseif canImport(AppKit)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(white: 1)
-        #endif
-    }
-
     /// `UIColor.secondarySystemBackground` on iOS;
     /// `NSColor.underPageBackgroundColor` on macOS.
     static var secondarySystemBackground: Color {
