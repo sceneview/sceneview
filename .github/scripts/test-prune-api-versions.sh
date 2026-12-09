@@ -59,11 +59,9 @@ check size-ignores-replaced-api "$(echo "$out" | grep -c 'API 0 MB')" "1"
 out=$(bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1400 2>&1); code=$?
 check size-over-limit-fails "$code" "1"
 check size-failure-names-models "$(echo "$out" | grep -c 'models/ (0 MB), to R2 (#5587)')" "1"
-out=$(API_REPLACED=false bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 2000 2>&1); code=$?
-check size-counts-kept-live-api "$code" "1"
 fixture "$WORK/t.json" true 400 100 5000
-bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1 >/dev/null 2>&1; code=$?
-check size-truncated-listing-warns "$code" "0"
+bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 999999999 >/dev/null 2>&1; code=$?
+check size-truncated-listing-fails "$code" "1"
 echo '{"message":"Not Found"}' > "$WORK/t.json"
 bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1 >/dev/null 2>&1; code=$?
 check size-unreadable-listing-warns "$code" "0"

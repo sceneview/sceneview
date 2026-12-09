@@ -311,30 +311,9 @@ jobs:
           path: site/api/sceneview
         continue-on-error: true
 
-      # The deploy step replaces the published tree wholesale
-      # (`keep_files: false`). If this run has no fresh Dokka artifact we
-      # must carry over the API docs already live on sceneview.github.io,
-      # otherwise a docs-only deploy would wipe `/api/` — the exact
-      # 404-class regression #925 is about.
-      - name: Preserve already-published Dokka API docs
-        if: steps.dokka.outcome != 'success'
-        run: |
-          if find site/api/sceneview -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
-            echo "Dokka artifact present — nothing to preserve."
-            exit 0
-          fi
-          echo "No fresh Dokka artifact; pulling /api/ from the live site."
-          tmp="$(mktemp -d)"
-          if git clone --depth 1 --branch main \
-              https://github.com/sceneview/sceneview.github.io.git "$tmp" 2>/dev/null \
-              && [ -d "$tmp/api" ]; then
-            rm -rf site/api
-            cp -r "$tmp/api" site/api
-            echo "Carried over existing /api/ from sceneview.github.io."
-          else
-            echo "::warning::Could not fetch existing /api/; this deploy will not include API docs."
-          fi
-          rm -rf "$tmp"
+      # The live `/api/` tree is not copied here any more: the deploy job
+      # reads it after taking the shared deploy lock (#5587), so a release
+      # published in between is never rolled back by an older snapshot.
 
       # ── 5. Verify the assembled tree ────────────────────────────────────
       - name: Verify build

@@ -311,50 +311,52 @@ jobs:
       # release used to add two 58-67 MB Dokka copies and never remove one:
       # 66 of them made the site 4.46 GB against GitHub Pages' 1 GB limit,
       # and Pages builds failed at random. Now:
-      #   - the version `latest/` held until now (latest/version.txt, or the
-      #     previous tag when the marker is missing) moves to its own folder;
+      #   - the version `latest/` held until now moves to its own folder. It
+      #     is read from latest/version.txt, or, for a `latest/` deployed
+      #     before that marker, from the "deploy: API docs for vX" message of
+      #     the last commit that touched it; otherwise no folder is made and
+      #     the 404 page sends its links to latest/ (#5586);
       #   - the published versions are listed without being downloaded, and
       #     only the survivors of prune-api-versions.sh are checked out;
       #   - the deploy below replaces only the `api/sceneview/` subtree with
       #     the result (peaceiris runs `git rm -r '*'` inside
       #     `destination_dir` alone, never the site root).
-      # Links to a removed version are redirected by the 404 page (#5586).
-      # If the published tree cannot be read, nothing is pruned and the
-      # deploy keeps the existing files, as before.
+      # If the published tree cannot be read, the job fails before deploying:
+      # a deploy without it would overwrite latest/ and lose that version.
       - name: Carry over and prune published API versions
-        id: carry-api
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           VERSION: ${{ steps.arrange-dokka.outputs.version }}
           API_DOCS_KEEP_MINORS: "2"
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           live="$RUNNER_TEMP/site-api"
           plan="$RUNNER_TEMP/api-plan"
-          skip() {
-            echo "::warning::Could not read the published API versions ($1); deploying without pruning."
-            echo "carried=false" >> "$GITHUB_OUTPUT"
-            rm -rf "$live" "$plan"
-            exit 0
-          }
+          listing="$RUNNER_TEMP/api-entries"
           semver='^[0-9]+\.[0-9]+\.[0-9]+$'
-          git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch main \
-            https://github.com/sceneview/sceneview.github.io.git "$live" || skip "clone"
-          git -C "$live" rev-parse -q --verify HEAD:api/sceneview >/dev/null || skip "no api/sceneview"
-          # NUL-delimited: plain --name-only quotes unusual names, which would
-          # then match nothing on disk.
+          for attempt in 1 2 3; do
+            rm -rf "$live"
+            git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch main \
+              https://github.com/sceneview/sceneview.github.io.git "$live" && break
+            [ "$attempt" = 3 ] && { echo "::error::Could not clone sceneview.github.io; not deploying."; exit 1; }
+            sleep 20
+          done
+          # NUL-delimited (plain --name-only quotes unusual names), written to
+          # a file so a failed listing stops the job.
+          git -C "$live" ls-tree -z --name-only HEAD:api/sceneview > "$listing"
           entries=()
-          while IFS= read -r -d '' name; do entries+=("$name"); done \
-            < <(git -C "$live" ls-tree -z --name-only HEAD:api/sceneview)
+          while IFS= read -r -d '' name; do entries+=("$name"); done < "$listing"
           # Which version does the published latest/ document?
           previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt 2>/dev/null | tr -d '[:space:]' || true)"
           if ! [[ "$previous" =~ $semver ]]; then
-            previous="$({ git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY.git" 'v*' |
-                            sed 's#.*refs/tags/v##' | grep -E "$semver" || true; echo "$VERSION"; } |
-                          sort -uV | awk -v v="$VERSION" '$0 == v { print p; exit } { p = $0 }')"
+            previous="$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+                "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/commits?path=api/sceneview/latest&per_page=1" |
+              jq -r '.[0].commit.message // ""' |
+              sed -nE 's/^deploy: API docs for v([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\1/p' | head -1 || true)"
           fi
           [[ "$previous" =~ $semver ]] && [ "$previous" != "$VERSION" ] || previous=""
-          echo "latest/ held ${previous:-an unknown version}; it becomes v$VERSION."
+          echo "latest/ held ${previous:-an unverified version}; it becomes v$VERSION."
           # Mirror the would-be tree as empty folders and let the pruning
           # script pick the survivors. A folder named after the version being
           # released would duplicate latest/: it is dropped.
@@ -369,26 +371,22 @@ jobs:
           for name in "${entries[@]}"; do
             if [ "$name" != latest ] && [ -e "$plan/$name" ]; then wanted+=("api/sceneview/$name"); fi
           done
-          git -C "$live" sparse-checkout set --cone "${wanted[@]}" || skip "sparse checkout"
-          git -C "$live" checkout --quiet HEAD || skip "checkout"
+          git -C "$live" sparse-checkout set --cone "${wanted[@]}"
+          git -C "$live" checkout --quiet HEAD
           for name in "${entries[@]}"; do
             src="$live/api/sceneview/$name"
             if [ "$name" != latest ] && [ -e "$plan/$name" ] && [ ! -e "aggregated-dokka/$name" ]; then
-              # A survivor missing from the checkout would be deleted by the
-              # deploy: deploy without pruning instead.
-              [ -e "$src" ] || skip "$name missing from the checkout"
+              [ -e "$src" ] || { echo "::error::$name is missing from the checkout; not deploying."; exit 1; }
               cp -R "$src" "aggregated-dokka/$name"
             fi
           done
-          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ] &&
-             [ -d "$live/api/sceneview/latest" ]; then
+          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ]; then
             cp -R "$live/api/sceneview/latest" "aggregated-dokka/$previous"
             rm -f "aggregated-dokka/$previous/version.txt"
             echo "Moved the previous latest/ to $previous/."
           fi
-          rm -rf "$live" "$plan"
+          rm -rf "$live" "$plan" "$listing"
           bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS"
-          echo "carried=true" >> "$GITHUB_OUTPUT"
 
       # Fail before deploying when the published site would pass 950 MB, a
       # margin under GitHub Pages' 1 GB limit (#5587). Sizes come from the
@@ -397,7 +395,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          API_REPLACED: ${{ steps.carry-api.outputs.carried == 'true' }}
         run: |
           set -euo pipefail
           tree="$RUNNER_TEMP/site-tree.json"
@@ -433,9 +430,8 @@ jobs:
           publish_branch: main
           publish_dir: ./aggregated-dokka
           destination_dir: api/sceneview
-          # false only once the step above carried the published versions
-          # over: the subtree is then replaced by the pruned set.
-          keep_files: ${{ steps.carry-api.outputs.carried != 'true' }}
+          # The subtree is replaced by the pruned set built above.
+          keep_files: false
           commit_message: "deploy: API docs for ${{ github.ref_name }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
