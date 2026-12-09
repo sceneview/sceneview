@@ -21,9 +21,10 @@ render-rate loop they melt your frame budget.
     **Never call a decomposing or allocating getter inside `onFrame`,
     `onSessionUpdated`, an `update` closure, a `requestAnimationFrame` tick, or any
     other per-frame loop.** Read once, cache outside the loop, or use the
-    allocation-free overload. The frame loop runs at the display refresh rate, typically
-    **60 to 120 times per second**: one stray `FloatArray(16)` there is 60 to 120 garbage
-    arrays per second per call site, and thousands once it sits inside a per-node loop.
+    allocation-free overload. While it renders, the frame loop runs at the display refresh
+    rate, typically **60 to 120 times per second**: one stray `FloatArray(16)` there is
+    60 to 120 garbage arrays per second per call site, and thousands once it sits inside a
+    per-node loop.
 
 ### Why it matters
 
@@ -538,14 +539,15 @@ ARSceneView(
 )
 ```
 
-!!! danger "No allocations in onSessionUpdated"
+!!! danger "Keep allocations to the minimum in onSessionUpdated"
     This callback runs on every display refresh, typically 60 to 120 times per second.
-    Allocating objects here causes GC pressure and frame drops. Cache references outside
+    Every allocation here adds GC pressure and can drop frames. Cache references outside
     the callback and reuse them.
 
 **Rules for `onSessionUpdated`:**
 
-- Do not allocate objects (no `listOf`, `map`, `filter` on every frame)
+- Keep allocations to the minimum: one `getUpdatedPlanes()` call per frame is fine, no
+  `map`, `filter` or `listOf` on top of it
 - Cache plane and anchor references outside the callback
 - If you need heavy processing (image analysis, ML), dispatch to a background
   thread and read results on the next frame

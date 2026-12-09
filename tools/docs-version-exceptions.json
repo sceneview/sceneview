@@ -1590,10 +1590,24 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 341,
+    "line": 350,
+    "version": "1.1.0-alpha03",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 350,
+    "version": "1.0.0",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 351,
     "version": "1.1.0-alpha02",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")  // optional: spatial anchors, planes"
+    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
   },
   {
     "file": "docs/docs/faq.md",

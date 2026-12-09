@@ -347,7 +347,8 @@ dependencies {
     // Jetpack XR SDK, for your own XR app (SceneView does not depend on SceneCore or Compose for XR)
     implementation("androidx.xr.scenecore:scenecore:1.0.0")
     implementation("androidx.xr.compose:compose:1.0.0-rc01")
-    implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")  // optional: spatial anchors, planes
+    // Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0.
+    implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")
 }
 ```
 
