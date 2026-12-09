@@ -289,3 +289,6 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
   assert.match(read('docs/hooks/markdown_pages.py'), /if page\.meta\.get\("redirect"\):\s+page\.meta\["search"\] = \{"exclude": True\}/);
   assert.match(read('docs/overrides/main.html'), /rel="canonical" href="https:\/\/sceneview\.dev\{\{ page\.meta\.redirect\.split\('#'\)\[0\] \}\}"/);
 });
+
+// Older API reference versions: the 404 page sends their links to the current reference.
+require('./test-api-archive.cjs');
