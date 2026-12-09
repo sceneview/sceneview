@@ -1269,6 +1269,72 @@ class CollaborativeSessionTest {
         assertTrue(carol.participants.any { it.id == "alice" })
     }
 
+    // ── A bad inbound line is dropped, the session keeps reading ──────────
+
+    @Test
+    fun `a malformed unicode escape from a peer is dropped and the next line still applies`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val carol = session(hub.join("carol"), "Carol")
+        carol.start()
+        advanceUntilIdle()
+
+        carol.testOnlyReceive("mallory", "{\"type\":\"hello\",\"peer\":\"mallory\",\"name\":\"\\uZZZZ\"}\n")
+        carol.testOnlyReceive("mallory", "{\"type\":\"hello\",\"peer\":\"mallory\",\"name\":\"\\u00")
+        advanceUntilIdle()
+        assertTrue(carol.participants.isEmpty())
+
+        carol.testOnlyReceive("alice", CollaborativeWireFormat.hello("alice", "Alice"))
+        advanceUntilIdle()
+        assertTrue(carol.participants.any { it.id == "alice" })
+    }
+
+    @Test
+    fun `a non-finite pose from a peer never reaches the participant`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val carol = session(hub.join("carol"), "Carol")
+        carol.start()
+        carol.testOnlyReceive(
+            "alice",
+            CollaborativeWireFormat.pose("alice", 100L, at(1f), identity),
+        )
+        advanceUntilIdle()
+
+        carol.testOnlyReceive(
+            "alice",
+            "{\"type\":\"pose\",\"peer\":\"alice\",\"t\":200," +
+                "\"translation\":[NaN,Infinity,0.0],\"quaternion\":[0.0,0.0,0.0,1.0]}\n",
+        )
+        advanceUntilIdle()
+        val alice = carol.participants.first { it.id == "alice" }
+        assertEquals(1f, alice.translation!![0], 1e-6f)
+        assertEquals(100L, alice.lastSeenEpochMs)
+    }
+
+    @Test
+    fun `a message that throws while merging does not stop the reader loop`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        var failNextMerge = false
+        val carol = session(hub.join("carol"), "Carol", now = {
+            if (failNextMerge) {
+                failNextMerge = false
+                throw IllegalStateException("merge failed")
+            }
+            wallClockMs
+        })
+        carol.start()
+        advanceUntilIdle()
+
+        failNextMerge = true
+        carol.testOnlyReceive("mallory", CollaborativeWireFormat.hello("mallory", "Mallory"))
+        advanceUntilIdle()
+        assertFalse(failNextMerge)
+        assertTrue(carol.isStarted)
+
+        carol.testOnlyReceive("alice", CollaborativeWireFormat.hello("alice", "Alice"))
+        advanceUntilIdle()
+        assertTrue(carol.participants.any { it.id == "alice" })
+    }
+
     @Test
     fun `enqueue before start does not crash and onFrame is a no-op without anchor`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
