@@ -10,8 +10,9 @@ Run these steps in order. No deployment, secret upload or live Sketchfab call
 was performed while implementing this change.
 
 1. **Copy the current Sketchfab API token** from Settings → Password & API.
-   **Do not regenerate it.** The account has a single token, so regenerating
-   revokes the old one at once and breaks Explore in the published apps. The
+   **Do not reset it.** The account has a single token, with no regenerate
+   button; Sketchfab resets it through the password reset flow, which revokes
+   the old one at once and breaks Explore in the published apps. The
    token is moved first and rotated last (step 6). Keep it private: never put
    it in GitHub, an app build, a shell command argument or this repository.
 
@@ -62,8 +63,11 @@ was performed while implementing this change.
    updated apps. iOS is end of life, so use the explicitly requested final
    maintenance release rather than restoring automatic iOS publishing.
 
-6. **Rotate the token** once both updated apps are live. Regenerate it on
-   Sketchfab, which revokes the copy older builds carry, then store the new
+6. **Rotate the token** once both updated apps are live. Reset the Sketchfab
+   password, which resets the API token
+   ([help center](https://help.sketchfab.com/en/articles/16152189-finding-your-api-token))
+   and revokes the copy older builds carry; if the token does not change, ask
+   Sketchfab support to revoke it. then store the new
    value under the same Secrets Store name and redeploy (steps 2 to 4). Older
    installed versions then lose Explore search, feeds and new model
    resolutions until users update; models already downloaded stay usable.
