@@ -443,5 +443,7 @@ test('docs search mounts: a [for=__search] label inside <header>, and its open s
   const css = read('docs/docs/stylesheets/extra.css');
   assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__output/);
   assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__scrollwrap \{ max-height:75vh; \}/);
-  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:31; \}/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:31;/);
+  // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
+  assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
 });
