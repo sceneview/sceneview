@@ -24,10 +24,10 @@ if [ "$(jq -r '.truncated' "$tree")" = "true" ]; then
   echo "::error::sceneview.github.io has over 100,000 files (its git tree listing is truncated), far past its usual size: check it against GitHub Pages' 1 GB limit before releasing (#5587)."
   exit 1
 fi
-sum() { jq "[.tree[] | select(.type == \"blob\") | select($1) | .size] | add // 0" "$tree"; }
+sum() { jq -r "[.tree[] | select(.type == \"blob\") | select($1) | .size] | add // 0 | tostring" "$tree" | awk '{ printf "%.0f\n", $1 }'; }
 outside=$(sum '(.path | startswith("api/sceneview/")) | not')
 models=$(sum '.path | startswith("models/")')
-new_api=$(find "$api" -type f -exec wc -c {} + | awk '$2 != "total" { s += $1 } END { print s + 0 }')
+new_api=$(find "$api" -type f -exec wc -c {} + | awk '$2 != "total" { s += $1 } END { printf "%.0f\n", s }')
 total=$((outside + new_api))
 mb() { awk -v b="$1" 'BEGIN { printf "%.0f MB", b / 1000000 }'; }
 echo "Published site after this deploy: $(mb "$total") (API $(mb "$new_api"), rest $(mb "$outside"), models/ $(mb "$models")); limit $(mb "$limit")."

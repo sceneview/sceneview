@@ -35,7 +35,11 @@ if [ -n "$current" ]; then
 fi
 
 # Newest patch of each minor, for the last KEEP_MINORS minors.
-kept="$(echo "$versions" | awk -F. -v cur="$current_minor" '$1"."$2 == cur { next } { best[$1"."$2] = $0; if (!seen[$1"."$2]++) order[++n] = $1"."$2 }
+# Archives are minors older than the current release: a newer numbered
+# folder (an out-of-order deploy) is never kept, and never takes a slot.
+cur_major="${current_minor%.*}"; cur_min="${current_minor#*.}"
+kept="$(echo "$versions" | awk -F. -v has="${current_minor:+1}" -v M="${cur_major:-0}" -v m="${cur_min:-0}" '
+  has && ($1 + 0 > M + 0 || ($1 + 0 == M + 0 && $2 + 0 >= m + 0)) { next } { best[$1"."$2] = $0; if (!seen[$1"."$2]++) order[++n] = $1"."$2 }
   END { for (i = 1; i <= n; i++) print best[order[i]] }' | sort -V | tail -n "$keep")"
 
 echo "$versions" | while read -r v; do

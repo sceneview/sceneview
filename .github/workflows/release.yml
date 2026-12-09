@@ -207,6 +207,9 @@ jobs:
   publish-api-docs:
     name: Publish API docs
     runs-on: ubuntu-latest
+    outputs:
+      # 'false' when an older tag was rerun and the API docs were not pushed.
+      deployed: ${{ steps.carry-api.outputs.deploy != 'false' }}
     # Headroom for the worst case: 3 Dokka retry attempts × `timeout_minutes:
     # 10` (#1127) + checkout/setup-gradle + the gh-pages deploy step (#1252).
     # The previous 15 would have killed the job mid-retry before the wrapper
@@ -363,6 +366,8 @@ jobs:
           previous=""
           if [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest/version.txt)" ]; then
             previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt | tr -d '[:space:]')"
+            [[ "$previous" =~ $semver ]] || {
+              echo "::error::latest/version.txt on sceneview.github.io is not a version ('$previous'); not deploying."; exit 1; }
           elif [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest)" ]; then
             message="$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
                 "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/commits?path=api/sceneview/latest&per_page=1" |
@@ -472,7 +477,7 @@ jobs:
   api-docs-pages-build:
     name: Pages built the API docs
     needs: publish-api-docs
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.publish-api-docs.outputs.deployed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:

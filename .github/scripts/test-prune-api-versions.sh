@@ -55,6 +55,10 @@ d=$(tree minorrelease latest 4.77.0 4.78.0 4.79.0)
 code=$(run_ok "$d" 2 4.80.0)
 check minor-release-keeps-two-minors-before-it "$code $(left "$d")" "0 4.78.0 4.79.0 latest"
 
+d=$(tree newer latest 4.78.0 4.79.0 4.81.0)
+code=$(run_ok "$d" 2 4.80.0)
+check newer-folder-never-takes-a-slot "$code $(left "$d")" "0 4.78.0 4.79.0 latest"
+
 d=$(tree badcurrent latest 4.78.0)
 bash "$HERE/prune-api-versions.sh" "$d" 2 latest >/dev/null 2>&1; code=$?
 check refuses-bad-current "$code $(left "$d")" "2 4.78.0 latest"
@@ -71,6 +75,9 @@ check size-ignores-replaced-api "$(echo "$out" | grep -c 'API 0 MB')" "1"
 out=$(bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1400 2>&1); code=$?
 check size-over-limit-fails "$code" "1"
 check size-failure-names-models "$(echo "$out" | grep -c 'models/ (0 MB), to R2 (#5587)')" "1"
+fixture "$WORK/t.json" false 4460000000 100 0
+out=$(bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 2>&1); code=$?
+check size-multi-gigabyte-fails "$code $(echo "$out" | grep -c '4460 MB')" "1 2"
 fixture "$WORK/t.json" true 400 100 5000
 bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 999999999 >/dev/null 2>&1; code=$?
 check size-truncated-listing-fails "$code" "1"
