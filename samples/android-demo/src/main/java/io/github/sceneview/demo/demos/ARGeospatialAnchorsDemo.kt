@@ -93,9 +93,11 @@ import io.github.sceneview.demo.demos.internal.DropFeedback
 import io.github.sceneview.demo.demos.internal.DropOutcome
 import io.github.sceneview.demo.demos.internal.GeospatialAnchorMode
 import io.github.sceneview.demo.demos.internal.GeospatialFrame
+import io.github.sceneview.demo.demos.internal.GeospatialLocationPermission
 import io.github.sceneview.demo.demos.internal.GeospatialLocalizationTracker
 import io.github.sceneview.demo.demos.internal.GeospatialOverlay
 import io.github.sceneview.demo.demos.internal.GeospatialScenario
+import io.github.sceneview.demo.demos.internal.LocationAccess
 import io.github.sceneview.demo.demos.internal.PROVISIONAL_PIN_DROP_M
 import io.github.sceneview.demo.demos.internal.ROOFTOP_DROP_DISTANCE_M
 import io.github.sceneview.demo.demos.internal.TERRAIN_DROP_DISTANCE_M
@@ -204,7 +206,8 @@ fun ARGeospatialAnchorsDemo(onBack: () -> Unit) {
 }
 
 /**
- * Precise location, asked once. Returns `true` when it is granted; until then it draws the
+ * Precise location, asked once — with the approximate one, in a single request. Returns `true`
+ * when the precise one is granted; until then it draws the
  * permission screen itself. The camera is not asked here: this demo only composes behind the
  * AR demos' camera gate (`DemoEntry.opensCameraOnEntry`, #4139).
  *
@@ -226,54 +229,63 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    var locationGranted by remember { mutableStateOf(granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    fun readAccess() = GeospatialLocationPermission.access(
+        fine = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+        coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+    )
+
+    var access by remember { mutableStateOf(readAccess()) }
     var asked by remember { mutableStateOf(false) }
     // Bumped on every dialog answer and every resume: a second "Don't allow" changes no
     // grant, so without it the Allow/Open settings choice below would never be re-read.
     var permissionEpoch by remember { mutableIntStateOf(0) }
 
+    // Approximate and precise in one request: asked alone, the precise location is ignored on
+    // some releases of Android 12. Only the precise answer opens the scene; "Approximate" lands
+    // on the card below, which says so and offers the one action that can still work.
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
+        ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        locationGranted = result
+        access = GeospatialLocationPermission.answer(result)
         asked = true
         permissionEpoch++
     }
     LaunchedEffect(Unit) {
-        if (!locationGranted) launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!access.opensScene) launcher.launch(GeospatialLocationPermission.REQUEST)
     }
     // Back from the app's settings page: pick up what the user switched on there.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+                access = readAccess()
                 permissionEpoch++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    if (locationGranted) return true
+    if (access.opensScene) return true
 
     // After a denial Android shows the dialog again only while it still wants a rationale;
     // once it does not (a second "Don't allow"), the launcher returns at once, and the
     // app's settings page is the only way forward.
-    val canAskAgain = remember(permissionEpoch, locationGranted) {
+    val canAskAgain = remember(permissionEpoch, access) {
         activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
             activity,
             Manifest.permission.ACCESS_FINE_LOCATION,
         )
     }
-    val title = if (asked) {
-        stringResource(R.string.demo_ar_geospatial_permission_location_title)
-    } else {
-        stringResource(R.string.demo_ar_geospatial_permissions_requesting)
+    val approximateOnly = access == LocationAccess.ApproximateOnly
+    val title = when {
+        !asked -> stringResource(R.string.demo_ar_geospatial_permissions_requesting)
+        approximateOnly -> stringResource(R.string.demo_ar_geospatial_permission_approximate_title)
+        else -> stringResource(R.string.demo_ar_geospatial_permission_location_title)
     }
-    val detail = if (asked) {
-        stringResource(R.string.demo_ar_geospatial_permission_location_detail)
-    } else {
-        null
+    val detail = when {
+        !asked -> null
+        approximateOnly -> stringResource(R.string.demo_ar_geospatial_permission_approximate_detail)
+        else -> stringResource(R.string.demo_ar_geospatial_permission_location_detail)
     }
 
     // No dock: its "Settings" pill opens the demo's own sheet, not the system settings the
@@ -300,7 +312,7 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
                 },
                 onAction = {
                     if (canAskAgain) {
-                        launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        launcher.launch(GeospatialLocationPermission.REQUEST)
                     } else {
                         context.startActivity(
                             Intent(

@@ -103,6 +103,39 @@ class RescanMergeTest {
         assertNull(RescanMerge.pack(RerunCapturePack("not json".toByteArray(), LOG, archive), SCAN))
     }
 
+    /**
+     * The photos are copied through [MediaSpan], the one range check: a span past the archive's
+     * end is left out of the merged capture, and one whose `offset + length` wraps is never
+     * copied — an `Int` sum would be negative there and slip under an `> archive.size` test.
+     */
+    @Test
+    fun `a photo declared outside the archive is left out of the merged capture`() {
+        val (archive, spans) = ScanArchive.pack(PHOTOS + (ReplayDense.PATH to SvpcCodec.encode(SCAN)))
+        val manifest = ReplayManifest(
+            lens = ReplayLens.Default,
+            frameRate = FRAME_RATE,
+            frameCount = 2,
+            floorY = 0f,
+            textures = emptyList(),
+            media = spans + mapOf(
+                "one-past" to MediaSpan(archive.size - 4, 5),
+                "far" to MediaSpan(Int.MAX_VALUE - 1, 1),
+                "wraps" to MediaSpan(Int.MAX_VALUE, Int.MAX_VALUE),
+            ),
+            version = 2,
+            dense = ReplayDense(ReplayDense.PATH, SCAN.count, DenseFusion.VOXEL_M, true, SCAN.bounds()),
+            denseMs = 1234L,
+        ).toJson()
+
+        val pack = assertNotNull(RescanMerge.pack(RerunCapturePack(manifest.toByteArray(), LOG, archive), SCAN))
+        val opened = assertNotNull(pack.open())
+        assertEquals(PHOTOS.map { it.first }.toSet() + ReplayDense.PATH, opened.manifest.media.keys)
+        for ((path, bytes) in PHOTOS) assertArrayEquals(path, bytes, opened.bytesOf(path))
+        assertNotNull(SvpcCodec.decode(assertNotNull(opened.bytesOf(ReplayDense.PATH))))
+        // Every span written back lies inside the new archive.
+        for ((path, span) in opened.manifest.media) assertTrue(path, span.fitsIn(pack.media.size))
+    }
+
     private fun nearestScan(x: Float, z: Float): Float {
         var best = Float.MAX_VALUE
         for (i in 0 until SCAN.count) {
