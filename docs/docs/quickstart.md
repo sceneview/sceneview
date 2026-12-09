@@ -41,7 +41,7 @@ SceneView {{ sceneview_version }} sets these floors on the app that depends on i
 |---|---|---|
 | `compileSdk` | **37** | The published AARs declare `minCompileSdk=37`; `checkDebugAarMetadata` fails below it. |
 | `minSdk` | **24** or higher | The SDK's own `minSdk`. |
-| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |
+| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |
 | Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |
 | JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
 | JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |

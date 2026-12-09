@@ -24,8 +24,7 @@ import UIKit
 ///   "will this fit?".
 struct OpenedFileViewer: View {
 
-    /// The file as the system handed it over.
-    let url: URL
+    let document: OpenedDocument
 
     /// Presentation dismissal — this screen is always presented, never pushed.
     @Environment(\.dismiss) private var dismiss
@@ -40,14 +39,6 @@ struct OpenedFileViewer: View {
     @State private var showAR = false
     @State private var recenterGeneration = 0
     @State private var loadCount = 0
-
-    /// A working copy of the file, owned by this view.
-    ///
-    /// A security-scoped URL from the document picker is only valid between
-    /// `startAccessingSecurityScopedResource()` and its stop, and a parse (plus the AR
-    /// session that may follow) outlives that window. Copying once into `tmp` is both
-    /// simpler and safer than holding the scope open across an async boundary.
-    @State private var workingCopy: URL?
 
     private var arSupported: Bool {
         #if os(iOS)
@@ -80,7 +71,7 @@ struct OpenedFileViewer: View {
             .padding(.bottom, SceneViewTokens.Layout.dockHeight + SceneViewTokens.Space.lg * 2)
         }
         .demoChrome(
-            title: url.lastPathComponent,
+            title: document.url.lastPathComponent,
             dock: dock,
             accent: DockItem(
                 icon: "arkit",
@@ -96,7 +87,7 @@ struct OpenedFileViewer: View {
                 // the file is already on screen behind the cover.
                 ARExperienceContainer(onViewIn3D: { showAR = false }) {
                     ARPlacementDemo(
-                        initialModelURL: workingCopy,
+                        initialModelURL: document.workingCopy,
                         initialModelUnit: chosenUnit
                     )
                 }
@@ -110,7 +101,6 @@ struct OpenedFileViewer: View {
         .onChange(of: chosenUnit) { _, _ in
             Task { await load() }
         }
-        .onDisappear(perform: discardWorkingCopy)
     }
 
     // MARK: - Stage
@@ -269,8 +259,7 @@ struct OpenedFileViewer: View {
     private func load() async {
         loadError = nil
         do {
-            let local = try workingCopy ?? makeWorkingCopy()
-            workingCopy = local
+            let local = try document.prepareWorkingCopy()
             let sniffed = try ModelFormat.sniff(contentsOf: local)
             format = sniffed
 
@@ -317,27 +306,40 @@ struct OpenedFileViewer: View {
         if let loading = error as? ModelLoadingError {
             return loading.errorDescription ?? "\(loading)"
         }
-        return "Could not open \(url.lastPathComponent): \(error.localizedDescription)"
+        return "Could not open \(document.url.lastPathComponent): \(error.localizedDescription)"
+    }
+}
+
+/// The item presented by the outer document cover. Both 3D and AR read its temporary copy.
+@MainActor
+final class OpenedDocument: Identifiable {
+    let url: URL
+    let workingCopy: URL
+
+    init(url: URL) {
+        self.url = url
+        workingCopy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opened-\(UUID().uuidString)")
+            .appendingPathExtension(url.pathExtension)
     }
 
-    // MARK: - Working copy
-
-    /// Copies the incoming file into `tmp`, opening the security scope for exactly as
-    /// long as the copy takes.
-    private func makeWorkingCopy() throws -> URL {
+    /// Only the first load needs access to the security-scoped original.
+    func prepareWorkingCopy() throws -> URL {
+        let files = FileManager.default
+        if files.fileExists(atPath: workingCopy.path) { return workingCopy }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("opened-\(UUID().uuidString)")
-            .appendingPathExtension(url.pathExtension)
-        try FileManager.default.copyItem(at: url, to: destination)
-        return destination
+        do {
+            try files.copyItem(at: url, to: workingCopy)
+        } catch {
+            try? files.removeItem(at: workingCopy)
+            throw error
+        }
+        return workingCopy
     }
 
-    private func discardWorkingCopy() {
-        guard let workingCopy else { return }
+    deinit {
         try? FileManager.default.removeItem(at: workingCopy)
-        self.workingCopy = nil
     }
 }

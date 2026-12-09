@@ -1,6 +1,19 @@
 import SwiftUI
 import SceneViewSwift
 
+#if os(iOS)
+/// The recording lifecycle, injectable so delayed ReplayKit callbacks can be tested.
+@MainActor
+protocol DemoScreenRecorder: AnyObject {
+    var isRecording: Bool { get }
+    var isAvailable: Bool { get }
+    func startRecording() async throws
+    func stopRecording(outputURL: URL?) async throws -> URL
+}
+
+extension ARRecorder: DemoScreenRecorder {}
+#endif
+
 /// The shared **Record** action of every demo (samples audit, step 0): the
 /// settings sheet starts a screen recording, a stop button stays in the
 /// identity row while it runs, and the sheet then offers the clip.
@@ -27,9 +40,15 @@ final class DemoScreenRecording: ObservableObject {
     @Published private(set) var lastClip: URL?
 
     #if os(iOS)
-    private let recorder = ARRecorder()
+    private let recorder: any DemoScreenRecorder
+
+    init(recorder: (any DemoScreenRecorder)? = nil) {
+        self.recorder = recorder ?? ARRecorder()
+    }
     #endif
     private var visibleScreens = 0
+    private var stopRequested = false
+    private var stopDeadline: ContinuousClock.Instant?
 
     var isAvailable: Bool {
         #if os(iOS)
@@ -49,9 +68,16 @@ final class DemoScreenRecording: ObservableObject {
                 await stop()
             } else {
                 statusMessage = nil
+                stopRequested = visibleScreens == 0
                 do {
                     try await recorder.startRecording()
                     isRecording = recorder.isRecording
+                    // The delayed stop owns the remaining mode-switch grace period.
+                    // If it already elapsed during startup, stop here instead.
+                    let gracePeriodExpired = stopDeadline.map { ContinuousClock().now >= $0 } ?? true
+                    if isRecording, stopRequested || visibleScreens == 0, gracePeriodExpired {
+                        await stop()
+                    }
                 } catch {
                     statusMessage = "Couldn\u{2019}t start recording: \(error.localizedDescription)"
                 }
@@ -77,15 +103,24 @@ final class DemoScreenRecording: ObservableObject {
         #endif
     }
 
-    func screenAppeared() { visibleScreens += 1 }
+    func screenAppeared() {
+        visibleScreens += 1
+        stopRequested = false
+        stopDeadline = nil
+    }
 
     /// A recording belongs to the demos: leaving the last one stops it, after a
     /// beat so a mode switch (old screen out, new one in) does not.
     func screenDisappeared() {
         visibleScreens = max(0, visibleScreens - 1)
+        guard visibleScreens == 0 else { return }
+        stopRequested = true
+        let deadline = ContinuousClock().now.advanced(by: .milliseconds(500))
+        stopDeadline = deadline
         Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard visibleScreens == 0, isRecording, !isBusy else { return }
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            guard stopDeadline == deadline, stopRequested, visibleScreens == 0,
+                  isRecording, !isBusy else { return }
             isBusy = true
             defer { isBusy = false }
             await stop()
@@ -95,7 +130,7 @@ final class DemoScreenRecording: ObservableObject {
     private func stop() async {
         #if os(iOS)
         do {
-            let url = try await recorder.stopRecording()
+            let url = try await recorder.stopRecording(outputURL: nil)
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
             lastClip = url
             statusMessage = "Recording saved (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))."

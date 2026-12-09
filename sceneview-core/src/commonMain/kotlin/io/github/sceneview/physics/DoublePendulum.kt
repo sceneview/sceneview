@@ -66,14 +66,14 @@ import kotlin.math.sin
  * directly. [pivot] is the fixed hinge of the first link.
  *
  * ```
- * val pendulum = DoublePendulum(
+ * var state = DoublePendulumState(
  *     link1 = DoublePendulumLink(length = 0.5f, mass = 1f, angle = HALF_PI),
  *     link2 = DoublePendulumLink(length = 0.5f, mass = 1f, angle = HALF_PI),
  * )
  * // each frame:
- * pendulum = pendulum.step(deltaSeconds)
- * renderLink(from = pendulum.pivot,        to = pendulum.joint)   // first link
- * renderLink(from = pendulum.joint,        to = pendulum.tip)     // second link
+ * state = DoublePendulum.step(state, deltaSeconds)
+ * renderLink(from = state.pivot,        to = state.joint)   // first link
+ * renderLink(from = state.joint,        to = state.tip)     // second link
  * ```
  */
 

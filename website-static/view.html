@@ -789,11 +789,13 @@
     engineReady.catch(function () {});
 
     var format = SUPPORTED[ext] ? ext : '';
-    download(modelUrl.href, function (received, total) {
-      var mb = function (n) { return (n / 1048576).toFixed(1); };
-      $('vp-loading-text').textContent = total
-        ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
-        : 'Downloading… ' + mb(received) + ' MB';
+    SVSceneGate.wait('vp-canvas').then(function () {
+      return download(modelUrl.href, function (received, total) {
+        var mb = function (n) { return (n / 1048576).toFixed(1); };
+        $('vp-loading-text').textContent = total
+          ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
+          : 'Downloading… ' + mb(received) + ' MB';
+      });
     })
       .then(function (buffer) {
         var detected = sniff(buffer);

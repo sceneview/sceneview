@@ -18,13 +18,17 @@ function element(extra = {}) {
 test('release assembly resolves dependency and schema from VERSION_NAME and writes fallback JSON', () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sceneview-version-test-'));
   try {
-    fs.writeFileSync(path.join(dir,'index.html'), 'implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}") SDK EOL {{SCENEVIEW_EOL_VERSION}}; demo {{SCENEVIEW_APPLE_DEMO_VERSION}}');
-    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir,'--deprecation',path.join(process.env.SITE_ASSET_ROOT || '.', 'DEPRECATION.md')],{encoding:'utf8',env:{...process.env,GITHUB_STARS:'1312'}});
+    const assetRoot = process.env.SITE_ASSET_ROOT || '.';
+    fs.writeFileSync(path.join(dir,'index.html'), 'implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}") SDK EOL {{SCENEVIEW_EOL_VERSION}}; demo {{SCENEVIEW_APPLE_DEMO_VERSION}}; filament@{{FILAMENT_WEB_VERSION}}');
+    const result = spawnSync('python3',['tools/prepare-site.py','--source',dir,'--deprecation',path.join(assetRoot, 'DEPRECATION.md'),'--versions-toml',path.join(assetRoot, 'gradle/libs.versions.toml')],{encoding:'utf8',env:{...process.env,GITHUB_STARS:'1312'}});
     assert.equal(result.status,0,result.stderr);
     const version = fs.readFileSync('gradle.properties','utf8').match(/^VERSION_NAME=(.+)$/m)[1];
+    const filamentWeb = fs.readFileSync(path.join(assetRoot, 'gradle/libs.versions.toml'),'utf8').match(/^filamentWeb\s*=\s*"([^"]+)"/m)[1];
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'version.json'))).version,version);
-    assert.ok(fs.readFileSync(path.join(dir,'index.html'),'utf8').includes(`sceneview:${version}`));
-    assert.match(fs.readFileSync(path.join(dir,'index.html'),'utf8'), /SDK EOL 4\.68\.0; demo 4\.69\.7/);
+    const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
+    assert.ok(html.includes(`sceneview:${version}`));
+    assert.ok(html.includes(`filament@${filamentWeb}`));
+    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.7/);
     const workflow = fs.readFileSync(path.resolve(fs.realpathSync(__dirname), '../.github/workflows/docs.yml'),'utf8');
     assert.ok(workflow.indexOf('run: python3 tools/prepare-site.py') < workflow.indexOf('cp -r website-static/. site/'));
   } finally {fs.rmSync(dir,{recursive:true});}
@@ -258,11 +262,14 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(hero, /<h1[^>]*>Declarative 3D/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
   assert.match(hero, /data-hero-install/);
-  assert.match(hero, /dragon-hero\.mp4/);
-  assert.match(hero, /data-hero-relight/);
+  // The stage shows what SceneView renders: the Night Circuit poster comes from the real scene
+  // (tools/scenes/circuit/poster.sh). No generated film, no CSS filter posing as a lighting preset.
+  assert.match(hero, /hero-circuit-1920\.webp/);
+  assert.match(hero, /rendered by SceneView Web/);
+  assert.doesNotMatch(home, /dragon-hero\.mp4|dragon-showcase\.mp4|logo-da-boucle\.mp4|data-hero-relight|data-mood=|WIREFRAME/);
   assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
   for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));
-  assert.match(home, /data-ar-compare/);
+  assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
   assert.match(home, /cosmos-galaxy\.webp/);

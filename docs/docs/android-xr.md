@@ -3,7 +3,8 @@
 !!! warning "Status: preview, opt-in"
     SceneView ships hand and face tracking for Android XR in `io.github.sceneview.ar.xr`, built against
     `androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them.
-    Unit tests cover these nodes and the Android demo has a face tracking screen. The spatial panel
+    Unit tests cover the runtime check and skeleton/mesh math, and the Android demo includes an
+    Android XR preview screen (hand and face modes with static reference geometry on phones). The spatial panel
     integration below is a strategy, not a shipped API. Jetpack XR itself is not stable yet.
 
 ## What is Android XR?

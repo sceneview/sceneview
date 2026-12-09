@@ -8,6 +8,8 @@
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
   const webCode = document.getElementById('home-web-code');
+  // The deploy step resolves the CDN versions in index.html only, so keep its snippet as the template.
+  const webTemplate = webCode?.textContent;
   const status = document.getElementById('home-scene-status');
   const models = {
     perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
@@ -27,7 +29,7 @@
             centerOrigin = Position(0f, 0f, 0f)
         )\n    }\n}`;
     if (webCode) {
-      webCode.textContent = `<!-- Web, Filament on WebAssembly -->\n<canvas id="viewer"></canvas>\n<script src="…/filament.js"></script>\n<script src="…/sceneview.js"></script>\n<script>\n  SceneView.create(document.getElementById("viewer"), {\n    iblUrl: "/environments/neutral_ibl.ktx"\n  }).then(v => v.addModel("models/${choice.value}.glb"));\n</script>`;
+      webCode.textContent = webTemplate.replace('/perseverance_rover.glb', `/${choice.value}.glb`);
     }
   }
   function transform() {
@@ -78,14 +80,42 @@
       window.__homeDemo = {viewer, get model() {return model;}};
     } catch {status.textContent = 'The 3D preview is unavailable. Try the Playground or Android demo.';}
   }
-  // Desktop starts only on entry; constrained devices only after the gate's button.
-  if (SVSceneGate.still()) start();
-  else {
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); start(); }
+  let observer;
+  function observeEntry() {
+    if (started || disposed || observer) return;
+    observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        observer = null;
+        start();
+      }
     });
     observer.observe(slot);
-    window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
   }
-  window.addEventListener('pagehide', () => {disposed = true; generation++; resize?.disconnect(); viewer?.dispose();}, {once: true});
+  // Desktop starts only on entry; constrained devices only after the gate's button.
+  if (SVSceneGate.still()) start();
+  else observeEntry();
+  const onPageHide = event => {
+    if (disposed) return;
+    if (observer) { observer.disconnect(); observer = null; }
+    if (event?.persisted) {
+      if (viewer && typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(false);
+      return;
+    }
+    window.removeEventListener?.('pagehide', onPageHide);
+    window.removeEventListener?.('pageshow', onPageShow);
+    disposed = true; generation++; resize?.disconnect(); viewer?.dispose();
+  };
+  const onPageShow = event => {
+    if (!event?.persisted || disposed) return;
+    if (viewer) {
+      fit();
+      if (typeof viewer.requestRender === 'function') viewer.requestRender();
+    } else if (!started) {
+      if (SVSceneGate.still()) start();
+      else observeEntry();
+    }
+  };
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 })();

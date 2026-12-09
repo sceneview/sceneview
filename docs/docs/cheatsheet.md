@@ -32,7 +32,7 @@ val environmentLoader = rememberEnvironmentLoader(engine)
 
 val model = rememberModelInstance(modelLoader, "models/file.glb")  // null while loading
 val env = rememberEnvironment(environmentLoader) {
-    createHDREnvironment("environments/sky.hdr")
+    environmentLoader.createHDREnvironment("environments/sky.hdr")
         ?: createEnvironment(environmentLoader)
 }
 
@@ -126,8 +126,8 @@ AutoPlacementScene(
     state = placement,
     engine = engine,
     modelLoader = modelLoader,
-    surface = PlacementSurface.SURFACE, // WALL accepts vertical planes directly
-    onPlaced = { result -> /* result.anchor, result.plane, result.pose */ },
+    surface = PlacementSurface.SURFACE, // WALL accepts vertical planes, depth hits, and floor-seam walls
+    onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
 ) { result ->
     model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
 }
@@ -180,7 +180,7 @@ object; repeated requests while placed are ignored. Multi-object hosts explicitl
 separate requests/controllers; tapping empty space never places.
 
 **Manual-placement compatibility:** `PlacementScene`, `WallPlacementScene`
-(`WallPlacement`), `onTapOnPlane`, `ReticleNode` and the placement-reticle options remain
+(`WallPlacement`), `ReticleNode` and the placement-reticle options remain
 manual-placement APIs. Their published defaults and tap behavior are unchanged. Use
 them for deliberate manual interactions or diagnostics; new placement flows should
 use `AutoPlacementScene`.
@@ -188,8 +188,11 @@ use `AutoPlacementScene`.
 
 ### Direct wall placement
 
-Use `surface = PlacementSurface.WALL`: detection is vertical-only, with no floor,
-seam alignment or placement tap. The first usable wall creates one real plane anchor.
+Use `surface = PlacementSurface.WALL`: plane finding runs in `HORIZONTAL_AND_VERTICAL`
+mode with `DepthMode.AUTOMATIC` enabled (no placement tap). It accepts vertical planes
+(including hits up to 1 m outside the polygon), depth hits on upright surfaces, and walls
+inferred from the floor↔wall seam. For depth or floor-seam hits there is no ARCore plane
+(`result.planeOrNull` is `null`; reading `result.plane` throws).
 New plane detections never move a standing object; drag to a valid alternative wall or
 reset explicitly. Tracking loss retains that placement and enters recovery.
 
@@ -319,7 +322,7 @@ recorder.stopRecording()                                 // SceneRecording? (fil
 recorder.overlay = CaptureOverlay { canvas, width, height -> /* watermark, photo + video (API 29+) */ }
 ```
 
-Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, height)` /
+Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, height)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
 ### Camera exposure override
@@ -358,7 +361,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 | `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
-| `ViewNode` | `windowManager`, `unlit`, `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider`, content = `@Composable` |
+| `ViewNode` | `windowManager`, `unlit`, `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider`, `viewContent: @Composable () -> Unit` |
 | `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `LineNode` | `start`, `end`, `materialInstance` |
@@ -366,7 +369,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
-| `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius`, `floorProvider` (`mass` overload is deprecated — no-op) |
+| `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
@@ -531,8 +534,8 @@ each using the platform-native audio / vibration backend:
 
 | Feature | Android | Web (`sceneview-web`) | iOS |
 |---|---|---|---|
-| **Spatial Audio** | `SpatialAudioNode { }` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). The web Spatial Audio demo uses this API. | `SpatialAudioNode.spatial(...)` |
-| **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` / `sharpness` are accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
+| **Spatial Audio** | `SpatialAudioNode(source = …)` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). | `SpatialAudioNode.spatial(...)` |
+| **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` is accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
 
 See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/)
 for the iOS maturity detail.

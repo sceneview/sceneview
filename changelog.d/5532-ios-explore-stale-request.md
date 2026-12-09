@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **iOS demo: an old Explore load no longer changes the next one.** Switching source or toggling Animated while a feed was loading could switch the loading indicator off before the new feed arrived, and a Retry still in flight could replace the filtered models with unfiltered ones. Each load now only publishes, and only stops the indicator, when it is the newest one and still matches the selected source and filter.

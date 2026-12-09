@@ -120,6 +120,11 @@
   <div id="drop-overlay">Drop a .3mf, .glb or .gltf file to view it</div>
 
   <script type="module">
+    let activeViewer = null;
+    let viewerCreatePromise = null;
+    let activeBlobUrl = null;
+    let loadGeneration = 0;
+
     // ─── Config ──────────────────────────────────────────────────────────
     // Mirrors `DeepLinkRouter.SCHEME_CUSTOM` / `HOST_CUSTOM` on Android.
     const APP_SCHEME = 'sceneview://demo/';
@@ -459,7 +464,14 @@
     }
 
     /** Fetch → sniff → convert → render, for a URL or a dropped file. */
-    async function viewModel(url, label, prefetched) {
+    async function viewModel(url, label, prefetched, claimedGeneration) {
+      const generation = claimedGeneration ?? ++loadGeneration;
+      const inputBlobUrl = typeof url === 'string' && url.startsWith('blob:') ? url : null;
+      let viewableUrl = null;
+      if (generation !== loadGeneration) {
+        if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
+        return;
+      }
       document.getElementById('content-loading').hidden = true;
       show('content-viewer');
       document.getElementById('viewer-title').textContent = label || '3D model';
@@ -473,27 +485,84 @@
           if (!response.ok) throw new Error('HTTP ' + response.status);
           buffer = await response.arrayBuffer();
         }
-        const viewableUrl = await toViewableUrl(buffer, url);
+        if (generation !== loadGeneration) {
+          if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
+          return;
+        }
+        viewableUrl = await toViewableUrl(buffer, url);
         const converted = viewableUrl !== url;
+        if (inputBlobUrl && converted) URL.revokeObjectURL(inputBlobUrl);
+        if (generation !== loadGeneration) {
+          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+            URL.revokeObjectURL(viewableUrl);
+          }
+          return;
+        }
 
         viewerStatus('Starting the 3D renderer…', false);
         await loadViewerScripts();
+        if (generation !== loadGeneration) {
+          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+            URL.revokeObjectURL(viewableUrl);
+          }
+          return;
+        }
         try {
-          await SceneView.modelViewer('viewer-canvas', viewableUrl, {
-            autoRotate: true,
-            // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
-            // canvas matches the stage frame around it in both themes.
-            backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
-          });
+          if (!activeViewer) {
+            if (!viewerCreatePromise) {
+              viewerCreatePromise = SceneView.create('viewer-canvas', {
+                autoRotate: true,
+                // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
+                // canvas matches the stage frame around it in both themes.
+                backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
+              }).then((viewer) => {
+                activeViewer = viewer;
+                return viewer;
+              }, (err) => {
+                viewerCreatePromise = null;
+                throw err;
+              });
+            }
+            await viewerCreatePromise;
+          }
+          if (generation !== loadGeneration) {
+            if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+              URL.revokeObjectURL(viewableUrl);
+            }
+            return;
+          }
+          await activeViewer.loadModel(viewableUrl);
         } catch (renderError) {
+          if (generation !== loadGeneration) {
+            if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+              URL.revokeObjectURL(viewableUrl);
+            }
+            return;
+          }
           console.error('open: the renderer refused the model', renderError);
           throw viewerError('render', String(renderError && renderError.message));
         }
+        if (generation !== loadGeneration) {
+          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+            URL.revokeObjectURL(viewableUrl);
+          }
+          return;
+        }
+        if (activeBlobUrl && activeBlobUrl !== viewableUrl) {
+          URL.revokeObjectURL(activeBlobUrl);
+        }
+        activeBlobUrl = viewableUrl.startsWith('blob:') ? viewableUrl : null;
 
         viewerStatus(null);
         document.getElementById('viewer-source').textContent =
           converted ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
       } catch (e) {
+        if (viewableUrl && viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+          URL.revokeObjectURL(viewableUrl);
+        } else if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) {
+          URL.revokeObjectURL(inputBlobUrl);
+        }
+        if (generation !== loadGeneration) return;
         console.error('open: could not display the model', e);
         viewerStatus(VIEWER_ERRORS[e && e.code] || VIEWER_ERRORS.fetch, true);
       }
@@ -532,11 +601,18 @@
         overlay.classList.remove('show');
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
+        const dropGeneration = ++loadGeneration;
         // A local file has no URL the viewer can fetch, so its bytes are read
         // here and handed straight to the same fetch → sniff → convert path.
         file.arrayBuffer().then(
-          (buffer) => viewModel(URL.createObjectURL(file), file.name, buffer),
-          (err) => console.error('open: could not read the dropped file', err),
+          (buffer) => {
+            if (dropGeneration !== loadGeneration) return;
+            viewModel(URL.createObjectURL(file), file.name, buffer, dropGeneration);
+          },
+          (err) => {
+            if (dropGeneration !== loadGeneration) return;
+            console.error('open: could not read the dropped file', err);
+          },
         );
       });
     }

@@ -44,7 +44,7 @@ ${converted ? '// Export this file as GLB, then replace converted-model.glb with
 await viewer.loadModel(${converted ? '"converted-model.glb"' : source});
 viewer.setAutoRotate(${!paused});${orbit ? `\nviewer.setCameraTarget(${orbit.target.map(round).join(', ')});
 viewer.setCameraOrbit(${round(orbit.angle ?? 0.55)}, ${round(Math.acos(height / distance))}, ${round(distance)});` : ''}
-window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
+window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
 
   }
   const poster = stage.querySelector('.scene-poster');
@@ -270,11 +270,26 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     if (dropNote) dropNote.hidden = coarse;
     // Read-only seam for reproducible browser QA; no runtime dependency on it.
     window.__spatial = { viewer, get bounds() { return bounds; }, fit, load };
-    window.addEventListener('pagehide', () => {
+    const onPageHide = event => {
+      if (disposed) return;
+      if (event?.persisted) {
+        if (!paused) { viewer.setAutoRotate(false); viewer.stopAnimation(); }
+        return;
+      }
+      window.removeEventListener?.('pagehide', onPageHide);
+      window.removeEventListener?.('pageshow', onPageShow);
       disposed = true; resizeObserver?.disconnect();
       if (preparedURL) URL.revokeObjectURL(preparedURL);
       if (objectURL) URL.revokeObjectURL(objectURL);
       viewer.dispose();
-    }, { once: true });
+    };
+    const onPageShow = event => {
+      if (!event?.persisted || disposed) return;
+      fit();
+      motionState();
+      viewer.requestRender();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
   } catch (reason) { fail(reason); console.error('SceneView initialization failed', reason); }
 })();

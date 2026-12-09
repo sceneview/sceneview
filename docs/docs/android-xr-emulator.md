@@ -316,7 +316,7 @@ Android XR Emulator
 ├── XR Runtime (spatial tracking, passthrough)
 ├── Subspace (3D spatial container)
 │   ├── SpatialPanel (2D surface in 3D space)
-│   │   └── SceneView SceneView {} (Filament renderer)
+│   │   └── SceneView {} (Filament renderer)
 │   │       ├── ModelNode (glTF/GLB models)
 │   │       ├── LightNode (PBR lighting)
 │   │       └── ... (all SceneView nodes work)
@@ -403,24 +403,6 @@ fun SceneViewContent() {
 | Filament rendering issues | Increase RAM to 4096M in AVD config; XR rendering is GPU-intensive |
 | `SpatialPanel` not appearing | Wrap in `Subspace {}` and ensure Full Space mode is enabled in manifest |
 | Slow performance | Close other AVDs; XR emulator is resource-intensive on ARM translation |
-
-## 10. Current XR AVD on this machine
-
-An AVD named `Android_XR` has been created with:
-
-- **System image**: `system-images;android-34;google-xr;arm64-v8a` (revision 7)
-- **RAM**: 4096 MB
-- **GPU**: host mode (hardware acceleration)
-- **Heap**: 512 MB
-- **Emulator**: v35.6.11 (meets the >= 35.6.7 requirement)
-
-Launch it with:
-
-```bash
-$ANDROID_HOME/emulator/emulator -avd Android_XR -gpu host
-```
-
-Or from Android Studio Device Manager.
 
 ## References
 

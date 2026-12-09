@@ -47,6 +47,13 @@ class SketchfabSource(private val service: SketchfabService) : ModelSource {
         onProgress: ((Long, Long) -> Unit)?,
     ): File = service.downloadModel(model.id, onProgress)
 
+    override fun invalidateDownload(model: GalleryModel) {
+        val root = service.cacheRoot()
+        val file = File(root, "${model.id}.glb")
+        require(file.parentFile == root)
+        file.deleteGalleryCacheEntry()
+    }
+
     companion object {
         /** Process-wide instance over the shared [SketchfabService] singleton. */
         fun getInstance(context: Context): SketchfabSource =

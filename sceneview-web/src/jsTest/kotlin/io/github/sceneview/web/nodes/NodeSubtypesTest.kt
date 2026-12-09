@@ -2,7 +2,9 @@ package io.github.sceneview.web.nodes
 
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.web.AssetResourceTracker
 import io.github.sceneview.web.bindings.Entity
+import io.github.sceneview.web.bindings.FilamentAsset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -117,16 +119,89 @@ class NodeSubtypesTest {
     }
 
     @Test
-    fun destroyingAModelNodeDoesNotTouchTheAdoptedEntity() {
+    fun destroyingAnUnloadedModelNodeReleasesOnlyItsPivot() {
         val backend = RecordingBackend()
         val model = ModelNode(backend)
         model.adoptChildEntity(fakeEntity(9))
 
         model.destroy()
 
-        // destroy() frees the node's OWN resources exactly once; the adopted
-        // asset entity belongs to the SceneView tracker (slice-2 ownership).
+        // An empty node has no asset release hook; only its own pivot is freed.
         assertEquals(1, backend.destroyCalls)
         assertEquals(1, backend.adopted.size)
+    }
+
+    /** A JS binding stand-in that fails if centerOrigin reads a freed asset. */
+    private class FakeAsset {
+        var destroyed = false
+        var boxReads = 0
+        val handle = js("({})").unsafeCast<FilamentAsset>()
+
+        init {
+            handle.asDynamic().getBoundingBox = {
+                check(!destroyed) { "getBoundingBox on a freed asset" }
+                boxReads++
+                js("({ min: [-1, -1, -1], max: [1, 1, 1] })")
+            }
+        }
+    }
+
+    @Test
+    fun sameUrlNodesKeepIndependentAssetsAndDestroyOnlyTheirOwn() {
+        val first = ModelNode(RecordingBackend())
+        val second = ModelNode(RecordingBackend())
+        val firstAsset = FakeAsset()
+        val secondAsset = FakeAsset()
+        val freed = mutableListOf<FilamentAsset>()
+        val tracker = AssetResourceTracker<FilamentAsset> { asset ->
+            freed += asset
+            if (asset === firstAsset.handle) firstAsset.destroyed = true
+            if (asset === secondAsset.handle) secondAsset.destroyed = true
+        }
+        // addModelNode uses the node itself as key, regardless of the fetched URL.
+        first.onReleaseAsset = { tracker.release(first) }
+        second.onReleaseAsset = { tracker.release(second) }
+        tracker.replaceWith(first, firstAsset.handle)
+        first.asset = firstAsset.handle
+        tracker.replaceWith(second, secondAsset.handle)
+        second.asset = secondAsset.handle
+
+        assertTrue(freed.isEmpty(), "loading the second chair must keep the first alive")
+        first.centerOrigin()
+        second.centerOrigin()
+        assertEquals(1, firstAsset.boxReads)
+        assertEquals(1, secondAsset.boxReads)
+
+        first.destroy()
+        first.destroy()
+        first.centerOrigin()
+        assertNull(first.asset, "a destroyed node must expose no freed handle")
+        assertEquals(1, firstAsset.boxReads, "centerOrigin must be inert after destroy")
+        assertEquals(listOf(firstAsset.handle), freed)
+        assertSame(secondAsset.handle, tracker.current(second))
+        second.centerOrigin()
+        assertEquals(2, secondAsset.boxReads, "the other chair stays usable")
+
+        second.destroy()
+        tracker.release()
+        assertEquals(listOf(firstAsset.handle, secondAsset.handle), freed)
+    }
+
+    @Test
+    fun parentDestroyReleasesAModelWhoseResourcesAreStillLoading() {
+        val root = Node(RecordingBackend())
+        val model = ModelNode(RecordingBackend()).apply { parent = root }
+        val asset = FakeAsset()
+        var releases = 0
+        val tracker = AssetResourceTracker<FilamentAsset> { releases++; asset.destroyed = true }
+        tracker.replaceWith(model, asset.handle)
+        model.onReleaseAsset = { tracker.release(model) }
+        assertNull(model.asset, "resources have not finished loading")
+
+        root.destroy()
+        tracker.release()
+        assertTrue(asset.destroyed)
+        assertNull(model.onReleaseAsset)
+        assertEquals(1, releases, "pending assets must also be freed exactly once")
     }
 }

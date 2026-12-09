@@ -173,7 +173,59 @@
     // Frame time: the gap between drawn frames. The steady figure is read over 5 s once
     // the scene is complete.
     function trackFrames(sv) {
-      var last = 0, gaps = [], steady = null;
+      var last = 0, gaps = [], steady = null, retrySteadyOnFrame = false;
+      function pct(a, p) {
+        if (!a || !a.length) return null;
+        var s = a.slice().sort(function (x, y) { return x - y; });
+        return s[Math.min(s.length - 1, Math.floor(p * s.length))];
+      }
+      setInterval(function () {
+        if (!gaps.length) return;
+        var med = pct(gaps, 0.5);
+        var p95 = pct(gaps, 0.95);
+        if (med == null || p95 == null) return;
+        set('l-frame', med.toFixed(1) + ' ms', (1000 / med).toFixed(0) + ' fps, p95 ' + p95.toFixed(1) + ' ms' +
+          (lab.frames && lab.frames.fps != null ? ' · steady ' + lab.frames.fps + ' fps' : ''));
+      }, 500);
+      function startSteady() {
+        retrySteadyOnFrame = false;
+        steady = [];
+        var t0 = performance.now();
+        setTimeout(function () {
+          var total = performance.now() - t0;
+          var med = pct(steady, 0.5);
+          var p95 = pct(steady, 0.95);
+          if (!steady.length || med == null || p95 == null) {
+            lab.frames = {
+              windowMs: Math.round(total),
+              frames: 0,
+              fps: null,
+              medianMs: null,
+              p95Ms: null
+            };
+            steady = null;
+            retrySteadyOnFrame = true;
+            if (typeof document.addEventListener === 'function' && document.hidden) {
+              var onVisible = function () {
+                if (!document.hidden) {
+                  document.removeEventListener('visibilitychange', onVisible);
+                  if (retrySteadyOnFrame) startSteady();
+                }
+              };
+              document.addEventListener('visibilitychange', onVisible);
+            }
+            return;
+          }
+          lab.frames = {
+            windowMs: Math.round(total),
+            frames: steady.length,
+            fps: +(steady.length / (total / 1000)).toFixed(1),
+            medianMs: +med.toFixed(1),
+            p95Ms: +p95.toFixed(1)
+          };
+          steady = null;
+        }, 5000);
+      }
       sv.onFrame(function () {
         var now = performance.now();
         if (last) {
@@ -182,29 +234,9 @@
           if (steady) steady.push(now - last);
         }
         last = now;
+        if (retrySteadyOnFrame) startSteady();
       });
-      function pct(a, p) { var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }
-      setInterval(function () {
-        if (!gaps.length) return;
-        var med = pct(gaps, 0.5);
-        set('l-frame', med.toFixed(1) + ' ms', (1000 / med).toFixed(0) + ' fps, p95 ' + pct(gaps, 0.95).toFixed(1) + ' ms' +
-          (lab.frames ? ' · steady ' + lab.frames.fps + ' fps' : ''));
-      }, 500);
-      return function startSteady() {
-        steady = [];
-        var t0 = performance.now();
-        setTimeout(function () {
-          var total = performance.now() - t0;
-          lab.frames = {
-            windowMs: Math.round(total),
-            frames: steady.length,
-            fps: +(steady.length / (total / 1000)).toFixed(1),
-            medianMs: +pct(steady, 0.5).toFixed(1),
-            p95Ms: +pct(steady, 0.95).toFixed(1)
-          };
-          steady = null;
-        }, 5000);
-      };
+      return startSteady;
     }
 
     window.addEventListener('DOMContentLoaded', function () { SVSceneGate.run('stage', function () {

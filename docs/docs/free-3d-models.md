@@ -203,15 +203,13 @@ These models are currently bundled or referenced in the sample apps:
 
 | Model | Used in | Source |
 |---|---|---|
-| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, flutter-demo, react-native-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
-| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, ios-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
-| Fox | android-tv-demo | Khronos glTF Sample Assets |
-| space_helmet.glb | android-demo (effects) | Custom |
-| toy_car.glb | android-demo (showcase), web-demo, website | Khronos (ToyCar), CC0-1.0 |
-| FlightHelmet | web-demo | Khronos glTF Sample Assets |
-| Avocado | web-demo | Khronos glTF Sample Assets |
-| Lantern | web-demo | Khronos glTF Sample Assets |
-| Suzanne | web-demo | Khronos glTF Sample Assets |
+| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, web-demo, flutter-demo, react-native-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
+| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, android-tv-demo, ios-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
+| Fox | android-demo, android-tv-demo, ios-demo, website | Khronos glTF Sample Assets |
+| khronos_toy_car.glb (ToyCar) | android-demo, android-tv-demo, ios-demo, website | Khronos (ToyCar), CC0-1.0 |
+| FlightHelmet | android-demo, flutter-demo | Khronos glTF Sample Assets |
+| Avocado | flutter-demo | Khronos glTF Sample Assets |
+| Lantern | android-demo, android-tv-demo, ios-demo, website | Khronos glTF Sample Assets |
 
 ---
 
@@ -296,16 +294,6 @@ val modelInstance = rememberModelInstance(
     modelLoader,
     "models/apartment.glb"  // from app/src/main/assets/models/
 )
-```
-
-### iOS (SwiftUI)
-
-```swift
-SceneView {
-    ModelNode(
-        url: URL(string: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb")!
-    )
-}
 ```
 
 ### Web

@@ -109,10 +109,10 @@ nav:
     - End of life: end-of-life.md
 
 # ONE `extra:` mapping — never two. YAML is last-key-wins: this file used to declare
-# `extra:` twice (analytics + feedback here, social/generator/version further down), so
-# the second mapping silently replaced the first and MkDocs Material rendered the docs
-# site with NO `gtag/js` at all and no "Was this page helpful?" widget. The deployed
-# sceneview.dev/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
+# `extra:` twice, so the second mapping silently replaced the first. Add new keys HERE.
+# Material's analytics integration template is overridden by
+# `overrides/partials/integrations/analytics/google.html` to load `/assets/analytics.js`
+# so Do Not Track and Global Privacy Control block GA4 while keeping feedback & instant nav.
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
   # docs had no way back to sceneview.dev but the browser's back button.

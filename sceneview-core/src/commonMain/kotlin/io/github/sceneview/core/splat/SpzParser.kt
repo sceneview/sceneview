@@ -40,20 +40,39 @@ import kotlin.math.sqrt
  * TOC at tocByteOffset: numStreams * (compressedSize u64, uncompressedSize u64)
  * streams          : numStreams ZSTD frames, back to back, one per non-empty array above, in order
  * ```
+ *
+ * **Memory budget.** A compressed file says little about what decoding it costs: a few kilobytes
+ * can declare hundreds of millions of points. `maxDecodedBytes` is the most memory the decode may
+ * allocate on top of the file itself; every stream and array size is computed in `Long` and checked
+ * against it *before* the allocation, and a file over budget is refused with a
+ * [SplatParseException] instead of exhausting the heap.
  */
 internal object SpzParser {
 
-    fun parse(bytes: ByteArray): SplatCloud {
+    fun parse(bytes: ByteArray, maxDecodedBytes: Long = DEFAULT_MAX_DECODED_BYTES): SplatCloud {
         if (bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0x1F && (bytes[1].toInt() and 0xFF) == 0x8B) {
-            return parseLegacy(Inflate.gunzip(bytes))
+            // Inflating may hold two copies of the payload while its buffer grows, so the payload
+            // gets half the budget. The trailer's declared size is checked before inflating.
+            val inflateLimit = (maxDecodedBytes / 2).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+            return parseLegacy(Inflate.gunzip(bytes, maxOutput = inflateLimit), maxDecodedBytes)
         }
         if (bytes.size >= 4 && readLe32(bytes, 0) == NGSP_MAGIC) {
-            return parseNgsp(bytes)
+            return parseNgsp(bytes, maxDecodedBytes)
         }
         splatError("not a valid SPZ file (expected gzip magic 0x1F8B or NGSP)")
     }
 
-    private fun parseLegacy(d: ByteArray): SplatCloud {
+    /** Refuses a decode that needs more than the caller's budget, before it allocates. */
+    private fun checkBudget(numPoints: Int, neededBytes: Long, maxDecodedBytes: Long) {
+        if (neededBytes > maxDecodedBytes) {
+            splatError(
+                "SPZ: decoding $numPoints points needs $neededBytes bytes, over the memory budget " +
+                    "of $maxDecodedBytes bytes"
+            )
+        }
+    }
+
+    private fun parseLegacy(d: ByteArray, maxDecodedBytes: Long): SplatCloud {
         if (d.size < HEADER_SIZE) splatError("SPZ: header truncated (${d.size} bytes)")
         if (readLe32(d, 0) != NGSP_MAGIC) splatError("SPZ: bad magic in decompressed stream")
 
@@ -87,6 +106,8 @@ internal object SpzParser {
         if (offset > d.size) {
             splatError("SPZ: data truncated (need $offset bytes, have ${d.size})")
         }
+        // The inflated payload stays alive while the decoded arrays are filled.
+        checkBudget(numPoints, d.size + numPoints.toLong() * DECODED_BYTES_PER_POINT, maxDecodedBytes)
         return decodeAttributes(
             numPoints, fractionalBits, smallestThree,
             d, positionsOffset, d, alphasOffset, d, colorsOffset, d, scalesOffset, d, rotationsOffset,
@@ -94,7 +115,7 @@ internal object SpzParser {
     }
 
     /** Version 4: plaintext header + TOC, one ZSTD frame per attribute array. */
-    private fun parseNgsp(b: ByteArray): SplatCloud {
+    private fun parseNgsp(b: ByteArray, maxDecodedBytes: Long): SplatCloud {
         if (b.size < NGSP_HEADER_SIZE) splatError("SPZ v4: header truncated (${b.size} bytes)")
         val version = readLe32(b, 4)
         val numPoints = readLe32(b, 8)
@@ -112,6 +133,9 @@ internal object SpzParser {
             splatError("SPZ v4: point count $numPoints is implausible for a ${b.size}-byte file")
         }
         if (numPoints.toLong() * 9 > Int.MAX_VALUE) splatError("SPZ v4: point count $numPoints is too large")
+        // The ratio above still lets a few kilobytes announce hundreds of millions of points:
+        // the budget is what keeps the decode within the heap.
+        checkBudget(numPoints, numPoints.toLong() * NGSP_BYTES_PER_POINT, maxDecodedBytes)
         val shDim = dimForDegree(shDegree)
         // Uncompressed size of each attribute array, in serialization order; empty arrays (SH at
         // degree 0) have no stream.
@@ -257,6 +281,22 @@ internal object SpzParser {
     private const val NGSP_MAGIC = 0x5053474E // "NGSP" little-endian
     private const val HEADER_SIZE = 16
     private const val NGSP_HEADER_SIZE = 32
+
+    /**
+     * Default memory budget of a decode, for callers that do not know their heap: 1 GiB, about
+     * 12 million version-4 splats. Android passes a budget derived from its own heap limit.
+     */
+    const val DEFAULT_MAX_DECODED_BYTES = 1L shl 30
+
+    /** The decoded [SplatCloud]: 14 floats per point (position 3, scale 3, rotation 4, colour 3, opacity 1). */
+    private const val DECODED_BYTES_PER_POINT = 14 * 4
+
+    /**
+     * Peak cost of a version-4 point: the five rendered streams once decompressed (9 + 1 + 3 + 3
+     * + 4 bytes, alive until the arrays are filled), the largest of them a second time while its
+     * buffer grows (9), and the decoded arrays.
+     */
+    private const val NGSP_BYTES_PER_POINT = 20 + 9 + DECODED_BYTES_PER_POINT
 
     /** ZSTD's best case is ~1:32 000 (RLE blocks); it bounds numPoints against the file size. */
     private const val MAX_ZSTD_RATIO = 32_768L

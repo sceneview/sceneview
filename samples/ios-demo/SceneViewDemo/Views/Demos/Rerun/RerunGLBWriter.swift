@@ -23,6 +23,8 @@ enum RerunGLBWriter {
     enum Failure: Error, Equatable {
         /// `models[name]` is not a self-contained glTF 2.0 binary this writer can merge.
         case invalidModel(name: String, reason: String)
+        /// Nonfinite scene metadata cannot be represented in a glTF JSON document.
+        case invalidJSON
     }
 
     /// Extensions a merged model may use: their index references are re-based on merge.
@@ -734,6 +736,7 @@ private struct GLTFBuilder {
             document["extensions"] = ["KHR_lights_punctual": ["lights": lights]]
         }
 
+        guard JSONSerialization.isValidJSONObject(document) else { throw RerunGLBWriter.Failure.invalidJSON }
         var json = try JSONSerialization.data(
             withJSONObject: document, options: [.sortedKeys, .withoutEscapingSlashes]
         )

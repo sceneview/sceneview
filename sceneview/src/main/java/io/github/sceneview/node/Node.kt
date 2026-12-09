@@ -91,6 +91,13 @@ internal fun decomposeWorld(world: Transform): WorldDecomposition {
 }
 
 /**
+ * One axis of a world-to-local scale conversion: [target] divided by the [length] the axis is
+ * stretched by, or [fallback] when that length is zero (or not finite) and no quotient exists.
+ */
+private fun divideScaleAxis(target: Float, length: Float, fallback: Float): Float =
+    if (length == 0f || !length.isFinite()) fallback else target / length
+
+/**
  * A Node represents a transformation within the scene graph's hierarchy.
  *
  * It can contain a renderable for the rendering engine to render.
@@ -590,6 +597,18 @@ open class Node protected constructor(
      * The world scale of this component (i.e. relative to the scene root).
      * This is the composition of this component's local scale with its parent's world scale.
      *
+     * Setting it solves for the local [scale] that makes the getter read the value back. The
+     * getter reports the lengths of the world matrix's basis columns, and those columns are the
+     * columns of `parent.worldTransform * rotation(quaternion)` each multiplied by one local scale
+     * component. So the setter divides the target by those lengths, measured in this node's own
+     * rotated basis: dividing by the parent's world scale alone is wrong as soon as this node is
+     * rotated under a non-uniformly scaled parent, and the parent's position and rotation never
+     * enter the result.
+     *
+     * An axis the parent collapses to zero length has no solution (every local scale gives a
+     * world scale of `0`), so the local scale keeps its current value on that axis instead of
+     * becoming infinite or `NaN`.
+     *
      * @see worldTransform
      */
     open var worldScale: Scale
@@ -598,7 +617,19 @@ open class Node protected constructor(
             return _worldScale
         }
         set(value) {
-            scale = parent?.getLocalScale(value) ?: value
+            val parentNode = parent
+            if (parentNode == null) {
+                scale = value
+                return
+            }
+            // Live parent matrix, like the other world-space setters (#2392).
+            val basisLengths = (parentNode.refreshWorldCache() * Transform(quaternion = quaternion)).scale
+            val current = scale
+            scale = Scale(
+                divideScaleAxis(value.x, basisLengths.x, current.x),
+                divideScaleAxis(value.y, basisLengths.y, current.y),
+                divideScaleAxis(value.z, basisLengths.z, current.z),
+            )
         }
 
     /**
@@ -1228,8 +1259,43 @@ open class Node protected constructor(
     fun getWorldRotation(rotation: Rotation) =
         getWorldQuaternion(Quaternion.fromEuler(rotation)).toEulerAngles()
 
-    fun getLocalScale(worldScale: Scale) = freshWorldToLocal * worldScale
-    fun getWorldScale(scale: Scale) = refreshWorldCache() * scale
+    /**
+     * Converts a scale in world-space to the local-space of this node.
+     *
+     * A scale is not a point: it is divided, component by component, by this node's **live**
+     * world scale. This node's position and rotation do not enter the result. The conversion
+     * knows nothing about the rotation of whatever the scale applies to, so it is exact for a
+     * child that is not rotated relative to this node, or when this node's world scale is
+     * uniform. [worldScale]'s setter handles the rotated case.
+     *
+     * An axis on which this node's world scale is zero has no solution: the component is
+     * returned unchanged rather than as infinity or `NaN`.
+     *
+     * @param worldScale the scale in world-space to convert.
+     * @return a new scale that represents the world scale in local-space.
+     */
+    fun getLocalScale(worldScale: Scale): Scale {
+        val nodeScale = refreshWorldCache().scale
+        return Scale(
+            divideScaleAxis(worldScale.x, nodeScale.x, worldScale.x),
+            divideScaleAxis(worldScale.y, nodeScale.y, worldScale.y),
+            divideScaleAxis(worldScale.z, nodeScale.z, worldScale.z),
+        )
+    }
+
+    /**
+     * Converts a scale in the local-space of this node to world-space.
+     *
+     * The component-wise product with this node's **live** world scale: the inverse of
+     * [getLocalScale], with the same limits.
+     *
+     * @param scale the scale in local-space to convert.
+     * @return a new scale that represents the local scale in world-space.
+     */
+    fun getWorldScale(scale: Scale): Scale {
+        val nodeScale = refreshWorldCache().scale
+        return Scale(scale.x * nodeScale.x, scale.y * nodeScale.y, scale.z * nodeScale.z)
+    }
 
     fun getLocalTransform(node: Node) = getLocalTransform(node.worldTransform)
     fun getLocalTransform(worldTransform: Transform) = freshWorldToLocal * worldTransform

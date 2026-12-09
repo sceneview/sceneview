@@ -457,6 +457,8 @@
         .search-status { grid-column: 1 / -1; padding: var(--s-4) var(--s-1); color: var(--md-sys-color-on-surface-variant); }
         .search-status.error { color: var(--md-sys-color-error); }
         .result-card {
+            appearance: none; -webkit-appearance: none; font: inherit; color: inherit;
+            text-align: left; padding: 0; width: 100%;
             display: flex; flex-direction: column; min-width: 0;
             background: var(--md-sys-color-surface-container-lowest);
             border: 1px solid var(--md-sys-color-outline-variant);
@@ -469,6 +471,7 @@
             transition: opacity var(--d-fast) var(--md-sys-motion-easing-standard); pointer-events: none;
         }
         .result-card:hover::after { opacity: var(--md-sys-state-hover-opacity); }
+        .result-card:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
         .result-card.active { border: 2px solid var(--md-sys-color-primary); }
         .result-thumb, .result-thumb-placeholder {
             display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
@@ -479,12 +482,14 @@
             color: var(--md-sys-color-on-surface-variant);
         }
         .result-thumb-placeholder .icon { width: 40px; height: 40px; opacity: .6; }
-        .result-info { padding: var(--s-2) var(--s-3) var(--s-3); min-width: 0; }
+        .result-info { display: block; padding: var(--s-2) var(--s-3) var(--s-3); min-width: 0; width: 100%; box-sizing: border-box; }
         .result-name {
+            display: block;
             font: var(--md-sys-typescale-title-small); color: var(--md-sys-color-on-surface);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .result-author, .result-badge {
+            display: block;
             font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
@@ -1792,7 +1797,8 @@
 
       function buildGalleryCard(model) {
         var Sources = window.SceneViewSources;
-        var card = document.createElement('div');
+        var card = document.createElement('button');
+        card.type = 'button';
         card.className = 'result-card';
         card.setAttribute('data-card-key', model.cardKey);
 
@@ -1806,7 +1812,7 @@
           img.addEventListener('error', function() { img.style.display = 'none'; });
           card.appendChild(img);
         } else {
-          var ph = document.createElement('div');
+          var ph = document.createElement('span');
           ph.className = 'result-thumb-placeholder';
           ph.setAttribute('aria-hidden', 'true');
           var svgNS = 'http://www.w3.org/2000/svg';
@@ -1819,10 +1825,10 @@
           card.appendChild(ph);
         }
 
-        var info = document.createElement('div');
+        var info = document.createElement('span');
         info.className = 'result-info';
 
-        var nameDiv = document.createElement('div');
+        var nameDiv = document.createElement('span');
         nameDiv.className = 'result-name';
         nameDiv.setAttribute('title', model.name);
         nameDiv.textContent = model.name;
@@ -1831,17 +1837,17 @@
         // Curated bundled models: their author and licence, from CDN_MODELS.
         if (selectedSource.curated) {
           var entry = curatedEntry(MODEL_BASE + model.id);
-          var badge = document.createElement('div');
+          var badge = document.createElement('span');
           badge.className = 'result-badge';
           badge.textContent = entry ? entry.author + ' \u00B7 ' + entry.license : model.id.split('.').pop().toUpperCase();
           info.appendChild(badge);
         } else {
-          var attrDiv = document.createElement('div');
+          var attrDiv = document.createElement('span');
           attrDiv.className = 'result-author';
           attrDiv.textContent = Sources.attributionLine(model);
           info.appendChild(attrDiv);
           if (model.faceCount > 0) {
-            var faceBadge = document.createElement('div');
+            var faceBadge = document.createElement('span');
             faceBadge.className = 'result-badge';
             faceBadge.textContent = Sources.formattedFaceCount(model.faceCount) + ' tris' +
               (model.isAnimated ? ' · animated' : '');

@@ -96,16 +96,9 @@ abstract class DependencyResolutionDiagnostics implements FlowAction<DependencyR
         }
         // A blackholed repository makes Gradle report every dependency: probe a bounded sample.
         while (modules.size() > MAX_MODULES) modules.remove(modules.keySet().last())
-        modules.values().each { module ->
-            String path = "${module[0].replace('.', '/')}/${module[1]}/${module[2]}/"
-            ['pom', 'jar'].each { extension ->
-                if (!urls.any { it.contains('/' + path) && it.endsWith('.' + extension) }) {
-                    ['https://repo.maven.apache.org/maven2/', 'https://dl.google.com/dl/android/maven2/'].each { base ->
-                        urls.add("${base}${path}${module[1]}-${module[2]}.${extension}".toString())
-                    }
-                }
-            }
-        }
+        // Re-probe only URLs Gradle actually tried. Inventing POM/JAR URLs on
+        // both Central and Google defeats settings.gradle's repository routing
+        // and generates extra traffic to the repository that does not host them.
         [modules: modules, urls: urls.take(MAX_URLS) as LinkedHashSet]
     }
 

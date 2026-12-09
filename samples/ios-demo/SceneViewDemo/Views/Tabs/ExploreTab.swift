@@ -77,6 +77,145 @@ enum ModelCategory: String, CaseIterable {
     }
 }
 
+/// What one feed load was asked for: the catalog and the Animated filter.
+struct ExploreFeedRequestKey: Equatable {
+    let source: ModelSourceId
+    let animatedOnly: Bool
+}
+
+/// The browse feeds and their loading flags, with the rule that keeps an old
+/// request from changing what a newer one shows.
+///
+/// Two loads can overlap: `.task(id:)` restarts on a source switch or an
+/// Animated toggle while the previous run is still unwinding, and Retry starts
+/// an unstructured `Task` that nothing cancels. Each effective load therefore
+/// takes a generation and remembers the key it was asked for. Only the newest
+/// generation, still matching the selection on screen, may publish its feeds
+/// or switch the loading indicator off.
+@MainActor
+@Observable
+final class ExploreFeedsModel {
+    private(set) var feedsByKind: [FeedKind: [GalleryModel]] = [:]
+    private(set) var isLoading = false
+    private(set) var keyRejected = false
+    private(set) var feedsUnreachable = false
+    private(set) var failedFeeds: Set<FeedKind> = []
+
+    /// How long one feed may take before the tab stops waiting for it. It
+    /// bounds each feed request, not the whole load.
+    static let feedTimeout: Duration = .seconds(15)
+
+    @ObservationIgnored private var generation = 0
+    private let timeout: Duration
+
+    init(feedTimeout: Duration = ExploreFeedsModel.feedTimeout) {
+        timeout = feedTimeout
+    }
+
+    /// Drops the feeds on screen ahead of a reload with another filter.
+    func clearFeeds() {
+        feedsByKind = [:]
+    }
+
+    /// Drops everything the previous catalog left behind.
+    func resetForSourceSwitch() {
+        feedsByKind = [:]
+        failedFeeds = []
+        keyRejected = false
+    }
+
+    /// A 401/403 met outside the feeds (search) shows the same banner.
+    func latchKeyRejected() {
+        keyRejected = true
+    }
+
+    /// Whether the load of `generation`, asked for `key`, may still write:
+    /// no newer load has started and the selection has not moved on.
+    static func isCurrent(
+        generation: Int, latest: Int,
+        key: ExploreFeedRequestKey, selection: ExploreFeedRequestKey
+    ) -> Bool {
+        generation == latest && key == selection
+    }
+
+    /// (Re)load the feed the rail shows. Explore shows one feed, so it fetches
+    /// one: the source's feeds in order (Trending first), stopping at the first
+    /// that comes back with models. A degraded feed (network blip, rate limit,
+    /// decode error) only moves on to the next one.
+    ///
+    /// A Sketchfab 401/403 flips `keyRejected` so the banner shows instead of the
+    /// feed silently self-hiding. Pass `force: true` from pull-to-refresh and
+    /// Retry. `selection` answers with what is selected at the time it is called.
+    func load(
+        source: any ModelSource,
+        animatedOnly: Bool,
+        force: Bool = false,
+        selection: () -> ExploreFeedRequestKey
+    ) async {
+        guard !Task.isCancelled else { return }
+        // The `.task(id:)` re-runs on source/animated change; skip a redundant
+        // reload when we already have feeds and this isn't a manual refresh.
+        if !force && !feedsByKind.isEmpty { return }
+        generation += 1
+        let loadGeneration = generation
+        let key = ExploreFeedRequestKey(source: source.id, animatedOnly: animatedOnly)
+        isLoading = true
+        keyRejected = false
+        feedsUnreachable = false
+        // A stale load leaves the indicator to the load that replaced it: the
+        // key only changes together with a restart of the feeds `.task(id:)`.
+        defer {
+            if Self.isCurrent(generation: loadGeneration, latest: generation,
+                              key: key, selection: selection()) {
+                isLoading = false
+            }
+        }
+
+        let animated = animatedOnly && source.supportsAnimatedFilter
+        var byKind: [FeedKind: [GalleryModel]] = [:]
+        var failedKinds: Set<FeedKind> = []
+        var rejected = false
+        var failures = 0
+        for kind in source.feedKinds {
+            do {
+                // A source that never answers (simulator with no route,
+                // captive portal, stalled TLS) used to keep the heading
+                // spinner alive forever — `URLSession.shared` only
+                // gives up after 60 s of *silence*, not of waiting.
+                let models = try await ExploreFeedLoad.withTimeout(timeout) {
+                    try await source.feed(kind: kind, animatedOnly: animated, limit: 10)
+                }
+                byKind[kind] = models
+                if !models.isEmpty { break }
+            } catch let SketchfabError.requestFailed(statusCode)
+                where statusCode == 401 || statusCode == 403 {
+                // A rejected key fails every Sketchfab feed the same way.
+                byKind[kind] = []
+                failedKinds.insert(kind)
+                rejected = true
+                break
+            } catch {
+                byKind[kind] = []
+                failedKinds.insert(kind)
+                failures += 1
+            }
+        }
+
+        // Ignore a stale result: a cancelled load (the `.task(id:)` restarted on
+        // an Animated toggle), a load a newer one replaced (a Retry still in
+        // flight), or a source or filter switched mid-flight.
+        guard !Task.isCancelled,
+              Self.isCurrent(generation: loadGeneration, latest: generation,
+                             key: key, selection: selection())
+        else { return }
+        feedsByKind = byKind
+        failedFeeds = failedKinds
+        keyRejected = rejected
+        feedsUnreachable = ExploreFeedLoad.isUnreachable(
+            feedCount: byKind.count, failures: failures, rejected: rejected)
+    }
+}
+
 /// The main Explore tab — Liquid Glass discovery hub for 3D models.
 ///
 /// Layout follows the SceneView design system (iOS Liquid Glass — see DESIGN.md):
@@ -96,22 +235,25 @@ struct ExploreTab: View {
     @State private var sources = GallerySourcesRegistry()
     /// Feeds keyed by the selected source's advertised `FeedKind`s (each source
     /// exposes its own subset — Poly Haven has no "staff picks", for instance).
-    @State private var feedsByKind: [FeedKind: [GalleryModel]] = [:]
-    @State private var isLoadingFeeds = false
+    /// The feeds and their flags live in `ExploreFeedsModel`, which keeps a
+    /// superseded load from writing over the current one.
+    @State private var feeds = ExploreFeedsModel()
+    private var feedsByKind: [FeedKind: [GalleryModel]] { feeds.feedsByKind }
+    private var isLoadingFeeds: Bool { feeds.isLoading }
     /// `true` once a Sketchfab feed/search fails with HTTP 401/403 — the key is
     /// present but rejected. Drives the disabled banner so the user sees an
     /// explanation instead of a silently empty feed. Reset on every (re)load and
     /// on source switch. A missing key simply drops Sketchfab from the picker
     /// (no banner), matching the Android behaviour (#2095 / #2645).
-    @State private var keyRejected = false
+    private var keyRejected: Bool { feeds.keyRejected }
     /// `true` when every feed of the selected source failed to load — timed out,
     /// offline, 5xx. Distinct from "loaded and empty": the browse area then says
     /// so in one card with a Retry, above the bundled carousel, instead of the
     /// heading spinner spinning until the process dies (#3766 P2 §2).
-    @State private var feedsUnreachable = false
+    private var feedsUnreachable: Bool { feeds.feedsUnreachable }
     /// The feeds whose last load failed (timed out, offline, 5xx, key refused).
     /// Each one keeps its heading and says so, instead of vanishing (#3789).
-    @State private var failedFeeds: Set<FeedKind> = []
+    private var failedFeeds: Set<FeedKind> { feeds.failedFeeds }
     @State private var showSketchfabDisabledInfo = false
     /// When `true`, the Sketchfab feeds filter to `animated=true` (skeletal rigs).
     /// Ignored by the CC sources, which don't expose the flag.
@@ -302,7 +444,7 @@ struct ExploreTab: View {
                 await search.run(source: selectedSource)
                 // A 401/403 met during search latches the same banner the feeds
                 // use, so one rejected key is explained once, in one place.
-                if search.keyRejected { keyRejected = true }
+                if search.keyRejected { feeds.latchKeyRejected() }
                 // `search`: counted once its results have stayed on screen for
                 // `SearchTerm.settleDelay` (or a result is opened), so the fragments
                 // a live search fires mid-typing never count — Android parity.
@@ -465,9 +607,7 @@ struct ExploreTab: View {
         guard source.id != selectedSource.id else { return }
         searchText = ""
         search.reset()
-        feedsByKind = [:]
-        failedFeeds = []
-        keyRejected = false
+        feeds.resetForSourceSwitch()
         sources.select(source)
         #if os(iOS)
         SceneViewHaptic.shared.selection()
@@ -513,65 +653,13 @@ struct ExploreTab: View {
 
     // MARK: - Multi-source data loading
 
-    /// (Re)load the feed the rail shows. Explore shows one feed, so it fetches
-    /// one: the source's feeds in order (Trending first), stopping at the first
-    /// that comes back with models. A degraded feed (network blip, rate limit,
-    /// decode error) only moves on to the next one.
-    ///
-    /// A Sketchfab 401/403 flips `keyRejected` so the banner shows instead of the
-    /// feed silently self-hiding. Pass `force: true` from pull-to-refresh.
+    /// (Re)load the feed the rail shows; see `ExploreFeedsModel.load`. Pass
+    /// `force: true` from pull-to-refresh and Retry.
     private func loadFeeds(force: Bool = false) async {
-        let source = selectedSource
-        // The `.task(id:)` re-runs on source/animated change; skip a redundant
-        // reload when we already have feeds and this isn't a manual refresh.
-        if !force && !feedsByKind.isEmpty { return }
-        isLoadingFeeds = true
-        keyRejected = false
-        feedsUnreachable = false
-        defer { isLoadingFeeds = false }
-
-        let animated = animatedOnly && source.supportsAnimatedFilter
-        var byKind: [FeedKind: [GalleryModel]] = [:]
-        var failedKinds: Set<FeedKind> = []
-        var rejected = false
-        var failures = 0
-        for kind in source.feedKinds {
-            do {
-                // A source that never answers (simulator with no route,
-                // captive portal, stalled TLS) used to keep the heading
-                // spinner alive forever — `URLSession.shared` only
-                // gives up after 60 s of *silence*, not of waiting.
-                let models = try await ExploreFeedLoad.withTimeout(Self.feedTimeout) {
-                    try await source.feed(kind: kind, animatedOnly: animated, limit: 10)
-                }
-                byKind[kind] = models
-                if !models.isEmpty { break }
-            } catch let SketchfabError.requestFailed(statusCode)
-                where statusCode == 401 || statusCode == 403 {
-                // A rejected key fails every Sketchfab feed the same way.
-                byKind[kind] = []
-                failedKinds.insert(kind)
-                rejected = true
-                break
-            } catch {
-                byKind[kind] = []
-                failedKinds.insert(kind)
-                failures += 1
-            }
+        await feeds.load(source: selectedSource, animatedOnly: animatedOnly, force: force) {
+            ExploreFeedRequestKey(source: selectedSource.id, animatedOnly: animatedOnly)
         }
-
-        // Ignore a stale result: a cancelled load (the `.task(id:)` restarted on
-        // an Animated toggle) or a source switched mid-flight.
-        guard !Task.isCancelled, source.id == selectedSource.id else { return }
-        feedsByKind = byKind
-        failedFeeds = failedKinds
-        keyRejected = rejected
-        feedsUnreachable = ExploreFeedLoad.isUnreachable(
-            feedCount: byKind.count, failures: failures, rejected: rejected)
     }
-
-    /// How long one feed may take before the tab stops waiting for it.
-    private static let feedTimeout: Duration = .seconds(15)
 
     /// Always-visible search field for `embedded` mode. Styled after the
     /// Showcase header's own field so the two searches in the app look alike.
@@ -686,7 +774,7 @@ struct ExploreTab: View {
             HStack(spacing: 8) {
                 FilterChip(label: "Animated", systemImage: "wand.and.stars", isOn: animatedOnly) {
                     // The feeds `.task(id:)` re-keys on `animatedOnly` and reloads.
-                    feedsByKind = [:]
+                    feeds.clearFeeds()
                     animatedOnly.toggle()
                     #if os(iOS)
                     SceneViewHaptic.shared.selection()
