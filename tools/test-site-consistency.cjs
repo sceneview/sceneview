@@ -434,3 +434,16 @@ test('public prose is written in American English', () => {
 
 // Older API reference versions: the 404 page sends their links to the current reference.
 require('./test-api-archive.cjs');
+
+test('docs search mounts: a [for=__search] label inside <header>, and its open state styled under .docs-tools', () => {
+  // Material's bundle looks up "header [for=__search]" when it mounts search; without one it
+  // sets .md-search hidden, and the Search buttons open nothing.
+  const header = read('docs/overrides/partials/header.html');
+  assert.match(header.slice(header.indexOf('<header'), header.indexOf('</header>')), /<label for="__search"/);
+  const css = read('docs/docs/stylesheets/extra.css');
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__output/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__scrollwrap \{ max-height:75vh; \}/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:31;/);
+  // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
+  assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
+});
