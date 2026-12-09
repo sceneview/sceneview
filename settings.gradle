@@ -7,7 +7,7 @@ pluginManagement {
         'androidx(\\..*)?',
         'com\\.android(\\..*)?',
         'com\\.google\\.(ar|firebase|gms|mediapipe|mlkit)(\\..*)?',
-        'com\\.google\\.android\\.(apps\\.common\\.testing\\.accessibility\\.framework|datatransport|gms|material|play)(\\..*)?',
+        'com\\.google\\.android\\.(apps\\.common\\.testing\\.accessibility\\.framework|datatransport|gms|material|odml|play)(\\..*)?',
         'com\\.google\\.ai\\.edge(\\..*)?',
         'com\\.google\\.(testing|test)\\.platform(\\..*)?'
     ]

@@ -30,7 +30,7 @@ class DependencyPolicyTest(unittest.TestCase):
             "com.google.gms", "com.google.gms.google-services",
             "com.google.firebase", "com.google.firebase.crashlytics",
             "com.google.android.gms", "com.google.android.datatransport",
-            "com.google.android.material", "com.google.android.play",
+            "com.google.android.material", "com.google.android.odml", "com.google.android.play",
             "com.google.android.apps.common.testing.accessibility.framework",
             "com.google.mediapipe", "com.google.mlkit", "com.google.ai.edge.litert",
             "com.google.ai.edge.aicore", "com.google.testing.platform", "com.google.test.platform",
