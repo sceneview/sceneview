@@ -728,6 +728,39 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
   assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
 });
 
+test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
+  // The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
+  const rule = (css, selector) => {
+    const at = css.indexOf(selector + '{');
+    assert.ok(at >= 0, `missing rule ${selector}`);
+    const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
+    return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
+  };
+  // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
+  // took the whole frame and pushed the canvas below it, out of sight (embed: y = 798, preview: y = 1,353).
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
+    const poster = rule(read(sheet), `${frame}>.scene-poster`);
+    assert.equal(poster.position, 'absolute', sheet);
+    assert.equal(poster.inset, '0', sheet);
+    assert.equal(poster['object-fit'], 'scale-down', `${sheet}: the 256 px poster is never enlarged`);
+  }
+  // The button rule sits next to `.scene-activate` in v2.css: in the page sheets an earlier layer loses to it.
+  const v2 = read('assets/v2.css');
+  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate';
+  assert.deepEqual(rule(v2, button), {position:'absolute', top:'50%', left:'50%', transform:'translate(-50%,-50%)', margin:'0'});
+  assert.ok(v2.indexOf(button) > v2.indexOf('.scene-activate{position:relative;'), 'the frame rule follows the base button rule');
+  // The preview canvas lives in a frame of its own size, the first screen under the header.
+  const preview = read('preview/index.html');
+  assert.match(preview, /<div class="viewer-frame"><canvas id="viewer"><\/canvas><\/div>/);
+  const frame = rule(read('assets/pages/preview.css'), '.viewer-frame');
+  assert.equal(frame.position, 'relative');
+  assert.match(frame.height, /^calc\(100svh - /);
+  // The no-model help is hidden unless the script finds no model.
+  assert.equal(rule(read('assets/pages/preview.css'), '.empty').display, 'none');
+  assert.match(preview, /\} else \{\s*viewerContainer\.hidden = true;\s*empty\.classList\.add\('is-flex-visible'\);/);
+  assert.match(read('assets/chrome.css'), /\.is-flex-visible\{display:flex!important\}/);
+});
+
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
   const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
   const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});

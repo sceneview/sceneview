@@ -687,6 +687,8 @@ p .text-link{font:inherit;}
 /* /open/: the opt-in button sits on the frame, over the status panel, not below the canvas. */
 body #viewer-stage.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:2;}
 body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding-bottom:var(--space-12);}
+/* /embed/ and /preview/: the same, centered on the 3D frame (here, not in their page sheets, which sit in an earlier layer). */
+:is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;}
 .scene-slot{height:auto;min-height:0;display:flex;flex-direction:column;}
 .scene-slot>.scene-poster{height:auto;min-height:0;aspect-ratio:4/3;object-fit:contain;}
 .scene-slot.scene-pending{min-height:0;aspect-ratio:auto;}

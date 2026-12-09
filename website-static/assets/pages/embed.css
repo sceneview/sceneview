@@ -5,6 +5,10 @@ html{width:100%;height:100%;overflow:hidden;font:var(--web-body);}body{width:100
 body{background:var(--page);display:flex;flex-direction:column;}
 #viewer-container{flex:1;position:relative;min-height:0;}
 canvas{width:100%!important;height:100%!important;display:block;}
+/* scene-gate.js puts the model's poster in #viewer-container: it sits on the frame, out of the flow,
+   so the canvas keeps the whole frame, and the 256 px poster is never enlarged. The View in 3D
+   button is centered on the frame in v2.css. */
+#viewer-container>.scene-poster{position:absolute;inset:0;width:100%;height:100%;min-height:0;object-fit:scale-down;}
 .loading-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--page);z-index:10;transition:opacity 0.4s ease;}
 .loading-overlay.hidden{opacity:0;pointer-events:none;}
 .spinner{width:40px;height:40px;border:3px solid var(--hairline);border-top-color:var(--text-faint);border-radius:var(--radius-card);animation:spin 0.8s linear infinite;}
