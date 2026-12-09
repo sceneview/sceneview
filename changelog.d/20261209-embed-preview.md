@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **/embed/ and /preview/ show the model in their frame again.** The model's still image took the whole frame and pushed the 3D view below it, out of sight: a computer saw a black screen, and a phone saw a still image whose View in 3D button sat below the page. The still image and the button now sit on the frame, the 3D view fills it, and /preview/ shows its "pass a model URL" help only when no model is given.
