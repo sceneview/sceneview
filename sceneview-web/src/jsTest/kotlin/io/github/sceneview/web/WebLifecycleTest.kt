@@ -160,7 +160,7 @@ class WebLifecycleTest {
             Promise<dynamic> { resolve, _ ->
                 deliver = {
                     val response: dynamic = js("({ok: true})")
-                    response.arrayBuffer = { Promise.resolve(js("new ArrayBuffer(16)")) }
+                    response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new ArrayBuffer(16)")) }
                     resolve(response)
                 }
             }

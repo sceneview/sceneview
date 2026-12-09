@@ -130,8 +130,8 @@ internal class WebLifecycleFixture {
             response.ok = status in 200..299
             response.status = status
             // Invalid GLB bytes are handed to the recording AssetLoader.
-            response.arrayBuffer = { Promise.resolve(js("new ArrayBuffer(16)")) }
-            Promise.resolve(response)
+            response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new ArrayBuffer(16)")) }
+            Promise.resolve<dynamic>(response)
         }
     }
 
