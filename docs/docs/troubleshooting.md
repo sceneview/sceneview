@@ -229,8 +229,6 @@ If the AR session never initializes or immediately throws an exception:
 - **Share the engine.** With default factories, `rememberEngine()` already shares a single
   process-wide `Engine` across screens. Avoid passing custom per-screen `engineCreator` /
   `eglContextCreator` factories unless you intentionally want separate engines.
-- **Use `scaleToUnits`.** Models exported at real-world scale (e.g. a building at 50 m) allocate
-  large bounding volumes. Set `scaleToUnits` on `ModelNode` to normalize them.
 - **Dispose unused instances.** When a model is no longer displayed, make sure its `ModelInstance`
   is not held in a long-lived reference. Let the composable lifecycle handle disposal, or call
   `modelLoader.destroyModel(instance.model)` (and `modelNode.destroy()` for a `ModelNode`) in

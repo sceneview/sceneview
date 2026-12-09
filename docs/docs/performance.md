@@ -21,8 +21,9 @@ render-rate loop they melt your frame budget.
     **Never call a decomposing or allocating getter inside `onFrame`,
     `onSessionUpdated`, an `update` closure, a `requestAnimationFrame` tick, or any
     other per-frame loop.** Read once, cache outside the loop, or use the
-    allocation-free overload. The frame loop runs **30–60 times per second** — one
-    stray `FloatArray(16)` there is thousands of garbage objects per second.
+    allocation-free overload. The frame loop runs at the display refresh rate, typically
+    **60 to 120 times per second**: one stray `FloatArray(16)` there is 60 to 120 garbage
+    arrays per second per call site, and thousands once it sits inside a per-node loop.
 
 ### Why it matters
 
@@ -113,7 +114,8 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 - **CPU Profiler** — look for long `onFrame` or `onSessionUpdated` calls, excessive
   allocations, or blocking I/O on the main thread.
 - **Android GPU Inspector (AGI)**, a separate tool — GPU-bound frames and fragment shader
-  cost. For overdraw, use **Developer options > Debug GPU overdraw** (red = 4x overdraw).
+  cost. The **Debug GPU overdraw** developer option does not cover the 3D scene: it colors
+  Android views, not what Filament draws.
 - **Memory Profiler** — watch for repeated allocations each frame (GC pauses cause
   jank). Look for leaked `ModelInstance` or `Material` objects.
 
@@ -142,9 +144,10 @@ fun ProfiledScene() {
 }
 ```
 
-!!! tip "Quick debug overlay"
+!!! tip "Quick frame-time check"
     Use `adb shell dumpsys gfxinfo <package>` for a quick frame-time histogram
-    without any code changes.
+    without any code changes. It counts the Android UI frames only: with the default
+    `SurfaceType.Surface`, the 3D frames are drawn outside them, so use `DebugOverlay` for those.
 
 ---
 
@@ -526,7 +529,7 @@ impacts frame rate.
 ARSceneView(
     // ...
     onSessionUpdated = { session, frame ->
-        // FAST: read a cached value
+        // OK once per frame: it returns a new collection, so call it once and reuse the result
         val planes = frame.getUpdatedPlanes()
 
         // SLOW: don't do this!
@@ -536,8 +539,9 @@ ARSceneView(
 ```
 
 !!! danger "No allocations in onSessionUpdated"
-    This callback runs 30-60 times per second. Allocating objects here causes GC
-    pressure and frame drops. Cache references outside the callback and reuse them.
+    This callback runs on every display refresh, typically 60 to 120 times per second.
+    Allocating objects here causes GC pressure and frame drops. Cache references outside
+    the callback and reuse them.
 
 **Rules for `onSessionUpdated`:**
 

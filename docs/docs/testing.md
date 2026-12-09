@@ -138,8 +138,10 @@ fun sceneShowsAndPickerSwitchesModel() {
 
 !!! warning "Live-camera AR tests require a physical device"
     Live-camera AR features need a real camera and ARCore. Run live AR instrumented tests on physical
-    devices — for deterministic emulator/CI tests, replay a recorded MP4 with
-    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md)).
+    devices. For repeatable emulator/CI tests, replay a recorded MP4 with
+    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md))
+    and assert with tolerances: ARCore runs tracking again on playback, so plane counts and poses can
+    vary slightly between runs.
 
 ---
 
