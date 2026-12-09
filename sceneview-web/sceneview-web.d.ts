@@ -1,19 +1,4 @@
-// TypeScript declarations for `sceneview-web` — the Kotlin/JS browser
-// build of SceneView (Filament.js under the hood).
-//
-// Hand-written because Kotlin/JS 2.x doesn't emit a `.d.ts` for plain
-// `@JsExport` classes by default. Shape mirrors the runtime surface
-// registered on `window.sceneview` by Main.kt and the `SceneViewJS`
-// class (registered as `SceneViewer`). Keep this file in sync with
-// `src/jsMain/kotlin/io/github/sceneview/web/SceneViewJS.kt` and
-// `src/jsMain/kotlin/io/github/sceneview/web/Main.kt` — they're a
-// small, stable surface so a hand-written declaration costs less than
-// wiring `kotlin.js.dtsGenerator`. See #946.
-//
-// Sync is MACHINE-CHECKED since #2736: `.claude/scripts/check-web-dts.sh`
-// (quality-gate + repo-hygiene CI) fails when the `api[...]` namespace
-// registry in Main.kt or the public members of SceneViewJS / NodeHandle /
-// SceneViewHaptic diverge from these declarations, in either direction.
+// TypeScript declarations for `sceneview-web`, the browser build of SceneView (Filament.js).
 
 export as namespace sceneview;
 
@@ -39,16 +24,11 @@ export interface ViewerOptions {
 }
 
 /**
- * An opaque handle to a retained scene-graph node — the first `@JsExport`
- * node surface of `sceneview-web` (issue #2024, slice 3 / P4). Obtain one from
- * a {@link SceneViewer} node factory (`addNode` / `addCubeNode` /
- * `addSphereNode` / `addLightNode` / `addModelNode`) and use it to address the
- * node after creation — move, rotate, scale, show/hide, re-parent, or destroy
- * it. Method names mirror the Kotlin / Android `Node` API 1:1.
- *
- * Opaque by design: the wrapped Kotlin node and its Filament internals are not
- * exposed. This is a minimal first slice — richer surfaces (a transform
- * object, collision, gestures) are additive later and won't break these.
+ * An opaque handle to a scene-graph node. Obtain one from a {@link SceneViewer}
+ * node factory (`addNode` / `addCubeNode` / `addSphereNode` / `addLightNode` /
+ * `addModelNode`) and use it to move, rotate, scale, show/hide, re-parent or
+ * destroy the node. Method names mirror the Android `Node` API. The wrapped
+ * Kotlin node and its Filament internals are not exposed.
  */
 export interface NodeHandle {
   /** Local position in the parent's space (world space for a root node).
@@ -179,7 +159,7 @@ export interface SceneViewer {
    *  placement. Port of iOS `autoCenterContent` (#1026). */
   setAutoCenterContent(enabled: boolean): void;
 
-  // --- Node scene-graph (#2024 slice 3 / P4) --------------------------------
+  // --- Node scene-graph ---
   // The first exported node surface: create a node, keep the returned
   // NodeHandle, and address it after `create()`. Node-created content is
   // framed via its own node transform (excluded from library auto-centring).

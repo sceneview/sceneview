@@ -844,7 +844,6 @@ SPM_FILES=(
     # that the release sweep kept missing (drift fixed by hand in #1217
     # and again in #1262). Listed explicitly so `--fix` keeps them in sync.
     pro/gpt-store/gpt-instructions.md
-    marketing/stackoverflow/qa-drafts.md
     # Agent skills under agents/* — installed into `~/.android/cli/skills/xr/`
     # by `bash .claude/scripts/install-sceneview-*-skill.sh`. The Android skill
     # SPM tag prose is checked explicitly in section 14; the iOS skill ships a
