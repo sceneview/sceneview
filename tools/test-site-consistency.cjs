@@ -183,3 +183,21 @@ test('documentation claims match their evidence', () => {
   assert.doesNotMatch(read('website-static/showcase.html'), /space probe/);
   for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
 });
+
+test('sponsors.json lists only real Gold and Silver sponsors, read by the docs and the demo app', () => {
+  // Served at https://sceneview.dev/assets/data/sponsors.json. The Android demo's Sponsors screen
+  // and the docs sidebar read it at runtime; an empty list shows "Become a sponsor".
+  const data = JSON.parse(read('website-static/assets/data/sponsors.json'));
+  assert.equal(data.version, 1);
+  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(data.source, 'https://opencollective.com/sceneview');
+  assert.match(data.becomeSponsorUrl, /^https:\/\/opencollective\.com\/sceneview(\/|$)/);
+  assert.ok(Array.isArray(data.sponsors));
+  for (const sponsor of data.sponsors) {
+    assert.equal(typeof sponsor.name, 'string');
+    assert.ok(sponsor.name.trim().length > 0);
+    assert.ok(['gold', 'silver'].includes(sponsor.tier), `${sponsor.name}: tier must be gold or silver`);
+    assert.match(sponsor.url, /^https:\/\//, `${sponsor.name}: url must be https`);
+    if (sponsor.logo !== undefined) assert.match(sponsor.logo, /^https:\/\//, `${sponsor.name}: logo must be https`);
+  }
+});
