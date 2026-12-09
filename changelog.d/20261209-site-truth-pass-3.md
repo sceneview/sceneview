@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website and docs tell the truth about AR on the web and on Android.** The home page, the Sceneform replacement guide and the llms files no longer say WebXR runs in the web demo (it is not in the published package yet). /view no longer offers Google's Scene Viewer on Android, which closes on open (google/model-viewer#5210), and points to the 3D AR Viewer app instead. Forty is listed on the production page with what its team confirmed, and the privacy summary says the app collects nothing until you agree.

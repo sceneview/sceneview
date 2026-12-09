@@ -1,6 +1,6 @@
 # SceneView
 
-> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js, WebXR), and a Compose Multiplatform desktop viewer. This file is the complete API reference for AI assistants.
+> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js; WebXR is not in the published npm package yet), and a Compose Multiplatform desktop viewer. This file is the complete API reference for AI assistants.
 
 **Current version — Gradle (Kotlin DSL):**
 ```kotlin
@@ -9871,7 +9871,8 @@ node.smoothTransform = Transform(position = Position(0f, 1f, -2f))
 
 ### WebXR — ARSceneView (browser AR)
 
-Requires WebXR Device API. Supported: Chrome Android 79+, Meta Quest Browser, Safari iOS 18+.
+Not in the published `sceneview-web` npm package yet: these classes are in the source only.
+Requires the WebXR Device API (`immersive-ar`): Chrome on Android with ARCore, Meta Quest Browser.
 Must be called from a user gesture (button click).
 
 ```kotlin
@@ -9911,6 +9912,7 @@ XRFeature constants: `XRFeature.HIT_TEST`, `XRFeature.DOM_OVERLAY`, `XRFeature.L
 
 ### WebXR — VRSceneView (browser VR)
 
+Not in the published `sceneview-web` npm package yet: these classes are in the source only.
 Requires WebXR immersive-vr. Supported: Meta Quest Browser, Chrome with headset, Firefox Reality.
 
 ```kotlin

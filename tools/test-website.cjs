@@ -33,7 +33,7 @@ test('the five primary pages share one navigation and accurate platform labels',
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
   const apps = JSON.parse(read('assets/data/apps.json'));
-  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Forty','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
   for (const file of ['index.html','companies.html']) {
@@ -46,6 +46,11 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   // Every store entry says which build was checked, when, and what was found.
   for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
   assert.ok(apps.every(app => !('record' in app)));
+  // Forty rests on its team's word: the entry says so, and says no Play build was inspected.
+  const forty = apps.find(app => app.name === 'Forty');
+  assert.equal(forty.evidence, 'Confirmed by its team');
+  assert.match(forty.links[0].check, /confirmed by the Forty team in .*20\d\d/);
+  assert.match(forty.links[0].check, /not inspected/);
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
   // Safie rests on a public talk only: no Google Play build is claimed until one is checked.
   const safie = apps.find(app => app.name === 'Safie Viewer');

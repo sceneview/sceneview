@@ -75,7 +75,7 @@
             logos.append(name);
           }
           const link = document.createElement('a'); link.href = item.url;
-          link.textContent = app.evidence.startsWith('Google Play') ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
+          link.textContent = /^https:\/\/play\.google\.com\//.test(item.url) ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
           destinations.append(link);
           if (item.check) {
             // What was checked, in which build and when: the claim can be repeated by anyone.
