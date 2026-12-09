@@ -1057,3 +1057,124 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   observerCb([{ isIntersecting: true }]);
   await new Promise(setImmediate); await new Promise(setImmediate);
 });
+
+// Home 3D Scan videos: a file is requested only by play() on a card that stays on screen.
+function scanHome() {
+  const timers = [], observers = [], calls = [];
+  const card = name => {
+    const node = {name, videos: []};
+    for (const theme of ['light', 'dark']) node.videos.push({
+      theme, card: node, classList: {contains: c => c === `scan-card__video--${theme}`},
+      closest: () => node, play() {calls.push(`play ${name}-${theme}`); return Promise.resolve();}, pause() {calls.push(`pause ${name}-${theme}`);},
+    });
+    return node;
+  };
+  const cards = [card('kitchen'), card('terrace')];
+  const wrap = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === 'video' ? cards.flatMap(c => c.videos) : selector === '.scan-card' ? cards : [],
+  };
+  const html = {dataset: {theme: 'dark'}};
+  const document = {documentElement: html, querySelector: s => s === '[data-scan]' ? wrap : null, querySelectorAll: () => [], getElementById: () => null};
+  class IntersectionObserver {constructor(cb) {this.cb = cb; this.nodes = []; observers.push(this);} observe(n) {this.nodes.push(n);} disconnect() {}}
+  class MutationObserver {constructor(cb) {this.cb = cb;} observe() {} disconnect() {}}
+  const window = {addEventListener() {}, IntersectionObserver};
+  runInNewContext(read('assets/home-interactive.js'), {
+    window, document, IntersectionObserver, MutationObserver, matchMedia: () => ({matches: false}),
+    setTimeout: (fn, ms) => {timers.push({fn, ms}); return timers.length;}, clearTimeout: id => {if (timers[id - 1]) timers[id - 1].fn = null;},
+    fetch: async () => ({ok: false}), navigator: {}, console,
+  });
+  const scan = observers.find(o => o.nodes.includes(cards[0]));
+  const show = (c, isIntersecting) => scan.cb([{target: c, isIntersecting}]);
+  const flush = () => timers.splice(0).forEach(t => t.fn && t.fn());
+  return {cards, calls, show, flush, html, observers: scan.nodes};
+}
+test('home scan videos: nothing plays (so nothing downloads) until a card stays on screen, then only that card in the visible theme', () => {
+  const f = scanHome();
+  assert.deepEqual(f.observers.map(c => c.name), ['kitchen', 'terrace']);
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+  // Flown past during a fast scroll: the card left before the dwell ended.
+  f.show(f.cards[0], true); f.show(f.cards[0], false); f.flush();
+  assert.ok(!f.calls.some(c => c.startsWith('play')), f.calls.join());
+  // Seen: the kitchen's dark video plays; the terrace below it stays untouched.
+  f.show(f.cards[0], true); f.flush();
+  assert.deepEqual(f.calls.filter(c => c.startsWith('play')), ['play kitchen-dark']);
+  // Scrolled away: it pauses.
+  f.calls.length = 0; f.show(f.cards[0], false);
+  assert.ok(f.calls.includes('pause kitchen-dark'));
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+});
+test('home scan videos keep preload="none" and one source each in the markup', () => {
+  const home = read('index.html');
+  const media = home.slice(home.indexOf('data-scan'), home.indexOf('<!-- 5 ·'));
+  const videos = media.match(/<video\b[^>]*>/g);
+  assert.equal(videos.length, 4);
+  for (const tag of videos) assert.match(tag, /preload="none"/);
+  assert.equal((media.match(/<source\b/g) || []).length, 4);
+  assert.doesNotMatch(media, /\bautoplay\b/);
+});
+
+// /web-demo/ is built from samples/web-demo/site (docs.yml copies it to /web-demo/).
+const webDemo = () => readFileSync(resolve(__dirname, '../samples/web-demo/site/index.html'), 'utf8');
+test('/web-demo/ loads the engine, viewer and lighting from the URLs every other page uses', () => {
+  const html = webDemo();
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(scripts.includes('/js/filament/filament.js'), scripts.join());
+  assert.ok(scripts.includes('/js/sceneview.js'), scripts.join());
+  assert.ok(!scripts.some(src => /^(?:\.\/)?js\/(?:filament|sceneview)/.test(src)), scripts.join());
+  // The viewer's default IBL is /environments/neutral_ibl.ktx: no page-relative copy.
+  assert.doesNotMatch(html, /iblUrl:\s*'(?!\/)/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/filament\/filament\.js"/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/sceneview\.js"/);
+  // The copy local runs and the Playwright server use is the same engine, byte for byte.
+  for (const file of ['filament.js', 'filament.wasm']) {
+    assert.ok(readFileSync(resolve(__dirname, '../samples/web-demo/site/js/filament', file))
+      .equals(readFileSync(resolve(root, 'js/filament', file))), file);
+  }
+});
+test('/web-demo/ Animation tab frames the dragon on its whole flight, then the rest pose again', async () => {
+  const html = webDemo();
+  const {createHash} = require('node:crypto');
+  const baked = JSON.parse(read('assets/dragon-bounds.json'));
+  const glb = readFileSync(resolve(__dirname, '../samples/web-demo/site/models/animated_dragon.glb'));
+  assert.equal(createHash('sha256').update(glb).digest('hex'), baked.sha256, 'dragon-bounds.json is baked from this GLB');
+  const entry = html.match(/file: 'animated_dragon\.glb'[^}]*,\s*animationBounds: \{ min: (\[[^\]]+\]), max: (\[[^\]]+\]) \} \}/);
+  assert.ok(entry, 'the dragon entry carries its animation bounds');
+  const box = {min: JSON.parse(entry[1]), max: JSON.parse(entry[2])};
+  for (const k of ['min', 'max']) box[k].forEach((v, i) => assert.ok(Math.abs(v - baked[k][i]) < 1e-3, `${k}[${i}]`));
+  const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'));
+  const events = {}, calls = [];
+  const elements = {
+    'anim-model-select': {value: 'animated_dragon.glb', selectedIndex: 0, options: [{text: 'Animated dragon'}]},
+    'anim-status': {}, 'anim-loop': {checked: true},
+    'anim-play': {addEventListener: (t, cb) => { events.play = cb; }}, 'anim-stop': {addEventListener: (t, cb) => { events.stop = cb; }},
+  };
+  const viewer = {
+    loadModel: async url => { calls.push(['loadModel', url]); },
+    playAnimation: () => calls.push(['playAnimation']), stopAnimation: () => calls.push(['stopAnimation']),
+    getCameraOrbit: () => ({angle: 0.8, height: 2.9, radius: 15.8, target: [0, 0.4, -1], fov: 30}),
+    setCameraOrbit: orbit => calls.push(['setCameraOrbit', orbit]), frameModel: () => calls.push(['frameModel']),
+  };
+  const context = {document: {getElementById: id => elements[id]}, sceneViewInstance: viewer, MODEL_BASE: 'models/',
+    canvas: {clientWidth: 1090, clientHeight: 800}, setCaption() {}, currentModelName: '', console, Math,
+    curatedEntry: url => url === 'models/animated_dragon.glb' ? {name: 'Animated dragon', author: 'a', license: 'l', animationBounds: box} : {name: 'Butterfly', author: 'a', license: 'l'}};
+  runInNewContext(code + '\nsetupAnimation();', context);
+  events.play(); await new Promise(setImmediate);
+  const orbit = calls.find(c => c[0] === 'setCameraOrbit')?.[1];
+  assert.ok(orbit, calls.map(c => c[0]).join());
+  const centre = [0, 1, 2].map(i => (box.min[i] + box.max[i]) / 2);
+  orbit.target.forEach((v, i) => assert.ok(Math.abs(v - centre[i]) < 1e-9));
+  assert.equal(orbit.height, centre[1]);
+  // From the nearest point of the swept cylinder, the whole height is inside the 30° view.
+  const sweep = Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2;
+  const halfHeight = (box.max[1] - box.min[1]) / 2;
+  assert.ok(halfHeight / (orbit.radius - sweep) <= Math.tan(15 * Math.PI / 180) + 1e-9, String(orbit.radius));
+  events.stop();
+  assert.deepEqual(calls.slice(-2).map(c => c[0]), ['stopAnimation', 'frameModel']);
+  // A clip that stays in place (the butterfly) keeps the viewer's own framing.
+  calls.length = 0; elements['anim-model-select'].value = 'animated_butterfly.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(!calls.some(c => c[0] === 'setCameraOrbit'));
+  events.stop();
+  assert.ok(!calls.some(c => c[0] === 'frameModel'));
+});
