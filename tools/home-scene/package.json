@@ -2,7 +2,7 @@
   "name": "sceneview-home-scene-tools",
   "private": true,
   "type": "module",
-  "description": "Builds the home page floors and the meshopt Peugeot. See the headers of ground.mjs and optimize.mjs.",
+  "description": "Builds the meshopt homepage Peugeot. See the header of optimize.mjs.",
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
