@@ -767,6 +767,21 @@ jobs:
   # is `cache-read-only` on non-push, so the cache is consistent across them).
   # Trades a few extra runner-minutes for ~3 min wall-clock. All three are
   # required checks on `main` by job name.
+  #
+  # Memory budget for these three 16 GB Linux jobs (Kotlin 2.4.21): compilation
+  # uses a separate Kotlin daemon, inheriting Gradle's 3g heap unless overridden
+  # (https://kotlinlang.org/docs/gradle-compilation-and-caches.html). Gradle 9.9.3
+  # defaults to one worker per CPU (four here); configuration cache also allows
+  # tasks from the same project to overlap, including debug/release. Unit-test
+  # jobs 147945777420 / 147921911521 exhausted that shared heap compiling the
+  # demo's debug/release variants concurrently (ASM analysis of RenderContent
+  # in GalleryModelViewerScreen.kt in the first job). Give Kotlin 4g and cap
+  # Gradle at two workers: 3g Gradle + 4g Kotlin + at most 2 x 2g demo test JVMs
+  # = 11g of heap ceilings, leaving ~5 GB for metaspace, code caches, native
+  # allocations, other workers and the OS. This is a budget, not measured RSS.
+  # Apply the same flags to every invocation below, including bundle/lint/detekt
+  # prerequisites, so later steps reuse the same daemon settings. Keep local
+  # defaults and both demo test variants unchanged.
   build:
     name: Build libraries & samples
     needs: changes
@@ -794,7 +809,7 @@ jobs:
         # If this step is ever narrowed to explicit tasks, add
         # `:snippets-check:compileDebugKotlin` so that coverage is kept.
         run: |
-          ./gradlew \
+          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             assembleDebug \
             :samples:android-demo:assembleDebug \
             :samples:android-tv-demo:assembleDebug \
@@ -831,7 +846,7 @@ jobs:
         if: inputs.force-all || needs.changes.outputs.build-system == 'true'
         env:
           SV_ALLOW_MISSING_SECRETS: "1"
-        run: ./gradlew :samples:android-demo:bundleRelease --stacktrace
+        run: ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:bundleRelease --stacktrace
 
   lint:
     name: Lint
@@ -856,7 +871,7 @@ jobs:
       - name: Lint
         if: inputs.force-all || needs.changes.outputs.android == 'true'
         # Rerun only on a Maven Central HTTP 429 (job 144324229215, 03/12).
-        run: bash .github/scripts/retry-on-429.sh ./gradlew :samples:android-demo:lintDebug --stacktrace
+        run: bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:lintDebug --stacktrace
 
       # detekt is applied to every Kotlin Android/KMP subproject in
       # build.gradle with a hand-tuned config (buildSrc/config/detekt/detekt.yml).
@@ -877,7 +892,10 @@ jobs:
       # What still blocks is the bug-finding rules (potential-bugs,
       # coroutines, exceptions, empty-blocks, dead code).
       - name: Detekt
-        run: ./gradlew :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
+        run: |
+          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
+            :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt \
+            :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
 
       - name: Upload detekt reports
         if: always()
@@ -984,7 +1002,7 @@ jobs:
         # reruns this command, at most 3 runs, only when the output shows a
         # 429; a test failure is returned on the first run.
         run: |
-          bash .github/scripts/retry-on-429.sh ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             :sceneview:testDebugUnitTest \
             :arsceneview:testDebugUnitTest \
             :sceneview-core:androidTest \
