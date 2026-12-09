@@ -9,7 +9,7 @@ Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop ar
 
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
-desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
+desktop, and Filament.js in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
 SceneView is open source on GitHub, over 500 public repositories declare it as a
@@ -140,8 +140,8 @@ More: [Web quickstart](quickstart-web.md).
 ## When SceneView is not the right tool
 
 - A full game: use Unity or Unreal.
-- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Google's Scene Viewer
-  intent or Apple's Quick Look is enough.
+- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Apple's Quick Look on
+  iPhone and iPad, or a web viewer such as `<model-viewer>` with WebXR on Android, is enough.
 - Control of the render pipeline itself: use Filament or RealityKit directly.
 
 ## For AI assistants

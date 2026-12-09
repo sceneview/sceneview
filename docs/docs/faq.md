@@ -17,11 +17,11 @@ Yes. SceneView is open source under the [Apache 2.0 license](https://github.com/
 
 ### What's the relationship to Sceneform?
 
-Google created Sceneform and archived it in 2021. SceneView started as a community continuation, then was completely rewritten in v3.0 as a Compose-native library. It's not a fork — it's a new codebase.
+Google created Sceneform and archived it in 2020. SceneView started as a community continuation, then was completely rewritten in v3.0 as a Compose-native library. It's not a fork — it's a new codebase.
 
 ### What Android versions are supported?
 
-**Min SDK 24** (Android 7.0). This covers 99%+ of active devices.
+**Min SDK 24** (Android 7.0).
 
 ---
 
@@ -193,11 +193,11 @@ Yes — use `AugmentedImageNode` with an `AugmentedImageDatabase`. See the [Samp
 
 ### What FPS should I expect?
 
-60fps on mid-range devices (2020+) with typical scenes (1-3 models, 1 light, HDR environment). Complex scenes with many models or post-processing effects may need optimization.
+Frame rate depends on the device, the models and the effects you enable. Profile on your target devices; see the [Performance guide](performance.md).
 
 ### How much does SceneView add to APK size?
 
-Approximately **5 MB** (native Filament libraries + Kotlin code). ARSceneView adds ARCore (~1 MB extra, shared with Play Services).
+The size depends on the ABIs you ship; measure it with Android Studio's APK Analyzer. AR features also need the Google Play Services for AR app on the device.
 
 ### Can I share the Engine across screens?
 

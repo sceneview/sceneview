@@ -28,95 +28,60 @@
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 23,
-    "version": "35.6.7",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "It requires emulator version **35.6.7 or later** (check with `emulator -version`)."
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 130,
-    "version": "1.0.0-beta01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 133,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0-beta02\")"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 399,
-    "version": "35.6.7",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Emulator won't boot | Ensure emulator >= 35.6.7: `$ANDROID_HOME/emulator/emulator -version` |"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 402,
-    "version": "8.9.1",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Build fails: `minCompileSdk` 36 | The Jetpack XR AARs declare `minCompileSdk=36` (and AGP 8.9.1+) in their AAR metadata \u2014 set `compileSdk = 36` or higher |"
-  },
-  {
     "file": "docs/docs/android-xr.md",
     "line": 17,
-    "version": "1.0.0-beta02",
+    "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Jetpack SceneCore** | 3D scene graph, entities, environments | `androidx.xr.scenecore:scenecore:1.0.0-beta02` |"
+    "context": "| **Jetpack SceneCore** | 3D scene graph, entities, environments | `androidx.xr.scenecore:scenecore:1.0.0` |"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 18,
-    "version": "1.0.0-beta01",
+    "version": "1.0.0-rc01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Compose for XR** | Spatial Compose composables | `androidx.xr.compose:compose:1.0.0-beta01` |"
+    "context": "| **Compose for XR** | Spatial Compose composables | `androidx.xr.compose:compose:1.0.0-rc01` |"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 20,
-    "version": "1.0.0-beta02",
+    "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **XR Runtime** | Session management, capabilities | `androidx.xr.runtime:runtime:1.0.0-beta02` |"
+    "context": "| **XR Runtime** | Session management, capabilities | `androidx.xr.runtime:runtime:1.0.0` |"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 344,
-    "version": "1.0.0-beta02",
+    "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0-beta02\")"
+    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 345,
-    "version": "1.0.0-beta01",
+    "version": "1.0.0-rc01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
+    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 344,
-    "version": "1.0.0-beta02",
+    "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0-beta02\")"
+    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
   },
   {
     "file": "docs/docs/android-xr.md",
     "line": 345,
-    "version": "1.0.0-beta01",
+    "version": "1.0.0-rc01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
+    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/architecture.md",
-    "line": 228,
+    "line": 220,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "says yes \u2014 which is the pre-4.38.0 behaviour verbatim."
+    "context": "says yes \u2014 which is the pre-4.38.0 behavior verbatim."
   },
   {
     "file": "docs/docs/cheatsheet-ios.md",
@@ -424,7 +389,7 @@
     "line": 3,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Maintained: Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
+    "context": "description: \"Maintained: Android (Compose, Stable), Android TV, web and Compose Multiplatform desktop (Alpha). SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
   },
   {
     "file": "docs/docs/platforms.md",
@@ -480,14 +445,7 @@
     "line": 34,
     "version": "4.18.0",
     "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
-    "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
-  },
-  {
-    "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
-    "line": 21,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "entities. Its API was inspected in 4.76.0; it has not been verified on a headset."
+    "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there, with the same API as above. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
@@ -495,13 +453,6 @@
     "version": "1.1.0-alpha02",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
-  },
-  {
-    "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
-    "line": 155,
-    "version": "4.76.0",
-    "reason": "Frozen source link or source-inspection evidence; changing it would claim unperformed verification.",
-    "context": "All snippets were verified by source inspection at 4.76.0; none were compiled or run on a device."
   },
   {
     "file": "docs/docs/recipes/ios-visual-polish.md",
@@ -534,9 +485,9 @@
   {
     "file": "docs/docs/troubleshooting.md",
     "line": 79,
-    "version": "4.28.0",
+    "version": "4.64.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`"
+    "context": "**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1047,14 +998,14 @@
     "line": 134,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
+    "context": "matching `matc`; 2.3.2 moved to 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 134,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
+    "context": "matching `matc`; 2.3.2 moved to 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1191,24 +1142,24 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "3.0.0-alpha04",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1254,10 +1205,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 214,
+    "line": 212,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created"
+    "context": "resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created: the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1408,10 +1359,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 425,
+    "line": 424,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "See [SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)"
+    "context": "[SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1593,7 +1544,7 @@
     "line": 474,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | Animation driven from `onFrame` \u2192 `FrameRatePolicy.Continuous()` | 2.5 |"
+    "context": "| 2.3.4 | Animation driven from `onFrame` \u2192 `onAnimationFrame` | 2.5 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1611,10 +1562,10 @@
   },
   {
     "file": "docs/docs/cheatsheet.md",
-    "line": 544,
+    "line": 546,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet."
+    "context": "End of life at 4.68.0: see [End of life](end-of-life.md)."
   },
   {
     "file": "docs/docs/faq.md",
@@ -1639,10 +1590,24 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 341,
+    "line": 350,
+    "version": "1.1.0-alpha03",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 350,
+    "version": "1.0.0",
+    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
+    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
+  },
+  {
+    "file": "docs/docs/android-xr.md",
+    "line": 351,
     "version": "1.1.0-alpha02",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")  // optional: spatial anchors, planes"
+    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
   },
   {
     "file": "docs/docs/faq.md",
@@ -1713,5 +1678,33 @@
     "version": "4.77.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 87,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Activity + XML layout \u00b7 imperative node tree built in callbacks \u00b7 `.sfb` assets (1.15 and earlier, and 1.17.1; only the open-source 1.16 reads glTF)"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 123,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 153,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "earlier read `.sfb`, and 1.17.1 is identical to 1.15. No Compose support."
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 174,
+    "version": "1.17.1",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |"
   }
 ]

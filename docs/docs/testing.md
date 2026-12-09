@@ -1,3 +1,7 @@
+---
+description: "Test SceneView apps: JUnit tests for scene logic, Compose UI tests, screenshot tests, instrumented tests, a CI pipeline and AR replay from a recorded session."
+---
+
 # Testing SceneView Apps
 
 Strategies for testing 3D and AR features in your Android app.
@@ -72,7 +76,7 @@ fun modelPickerUpdatesSelection() {
 
 ## Screenshot testing
 
-For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (they use layoutlib, not a real GPU).
+For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (Paparazzi renders through layoutlib and Roborazzi through Robolectric; neither has a GPU).
 
 **What you can screenshot-test:**
 
@@ -134,8 +138,10 @@ fun sceneShowsAndPickerSwitchesModel() {
 
 !!! warning "Live-camera AR tests require a physical device"
     Live-camera AR features need a real camera and ARCore. Run live AR instrumented tests on physical
-    devices — for deterministic emulator/CI tests, replay a recorded MP4 with
-    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md)).
+    devices. For repeatable emulator/CI tests, replay a recorded MP4 with
+    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md))
+    and assert with tolerances: ARCore runs tracking again on playback, so plane counts and poses can
+    vary slightly between runs.
 
 ---
 
@@ -161,8 +167,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'

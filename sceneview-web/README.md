@@ -12,23 +12,17 @@ npm install sceneview-web
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
-<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="sceneview-web.js"></script>
 ```
 
-```kotlin
-SceneView.create(
-    canvas = document.getElementById("scene-canvas") as HTMLCanvasElement,
-    configure = {
-        camera {
-            eye(0.0, 1.5, 5.0)
-            target(0.0, 0.0, 0.0)
-        }
-        model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
-    },
-    onReady = { it.startRendering() }
-)
+```js
+import { modelViewer } from "sceneview-web";
+
+const viewer = await modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb");
 ```
+
+No bundler? Load the two scripts of the [CDN example](#from-a-cdn).
+
+> **Version note:** `sceneview-web` 4.79.0 and earlier do not load under Vite or webpack (fixed by #5543). Use a later version, or the [CDN example](#from-a-cdn).
 
 ## JavaScript API
 
@@ -145,8 +139,8 @@ image) shows around the model. A skybox (`setEnvironmentWithSkybox`) covers the 
 - IBL environment lighting + skybox (KTX)
 - Camera configuration (FOV, position, orbit, zoom limits)
 - Auto-rotation with configurable speed
-- Kotlin/JS DSL API + vanilla JavaScript API
-- WebXR AR / VR from Kotlin/JS (`ARSceneView` / `VRSceneView` in `io.github.sceneview.web.xr`)
+- JavaScript API with TypeScript declarations
+- WebXR AR / VR: Kotlin/JS sources in this repository (`io.github.sceneview.web.xr`), not exposed by the npm package
 
 ## Requirements
 
@@ -156,7 +150,7 @@ image) shows around the model. A skybox (`setEnvironmentWithSkybox`) covers the 
 
 ## Part of SceneView
 
-SceneView is a declarative 3D/AR SDK for Android, iOS, macOS, visionOS, Web, and Desktop.
+SceneView is a declarative 3D & AR SDK for Android (Jetpack Compose + ARCore), with a Compose Multiplatform viewer and this web package.
 
 - [GitHub](https://github.com/sceneview/sceneview)
 - [Documentation](https://sceneview.dev)

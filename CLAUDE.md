@@ -38,7 +38,7 @@ Full API reference: [`llms.txt`](./llms.txt).
   Central / npm / SPM are irreversible once published.
 - **Devices.** AVD `Pixel_7a` on `emulator-5554`: `bash .claude/scripts/setup-ar-emulator.sh`
   boots or recreates it (`--seed-snapshot` re-seeds `qa-clean`); `.claude/scripts/device-qa.sh`
-  drives the harness. Real AR runs on the Pixel 4a (`09291JEC223501`, lock `/tmp/pixel4a.lock`).
+  drives the harness. Real AR runs on a USB-connected test phone (serial in `ANDROID_SERIAL`, lock `/tmp/pixel4a.lock`).
 - **Demo and website 3D assets are not in git.** `assets/manifest.json` lists them;
   `tools/fetch-assets.sh` fetches them from the `assets-v1` release (Gradle and Xcode run
   it on every build). A new model needs `--register` and its upload to `assets-v1` before

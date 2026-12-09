@@ -21,13 +21,13 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>AI-Powered 3D — SceneView</title>
-  <meta name="description" content="See how an AI coding assistant generates interactive 3D content with SceneView. Live demos of AI-powered 3D model generation, procedural geometry, and AR experiences.">
+  <meta name="description" content="See the prompt, the SceneView code an AI assistant writes through the SceneView MCP server, and the model in interactive 3D.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/ai-3d.html">
 
   <!-- Open Graph -->
   <meta property="og:title" content="AI-Powered 3D — SceneView">
-  <meta property="og:description" content="See how an AI coding assistant generates interactive 3D content with SceneView. Live demos of AI-powered 3D model generation, procedural geometry, and AR experiences.">
+  <meta property="og:description" content="See the prompt, the SceneView code an AI assistant writes through the SceneView MCP server, and the model in interactive 3D.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/ai-3d.html">
   <meta property="og:site_name" content="SceneView">
@@ -40,7 +40,7 @@
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AI-Powered 3D — SceneView">
-  <meta name="twitter:description" content="See how an AI coding assistant generates interactive 3D content with SceneView MCP.">
+  <meta name="twitter:description" content="See the prompt, the SceneView code an AI assistant writes through the SceneView MCP server, and the model in interactive 3D.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 
 
@@ -58,7 +58,7 @@
 
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
 <script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-ai-3d>
@@ -85,8 +85,8 @@
         <div class="ai3d-hero__header">
           <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>SceneView MCP · AI-Powered 3D &amp; AR</span></div>
           <h1 class="ai3d-hero__title">Ask your assistant. Get 3D</h1>
-          <p class="ai3d-hero__subtitle lead">Describe what you want in natural language. Your AI coding assistant generates the SceneView code. See the result instantly in interactive 3D.</p>
-          <p class="ai3d-hero__tools">The chat window below stands for whichever assistant you use. SceneView ships one MCP server and one set of rules files, and they are the same for <a href="/#ai-setup">Google&nbsp;Antigravity, Gemini, Cursor, GitHub&nbsp;Copilot, Codex, Claude&nbsp;Code, Cline, JetBrains AI&nbsp;Assistant</a> &mdash; and any other MCP client.</p>
+          <p class="ai3d-hero__subtitle lead">Describe what you want in natural language. Your AI coding assistant generates the SceneView code. See the result in interactive 3D.</p>
+          <p class="ai3d-hero__tools">The chat window below stands for whichever assistant you use. SceneView ships one MCP server and one set of rules files, and they are the same for <a href="/#ai-setup">Google&nbsp;Antigravity, Gemini, Cursor, GitHub&nbsp;Copilot, Codex, Claude&nbsp;Code, JetBrains AI&nbsp;Assistant, OpenCode</a> &mdash; and any other MCP client.</p>
         </div>
 
         <!-- AI assistant chat window -->
@@ -268,7 +268,7 @@
           <!-- Example 4: AR Product Placement -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/demos-v4/thumb-open-model.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
+              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/canon_eos_rp_v2.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -326,7 +326,7 @@
           <div class="ai3d-step card">
 
             <h3 class="ai3d-step__title">See it live in 3D</h3>
-            <p class="ai3d-step__desc">The generated scene renders instantly. Orbit, zoom, and interact. Build for Android (Stable), Android TV, web or Compose Multiplatform desktop (Alpha).</p>
+            <p class="ai3d-step__desc">Run the generated scene, then orbit, zoom, and interact. Build for Android (Stable), Android TV, web or Compose Multiplatform desktop (Alpha).</p>
           </div>
         </div>
       </div>
@@ -340,7 +340,7 @@
             <h2 class="ai3d-cta__title">Start building with AI&nbsp;+&nbsp;3D</h2>
             <p class="ai3d-cta__desc">Add the SceneView MCP to your AI assistant and start generating 3D scenes.</p>
             <div class="ai3d-cta__actions actions">
-              <a href="https://github.com/sceneview/sceneview#quick-start" class="ai3d-cta__btn ai3d-cta__btn--white button btn btn--secondary">
+              <a href="/docs/ai-agents/" class="ai3d-cta__btn ai3d-cta__btn--white button btn btn--secondary">
 
                 Get Started
               </a>
@@ -350,7 +350,7 @@
               </a>
               <a href="/" class="ai3d-cta__btn ai3d-cta__btn--glass button btn btn--secondary">
 
-                Back to Home
+                Back to home
               </a>
             </div>
           </div>
@@ -364,8 +364,7 @@
               </div>
               <div class="ai3d-cta__terminal-body">
                 <div><span class="ai3d-cta__terminal-prompt">$</span> <span class="ai3d-cta__terminal-cmd">npx -y sceneview-mcp</span></div>
-                <div><span class="ai3d-cta__terminal-success">SceneView MCP server started</span></div>
-                <div><span class="ai3d-cta__terminal-cmd">32 tools available</span></div>
+                <div><span class="ai3d-cta__terminal-success">[sceneview-mcp] Every tool is free. No account, no API key, no telemetry you cannot turn off (SCENEVIEW_TELEMETRY=0).</span></div>
               </div>
             </div>
           </div>
@@ -380,7 +379,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>

@@ -6,9 +6,9 @@
 > release. The source of truth is `gradle.properties` → `VERSION_NAME` — read
 > that, not this file, if they ever disagree.
 
-## Current: v4.79.0 stable (September 2026)
+## Current: v4.79.0 stable (December 2026)
 
-**AI-first SDK** — 9 platforms, MCP server on npm, Claude Code plugin marketplace, Rerun.io debug integration.
+**AI-first SDK** — Android 3D and AR, web, desktop and TV, an MCP server on npm, a Claude Code plugin marketplace and Rerun.io debug integration.
 
 | What | Status |
 |---|---|

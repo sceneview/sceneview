@@ -1,13 +1,13 @@
 ---
 title: Recipes — SceneView Cookbook
-description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, physics, and Compose UI integration."
+description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, Compose UI integration and materials."
 ---
 
 # Recipes / Cookbook
 
 Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
 
-![Model loading and controls in the Android demo](/assets/demos/android-demo-2.jpg)
+![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
 { .guide-portrait }
 
 ## Standalone recipes
@@ -165,7 +165,7 @@ loads the new model when the path changes.
 ```kotlin
 private val models = listOf(
     "models/toy_car.glb" to 1.0f,
-    "models/Fox.glb" to 0.012f,
+    "models/Fox.glb" to 1.0f,
 )
 
 @Composable
@@ -174,7 +174,7 @@ fun ModelSwitcherScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val (path, scale) = models[selectedIndex]
+    val (path, fitSize) = models[selectedIndex]
     val instance = rememberModelInstance(modelLoader, path)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -184,7 +184,7 @@ fun ModelSwitcherScreen() {
             modelLoader = modelLoader
         ) {
             instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = scale)
+                ModelNode(modelInstance = it, scaleToUnits = fitSize)
             }
         }
 
@@ -209,8 +209,6 @@ fun ModelSwitcherScreen() {
 ---
 
 ## Animation
-
-The former GLB animation and studio relighting guide is covered here and in [Lighting & Environment](#lighting-environment).
 
 ### Auto-play all animations
 
@@ -271,16 +269,17 @@ SceneView(...) {
 }
 ```
 
-### Rotate a model continuously
+### Orbit the camera around a model (turntable)
 
 Use Compose's `rememberInfiniteTransition` with SceneView's `animateRotation`
-extension (`import io.github.sceneview.animation.Transition.animateRotation`), then
-apply the rotation via `onAnimationFrame` with `cameraManipulator = null` so the
-default manipulator does not overwrite the scripted camera.
+extension (`import io.github.sceneview.animation.Transition.animateRotation`) to spin a
+pivot node that carries the camera, then apply the rotation via `onAnimationFrame` with
+`cameraManipulator = null` so the default manipulator does not overwrite the scripted camera.
+The model stays still and the camera circles it, so the lighting on the model does not turn.
 
 ```kotlin
 @Composable
-fun SpinningModelScreen() {
+fun TurntableScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
 
@@ -362,7 +361,7 @@ fun BouncingModelScreen() {
 
 ### Orbit camera at a chosen distance
 
-Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many metres from
+Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many meters from
 the target, along the default 3/4 viewing angle (`orbitRadius = 2.78f` is the stock
 framing). The user can orbit, pan, and zoom.
 
@@ -377,10 +376,8 @@ SceneView(
 }
 ```
 
-To place the eye yourself, pass `orbitHomePosition` and `targetPosition` instead
-(same behaviour as before 4.32; the name is kept as-is rather than renamed to `eyePosition`,
-since major version 4 forbids the binary break a rename of this Composable parameter would
-cause — there was never a "home" gesture):
+To place the eye yourself, pass `orbitHomePosition` (the initial eye position) and
+`targetPosition` instead:
 
 ```kotlin
 cameraManipulator = rememberCameraManipulator(
@@ -398,7 +395,7 @@ cameraManipulator = rememberCameraManipulator(
     `targetPosition`, which only sets the orbit pivot and the initial look direction.
 
     On top of that, `SceneView`'s default `autoCenterContent = true` translates the DSL
-    content so its bounding-box centre lands on the **world origin**. The distance your
+    content so its bounding-box center lands on the **world origin**. The distance your
     subject is framed from is therefore `|orbitHomePosition|` — the coordinates you gave
     your nodes do not survive, and `targetPosition` does not enter into it:
 
@@ -414,9 +411,9 @@ cameraManipulator = rememberCameraManipulator(
     Prefer `rememberCameraManipulator(orbitRadius = …)`, which takes the distance directly;
     otherwise pass a vector of that **length**, or set
     `autoCenterContent = false` so authored world positions survive (the framing distance
-    then becomes `|orbitHomePosition − contentCentre|`). Both readings coincide when the
+    then becomes `|orbitHomePosition − contentCenter|`). Both readings coincide when the
     target is the origin — which is why every example on this page looks fine and why the
-    discrepancy is hidden in origin-centred examples.
+    discrepancy is hidden in origin-centered examples.
 
     There is no built-in gesture that returns the camera to `orbitHomePosition`:
     `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to
@@ -478,12 +475,13 @@ SceneView(
 
 ### Limit zoom range
 
-Pass a custom `creator` to `rememberCameraManipulator` to tune zoom speed.
-Combine with `editableScaleRange` on interactive nodes to limit pinch-to-zoom
-on individual objects.
+Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
+`minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
+its starting distance, and `pinchZoomSpeed` tunes the zoom speed. Combine with
+`editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
 ```kotlin
-// On the scene level — control orbit camera zoom speed
+// On the scene level — clamp the orbit camera distance and tune the zoom speed
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
@@ -493,8 +491,11 @@ SceneView(
             CameraGestureDetector.DefaultCameraManipulator(
                 eyePosition = Position(0f, 1f, 3f),
                 targetPosition = Position(0f, 0f, 0f),
-                pinchZoomSpeed = 0.5f
-            )
+                pinchZoomSpeed = 1f / 30f     // default 1/60; higher zooms faster
+            ).apply {
+                minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
+                maxZoomDistanceFactor = 2f    // no farther than twice the starting distance
+            }
         }
     )
 ) {
@@ -689,7 +690,10 @@ var timeOfDay by remember { mutableFloatStateOf(14f) } // 0-24
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
-    modelLoader = modelLoader
+    modelLoader = modelLoader,
+    // DynamicSkyNode provides the sun; drop the default lights
+    mainLightNode = null,
+    fillLightNode = null
 ) {
     DynamicSkyNode(
         timeOfDay = timeOfDay,   // 0=midnight, 6=sunrise, 12=noon, 18=sunset
@@ -1049,6 +1053,7 @@ fun ProductListScreen(products: List<Product>) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(250.dp),
+                        surfaceType = SurfaceType.TextureSurface,
                         engine = engine,
                         modelLoader = modelLoader,
                         cameraManipulator = rememberCameraManipulator(

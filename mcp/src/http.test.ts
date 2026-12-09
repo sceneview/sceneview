@@ -178,7 +178,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(body.result?.isError).toBe(true);
     const content = body.result?.content as Array<{ type: string; text: string }>;
     expect(content[0]?.text).toContain("generate_scene");
-    expect(content[0]?.text).toContain("not available on this remote server");
+    expect(content[0]?.text).toContain("not served by this remote endpoint");
     expect(content[0]?.text).toContain("npx sceneview-mcp");
     // Says it is free, never points at a price.
     expect(content[0]?.text).toContain("free");

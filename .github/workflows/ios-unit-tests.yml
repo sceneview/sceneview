@@ -1,3 +1,4 @@
+# Require "iOS unit tests verdict" in branch protection.
 name: iOS unit tests
 
 # The unit tests of the iOS demo (`SceneViewDemoTests`) and of the
@@ -9,20 +10,8 @@ name: iOS unit tests
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'SceneViewSwift/**'
-      - 'samples/ios-demo/**'
-      - '.github/workflows/ios-unit-tests.yml'
-      - '.github/scripts/xcresult_failures.py'
-      - '.github/scripts/test_xcresult_failures.py'
   push:
     branches: [main]
-    paths:
-      - 'SceneViewSwift/**'
-      - 'samples/ios-demo/**'
-      - '.github/workflows/ios-unit-tests.yml'
-      - '.github/scripts/xcresult_failures.py'
-      - '.github/scripts/test_xcresult_failures.py'
   workflow_dispatch:
 
 # Same rule as ci.yml (#3873): a PR's new commit cancels its stale run, a push
@@ -35,8 +24,40 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # The PR file-list API stops at 3,000 files: past that, run the suite
+      # rather than trust a possibly truncated "no iOS change".
+      ios: ${{ steps.filter.outputs.ios == 'true' || github.event.pull_request.changed_files > 3000 }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name != 'pull_request'
+        with:
+          filter: blob:none
+          sparse-checkout: .github
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          base: ${{ (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'main' }}
+          filters: |
+            ios:
+              - 'SceneViewSwift/**'
+              - 'samples/ios-demo/**'
+              - '.github/workflows/ios-unit-tests.yml'
+              - '.github/scripts/xcresult_failures.py'
+              - '.github/scripts/test_xcresult_failures.py'
+
   ios-unit:
     name: iOS unit tests (demo + SceneViewSwift)
+    needs: changes
+    # A manual run always tests, even if path detection failed.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.changes.result == 'success' && needs.changes.outputs.ios == 'true')) }}
     runs-on: macos-15
     timeout-minutes: 35
 
@@ -131,3 +152,29 @@ jobs:
       - name: List failing demo unit tests
         if: always()
         run: python3 .github/scripts/xcresult_failures.py samples/ios-demo/DemoTests.xcresult "iOS demo unit tests"
+
+  ios-unit-verdict:
+    name: iOS unit tests verdict
+    needs: [changes, ios-unit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check path detection and iOS test results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          IOS: ${{ needs.changes.outputs.ios }}
+          TESTS: ${{ needs.ios-unit.result }}
+        run: |
+          if [[ "$CHANGES" != success && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "::error::Detect changed paths concluded '$CHANGES'."
+            exit 1
+          fi
+          if [[ "$TESTS" == success ]]; then
+            echo "iOS unit tests passed."
+          elif [[ "$TESTS" == skipped && "$IOS" == false && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "iOS unit tests skipped because no iOS path changed."
+          else
+            echo "::error::iOS unit tests concluded '$TESTS' (ios='$IOS', event='$GITHUB_EVENT_NAME')."
+            exit 1
+          fi

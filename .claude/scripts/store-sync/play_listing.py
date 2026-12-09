@@ -212,14 +212,17 @@ def locales_under(root):
     return [d.name for d in sorted(root.iterdir()) if d.is_dir()]
 
 
-def locales_to_prune(remote_locales, keep):
+def locales_to_prune(remote_locales, keep, local_locales=()):
     """Locales live on the store that `--prune-other-locales` would delete.
 
     Pure, so the destructive decision is unit-testable without the API. `keep`
     is never in the result — deleting the locale we just wrote (and made the
-    default) would empty the listing entirely.
+    default) would empty the listing entirely. Neither is any locale that has
+    a folder in the repository: the repository is the source of truth, so a
+    translation committed there is never deleted from the store.
     """
-    return sorted({l for l in remote_locales if l and l != keep})
+    protected = {keep, *local_locales}
+    return sorted({l for l in remote_locales if l and l not in protected})
 
 
 # ── Network layer (lazy third-party imports) ─────────────────────────────────
@@ -370,7 +373,7 @@ def apply_sync(sess, pkg, root, set_default_locale=None, prune_other_locales=Fal
         #    default switch on purpose — see the docstring.
         if prune_other_locales:
             keep = set_default_locale or (locales[0] if locales else None)
-            doomed = locales_to_prune(remote_locales(sess, base, edit_id), keep)
+            doomed = locales_to_prune(remote_locales(sess, base, edit_id), keep, locales)
             if not doomed:
                 print(f"[listing] prune: nothing to delete (only {keep} is live)")
             for locale in doomed:
@@ -480,7 +483,7 @@ def dry_run(sess, pkg, root, set_default_locale=None, prune_other_locales=False)
 
         if prune_other_locales:
             keep = set_default_locale or (locales[0] if locales else None)
-            doomed = locales_to_prune(remote_locales(sess, base, edit_id), keep)
+            doomed = locales_to_prune(remote_locales(sess, base, edit_id), keep, locales)
             for locale in doomed:
                 drift.append(
                     f"{locale}: listing is live on the store and WOULD BE "

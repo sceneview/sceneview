@@ -1,6 +1,6 @@
 {
   "name": "sceneview-mcp",
-  "version": "4.6.0",
+  "version": "4.6.1",
   "mcpName": "io.github.sceneview/mcp",
   "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code.",
   "keywords": [
@@ -8,15 +8,11 @@
     "model-context-protocol",
     "sceneview",
     "android",
-    "ios",
     "ar",
     "arcore",
-    "arkit",
     "3d",
     "filament",
-    "realitykit",
     "jetpack-compose",
-    "swiftui",
     "kotlin-multiplatform",
     "ai",
     "ai-coding-assistant",
