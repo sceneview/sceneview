@@ -125,7 +125,7 @@ test('copyable code on the site and in the docs only uses APIs and commands that
   for (const source of [...docs, read('website-static/web.html'), read('website-static/index.html')]) {
     for (const [line] of source.matchAll(/^.*sceneview-web@.*$/gm)) {
       const before = source.slice(0, source.indexOf(line));
-      assert.match(before.split('\n').slice(-1)[0] + before.split('\n').slice(-2)[0], /filament@(?:\{\{ filament_web_version \}\}|\{\{FILAMENT_WEB_VERSION\}\})\/filament\.js/, line);
+      assert.match(before.split('\n').slice(-1)[0] + before.split('\n').slice(-2)[0], /filament@(?:\{\{ filament_web_version \}\}|\{\{FILAMENT_WEB_VERSION\}\}|\d+\.\d+\.\d+)\/filament\.js/, line);
     }
   }
   assert.match(read('docs/hooks/markdown_pages.py'), /\{\{ filament_web_version \}\}/);

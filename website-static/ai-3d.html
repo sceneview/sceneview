@@ -197,7 +197,7 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Show me these sneakers in 3D"</span>
               </div>
-              <p class="example-card__desc">Perfect for e-commerce. The assistant loads a product model with material variants, letting customers inspect every angle before purchase.</p>
+              <p class="example-card__desc">The assistant loads a product model, scaled and centered, with orbit controls to inspect every angle.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
@@ -287,7 +287,7 @@
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = engine,
     modelLoader = modelLoader,
-    <span class="cm">// Called once per tap on a detected plane</span>
+    <span class="cm">// Called once per placed anchor</span>
     onPlaced = { anchor ->
         <span class="kw">AnchorNode</span>(anchor = anchor) {
             <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/canon_eos_rp_v2.glb"</span>)
