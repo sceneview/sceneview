@@ -143,6 +143,43 @@ describe("pythonStringLiteral", () => {
     });
 });
 describe("local save protocol (sample and generated sidecars)", () => {
+    function runSave(script, path, mode, env = process.env) {
+        const result = spawnSync("python3", [
+            fileURLToPath(new URL("../src/__fixtures__/sidecar-save.py", import.meta.url)),
+            script, path, mode,
+        ], { encoding: "utf8", env });
+        expect(result.stderr).toBe("");
+        expect(result.status).toBe(0);
+        return result.stdout.replaceAll("\r\n", "\n");
+    }
+    it.each([
+        {
+            base: "https://example.org/view/?theme=dark#viewer",
+            viewer: "https://example.org/view/?theme=dark#viewer",
+            share: "https://example.org/view/?theme=dark&url=<encoded-public-url>#viewer",
+        },
+        {
+            base: "https://example.org/展示/%20",
+            viewer: "https://example.org/%E5%B1%95%E7%A4%BA/%20",
+            share: "https://example.org/%E5%B1%95%E7%A4%BA/%20?url=<encoded-public-url>",
+        },
+    ])("prints usable links and acknowledges save_now for $base on cp1252", ({ base, viewer, share }) => {
+        const dir = realpathSync(mkdtempSync(join(tmpdir(), "rerun-save-")));
+        try {
+            const generated = join(dir, "rerun-bridge.py");
+            writeFileSync(generated, generatePythonSidecar({ shareBaseUrl: base }));
+            const path = join(dir, "recording.rrd");
+            const stdout = runSave(generated, path, "explicit", { ...process.env, PYTHONIOENCODING: "cp1252" });
+            const lines = stdout.split("\n");
+            expect(lines).toContain(`[rerun-bridge] view locally -> drop the .rrd file on ${viewer}`);
+            expect(stdout).toContain(`then share ${share}\n`);
+            const ack = lines.find((line) => line.startsWith("ACK="));
+            expect(JSON.parse(ack.slice(4))).toEqual({ type: "control", ack: "saved", path, events: 1 });
+        }
+        finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
     for (const mode of ["explicit", "disconnect"]) {
         it(`prints matching usable instructions on ${mode}, without a local viewer URL`, () => {
             const dir = realpathSync(mkdtempSync(join(tmpdir(), "rerun-save-")));
@@ -154,23 +191,18 @@ describe("local save protocol (sample and generated sidecars)", () => {
                     fileURLToPath(new URL("../../../../samples/android-demo/tools/rerun-bridge.py", import.meta.url)),
                     generated,
                 ].map((script) => {
-                    const result = spawnSync("python3", [
-                        fileURLToPath(new URL("../src/__fixtures__/sidecar-save.py", import.meta.url)),
-                        script, path, mode,
-                    ], { encoding: "utf8" });
-                    expect(result.stderr).toBe("");
-                    expect(result.status).toBe(0);
-                    expect(result.stdout).toContain(`SDK_SAVE=${path}`);
-                    expect(result.stdout).toContain("saved 1 events");
-                    expect(result.stdout).not.toMatch(/file:|file%3a|open in browser/i);
-                    const instructions = result.stdout.split("\n").filter((line) => line.startsWith("[rerun-bridge] view locally ->") ||
+                    const stdout = runSave(script, path, mode);
+                    expect(stdout).toContain(`SDK_SAVE=${path}`);
+                    expect(stdout).toContain("saved 1 events");
+                    expect(stdout).not.toMatch(/file:|file%3a|open in browser/i);
+                    const instructions = stdout.split("\n").filter((line) => line.startsWith("[rerun-bridge] view locally ->") ||
                         line.startsWith("[rerun-bridge] to share ->"));
                     expect(instructions).toHaveLength(2);
                     expect(instructions[0]).toContain("drop the .rrd file on https://sceneview.dev/rerun/");
                     expect(instructions[1]).toContain("public HTTPS address ending in .rrd");
                     expect(instructions[1]).toContain("CORS");
                     expect(instructions[1]).toContain("https://sceneview.dev/rerun/?url=<encoded-public-url>");
-                    const ackLine = result.stdout.split("\n").find((line) => line.startsWith("ACK="));
+                    const ackLine = stdout.split("\n").find((line) => line.startsWith("ACK="));
                     if (mode === "explicit") {
                         expect(JSON.parse(ackLine.slice(4))).toEqual({
                             type: "control", ack: "saved", path, events: 1,
