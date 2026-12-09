@@ -428,11 +428,11 @@
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
     <string name="demo_materials_mode_variants">Variants</string>
-    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearlescent paint on a concept car.</string>
-    <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
-    <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
-    <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
-    <string name="demo_model_desc_bundled">Explore the surfaces and details of this bundled model.</string>
-    <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
-    <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
+    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearl paint</string>
+    <string name="demo_model_desc_sunglasses">Iridescent lenses and metal frame</string>
+    <string name="demo_model_desc_shoe">Three material variants on one shoe</string>
+    <string name="demo_model_desc_plant">Translucent leaves in motion</string>
+    <string name="demo_model_desc_bundled">Surfaces and details in 3D</string>
+    <string name="demo_model_desc_watch">Metal, glass and moving second hand</string>
+    <string name="demo_model_desc_phoenix">Skeletal flight animation</string>
 </resources>

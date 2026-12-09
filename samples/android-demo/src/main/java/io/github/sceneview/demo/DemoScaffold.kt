@@ -2371,9 +2371,10 @@ internal fun BoxScope.FirstFrameCover(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
             ) {
-                // M3 Expressive morphing-shape indicator at its spec size (48 dp).
+                // M3 Expressive morphing-shape indicator at its spec size (48 dp), contrasting
+                // against LocalStageChrome.current.ground in both Light and Dark themes.
                 androidx.compose.material3.LoadingIndicator(
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalStageChrome.current.onGlass,
                 )
                 if (loadingLabel != null) {
                     io.github.sceneview.demo.ui.NarrationText(

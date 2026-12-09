@@ -11,6 +11,10 @@ import io.github.sceneview.demo.R
  */
 object ModelThumbnails {
     private val resources: Map<String, Int> = mapOf(
+        "khronos_chronograph_watch" to R.drawable.model_thumb_khronos_chronograph_watch,
+        "khronos_car_concept" to R.drawable.model_thumb_khronos_car_concept,
+        "khronos_sunglasses" to R.drawable.model_thumb_khronos_sunglasses,
+        "khronos_materials_variants_shoe" to R.drawable.model_thumb_khronos_materials_variants_shoe,
         "phoenix_bird" to R.drawable.model_thumb_phoenix_bird,
         "moto_helmet_v2" to R.drawable.model_thumb_hd_moto_helmet_v2,
         "khronos_flight_helmet" to R.drawable.model_thumb_khronos_flight_helmet,

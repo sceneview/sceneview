@@ -90,7 +90,7 @@ internal fun HomeScene(
                     DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
                 ).let { items ->
                     if (state.animationNames.isEmpty()) items else items.toMutableList().apply {
-                        add(2, DockItem(Icons.Outlined.PlayCircle, "Animate", {}))
+                        add(2, DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {}))
                     }
                 },
                 dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
