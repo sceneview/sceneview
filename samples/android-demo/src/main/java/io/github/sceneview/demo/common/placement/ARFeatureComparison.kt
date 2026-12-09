@@ -19,6 +19,7 @@ import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.*
 import io.github.sceneview.ar.arcore.configure
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.R
@@ -105,13 +106,14 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported) {
+    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported, playback) {
         val awaitingFirstFrame = !cameraReady && !cameraFailed
         if (awaitingFirstFrame && control.supported != false && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            startupTimedOut = true
-            cameraFailed = true
-            state.cameraFailed()
+            if (state.onCameraStartupTimeout(replaying = playback != null)) {
+                startupTimedOut = true
+                cameraFailed = true
+            }
         }
     }
     // Depth/semantics acquisition remains configured. These setters safely swap the

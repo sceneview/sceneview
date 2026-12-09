@@ -79,13 +79,26 @@ adb shell 'rm -f /sdcard/ar-run-*.mp4' >/dev/null 2>&1 || true
 REC_PID=$!
 
 # 5. The harness.
+# Preserve evidence for the next slow shard: a zygote/apexd boot kill alone
+# does not establish that the app ran out of memory.
+guest_memory() {
+  timeout 15 adb shell cat /proc/meminfo > "$OUT/guest-memory-$1.txt" 2>&1 || true
+  timeout 20 adb shell dumpsys meminfo >> "$OUT/guest-memory-$1.txt" 2>&1 || true
+}
+guest_memory before
+# The sweep budget follows the harness window (ReplayHarnessPolicy.MAX_WINDOW_MILLIS = 360 s per
+# attempt): 420 s per demo plus 300 s of launch and pull overhead. A flat 1500 s let a few stalled
+# demos kill ar-replay-qa.sh before it merged and wrote the shard summary.
+SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 300 ))
+echo "[ar-emulator-ci] sweep timeout: ${SWEEP_TIMEOUT}s"
 set +e
 # 25 s: at about one frame a second the placed model shows 30-45 s after launch (run
 # 46887600248: with 10 s the last images had the room but not yet the armchair or the pool).
 AR_FINAL_HOLD_MS="${AR_FINAL_HOLD_MS:-25000}" \
 AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
-  timeout 1500 bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
+  timeout "$SWEEP_TIMEOUT" bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
+guest_memory after
 
 kill "$REC_PID" >/dev/null 2>&1
 timeout 10 adb shell pkill -INT screenrecord >/dev/null 2>&1 || true
@@ -119,13 +132,21 @@ for e in d.get("demos", []):
     rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
                 f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "
                 f"{m.get('visibleModels')} | {'' if cov is None else f'{cov:.0%}'} |")
-    if e.get("verdict") == "replayed" and (e.get("replayedFrames") or 0) > 0:
+    for attempt in e.get("attempts", []):
+        am = attempt.get("metrics") or {}
+        ac = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower()
+                      for c in attempt.get("checks", []))
+        cov = am.get("coverage")
+        rows.append(f"| ↳ attempt {attempt.get('attempt')} | {attempt.get('verdict')} | {ac} | "
+                    f"{attempt.get('replayedFrames')} | {am.get('firstPlaneFrame')} | {am.get('trackedAnchors')} | "
+                    f"{am.get('visibleModels')} | {'' if cov is None else f'{cov:.0%}'} |")
+    if e.get("verdict") in ("replayed", "flaky-retried") and (e.get("replayedFrames") or 0) > 0:
         good += 1
         if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
             anchored += 1
 text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
                   f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
-                  f"failed={d.get('failed')} total={d.get('total')} · **replayed: {good}** "
+                  f"failed={d.get('failed')} total={d.get('total')} retried={d.get('flakyRetried', 0)} · **replayed: {good}** "
                   f"(with plane + anchor: {anchored})",
                   "", *rows, "",
                   "The last image of every demo is in this job's artifact, `contact-sheet.png`."])
