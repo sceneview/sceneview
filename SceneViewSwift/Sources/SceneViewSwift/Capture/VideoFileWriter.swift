@@ -1,6 +1,7 @@
 #if os(iOS)
 import AVFoundation
 import CoreVideo
+import Darwin
 import Foundation
 import QuartzCore
 
@@ -20,7 +21,8 @@ protocol VideoFrameSink: AnyObject, Sendable {
 ///
 /// Timestamps are host time (`CACurrentMediaTime()`), the clock microphone sample buffers
 /// carry too, so both tracks line up. The session starts at the first frame; a recording
-/// that never got one is cancelled and its file removed.
+/// that never got one is cancelled. Encoding uses a sibling temporary file; the destination
+/// is replaced atomically only after the MP4 has been finalized successfully.
 final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     let url: URL
     let size: VideoSize
@@ -36,6 +38,8 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     private let frameInterval: CFTimeInterval
     private let maxDuration: CFTimeInterval?
     private let writer: AVAssetWriter
+    private let temporaryURL: URL
+    private var publicationError: Error?
     private let videoInput: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
     private var audioInput: AVAssetWriterInput?
@@ -67,10 +71,21 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
         maxDuration = settings.maxDuration
 
         let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard url.isFileURL, !url.hasDirectoryPath,
+              !(fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue) else {
+            throw SceneRecorderError.writeFailed("The MP4 destination must be a file URL, not a directory: \(url.path)")
+        }
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
+        let temporaryURL = url.deletingLastPathComponent()
+            .appendingPathComponent(".sceneview-\(UUID().uuidString).mp4")
+        self.temporaryURL = temporaryURL
+        var started = false
+        defer {
+            if !started { try? fileManager.removeItem(at: temporaryURL) }
+        }
 
-        writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
         videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -123,6 +138,7 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
         guard writer.startWriting() else {
             throw SceneRecorderError.writeFailed(writer.error?.localizedDescription ?? "The MP4 writer did not start")
         }
+        started = true
         microphone?.start()
     }
 
@@ -202,9 +218,10 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
 
     // MARK: Finish
 
-    /// Ends the file. Returns its duration in seconds, or `nil` when no frame was written
-    /// (the file is then removed).
+    /// Finalizes and publishes the file. Returns its duration in seconds, or `nil` on
+    /// failure/no frames. Only the temporary file is removed on failure.
     func finish() async -> TimeInterval? {
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
         lock.lock()
         accepting = false
         lock.unlock()
@@ -231,20 +248,26 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
                 continuation.resume(returning: (sessionStart, end))
             }
         }
-        guard let ending else {
-            try? FileManager.default.removeItem(at: url)
-            return nil
-        }
+        guard let ending else { return nil }
         await writer.finishWriting()
-        guard writer.status == .completed else {
-            try? FileManager.default.removeItem(at: url)
+        guard writer.status == .completed else { return nil }
+        // A same-directory rename atomically replaces a file, but cannot replace a directory
+        // with a file (even if a directory appeared after the initial destination check).
+        let errorCode = temporaryURL.withUnsafeFileSystemRepresentation { source in
+            url.withUnsafeFileSystemRepresentation { destination in
+                guard let source, let destination else { return EINVAL }
+                return Darwin.rename(source, destination) == 0 ? 0 : errno
+            }
+        }
+        guard errorCode == 0 else {
+            publicationError = NSError(domain: NSPOSIXErrorDomain, code: Int(errorCode))
             return nil
         }
         return (ending.end - ending.start).seconds
     }
 
     /// Why the writer failed, if it did.
-    var failure: Error? { writer.error }
+    var failure: Error? { publicationError ?? writer.error }
 }
 
 /// The microphone, delivered as sample buffers on the writer's queue.
