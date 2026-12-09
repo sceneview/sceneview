@@ -686,6 +686,7 @@ p .text-link{font:inherit;}
 .scene-activate:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
 /* /open/: the opt-in button sits on the frame, over the status panel, not below the canvas. */
 body #viewer-stage.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:2;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-activate{margin:0 auto;}
 body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding-bottom:var(--space-12);}
 /* /embed/ and /preview/: the same, centered on the 3D frame (here, not in their page sheets, which sit in an earlier layer). */
 :is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;}
@@ -1313,7 +1314,9 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 
 @layer components {
 .sdk-demo-stage.scene-slot,.sdk-demo-stage.scene-slot.scene-live{aspect-ratio:5/4;}
-.sdk-demo-stage.scene-slot.scene-pending{aspect-ratio:auto;}
+.sdk-demo-stage.scene-slot.scene-pending{aspect-ratio:auto;justify-content:center;gap:var(--space-16);padding:var(--space-24) var(--space-16);}
+.sdk-demo-stage.scene-slot.scene-pending>canvas{display:none;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{height:auto;aspect-ratio:16/10;}
 .lab-stage .scene-error{z-index:2;}
 }
 

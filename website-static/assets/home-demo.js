@@ -70,7 +70,7 @@
   async function start() {
     if (started) return; started = true;
     try {
-      await SVSceneGate.wait(canvas); await SVSceneGate.load();
+      await SVSceneGate.wait(canvas, true); await SVSceneGate.load();
       if (disposed) return;
       viewer = await SceneView.create(canvas, {transparent: true, autoRotate: false, fov: 32, renderMode: 'onDemand', iblUrl: '/environments/neutral_ibl.ktx'});
       if (disposed) {viewer.dispose(); return;}
@@ -78,7 +78,7 @@
       resize = new ResizeObserver(fit); resize.observe(canvas);
       await load();
       window.__homeDemo = {viewer, get model() {return model;}};
-    } catch {status.textContent = 'The 3D preview is unavailable. Try the Playground or Android demo.';}
+    } catch {status.textContent = 'The 3D preview is unavailable. Try the Android demo on Google Play.';}
   }
   let observer;
   function observeEntry() {
@@ -92,7 +92,7 @@
     });
     observer.observe(slot);
   }
-  // Desktop starts only on entry; constrained devices only after the gate's button.
+  // Both desktop and constrained devices wait for explicit View in 3D opt-in before loading WebGL2.
   if (SVSceneGate.still()) start();
   else observeEntry();
   const onPageHide = event => {
