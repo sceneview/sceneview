@@ -480,7 +480,7 @@ SceneView(engine = engine, cameraNode = cameraNode, viewNodeWindowManager = wind
 ```
 
 `rotation` is ignored while a provider is set and applies again when it goes back to `null`. For
-an upright card that only turns about the vertical axis, report the camera levelled with it:
+an upright card that only turns about the vertical axis, report the camera leveled with it:
 `{ cameraNode.worldPosition.copy(y = 0.4f) }`.
 
 A card beside the model, off the view axis, faces the eye at an angle to the screen and reads as
@@ -881,7 +881,7 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 
 - **A full look-at.** The front of the quad points at the position you return and its top edge
   stays toward world `+Y`: it yaws and pitches, and never rolls.
-- **Yaw only**, for an upright sign: report the camera levelled with the node,
+- **Yaw only**, for an upright sign: report the camera leveled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
   eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):

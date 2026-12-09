@@ -28,41 +28,6 @@
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases."
   },
   {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 23,
-    "version": "35.6.7",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "It requires emulator version **35.6.7 or later** (check with `emulator -version`)."
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 130,
-    "version": "1.0.0-beta01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-beta01\")"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 133,
-    "version": "1.0.0-beta02",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0-beta02\")"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 399,
-    "version": "35.6.7",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Emulator won't boot | Ensure emulator >= 35.6.7: `$ANDROID_HOME/emulator/emulator -version` |"
-  },
-  {
-    "file": "docs/docs/android-xr-emulator.md",
-    "line": 402,
-    "version": "8.9.1",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Build fails: `minCompileSdk` 36 | The Jetpack XR AARs declare `minCompileSdk=36` (and AGP 8.9.1+) in their AAR metadata \u2014 set `compileSdk = 36` or higher |"
-  },
-  {
     "file": "docs/docs/android-xr.md",
     "line": 17,
     "version": "1.0.0-beta02",
@@ -480,7 +445,7 @@
     "line": 34,
     "version": "4.18.0",
     "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
-    "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
+    "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there, with the same API as above. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",

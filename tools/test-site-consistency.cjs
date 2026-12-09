@@ -207,7 +207,7 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
   for (const file of pages) {
     const source = read(`docs/docs/${file}`);
     // Notes about moved guides, regression warnings, test files, audit dates and internal planning stay in the repository.
-    assert.doesNotMatch(source, /The former [\w ]+ guide|This replaces the|there is no separate|Reverting this|Tested in `|\(checked \d{4}-\d{2}-\d{2}\)|blob\/main\/DESIGN\.md|Filament's built-in frame statistics|investor pitch|billion-dollar/i, file);
+    assert.doesNotMatch(source, /The former [\w ]+ guide|This replaces the|there is no separate|Reverting this|Tested in `|\(checked \d{4}-\d{2}-\d{2}|blob\/main\/DESIGN\.md|Filament's built-in frame statistics|investor pitch|billion-dollar/i, file);
     // A period or semicolon left behind by a removed reference: "the switch ." or a line that starts with ".".
     // The two upgrading-from-2-3.md lines are pinned verbatim by tools/docs-version-exceptions.json: fix them with it.
     const pinned = source.replace("matching `matc` ; 2.3.2 moved to 1.68.2\n.\n", '').replace('Fuel 3.0.0-alpha04\n. The property', '');

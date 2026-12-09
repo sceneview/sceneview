@@ -87,7 +87,7 @@ in the Android demo is the working implementation.
 | **Colors → glTF materials** | `<basematerials>` and the materials extension's `<colorgroup>` become one glTF material per color, per object and per triangle. |
 | **`doubleSided`** | Generated meshes are often inconsistently wound, and a one-sided print renders inside-out. |
 
-Unrecognised 3MF extensions (slice, beamlattice, production) are **skipped, never
+Unrecognized 3MF extensions (slice, beamlattice, production) are **skipped, never
 rejected** — an unknown extension must not stop a print from being previewed.
 
 ### Custom pipelines
