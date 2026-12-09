@@ -143,6 +143,30 @@ TOOLING = re.compile(r"\b[\w-]+\.(?:sh|py|yml|mjs|cjs)\b|\.github/|\bactions/[\w
 # Prices, plans and payments are not release highlights: the paid MCP gateway of 4.0 is gone,
 # and support goes through Open Collective and GitHub Sponsors.
 COMMERCIAL = re.compile(r"\bStripe\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
+# The website (sceneview.dev: its home page, playground, docs site and demo pages) is not the SDK, and a note
+# that is only about it is not a release highlight. The domain is the website only on its own: "mcp.sceneview.dev"
+# is the MCP server, and a link target is not read (see website()).
+WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playground|docs site|website-static)\b"
+           r"|(?<![\w.])`?(?:https?://)?sceneview\.(?:dev|github\.io)\b)")
+# The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
+# addresses …", "A website page …", "Rebuild the static website …", "Bring back the website's … pages".
+WEBSITE_SUBJECT = re.compile(r"(?:[a-z]+(?: back)? (?=the |a ))?(?:(?:the|a|an|old) )?(?:(?:static|main) )?" + WEBSITE, re.I)
+# A note that names the website and one of these is also about the SDK, its apps or its docs ("Fixed CDN versions in
+# README and website", "on the website and in the Android demo") and stays, unless the website is its subject.
+PRODUCT = re.compile(r"\b(?:README|llms\.txt|demos?|apps?|samples?|Android|iOS|macOS|visionOS|Flutter|React Native|MCP|SDK|API"
+                     r"|librar(?:y|ies)|modules?|agents?|Maven|npm|Kotlin|Swift\w*|Compose|ARCore|ARKit)\b", re.I)
+DOCS = re.compile(r"\b(?:docs?|documentation|guides?|cookbook|recipes?|codelabs?|KDoc)\b(?! site)", re.I)
+# Design detail says nothing to a developer: typefaces, the palette's own names ("ink" on "paper"), a named look
+# ('new "Atelier" look'), design tokens and color roles, and lengths in CSS pixels. Cobalt is "blue" (PUBLIC_WORDING).
+DESIGN = re.compile(r"\b(?:Newsreader|Inter|Roboto(?: Flex| Serif)?|Google Sans(?: Flex)?|SF Pro|Space Grotesk|Instrument Serif"
+                    r"|Fraunces|Geist)\b(?!-)|\b(?:typefaces?|display titles|downloadable fonts?|font fallbacks?)\b|\bink\b|\bon paper\b"
+                    r"|\"[A-Z]\w*\" (?:look|theme|style)\b|\bdesign tokens?\b|`[\w-]+` tokens?\b|\bcolou?r roles\b|\bstate layers\b"
+                    r"|\d\s?px\b")
+# A length or a time in a parenthesis ("(it started at 570 px, now 360 px)", "(up to 2 ms)") and how long a glitch
+# lasted ("for ~85 ms") are the maintainers' measurements. A before/after figure ("in 150 ms instead of 350 ms") is
+# the change itself and stays.
+MEASURE = re.compile(r"\d\s?(?:px|ms|dp)\b")
+DURATION = re.compile(r"\s+for (?:~\s?|about |up to )?\d[\d.]*\s?(?:ms|px|dp)\b")
 # Companies are named only with public evidence that their app ships SceneView (a checked store
 # build, a public build file or a Maven Central POM). Lenskart ships Sceneform Maintained, Safie's
 # evidence is a public talk, and Arte, Lascade (SmartRuler) and Forty rest on their teams' word:
@@ -160,6 +184,8 @@ PUBLIC_WORDING = (
     (re.compile(r" after a full QA pass:"), ":"),
     # Other viewers did open .3mf (three.js has a 3MF loader), so the claim stays out of the highlights.
     (re.compile(r", that nothing on Android or the web could view"), ""),
+    # The brand's name for its blue.
+    (re.compile(r"\b(?:SceneView )?cobalt\b"), "blue"),
 )
 # Highlights written for the public page, keyed by release and bold label, where the note's own words
 # would not do. Another release with the same label publishes its own words.
@@ -393,6 +419,44 @@ def without_asides(sentence):
     return text.translate(RESTORED)
 
 
+def website(sentence):
+    """A note only about the website: its subject is the website ("sceneview.dev playground: …", "The website's
+    home hero film …", "Rebuild the static website …"), unless a scope names more than the website ("Website and
+    README: …"); or it names the website and no part of the SDK, its apps or its docs ("Use the blue prism brand
+    mark across the main website")."""
+    text = re.sub(r"\]\([^)]*\)", "]", sentence)  # a link target says where the docs live, not what changed
+    if WEBSITE_SUBJECT.match(text):
+        scope = re.match(r"([^:]{1,40}):(?:\s|$)", text)
+        return not (scope and PRODUCT.search(scope[1]))
+    return bool(re.search(WEBSITE, text, re.I)) and not PRODUCT.search(text) and not DOCS.search(text)
+
+
+def without_design(sentence):
+    """Drop design detail: a parenthesis that names it or a measurement ("(downloadable fonts with system
+    fallbacks)", "(it started at 570 px, now 360 px)"), how long a glitch lasted ("for ~85 ms") and a trailing
+    clause that names it ("— ink primary actions on paper, …"). The change it qualifies stays."""
+    text = re.sub(r"`[^`]*`", lambda span: span[0].translate(PROTECTED), sentence)
+    design = lambda part: DESIGN.search(part.translate(RESTORED)) or MEASURE.search(part.translate(RESTORED))
+    text = re.sub(r"\s*\((?:[^()]|\([^()]*\))*\)(?!:)", lambda match: "" if design(match[0]) else match[0], text)
+    text = DURATION.sub("", text)
+    term = DESIGN.search(text.translate(RESTORED))
+    heads = [text[:boundary.start()] for boundary in re.finditer(r";\s|\s[—–]\s", text) if boundary.start() < term.start()] if term else []
+    head = next((head for head in reversed(heads) if balanced(head) and not fragment(head)), None)
+    if head is not None:
+        text = head.rstrip(" .,:;") + "."
+    return text.translate(RESTORED)
+
+
+def without_category(sentence, category):
+    """"Fixed: restarts no longer leak …" under "### Fixed" says "Fixed" twice: the prefix goes."""
+    prefix = re.match(r"(\w+):\s+(?=\S)", sentence)
+    stem = lambda word: re.sub(r"(?:es|ed|e|s|d)$", "", word.lower())
+    if not (prefix and category and stem(prefix[1]) == stem(category[4:].strip())):
+        return sentence
+    rest = sentence[prefix.end():]
+    return rest[:1].upper() + rest[1:]
+
+
 def highlight(bullet, version=None, warn=None):
     """One complete sentence for a top-level release-note bullet, or None for maintainer detail. `warn`
     hears of a bare label that publishes nothing though nothing marks it as maintainer detail."""
@@ -469,7 +533,11 @@ def highlight(bullet, version=None, warn=None):
             continue
         # A bench aside goes after the sentence is judged, so cutting it never clears maintainer detail.
         candidate = without_asides(candidate)
-        if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate):
+        if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate) or website(candidate):
+            marked = True
+            continue
+        candidate = without_design(candidate)
+        if DESIGN.search(candidate):
             marked = True
             continue
         if fragment(candidate):
@@ -510,12 +578,13 @@ def published(section, warn=None):
             category, heading = "### " + name, block[1]
             # Tests, CI, tooling or sales sections are maintainer notes, not release highlights, and so is
             # a Dependabot alert's write-up ("Severity: moderate (CVSS 6.1).").
+            # A "### Website" section is about the website, like each note whose subject it is.
             skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title)
-                            or re.search(r"\bDependabot\b", block[1]))
+                            or re.search(r"\bDependabot\b", block[1]) or website(name + ":"))
             continue
         sentence = None if skipping else highlight(block[0], version, warn)
         if sentence:
-            yield category, heading, block[0], sentence
+            yield category, heading, block[0], without_category(sentence, category)
 
 
 def breaking(section):
