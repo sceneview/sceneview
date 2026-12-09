@@ -4,11 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.sources.FeedKind
 import io.github.sceneview.demo.sources.GalleryModel
 import io.github.sceneview.demo.sources.IcosaGalleryService
@@ -186,38 +188,41 @@ class GalleryViewerDecodeFailureTest {
     fun `Retry during the error fade opens the replacement at the same path in a fresh viewer`() {
         val source = CachingSource(File(cache.root, "large.glb"))
         val loads = AtomicInteger()
-        val fail = mutableStateOf(false)
+        lateinit var reportFailure: (Throwable) -> Unit
         rule.setContent {
             SceneViewDemoTheme {
                 GalleryModelViewerStages(MODEL, source, onDismiss = {}) { file, _, _, _, onLoadFailed ->
                     val load = remember(file) { loads.incrementAndGet() }
                     Text("load $load")
-                    LaunchedEffect(load, fail.value) {
-                        if (load == 1 && fail.value) {
-                            onLoadFailed(IllegalArgumentException("texture exceeds GPU limit"))
-                        }
-                    }
+                    SideEffect { reportFailure = onLoadFailed }
                 }
             }
         }
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("load 1").fetchSemanticsNodes().isNotEmpty() }
 
         rule.mainClock.autoAdvance = false
-        val fadeStart = rule.mainClock.currentTime
-        rule.runOnIdle { fail.value = true }
-        rule.mainClock.advanceTimeBy(64)
-        rule.onNodeWithText("load 1").assertExists()
-        rule.onNodeWithText("Retry").performClick()
-        rule.mainClock.advanceTimeBy(32)
-        // Let the replacement download finish on Dispatchers.IO during the 300 ms fade.
-        rule.waitUntil(TIMEOUT_MS) { source.requests.get() == 2 }
-        rule.waitUntil(TIMEOUT_MS) {
-            rule.mainClock.advanceTimeByFrame()
-            loads.get() == 2
+        fun advanceFramesUntil(condition: () -> Boolean) {
+            rule.waitUntil(TIMEOUT_MS) {
+                rule.mainClock.advanceTimeByFrame()
+                condition()
+            }
         }
-        assertTrue("the first error is still fading", rule.mainClock.currentTime - fadeStart < 300)
 
-        rule.onNodeWithText("load 2").assertExists()
+        val fadeStart = rule.mainClock.currentTime
+        rule.runOnIdle { reportFailure(IllegalArgumentException("texture exceeds GPU limit")) }
+        val retry = rule.onNodeWithText("Retry")
+        advanceFramesUntil { retry.isDisplayed() }
+        rule.onNodeWithText("load 1").assertExists()
+        retry.performClick()
+
+        // Hold the fade clock once the download is on screen so CI disk latency can't finish the fade.
+        val loadingText = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.sketchfab_loading_model, MODEL.name)
+        val downloading = rule.onNodeWithText(loadingText)
+        advanceFramesUntil { source.requests.get() == 2 || downloading.isDisplayed() }
+        rule.waitUntil(TIMEOUT_MS) { source.requests.get() == 2 }
+        advanceFramesUntil { rule.onNodeWithText("load 2").isDisplayed() }
+        assertTrue("the first error is still fading", rule.mainClock.currentTime - fadeStart < 300)
         assertEquals("retry fetched new bytes", 2, source.downloads.get())
     }
 
