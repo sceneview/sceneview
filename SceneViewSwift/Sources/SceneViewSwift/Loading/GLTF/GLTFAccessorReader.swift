@@ -137,20 +137,42 @@ struct GLTFAccessorReader {
     func indices(_ index: Int) throws -> [UInt32] {
         let accessor = try self.accessor(index)
         guard accessor.type == "SCALAR" else { throw typeMismatch(index, expected: "SCALAR") }
-        if accessor.sparse == nil, let view = accessor.bufferView {
-            return try integers(
+        _ = try Self.indexType(accessor.componentType, accessorIndex: index)
+        let total = try Self.valueCount(accessor.count, components: 1, accessorIndex: index)
+        var targets: [UInt32] = []
+        var replacements: [UInt32] = []
+        if let sparse = accessor.sparse, sparse.count != 0 {
+            guard sparse.count > 0, sparse.count <= accessor.count else {
+                throw ModelLoadingError.malformed(reason: "accessor \(index) has an invalid sparse count \(sparse.count)")
+            }
+            targets = try integers(
+                view: sparse.indices.bufferView, byteOffset: sparse.indices.byteOffset ?? 0,
+                count: sparse.count, componentTypeRaw: sparse.indices.componentType,
+                accessorIndex: index, packed: true
+            )
+            guard targets.allSatisfy({ Int($0) < accessor.count }) else {
+                throw ModelLoadingError.malformed(reason: "accessor \(index) has an out-of-range sparse target")
+            }
+            replacements = try integers(
+                view: sparse.values.bufferView, byteOffset: sparse.values.byteOffset ?? 0,
+                count: sparse.count, componentTypeRaw: accessor.componentType,
+                accessorIndex: index, packed: true
+            )
+        }
+        var values: [UInt32]
+        if let view = accessor.bufferView {
+            values = try integers(
                 view: view, byteOffset: accessor.byteOffset ?? 0, count: accessor.count,
                 componentTypeRaw: accessor.componentType, accessorIndex: index
             )
+        } else {
+            values = [UInt32](repeating: 0, count: total)
         }
-        // Sparse or view-less index buffers are legal and vanishingly rare: go through
-        // the general float path (exact for every index below 2^24).
-        return try floats(index).values.map { value in
-            guard value.isFinite, value >= 0, value <= Float(UInt32.max) else {
-                throw ModelLoadingError.malformed(reason: "accessor \(index) holds an invalid index")
-            }
-            return UInt32(value)
+        // Keep indices integral, including sparse patches: Float rounds UInt32.max to 2^32.
+        for (target, replacement) in zip(targets, replacements) {
+            values[Int(target)] = replacement
         }
+        return values
     }
 
     /// Element count of an accessor, without reading it.
@@ -188,12 +210,13 @@ struct GLTFAccessorReader {
     }
 
     private func integers(
-        view: Int, byteOffset: Int, count: Int, componentTypeRaw: Int, accessorIndex: Int
+        view: Int, byteOffset: Int, count: Int, componentTypeRaw: Int, accessorIndex: Int,
+        packed: Bool = false
     ) throws -> [UInt32] {
         let type = try Self.indexType(componentTypeRaw, accessorIndex: accessorIndex)
         let total = try Self.valueCount(count, components: 1, accessorIndex: accessorIndex)
         let span = try span(view: view, byteOffset: byteOffset, count: count, components: 1,
-                            type: type, accessorIndex: accessorIndex)
+                            type: type, accessorIndex: accessorIndex, packed: packed)
         var out = [UInt32](repeating: 0, count: total)
         forEachComponent(span) { element, _, raw in out[element] = raw.integer }
         return out
