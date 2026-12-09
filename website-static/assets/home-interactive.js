@@ -139,9 +139,9 @@
 
     const moodConfig = {
       neutral: {label: 'Studio Neutral', env: '"environments/studio_neutral.hdr"', light: 'intensity = 90_000f', quality: 'Default'},
-      golden:  {label: 'Golden Hour',    env: '"environments/golden_hour.hdr"',    light: 'intensity = 115_000f, color = Color(0xFFFFD8A6)', quality: 'High'},
-      neon:    {label: 'Cyber Neon',     env: '"environments/cyber_neon.hdr"',     light: 'intensity = 82_000f, color = Color(0xFF38BDF8)',  quality: 'Ultra'},
-      gallery: {label: 'Gallery Spot',   env: '"environments/gallery_spot.hdr"',   light: 'intensity = 105_000f', quality: 'High'}
+      golden:  {label: 'Golden Hour',    env: '"environments/golden_hour.hdr"',    light: 'intensity = 115_000f, color = Color(0xFFFFD8A6)', quality: 'Cinematic'},
+      neon:    {label: 'Cyber Neon',     env: '"environments/cyber_neon.hdr"',     light: 'intensity = 82_000f, color = Color(0xFF38BDF8)',  quality: 'Cinematic'},
+      gallery: {label: 'Gallery Spot',   env: '"environments/gallery_spot.hdr"',   light: 'intensity = 105_000f', quality: 'Cinematic'}
     };
 
     let currentMode = 'dragon';
@@ -163,9 +163,9 @@
       if (wireComment) wireComment.hidden = !wireframe;
       if (copyBtn) {
         const nodeLine = currentMode === 'cube'
-          ? `ModelNode(modelInstance = sceneviewCube, autoRotate = ${playing})${wireframe ? ' // PrimitiveType.LINES' : ''}`
+          ? `ModelNode(modelInstance = sceneviewCube)${wireframe ? ' // PrimitiveType.LINES' : ''}`
           : currentMode === 'circuit'
-            ? `ModelNode(modelInstance = nightCircuit, autoRotate = ${playing})${wireframe ? ' // PrimitiveType.LINES' : ''}`
+            ? `ModelNode(modelInstance = nightCircuit)${wireframe ? ' // PrimitiveType.LINES' : ''}`
             : `ModelNode(modelInstance = dragon, autoAnimate = ${playing})${wireframe ? ' // PrimitiveType.LINES' : ''}`;
         copyBtn.dataset.copyText =
           `SceneView(\n` +
