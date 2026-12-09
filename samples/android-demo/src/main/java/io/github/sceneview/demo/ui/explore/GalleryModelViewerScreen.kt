@@ -765,7 +765,7 @@ private fun RenderContent(
                     // as a soft dark patch under the model — the sheet-surface backdrop
                     // this viewer was always documented to want (RenderContent KDoc).
                     isOpaque = false,
-                    engine = engine!!,
+                    engine = engine,
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
                     environment = environment,
