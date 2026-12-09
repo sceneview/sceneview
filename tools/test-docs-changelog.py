@@ -359,7 +359,8 @@ class PublicContentTests(unittest.TestCase):
         for sentence in ('Atelier', 'Newsreader', 'ink primary actions', 'cobalt', 'sceneview.dev playground', '570 px', '~85 ms',
                          '/demos/', 'Fixed: collaborative'):
             self.assertNotIn(sentence, page)
-        for line in ('- Demo app: the launcher icon keeps its cube on a blue background, in light and dark, so it no longer fades into '
+        for line in ('\n- Demo: a new look.\n',
+                     '- Demo app: the launcher icon keeps its cube on a blue background, in light and dark, so it no longer fades into '
                      'a light home screen.\n',
                      '- Demo: switching from AR View to Showcase no longer flashes the light window background; the incoming tab starts '
                      'fading in halfway through the outgoing fade.\n',
@@ -369,24 +370,40 @@ class PublicContentTests(unittest.TestCase):
                      '- Record `PlacementScene` AR sessions by passing a `SceneRecorder` surface mirrorer',
                      '- Android now releases scenes and other Filament resources when Compose abandons a composition'):
             self.assertIn(line, page)
-        # Across every release: no note whose subject is the website alone, no design jargon.
-        self.assertNotRegex(self.text, r'(?im)^- (?:the |a |old )?(?:website|sceneview\.dev|playground|docs site|homepage)\b(?! and README)')
-        self.assertNotRegex(self.text, r"\bcobalt\b|\bNewsreader\b|\d ?px\b|for ~\d+ ms|design tokens|Fidelity color roles|motion-handover")
+        # Across every release: nothing on how the website looks, no design jargon in a demo app or website note.
+        self.assertNotRegex(self.text, r'(?i)hero film|\bbrand mark\b|touch icons?|adoption section|logo ticker')
+        self.assertNotRegex(self.text, r'\bcobalt\b|\bNewsreader\b|for ~\d+ ms|design tokens|color roles|state layers|motion-handover')
+        self.assertNotRegex(self.text, r'(?m)^- (?:Demo|Website)\b[^\n]*\d ?px\b')
         for minor, sentence in (('4.77', 'Rebuild the static website'), ('4.77', 'Fit the website\'s dragon'),
                                 ('4.77', 'eight-model Playground gallery'), ('4.77', 'Keep the dragon canvas'),
-                                ('4.58', 'Website and docs: a calmer top bar'), ('4.56', 'the AR session page opens the apps'),
-                                ('4.35', '`sceneview.dev/open` renders'), ('4.0', 'sceneview.dev/open/?demo='),
-                                ('3.6', 'Removed Three.js'), ('3.3', 'CSS-only animation with fade edges'),
+                                ('4.77', 'Shopify 3D landing page'), ('4.67', 'The website home page follows Material 3'),
+                                ('4.58', 'The website\'s home hero film'), ('4.57', 'home hero is a night circuit'), ('4.7', 'model picker'),
+                                ('3.6', 'Removed Three.js'), ('3.6', 'demo pages crashing'), ('3.3', 'CSS-only animation with fade edges'),
                                 ('4.52', 'its stage is in the design tokens')):
             self.assertNotIn(sentence, self.pages[f'changelog/{minor}.md'], sentence)
-        # What a note says about the SDK, its apps or its docs stays, website or not; and so does each library note.
+        # What a note says about the SDK, its apps, its docs or a tool a developer uses on the web (the web SDK, its
+        # viewer, /view, /open, /rerun, the docs routes, snippets, the MCP server) stays, website or not.
         for minor, line in (('4.57', '- A catalog of 61 real products at real size, on the website and in the Android demo.\n'),
                             ('3.5', '- Fixed CDN versions in README (1.2.0 → 3.5.1) and website (1.4.0 → 3.5.1).\n'),
                             ('4.54', '- Website and README: a sponsors page lists the sponsor tiers.\n'),
                             ('4.64', '- Docs and website drop unsourced figures and stale facts.\n'),
+                            ('4.58', '- Website and docs: a calmer top bar and smoother scroll on the home page.\n'),
                             ('4.64', 'and a clear "not scanned yet" look.\n'),
                             ('4.35', '- The hosted MCP server has a permanent address of its own — `https://mcp.sceneview.dev/mcp`'),
                             ('4.38', 'the [migration guide](https://sceneview.github.io/migration/) lists them'),
+                            ('4.78', "- Bring back the website's demo and reference pages that had turned into redirects: the 3D viewer"),
+                            ('4.57', '- Website: every model on `/view` stands in a lit photo studio.\n'),
+                            ('4.57', '- Website: a recording hosted elsewhere opens on the AR session page.\n'),
+                            ('4.57', "- Website: the AR session page's header keeps its buttons on screen.\n"),
+                            ('4.56', "- Website: the AR session page opens the apps' recordings with the matching Rerun viewer.\n"),
+                            ('4.53', "- The website's model viewers tone-map with Filmic, like Android and the Kotlin/JS bundle.\n"),
+                            ('4.44', "- The playground's iOS snippets now compile against SceneViewSwift.\n"),
+                            ('4.35', '- `sceneview.dev/open` renders a printable model instead of dead-ending on it.\n'),
+                            ('4.6', '- sceneview.github.io/docs/ and /api/ no longer serve the landing page.\n'),
+                            ('4.0', '- `https://sceneview.dev/open/?demo=<id>` resolves to the published Play Store / App Store apps'),
+                            ('4.0', '- Playground: new "AR Debug (Rerun)" example in the `ar-spatial` category.\n'),
+                            ('3.6', '- Fixed sceneview.js version mismatch (runtime 1.5.0 → 3.6.0).\n'),
+                            ('3.6', '- Improved synthetic IBL fallback lighting for Claude Artifacts.\n'),
                             ('4.49', '- Demo app: the loading cover now hands over to a demo\'s first rendered frame in 150 ms instead of 350 ms.\n'),
                             ('4.61', 'every depth image a Pixel 4a stamps a hair after its camera frame.\n'),
                             ('4.77', '- Demo app: Catch the flyers becomes a blue butterfly garden.\n'),
@@ -396,34 +413,73 @@ class PublicContentTests(unittest.TestCase):
                             ('4.58', '- Android AR: `ARSceneView` now draws every detected surface, not only the one in the center of the screen.\n')):
             self.assertIn(line, self.pages[f'changelog/{minor}.md'], line)
         h = hook.highlight
+        # The website's presentation: its subject is the website, or it names the website and nothing else.
         for note in ('- sceneview.dev playground: a shorter header (it started at 570 px, now 360 px).',
                      '- **Website: Shopify 3D landing page ([#1](u)).** Details.', '- Rebuild the static website around Home and Docs.',
                      "- Fit the website's dragon against its animation envelope.", '- Use the blue prism brand mark across the main website.',
-                     "- Website: the AR session page opens the apps' recordings.", '- Website and docs: a calmer top bar on the home page.',
-                     '- Demo: new "Atelier" look — ink primary actions on paper, Newsreader display titles (downloadable fonts).',
+                     '- Website: the home page hero is calmer.', '- Refreshed sceneview.dev with Android and iOS badges.',
+                     "- Bring back the website's hero film on Android phones.", '- Use the new logo across the docs site.',
+                     '- Fixed two demo pages that crashed on the website.', '- Website: the model-viewer fallback is gone.',
+                     '- Website: a new hero for demo galleries and Android badges.', '- Website: the playground/docs tab bar is calmer.',
                      '- Keep the canvas and controls in separate rows, including a 440 px mobile canvas.'):
             self.assertIsNone(h(note), note)
-        self.assertEqual(h('- Website and README: a sponsors page lists the tiers.'), 'Website and README: a sponsors page lists the tiers.')
-        self.assertEqual(h('- A catalog of real products, on the website and in the Android demo.'),
-                         'A catalog of real products, on the website and in the Android demo.')
-        self.assertEqual(h('- Orbit drag now stops at the [poles](https://sceneview.dev/camera/).'),
-                         'Orbit drag now stops at the [poles](https://sceneview.dev/camera/).')
+        for note in ('- Website and README: a sponsors page lists the tiers.', '- A catalog of real products, on the website and in the Android demo.',
+                     '- Orbit drag now stops at the [poles](https://sceneview.dev/camera/).', '- Website and docs: a calmer top bar on the home page.',
+                     '- Docs and website: a calmer top bar.', '- Website and docs headers are calmer.', '- Website & README headers are calmer.',
+                     '- Website, README: the install links work again.', '- iOS website links open the App Store.',
+                     '- Website: open any 3D model from a link at `sceneview.dev/view`.', '- Website: `/rerun/?url=` opens a hosted recording.',
+                     "- Website: `sceneview-web`'s `DEFAULT_SKYBOX_URL` resolves.", '- Website: sceneview.js 3.6.0 loads on every page.',
+                     '- Website: SceneView Web loads faster.', '- Website: `<scene-view>` tags load lazily.', '- Website: the viewer opens any glTF.',
+                     '- Website: embeds keep their aspect ratio.', '- Website: the AR session page opens hosted recordings.',
+                     '- Website: the MCP server answers again.', '- Website: llms.txt lists every page.', '- Website: the snippets compile.',
+                     '- Website: every code tab copies.', '- Playground: a new example in the AR category.',
+                     '- Website: links to an older API reference version keep working.',
+                     '- Website: models in Claude Artifacts get a fallback light.',
+                     '- sceneview.github.io/docs/ and /api/ no longer serve the landing page.'):
+            self.assertEqual(h(note), note[2:], note)
         self.assertFalse(hook.website('Models stream from `https://cdn.sceneview.dev` again.'))
-        self.assertEqual(h('- Demo: the tab no longer flashes for ~85 ms; the incoming tab fades in.'),
-                         'Demo: the tab no longer flashes; the incoming tab fades in.')
-        self.assertEqual(h('- Demo app: the cover hands over in 150 ms instead of 350 ms (new `motion-handover` token).'),
-                         'Demo app: the cover hands over in 150 ms instead of 350 ms.')
-        self.assertEqual(h('- Demo: the Settings sheet opens from the toolbar — ink actions on paper.'),
-                         'Demo: the Settings sheet opens from the toolbar.')
-        self.assertEqual(h('- Demo app: the icon sits on a SceneView cobalt background.'), 'Demo app: the icon sits on a blue background.')
-        # A "### Website" section is the website's; a prefix that repeats its section's title goes.
+        # Design detail goes from a demo app or website note; its change, code spans, defaults and bounds stay.
+        for note, expected in (('- Demo: the tab no longer flashes for ~85 ms; the incoming tab fades in.',
+                                'Demo: the tab no longer flashes; the incoming tab fades in.'),
+                               ('- Demo: the splash no longer flickers for about 85 ms.', 'Demo: the splash no longer flickers.'),
+                               ('- Demo: the splash no longer flickers for up to 2 ms.', 'Demo: the splash no longer flickers.'),
+                               ("- Website: the AR session page's header keeps its buttons on screen between 601 and 720 px.",
+                                "Website: the AR session page's header keeps its buttons on screen."),
+                               ('- Demo app: the cover hands over in 150 ms instead of 350 ms (new `motion-handover` token).',
+                                'Demo app: the cover hands over in 150 ms instead of 350 ms.'),
+                               ('- Demo: the Settings sheet opens from the toolbar — ink actions on paper.',
+                                'Demo: the Settings sheet opens from the toolbar.'),
+                               ('- Demo: new "Atelier" look — ink primary actions on paper, Newsreader display titles (downloadable fonts).',
+                                'Demo: a new look.'),
+                               ('- Demo app: the icon sits on a SceneView cobalt background.', 'Demo app: the icon sits on a blue background.'),
+                               ('- Demo app: the butterflies are cobalt blue.', 'Demo app: the butterflies are blue.')):
+            self.assertEqual(h(note), expected, note)
+        for note in ('- Demo app: titles use Newsreader.', '- Demo app: buttons follow the color roles.', '- Demo app: buttons show state layers.',
+                     '- Demo app: the menu is set in a new typeface.'):
+            self.assertIsNone(h(note), note)
+        for note in ('- `TextNode`: `fontSize` is in px, 64 px by default.', '- `CameraGestureDetector` treats a move under 8 px as a tap.',
+                     '- The hosted MCP server no longer needs an `Authorization` token.', '- `TextNode` accepts custom typefaces.',
+                     '- `EnvironmentLoader` gains a "Studio" style preset.', '- Drawing: strokes use `androidx.ink` brushes.',
+                     '- `CameraGestureDetector` treats a short move (under 8 px) as a tap.', '- `ARSession` waits for 300 ms after a resume.',
+                     '- Demo app: strokes use `androidx.ink` brushes.', '- Demo app: sign-in no longer needs an `Authorization` token.',
+                     '- Demo app: `Color.cobalt` tints the selected card.', '- Demo app: Inter-app links open the right demo.',
+                     '- Demo app (phones under 600 dp): the picker fits on one screen.',
+                     '- Demo app: the shutter waits for focus (default 250 ms).', '- Demo app: labels keep their size (minimum 12 dp).'):
+            self.assertEqual(h(note), note[2:], note)
+        # A "### Website" section is the website's, except its notes on a tool a developer uses; a prefix that repeats
+        # its section's title goes, and the next word takes a capital only when it is a plain lower-case word.
         page = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- Removed Three.js from every page.\n'
-                                    '- CSS-only animation with fade edges.\n### Fixed\n- Fixed [#1](u), [#2](u): restarts no longer leak '
-                                    'shared anchors.\n- Fix: the orbit drag stops at the poles.\n### Changed\n- Fix: `dispose()` frees the engine.\n'
-                                    '### Docs\n- docs: a parity table maps the AR surfaces to iOS.\n')['changelog/3.6.md']
+                                    '- CSS-only animation with fade edges.\n- Fixed sceneview.js version mismatch.\n### Fixed\n'
+                                    '- Fixed [#1](u), [#2](u): restarts no longer leak shared anchors.\n- Fix: the orbit drag stops at the poles.\n'
+                                    '- Fixed: iOS demo keeps its anchors.\n- Fixed: llms.txt lists every page.\n- Fixed: glTF models load again.\n'
+                                    '- Fixed: npm installs resolve.\n- Fixed: sceneview-web loads again.\n'
+                                    '### Changed\n- Fix: `dispose()` frees the engine.\n### Docs\n- docs: a parity table maps the AR surfaces to iOS.\n'
+                                    )['changelog/3.6.md']
         self.assertNotIn('Three.js', page)
         self.assertNotIn('CSS-only', page)
-        for line in ('\n- Restarts no longer leak shared anchors.\n', '\n- The orbit drag stops at the poles.\n',
+        for line in ('\n- Fixed sceneview.js version mismatch.\n', '\n- Restarts no longer leak shared anchors.\n',
+                     '\n- The orbit drag stops at the poles.\n', '\n- iOS demo keeps its anchors.\n', '\n- llms.txt lists every page.\n',
+                     '\n- glTF models load again.\n', '\n- npm installs resolve.\n', '\n- sceneview-web loads again.\n',
                      '\n- Fix: `dispose()` frees the engine.\n', '\n- A parity table maps the AR surfaces to iOS.\n'):
             self.assertIn(line, page)
 
@@ -471,7 +527,7 @@ class PublicContentTests(unittest.TestCase):
                             ('4.0', '- React Native — `<GeometryNode unlit={true} />` exposed through the JS Fabric bridge'),
                             ('4.16', '- Sketchfab viewer — the loading sheet now shows a determinate `LinearProgressIndicator` + `X.X / Y.Y MB`'),
                             ('4.1', '- `LightNode.shadowColor(_:)` — `DirectionalLightComponent.Shadow` has no `color` property'),
-                            ('4.71', '- Docs: every page of sceneview.github.io/docs is also served as Markdown (`/docs/nodes/` → `/docs/nodes.md`)')):
+                            ('4.40', '- Website: open any 3D model from a link at `sceneview.dev/view`.')):
             self.assertIn('\n' + line, self.pages[f'changelog/{minor}.md'], line)
         self.assertEqual(hook.highlight('- **Camera exposure.** `setExposure(16, 1/200, 100)` matches a sunny day.'),
                          'Camera exposure. `setExposure(16, 1/200, 100)` matches a sunny day.')
