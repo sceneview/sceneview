@@ -86,3 +86,23 @@ test('the 404 page loads the archive script first and has the hidden note', () =
   const script = read('website-static/assets/api-archive.js');
   assert.doesNotMatch(script, /innerHTML|eval\(|document\.write/);
 });
+
+test('a removed site asset goes to the docs or the home page', () => {
+  const cases = [
+    ['/docs/screenshots/camera-manipulator.png', '/docs/'],
+    ['/docs/assets/images/v4-architecture.svg', '/docs/'],
+    ['/assets/home/scene/ground-car.glb', '/'],
+    ['/assets/demos/materials.webp', '/'],
+    ['/environments/places/garden_ibl.ktx', '/'],
+    ['/environments/sky/citrus_2k.jpg', '/'],
+  ];
+  for (const [from, to] of cases) {
+    const w = stubWindow(`https://sceneview.dev${from}`);
+    assert.equal(archive.run(w.win), 'redirect', from);
+    assert.deepEqual(w.replaced, [to], from);
+  }
+  for (const other of ['/docs/quickstart/missing', '/environments/neutral_ibl.ktx.bak', '/assets/brand/x.png']) {
+    const w = stubWindow(`https://sceneview.dev${other}`);
+    assert.equal(archive.run(w.win), null, other);
+  }
+});
