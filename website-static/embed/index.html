@@ -73,9 +73,24 @@
       var footer = document.getElementById('footer');
       var canvas = document.getElementById('viewer');
 
-      if (bg) {
-        var color = bg.startsWith('#') ? bg : '#' + bg;
-        document.body.style.setProperty('--embed-background', color);
+      // ?bg=: a 3- or 6-digit hex color, with or without #, for the page, the frame and the 3D.
+      var options = { autoRotate: autorotate };
+      var hex = (bg || '').replace(/^#/, '');
+      if (/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) {
+        if (hex.length === 3) hex = hex.replace(/./g, '$&$&');
+        var rgb = [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; });
+        document.body.style.setProperty('--embed-background', '#' + hex);
+        options.backgroundColor = rgb.concat(1);
+        // The text sits on that color: a light one takes the light theme, a dark one the dark theme,
+        // unless ?theme=light or ?theme=dark says otherwise. theme.js reads ?theme= each time it applies the theme.
+        if (!/^(light|dark)$/.test(params.get('theme') || '')) {
+          var linear = rgb.map(function (c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+          var theme = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179 ? 'light' : 'dark';
+          var themed = new URL(location.href);
+          themed.searchParams.set('theme', theme);
+          history.replaceState(history.state, '', themed);
+          document.documentElement.dataset.theme = theme;
+        }
       }
 
       if (nofooter) footer.classList.add('hidden');
@@ -87,7 +102,7 @@
         return;
       }
 
-      SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autorotate })
+      SVSceneGate.modelViewer('viewer', modelUrl, options)
         .then(async function (viewer) {
           var observer;
           window.addEventListener('pagehide', function () { observer?.disconnect(); viewer.dispose(); }, { once: true });

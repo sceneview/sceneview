@@ -13,6 +13,13 @@ const source = read('assets/site.js');
 const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+// The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
+const rule = (css, selector) => {
+  const at = css.indexOf(selector + '{');
+  assert.ok(at >= 0, `missing rule ${selector}`);
+  const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
+  return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
+};
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
   const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
@@ -729,15 +736,8 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
 });
 
 test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
-  // The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
-  const rule = (css, selector) => {
-    const at = css.indexOf(selector + '{');
-    assert.ok(at >= 0, `missing rule ${selector}`);
-    const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
-    return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
-  };
   // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
-  // took the whole frame and pushed the canvas below it, out of sight (embed: y = 798, preview: y = 1,353).
+  // took the whole frame and pushed the canvas a frame's height down, out of sight.
   for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
     const poster = rule(read(sheet), `${frame}>.scene-poster`);
     assert.equal(poster.position, 'absolute', sheet);
@@ -759,6 +759,83 @@ test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D 
   assert.equal(rule(read('assets/pages/preview.css'), '.empty').display, 'none');
   assert.match(preview, /\} else \{\s*viewerContainer\.hidden = true;\s*empty\.classList\.add\('is-flex-visible'\);/);
   assert.match(read('assets/chrome.css'), /\.is-flex-visible\{display:flex!important\}/);
+});
+
+// Runs the inline script of /embed/ with a small DOM double: what it hands to scene-gate.js, what it
+// sets on the page, and what the visitor reads when the model fails.
+async function runEmbed(search, viewer = { whenReady: async () => {}, dispose() {} }) {
+  const script = [...read('embed/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
+  const element = () => {
+    const classes = new Set();
+    return { hidden: false, div: { textContent: '' }, classList: { add: c => classes.add(c), contains: c => classes.has(c) },
+      querySelector() { return this.div; } };
+  };
+  const els = { loading: element(), error: element(), footer: element(), viewer: element() };
+  const run = { props: {}, dataset: {}, replaced: null, calls: [], els };
+  const location = new URL('https://sceneview.dev/embed/' + search);
+  runInNewContext(script, {
+    URL, URLSearchParams, location,
+    window: { location, addEventListener() {} },
+    history: { state: null, replaceState(state, title, url) { run.replaced = String(url); } },
+    document: { getElementById: id => els[id], body: { style: { setProperty(k, v) { run.props[k] = v; } } },
+      documentElement: { dataset: run.dataset } },
+    SVSceneGate: { modelViewer(id, url, options) { run.calls.push(JSON.parse(JSON.stringify({ id, url, options }))); return Promise.resolve(viewer); } },
+  });
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  return run;
+}
+
+test('/embed/ ?bg= colors the page, the waiting frame, the loading panel and the 3D, on /embed/ only', async () => {
+  const red = await runEmbed('?model=m.glb&bg=ff0000');
+  assert.deepEqual(red.calls, [{ id: 'viewer', url: 'm.glb', options: { autoRotate: true, backgroundColor: [1, 0, 0, 1] } }]);
+  assert.deepEqual(red.props, { '--embed-background': '#ff0000' });
+  // Text stays readable: a light color takes the light theme through ?theme=, which theme.js re-reads.
+  assert.equal(red.dataset.theme, 'light');
+  assert.equal(new URL(red.replaced).searchParams.get('theme'), 'light');
+  const short = await runEmbed('?model=m.glb&bg=%23123&autorotate=false');
+  assert.deepEqual(short.calls[0].options, { autoRotate: false, backgroundColor: [0x11 / 255, 0x22 / 255, 0x33 / 255, 1] });
+  assert.deepEqual(short.props, { '--embed-background': '#112233' });
+  assert.equal(short.dataset.theme, 'dark');
+  // An explicit ?theme= wins, and anything but a hex color is ignored rather than injected into CSS.
+  const themed = await runEmbed('?model=m.glb&bg=fff&theme=dark');
+  assert.equal(themed.replaced, null);
+  assert.equal(themed.dataset.theme, undefined);
+  const junk = await runEmbed('?model=m.glb&bg=red;color:blue');
+  assert.deepEqual(junk.props, {});
+  assert.deepEqual(junk.calls[0].options, { autoRotate: true });
+  assert.equal(junk.replaced, null);
+
+  // scene-gate.css paints every .scene-pending frame and poster with --page: /embed/ overrides it in its own sheet.
+  const embed = read('assets/pages/embed.css');
+  const color = 'var(--embed-background,var(--page))';
+  assert.equal(rule(embed, '#viewer-container')['background-color'], color, 'the frame, waiting or live');
+  assert.equal(rule(embed, '.loading-overlay').background, color, 'the loading panel');
+  assert.equal(rule(embed, '#viewer-container>.scene-poster').background, 'none', 'the poster shows the frame color');
+  assert.doesNotMatch(read('assets/scene-gate.css'), /embed-background/, 'scene-gate.css serves every page');
+  assert.match(read('embed/README.md'), /\| `bg` .*3D/);
+});
+
+test('/embed/ and /preview/: a failed model says so once, small iframes keep their footer and their text', async () => {
+  const failed = await runEmbed('?model=missing.glb', null);
+  assert.ok(failed.els.error.classList.contains('visible'), 'the page explains the failure');
+  assert.ok(failed.els.loading.classList.contains('hidden'));
+  assert.match(failed.els.error.div.textContent, /could not load/);
+  const embed = read('assets/pages/embed.css');
+  // scene-gate.js's notice and sceneview.js's "3D preview unavailable" overlay would repeat it.
+  assert.equal(rule(embed, '#viewer-container>:is(.scene-error,.sceneview-fallback)').display, 'none!important');
+  assert.equal(rule(embed, '#viewer-container:has(>.error-message.visible)>:is(.scene-poster,.loading-overlay)').display, 'none');
+  // /preview/ keeps scene-gate.js's notice, over the whole frame, and drops the overlay under it.
+  const preview = read('assets/pages/preview.css');
+  assert.equal(rule(preview, '.viewer-frame>.sceneview-fallback').display, 'none!important');
+  assert.equal(rule(preview, '.viewer-frame>.scene-error').inset, '0');
+  // In a 160×100 iframe the footer wrapped to 73 px; in a 300×150 one the help ran under the footer.
+  const footer = rule(embed, '.footer');
+  assert.equal(footer['white-space'], 'nowrap');
+  assert.equal(footer['text-overflow'], 'ellipsis');
+  const error = rule(embed, '.error-message');
+  assert.equal(error.overflow, 'auto');
+  assert.equal(error.padding, 'var(--space-12)');
+  assert.equal(rule(embed, '.error-message div').margin, 'auto', 'the top of the text stays reachable when it scrolls');
 });
 
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
