@@ -63,7 +63,7 @@ class SupportBillingTest {
     @Test fun alreadyOwnedInCallbackShowsPending() = recoverOwned(atLaunch = false, pending = true)
 
     private fun recoverOwned(atLaunch: Boolean, pending: Boolean) {
-        ShadowSupportBillingClient.owned = listOf(purchase(pending))
+        ShadowSupportBillingClient.owned = listOf(supportPurchase(pending))
         ShadowSupportBillingClient.launchCode = if (atLaunch) BillingResponseCode.ITEM_ALREADY_OWNED else BillingResponseCode.OK
         val events = mutableListOf<AnalyticsEvent>()
         val session = SupportPromptAnalyticsSession(SupportPromptSource.Home, events::add)
@@ -97,7 +97,7 @@ class SupportBillingTest {
     @Test
     fun consumeFailureReportsFailedAndTheOwnedPurchaseCanBeRecovered() {
         ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
-        val paid = purchase()
+        val paid = supportPurchase()
         SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(paid))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SupportBilling.Outcome.Failed, SupportBilling.outcome)
@@ -112,21 +112,21 @@ class SupportBillingTest {
 
     @Test
     fun thanksWinsOverLaterCallbacksUntilCleared() {
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase()))
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
         shadowOf(Looper.getMainLooper()).idle()
         SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ERROR), null)
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase(pending = true)))
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase(pending = true)))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SupportBilling.Outcome.Thanks, SupportBilling.outcome)
         SupportBilling.clearOutcome()
         assertEquals(null, SupportBilling.outcome)
     }
-
-    private fun purchase(pending: Boolean = false) = Purchase(
-        """{"productId":"support_tiny","purchaseToken":"test-token","purchaseState":${if (pending) 4 else 0}}""",
-        "test-signature",
-    )
 }
+
+internal fun supportPurchase(pending: Boolean = false) = Purchase(
+    """{"productId":"support_tiny","purchaseToken":"test-token","purchaseState":${if (pending) 4 else 0}}""",
+    "test-signature",
+)
 
 internal fun billingResult(code: Int): BillingResult = BillingResult.newBuilder().setResponseCode(code).build()
 
@@ -135,14 +135,15 @@ internal fun resetSupportBillingForTest() {
     ShadowSupportBillingClient.launchCode = BillingResponseCode.OK
     ShadowSupportBillingClient.consumeCode = BillingResponseCode.OK
     ShadowSupportBillingClient.consumptions = 0
+    ShadowSupportBillingClient.productQueries = 0
+    ShadowSupportBillingClient.launches = 0
+    ShadowSupportBillingClient.hasProducts = true
     ReflectionHelpers.setField(
         SupportBilling, "client", Shadow.newInstanceOf(Class.forName("com.android.billingclient.api.BillingClientImpl")),
     )
     ReflectionHelpers.getField<kotlinx.coroutines.Job?>(SupportBilling, "connectJob")?.cancel()
     ReflectionHelpers.setField(SupportBilling, "connectJob", null)
     ReflectionHelpers.getField<androidx.compose.runtime.MutableState<String?>>(SupportBilling, "inFlight\$delegate").value = null
-    SupportBilling.qaPrices = null
-    SupportBilling.qaUnavailable = false
     SupportBilling.sheetVisible = false
     SupportBilling.clearOutcome()
     SupportPrompt.resetForTest(ApplicationProvider.getApplicationContext())
@@ -161,10 +162,14 @@ class ShadowSupportBillingClient {
     }
 
     @Implementation
-    fun launchBillingFlow(activity: Activity, params: BillingFlowParams): BillingResult = billingResult(launchCode)
+    fun launchBillingFlow(activity: Activity, params: BillingFlowParams): BillingResult {
+        launches++
+        return billingResult(launchCode)
+    }
 
     @Implementation
     fun queryProductDetailsAsync(params: QueryProductDetailsParams, listener: ProductDetailsResponseListener) {
+        productQueries++
         val product = ProductDetails::class.java.getDeclaredConstructor(String::class.java).apply { isAccessible = true }
             .newInstance(
                 """{"productId":"support_tiny","type":"inapp","title":"Small thanks","name":"Small thanks",
@@ -172,7 +177,8 @@ class ShadowSupportBillingClient {
                     "formattedPrice":"$0.99","priceAmountMicros":990000,"priceCurrencyCode":"USD"}}""",
             )
         listener.onProductDetailsResponse(
-            billingResult(BillingResponseCode.OK), QueryProductDetailsResult.create(listOf(product), emptyList()),
+            billingResult(BillingResponseCode.OK),
+            QueryProductDetailsResult.create(if (hasProducts) listOf(product) else emptyList(), emptyList()),
         )
     }
 
@@ -192,5 +198,8 @@ class ShadowSupportBillingClient {
         var launchCode = BillingResponseCode.OK
         var consumeCode = BillingResponseCode.OK
         var consumptions = 0
+        var productQueries = 0
+        var launches = 0
+        var hasProducts = true
     }
 }

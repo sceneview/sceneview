@@ -1,6 +1,35 @@
 package io.github.sceneview.demo.support
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.sceneview.demo.R
+
+/** Inputs to the Play sheet, from either the billing client or a debug launch preview. */
+internal data class PlayDonationState(
+    val availability: SupportBilling.Availability,
+    val prices: Map<String, String?> = emptyMap(),
+    val outcome: SupportBilling.Outcome? = null,
+    val inFlight: String? = null,
+)
+
+internal val PreviewPrices = mapOf(
+    SupportTier.Tiny.productId to "$0.99",
+    SupportTier.Small.productId to "$2.99",
+    SupportTier.Medium.productId to "$9.99",
+    SupportTier.Large.productId to "$24.99",
+)
+
+internal val LocalSupportPreview = staticCompositionLocalOf<PlayDonationState?> { null }
+
+internal fun supportPreview(value: String?): PlayDonationState? = when (value) {
+    "ready" -> PlayDonationState(SupportBilling.Availability.Ready, PreviewPrices)
+    "unavailable" -> PlayDonationState(SupportBilling.Availability.Unavailable)
+    "thanks" -> PlayDonationState(SupportBilling.Availability.Ready, outcome = SupportBilling.Outcome.Thanks)
+    "pending" -> PlayDonationState(SupportBilling.Availability.Ready, outcome = SupportBilling.Outcome.Pending)
+    else -> null
+}
+
+internal fun DonationMode.liveBilling(preview: PlayDonationState?): SupportBilling? =
+    if (this == DonationMode.Play && preview == null) SupportBilling else null
 
 /** The actions the sheet can actually offer, using only products returned by Play. */
 internal data class SupportOffer(val tier: SupportTier, val price: String)

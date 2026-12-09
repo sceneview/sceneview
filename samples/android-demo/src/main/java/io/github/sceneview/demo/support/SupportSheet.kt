@@ -71,13 +71,38 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.sceneview.demo.DemoApplication
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.telemetry.SessionAsks
 import io.github.sceneview.demo.telemetry.SupportResult
 import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import kotlinx.coroutines.delay
 
 /** Where the sheet opened; only the moderated prompt offers reminder preferences. */
 enum class SupportSheetMode { About, Prompt, Home, Menu }
+
+@Composable
+internal fun AutomaticSupportPrompt(canShow: Boolean) {
+    val context = LocalContext.current
+    val preview = LocalSupportPreview.current
+    val billing = (context.applicationContext as DemoApplication).donationMode.liveBilling(preview)
+    LaunchedEffect(canShow, SupportPrompt.valueMoment, SupportPrompt.isShown, preview ?: billing?.playState) {
+        if (!canShow || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
+        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
+        SupportPrompt.maybeShow(canShow = true, play = preview ?: billing?.playState)
+    }
+    if (SupportPrompt.isShown && canShow) {
+        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
+        SupportSheet(
+            mode = SupportSheetMode.Prompt,
+            onDismiss = SupportPrompt::dismiss,
+            onOptOut = SupportPrompt::optOut,
+        )
+    }
+}
+
+/** How long the tab host settles before the Support interstitial may rise. */
+private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L
 
 /**
  * Play Store installs offer one-time Play donations. Other installs link to the project's donation pages.
@@ -95,9 +120,11 @@ fun SupportSheet(
     onOptOut: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val billing = (context.applicationContext as DemoApplication).donationBilling
-    val analytics = remember(mode) { SupportPromptAnalyticsSession(mode.analyticsSource) }
-    LaunchedEffect(Unit) { billing?.connect(context) }
+    val preview = LocalSupportPreview.current
+    val billing = (context.applicationContext as DemoApplication).donationMode.liveBilling(preview)
+    val play = preview ?: billing?.playState
+    val analytics = remember(mode, billing) { SupportPromptAnalyticsSession(mode.analyticsSource) }
+    LaunchedEffect(billing) { billing?.connect(context) }
     DisposableEffect(analytics) {
         analytics.shown()
         billing?.sheetVisible = true
@@ -121,10 +148,10 @@ fun SupportSheet(
     DemoModalBottomSheet(
         onDismissRequest = { dismiss(null) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = billing?.outcome != SupportBilling.Outcome.Thanks,
+        sheetGesturesEnabled = play?.outcome != SupportBilling.Outcome.Thanks,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        if (billing == null) {
+        if (play == null) {
             SupportSheetColumn {
                 SupportAsk(mode, arPlacement, notNow, optOut) {
                     DonationChannel.entries.forEach { channel ->
@@ -139,15 +166,11 @@ fun SupportSheet(
         }
         SupportSheetContent(
             mode = mode,
-            availability = when {
-                billing.qaUnavailable -> SupportBilling.Availability.Unavailable
-                billing.qaPrices != null -> SupportBilling.Availability.Ready
-                else -> billing.availability
-            },
-            prices = billing.qaPrices ?: billing.prices.mapValues { (_, details) -> details.formattedPrice() },
-            inFlight = billing.inFlight,
-            outcome = billing.outcome,
-            onTierClick = { tier -> context.findActivity()?.let { billing.buy(it, tier, analytics) } },
+            availability = play.availability,
+            prices = play.prices,
+            inFlight = play.inFlight,
+            outcome = play.outcome,
+            onTierClick = { tier -> context.findActivity()?.let { billing?.buy(it, tier, analytics) } },
             onNotNow = notNow,
             onOptOut = optOut,
             onDone = { dismiss(null) },
@@ -421,9 +444,6 @@ private fun SupportOutcome(icon: ImageVector, title: String, body: String, onDon
     }
 }
 
-private fun com.android.billingclient.api.ProductDetails.formattedPrice(): String? =
-    oneTimePurchaseOfferDetails?.formattedPrice
-
 private fun Context.findActivity(): Activity? =
     generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
@@ -439,13 +459,6 @@ private fun openDonationLink(context: Context, url: String): Boolean =
             Toast.LENGTH_LONG,
         ).show()
     }.isSuccess
-
-private val PreviewPrices = mapOf(
-    SupportTier.Tiny.productId to "$0.99",
-    SupportTier.Small.productId to "$2.99",
-    SupportTier.Medium.productId to "$9.99",
-    SupportTier.Large.productId to "$24.99",
-)
 
 @Preview(name = "Prompt · dark", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Prompt · light")

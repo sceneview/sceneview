@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Looper
 import android.view.KeyEvent
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,6 +42,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.DemoAnalytics
 import io.github.sceneview.demo.telemetry.NoOpDemoAnalytics
+import io.github.sceneview.demo.telemetry.SessionAsks
 import io.github.sceneview.demo.telemetry.SupportPromptSource
 import io.github.sceneview.demo.telemetry.SupportResult
 import io.github.sceneview.demo.telemetry.Telemetry
@@ -50,7 +52,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -84,8 +85,6 @@ class SupportSheetTest {
 
     @After
     fun clearBilling() {
-        SupportBilling.qaPrices = null
-        SupportBilling.qaUnavailable = false
         SupportBilling.sheetVisible = false
         SupportBilling.clearOutcome()
     }
@@ -205,13 +204,85 @@ class SupportSheetTest {
     }
 
     @Test
+    fun automaticPlayPromptCountsAsASessionAskOnlyAfterAnOfferArrives() {
+        setInstaller("com.android.vending")
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        repeat(SupportPrompt.MIN_SESSIONS) { SupportPrompt.onSessionStart() }
+        SupportPrompt.onArPlacement()
+        ShadowSupportBillingClient.hasProducts = false
+        rule.runOnUiThread { SupportBilling.connect(app) }
+        rule.setContent { SceneViewDemoTheme { AutomaticSupportPrompt(canShow = true) } }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNode(isDialog()).assertDoesNotExist()
+        assertFalse(SessionAsks.supportShown)
+        assertTrue(SupportPrompt.valueMoment)
+
+        rule.runOnIdle {
+            ShadowSupportBillingClient.hasProducts = true
+            SupportBilling.connect(app)
+        }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed()
+        assertTrue(SessionAsks.supportShown)
+    }
+
+    @Test
+    fun aboutShowsUnavailableWhenPlayReturnsNoProducts() {
+        setInstaller("com.android.vending")
+        ShadowSupportBillingClient.hasProducts = false
+        rule.setContent {
+            SceneViewDemoTheme { SupportSheet(mode = SupportSheetMode.About, onDismiss = {}) }
+        }
+        rule.onNodeWithText("Donations through Google Play are unavailable right now.").assertIsDisplayed()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test fun sideloadCanPreviewEveryPlayState() = checkPlayPreviews("com.google.android.packageinstaller")
+
+    @Test fun playPreviewsIgnoreLiveBilling() = checkPlayPreviews("com.android.vending")
+
+    private fun checkPlayPreviews(installer: String) {
+        setInstaller(installer)
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        // Seed a real product in the test client so a misrouted tap could launch a purchase.
+        rule.runOnUiThread { SupportBilling.connect(app) }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(SupportBilling.prices.containsKey("support_tiny"))
+        val queries = ShadowSupportBillingClient.productQueries
+        val qa = mutableStateOf("ready")
+        rule.setContent {
+            CompositionLocalProvider(LocalSupportPreview provides supportPreview(qa.value)) {
+                SceneViewDemoTheme { SupportSheet(mode = SupportSheetMode.Prompt, onDismiss = {}) }
+            }
+        }
+
+        val labels = mapOf(
+            "ready" to "Donate $0.99 via Google Play",
+            "unavailable" to "Donations through Google Play are unavailable right now.",
+            "thanks" to "Thank you for your donation!",
+            "pending" to "Donation pending",
+        )
+        for ((value, label) in labels) {
+            rule.runOnIdle { qa.value = value }
+            rule.onNodeWithText(label).assertIsDisplayed()
+            (labels.values - label).forEach { rule.onNodeWithText(it).assertDoesNotExist() }
+            assertNoExternalDonationLinks()
+            if (value == "ready") rule.onNodeWithText(label).performClick()
+            assertNull(app.donationMode.liveBilling(supportPreview(value)))
+        }
+        assertEquals(queries, ShadowSupportBillingClient.productQueries)
+        assertEquals(0, ShadowSupportBillingClient.launches)
+    }
+
+    @Test
     @Config(sdk = [28])
     fun legacyPlayInstallerIsReadOncePerProcess() {
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         app.packageManager.setInstallerPackageName(app.packageName, "com.android.vending")
-        assertSame(SupportBilling, app.donationBilling)
+        assertEquals(DonationMode.Play, app.donationMode)
         app.packageManager.setInstallerPackageName(app.packageName, null)
-        assertSame(SupportBilling, app.donationBilling)
+        assertEquals(DonationMode.Play, app.donationMode)
     }
 
     private fun setInstaller(installer: String?) {
@@ -357,7 +428,6 @@ class SupportSheetTest {
         setInstaller("com.android.vending")
         val dismissed = mutableStateOf(0)
         val visible = mutableStateOf(true)
-        SupportBilling.qaPrices = prices
         rule.setContent {
             SceneViewDemoTheme {
                 if (visible.value) SupportSheet(
@@ -367,7 +437,9 @@ class SupportSheetTest {
             }
         }
         rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed()
-        rule.runOnIdle { SupportBilling.forceOutcome(SupportBilling.Outcome.Thanks) }
+        rule.runOnIdle {
+            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
+        }
         rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
         return dismissed
     }

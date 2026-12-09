@@ -108,10 +108,10 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
+import io.github.sceneview.demo.support.AutomaticSupportPrompt
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
-import kotlinx.coroutines.delay
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
@@ -320,19 +320,7 @@ fun RootScreen(
     val canAskForSupport = selectedTab != RootTab.ArView && !arSessionActive &&
         !whatsNewSinceSheet.isShown && supportEntry == null && !SessionAsks.teamCardShown &&
         !SessionAsks.pushPromptShown
-    LaunchedEffect(canAskForSupport, SupportPrompt.valueMoment, SupportPrompt.isShown) {
-        if (!canAskForSupport || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
-        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
-        SupportPrompt.maybeShow(canShow = true)
-    }
-    if (SupportPrompt.isShown && canAskForSupport) {
-        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
-        SupportSheet(
-            mode = SupportSheetMode.Prompt,
-            onDismiss = SupportPrompt::dismiss,
-            onOptOut = SupportPrompt::optOut,
-        )
-    }
+    AutomaticSupportPrompt(canShow = canAskForSupport)
 
     // Fade-through specs, hoisted: `transitionSpec` is not a composable scope, so it
     // cannot ask `LocalMotionEnabled` itself.
@@ -1138,6 +1126,3 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         )
     }
 }
-
-/** How long the tab host settles before the Support interstitial may rise. */
-private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L
