@@ -67,8 +67,8 @@
 <div class="spatial-stage lab-stage" data-viewer="playground" data-environment="neutral">
 <div class="scene-viewport">
 <div class="stage-grid" aria-hidden="true"></div>
-<img class="scene-poster playground-poster" src="/assets/posters/dragon-web.webp" alt="Animated dragon rendered with SceneView">
-<canvas id="spatial-canvas" aria-label="Animated dragon rendered in 3D. Drag horizontally to orbit." tabindex="0"></canvas>
+<img class="scene-poster playground-poster" src="/assets/posters/phoenix-web.webp" alt="Animated Phoenix, the sample model">
+<canvas id="spatial-canvas" aria-label="Animated Phoenix rendered in 3D. Drag horizontally to orbit." tabindex="0"></canvas>
 <div class="stage-status" role="status">Loading the scene…</div>
 <div class="scene-error" hidden>
 <h3>The scene could not load</h3>
@@ -78,15 +78,15 @@
 <div class="scene-dock">
 <div class="relight-pills" role="group" aria-label="Studio relight">
 <button type="button" data-environment="neutral" data-ibl="/environments/neutral_ibl.ktx" aria-pressed="true" disabled>Neutral</button>
-<button type="button" data-environment="studio" data-ibl="/environments/studio_showroom_dark_ibl.ktx" aria-pressed="false" disabled>Studio</button>
+<button type="button" data-environment="dark-studio" data-ibl="/environments/studio_showroom_dark_ibl.ktx" data-backdrop="#222833" aria-pressed="false" disabled>Dark</button>
 <button type="button" data-environment="circuit" data-ibl="/environments/circuit_ibl.ktx" aria-pressed="false" disabled>Circuit</button>
-<button type="button" data-environment="daylight" data-ibl="/environments/studio_showroom_light_ibl.ktx" aria-pressed="false" disabled>Daylight</button></div>
+<button type="button" data-environment="light-studio" data-ibl="/environments/studio_showroom_light_ibl.ktx" data-backdrop="#E7EAEF" aria-pressed="false" disabled>Light</button></div>
 <div class="dock-actions">
 <button type="button" data-action="motion" aria-pressed="false" disabled>Pause motion</button><span></span>
 <button type="button" data-action="reset" disabled>Reset view</button></div></div>
 <span class="relight-status" role="status"></span>
 <div class="stage-bottom"><span data-gesture-hint></span>
-<a data-model-credit href="https://sketchfab.com/3d-models/animated-dragon-three-motion-loops-eca98cf6cd084c1596cecf716e110c29">Dragon · LasquetiSpice · CC BY 4.0</a></div>
+<a data-model-credit href="https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4.0</a></div>
 </div>
 <aside class="inspector">
 
@@ -102,7 +102,7 @@
 <option value="vespa" data-src="/web-demo/models/vespa_et3.glb" data-author="Nadia Ribitis" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9">Vespa ET3</option>
 <option value="canon" data-src="/web-demo/models/canon_eos_rp_v2.glb" data-author="fahadratul" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/canon-eos-rp-mirrorless-camera-3d-model-cd470005397c48ec8b68bb8a4609ecd1">Canon EOS RP</option>
 <option value="triceratops" data-src="/web-demo/models/triceratops_skeleton.glb" data-author="Smithsonian National Museum of Natural History" data-license="CC0-1.0" data-source="http://n2t.net/ark:/65665/305d36697-5158-4947-8d0b-521db04bae9b">Triceratops Skeleton</option>
-<option value="phoenix" data-src="/web-demo/models/phoenix_bird.glb" data-author="NORBERTO-3D" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix</option>
+<option value="phoenix" selected data-src="/web-demo/models/phoenix_bird.glb" data-author="NORBERTO-3D" data-license="CC-BY-4.0" data-source="https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix</option>
 </select></span>
 
 <label for="clip-choice">Animation clip</label>
@@ -127,14 +127,14 @@
 <p><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try the Android demo on Google Play</a></p>
 <a class="text-link" href="/docs/quickstart-web/">Web quickstart</a></div>
 <div data-code-tabs class="playground-code">
-<div class="code-tablist" role="tablist" aria-label="Code language">
-<button id="playground-js-tab" role="tab" aria-selected="true" aria-controls="playground-js" tabindex="0">JavaScript</button>
-<button id="playground-kt-tab" role="tab" aria-selected="false" aria-controls="playground-kt" tabindex="-1">Kotlin (Compose)</button></div>
+<div class="code-tabs-inline" role="tablist" aria-label="Code language">
+<button type="button" class="code-tab-btn" id="playground-js-tab" role="tab" aria-selected="true" aria-controls="playground-js" tabindex="0">JavaScript</button>
+<button type="button" class="code-tab-btn" id="playground-kt-tab" role="tab" aria-selected="false" aria-controls="playground-kt" tabindex="-1">Kotlin (Compose)</button></div>
 <div class="code-block" id="playground-js" role="tabpanel" aria-labelledby="playground-js-tab">
 <div class="code-bar"><span>JavaScript · current scene</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-code">// Load the sceneview-web browser bundle first.
 const viewer = await sceneview.createViewer("canvas");
-await viewer.loadModel("https://sceneview.dev/web-demo/models/animated_dragon.glb");
+await viewer.loadModel("https://sceneview.dev/web-demo/models/phoenix_bird.glb");
 viewer.setAutoRotate(true);
 window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });</code></pre></div>
 <div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab" hidden>
@@ -143,7 +143,7 @@ window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });<
 import io.github.sceneview.rememberModelInstance
 
 SceneView {
-    rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/animated_dragon.glb")?.let {
+    rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/phoenix_bird.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
     }
 }</code></pre></div></div></section></main>
