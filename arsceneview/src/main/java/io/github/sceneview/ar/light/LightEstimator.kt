@@ -3,7 +3,6 @@ package io.github.sceneview.ar.light
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.Texture
-import com.google.ar.core.Config
 import com.google.ar.core.Config.LightEstimationMode
 import com.google.ar.core.Frame
 import com.google.ar.core.LightEstimate
@@ -327,42 +326,6 @@ class LightEstimator(
         private set
 
     /**
-     * Caches the ARCore capability probe per [LightEstimationMode], so the probe
-     * runs once per mode instead of every frame (#1105).
-     *
-     * Why the check matters: `update()` reads `session.config.lightEstimationMode`
-     * and trusts it blindly. If the app configured `ENVIRONMENTAL_HDR` on a device
-     * that only supports `AMBIENT_INTENSITY`, ARCore silently degrades the
-     * `LightEstimate` and the HDR fields (`environmentalHdrMainLightIntensity`,
-     * the cubemap, the SH coefficients) come back as zero/garbage — producing
-     * black or wrongly-lit AR objects with no error. Probing
-     * [Session.isSupported] with a [Config] carrying the target mode lets
-     * [update] early-return cleanly instead of feeding garbage into Filament.
-     */
-    private val supportedModeCache = HashMap<LightEstimationMode, Boolean>()
-
-    /**
-     * Returns whether [session] actually supports [mode], caching the answer.
-     *
-     * [LightEstimationMode.DISABLED] is treated as universally supported (it is a
-     * no-op). The probe builds a [Config] carrying just [mode] and asks
-     * [Session.isSupported]; the [Config] allocation is amortised because the
-     * answer is cached per mode (one probe per mode for the estimator's lifetime).
-     * Any [RuntimeException] from the ARCore probe is treated as "supported" so a
-     * quirky device implementation cannot suppress a mode the app explicitly
-     * requested — failing open keeps behaviour identical to the pre-#1105 path,
-     * which trusted the configured mode unconditionally.
-     */
-    private fun isModeSupported(session: Session, mode: LightEstimationMode): Boolean {
-        if (mode == LightEstimationMode.DISABLED) return true
-        return supportedModeCache.getOrPut(mode) {
-            runCatching {
-                session.isSupported(Config(session).setLightEstimationMode(mode))
-            }.getOrDefault(true)
-        }
-    }
-
-    /**
      * Acts as a 1-bit semaphore between the AR thread (which fills
      * [cubeMapBuffer] frame N and hands it to Filament) and the Filament
      * render thread (which drains the buffer to the GPU asynchronously).
@@ -402,7 +365,7 @@ class LightEstimator(
 
     /**
      * Per-frame light-estimation update. Returns the reused [Estimation] (see its doc), or
-     * `null` when estimation is disabled/unsupported or ARCore surfaced no fresh estimate.
+     * `null` when estimation is disabled or ARCore surfaced no fresh estimate.
      *
      * @param camera Kept for API stability — no longer read since #2483 removed the
      *   `exposureFactor` term from the main-light math (the estimate is a *relative*
@@ -417,13 +380,7 @@ class LightEstimator(
         if (isDestroyed) return null
 
         val mode = session.config.lightEstimationMode
-        // #1105: probe ARCore for actual support before trusting the configured
-        // mode. On a device that only supports AMBIENT_INTENSITY, a configured
-        // ENVIRONMENTAL_HDR mode silently degrades to zero/garbage HDR fields —
-        // treat an unsupported mode as disabled so we never feed that to Filament.
-        val enabled = isEnabled &&
-                mode != LightEstimationMode.DISABLED &&
-                isModeSupported(session, mode)
+        val enabled = isEnabled && mode != LightEstimationMode.DISABLED
 
         // Fix 2 (CORR-B, #1094 acceptance #2): free reflection resources as soon as
         // their feature flag flips false, so toggles don't leak.
