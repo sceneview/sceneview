@@ -273,7 +273,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
-  assert.match(home, /cosmos-galaxy\.webp/);
+  assert.match(home, /android-cosmos\.webp/);
   assert.match(home, /id="mcp-pick"/);
   assert.match(home, /verified-logos-wall/);
   assert.match(home, /id="fund"/);
@@ -375,5 +375,6 @@ test('demo catalogue balances six interactive entries in its primary grid', () =
   const demos=read('demos/index.html');
   const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];
   assert.equal((main.match(/<article\b/g)||[]).length,6);
-  for(const name of ['playground','open-model','geometry','ar-viewer']) assert.ok(demos.includes(`/assets/demos-v4/thumb-${name}.webp`));
+  for(const name of ['playground','web-demo','open-model','geometry-demo','showcase','scene-lab']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
+  assert.doesNotMatch(demos,/demos-v4\/thumb-/);
 });
