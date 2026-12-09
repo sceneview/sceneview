@@ -50,7 +50,7 @@ test('pages agree on platform maturity, product names and what each link leads t
   // web and desktop Alpha; Android XR an opt-in preview; Apple, Flutter, React Native EOL.
   const home = read('website-static/index.html');
   assert.doesNotMatch(home, /Web &amp; Desktop|Web \+ Desktop|plat-status--planned">Planned|Roadmap notes|detailed engine comparison/);
-  assert.match(home, /<h3>Android XR<\/h3><span class="plat-status[^"]*">Preview<\/span>[\s\S]*?href="\/docs\/android-xr\/"/);
+  assert.match(home, /<h3>Android XR<\/h3><span class="plat-status[^"]*">Preview, opt-in<\/span>[\s\S]*?href="\/docs\/android-xr\/"/);
   const companies = read('website-static/companies.html');
   assert.match(companies, /data-label="Platform">Android XR<\/td>/);
   assert.doesNotMatch(companies, /badge">end of life<|Android and iOS libraries/);
