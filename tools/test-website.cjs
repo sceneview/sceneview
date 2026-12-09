@@ -634,6 +634,12 @@ test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concie
   for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
   }
+  // The app is in review: the hero, the plans and the billing answer say it cannot be installed or bought yet.
+  const visible = shopify.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.match(visible, /<strong>In review:<\/strong> SceneView 3D is in review for the Shopify App Store and cannot be installed yet/);
+  assert.match(visible, /<strong>In review:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
+  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D is in review for the Shopify App Store, so nothing can be bought yet\./);
+  assert.doesNotMatch(visible, /\b(Install now|Start (your )?free trial|Subscribe now|Add app)\b/i);
 });
 
 test('/shopify/ only promises what its targets do', () => {
