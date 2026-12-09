@@ -253,19 +253,23 @@ test('copyable code on the site and in the docs only uses APIs and commands that
   for (const file of docPages) {
     const source = read(`docs/docs/${file}`);
     // 4.x SceneView / ARSceneView have no childNodes parameter: 2.x "Before" code calls Scene / ARScene.
-    for (const [, args] of source.matchAll(/^(?:AR)?SceneView\(\n((?:[ \t]+.*\n|\n)*?)\)/gm)) assert.doesNotMatch(args, /^ {4}childNodes\s*=/m, file);
+    // The call may be indented (inside a function): its arguments end at the ")" aligned with it.
+    for (const [, , args] of source.matchAll(/^([ \t]*)(?:AR)?SceneView\(\n((?:\1[ \t]+.*\n|\n)*?)\1\)/gm)) assert.doesNotMatch(args, /^[ \t]+childNodes\s*=/m, file);
     // DynamicSkyNode adds its own sun: the default main and fill lights would keep the scene lit at night.
     for (const [block] of source.matchAll(/^```[^\n]*\n[\s\S]*?^```/gm)) {
       if (/DynamicSkyNode\(/.test(block) && /SceneView\(/.test(block)) assert.match(block, /mainLightNode = null[\s\S]*fillLightNode = null/, file);
     }
-    // scaleToUnits is the size of the fitting cube in metres, not a scale factor.
-    assert.doesNotMatch(source, /scaleToUnits\s*=\s*0\.0\d|\.glb" to 0\.0\d/, file);
     // onFrame observes presented frames; motion goes to onAnimationFrame, not onFrame + Continuous().
     assert.doesNotMatch(source, /Continuous\(\),\s*\n\s*onFrame =|`onFrame` → `FrameRatePolicy\.Continuous\(\)`/, file);
   }
   const recipes = read('docs/docs/recipes.md');
   const scrollable = recipes.slice(recipes.indexOf('### 3D viewer in a scrollable list'), recipes.indexOf('### Split screen'));
   assert.match(scrollable, /^\s+surfaceType = SurfaceType\.TextureSurface,$/m);
+  // scaleToUnits is the size of the fitting cube in meters, not a scale factor: the model switcher's 0.012f made a
+  // 1.2 cm model. Small sizes stay valid elsewhere (a 5 cm AR object), so the guard covers this recipe only.
+  const switcherStart = recipes.indexOf('### Switch between models dynamically');
+  assert.notEqual(switcherStart, -1);
+  assert.doesNotMatch(recipes.slice(switcherStart, recipes.indexOf('\n## ', switcherStart)), /\.glb" to 0\.0\d|scaleToUnits\s*=\s*0\.0\d/);
 });
 
 test('documentation claims match their evidence', () => {
