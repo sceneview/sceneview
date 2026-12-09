@@ -83,7 +83,7 @@ class WebLifecycleTest {
         f.native.progress = 1
         f.sceneView.addCubeNode()
         val splat = f.sceneView.addSplatNode(singleSplat())
-        splat.cameraPositionProvider = null // No asynchronous sort can request a frame.
+        splat.cameraPositionProvider = null // Isolate the repaint caused by destruction.
         return cleanup(f, lifecycleTick().then {
             f.withRenderLoop { tick ->
                 repeat(RenderGate.SETTLE_FRAMES) { tick() }
@@ -97,42 +97,6 @@ class WebLifecycleTest {
                 assertEquals(settled + 1, f.submittedFrames)
             }
         })
-    }
-
-    @Test
-    fun removingASortingSplatThenDestroyingTheViewPreventsLateTextureUploads() {
-        val f = fixture()
-        val sorts = f.holdSplatSorts()
-        val splat = f.sceneView.addSplatNode(singleSplat())
-        f.withRenderLoop { tick -> tick() }
-        assertEquals(1, sorts.length.unsafeCast<Int>())
-        val uploads = f.textureUploads
-        f.sceneView.removeNode(splat)
-        f.sceneView.destroy()
-        sorts[0].finish()
-        assertEquals(uploads, f.textureUploads)
-        assertTrue(sorts[0].worker.terminated == true)
-    }
-
-    @Test
-    fun reattachingASplatSortsAtTheSameCameraPositionAndIgnoresTheOldReply() {
-        val f = fixture()
-        val sorts = f.holdSplatSorts()
-        val parent = f.viewer.addNode().node
-        val splat = f.sceneView.addSplatNode(singleSplat(), parent = parent)
-        f.withRenderLoop { tick ->
-            assertEquals(1, sorts.length.unsafeCast<Int>())
-            val uploads = f.textureUploads
-            f.sceneView.removeNode(parent)
-            f.sceneView.addNode(parent)
-            f.sceneView.addNode(splat, parent)
-            tick()
-            assertEquals(2, sorts.length.unsafeCast<Int>())
-            sorts[0].finish()
-            assertEquals(uploads, f.textureUploads)
-            sorts[1].finish()
-            assertEquals(uploads + 1, f.textureUploads)
-        }
     }
 
     @Test

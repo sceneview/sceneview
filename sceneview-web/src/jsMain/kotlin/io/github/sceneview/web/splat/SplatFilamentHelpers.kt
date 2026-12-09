@@ -75,16 +75,14 @@ internal fun pixelBufferFloat(data: Float32Array): dynamic {
 }
 
 /**
- * The order buffer lives outside WASM. Copy directly into Filament's upload descriptor
- * to avoid the full-size typedarray.slice() that PixelBuffer uses for heap-backed views.
- * Texture.setImage consumes and deletes the descriptor.
+ * Wraps [data] in a `Filament.PixelBuffer(RGBA, UBYTE)` descriptor — the order texture's
+ * bytes, uploaded as they are into an RGBA8 texture.
  */
 internal fun pixelBufferUbyte(data: Uint8Array): dynamic {
-    val descriptor: dynamic = js(
-        "new Filament.driver${'$'}PixelBufferDescriptor(data.byteLength, Filament.PixelDataFormat.RGBA, Filament.PixelDataType.UBYTE)"
+    val d: dynamic = data
+    return js(
+        "Filament.PixelBuffer(d, Filament.PixelDataFormat.RGBA, Filament.PixelDataType.UBYTE)"
     )
-    descriptor.getBytes().set(data)
-    return descriptor
 }
 
 /**
