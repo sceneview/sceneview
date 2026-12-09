@@ -84,6 +84,15 @@ describe("dispatchTool — generate_python_sidecar", () => {
         const result = await dispatchTool("generate_python_sidecar", { port: 1234 });
         expect(result.content[0].text).toContain("PORT = 1234");
     });
+    it("advertises and forwards the custom viewer URL", async () => {
+        const tool = TOOL_DEFINITIONS.find((t) => t.name === "generate_python_sidecar");
+        expect(tool?.inputSchema.properties?.shareBaseUrl).toMatchObject({ type: "string" });
+        const result = await dispatchTool("generate_python_sidecar", {
+            shareBaseUrl: "https://example.org/O'Brien/été/",
+        });
+        expect(result.isError).toBeFalsy();
+        expect(result.content[0]?.text).toContain("SHARE_BASE_URL = \"https://example.org/O'Brien/\\u00e9t\\u00e9/\"");
+    });
     it("advertises and enforces integer ports from 1 through 65535", async () => {
         const tool = TOOL_DEFINITIONS.find((t) => t.name === "generate_python_sidecar");
         expect(tool?.inputSchema.properties?.port).toMatchObject({

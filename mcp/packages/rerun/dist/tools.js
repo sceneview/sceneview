@@ -108,6 +108,10 @@ export const TOOL_DEFINITIONS = [
                     type: "boolean",
                     description: "Automatically spawn the Rerun viewer process. Default: true.",
                 },
+                shareBaseUrl: {
+                    type: "string",
+                    description: "Viewer page URL printed in the save instructions. Defaults to https://sceneview.dev/rerun/.",
+                },
             },
         },
         annotations: {
@@ -301,6 +305,7 @@ export async function dispatchTool(toolName, rawArgs, _ctx = {}) {
                     port: args.port,
                     recordingName: args.recordingName,
                     spawnViewer: args.spawnViewer,
+                    shareBaseUrl: args.shareBaseUrl,
                 });
             }
             catch (err) {

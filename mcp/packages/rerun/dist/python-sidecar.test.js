@@ -66,16 +66,16 @@ describe("generatePythonSidecar", () => {
             expect(() => generatePythonSidecar({ port: port })).toThrow(/Invalid port/);
         }
     });
-    it("round-trips custom viewer URLs as data outside the module docstring", () => {
-        for (const shareBaseUrl of [
-            "https://example.org/O'Brien/été/",
-            'https://a.dev/"""',
-            "https://a.dev/\\",
-            "https://a.dev/\nx",
-        ]) {
-            const source = generatePythonSidecar({ shareBaseUrl });
-            expect(parseWithPython(source).SHARE_BASE_URL).toBe(shareBaseUrl);
-            expect(source.slice(0, source.indexOf("from __future__"))).not.toContain(shareBaseUrl);
+    it("preserves apostrophes and Unicode in the viewer URL outside the module docstring", () => {
+        const shareBaseUrl = "https://example.org/O'Brien/été/";
+        const source = generatePythonSidecar({ shareBaseUrl });
+        expect(parseWithPython(source).SHARE_BASE_URL).toBe(shareBaseUrl);
+        expect(source.slice(0, source.indexOf("from __future__"))).not.toContain(shareBaseUrl);
+    });
+    it("rejects raw control characters and line separators in the viewer URL", () => {
+        for (const ch of ["\n", "\r", "\t", "\0", "\x1b", "\x7f", "\x85", "\u2028", "\u2029"]) {
+            expect(() => generatePythonSidecar({ shareBaseUrl: "https://example.org/" + ch }))
+                .toThrow(/shareBaseUrl cannot contain control characters/);
         }
     });
     it("dispatches all 5 event types", () => {
@@ -123,6 +123,17 @@ describe("recordingName is data, never Python code", () => {
             expect(parsed.SHARE_BASE_URL).toBe("https://sceneview.dev/rerun/");
         });
     }
+});
+describe("pythonStringLiteral", () => {
+    it("round-trips arbitrary text through Python's literal parser", () => {
+        const value = "O'Brien \"\"\" été 🛋\n\r\t\0\\";
+        const result = spawnSync("python3", [
+            "-c", "import ast, json, sys; print(json.dumps(ast.literal_eval(sys.stdin.read())))",
+        ], { input: pythonStringLiteral(value), encoding: "utf8" });
+        expect(result.stderr).toBe("");
+        expect(result.status).toBe(0);
+        expect(JSON.parse(result.stdout)).toBe(value);
+    });
     it("keeps the literal on one ASCII line", () => {
         const literal = pythonStringLiteral('a"b\\c\nd é 🛋');
         expect(literal).toBe('"a\\"b\\\\c\\u000ad \\u00e9 \\U0001f6cb"');

@@ -23,14 +23,18 @@ const mcpizeYaml = readFileSync(path.join(here, "..", "mcpize.yaml"), "utf8");
 const localNames = new Set(TOOL_DEFINITIONS.map((t) => t.name));
 
 describe("mcpize.yaml hosted stdio bridge", () => {
+  it("deploys the compiled hosted stdio entry", () => {
+    expect(mcpizeYaml).toMatch(/^entry: dist\/mcpize-stdio\.js$/m);
+    expect(mcpizeYaml).toMatch(
+      /^startCommand:\n  type: stdio\n  command: node dist\/mcpize-stdio\.js$/m
+    );
+  });
+
   it("serves the advertised tools and refuses a direct project scan", async () => {
-    const startup = mcpizeYaml.match(/^startCommand:\n  type: stdio\n  command: node (\S+)$/m);
-    if (!startup) throw new Error("Missing MCPize stdio start command");
-    expect(mcpizeYaml).toContain(`entry: ${startup[1]}\n`);
     const client = new Client({ name: "mcpize-test", version: "1" });
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: [startup[1]],
+      args: ["--import", "tsx", "src/mcpize-stdio.ts"],
       cwd: path.join(here, ".."),
       env: { SCENEVIEW_TELEMETRY: "0" },
     });
@@ -46,7 +50,12 @@ describe("mcpize.yaml hosted stdio bridge", () => {
       const result = await client.callTool({ name: "analyze_project", arguments: {} });
       expect(result.isError).toBe(true);
       expect(result.content).toEqual([
-        { type: "text", text: expect.stringContaining("npx sceneview-mcp") },
+        {
+          type: "text",
+          text: expect.stringMatching(
+            /project directory .*host, not your computer.*npx sceneview-mcp/
+          ),
+        },
       ]);
     } finally {
       await client.close();

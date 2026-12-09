@@ -65,6 +65,9 @@ export function generatePythonSidecar(options: PythonSidecarOptions = {}): strin
   if (!shareBaseUrl.trim()) {
     throw new Error("shareBaseUrl cannot be empty");
   }
+  if (/[\p{Cc}\u2028\u2029]/u.test(shareBaseUrl)) {
+    throw new Error("shareBaseUrl cannot contain control characters or line separators");
+  }
 
   // Default-mode flag the CLI parser flips when --save / --spawn aren't passed.
   // Tests (and downstream tooling) read the constant `DEFAULT_SPAWN`.

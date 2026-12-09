@@ -14,20 +14,23 @@ const GENERATION_TOOLS: readonly string[] = [
   "generate_scene",
 ] as const;
 
-let withholdGenerationTools = true;
+let mcpize = false;
 
-/** Called once by the dedicated MCPize process, before it accepts requests. */
-export function enableMcpizeGenerationTools(): void {
-  withholdGenerationTools = false;
+/** Configure the dedicated MCPize process's registry before the server starts. */
+export function configureMcpizeTools(tools: { name: string }[]): void {
+  // Hide the scan from discovery. Direct calls still reach dispatchTool with
+  // surface "remote", where the disk-access guard explains how to scan locally.
+  const scanIndex = tools.findIndex((tool) => tool.name === "analyze_project");
+  if (scanIndex >= 0) tools.splice(scanIndex, 1);
+  mcpize = true;
 }
 
-/** Returns true if the remote server must withhold the tool. */
+/** Whether the remote server must withhold the tool before dispatch. */
 export function isLocalOnlyTool(toolName: string): boolean {
-  if (toolName === "analyze_project") return true;
-  return withholdGenerationTools && GENERATION_TOOLS.includes(toolName);
+  return !mcpize && (toolName === "analyze_project" || GENERATION_TOOLS.includes(toolName));
 }
 
-/** Returns the names of the tools the remote surface does not serve. */
+/** Names the remote server must withhold before dispatch. */
 export function getLocalOnlyToolNames(): string[] {
   return [...GENERATION_TOOLS, "analyze_project"].filter(isLocalOnlyTool);
 }
