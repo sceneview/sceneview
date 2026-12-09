@@ -115,6 +115,8 @@ class SceneView internal constructor(
     private var assetKeySeq = 0
 
     private val models = mutableListOf<LoadedModel>()
+    /** Flat assets with completed resource uploads, eligible for the shared centering pivot. */
+    private val flatModels = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
     // Includes initial fetch/transcode work, before an asset or resource job exists.
     private val modelLoadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
@@ -184,6 +186,7 @@ class SceneView internal constructor(
         models.removeAll { model ->
             (model.asset == asset).also { if (it) model.superseded = true }
         }
+        if (flatModels.removeAll { it.asset == asset }) autoCenterGate.reset()
         scene.removeEntities(asset.getEntities())
         val job = resourceLoads[asset]
         if (job != null) {
@@ -300,19 +303,17 @@ class SceneView internal constructor(
          * union, exactly like the iOS `contentRoot` Entity. Nodes created
          * through the node factories (`addModelNode`/…) already own their asset
          * root under a pivot, so those are excluded from the flat-content
-         * centering pass via [LoadedModel.nodeOwned].
+         * centering pass.
          */
         var adoptedByContentRoot: Boolean = false
+    }
 
-        /**
-         * `true` when this model's asset root is owned by a scene-graph node
-         * pivot (`addModelNode`/`addGeometryNode`/typed factories) rather than
-         * being flat world-space content. The flat-content centering pass
-         * ([refreshContentCentering]) skips node-owned assets — their framing is
-         * the caller's responsibility through the node transform. Flat
-         * `loadModel` / `addGeometry` content stays `false` and is centred.
-         */
-        var nodeOwned: Boolean = false
+    private fun markModelLoaded(model: LoadedModel, nodeOwned: Boolean) {
+        model.loaded = true
+        if (!nodeOwned) {
+            flatModels.add(model)
+            autoCenterGate.reset()
+        }
     }
 
     /** Orbit camera controller -- initialized when cameraControls is enabled. */
@@ -764,16 +765,8 @@ class SceneView internal constructor(
 
                 val loadedModel = LoadedModel(
                     asset, assetAnimatorOrNull(asset), autoAnimate = autoAnimate, scale = scale,
-                ).apply { this.nodeOwned = modelNode != null }
+                )
                 models.add(loadedModel)
-
-                // A new model changes the content bounds, so the auto-center pass
-                // must re-frame. The #1391-style diagonal-stability gate already
-                // re-frames on every union growth (so a deferred async model is
-                // covered even without this call — that is the #1540 fix), but an
-                // explicit reset still handles content *replacement*: a shrinking
-                // union would otherwise look "stable" and never re-frame.
-                autoCenterGate.reset()
 
                 // Load external resources (textures, buffers) referenced by the glTF.
                 // This is REQUIRED for models to render with correct materials.
@@ -786,8 +779,7 @@ class SceneView internal constructor(
                             // has run. A removed model must never touch its asset.
                             if (!loadedModel.superseded) {
                                 asset.releaseSourceData()
-                                loadedModel.loaded = true
-                                autoCenterGate.reset()
+                                markModelLoaded(loadedModel, nodeOwned = modelNode != null)
                                 console.log("SceneView: Model loaded from $url (${entities.size} entities)")
                                 if (settleLoad()) onLoaded?.invoke(asset)
                             } else {
@@ -804,7 +796,6 @@ class SceneView internal constructor(
                         // own the key. Removed assets were freed by the job itself.
                         if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
                         if (!destroyed) console.error("SceneView: Error loading resources from $url", error)
-                        autoCenterGate.reset()
                         settleLoad(Throwable("Error loading model resources from $url: $error"))
                     },
                 )
@@ -828,7 +819,6 @@ class SceneView internal constructor(
     internal fun releaseModelAsset(node: Node) {
         modelLoadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
         loadedAssets.release(node)
-        autoCenterGate.reset()
         requestRender()
     }
 
@@ -1206,14 +1196,7 @@ class SceneView internal constructor(
                 scene.addEntities(entities)
 
                 val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset))
-                    .apply { this.nodeOwned = nodeOwned }
                 models.add(loadedModel)
-                // Re-arm the auto-center pass — a new primitive grows the union
-                // bounds. The diagonal-stability gate also re-frames on its own
-                // (#1540), but resetting keeps geometry added after a latched
-                // pass consistent with `loadModel`.
-                autoCenterGate.reset()
-
                 // Finalize the asset — loadResources uploads vertex/index buffers to GPU.
                 // Even for self-contained GLBs (no external resources), this step is required.
                 val job = createModelResourceLoad(
@@ -1223,8 +1206,7 @@ class SceneView internal constructor(
                         try {
                             if (!loadedModel.superseded) {
                                 asset.releaseSourceData()
-                                loadedModel.loaded = true
-                                autoCenterGate.reset()
+                                markModelLoaded(loadedModel, nodeOwned = nodeOwned)
                             }
                         } finally {
                             settleGeometry()
@@ -1238,7 +1220,6 @@ class SceneView internal constructor(
                             node.collisionShape = null
                         }
                         if (!destroyed) console.error("SceneView: Error loading geometry resources", error)
-                        autoCenterGate.reset()
                         settleGeometry()
                     },
                 )
@@ -1289,21 +1270,8 @@ class SceneView internal constructor(
         requestRender()
     }
 
-    /**
-     * Read every *fully loaded* asset's asset-space AABB as
-     * [ContentCentering.Aabb]s.
-     *
-     * `getBoundingBox()` reports a degenerate/wrong box until `loadResources()`
-     * has populated the renderables, so a model whose [LoadedModel.loaded] flag
-     * is still `false` is excluded entirely — this is the #1597 fix: the
-     * auto-center pass must never frame the scene on a not-yet-loaded model's
-     * unreadable diagonal. The defensive `try/catch` stays as a second guard.
-     * Shared by [fitToModels] and [refreshContentCentering] so the union-AABB
-     * read happens exactly once per call site instead of being duplicated.
-     */
-    private fun contentBoxes(
-        source: List<LoadedModel> = models,
-    ): List<ContentCentering.Aabb> = source.mapNotNull { model ->
+    /** Asset-space bounds of the flat models ready for automatic centering. */
+    private fun contentBoxes(): List<ContentCentering.Aabb> = flatModels.mapNotNull { model ->
         // #2432: `getBoundingBox()` is asset-space (unscaled). Scale the box
         // by the model's uniform `scale` so the centring offset and
         // auto-dolly use the box the geometry actually renders at — the root
@@ -1450,21 +1418,16 @@ class SceneView internal constructor(
      * Content created through the node factories (`addModelNode` /
      * `addGeometryNode` / typed primitives) already owns its asset root under
      * its own scene-graph pivot; its framing is the caller's responsibility
-     * through the node transform, so those models ([LoadedModel.nodeOwned]) are
+     * through the node transform, so those models are
      * skipped here. Only flat `loadModel` / `addGeometry` world-space content is
      * centred — the exact set the pre-slice-3 pass touched.
      */
-    private fun refreshContentCentering() {
-        if (!autoCenterGate.shouldRun(autoCenterContent, models.isNotEmpty())) return
-
-        // Only flat (non-node-owned) content is auto-centred through the shared
-        // content-root pivot — node-owned assets are framed via their own pivot.
-        val flatModels = models.filter { !it.nodeOwned }
-        if (flatModels.isEmpty()) return
+    private fun refreshContentCentering(): Boolean {
+        if (!autoCenterGate.shouldRun(autoCenterContent, flatModels.isNotEmpty())) return false
 
         // Single union-AABB read, shared with the dolly fit below (#1540 de-dup).
-        val union = ContentCentering.union(contentBoxes(flatModels))
-        val offset = ContentCentering.centeringOffset(union) ?: return
+        val union = ContentCentering.union(contentBoxes())
+        val offset = ContentCentering.centeringOffset(union) ?: return false
 
         // Skip frames where the union diagonal has not moved since the last
         // framed pass — the scene is already settled and the gate will latch.
@@ -1472,7 +1435,7 @@ class SceneView internal constructor(
         val diagonal = ContentCentering.diagonal(union)
         if (!autoCenterGate.shouldFrame(diagonal)) {
             autoCenterGate.recordFraming(diagonal)
-            return
+            return true
         }
 
         // Re-parent every flat asset root under the single content-root pivot
@@ -1527,6 +1490,7 @@ class SceneView internal constructor(
             "SceneView: auto-centered content (offset ${offset[0]}, ${offset[1]}, " +
                 "${offset[2]}, diagonal $diagonal)",
         )
+        return true
     }
 
     /**
@@ -1695,12 +1659,8 @@ class SceneView internal constructor(
             }
         }
 
-        // The auto-center pass runs (and may move content) on any frame where it
-        // is enabled, has content, and has not yet latched. Capture that *before*
-        // running it so the final, latching reframe still counts as activity and
-        // paints. No-op once centered / disabled. Port of iOS #1026 (#1052).
-        val autoCenterActive = autoCenterContent && models.isNotEmpty() && !autoCenterGate.didCenter
-        refreshContentCentering()
+        // A final framing pass still paints on the tick that latches the gate.
+        val autoCenterActive = refreshContentCentering()
 
         // Track animation time. Resolved BEFORE the camera update, which needs
         // the same step: driving the orbit camera off the frame count instead
@@ -1716,9 +1676,7 @@ class SceneView internal constructor(
         // Fan the frame tick out through the retained node tree (#2024) so
         // Node.onFrame overrides can animate. The empty-graph guard keeps the
         // idle rAF tick as lean as #2332 left it — a scene with no nodes pays
-        // one list-isEmpty check. Node mutations that change pixels must call
-        // requestRender() themselves (nodes carry no renderables in slice 1,
-        // so a transform write alone never dirties the frame).
+        // one list-isEmpty check. Transform writes invalidate through the node hook.
         if (sceneGraph.rootNodes.isNotEmpty()) {
             sceneGraph.dispatchFrame(deltaSeconds.toFloat())
         }

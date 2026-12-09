@@ -54,6 +54,46 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun staticCubeStopsSubmittingGpuFramesAndMovingItWakesTheRenderer(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        val cube = f.sceneView.addCubeNode()
+        return cleanup(f, lifecycleTick().then {
+            val originalRaf = window.asDynamic().requestAnimationFrame
+            val originalCancel = window.asDynamic().cancelAnimationFrame
+            var nextFrame: ((Double) -> Unit)? = null
+            var time = 0.0
+            fun tick() {
+                time += 16.0
+                nextFrame!!(time)
+            }
+            window.asDynamic().requestAnimationFrame = { callback: (Double) -> Unit ->
+                nextFrame = callback
+                1
+            }
+            window.asDynamic().cancelAnimationFrame = { _: Int -> Unit }
+            try {
+                assertEquals(1, f.visibleCount())
+                f.sceneView.startRendering()
+                repeat(RenderGate.SETTLE_FRAMES + 1) { tick() }
+                val settled = f.native.submittedFrames.unsafeCast<Int>()
+                assertEquals(RenderGate.SETTLE_FRAMES, settled)
+                repeat(5) { tick() }
+                assertEquals(settled, f.native.submittedFrames.unsafeCast<Int>())
+                cube.position = io.github.sceneview.math.Position(1f, 0f, 0f)
+                tick()
+                assertEquals(settled + 1, f.native.submittedFrames.unsafeCast<Int>())
+                repeat(RenderGate.SETTLE_FRAMES + 5) { tick() }
+                assertEquals(settled + RenderGate.SETTLE_FRAMES, f.native.submittedFrames.unsafeCast<Int>())
+            } finally {
+                f.sceneView.stopRendering()
+                window.asDynamic().requestAnimationFrame = originalRaf
+                window.asDynamic().cancelAnimationFrame = originalCancel
+            }
+        })
+    }
+
+    @Test
     fun destroyingCubeRemovesOnlyItsMeshAndDefersReleaseUntilUploadStops(): Promise<Unit> {
         val f = fixture()
         val first = f.viewer.addCubeNode(1.0)

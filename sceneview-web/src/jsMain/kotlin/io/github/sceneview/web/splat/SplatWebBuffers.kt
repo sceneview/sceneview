@@ -193,31 +193,15 @@ object SplatWebBuffers {
      * may differ from a true z-sort for extreme off-axis pairs, which is visually
      * negligible for alpha compositing).
      *
-     * Implementation note (vs Android): the JVM packs `(distanceBits << 32) | index` into
-     * a primitive `LongArray`. Kotlin/JS emulates `Long`, so that trick would be slower
-     * than a plain comparator here — instead the `IntArray` (an `Int32Array` in JS) is
-     * sorted in place with `TypedArray.prototype.sort` and a distance comparator.
-     *
      * The camera position must be in the **cloud's model space** (i.e. the camera world
      * position transformed by the inverse of the node's world transform) whenever the node
      * is transformed; for an untransformed node, world space is model space.
      */
     fun sortBackToFront(positions: FloatArray, count: Int, camX: Float, camY: Float, camZ: Float): IntArray {
-        require(positions.size >= 3 * count) {
-            "positions must hold 3 floats per splat: expected >= ${3 * count}, was ${positions.size}"
-        }
-        val dist = DoubleArray(count)
-        for (i in 0 until count) {
-            val dx = (positions[i * 3] - camX).toDouble()
-            val dy = (positions[i * 3 + 1] - camY).toDouble()
-            val dz = (positions[i * 3 + 2] - camZ).toDouble()
-            dist[i] = dx * dx + dy * dy + dz * dz
-        }
-        val order = IntArray(count) { it }
-        // Kotlin/JS IntArray IS an Int32Array; its native in-place sort accepts a
-        // comparator. Descending distance = back-to-front (farthest texel first).
-        order.asDynamic().sort { a: Int, b: Int -> dist[b] - dist[a] }
-        return order
+        val sort = createDepthSort(positions, count)
+        sort.begin(camX, camY, camZ, null)
+        while (!sort.step()) { /* Complete the synchronous one-shot API. */ }
+        return sort.order
     }
 
     /**

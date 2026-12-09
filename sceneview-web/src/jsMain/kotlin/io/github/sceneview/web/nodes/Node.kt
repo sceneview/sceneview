@@ -306,6 +306,7 @@ open class Node internal constructor(
             // catchable exception. Symmetric to the [applyLocalTransform] guard.
             if (!isDestroyed) {
                 backend.setParent((value as Node?)?.backend)
+                onInvalidate?.invoke()
             }
         }
 
@@ -374,10 +375,6 @@ open class Node internal constructor(
         _quaternion = result.state.quaternion
         _scale = result.state.scale
         applyLocalTransform()
-        // Keep the on-demand render gate (#2332) alive for the whole
-        // animation — without this an idle scene would render one frame and
-        // freeze mid-interpolation.
-        onInvalidate?.invoke()
         if (result.arrived) smoothTransform = null
     }
 
@@ -440,5 +437,6 @@ open class Node internal constructor(
     private fun applyLocalTransform() {
         if (isDestroyed) return
         backend.setLocalTransform(Transform(_position, _quaternion, _scale))
+        onInvalidate?.invoke()
     }
 }

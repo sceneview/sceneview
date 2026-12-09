@@ -12,6 +12,7 @@ import io.github.sceneview.web.bindings.IndexBuffer
 import io.github.sceneview.web.bindings.Material
 import io.github.sceneview.web.bindings.MaterialInstance
 import io.github.sceneview.web.bindings.VertexBuffer
+import io.github.sceneview.web.splat.SplatOrderWorker
 import io.github.sceneview.web.splat.SplatWebBuffers
 import io.github.sceneview.web.splat.createSplatMaterial
 import io.github.sceneview.web.splat.filamentBox
@@ -74,6 +75,10 @@ class SplatNode internal constructor(
      * orbiting to the far side). Wired by `addSplatNode`.
      */
     var cameraPositionProvider: (() -> Position)? = null
+        set(value) {
+            field = value
+            lastRequestedCameraPosition = null
+        }
 
     // Repaint hook: inherits Node.onInvalidate (#2024 P5b) — the render gate
     // cannot infer a texture re-upload, so re-sorts invoke it explicitly.
@@ -137,7 +142,8 @@ class SplatNode internal constructor(
     /** Instance count currently displayed per batch — `0` means hidden via layer mask. */
     private val batchVisibleCounts: IntArray = IntArray(batches.size) { batches[it].count() }
 
-    private var lastSortCameraPosition: Position? = null
+    private val orderWorker: SplatOrderWorker
+    private var lastRequestedCameraPosition: Position? = null
 
     init {
         // Initial as-loaded order; the first frame with a cameraPositionProvider re-sorts.
@@ -149,7 +155,14 @@ class SplatNode internal constructor(
         val (rotation, scale) = SplatWebBuffers.packRotationScale(splatCloud, textureSize)
         rotationTexture.setImage(filamentEngine, 0, pixelBufferFloat(rotation))
         scaleTexture.setImage(filamentEngine, 0, pixelBufferFloat(scale))
-        uploadOrder(identityOrder)
+        val pixels = SplatWebBuffers.packOrder(identityOrder, textureSize)
+        orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(pixels))
+        orderWorker = SplatOrderWorker(splatCloud.positions, splatCloud.count, pixels) { sorted ->
+            if (!isDestroyed && lastRequestedCameraPosition != null) {
+                orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(sorted))
+                onInvalidate?.invoke()
+            }
+        }
 
         // The shared unit quad ([-1, 1]^2 at z = 0) instanced once per splat.
         quadVertexBuffer = vertexBufferBuilder()
@@ -255,8 +268,8 @@ class SplatNode internal constructor(
 
     /**
      * Re-sorts back-to-front when the camera has moved more than ~1% of the cloud radius
-     * since the last sorted position — the same threshold as the Android node. Runs
-     * synchronously on the frame tick (single-threaded JS).
+     * since the last sorted position — the same threshold as the Android node.
+     * The worker returns the new texture order asynchronously.
      */
     override fun onFrame(deltaTime: Float) {
         super.onFrame(deltaTime)
@@ -265,7 +278,7 @@ class SplatNode internal constructor(
         // Map the camera world position into this node's model space so
         // parented/transformed nodes sort correctly (splat positions are model-space).
         val cameraLocal = worldToLocalPosition(provider(), computeWorldToLocal(worldTransform))
-        val last = lastSortCameraPosition
+        val last = lastRequestedCameraPosition
         if (last != null) {
             val dx = cameraLocal.x - last.x
             val dy = cameraLocal.y - last.y
@@ -273,13 +286,8 @@ class SplatNode internal constructor(
             val threshold = max(boundingRadius * 0.01f, 1e-5f)
             if (dx * dx + dy * dy + dz * dz < threshold * threshold) return
         }
-        lastSortCameraPosition = cameraLocal
-        val order = SplatWebBuffers.sortBackToFront(
-            splatCloud.positions, splatCloud.count,
-            cameraLocal.x, cameraLocal.y, cameraLocal.z
-        )
-        uploadOrder(order)
-        onInvalidate?.invoke()
+        lastRequestedCameraPosition = cameraLocal
+        orderWorker.request(cameraLocal)
     }
 
     private fun buildDataTexture(format: dynamic = formatRgba16f()) = textureBuilder()
@@ -290,10 +298,6 @@ class SplatNode internal constructor(
         .format(format)
         .build(filamentEngine)
 
-    private fun uploadOrder(order: IntArray) {
-        orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(SplatWebBuffers.packOrder(order, textureSize)))
-    }
-
     /**
      * Destroys the batch renderables + entities, this node (via `super`), the material
      * instances, the material, the shared quad buffers, and the shared data textures —
@@ -303,6 +307,7 @@ class SplatNode internal constructor(
      */
     override fun destroy() {
         if (isDestroyed) return
+        orderWorker.dispose()
         // Remove the batch entities from the scene FIRST (the factory's hook) — a
         // destroyed renderable must never be left registered.
         onDetach?.invoke(batchEntities.toTypedArray())

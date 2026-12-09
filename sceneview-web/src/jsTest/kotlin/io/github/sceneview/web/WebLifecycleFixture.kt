@@ -46,7 +46,13 @@ internal class WebLifecycleFixture {
                 },
                 destroyAsset: function(a) { a.free(); f.freed.push('asset'); }, delete: function() {}
             };
+            f.submittedFrames = 0;
+            f.renderer = {
+                beginFrame: function() { return true; }, renderView: function() {},
+                endFrame: function() { f.submittedFrames++; }
+            };
             f.engine = {
+                execute: function() {},
                 getTransformManager: function() { return tm; },
                 getRenderableManager: function() { return rm; },
                 getLightManager: function() { return rm; },
@@ -98,6 +104,9 @@ internal class WebLifecycleFixture {
              'IndexBuffer${'$'}IndexType','RenderableManager${'$'}PrimitiveType'].forEach(function(name) {
                 f.bindings[name] = {};
             });
+            f.bindings['driver${'$'}PixelBufferDescriptor'] = function(length) {
+                this.getBytes = function() { return new Uint8Array(length); };
+            };
             f.bindings['gltfio${'$'}ResourceLoader'] = ResourceLoader;
             f.bindings['gltfio${'$'}StbProvider'] = Provider;
             f.bindings['gltfio${'$'}Ktx2Provider'] = Provider;
@@ -115,7 +124,7 @@ internal class WebLifecycleFixture {
         canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>(),
         engine = native.engine.unsafeCast<Engine>(),
         scene = native.scene.unsafeCast<Scene>(),
-        renderer = js("({})").unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
+        renderer = native.renderer.unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
         view = js("({})").unsafeCast<io.github.sceneview.web.bindings.View>(),
         camera = js("({})").unsafeCast<io.github.sceneview.web.bindings.Camera>(),
         swapChain = js("({})").unsafeCast<io.github.sceneview.web.bindings.SwapChain>(),
