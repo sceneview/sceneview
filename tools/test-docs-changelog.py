@@ -52,9 +52,10 @@ class ChangelogTests(unittest.TestCase):
 
     def test_undated_headings_take_the_github_release_date(self):
         pages = hook.changelog_pages('## 2.3.0\n- Updated rendering.\n')
-        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2025-04-19', pages['changelog.md'])
-        self.assertIn('## 2.3.0 — 2025-04-19', pages['changelog/2.3.md'])
-        self.assertIn('Updated rendering.', pages['changelog.md'])
+        # 2.3.1 to 2.3.4 are on GitHub Releases only: the index dates the group by 2.3.4 and says where they are.
+        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    Updated rendering. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
+        self.assertIn('!!! note\n    2.3.1 to 2.3.4 are maintenance releases', pages['changelog/2.3.md'])
+        self.assertIn('## [2.3.0](https://github.com/sceneview/sceneview/releases/tag/v2.3.0) — 2025-04-19', pages['changelog/2.3.md'])
         # A version with no known date shows none, rather than a placeholder sentence.
         index = hook.changelog_pages('## 1.9.0\n- Updated rendering.\n')['changelog.md']
         self.assertIn('- [SceneView 1.9.x](changelog/1.9.md)\n', index)
@@ -75,7 +76,7 @@ class ChangelogTests(unittest.TestCase):
         versions = re.findall(r'^## (v?\d+\.\d+(?:\.\d+)?)\b', source, re.M)
         output = '\n'.join(text for path, text in pages.items() if path != 'changelog.md')
         for version in versions:
-            self.assertEqual(len(re.findall(r'^## ' + re.escape(version) + r'\b', output, re.M)),
+            self.assertEqual(len(re.findall(r'^## \[?' + re.escape(version) + r'\b', output, re.M)),
                              len(re.findall(r'^## ' + re.escape(version) + r'\b', source, re.M)), version)
         self.assertNotRegex(output, r'#\d{3,}')
         self.assertGreater(len(pages), 50)
@@ -163,9 +164,28 @@ class PublicContentTests(unittest.TestCase):
 
     def test_internal_tooling_is_not_published(self):
         self.assertNotRegex(self.text, r'(?i)CLAUDE\.md|AGENTS\.md|\bworktrees?\b|PostToolUse|Claim Gate|multi-agent|working method'
-                                       r'|GitHub Secrets|Distribution certificate|provisioning profile|\$\{\{|device-QA|Marketplace clone'
+                                       r'|GitHub secrets?\b|Distribution certificate|provisioning profile|\$\{\{|device-QA|Marketplace clone'
                                        r'|visual revert|placeholder items|rebase[- ]rescue|Codex (?:CLI|delegat|prompt)|GA4|version bumper'
-                                       r'|Dependabot|submission packet|scan replay bench')
+                                       r'|Dependabot|submission packet|scan replay bench|_API_KEY\b[^.\n]*\bsecret|merge grader|agent jobs'
+                                       r'|content gate|PR-review gate|self-hosted\b[^.\n]*\brunner|/issue-batch|\bpre-push\b|\bmutants?\b'
+                                       r'|\bfork (?:PRs?|pull requests?)\b|\bQA pass\b|\[skip ci\]|\bThe gateway\b')
+        # Notes whose first sentence reads as public but whose text is about the maintainers' automation.
+        for sentence in ('Claude now starts some work without being asked.', 'A dispatched review used to review the wrong code entirely.',
+                         'The weekly community-metrics PR no longer carries `[skip ci]` in its commit subject.',
+                         '`ARCORE_API_KEY` GitHub secret present', 'The merge grader was being loaded', 'Add pre-push quality gate script.',
+                         '/issue-batch skill rewritten', 'self-hosted macOS runner', '24 mutants'):
+            self.assertNotIn(sentence, self.text)
+        h = hook.highlight
+        self.assertIsNone(h('- Claude now starts some work without being asked. `issue-intake.yml` gains a\n  trigger on new issues.'))
+        self.assertIsNone(h('- A dispatched review used to review the wrong code entirely. `actions/checkout` checked out main.'))
+        self.assertIsNone(h('- The weekly community-metrics PR no longer carries `[skip ci]` in its commit subject. `CI Gate` is required.'))
+        self.assertIsNone(h('- **The event-driven agent jobs now carry daily budgets.** Details.'))
+        self.assertIsNone(h('- **Fork pull requests no longer route to the self-hosted macOS runner.** Details.'))
+        # A library change keeps its highlight when its detail only says how it was checked.
+        self.assertEqual(h('- **HitResultNode defaults to plane-only.** Caught by the device-QA pass; `ARScene.kt` updated.'),
+                         'HitResultNode defaults to plane-only.')
+        self.assertEqual(h('- `ViewNode.WindowManager.resume()` now arms the retry listener. It reddened the Render Tests workflow.'),
+                         '`ViewNode.WindowManager.resume()` now arms the retry listener.')
         self.assertNotRegex(self.text, r'(?m)^### (?:Infrastructure|Follow-up|Tested|What\'s still in flight|Developer tooling)')
         source = ('## v4.0.0 — 2026-04-12\n### Follow-up issues filed during the rebase rescue\n- Port the dragon demo.\n'
                   '### Infrastructure\n- 21 GitHub Secrets configured.\n### Tested\n- Ran on a Pixel 9.\n'
@@ -184,7 +204,19 @@ class PublicContentTests(unittest.TestCase):
         self.assertEqual(h('- **Asset-pack module dropped** ([`c2fe9010`](https://github.com/sceneview/sceneview/commit/c2fe9010)) — 186 MB saved.'),
                          'Asset-pack module dropped — 186 MB saved.')
         self.assertEqual(h('- Thanks to @someone for [#820](u), [#821](u) and [#2574](u).'), 'Thanks to @someone for their contributions.')
-        self.assertNotRegex(self.text, r',,|\(\s*[,;)]|\bpart of \)|\bFixed,|\(see \)|\bvia \)|\. —|\b[a-f0-9]{7,40}\b(?<=\d[a-f0-9]{6})(?=\))')
+        prose = re.sub(r'`[^`\n]*`', '`code`', self.text)
+        # A call such as "vibrate()" keeps its parentheses on the index, where code is plain text.
+        self.assertNotRegex(prose, r',,|(?<!\w)\(\s*[,;)]|\bpart of \)|\bFixed,|\(see \)|\bvia \)|\. —|\b[a-f0-9]{7,40}\b(?<=\d[a-f0-9]{6})(?=\))|\b(?:pre|post)- (?!and )|\bat \[\]')
+        # Code keeps its own punctuation, and a commit in a code span is a reference like any other.
+        self.assertEqual(h('- The parameter `currentVersion: @escaping () -> String? = bundleVersion` was losing isolation ([#9](u)).'),
+                         'The parameter `currentVersion: @escaping () -> String? = bundleVersion` was losing isolation.')
+        self.assertIn('`ARSceneView(sceneUnderstanding = ...)`', h('- arsceneview: new `ARSceneView(sceneUnderstanding = ...)` parameter groups four flags.'))
+        self.assertEqual(h('- Bump Compose BOM to `2026.05.01` (commit `6a2b4b4d1`).'), 'Bump Compose BOM to `2026.05.01`.')
+        self.assertEqual(h('- DemoRouter compile — breakage since `2556c467` fixed.'), 'DemoRouter compile — breakage fixed.')
+        # A sentence that leans on the reference it loses is not published.
+        self.assertIsNone(h('- The caveat pointed readers at\n  [#3072], which tracks another problem.'))
+        self.assertIsNone(h('- #2855 moved the phone class to set v2.'))
+        self.assertIsNone(h('- **Frames are re-captured from a post-#2897 build**, clearing the caveat.'))
 
     def test_labels_join_their_detail_cleanly(self):
         h = hook.highlight
@@ -195,6 +227,81 @@ class PublicContentTests(unittest.TestCase):
         self.assertIn('for `.3mf`, `.glb` and `.gltf`', h('- The app is now an "Open with" target for `.3mf`, `.glb` and `.gltf` — prints open in 3D.'))
         self.assertIn('`com.google.ar.sceneform.*`', self.pages['changelog/3.0.md'])
         self.assertNotRegex(self.text, r'[a-z]\.(?:3mf|glb|gltf),|\b\w+\. \+ ')
+
+    def test_cuts_keep_code_quotes_and_parentheses_whole(self):
+        h = hook.highlight
+        # A long label-and-clause bullet is not cut inside a code span, a quote or a parenthesis.
+        long_tail = ' More detail follows here.' * 12
+        self.assertEqual(h('- **iOS ARSceneView(groundingShadows:)** — entities placed in `onTapOnPlane` now get RealityKit\'s '
+                           '`GroundingShadowComponent(castsShadow: true)` automatically.' + long_tail),
+                         'iOS ARSceneView(groundingShadows:) — entities placed in `onTapOnPlane` now get RealityKit\'s '
+                         '`GroundingShadowComponent(castsShadow: true)` automatically.')
+        # A clause that only quotes the maintainers' QA notes, in French, leaves the label alone.
+        self.assertEqual(h('- **First-paint black screen** ([`5cae550a`](u)) — QA pass on 2026-05-11 flagged "Demos noires sur first '
+                           'paint (Camera Controls) — ~5-10s pendant lesquels l\'écran est noir". `LightingDemo` already had a scrim.' + long_tail),
+                         'First-paint black screen.')
+        self.assertEqual(h('- Reworked the Android demo app after a full QA pass: Floor and Wall placement are one entry.'),
+                         'Reworked the Android demo app: Floor and Wall placement are one entry.')
+        # A full stop inside a parenthesis does not end the sentence.
+        self.assertEqual(h('- UI migrated: `RootScreen.kt` (4 tab labels), `ArViewTab.kt` (full launcher screen. Status messages). Next.'),
+                         'UI migrated: `RootScreen.kt` (4 tab labels), `ArViewTab.kt` (full launcher screen. Status messages).')
+        # "'s #N" credits work only when the reference ends the phrase.
+        self.assertEqual(h('- ios-demo: demos render with an image-based light, matching `ModelViewerDemo`\'s #2114 IBL fix.'),
+                         'ios-demo: demos render with an image-based light, matching `ModelViewerDemo`\'s IBL fix.')
+        self.assertEqual(h('- The skybox paints the HDR (ported from [@radcli14](https://github.com/radcli14)\'s [#1](u)).'),
+                         'The skybox paints the HDR (ported from [@radcli14](https://github.com/radcli14)\'s work).')
+        # The label alone stays when the detail joined to it is maintainer detail.
+        self.assertEqual(h('- **Android Auto sample: SceneView Drive** — `samples/android-auto-demo` shows SceneView as an Android Auto app.'),
+                         'Android Auto sample: SceneView Drive.')
+        # A note whose own marks never close is not published, and code spans pair from the left.
+        self.assertIsNone(h('- Fixed the "unterminated quote in a note.'))
+        self.assertEqual(h('- `SceneView` / `ARSceneView` now share one renderer.'), '`SceneView` / `ARSceneView` now share one renderer.')
+        for path, page in self.pages.items():
+            for line in page.splitlines():
+                if line.startswith(('- ', '## ', '### ', '    ')):
+                    self.assertTrue(hook.balanced(line), f'{path}: {line}')
+        # The pages are in English; "façade" is an English word.
+        self.assertNotRegex(self.text.replace('façade', 'facade'),
+                            r'\b(?:les|des|sur|pour|avec|une|est|sont|dans|pendant|lesquels|noires?|refonte|déjà|être)\b|[éèêàçùûôîï]')
+
+    def test_versions_link_their_github_release_only_when_it_has_notes(self):
+        # release.yml publishes each version's CHANGELOG.md section as its release notes; a few releases have none.
+        for version in ('4.50.0', '4.46.0', '4.41.0', '4.33.0', '3.5.0', '4.0.7', '4.0.3', '4.0.1', '4.36.0', '3.1.0'):
+            self.assertNotIn(f'releases/tag/v{version})', self.text, version)
+            self.assertRegex(self.text, r'(?m)^## v?' + re.escape(version) + r'(?: — |$)', version)
+        for version in ('4.79.0', '4.0.0', '3.0.0', '2.3.0'):
+            self.assertRegex(self.text, r'(?m)^## \[v?' + re.escape(version) + r'\]\(https://github\.com/sceneview/sceneview/releases/tag/v'
+                             + re.escape(version) + r'\) — ', version)
+        source = (Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text()
+        for version in hook.NO_RELEASE_NOTES | set(hook.UNPUBLISHED):
+            self.assertRegex(source, r'(?m)^## v?' + re.escape(version) + r'\b', version)
+        # No page promises that GitHub lists every change.
+        self.assertNotRegex(self.text, r'(?i)every change|full (?:release )?notes')
+
+    @unittest.skipUnless(__import__('os').environ.get('CHANGELOG_CHECK_RELEASES'), 'set CHANGELOG_CHECK_RELEASES=1 to ask GitHub')
+    def test_release_list_matches_github(self):
+        import json
+        import subprocess
+        out = subprocess.run(['gh', 'api', 'repos/sceneview/sceneview/releases?per_page=100', '--paginate', '--jq',
+                              '.[] | select(.draft | not) | {tag: .tag_name, body: (.body // "")}'],
+                             capture_output=True, text=True, check=True).stdout
+        bodies = {r['tag']: r['body'] for r in map(json.loads, out.splitlines())}
+        source = (Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text()
+        empty = set()
+        for version in re.findall(r'(?m)^## v?(\d+\.\d+\.\d+(?:-[\w.]+)?)\b', source):
+            body = re.sub(r'<!--.*?-->|^\*\*Full Changelog\*\*:[^\n]*', '', bodies.get('v' + version, ''), flags=re.S | re.M)
+            if not body.strip() and version not in hook.UNPUBLISHED:
+                empty.add(version)
+        self.assertEqual(empty, set(hook.NO_RELEASE_NOTES))
+
+    def test_descriptions_never_need_html_escaping(self):
+        page = hook.changelog_pages('## v4.9.0 — 2026-12-02\n- **Load "quoted" models** with <tags> & more.\n')['changelog/4.9.md']
+        description = re.search(r'(?m)^description: "(.*)"$', page)[1]
+        self.assertNotRegex(description, r'["<>&]|\\"')
+        for path, page in self.pages.items():
+            self.assertNotRegex(re.search(r'(?m)^description: "(.*)"$', page)[1], r'["<>&]|\\"', path)
+        with self.assertRaises(ValueError):
+            hook.front_matter('Changelog', 'A & B')
 
     def test_public_wording(self):
         h = hook.highlight
@@ -210,11 +317,11 @@ class PublicContentTests(unittest.TestCase):
         source = ('## v4.1.0 — iOS V1 honest + Android rendering uplift (2026-05-11)\n### New — Rerun\n- **Rerun bridge** streams AR frames.\n'
                   '### Fixed\n- Fixed a crash on resume.\n### New — Bridge\n- **Swift bridge** matches Kotlin.\n')
         page = hook.changelog_pages(source)['changelog/4.1.md']
-        self.assertIn('## v4.1.0 — 2026-05-11\n', page)
+        self.assertIn('## [v4.1.0](https://github.com/sceneview/sceneview/releases/tag/v4.1.0) — 2026-05-11\n', page)
         self.assertNotIn('honest', page)
         self.assertEqual(page.count('### New'), 1)
         self.assertIn('- Rerun bridge streams AR frames.\n- Swift bridge matches Kotlin.', page)
-        self.assertNotRegex(self.text, r'(?m)^## v?\d+\.\d+\.\d+(?:-[\w.]+)? — (?!\d{4}-\d{2}-\d{2}$)')
+        self.assertNotRegex(self.text, r'(?m)^## \[?v?\d+\.\d+\.\d+(?:-[\w.]+)?(?:\]\([^)]+\))? — (?!\d{4}-\d{2}-\d{2}$)')
         for page_text in self.pages.values():
             for release in re.split(r'(?m)^## ', page_text)[1:]:
                 categories = re.findall(r'(?m)^### (.+)$', release)
