@@ -60,9 +60,10 @@ test('docs pages agree with each other, with the code and with the site', () => 
   assert.match(mkdocs, /API \(AR — arsceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/arsceneview\//);
   // The docs home links both generated references, not the 3D module alone.
   assert.match(read('docs/docs/index.md'), /api\/sceneview\/latest\/arsceneview\//);
-  // CONTRIBUTING.md (published as /docs/contributing/) names the AGP the build really uses.
-  const agp = read('gradle/libs.versions.toml').match(/^agp = "([^"]+)"/m)[1];
-  assert.equal(read('CONTRIBUTING.md').match(/the build uses AGP ([\d.]+)/)[1], agp);
+  // CONTRIBUTING.md (published as /docs/contributing/) points at the version catalog instead of
+  // pinning an AGP patch release that Dependabot bumps every few weeks.
+  assert.doesNotMatch(read('CONTRIBUTING.md'), /\b(?:AGP|Android Gradle Plugin) \d+\.\d+\.\d+/);
+  assert.match(read('CONTRIBUTING.md'), /`agp` in\s+`gradle\/libs\.versions\.toml`/);
   // The quickstart's "entire app" passes every loader it creates.
   const quickstartApp = read('docs/docs/quickstart.md').match(/class MainActivity[\s\S]*?```/)[0];
   if (/val environmentLoader =/.test(quickstartApp)) assert.match(quickstartApp, /environmentLoader = environmentLoader/);
