@@ -27,7 +27,6 @@
     "tools",
     "assets",
     "agents/sceneview-ios",
-    "mcp/demo",
     "mcp/packages"
   ],
   "excludeFiles": [
