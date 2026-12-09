@@ -64,7 +64,7 @@ class SupportBillingTest {
     @Test fun alreadyOwnedInCallbackShowsPending() = recoverOwned(atLaunch = false, pending = true)
 
     private fun recoverOwned(atLaunch: Boolean, pending: Boolean) {
-        ShadowSupportBillingClient.owned = listOf(purchase(pending))
+        ShadowSupportBillingClient.owned = listOf(supportPurchase(pending))
         ShadowSupportBillingClient.launchCode = if (atLaunch) BillingResponseCode.ITEM_ALREADY_OWNED else BillingResponseCode.OK
         val events = mutableListOf<AnalyticsEvent>()
         val session = SupportPromptAnalyticsSession(SupportPromptSource.Home, events::add)
@@ -98,7 +98,7 @@ class SupportBillingTest {
     @Test
     fun consumeFailureReportsFailedAndTheOwnedPurchaseCanBeRecovered() {
         ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
-        val paid = purchase()
+        val paid = supportPurchase()
         SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(paid))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SupportBilling.Outcome.Failed, SupportBilling.outcome)
@@ -109,41 +109,47 @@ class SupportBillingTest {
         SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ITEM_ALREADY_OWNED), null)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SupportBilling.Outcome.Thanks, SupportBilling.outcome)
-    }
-
-    @Test
-    fun thanksWinsOverLaterCallbacksUntilCleared() {
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase()))
-        shadowOf(Looper.getMainLooper()).idle()
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ERROR), null)
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase(pending = true)))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(SupportBilling.Outcome.Thanks, SupportBilling.outcome)
         SupportBilling.clearOutcome()
         assertEquals(null, SupportBilling.outcome)
     }
 
     @Test
+    fun thanksWinsOverLaterCallbacksUntilCleared() {
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
+        shadowOf(Looper.getMainLooper()).idle()
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ERROR), null)
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase(pending = true)))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(SupportBilling.Outcome.Thanks, SupportBilling.outcome)
+        SupportBilling.clearOutcome()
+        assertEquals(SupportBilling.Outcome.Pending, SupportBilling.outcome)
+    }
+
+    @Test
     fun donationConfirmedAfterClosingTheSheetShowsAThankYouToast() {
         SupportBilling.sheetVisible = false
-        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase()))
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("Thank you for your donation!", ShadowToast.getTextOfLatestToast())
     }
-
-    private fun purchase(pending: Boolean = false) = Purchase(
-        """{"productId":"support_tiny","purchaseToken":"test-token","purchaseState":${if (pending) 4 else 0}}""",
-        "test-signature",
-    )
 }
+
+internal fun supportPurchase(pending: Boolean = false) = Purchase(
+    """{"productId":"support_tiny","purchaseToken":"test-token","purchaseState":${if (pending) 4 else 0}}""",
+    "test-signature",
+)
 
 internal fun billingResult(code: Int): BillingResult = BillingResult.newBuilder().setResponseCode(code).build()
 
 internal fun resetSupportBillingForTest() {
     ShadowSupportBillingClient.owned = emptyList()
     ShadowSupportBillingClient.launchCode = BillingResponseCode.OK
+    ShadowSupportBillingClient.detailsCode = BillingResponseCode.OK
+    ShadowSupportBillingClient.ownedCode = BillingResponseCode.OK
     ShadowSupportBillingClient.consumeCode = BillingResponseCode.OK
     ShadowSupportBillingClient.consumptions = 0
+    ShadowSupportBillingClient.deliverOwned = { it() }
+    ShadowSupportBillingClient.deliverConsumption = { it() }
     ReflectionHelpers.setField(
         SupportBilling, "client", Shadow.newInstanceOf(Class.forName("com.android.billingclient.api.BillingClientImpl")),
     )
@@ -180,26 +186,32 @@ class ShadowSupportBillingClient {
                     "description":"A one-time donation to SceneView","oneTimePurchaseOfferDetails":{
                     "formattedPrice":"$0.99","priceAmountMicros":990000,"priceCurrencyCode":"USD"}}""",
             )
+        val products = if (detailsCode == BillingResponseCode.OK) listOf(product) else emptyList()
         listener.onProductDetailsResponse(
-            billingResult(BillingResponseCode.OK), QueryProductDetailsResult.create(listOf(product), emptyList()),
+            billingResult(detailsCode),
+            QueryProductDetailsResult.create(products, emptyList()),
         )
     }
 
     @Implementation
     fun queryPurchasesAsync(params: QueryPurchasesParams, listener: PurchasesResponseListener) {
-        listener.onQueryPurchasesResponse(billingResult(BillingResponseCode.OK), owned)
+        deliverOwned { listener.onQueryPurchasesResponse(billingResult(ownedCode), owned) }
     }
 
     @Implementation
     fun consumeAsync(params: ConsumeParams, listener: ConsumeResponseListener) {
         consumptions++
-        listener.onConsumeResponse(billingResult(consumeCode), params.purchaseToken)
+        deliverConsumption { listener.onConsumeResponse(billingResult(consumeCode), params.purchaseToken) }
     }
 
     companion object {
         var owned: List<Purchase> = emptyList()
         var launchCode = BillingResponseCode.OK
+        var detailsCode = BillingResponseCode.OK
+        var ownedCode = BillingResponseCode.OK
         var consumeCode = BillingResponseCode.OK
         var consumptions = 0
+        var deliverOwned: (() -> Unit) -> Unit = { it() }
+        var deliverConsumption: (() -> Unit) -> Unit = { it() }
     }
 }

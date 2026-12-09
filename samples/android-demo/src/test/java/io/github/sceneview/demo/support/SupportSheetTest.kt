@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -218,35 +219,78 @@ class SupportSheetTest {
 
     @Test
     fun failedPlayDonationNeverOffersAnotherPaymentChannel() {
-        val availability = mutableStateOf(SupportBilling.Availability.Ready)
-        val outcome = mutableStateOf<SupportBilling.Outcome?>(null)
-        rule.setContent {
-            SceneViewDemoTheme {
-                SupportSheetContent(
-                    mode = SupportSheetMode.About, availability = availability.value, prices = prices,
-                    inFlight = null, outcome = outcome.value,
-                    onTierClick = {
-                        if (outcome.value == SupportBilling.Outcome.Failed) {
-                            outcome.value = null
-                            availability.value = SupportBilling.Availability.Unavailable
-                        } else {
-                            outcome.value = SupportBilling.Outcome.Failed
-                        }
-                    },
-                    onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
-                )
-            }
-        }
+        showAboutSheet()
+        ShadowSupportBillingClient.launchCode = BillingResponseCode.ERROR
         rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
-        for (play in SupportBilling.Availability.entries) {
-            rule.runOnIdle { availability.value = play }
-            rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
-            assertNoExternalDonationLinks()
-        }
-        rule.runOnIdle { availability.value = SupportBilling.Availability.Ready }
+        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
+        ShadowSupportBillingClient.launchCode = BillingResponseCode.BILLING_UNAVAILABLE
         rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
         rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
         assertNoExternalDonationLinks()
+    }
+
+    @Test fun delayedOwnedPurchaseAtLaunchKeepsLinksHidden() = checkDelayedRecovery(atLaunch = true)
+
+    @Test fun delayedOwnedPurchaseInCallbackKeepsLinksHidden() = checkDelayedRecovery(atLaunch = false)
+
+    private fun checkDelayedRecovery(atLaunch: Boolean) {
+        showAboutSheet()
+        lateinit var finishOwnedQuery: () -> Unit
+        lateinit var finishConsumption: () -> Unit
+        ShadowSupportBillingClient.detailsCode = BillingResponseCode.ERROR
+        ShadowSupportBillingClient.owned = listOf(supportPurchase())
+        ShadowSupportBillingClient.deliverOwned = { finishOwnedQuery = it }
+        ShadowSupportBillingClient.deliverConsumption = { finishConsumption = it }
+        if (atLaunch) ShadowSupportBillingClient.launchCode = BillingResponseCode.ITEM_ALREADY_OWNED
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        if (!atLaunch) rule.runOnIdle {
+            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ITEM_ALREADY_OWNED), null)
+        }
+
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        assertNoExternalDonationLinks()
+        rule.runOnIdle { finishOwnedQuery() }
+        assertNoExternalDonationLinks()
+        rule.runOnIdle { finishConsumption() }
+        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test
+    fun reopeningAboutKeepsThePurchaseWarningUntilPlayConfirmsNothingIsOwned() {
+        val visible = showAboutSheet()
+        ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
+        rule.runOnIdle {
+            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
+        }
+        val warning = rule.onNodeWithText("Check your Google Play purchase history", substring = true)
+        warning.assertExists()
+        rule.onNode(isDialog()).performTouchInput { click(Offset(1f, 1f)) }
+        warning.assertDoesNotExist()
+
+        ShadowSupportBillingClient.detailsCode = BillingResponseCode.ERROR
+        ShadowSupportBillingClient.ownedCode = BillingResponseCode.SERVICE_UNAVAILABLE
+        rule.runOnIdle { visible.value = true }
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        warning.assertExists()
+        assertNoExternalDonationLinks()
+
+        ShadowSupportBillingClient.ownedCode = BillingResponseCode.OK
+        rule.runOnIdle { SupportBilling.connect(ApplicationProvider.getApplicationContext()) }
+        warning.assertDoesNotExist()
+        rule.onNodeWithText("Donate on Open Collective").assertExists()
+        rule.onNodeWithText("Donate on GitHub Sponsors").assertExists()
+    }
+
+    private fun showAboutSheet(): MutableState<Boolean> {
+        val visible = mutableStateOf(true)
+        rule.setContent {
+            SceneViewDemoTheme {
+                if (visible.value) SupportSheet(mode = SupportSheetMode.About, onDismiss = { visible.value = false })
+            }
+        }
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed().assertIsEnabled()
+        return visible
     }
 
     private fun assertNoExternalDonationLinks() {

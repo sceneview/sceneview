@@ -49,7 +49,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,6 +124,7 @@ fun SupportSheet(
             },
             prices = SupportBilling.qaPrices ?: SupportBilling.prices.mapValues { (_, details) -> details.formattedPrice() },
             inFlight = SupportBilling.inFlight,
+            isReconciling = SupportBilling.isReconciling,
             outcome = SupportBilling.outcome,
             onTierClick = { tier ->
                 context.findActivity()?.let { SupportBilling.buy(it, tier, analytics) }
@@ -162,13 +162,11 @@ internal fun SupportSheetContent(
     onOptOut: () -> Unit,
     onDone: () -> Unit,
     arPlacement: Boolean = false,
+    isReconciling: Boolean = false,
 ) {
     val navigationBars = WindowInsets.navigationBars.asPaddingValues()
     var selectedTier by rememberSaveable { mutableStateOf<SupportTier?>(null) }
-    // Play clears the outcome on retry. A later outage cannot resolve the earlier donation.
-    val failed = outcome == SupportBilling.Outcome.Failed
-    var previouslyFailed by rememberSaveable { mutableStateOf(failed) }
-    if (failed && !previouslyFailed) SideEffect { previouslyFailed = true }
+    val purchaseInProgress = inFlight != null || isReconciling
     val state = supportSheetState(availability, prices, outcome, selectedTier)
     Column(
         modifier = Modifier
@@ -198,8 +196,10 @@ internal fun SupportSheetContent(
                     mode = mode,
                     state = state,
                     arPlacement = arPlacement,
-                    inFlight = inFlight,
-                    failed = failed || previouslyFailed,
+                    purchaseInProgress = purchaseInProgress,
+                    failed = outcome == SupportBilling.Outcome.Failed && inFlight == null,
+                    showExternalLinks = availability == SupportBilling.Availability.Unavailable &&
+                        !purchaseInProgress && outcome == null,
                     onSelectTier = { selectedTier = it },
                     onTierClick = onTierClick,
                     onExternalDonationClick = onExternalDonationClick,
@@ -216,8 +216,9 @@ private fun SupportAsk(
     mode: SupportSheetMode,
     state: SupportSheetState,
     arPlacement: Boolean,
-    inFlight: String?,
+    purchaseInProgress: Boolean,
     failed: Boolean,
+    showExternalLinks: Boolean,
     onSelectTier: (SupportTier) -> Unit,
     onTierClick: (SupportTier) -> Unit,
     onExternalDonationClick: (DonationChannel) -> Unit,
@@ -242,7 +243,7 @@ private fun SupportAsk(
                 state.selected?.let { selected ->
                     Button(
                         onClick = { onTierClick(selected.tier) },
-                        enabled = inFlight == null,
+                        enabled = !purchaseInProgress,
                         modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
                     ) {
                         Text(stringResource(R.string.support_donate, selected.price), textAlign = TextAlign.Center)
@@ -256,13 +257,13 @@ private fun SupportAsk(
                         SupportTierTile(
                             offer = offer,
                             selected = offer == state.selected,
-                            enabled = inFlight == null,
+                            enabled = !purchaseInProgress,
                             onClick = { onSelectTier(offer.tier) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
                 }
-                if (inFlight != null) {
+                if (purchaseInProgress) {
                     LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 Text(
@@ -279,7 +280,7 @@ private fun SupportAsk(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                if (!failed && inFlight == null) {
+                if (showExternalLinks) {
                     ExternalDonationLinks(onClick = onExternalDonationClick)
                 }
             }
@@ -293,7 +294,7 @@ private fun SupportAsk(
             }
             SupportSheetAction.Thanks, SupportSheetAction.Pending -> Unit
         }
-        if (failed && inFlight == null) {
+        if (failed) {
             Text(
                 stringResource(R.string.support_failed),
                 style = MaterialTheme.typography.bodySmall,

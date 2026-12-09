@@ -5,6 +5,8 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.android.billingclient.api.BillingClient
@@ -30,6 +32,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
 /** Contribution amounts in ascending order; an unlisted Play product is optional. */
@@ -70,8 +74,22 @@ object SupportBilling : PurchasesUpdatedListener {
     var inFlight: String? by mutableStateOf(null)
         private set
 
-    var outcome: Outcome? by mutableStateOf(null)
-        private set
+    // A reconnect and a purchase callback can overlap. Keep queued work in flight too.
+    private val purchaseMutex = Mutex()
+    private var reconciliationCount by mutableIntStateOf(0)
+    internal val isReconciling: Boolean get() = reconciliationCount > 0
+
+    private val unresolvedPurchases = mutableStateMapOf<String, Outcome>()
+    // An already-owned response has no token. A callback without an active checkout
+    // also has no product ID, so only a later owned query can identify that purchase.
+    private var unverifiedProducts by mutableStateOf(emptySet<String?>())
+    private var sheetOutcome: Outcome? by mutableStateOf(null)
+    val outcome: Outcome?
+        get() = sheetOutcome ?: when {
+            unverifiedProducts.isNotEmpty() || Outcome.Failed in unresolvedPurchases.values -> Outcome.Failed
+            Outcome.Pending in unresolvedPurchases.values -> Outcome.Pending
+            else -> null
+        }
 
     /** Set by [SupportSheet] while it is composed: where a purchase result can be shown. */
     internal var sheetVisible: Boolean = false
@@ -103,7 +121,7 @@ object SupportBilling : PurchasesUpdatedListener {
                     return@launch
                 }
             }
-            refresh(billing)
+            reconcile { refresh(billing) }
         }
     }
 
@@ -122,7 +140,16 @@ object SupportBilling : PurchasesUpdatedListener {
         return false
     }
 
-    private suspend fun refresh(billing: BillingClient, silent: Boolean = true) {
+    private suspend fun reconcile(work: suspend () -> Unit) {
+        reconciliationCount++
+        try {
+            purchaseMutex.withLock { work() }
+        } finally {
+            reconciliationCount--
+        }
+    }
+
+    private suspend fun refresh(billing: BillingClient, silent: Boolean = true, productId: String? = null) {
         val products = SupportTier.entries.map {
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(it.productId)
@@ -144,9 +171,9 @@ object SupportBilling : PurchasesUpdatedListener {
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
         )
         if (owned.billingResult.responseCode == BillingResponseCode.OK) {
-            handle(owned.purchasesList, silent = silent)
+            handle(owned.purchasesList, silent = silent, fromOwnedQuery = true)
         } else if (!silent) {
-            report(Outcome.Failed)
+            unverifiedProducts += productId
         }
     }
 
@@ -154,7 +181,6 @@ object SupportBilling : PurchasesUpdatedListener {
     internal fun buy(activity: Activity, tier: SupportTier, analytics: SupportPromptAnalyticsSession) {
         val billing = client ?: return
         val details = prices[tier.productId] ?: return
-        outcome = null
         inFlight = tier.productId
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
@@ -170,7 +196,7 @@ object SupportBilling : PurchasesUpdatedListener {
             if (supportBillingUnavailable(result.responseCode)) {
                 availability = Availability.Unavailable
             } else if (result.responseCode == BillingResponseCode.ITEM_ALREADY_OWNED) {
-                scope.launch { refresh(billing, silent = false) }
+                scope.launch { reconcile { refresh(billing, silent = false, productId = tier.productId) } }
             } else if (result.responseCode != BillingResponseCode.USER_CANCELED) {
                 report(Outcome.Failed)
             }
@@ -180,31 +206,35 @@ object SupportBilling : PurchasesUpdatedListener {
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
         val list = purchases.orEmpty().toList()
         scope.launch {
+            val productId = inFlight
             inFlight = null
-            when (result.responseCode) {
-                BillingResponseCode.OK -> handle(list, silent = false)
-                else -> {
-                    when (result.responseCode) {
-                        BillingResponseCode.BILLING_UNAVAILABLE, BillingResponseCode.FEATURE_NOT_SUPPORTED -> {
-                            availability = Availability.Unavailable
-                        }
-                        // Recover the owned payment in this sheet, including pending payments.
-                        BillingResponseCode.ITEM_ALREADY_OWNED -> client?.let { refresh(it, silent = false) }
-                        BillingResponseCode.USER_CANCELED -> Unit
-                        else -> report(Outcome.Failed)
+            reconcile {
+                when (result.responseCode) {
+                    BillingResponseCode.OK -> handle(list, silent = false)
+                    BillingResponseCode.BILLING_UNAVAILABLE, BillingResponseCode.FEATURE_NOT_SUPPORTED -> {
+                        availability = Availability.Unavailable
                     }
+                    BillingResponseCode.ITEM_ALREADY_OWNED -> client?.let { refresh(it, silent = false, productId = productId) }
+                    BillingResponseCode.USER_CANCELED -> Unit
+                    else -> report(Outcome.Failed)
                 }
             }
         }
     }
 
-    private suspend fun handle(purchases: List<Purchase>, silent: Boolean) {
+    private suspend fun handle(purchases: List<Purchase>, silent: Boolean, fromOwnedQuery: Boolean = false) {
         val ours = purchases.filter { p -> p.products.any { id -> SupportTier.entries.any { it.productId == id } } }
+        if (fromOwnedQuery) {
+            // A purchase callback only includes updates. Only the inventory can retire missing tokens.
+            unresolvedPurchases.keys.retainAll(ours.map { it.purchaseToken }.toSet())
+            unverifiedProducts = emptySet()
+        }
+        if ((fromOwnedQuery || ours.isNotEmpty()) && sheetOutcome == Outcome.Failed) clearOutcome()
         for (purchase in ours) {
             when (purchase.purchaseState) {
                 Purchase.PurchaseState.PURCHASED -> consume(purchase, silent)
-                Purchase.PurchaseState.PENDING -> if (!silent) report(Outcome.Pending)
-                else -> Unit
+                Purchase.PurchaseState.PENDING -> unresolvedPurchases[purchase.purchaseToken] = Outcome.Pending
+                else -> unresolvedPurchases[purchase.purchaseToken] = Outcome.Failed
             }
         }
     }
@@ -213,12 +243,14 @@ object SupportBilling : PurchasesUpdatedListener {
         val billing = client ?: return
         val result = billing.consumePurchase(ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build())
         if (result.billingResult.responseCode == BillingResponseCode.OK) {
+            unresolvedPurchases.remove(purchase.purchaseToken)
+            unverifiedProducts -= purchase.products.toSet()
             SupportPrompt.onSupported()
             // A purchase found at start-up (a pending payment Play confirmed while the
             // app was closed) is consumed quietly: no sheet pops up on its own to thank.
             if (!silent) report(Outcome.Thanks)
         } else {
-            report(Outcome.Failed)
+            unresolvedPurchases[purchase.purchaseToken] = Outcome.Failed
             Log.w(TAG, "consume: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
         }
     }
@@ -230,21 +262,20 @@ object SupportBilling : PurchasesUpdatedListener {
      */
     private fun report(value: Outcome) {
         if (sheetVisible) {
-            // The thank-you stays until Done, even if a later callback reports another state.
-            if (outcome != Outcome.Thanks) outcome = value
+            if (sheetOutcome != Outcome.Thanks) sheetOutcome = value
         } else if (value == Outcome.Thanks) {
             appContext?.let { Toast.makeText(it, R.string.support_thanks_toast, Toast.LENGTH_LONG).show() }
         }
     }
 
-    /** The sheet closed: its next opening starts from the amounts again. */
+    /** Dismiss the presentation while retaining purchases that Play still needs to reconcile. */
     fun clearOutcome() {
-        outcome = null
+        sheetOutcome = null
     }
 
     /** Debug QA (`--es support_qa thanks`): the thank-you state, without a purchase. */
     internal fun forceOutcome(value: Outcome) {
-        outcome = value
+        sheetOutcome = value
     }
 
     /**
