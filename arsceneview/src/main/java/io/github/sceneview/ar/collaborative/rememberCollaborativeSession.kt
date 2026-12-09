@@ -3,6 +3,7 @@ package io.github.sceneview.ar.collaborative
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 
@@ -21,7 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
  * closes the [transport] when the composable leaves the tree, or when a
  * different [transport] instance is passed. Pass `false` when the transport
  * outlives the composable (e.g. a Nearby Connections link shared by several
- * screens). The value read is the one of the latest recomposition.
+ * screens). Each transport uses the last flag supplied for it.
  *
  * Changing [displayName] or [poseRateHz] replaces the session — the previous
  * one is stopped, the new one started — on the **same** transport: the
@@ -77,7 +78,7 @@ public fun rememberCollaborativeSession(
     // session says `bye` and unsubscribes first, and only then is the transport
     // closed. Keyed on the transport alone: a session rebuilt for a new
     // displayName / poseRateHz must not close the transport it still uses.
-    val closeTransport by rememberUpdatedState(closeTransportOnDispose)
+    val closeTransport by key(transport) { rememberUpdatedState(closeTransportOnDispose) }
     DisposableEffect(transport) {
         onDispose {
             if (closeTransport) {

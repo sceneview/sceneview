@@ -225,6 +225,29 @@ class RememberCollaborativeSessionTest {
     }
 
     @Test
+    fun swappingTransportAndOwnershipTogether_closesOnlyTheOwnedTransport() {
+        closeTransportOnDispose = false
+        setContent()
+        val owned = SpyTransport(hub.join("owned"))
+
+        composeRule.runOnIdle {
+            transport = owned
+            closeTransportOnDispose = true
+        }
+        composeRule.runOnIdle {
+            assertEquals(0, spy.closeCount.get())
+            assertEquals(0, owned.closeCount.get())
+            transport = spy
+            closeTransportOnDispose = false
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, owned.closeCount.get())
+        assertEquals(0, owned.subscriptionsAtClose)
+        assertMessagesFlow()
+    }
+
+    @Test
     fun anotherTransport_closesTheFormerOnce_afterItsSessionStopped() {
         setContent()
         val first = currentSession()
