@@ -11,6 +11,7 @@
 #   out-dir     created if needed; receives the complete package
 #   bundle-dir  where `:sceneview-web:jsBrowserProductionWebpack` wrote
 #               sceneview-web.js (default: build/kotlin-webpack/js/productionExecutable)
+# The matching Filament glue comes from the Kotlin/JS build's build/js/node_modules.
 #
 # It never publishes anything.
 set -euo pipefail
@@ -37,6 +38,13 @@ FILAMENT_VERSION="$(sed -nE 's/.*npm\("filament", *"([^"]+)"\).*/\1/p' "$MODULE_
   exit 1
 }
 
+FILAMENT_DIR="$REPO_ROOT/build/js/node_modules/filament"
+INSTALLED_VERSION="$(node -p 'require(process.argv[1]).version' "$FILAMENT_DIR/package.json")"
+[[ "$INSTALLED_VERSION" == "$FILAMENT_VERSION" ]] || {
+  echo "assemble-package: expected filament $FILAMENT_VERSION, found $INSTALLED_VERSION" >&2
+  exit 1
+}
+
 mkdir -p "$OUT_DIR"
 cp "$BUNDLE_DIR/sceneview-web.js" "$OUT_DIR/sceneview-web.js"
 if [[ -f "$BUNDLE_DIR/sceneview-web.js.map" ]]; then
@@ -44,6 +52,9 @@ if [[ -f "$BUNDLE_DIR/sceneview-web.js.map" ]]; then
 fi
 # The entry point that really exports the declared API (see npm/index.js).
 cp "$MODULE_DIR/npm/index.js" "$OUT_DIR/index.js"
+# Keep the adapter in the same scope as the live Filament binding. The CDN
+# continues to use the original classic script, where that binding is global.
+cat "$FILAMENT_DIR/filament.js" "$MODULE_DIR/npm/filament-browser-footer.js" > "$OUT_DIR/filament-browser.js"
 # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit a `.d.ts`
 # from `@JsExport` by default and the API surface is small enough that a
 # hand-maintained file is cheaper than wiring dtsGenerator. See #946.
@@ -61,6 +72,7 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
     description: "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
     // `index.js` re-exports the API by name for `import` / `require`.
     main: "index.js",
+    browser: { filament: "./filament-browser.js", fs: false, path: false, crypto: false },
     types: "sceneview-web.d.ts",
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.
     jsdelivr: "sceneview-web.js",

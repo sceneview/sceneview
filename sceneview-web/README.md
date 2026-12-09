@@ -68,11 +68,15 @@ import { modelViewer } from "sceneview-web";
 const viewer = await modelViewer("scene-canvas", "model.glb");
 ```
 
-The package depends on `filament` at the matching version, so there is no script tag to
-add. Filament still downloads `filament.wasm` at runtime: copy
-`node_modules/filament/filament.wasm` next to your built script (a classic `<script>`
-bundle looks in its own folder) or next to the page (an ES-module bundle resolves it
-against the page URL).
+Vite and webpack 5 select the package's browser copy of Filament.js. The entry
+initializes the renderer on the first viewer call. Serve the matching WASM file
+from the installed `filament` dependency with the MIME type `application/wasm`.
+
+- **Vite** — copy `node_modules/filament/filament.wasm` to `public/filament.wasm`.
+  The ES module fetches it relative to the page URL.
+- **webpack 5** — for a classic script bundle, copy the same file next to the
+  emitted script, for example to `dist/filament.wasm` beside `dist/bundle.js`.
+
 The import also sets the `sceneview` global, the same object the CDN bundle registers.
 
 > TypeScript declarations ship with the package (`sceneview-web.d.ts`): the named imports
