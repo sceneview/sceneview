@@ -13,7 +13,7 @@
   // docs, a home-page scene asset to the home page.
   var RETIRED = [
     [/^\/docs\/(screenshots|assets\/images)\//, '/docs/'],
-    [/^\/(assets\/home\/scene|assets\/demos|environments\/places|environments\/sky)\//, '/'],
+    [/^\/(assets\/home\/scene|environments\/places|environments\/sky)\/|^\/assets\/demos\/materials\.webp$/, '/'],
   ];
 
   function target(pathname, search, hash) {

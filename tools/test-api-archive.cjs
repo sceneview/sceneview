@@ -101,7 +101,7 @@ test('a removed site asset goes to the docs or the home page', () => {
     assert.equal(archive.run(w.win), 'redirect', from);
     assert.deepEqual(w.replaced, [to], from);
   }
-  for (const other of ['/docs/quickstart/missing', '/environments/neutral_ibl.ktx.bak', '/assets/brand/x.png']) {
+  for (const other of ['/assets/demos/typo.webp', '/docs/quickstart/missing', '/environments/neutral_ibl.ktx.bak', '/assets/brand/x.png']) {
     const w = stubWindow(`https://sceneview.dev${other}`);
     assert.equal(archive.run(w.win), null, other);
   }
