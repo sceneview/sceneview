@@ -48,10 +48,8 @@ then the file signature, then the filename extension. A PNG named `.webp`
 therefore loads as PNG when the model omits `mimeType`.
 
 Use self-contained models for GLB, `ModelSource.Bytes` and `ModelSource.Url`.
-The viewer passes a texture with a primary PNG or JPEG source to Filament as
-declared. Filament can log `Missing texture provider for image/webp` for an
-optional WebP image. If a material references a texture whose only source is
-WebP, the cause passed to `onError` names the texture index and suggests PNG or JPEG.
+A texture available only as WebP does not render on desktop. Include a PNG or
+JPEG source for that texture.
 
 ## Run the sample
 

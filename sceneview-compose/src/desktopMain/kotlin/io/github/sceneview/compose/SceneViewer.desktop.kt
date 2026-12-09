@@ -38,8 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.Base64
 import kotlin.math.sqrt
 import io.github.erkko68.filament.compose.scene.CameraState as FilamentCameraState
@@ -270,12 +268,10 @@ private fun ModelSource.loadDescription(): String = when (this) {
     is ModelSource.Url -> "downloading $url"
 }
 
-private suspend fun loadModelBytes(model: ModelSource): ByteArray = withContext(Dispatchers.IO) {
-    when (model) {
-        is ModelSource.Asset -> loadDesktopAsset(model.path)
-        is ModelSource.Bytes -> prepareDesktopModel(model.bytes)
-        is ModelSource.Url -> prepareDesktopModel(fetchModelBytes(model.url))
-    }
+private suspend fun loadModelBytes(model: ModelSource): ByteArray = when (model) {
+    is ModelSource.Asset -> withContext(Dispatchers.IO) { loadDesktopAsset(model.path) }
+    is ModelSource.Bytes -> model.bytes
+    is ModelSource.Url -> withContext(Dispatchers.IO) { fetchDesktopModelBytes(model.url) }
 }
 
 internal fun loadDesktopAsset(
@@ -287,39 +283,20 @@ internal fun loadDesktopAsset(
     return prepareDesktopModel(bytes) { uri -> DesktopAssets.bytes(resolveSibling(folder, uri), loader) }
 }
 
-/** Check material textures before handing the model to gltfio. Only bundled .gltf files embed siblings. */
-internal fun prepareDesktopModel(bytes: ByteArray, readSibling: ((String) -> ByteArray)? = null): ByteArray {
-    val glb = bytes.isGlb()
-    val json = if (glb) glbJson(bytes) ?: return bytes else JsonValue(bytes, 0, bytes.size)
-    val model = json.fields()
-    val usedImages = materialImageSources(model)
-    val resolve = if (glb) null else readSibling
+/** Embeds relative buffer and image URIs in bundled glTF JSON. GLB bytes pass straight through. */
+internal fun prepareDesktopModel(bytes: ByteArray, readSibling: (String) -> ByteArray): ByteArray {
+    if (bytes.isGlb()) return bytes
     var copied = 0
     val output = ByteArrayOutputStream()
     // Visit the arrays in document order so only the URI values need to be spliced.
-    for ((name, array) in model) {
+    for ((name, array) in JsonValue(bytes, 0, bytes.size).fields()) {
         if (name != "images" && name != "buffers") continue
-        if (resolve == null && (name == "buffers" || usedImages.isEmpty())) continue
-        for ((index, entry) in array.elements().withIndex()) {
-            val texture = if (name == "images") usedImages[index] else null
-            if (texture == null && resolve == null) continue
+        for (entry in array.elements()) {
             val fields = entry.fields()
-            val value = fields["uri"]
-            val uri = value?.uriHeaderOrPath()
-            val declared = fields["mimeType"]?.string()
-            if (texture != null && declared.equals("image/webp", ignoreCase = true)) unsupportedWebp(texture)
-            if (uri.isNullOrEmpty()) continue
-            val relative = !RESOURCE_URI_SCHEME.containsMatchIn(uri)
-            val path = if (relative) percentDecode(uri) else uri
-            val data = if (relative) resolve?.invoke(path) else null
-            val type = when {
-                name == "buffers" -> BINARY_MIME
-                declared != null -> declared
-                uri.startsWith("data:", ignoreCase = true) -> uri.substring(5).substringBefore(';').substringBefore(',')
-                else -> imageType(path, data ?: byteArrayOf())
-            }
-            if (texture != null && type.equals("image/webp", ignoreCase = true)) unsupportedWebp(texture)
-            if (data == null) continue
+            val value = fields["uri"] ?: continue
+            val path = value.relativePath() ?: continue
+            val data = readSibling(path)
+            val type = if (name == "buffers") BINARY_MIME else fields["mimeType"]?.string() ?: imageType(path, data)
             output.write(bytes, copied, value.start + 1 - copied)
             output.write("data:$type;base64,".encodeToByteArray())
             Base64.getEncoder().wrap(output).use { it.write(data) }
@@ -330,51 +307,6 @@ internal fun prepareDesktopModel(bytes: ByteArray, readSibling: ((String) -> Byt
     output.write(bytes, copied, bytes.size - copied)
     return output.toByteArray()
 }
-
-private fun glbJson(bytes: ByteArray): JsonValue? {
-    if (bytes.size < GLB_JSON_OFFSET) return null
-    val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-    val length = header.getInt(12)
-    if (header.getInt(4) != 2 || header.getInt(8) != bytes.size || header.getInt(16) != GLB_JSON_CHUNK ||
-        length !in 0..(bytes.size - GLB_JSON_OFFSET)
-    ) return null
-    return JsonValue(bytes, GLB_JSON_OFFSET, GLB_JSON_OFFSET + length)
-}
-
-/** Map each image that a material needs to the texture index to report in onError. */
-private fun materialImageSources(model: Map<String, JsonValue>): Map<Int, Int> = buildMap {
-    val textures = model["textures"]?.elements().orEmpty()
-    for (index in materialTextures(model["materials"])) {
-        val texture = textures.getOrNull(index)?.fields() ?: continue
-        val extensions = texture["extensions"]?.fields().orEmpty()
-        if (extensions.any { (name, value) -> name != WEBP_EXTENSION && value.fields()["source"]?.index() != null }) {
-            continue
-        }
-        val source = texture["source"]?.index()
-        if (source != null) {
-            putIfAbsent(source, index)
-        } else if (extensions[WEBP_EXTENSION]?.fields()?.get("source")?.index() != null) {
-            unsupportedWebp(index)
-        }
-    }
-}
-
-private fun materialTextures(materials: JsonValue?): Set<Int> = buildSet {
-    fun collect(fields: Map<String, JsonValue>) {
-        for ((name, value) in fields) {
-            if (name.endsWith("Texture")) value.fields()["index"]?.index()?.let(::add)
-        }
-    }
-    for (material in materials?.elements().orEmpty()) {
-        val fields = material.fields()
-        collect(fields)
-        collect(fields["pbrMetallicRoughness"]?.fields().orEmpty())
-        fields["extensions"]?.fields()?.values?.forEach { collect(it.fields()) }
-    }
-}
-
-private fun unsupportedWebp(index: Int): Nothing =
-    throw IllegalArgumentException("Desktop texture $index requires WebP. Export the texture as PNG or JPEG.")
 
 private fun imageType(path: String, data: ByteArray): String =
     when {
@@ -398,17 +330,17 @@ private fun ByteArray.matches(offset: Int, vararg signature: Int): Boolean =
 private class JsonValue(val bytes: ByteArray, val start: Int, val end: Int) {
     fun fields(): Map<String, JsonValue> = children('{').toMap()
     fun elements(): List<JsonValue> = children('[').map { it.second }.toList()
-    fun index(): Int? = bytes.decodeToString(start, end).toIntOrNull()
     fun string(limit: Int = end - start): String? =
         if (end > start + 1 && charAt(start) == '"') {
             unescapeJson(bytes.decodeToString(start + 1, start + 1 + minOf(limit, end - start - 2)))
         } else null
 
-    // A JSON character can occupy six bytes as a Unicode escape. Even an escaped data
-    // URI needs only this prefix to identify WebP, regardless of the embedded payload.
-    fun uriHeaderOrPath(): String? {
-        val prefix = string(limit = "data:image/webp;".length * 6) ?: return null
-        return if (prefix.startsWith("data:", ignoreCase = true)) prefix else string()
+    fun relativePath(): String? {
+        // Skip embedded data without copying its payload. Each character can be a six-byte JSON escape.
+        if (string(limit = "data:".length * 6)?.startsWith("data:", ignoreCase = true) == true) return null
+        val uri = string() ?: return null
+        if (uri.isEmpty() || RESOURCE_URI_SCHEME.containsMatchIn(uri)) return null
+        return percentDecode(uri)
     }
 
     private fun charAt(index: Int) = bytes[index].toInt().toChar()
@@ -570,10 +502,7 @@ private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError)
     onError?.invoke(SceneViewerError(what, cause))
 }
 
-private const val GLB_JSON_OFFSET = 20
-private const val GLB_JSON_CHUNK = 0x4e4f534a
 private const val BINARY_MIME = "application/octet-stream"
-private const val WEBP_EXTENSION = "EXT_texture_webp"
 private const val HEX_RADIX = 16
 private const val UNICODE_ESCAPE_DIGITS = 4
 private const val PERCENT_ESCAPE_LENGTH = 3

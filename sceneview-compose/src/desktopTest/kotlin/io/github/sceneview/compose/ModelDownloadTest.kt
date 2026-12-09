@@ -1,5 +1,6 @@
 package io.github.sceneview.compose
 
+import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -7,10 +8,13 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -29,9 +33,44 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModelDownloadTest {
+
+    @Test
+    fun aThirdDownloadWaitsForAnActiveBodyToFinish() = runBlocking {
+        val permits = Semaphore(2)
+        val requests = Channel<HttpExchange>(Channel.UNLIMITED)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/model.glb") { exchange ->
+            exchange.sendResponseHeaders(200, 1)
+            requests.trySend(exchange)
+        }
+        server.start()
+        try {
+            withTimeout(5_000) {
+                val downloads = List(3) {
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        fetchDesktopModelBytes("http://127.0.0.1:${server.address.port}/model.glb", permits)
+                    }
+                }
+                val first = requests.receive()
+                val second = requests.receive()
+                assertEquals(0, permits.availablePermits)
+                assertNull(withTimeoutOrNull(250) { requests.receive() }, "a third connection opened at capacity")
+
+                first.use { it.responseBody.write(1) }
+                val third = requests.receive()
+                second.use { it.responseBody.write(1) }
+                third.use { it.responseBody.write(1) }
+                for (download in downloads) assertContentEquals(byteArrayOf(1), download.await())
+                assertEquals(2, permits.availablePermits)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
 
     @Test
     fun cancellingAStalledHttpBodyClosesTheConnection() = runBlocking {
@@ -40,7 +79,7 @@ class ModelDownloadTest {
             val reader = CompletableDeferred<Thread>()
             val download = async(modelDownloadDispatcher) {
                 reader.complete(Thread.currentThread())
-                fetchModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
+                fetchDesktopModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
             }
             server.accept().use { socket ->
                 socket.soTimeout = 5_000
@@ -83,7 +122,7 @@ class ModelDownloadTest {
             val cookies = CookieManager()
             cookies.put(url, mapOf("Set-Cookie" to listOf("session=signed-in; Path=/models/")))
             CookieHandler.setDefault(cookies)
-            assertContentEquals(body, fetchModelBytes(url.toString()))
+            assertContentEquals(body, fetchDesktopModelBytes(url.toString()))
         } finally {
             CookieHandler.setDefault(previous)
             server.stop(0)

@@ -47,8 +47,7 @@ class DesktopAssetTest {
     fun anEmbeddedImageKeepsItsMimeType() {
         val png = resource("models/multifile/textures/checker.png")
         val gltf = """
-            {"materials":[{"normalTexture":{"index":0}}],"textures":[{"source":3}],
-             "images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"image/jpeg"},
+            {"images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"image/jpeg"},
                        {"uri":"signature"},{"uri":"misnamed.webp"},{"uri":"unknown.JPG"}]}
         """.trimIndent().encodeToByteArray()
         val names = mutableListOf<String>()
@@ -59,67 +58,6 @@ class DesktopAssetTest {
         assertEquals(listOf("checker.png", "declared", "signature", "misnamed.webp", "unknown.JPG"), names)
         assertEquals(listOf("image/png", "image/jpeg", "image/png", "image/png", "image/jpeg"), images.map { it.first })
         assertContentEquals(png, images[3].second)
-    }
-
-    @Test
-    fun onlyTexturesReferencedByMaterialsRequireWebpSupport() {
-        fun model(texture: Int) = """
-            {"images":[{"uri":"data:image/png;base64,AA=="},{"uri":"data:image/webp;base64,AA=="}],
-             "textures":[{"source":0},{"extensions":{"EXT_texture_webp":{"source":1}}}],
-             "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":$texture}},
-                           "extras":{"normalTexture":{"index":1}}}]}
-        """.trimIndent().encodeToByteArray()
-        val unused = model(0)
-        assertSame(unused, prepareDesktopModel(unused))
-        val error = assertFailsWith<IllegalArgumentException> { prepareDesktopModel(model(1)) }
-        assertTrue("texture 1 requires WebP" in error.message.orEmpty())
-        assertTrue("PNG or JPEG" in error.message.orEmpty())
-    }
-
-    @Test
-    fun referencedCoreWebpImagesAreReportedForGltfAndGlb() {
-        val material = """{"extensions":{"KHR_materials_clearcoat":{"clearcoatTexture":{"index":0}}}}"""
-        val gltf = """{"materials":[$material],"textures":[{"source":0}],"images":[{"uri":"data:image/webp;base64,AA=="}]}"""
-        val json = """{"materials":[$material],"textures":[{"source":0}],"images":[{"bufferView":0,"mimeType":"image/webp"}]}"""
-        for (model in listOf(gltf.encodeToByteArray(), glb(json, byteArrayOf(0, 1, 2, 3)))) {
-            val error = assertFailsWith<IllegalArgumentException> { prepareDesktopModel(model) }
-            assertTrue("texture 0 requires WebP" in error.message.orEmpty())
-        }
-    }
-
-    @Test
-    fun aWebpSignatureTakesPrecedenceOverTheFilename() {
-        val gltf = """
-            {"materials":[{"emissiveTexture":{"index":0}}],"textures":[{"source":0}],"images":[{"uri":"image.jpg"}]}
-        """.trimIndent().encodeToByteArray()
-        val error = assertFailsWith<IllegalArgumentException> {
-            prepareDesktopModel(gltf) { "RIFF0000WEBP".encodeToByteArray() }
-        }
-        assertTrue("texture 0 requires WebP" in error.message.orEmpty())
-    }
-
-    @Test
-    fun texturesWithACoreImageArePassedThrough() {
-        for (type in listOf("png", "jpeg")) {
-            val json = """
-                {"extensionsUsed":["EXT_texture_webp"], "materials":[{"normalTexture":{"index":0}}],
-                 "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}],
-                 "images":[{"uri":"data:image/webp;base64,AA=="},{"uri":"data:image/$type;base64,AA=="}]}
-            """.trimIndent()
-            for (model in listOf(json.encodeToByteArray(), glb(json, byteArrayOf(0, 1, 2, 3)))) {
-                assertSame(model, prepareDesktopModel(model) { error("Unexpected lookup for $it") })
-            }
-        }
-    }
-
-    @Test
-    fun aTextureWithAnotherExtensionSourceIsPassedThrough() {
-        val model = """
-            {"materials":[{"normalTexture":{"index":0}}],
-             "textures":[{"extensions":{"EXT_texture_webp":{"source":0},"KHR_texture_basisu":{"source":1}}}],
-             "images":[{"bufferView":0,"mimeType":"image/webp"},{"bufferView":1,"mimeType":"image/ktx2"}]}
-        """.trimIndent().encodeToByteArray()
-        assertSame(model, prepareDesktopModel(model))
     }
 
     @Test
