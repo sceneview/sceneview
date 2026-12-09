@@ -620,3 +620,82 @@ test('view.html gates model download behind SVSceneGate.wait before fetching und
   await new Promise(setImmediate);
   assert.deepEqual(fetches, ['https://example.com/sofa.glb']);
 });
+
+test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
+  const shopify = read('shopify/index.html');
+  assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(shopify, /<script src="\/assets\/scene-gate\.js" defer><\/script>/);
+  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js" defer><\/script>/);
+  assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
+  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
+    assert.ok(shopify.includes(needle), `missing ${needle}`);
+  }
+});
+
+test('shopify-demo initializes QR, switches products, handles bfcache, and builds concierge mailto', async () => {
+  const mkEl = (init = {}) => {
+    const events = {};
+    const attrs = {};
+    return Object.assign({
+      value: '', textContent: '', innerHTML: '', src: '', alt: '', clientWidth: 480, clientHeight: 360,
+      dataset: {},
+      classList: { add(){}, remove(){} },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(type, cb) { events[type] = cb; },
+      querySelector: sel => sel === 'canvas' ? canvas : poster,
+      events, attrs,
+    }, init);
+  };
+  const poster = mkEl();
+  const canvas = mkEl();
+  const slot = mkEl();
+  const dims = mkEl();
+  const status = mkEl();
+  const qrBox = mkEl();
+  const arLink = mkEl();
+  const conciergeStatus = mkEl();
+  const form = mkEl();
+  const inputs = {
+    'concierge-store': mkEl({ value: 'https://artwall.example' }),
+    'concierge-product': mkEl({ value: 'https://artwall.example/products/print' }),
+    'concierge-category': mkEl({ value: 'Wall art & framed prints' }),
+    'concierge-dims': mkEl({ value: '60 x 90 cm' }),
+  };
+  const pills = ['armchair', 'sofa', 'chair'].map((model, i) => mkEl({ dataset: { model }, attrs: { 'aria-pressed': String(i === 0) } }));
+  const byId = {
+    'shopify-demo': slot, 'shopify-concierge-form': form, 'shopify-concierge-status': conciergeStatus,
+    'shopify-demo-dims': dims, 'shopify-demo-status': status, 'shopify-qr-box': qrBox, 'shopify-ar-link': arLink,
+    ...inputs,
+  };
+  const winEvents = {};
+  let observed = 0, disconnected = 0, observerCb;
+  class IO { constructor(cb) { observerCb = cb; } observe() { observed++; } disconnect() { disconnected++; } }
+  const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
+  const gate = { still: () => false, async wait(){}, async load(){} };
+  win.SVSceneGate = gate;
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  runInNewContext(read('shopify/shopify-demo.js'), {
+    document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
+    window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },
+    encodeURIComponent, Promise, Boolean, String, Math, Array,
+  });
+  assert.equal(observed, 1);
+  assert.equal(dims.textContent, '78 × 84 × 82 cm');
+  assert.match(arLink.getAttribute('href'), /rivet_aiden_armchair_homepage_meshopt\.glb/);
+  pills[1].events.click();
+  assert.equal(dims.textContent, '218 × 92 × 84 cm');
+  assert.equal(pills[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(pills[0].getAttribute('aria-pressed'), 'false');
+  assert.match(arLink.getAttribute('href'), /VelvetSofa\.glb/);
+  form.events.submit({ preventDefault(){} });
+  assert.match(win.location.href, /^mailto:hello@sceneview\.dev\?/);
+  assert.match(win.location.href, /artwall\.example/);
+  assert.match(conciergeStatus.textContent, /email app should open/i);
+  winEvents.pagehide({ persisted: true });
+  assert.equal(disconnected, 1);
+  winEvents.pageshow({ persisted: true });
+  assert.equal(observed, 2);
+  observerCb([{ isIntersecting: true }]);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+});
