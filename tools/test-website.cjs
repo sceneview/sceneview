@@ -1143,7 +1143,8 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
   const box = {min: JSON.parse(entry[1]), max: JSON.parse(entry[2])};
   for (const k of ['min', 'max']) box[k].forEach((v, i) => assert.ok(Math.abs(v - baked[k][i]) < 1e-3, `${k}[${i}]`));
   const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'))
-    + html.slice(html.indexOf('      function loadModel(url, name, credit) {'), html.indexOf('      // ---- Credits (#3214)'));
+    + html.slice(html.indexOf('      function loadModel(url, name, credit) {'), html.indexOf('      // ---- Credits (#3214)'))
+    + html.slice(html.indexOf('      function applyStudio() {'), html.indexOf('      function setStudioOn('));
   const events = {}, calls = [];
   const elements = {
     'anim-model-select': {value: 'animated_dragon.glb', selectedIndex: 0, options: [{text: 'Animated dragon'}]},
@@ -1155,10 +1156,12 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
     playAnimation: () => calls.push(['playAnimation']), stopAnimation: () => calls.push(['stopAnimation']),
     getCameraOrbit: () => ({angle: 0.8, height: 2.9, radius: 15.8, target: [0, 0.4, -1], fov: 30}),
     setCameraOrbit: orbit => calls.push(['setCameraOrbit', orbit]), frameModel: () => calls.push(['frameModel']),
+    setStudio: theme => calls.push(['setStudio', theme]),
   };
   const context = {document: {getElementById: id => elements[id]}, sceneViewInstance: viewer, MODEL_BASE: 'models/',
     canvas: {clientWidth: 1090, clientHeight: 800}, setCaption() {}, currentModelName: '', console, Math,
-    framedOnClip: false, showChip() {}, hideChip() {}, curatedFrontYaw() {}, autoRotate: true, setTimeout,
+    framedOnClip: null, showChip() {}, hideChip() {}, curatedFrontYaw() {}, autoRotate: true, setTimeout,
+    studioOn: true, studioSuspended: false, currentTheme: () => 'light',
     curatedEntry: url => url === 'models/animated_dragon.glb' ? {name: 'Animated dragon', author: 'a', license: 'l', animationBounds: box} : {name: 'Butterfly', author: 'a', license: 'l'}};
   runInNewContext(code + '\nsetupAnimation();', context);
   events.play(); await new Promise(setImmediate);
@@ -1171,8 +1174,14 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
   const sweep = Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2;
   const halfHeight = (box.max[1] - box.min[1]) / 2;
   assert.ok(halfHeight / (orbit.radius - sweep) <= Math.tan(15 * Math.PI / 180) + 1e-9, String(orbit.radius));
+  // The Studio switch frames the rest pose again: the flight keeps its framing.
+  calls.length = 0; context.studioOn = false; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio', 'setCameraOrbit']);
+  assert.deepEqual(calls[1][1], orbit);
   events.stop();
   assert.deepEqual(calls.slice(-2).map(c => c[0]), ['stopAnimation', 'frameModel']);
+  calls.length = 0; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio']);
   // A clip that stays in place (the butterfly) keeps the viewer's own framing.
   calls.length = 0; elements['anim-model-select'].value = 'animated_butterfly.glb';
   events.play(); await new Promise(setImmediate);

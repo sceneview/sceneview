@@ -1251,6 +1251,8 @@
       function applyStudio() {
         if (!sceneViewInstance) return;
         sceneViewInstance.setStudio(studioOn && !studioSuspended ? currentTheme() : false);
+        // Turning the studio on or off frames the rest pose: a clip in flight keeps its path.
+        if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
       }
 
       function setStudioOn(on) {
@@ -1406,9 +1408,9 @@
 
       // The name of the model on screen, for the caption.
       var currentModelName = null;
-      // True while the Animation tab frames a clip's whole path (see setupAnimation);
+      // The bounds of the clip the Animation tab frames whole (see setupAnimation), or null;
       // any other model load frames its own rest pose and clears it.
-      var framedOnClip = false;
+      var framedOnClip = null;
 
       /** Name and credit on the 3D view. `credit` may be empty. */
       function setCaption(name, credit) {
@@ -1421,7 +1423,7 @@
 
       function loadModel(url, name, credit) {
         if (!sceneViewInstance) return;
-        framedOnClip = false;
+        framedOnClip = null;
         showChip('Loading ' + (name || 'model') + '...');
         var frontYaw = curatedFrontYaw(url);
         var entry = curatedEntry(url);
@@ -2137,8 +2139,8 @@
               setCaption(currentModelName, entry ? entry.author + ' · ' + entry.license : '');
               sceneViewInstance.playAnimation(0, loop);
               // loadModel() framed the rest pose; a clip that travels gets its whole path.
-              framedOnClip = !!(entry && entry.animationBounds);
-              if (framedOnClip) frameAnimationBounds(entry.animationBounds, 0.85);
+              framedOnClip = (entry && entry.animationBounds) || null;
+              if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
               status.textContent = 'Playing — clip 0' + (loop ? ' (looping)' : '');
             })
             .catch(function(err) {
@@ -2152,7 +2154,7 @@
           if (!sceneViewInstance) return;
           sceneViewInstance.stopAnimation();
           // Back on the rest pose: frame it again, as on load.
-          if (framedOnClip) { sceneViewInstance.frameModel(); framedOnClip = false; }
+          if (framedOnClip) { sceneViewInstance.frameModel(); framedOnClip = null; }
           status.textContent = 'Stopped — rest pose.';
         });
       }
