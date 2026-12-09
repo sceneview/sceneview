@@ -359,7 +359,7 @@ test('single gallery selector and shared model URLs update selection, code and a
   assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
   assert.match(f.sceneCode.textContent, /viewer.setCameraOrbit/);
   assert.match(f.sceneCode.textContent, /sceneview.createViewer/);
-  assert.match(f.sceneCode.textContent, /viewer.destroy/);
+  assert.match(f.sceneCode.textContent, /viewer\.dispose\(\)/);
   assert.doesNotMatch(f.sceneCode.textContent, /\d+\.\d{4,}|SceneView\.create|viewer.setOrbitLimits/);
   await f.win.__spatial.load('https://sceneview.dev/web-demo/models/vespa_et3.glb');
   assert.equal(f.choice.value,'vespa');assert.match(f.credit.textContent,/Nadia Ribitis/);
@@ -391,13 +391,18 @@ test('copyable Web examples use the actual package exports, with numeric orbit a
   const declaration = execFileSync('git', ['show', 'HEAD:sceneview-web/sceneview-web.d.ts'], {encoding:'utf8'});
   const entry = execFileSync('git', ['show', 'HEAD:sceneview-web/src/jsMain/kotlin/io/github/sceneview/web/Main.kt'], {encoding:'utf8'});
   const exported = new Set([...entry.matchAll(/api\["(\w+)"\]/g)].map(m=>m[1]));
-  const methods = new Set([...declaration.matchAll(/^  (\w+)\(/gm)].map(m=>m[1]));
+  // Only the SceneViewer interface: NodeHandle's destroy() is not a viewer method.
+  const viewerDeclaration = declaration.match(/^export interface SceneViewer \{([\s\S]*?)^\}/m)[1];
+  const methods = new Set([...viewerDeclaration.matchAll(/^  (\w+)\(/gm)].map(m=>m[1]));
+  assert.ok(methods.has('dispose') && !methods.has('destroy'));
   const f = await fixture();
   const snippets = [f.sceneCode.textContent, plain(read('playground.html').match(/<code id="playground-code">([\s\S]*?)<\/code>/)[1])];
   const web = read('web.html');
   for (const [,html] of web.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) snippets.push(plain(html));
+  snippets.push(plain(read('index.html').match(/<code id="home-web-code">([\s\S]*?)<\/code>/)[1]));
   for (const code of snippets) {
-    assert.doesNotMatch(code, /\bSceneView\.(?:modelViewer|create)\(|viewer\.(?:dispose|setOrbitLimits)\(/);
+    assert.doesNotMatch(code, /src="…|"…\//, 'copyable code must not contain elided paths');
+    assert.doesNotMatch(code, /\bSceneView\.(?:modelViewer|create)\(|viewer\.(?:destroy|setOrbitLimits)\(/);
     for (const [,name] of code.matchAll(/\bsceneview\.(\w+)\(/g)) assert.ok(exported.has(name), name);
     for (const [,name] of code.matchAll(/\bviewer\.(\w+)\(/g)) assert.ok(methods.has(name), name);
   }

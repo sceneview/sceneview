@@ -94,7 +94,7 @@ with *partial* transparency comes back with rounding error in its low-alpha texe
 textures round-trip exactly.
 
 **Fix for both:** re-encode the model's textures to PNG, JPEG, or KTX2, e.g.
-`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress png`, or re-export from
+`npx @gltf-transform/cli png model.glb out.glb --formats webp` (re-encodes the WebP textures to PNG), or re-export from
 Blender with PNG/JPEG textures. PNG, JPEG, and KTX2 decode natively everywhere.
 
 ### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt)

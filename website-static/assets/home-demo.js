@@ -8,6 +8,8 @@
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
   const webCode = document.getElementById('home-web-code');
+  // The deploy step resolves the CDN versions in index.html only, so keep its snippet as the template.
+  const webTemplate = webCode?.textContent;
   const status = document.getElementById('home-scene-status');
   const models = {
     perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
@@ -27,7 +29,7 @@
             centerOrigin = Position(0f, 0f, 0f)
         )\n    }\n}`;
     if (webCode) {
-      webCode.textContent = `<!-- Web, Filament on WebAssembly -->\n<canvas id="viewer"></canvas>\n<script src="…/filament.js"></script>\n<script src="…/sceneview.js"></script>\n<script>\n  SceneView.create(document.getElementById("viewer"), {\n    iblUrl: "/environments/neutral_ibl.ktx"\n  }).then(v => v.addModel("models/${choice.value}.glb"));\n</script>`;
+      webCode.textContent = webTemplate.replace('/perseverance_rover.glb', `/${choice.value}.glb`);
     }
   }
   function transform() {

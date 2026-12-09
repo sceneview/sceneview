@@ -157,30 +157,32 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Show me a 3D product viewer for a water bottle"</span>
               </div>
-              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, soft shadows, and auto-rotation. The model loads with camera orbit controls for a complete 360-degree view.</p>
+              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, HDR lighting and soft shadows. The model loads with camera orbit controls for a complete 360-degree view.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">SceneView</span>(
+                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+<span class="kw">val</span> environmentLoader = <span class="fn">rememberEnvironmentLoader</span>(engine)
+
+<span class="kw">SceneView</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = <span class="fn">rememberEngine</span>(),
-    modelLoader = <span class="fn">rememberModelLoader</span>(engine),
-    environment = <span class="fn">rememberEnvironment</span>(
-        environmentLoader, <span class="str">"envs/neutral.hdr"</span>
-    ),
-    cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        <span class="fn">position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
+    engine = engine,
+    modelLoader = modelLoader,
+    environmentLoader = environmentLoader,
+    environment = <span class="fn">rememberEnvironment</span>(environmentLoader) {
+        environmentLoader.<span class="fn">createHDREnvironment</span>(<span class="str">"envs/neutral.hdr"</span>)
+            ?: <span class="fn">createEnvironment</span>(environmentLoader)
     },
-    cameraManipulator = <span class="fn">rememberCameraManipulator</span>()
+    cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
+        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
+    }
 ) {
-    <span class="kw">ModelNode</span>(
-        modelInstance = <span class="fn">rememberModelInstance</span>(
-            modelLoader,
-            <span class="str">"models/water_bottle.glb"</span>
-        )
-    )
+    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/water_bottle.glb"</span>)?.<span class="fn">let</span> {
+        <span class="kw">ModelNode</span>(modelInstance = it, scaleToUnits = <span class="num">1f</span>)
+    }
 }</code></pre>
               </div>
             </div>
@@ -195,30 +197,30 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Show me these sneakers in 3D"</span>
               </div>
-              <p class="example-card__desc">Perfect for e-commerce. The assistant loads a product model with material variants, letting customers inspect every angle before purchase.</p>
+              <p class="example-card__desc">The assistant loads a product model, scaled and centered, with orbit controls to inspect every angle.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">SceneView</span>(
+                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+
+<span class="kw">SceneView</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = <span class="fn">rememberEngine</span>(),
-    modelLoader = <span class="fn">rememberModelLoader</span>(engine),
+    engine = engine,
+    modelLoader = modelLoader,
     cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        <span class="fn">position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0.5f</span>)
-        <span class="fn">lookAt</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0f</span>)
-    },
-    cameraManipulator = <span class="fn">rememberCameraManipulator</span>()
+        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0.5f</span>)
+        <span class="fn">lookAt</span>(<span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0f</span>))
+    }
 ) {
-    <span class="kw">ModelNode</span>(
-        modelInstance = <span class="fn">rememberModelInstance</span>(
-            modelLoader,
-            <span class="str">"models/sneaker.glb"</span>
+    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/sneaker.glb"</span>)?.<span class="fn">let</span> {
+        <span class="kw">ModelNode</span>(
+            modelInstance = it,
+            scaleToUnits = <span class="num">0.3f</span>,
+            centerOrigin = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0f</span>, <span class="num">0f</span>)
         )
-    ) {
-        <span class="fn">scale</span>(<span class="num">3f</span>)
-        <span class="fn">centerOrigin</span>()
     }
 }</code></pre>
               </div>
@@ -240,22 +242,24 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">SceneView</span>(
+                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+
+<span class="kw">SceneView</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = <span class="fn">rememberEngine</span>(),
-    modelLoader = <span class="fn">rememberModelLoader</span>(engine),
+    engine = engine,
+    modelLoader = modelLoader,
     cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
-        <span class="fn">position</span>(<span class="num">0f</span>, <span class="num">50f</span>, <span class="num">150f</span>)
-    },
-    cameraManipulator = <span class="fn">rememberCameraManipulator</span>()
+        position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
+    }
 ) {
-    <span class="kw">ModelNode</span>(
-        modelInstance = <span class="fn">rememberModelInstance</span>(
-            modelLoader,
-            <span class="str">"models/phoenix_bird.glb"</span>
-        ),
-        autoAnimate = <span class="kw">true</span>
-    )
+    <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/phoenix_bird.glb"</span>)?.<span class="fn">let</span> {
+        <span class="kw">ModelNode</span>(
+            modelInstance = it,
+            scaleToUnits = <span class="num">1f</span>,
+            autoAnimate = <span class="kw">true</span>
+        )
+    }
 }</code></pre>
               </div>
             </div>
@@ -270,34 +274,27 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Place this camera on my desk using AR"</span>
               </div>
-              <p class="example-card__desc">The assistant generates an ARSceneView with plane detection and tap-to-place. Run it on an ARCore device to try it live.</p>
+              <p class="example-card__desc">The assistant generates a PlacementScene: an ARSceneView with plane detection, a reticle and tap-to-place. Run it on an ARCore device to try it live.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">ARSceneView</span>(
+                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+<span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
+
+<span class="kw">PlacementScene</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
-    engine = <span class="fn">rememberEngine</span>(),
-    modelLoader = <span class="fn">rememberModelLoader</span>(engine),
-    planeRenderer = <span class="kw">true</span>,
-    onSessionUpdated = { session, frame ->
-        <span class="cm">// Handle AR frame updates</span>
-    },
-    onTap = { hitResult ->
-        <span class="cm">// Place model at tap location</span>
-        <span class="fn">addAnchorNode</span>(hitResult)
+    engine = engine,
+    modelLoader = modelLoader,
+    <span class="cm">// Called once per placed anchor</span>
+    onPlaced = { anchor ->
+        <span class="kw">AnchorNode</span>(anchor = anchor) {
+            <span class="fn">rememberModelInstance</span>(modelLoader, <span class="str">"models/canon_eos_rp_v2.glb"</span>)
+                ?.<span class="fn">let</span> { <span class="kw">ModelNode</span>(modelInstance = it) }
+        }
     }
-) {
-    <span class="kw">ModelNode</span>(
-        modelInstance = <span class="fn">rememberModelInstance</span>(
-            modelLoader,
-            <span class="str">"models/canon_eos_rp_v2.glb"</span>
-        )
-    ) {
-        <span class="fn">scale</span>(<span class="num">0.5f</span>)
-    }
-}</code></pre>
+)</code></pre>
               </div>
             </div>
           </div>

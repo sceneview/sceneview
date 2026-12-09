@@ -198,8 +198,11 @@ Inject model paths, environment configurations, or feature flags.
 ```kotlin
 @HiltViewModel
 class ProductViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val productRepository: ProductRepository
 ) : ViewModel() {
+    // The navigation argument of the product screen
+    private val productId: String = checkNotNull(savedStateHandle["productId"])
     val product = productRepository.getProduct(productId)
     val modelUrl get() = product.value?.modelUrl
 }
@@ -315,7 +318,7 @@ ARSceneView(
             },
             apply = { host(session) }
         ) {
-            ModelNode(modelInstance = model!!)
+            model?.let { ModelNode(modelInstance = it) }
         }
     }
 }
