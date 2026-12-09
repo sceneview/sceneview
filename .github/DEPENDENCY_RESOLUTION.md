@@ -90,9 +90,15 @@ include timeouts, HTTP 408/429 and 5xx; missing artifacts and authentication fai
 are not repaired by waiting. These are internal properties: recheck the sources
 when upgrading the wrapper.
 
-No additional whole-command retry is added. The existing `retry-on-429.sh`
-callers and their limits are unchanged; broadening output matching risks rerunning
-a mixed resolution/compilation/test failure. A sustained Google/Central/portal
+Whole-command reruns stay narrow. `retry-on-429.sh` reruns a command only on
+Gradle's own HTTP 429 failure line, or when a plugin could not be resolved
+before any project task ran (`could not resolve plugin artifact`, no
+`> Task :` line outside `:buildSrc:`). That plugin failure happens while
+configuring, so a rerun cannot hide a compilation or test failure (#5584:
+`org.jetbrains.kotlin.android` 2.4.21, twice on 2026-12-09, both green on a
+plain rerun). Any other output is returned at once, and so is a run whose log
+also shows an independent failure (a Kotlin `e:` line, `Compilation error`, or
+`Build completed with N failures`). A sustained Google/Central/portal
 outage, missing version, broken proxy, or exhausted retry budget can still fail CI.
 Robolectric's runtime SDK downloads use their own resolver; the existing separate
 Robolectric caches remain necessary.
