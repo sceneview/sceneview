@@ -403,13 +403,19 @@
     }
 
     /**
-     * A URL the viewer can load: the 3MF converted to a GLB blob, or
-     * `fallbackUrl` untouched for anything else — a glTF's external buffers and
-     * textures resolve against their own URL, so re-wrapping one as a blob
-     * would break it.
+     * A URL the viewer can load: the 3MF converted to a GLB blob, a self-contained GLB as a
+     * blob of the bytes already fetched, or `fallbackUrl` untouched for anything else (a glTF,
+     * or a GLB that names an external file), which the viewer then fetches itself.
      */
     async function toViewableUrl(buffer, fallbackUrl) {
-      if (!looksLikeZip(buffer)) return fallbackUrl;
+      if (!looksLikeZip(buffer)) {
+        // A self-contained GLB from a link: hand the viewer the bytes already here. Given the
+        // URL, it downloaded the model a second time (2 × 4 MB for the home page's circuit).
+        if (!fallbackUrl.startsWith('blob:') && selfContainedGlb(buffer)) {
+          return URL.createObjectURL(new Blob([buffer], { type: 'model/gltf-binary' }));
+        }
+        return fallbackUrl;
+      }
       // `filament.js` FIRST: the Kotlin bundle declares Filament as a webpack
       // external and reads the global as it initialises, so loading it on a
       // bare page throws. It never *renders* with it — `sceneview.js` owns the
@@ -424,6 +430,25 @@
       }
       const glb = window.sceneview.threeMfToGlb(buffer);
       return URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    }
+
+    /**
+     * A GLB (`glTF` magic, JSON chunk first) whose buffers and images are all inside it or
+     * data: URIs. One that names an external file keeps its URL, as before this check.
+     */
+    function selfContainedGlb(buffer) {
+      if (buffer.byteLength < 20) return false;
+      const view = new DataView(buffer);
+      if (view.getUint32(0, true) !== 0x46546C67 || view.getUint32(16, true) !== 0x4E4F534A) return false;
+      const jsonLength = view.getUint32(12, true);
+      if (20 + jsonLength > buffer.byteLength) return false;
+      try {
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLength)));
+        return ![...(json.buffers || []), ...(json.images || [])]
+          .some(item => typeof item.uri === 'string' && !item.uri.startsWith('data:'));
+      } catch (e) {
+        return false;
+      }
     }
 
     /** An error carrying the reason, so the panel says something true (never a guess). */
@@ -464,13 +489,13 @@
       }
     }
 
-    function viewerStatus(text, isError) {
+    function viewerStatus(text, isError, quiet) {
       const box = document.getElementById('viewer-status');
       const spinner = box.querySelector('.spinner');
       const label = document.getElementById('viewer-status-text');
       if (text === null) { box.hidden = true; return; }
       box.hidden = false;
-      spinner.hidden = isError;
+      spinner.hidden = isError || !!quiet;
       label.textContent = text;
       label.className = isError ? 'err' : '';
     }
@@ -491,6 +516,15 @@
       viewerStatus('Loading the model…', false);
 
       try {
+        // A phone, a touch screen or Save-Data opts in before the model downloads (it used to
+        // download first, then wait on a button drawn below the frame, out of sight).
+        if (SVSceneGate.still?.()) {
+          viewerStatus(prefetched ? 'Select View in 3D to show the model.'
+            : 'Select View in 3D to download and show the model.', false, true);
+          await SVSceneGate.wait('viewer-canvas');
+          if (generation !== loadGeneration) return;
+          viewerStatus('Loading the model…', false);
+        }
         let buffer = prefetched;
         if (!buffer) {
           const response = await fetch(url);
@@ -501,6 +535,7 @@
           if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
           return;
         }
+        const isThreeMf = looksLikeZip(buffer);
         viewableUrl = await toViewableUrl(buffer, url);
         const converted = viewableUrl !== url;
         if (inputBlobUrl && converted) URL.revokeObjectURL(inputBlobUrl);
@@ -567,7 +602,7 @@
 
         viewerStatus(null);
         document.getElementById('viewer-source').textContent =
-          converted ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
+          isThreeMf ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
       } catch (e) {
         if (viewableUrl && viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
           URL.revokeObjectURL(viewableUrl);
