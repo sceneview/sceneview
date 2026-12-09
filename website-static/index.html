@@ -107,7 +107,7 @@
 </script>
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/demos-v4/hero-cube-3d.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<link rel="stylesheet" href="/assets/v2.css?v=5.11">
 
 <script src="/assets/v2.js?v=5.7" defer></script>
 
@@ -116,7 +116,7 @@
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
 <script src="/assets/home-demo.js?v=5.7" defer></script>
-<script src="/assets/home-interactive.js?v=5.7" defer></script>
+<script src="/assets/home-interactive.js?v=5.11" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -141,7 +141,7 @@
 </svg>
 
 <main id="main">
-<!-- 1 · HERO — Luminous 3D SceneView Cube backdrop + AR Dragon live showcase + Studio Relight + 3-platform quick install -->
+<!-- 1 · HERO — 3D SceneView cube backdrop + Night Circuit (SceneView Web render) + 3-platform quick install -->
 <section class="hero-v5" aria-labelledby="hero-title">
 <div class="hero-cube-stage" aria-hidden="true">
 <img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1920" height="1080" fetchpriority="high" alt="">
@@ -179,52 +179,26 @@
 <p class="hero-proof-line">Android <b>Stable</b> · Web &amp; Desktop <b>Alpha</b> · Apache 2.0 · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo ↗</a></p>
 </div>
 
-<div class="hero-stage-shell" id="hero-stage-shell" data-mood="neutral" data-wireframe="false" data-stage-mode="dragon">
-<div class="hero-mode-bar" role="tablist" aria-label="Hero showcase mode" data-hero-mode>
-<button type="button" class="hero-mode-tab" role="tab" id="hm-dragon" aria-controls="hero-panel-dragon" aria-selected="true" data-key="dragon"><span class="hero-mode__dot hero-mode-dot" aria-hidden="true"></span>AR Dragon (Live)</button>
-<button type="button" class="hero-mode-tab" role="tab" id="hm-circuit" aria-controls="hero-panel-circuit" aria-selected="false" tabindex="-1" data-key="circuit">Night Circuit (Rain)</button>
-<button type="button" class="hero-mode-tab" role="tab" id="hm-cube" aria-controls="hero-panel-cube" aria-selected="false" tabindex="-1" data-key="cube">SceneView 3D Cube</button>
-</div>
+<div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose → Live 3D / AR Render</span><button class="hero-copy-btn" type="button" data-relight-copy data-copy-text="">Copy</button></div>
+<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="SceneView(&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="f">SceneView</span>(
-    environment = <span class="f">rememberHDREnvironment</span>(envLoader, <span class="s" data-relight-env>"environments/studio_neutral.hdr"</span>),
-    mainLightNode = <span class="f">rememberMainLightNode</span>(engine) { <span data-relight-light>intensity = 90_000f</span> },
-    renderQuality = RenderQuality.<span class="k" data-relight-quality>Default</span>
-) { <span class="f">ModelNode</span>(modelInstance = sceneNode) <span class="c" data-relight-wire hidden>// PrimitiveType.LINES</span> }</code></pre>
+    environment = <span class="f">rememberEnvironment</span>(environmentLoader) {
+        environmentLoader.<span class="f">createHDREnvironment</span>(<span class="s">"sky_2k.hdr"</span>)
+            ?: <span class="f">createEnvironment</span>(environmentLoader)
+    },
+    mainLightNode = <span class="f">rememberMainLightNode</span>(engine) {
+        intensity = 100_000f
+    }
+) {
+    <span class="f">rememberModelInstance</span>(modelLoader, <span class="s">"circuit.glb"</span>)
+        ?.let { <span class="f">ModelNode</span>(it, scaleToUnits = 1f) }
+}</code></pre>
 </div>
-<div id="hero-panel-dragon" role="tabpanel" aria-labelledby="hm-dragon" class="hero-stage-viewport">
-<video id="dragon-hero-video" class="hero-stage-video" src="/assets/home/dragon-hero.mp4" data-sound-src="/assets/home/dragon-showcase.mp4" poster="/assets/home/dragon-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Living AR Dragon anchored at 1:1 scale on a real room floor using ARCore and Filament"></video>
-<div class="hero-stage-grade" aria-hidden="true"></div>
-<div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
-<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span data-hero-hud-label>ARCore + Filament · Studio Neutral</span></div>
-<button id="dragon-sound-btn" class="hero-sound-btn" type="button" aria-pressed="false" aria-label="Enable sound on AR Dragon video">🔊 Sound</button>
-</div>
-<div id="hero-panel-circuit" role="tabpanel" aria-labelledby="hm-circuit" class="hero-stage-viewport" hidden>
-<img class="hero-stage-cube-img" src="/assets/home/hero-circuit-1920.webp" width="1920" height="1080" alt="Night Circuit rainy pit-lane Filament render with wet asphalt reflections and glowing SceneView neon barriers">
-<div class="hero-stage-grade" aria-hidden="true"></div>
-<div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
-<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span data-hero-hud-label>Night Circuit Rain · Studio Neutral</span></div>
-<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/models/platforms/NightCircuit.glb">Inspect 3D ↗</a>
-</div>
-<div id="hero-panel-cube" role="tabpanel" aria-labelledby="hm-cube" class="hero-stage-viewport" hidden>
-<video id="cube-hero-video" class="hero-stage-video" src="/assets/demos-v4/logo-da-boucle.mp4" poster="/assets/demos-v4/logo-da-poster.webp" autoplay muted loop playsinline preload="metadata" aria-label="SceneView 3D hybrid obsidian-titanium and cobalt-cyan prism cube oscillating in studio lighting"></video>
-<div class="hero-stage-grade" aria-hidden="true"></div>
-<div class="hero-wireframe-grid" aria-hidden="true"><span>WIREFRAME · PRIMITIVETYPE.LINES</span></div>
-<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span data-hero-hud-label>SceneView 3D Cube · Studio Neutral</span></div>
-<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/assets/demos-v4/logo-da.glb">Inspect 3D ↗</a>
-</div>
-<div class="hero-relight" data-hero-relight>
-<div class="hero-relight-moods" role="radiogroup" aria-label="Studio lighting mood">
-<button type="button" class="mood-chip" role="radio" aria-checked="true" data-mood="neutral"><span class="swatch swatch--neutral" aria-hidden="true"></span>Neutral</button>
-<button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="golden"><span class="swatch swatch--golden" aria-hidden="true"></span>Golden</button>
-<button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="neon"><span class="swatch swatch--neon" aria-hidden="true"></span>Cyber Neon</button>
-<button type="button" class="mood-chip" role="radio" aria-checked="false" data-mood="gallery"><span class="swatch swatch--gallery" aria-hidden="true"></span>Gallery</button>
-</div>
-<div class="hero-relight-toggles">
-<button type="button" class="relight-pill" aria-pressed="false" data-relight-wireframe>Wireframe</button>
-<button type="button" class="relight-pill" aria-pressed="true" data-relight-play><span>Pause</span></button>
-</div>
+<div id="hero-panel-circuit" class="hero-stage-viewport">
+<img class="hero-stage-cube-img" src="/assets/home/hero-circuit-1920.webp" srcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" sizes="(max-width: 900px) 100vw, 640px" width="1920" height="1080" alt="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
+<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>Night Circuit · rendered by SceneView Web</span></div>
+<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/models/platforms/NightCircuit.glb">Open in 3D ↗</a>
 </div>
 </div>
 </div>
@@ -307,62 +281,6 @@
 </div>
 </div>
 <div class="actions"><a class="btn btn--secondary" href="/playground.html">Continue in the Playground</a><a class="btn btn--secondary" href="/docs/quickstart/">Compose quickstart</a></div>
-</section>
-
-<!-- 3 · AR REALISM COMPARISON — Interactive before/after split slider -->
-<section class="section" id="ar-realism" aria-labelledby="ar-realism-title">
-<div class="section-head">
-<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>SceneView 4.x AR Engine</span></div>
-<h2 id="ar-realism-title">From floating mesh to physical presence</h2>
-<p class="lead">Drag the split handle to compare raw AR placement against SceneView 4.x: grounded DPCF contact shadows, real-time depth occlusion behind real furniture, soft fading planes, and Environmental HDR PBR lighting.</p>
-</div>
-<div class="ar-compare-shell">
-<div class="ar-compare" data-ar-compare>
-<div class="ar-compare__layer ar-compare__layer--after">
-<img class="ar-compare__photo" src="/assets/home/ar-compare-after.webp" width="1200" height="640" loading="lazy" alt="SceneView 4.x AR placement: living 3D dragon anchored on real oak flooring with grounded DPCF shadows and natural room reflections.">
-<div class="ar-compare__tag ar-compare__tag--after">SceneView 4.x AR Engine</div>
-<div class="ar-compare__callouts ar-compare__callouts--after" aria-hidden="true">
-<span class="ar-callout ar-callout--ok ar-callout--ibl">Environmental HDR IBL</span>
-<span class="ar-callout ar-callout--ok ar-callout--shadow">Grounded DPCF contact shadow</span>
-</div>
-</div>
-<div class="ar-compare__layer ar-compare__layer--before">
-<img class="ar-compare__photo ar-compare__photo--before" src="/assets/home/ar-compare-after.webp" width="1200" height="640" loading="lazy" alt="Raw AR placement without SceneView lighting: flat ambient look and unmasked plane-detection dot grid.">
-<svg class="ar-compare__grid-overlay" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs>
-<pattern id="sv-harsh-dots" width="32" height="22" patternUnits="userSpaceOnUse"><circle cx="16" cy="11" r="3.4" fill="#FFFFFF" fill-opacity="0.88"/><path d="M0,0 L32,22 M32,0 L0,22" stroke="#38BDF8" stroke-opacity="0.52" stroke-width="1"/></pattern>
-</defs>
-<polygon points="80,628 280,360 920,360 1120,628" fill="url(#sv-harsh-dots)" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.85"/>
-</svg>
-<div class="ar-compare__tag ar-compare__tag--before">Raw AR Placement</div>
-<div class="ar-compare__callouts ar-compare__callouts--before" aria-hidden="true">
-<span class="ar-callout ar-callout--warn ar-callout--flat">Flat ambient lighting</span>
-<span class="ar-callout ar-callout--warn ar-callout--dots">Harsh plane dots · washed shading</span>
-</div>
-</div>
-<div class="ar-compare__divider" aria-hidden="true"></div>
-<button type="button" class="ar-compare__handle" role="slider" aria-label="Compare Raw AR Placement with SceneView 4.x AR Engine" aria-valuemin="8" aria-valuemax="92" aria-valuenow="52" aria-valuetext="52% Raw AR Placement, 48% SceneView AR Engine" data-ar-handle>
-<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>
-</button>
-</div>
-<div class="ar-compare-bar">
-<div class="ar-compare-presets" role="group" aria-label="Comparison position presets">
-<button type="button" class="ar-preset" data-ar-preset="16">SceneView 4.x</button>
-<button type="button" class="ar-preset is-active" data-ar-preset="52">50 / 50 Split</button>
-<button type="button" class="ar-preset" data-ar-preset="86">Raw AR</button>
-</div>
-<div class="ar-compare-cmd">
-<code>ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))</code>
-<button class="hero-copy-btn" type="button" data-copy-text="ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))">Copy</button>
-</div>
-</div>
-<ul class="ar-pillars">
-<li><strong>Grounded Contact Shadows</strong><span>Soft DPCF key + opposite fill light pool directly beneath anchors so objects sit physically on real floors.</span></li>
-<li><strong>Real-Time Depth Occlusion</strong><span>ARCore Depth API masks virtual geometry cleanly behind real furniture, tables, and people.</span></li>
-<li><strong>Soft Fading Plane Grid</strong><span>Subtle world-space dots on floors and walls fade automatically once an anchor is placed.</span></li>
-<li><strong>Environmental HDR IBL</strong><span>Filament matches real-world lighting probes and specular reflections on every frame.</span></li>
-</ul>
-</div>
 </section>
 
 <!-- 4 · 3D ROOM SCAN — Real Pixel 9 on-device ARCore depth scans (dark + light videos) -->
@@ -481,26 +399,12 @@
 <section class="section" id="built-with-sceneview" aria-labelledby="built-with-title">
 <div class="section-head">
 <h2 id="built-with-title">Built with SceneView</h2>
-<p class="lead">Real-world consumer apps, spatial clearance tools, and e-commerce 3D experiences powered by SceneView and Filament.</p>
+<p class="lead">Apps on Google Play that run on SceneView and Filament, and the open-source demo app.</p>
 </div>
 <div class="showcase-v5-grid">
 <article class="card showcase-v5-card">
-<div class="showcase-v5-media showcase-v5-media--dragon">
-<img class="app-shot" src="/assets/home/dragon-poster.jpg" width="720" height="1280" loading="lazy" alt="Living AR Dragon anchored at 1:1 scale on a wooden living room floor with real cast shadows">
-<span class="showcase-badge">ARCore · 1:1 Scale</span>
-</div>
-<div class="showcase-v5-body">
-<span class="showcase-meta">ARCore + Filament Showcase</span>
-<h3>Living AR Dragon</h3>
-<p>Real 1:1 spatial anchor on a living room floor with matching room perspective, shadows, and interactive life.</p>
-<div class="showcase-links">
-<a class="btn btn--primary" href="https://thomasgorisse.github.io/arcamera/dragon/">Watch story</a>
-</div>
-</div>
-</article>
-<article class="card showcase-v5-card">
-<div class="showcase-v5-media">
-<img class="app-shot" src="/assets/home/og-3d-tools.png" width="1200" height="630" loading="lazy" alt="3D AR Viewer: create 3D models from a photo or inspect STL, OBJ, and GLB files in AR">
+<div class="showcase-v5-media showcase-v5-media--portrait">
+<img class="app-shot" src="/assets/apps/armv.webp" width="844" height="1500" loading="lazy" alt="3D AR Viewer on Android: a child's drawing turned into a 3D model">
 </div>
 <div class="showcase-v5-body">
 <span class="showcase-meta">Android · iOS App</span>
@@ -514,8 +418,9 @@
 </div>
 </article>
 <article class="card showcase-v5-card">
-<div class="showcase-v5-media">
-<img class="app-shot" src="/assets/home/og-willitfit.png" width="1200" height="630" loading="lazy" alt="Will It Fit: real 3D geometry simulation checking furniture doorway and stair clearance">
+<div class="showcase-v5-media showcase-v5-media--portrait">
+<img class="app-shot theme-light-only" src="/assets/apps/will-it-fit.webp" width="844" height="1500" loading="lazy" alt="Will It Fit on Android: a sofa checked through a hallway turn">
+<img class="app-shot theme-dark-only" src="/assets/apps/will-it-fit-dark.webp" width="844" height="1500" loading="lazy" alt="Will It Fit on Android: a sofa checked through a hallway turn">
 </div>
 <div class="showcase-v5-body">
 <span class="showcase-meta">Android · Offline 3D Clearance</span>
@@ -528,8 +433,8 @@
 </div>
 </article>
 <article class="card showcase-v5-card">
-<div class="showcase-v5-media">
-<img class="app-shot" src="/assets/demos-v4/thumb-showcase.webp" width="1200" height="675" loading="lazy" alt="SceneView Demo App showcasing real-time PBR materials, lighting, and AR placement on Android">
+<div class="showcase-v5-media showcase-v5-media--portrait">
+<img class="app-shot" src="/assets/apps/sceneview-demo.webp" width="844" height="1876" loading="lazy" alt="SceneView Demo App on Android: the Model Viewer showing a flight helmet">
 <span class="showcase-badge">Android · Open Source</span>
 </div>
 <div class="showcase-v5-body">
