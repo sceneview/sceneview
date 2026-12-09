@@ -5,7 +5,7 @@
 //
 // IDE additions (not in the answer):
 // - Fixture package.
-// - Imports: Box, Row, fillMaxSize, padding, Button, Text, Composable, remember, Alignment,
+// - Imports: stopAnimation (2.x shim, IDE quick-fix "Import extension function"), Box, Row, fillMaxSize, padding, Button, Text, Composable, remember, Alignment,
 //   Modifier, dp, Scene, ModelNode, rememberCameraManipulator, rememberEngine,
 //   rememberModelLoader, rememberNodes.
 // - Wrapper OpusQ08Fixture(modelNode: ModelNode).
@@ -29,6 +29,7 @@ import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
+import io.github.sceneview.stopAnimation
 
 @Composable
 fun AnimatedModelScreen() {
