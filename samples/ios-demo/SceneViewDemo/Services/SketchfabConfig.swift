@@ -3,7 +3,7 @@ import Foundation
 /// Public proxy configuration. The Sketchfab token exists only in the Worker.
 enum SketchfabConfig {
     // TODO: use https://sketchfab.sceneview.dev/v3/ after the custom domain is configured.
-    static let SKETCHFAB_PROXY_BASE_URL = "https://sketchfab-proxy.replace-me.workers.dev/v3/"
+    static let SKETCHFAB_PROXY_BASE_URL = "https://sketchfab-proxy.mcp-tools-lab.workers.dev/v3/"
     static let baseURL = URL(string: SKETCHFAB_PROXY_BASE_URL)!
 
     /// Explore and streamed demos require no client-side credentials.

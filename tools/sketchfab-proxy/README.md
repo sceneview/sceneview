@@ -24,7 +24,7 @@ was performed while implementing this change.
    wrangler deploy
    ```
 
-   Wrangler prints `https://sketchfab-proxy.<account-subdomain>.workers.dev`.
+   Wrangler prints `https://sketchfab-proxy.mcp-tools-lab.workers.dev`.
    Until the secret is set, allowed requests return 503. `wrangler.toml` has
    the same native `ratelimits` binding pattern as `tools/ask-ar-proxy`, with a
    separate namespace and a limit of 60 requests per IP per 60 seconds.
@@ -42,21 +42,17 @@ was performed while implementing this change.
 
    ```sh
    curl --fail-with-body --get \
-     'https://sketchfab-proxy.<account-subdomain>.workers.dev/v3/search' \
+     'https://sketchfab-proxy.mcp-tools-lab.workers.dev/v3/search' \
      --data-urlencode 'type=models' --data-urlencode 'q=chair' \
      --data-urlencode 'downloadable=true' --data-urlencode 'count=1'
    ```
 
-   Expect HTTP 200 and JSON with a `results` array. Before publishing, replace
-   **`replace-me`** in `SKETCHFAB_PROXY_BASE_URL` in both:
-
-   - `samples/android-demo/src/main/java/io/github/sceneview/demo/sketchfab/SketchfabConfig.kt`
-   - `samples/ios-demo/SceneViewDemo/Services/SketchfabConfig.swift`
-
-   Use the same verified origin and retain the `/v3/` suffix. The account's
-   workers.dev subdomain was not available during implementation; the placeholder
-   is deliberate and **must not be published**. Both files include a TODO for
-   a later `https://sketchfab.sceneview.dev/v3/` custom domain.
+   Expect HTTP 200 and JSON with a `results` array. Both apps already point at
+   `https://sketchfab-proxy.mcp-tools-lab.workers.dev/v3/` (the account's workers.dev
+   subdomain, shared with `arcamera-api` and `sceneview-telemetry`) in
+   `SketchfabConfig.kt` and `SketchfabConfig.swift`; if the worker is deployed under
+   another name, change both constants. Both files carry a TODO for a later
+   `https://sketchfab.sceneview.dev/v3/` custom domain.
 
 5. **Publish the Android and iOS apps** with that verified proxy URL, after PR
    CI and app tests pass. No Sketchfab secret is passed to either build. Confirm
