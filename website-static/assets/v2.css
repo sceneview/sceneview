@@ -1263,6 +1263,7 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
 .play-badge img{display:block;width:180px;height:auto;}
 [data-apps].app-grid{padding:var(--space-24) 0;grid-template-columns:repeat(2,minmax(0,1fr));}
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
+.app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
 .playground-poster{position:absolute;inset:0;z-index:1;pointer-events:none;}
 .is-ready .playground-poster{visibility:hidden;}
