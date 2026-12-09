@@ -29,8 +29,14 @@ private val CRC32_TABLE: IntArray = IntArray(256) { n ->
  */
 internal object Inflate {
 
-    /** Decompress a complete gzip stream, validating the CRC-32 and ISIZE trailer. */
-    fun gunzip(input: ByteArray): ByteArray {
+    /**
+     * Decompress a complete gzip stream, validating the CRC-32 and ISIZE trailer.
+     *
+     * The output never grows past [maxOutput] bytes: a stream whose trailer declares more is
+     * refused before anything is inflated, and one that lies about its size is refused as soon as
+     * it passes the limit (a few kilobytes of DEFLATE can otherwise expand a thousandfold).
+     */
+    fun gunzip(input: ByteArray, maxOutput: Int = Int.MAX_VALUE): ByteArray {
         if (input.size < GZIP_MIN_SIZE) {
             splatError("gzip stream too short (${input.size} bytes)")
         }
@@ -38,7 +44,11 @@ internal object Inflate {
 
         // The last 8 bytes are CRC-32 then ISIZE (uncompressed size mod 2^32), both little-endian.
         val isize = readLe32(input, input.size - 4)
-        val output = Inflater(input, pos).inflate(sizeHint = isize)
+        val declared = isize.toLong() and 0xFFFFFFFFL
+        if (declared > maxOutput) {
+            splatError("gzip: declared size of $declared bytes exceeds the $maxOutput-byte limit")
+        }
+        val output = Inflater(input, pos, maxOutput = maxOutput).inflate(sizeHint = isize)
 
         val expectedCrc = readLe32(input, input.size - 8)
         if (crc32(output) != expectedCrc) splatError("gzip CRC32 mismatch")
@@ -136,6 +146,8 @@ private class Inflater(
     start: Int,
     /** Decoding stops once this many bytes exist (see [Inflate.gunzipHead]). */
     private val stopAfter: Int = Int.MAX_VALUE,
+    /** The output may never grow past this many bytes (see [Inflate.gunzip]). */
+    private val maxOutput: Int = Int.MAX_VALUE,
 ) {
 
     private var bytePos = start
@@ -151,7 +163,7 @@ private class Inflater(
         // force that allocation up-front (memory-amplification DoS). DEFLATE
         // rarely exceeds ~1000x on real data; past the clamp, `ensureCapacity`
         // grows organically and the ISIZE check still validates at the end.
-        val clamped = minOf(sizeHint.toLong(), input.size.toLong() * MAX_EXPANSION_RATIO)
+        val clamped = minOf(sizeHint.toLong(), input.size.toLong() * MAX_EXPANSION_RATIO, maxOutput.toLong())
         if (clamped in 1..MAX_SIZE_HINT.toLong()) {
             out = ByteArray(maxOf(clamped.toInt(), INITIAL_CAPACITY))
         }
@@ -165,7 +177,8 @@ private class Inflater(
                 else -> splatError("DEFLATE: invalid block type $type")
             }
         }
-        return out.copyOf(outLen)
+        // A buffer that is already the right size is returned as is: no second copy of a large file.
+        return if (outLen == out.size) out else out.copyOf(outLen)
     }
 
     /** At most the first [count] bytes decoded so far, even after a failed [inflate]. */
@@ -205,9 +218,12 @@ private class Inflater(
     }
 
     private fun ensureCapacity(extra: Int) {
-        if (outLen + extra > out.size) {
+        // `outLen <= maxOutput` always holds, so the subtraction cannot overflow.
+        if (extra > maxOutput - outLen) splatError("DEFLATE: output exceeds the $maxOutput-byte limit")
+        val needed = outLen + extra
+        if (needed > out.size) {
             var newSize = out.size
-            while (outLen + extra > newSize) newSize = newSize shl 1
+            while (newSize < needed) newSize = if (newSize > maxOutput / 2) maxOutput else newSize shl 1
             out = out.copyOf(newSize)
         }
     }
