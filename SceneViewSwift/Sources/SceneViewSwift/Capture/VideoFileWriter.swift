@@ -1,6 +1,7 @@
 #if os(iOS)
 import AVFoundation
 import CoreVideo
+import Darwin
 import Foundation
 import QuartzCore
 
@@ -20,7 +21,8 @@ protocol VideoFrameSink: AnyObject, Sendable {
 ///
 /// Timestamps are host time (`CACurrentMediaTime()`), the clock microphone sample buffers
 /// carry too, so both tracks line up. The session starts at the first frame; a recording
-/// that never got one is cancelled and its file removed.
+/// that never got one is cancelled. Encoding uses a temporary directory on the destination's
+/// volume; the destination is replaced atomically only after successful MP4 finalization.
 final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     let url: URL
     let size: VideoSize
@@ -36,6 +38,11 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     private let frameInterval: CFTimeInterval
     private let maxDuration: CFTimeInterval?
     private let writer: AVAssetWriter
+    /// Encoder output inside the private staging directory.
+    let temporaryURL: URL
+    private let temporaryDirectory: URL
+    private let publish: @Sendable (URL, URL) throws -> Void
+    private var publicationError: Error?
     private let videoInput: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
     private var audioInput: AVAssetWriterInput?
@@ -58,19 +65,37 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     /// up buffers.
     private static let maxInFlight = 3
 
-    init(url: URL, size: VideoSize, settings: VideoSettings, overlay: CaptureOverlay?) throws {
+    init(url: URL, size: VideoSize, settings: VideoSettings, overlay: CaptureOverlay?,
+         publish: @escaping @Sendable (URL, URL) throws -> Void = VideoFileWriter.publishAtomically) throws {
         self.url = url
         self.size = size
         self.overlay = overlay
+        self.publish = publish
         hasOverlay = overlay != nil
         frameInterval = 1.0 / Double(settings.frameRate)
         maxDuration = settings.maxDuration
 
         let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard url.isFileURL, !url.hasDirectoryPath,
+              !(fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue) else {
+            throw SceneRecorderError.writeFailed("The MP4 destination must be a file URL, not a directory: \(url.path)")
+        }
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
+        // Keep AVAssetWriter's output and .sb-* sidecars together, away from saved captures.
+        // Foundation chooses the destination's volume so publication can still use rename.
+        let temporaryDirectory = try fileManager.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true
+        )
+        self.temporaryDirectory = temporaryDirectory
+        let temporaryURL = temporaryDirectory.appendingPathComponent("recording.mp4")
+        self.temporaryURL = temporaryURL
+        var started = false
+        defer {
+            if !started { try? fileManager.removeItem(at: temporaryDirectory) }
+        }
 
-        writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
         videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -123,6 +148,7 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
         guard writer.startWriting() else {
             throw SceneRecorderError.writeFailed(writer.error?.localizedDescription ?? "The MP4 writer did not start")
         }
+        started = true
         microphone?.start()
     }
 
@@ -202,9 +228,10 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
 
     // MARK: Finish
 
-    /// Ends the file. Returns its duration in seconds, or `nil` when no frame was written
-    /// (the file is then removed).
+    /// Finalizes and publishes the file. Returns its duration in seconds, or `nil` on
+    /// failure/no frames. The staging directory, including writer sidecars, is always removed.
     func finish() async -> TimeInterval? {
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
         lock.lock()
         accepting = false
         lock.unlock()
@@ -231,20 +258,34 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
                 continuation.resume(returning: (sessionStart, end))
             }
         }
-        guard let ending else {
-            try? FileManager.default.removeItem(at: url)
-            return nil
-        }
+        guard let ending else { return nil }
         await writer.finishWriting()
-        guard writer.status == .completed else {
-            try? FileManager.default.removeItem(at: url)
+        guard writer.status == .completed else { return nil }
+        do {
+            try publish(temporaryURL, url)
+        } catch {
+            publicationError = error
             return nil
         }
         return (ending.end - ending.start).seconds
     }
 
+    static func publishAtomically(_ temporaryURL: URL, _ url: URL) throws {
+        // A same-volume rename atomically replaces a file, but cannot replace a directory
+        // with a file (even if a directory appeared after the initial destination check).
+        let errorCode = temporaryURL.withUnsafeFileSystemRepresentation { source in
+            url.withUnsafeFileSystemRepresentation { destination in
+                guard let source, let destination else { return EINVAL }
+                return Darwin.rename(source, destination) == 0 ? 0 : errno
+            }
+        }
+        guard errorCode == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errorCode))
+        }
+    }
+
     /// Why the writer failed, if it did.
-    var failure: Error? { writer.error }
+    var failure: Error? { publicationError ?? writer.error }
 }
 
 /// The microphone, delivered as sample buffers on the writer's queue.

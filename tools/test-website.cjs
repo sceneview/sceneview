@@ -25,14 +25,14 @@ test('the five primary pages share one navigation and accurate platform labels',
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
-  assert.equal((home.match(/<canvas\b/g) || []).length, 1);
+  assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
   assert.match(home, /Web \+ Desktop <b>Alpha/);
 });
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
   const apps = JSON.parse(read('assets/data/apps.json'));
-  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
   for (const file of ['index.html','companies.html']) {
@@ -42,6 +42,9 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.match(read('index.html'), /class="production-logos"/);
   assert.equal((read('index.html').match(/class="production-logos">([\s\S]*?)<\/div>/)[1].match(/<img /g) || []).length, 4);
   assert.match(read('production.html'), /not endorsements/);
+  // Every store entry says which build was checked, when, and what was found.
+  for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
+  assert.ok(apps.every(app => !('record' in app)));
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });
 
@@ -367,7 +370,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   const element = () => ({children: [], append(...items) {this.children.push(...items);}, replaceChildren(...items) {this.children = items;}, addEventListener() {}});
   const tiers = element(), members = element(), status = element();
   const responses = [
-    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
+    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', legacyId: 42, description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
     [{role: 'BACKER', name: ' Guest '}, {role: 'BACKER', name: 'SceneView for Android'}, {role: 'BACKER', name: 'SceneView project', profile: 'https://opencollective.com/sceneview/'}, {role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
   ];
   await runInNewContext(read('assets/sponsors.js'), {
@@ -378,6 +381,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   assert.equal(tiers.children.length, 1);
   assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
   assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
+  assert.equal(tiers.children[0].children[3].href, 'https://opencollective.com/sceneview/contribute/backer-42', 'Open Collective tier pages need slug-legacyId');
   assert.equal(members.children.length, 1);
   assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
   assert.equal(members.children[0].children[0].textContent, 'Backer');
@@ -452,4 +456,280 @@ test('website GA4 denies cookie storage before measurement and respects browser 
     assert.equal(optedOut.appended.length, 0);
     assert.equal(optedOut.window.dataLayer, undefined);
   }
+});
+
+test('MkDocs analytics partial honours DNT/GPC while retaining feedback and instant nav', () => {
+  const partial = readFileSync(resolve('docs/overrides/partials/integrations/analytics/google.html'), 'utf8');
+  assert.match(partial, /<script src="\/assets\/analytics\.js"><\/script>/);
+  assert.doesNotMatch(partial, /googletagmanager\.com\/gtag\/js/);
+  assert.match(readFileSync(resolve('docs/mkdocs.yml'), 'utf8'), /feedback:\s*\n\s*title: Was this page helpful\?/);
+  const inline = partial.match(/<script id="__analytics">([\s\S]*?)<\/script>/)[1]
+    .replace('{{ config.extra.analytics.property }}', 'G-HX1JWGSMTH');
+  function docsFixture(signals = {}) {
+    const appended = [], domListeners = {}, notes = {'1':{hidden:true},'0':{hidden:true}}, feedbackBtns = [0,1].map(i => {
+      const b = {attributes:{'data-md-value':String(i)}, listeners:{}, addEventListener(t, cb){this.listeners[t]=cb;}, getAttribute(k){return this.attributes[k];}};
+      return b;
+    });
+    const feedbackForm = {hidden:true, firstElementChild:{disabled:false}, querySelectorAll:()=>feedbackBtns, querySelector:s=>notes[s.match(/'(\d)'/)[1]]};
+    const searchQuery = {value:'anchor', listeners:{}, addEventListener(t, cb){this.listeners[t]=cb;}};
+    const doc = {
+      head:{appendChild:n=>appended.push(n)}, createElement:()=>({}),
+      addEventListener:(t, cb)=>{domListeners[t]=cb;}, querySelectorAll:()=>[],
+      location:{pathname:'/docs/nodes/'}, forms:{feedback:feedbackForm, search:{query:searchQuery}}
+    };
+    const win = {location:{pathname:'/docs/', origin:'https://sceneview.dev'}};
+    let docSub, locSub;
+    runInNewContext(read('assets/analytics.js'), {window:win, document:doc, navigator:signals, location:win.location, URL, Date, setTimeout, clearTimeout});
+    runInNewContext(inline + '\n__md_analytics();', {
+      window:win, document:doc,
+      document$:{subscribe:cb=>{docSub=cb;}},
+      location$:{subscribe:cb=>{locSub=cb;}}
+    });
+    domListeners.DOMContentLoaded();
+    docSub();
+    assert.equal(feedbackForm.hidden, false);
+    feedbackBtns[0].listeners.click.call(feedbackBtns[0], {preventDefault(){}});
+    assert.equal(feedbackForm.firstElementChild.disabled, true);
+    assert.equal(notes['0'].hidden, false);
+    searchQuery.listeners.blur.call(searchQuery);
+    locSub({pathname:'/docs/nodes/', origin:'https://sceneview.dev', search:'?q=secret'});
+    return {win, appended};
+  }
+  const optedOut = docsFixture({doNotTrack:'1'});
+  assert.equal(optedOut.appended.length, 0);
+  assert.equal(optedOut.win.dataLayer, undefined);
+  const active = docsFixture();
+  assert.equal(active.appended.length, 1);
+  const calls = active.win.dataLayer.map(a => Array.from(a));
+  assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'feedback' && c[2].data === '0'));
+  assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'search' && c[2].search_term === 'anchor'));
+  assert.ok(calls.some(c => c[0] === 'config' && c[2]?.page_path === '/docs/nodes/' && c[2]?.page_location === 'https://sceneview.dev/docs/nodes/'));
+});
+
+test('/open/ initializes route without TDZ, shares one viewer across drops and guards stale rejections', async () => {
+  const html = read('open/index.html');
+  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
+  const elements = new Map();
+  const getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
+  const winEvents = {}, created = [], loaded = [], revoked = [];
+  let blobN = 0, resolveCreate;
+  const viewer = {async loadModel(u){loaded.push(u); if (u.includes('bad')) throw new Error('broken');}};
+  const scope = {
+    location:{search:'?url=https%3A%2F%2Fexample.com%2Ffirst.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Ffirst.glb', hash:'', replace(){}},
+    navigator:{userAgent:'Desktop', platform:'MacIntel', maxTouchPoints:0},
+    URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL:u=>revoked.push(u)}),
+    Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
+    setTimeout, clearTimeout, atob, btoa,
+    window:{addEventListener(t, cb){winEvents[t]=cb;}},
+    document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:()=>({onload:null, onerror:null})},
+    SVSceneGate:{async wait(){}},
+    SceneView:{create(id, opts){created.push([id, opts]); return new Promise(r => {resolveCreate = r;});}},
+    fetch:async u => ({ok:true, arrayBuffer:async () => new Uint8Array([0x67,0x6c,0x54,0x46]).buffer})
+  };
+  scope.window.SVSceneGate = scope.SVSceneGate;
+  scope.window.SceneView = scope.SceneView;
+  // Execute the module script with static import replaced by a no-op stub: no TDZ throw on ?url=.
+  const runnable = script.replace("await import('../js/qrcode-min.js')", "Promise.resolve({renderQrSvg:()=>''})");
+  // Load viewer scripts immediately in stub.
+  scope.document.createElement = () => { const el = {}; queueMicrotask(() => el.onload?.()); return el; };
+  runInNewContext(`(async () => {\n${runnable}\n})()`, scope);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1);
+  // Overlapping drop B while create() is still pending shares the single create() call.
+  let resolveBufA, resolveBufB;
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'bad.glb', arrayBuffer:()=>new Promise(r=>{resolveBufA=r;})}]}});
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'good.glb', arrayBuffer:()=>new Promise(r=>{resolveBufB=r;})}]}});
+  resolveCreate(viewer);
+  resolveBufB(new Uint8Array([0x67,0x6c,0x54,0x46]).buffer);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  resolveBufA(new Uint8Array([0x67,0x6c,0x54,0x46]).buffer);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1, 'overlapping drops must reuse single SceneView.create');
+  assert.deepEqual(loaded, ['blob:1']);
+  assert.equal(getEl('viewer-status').hidden, true, 'superseded drop A must not show an error over B');
+  // Second subsequent drop reuses activeViewer and revokes blob:1.
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'next.glb', arrayBuffer:async()=>new Uint8Array([0x67,0x6c,0x54,0x46]).buffer}]}});
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1);
+  assert.deepEqual(loaded, ['blob:1', 'blob:2']);
+  assert.ok(revoked.includes('blob:1'));
+});
+
+test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
+  const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
+  const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
+  const slot = Object.assign(el(), {querySelector:s => s === 'canvas' ? canvas : el()});
+  const winEvents = {};
+  let observed = 0, disconnected = 0, created = 0, observerCb;
+  class IO { constructor(cb){observerCb=cb;} observe(){observed++;} disconnect(){disconnected++;} }
+  const scope = {
+    document:{getElementById:id => id === 'home-demo' ? slot : el()},
+    window:{addEventListener(t, cb){winEvents[t]=cb;}},
+    IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
+    SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+  };
+  runInNewContext(read('assets/home-demo.js'), scope);
+  assert.equal(observed, 1);
+  winEvents.pagehide({persisted:true});
+  assert.equal(disconnected, 1);
+  winEvents.pageshow({persisted:true});
+  assert.equal(observed, 2);
+  observerCb([{isIntersecting:true}]);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created, 1);
+});
+
+test('scene-lab retries steady frame sampling after an empty window without throwing', () => {
+  const html = read('scene-lab.html');
+  const trackSrc = html.slice(html.indexOf('function trackFrames(sv)'), html.indexOf("window.addEventListener('DOMContentLoaded'"));
+  let timeoutCb;
+  const ctx = {
+    performance:{now:()=>100}, setInterval:()=>{}, setTimeout:cb=>{timeoutCb=cb;},
+    document:{hidden:false, addEventListener(){}, removeEventListener(){}},
+    lab:{}, set:()=>{}, frameCb:null
+  };
+  runInNewContext(trackSrc + '\nvar startSteady = trackFrames({ onFrame: cb => { frameCb = cb; } }); startSteady();', ctx);
+  assert.doesNotThrow(() => timeoutCb());
+  assert.deepEqual({...ctx.lab.frames}, {windowMs:0, frames:0, fps:null, medianMs:null, p95Ms:null});
+  // Next drawn frame on a visible tab re-arms the 5s steady window.
+  ctx.frameCb();
+  ctx.frameCb();
+  timeoutCb();
+  assert.equal(ctx.lab.frames.frames, 1);
+});
+
+test('view.html gates model download behind SVSceneGate.wait before fetching under Save-Data', async () => {
+  const html = read('view.html');
+  const script = html.match(/<!-- 3D viewer by link[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  const fetches = [];
+  let activate;
+  const el = () => ({hidden:false, textContent:'', value:'', classList:{add(){}, remove(){}}, setAttribute(){}, removeAttribute(){}, addEventListener(){}, querySelectorAll:()=>[], appendChild(){}});
+  const elements = new Map();
+  const getEl = id => { if (!elements.has(id)) elements.set(id, el()); return elements.get(id); };
+  const scope = {
+    location:{search:'?url=https%3A%2F%2Fexample.com%2Fsofa.glb', origin:'https://sceneview.dev', hostname:'sceneview.dev', pathname:'/view.html', href:'https://sceneview.dev/view.html?url=https%3A%2F%2Fexample.com%2Fsofa.glb'},
+    navigator:{userAgent:'Mozilla/5.0 (Linux; Android 14)', maxTouchPoints:5, connection:{saveData:true}},
+    document:{documentElement:{getAttribute:()=>'dark'}, getElementById:getEl, querySelectorAll:()=>[], createElement:()=>el(), title:''},
+    SVSceneGate:{wait:()=>new Promise(r => {activate = r;})},
+    fetch:url => { fetches.push(url); return new Promise(()=>{}); },
+    URL, URLSearchParams, Promise, Error, Uint8Array, DataView, TextDecoder, TextEncoder, Blob:class{}, console:{warn(){}, error(){}},
+    setTimeout, clearTimeout, matchMedia:()=>({matches:false}), getComputedStyle:()=>({getPropertyValue:()=>'#f2f4f7'})
+  };
+  runInNewContext(script, scope);
+  await new Promise(setImmediate);
+  assert.deepEqual(fetches, [], 'model must not be fetched before activation');
+  activate();
+  await new Promise(setImmediate);
+  assert.deepEqual(fetches, ['https://example.com/sofa.glb']);
+});
+
+test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
+  const shopify = read('shopify/index.html');
+  assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(shopify, /<script src="\/assets\/scene-gate\.js" defer><\/script>/);
+  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js" defer><\/script>/);
+  assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
+  for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
+    assert.ok(shopify.includes(needle), `missing ${needle}`);
+  }
+});
+
+test('/shopify/ only promises what its targets do', () => {
+  const shopify = read('shopify/index.html');
+  const demo = read('shopify/shopify-demo.js');
+  // The stage QR opens /open/?url=, a 3D viewer with no AR: no AR wording on it.
+  const stage = shopify.match(/<aside class="shopify-stage[\s\S]*?<\/aside>/)[0];
+  assert.doesNotMatch(stage, /1:1|in your room|Open AR link|AR placement/i);
+  assert.match(stage, /href="\/shopify\/try\/"/, 'true-size AR points at the /shopify/try/ sample, which runs WebXR and Quick Look');
+  assert.doesNotMatch(demo, /1:1 AR|AR link ready/);
+  // Sample sizes are the served GLBs' bounding boxes; the static label matches the script.
+  const dims = [...demo.matchAll(/dims: '([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(dims, ['93 × 77 × 80 cm (W × H × D)', '219 × 79 × 102 cm (W × H × D)', '83 × 69 × 57 cm (W × H × D)']);
+  assert.ok(shopify.includes(`id="shopify-demo-dims">${dims[0]}</span>`));
+  // One product name, no paid app under a person's name, no private paths, no unmeasured durations or review forecasts.
+  assert.doesNotMatch(shopify, /SceneView Shopify 3D|SceneView for Shopify/);
+  assert.doesNotMatch(shopify.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1], /"Person"/);
+  assert.doesNotMatch(shopify, /<!--[\s\S]*?-->/);
+  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in seconds|wrapping up|review completes/i);
+  assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
+  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+});
+
+test('published notes carry no local machine paths', () => {
+  const { readdirSync } = require('node:fs');
+  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = resolve(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : /\.(html|md|css)$/.test(entry.name) ? [path] : [];
+  });
+  for (const file of walk(root)) assert.doesNotMatch(readFileSync(file, 'utf8'), /\/Users\/[a-z]/, file);
+});
+
+test('shopify-demo initializes QR, switches products, handles bfcache, and builds concierge mailto', async () => {
+  const mkEl = (init = {}) => {
+    const events = {};
+    const attrs = {};
+    return Object.assign({
+      value: '', textContent: '', innerHTML: '', src: '', alt: '', clientWidth: 480, clientHeight: 360,
+      dataset: {},
+      classList: { add(){}, remove(){} },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(type, cb) { events[type] = cb; },
+      querySelector: sel => sel === 'canvas' ? canvas : poster,
+      events, attrs,
+    }, init);
+  };
+  const poster = mkEl();
+  const canvas = mkEl();
+  const slot = mkEl();
+  const dims = mkEl();
+  const status = mkEl();
+  const qrBox = mkEl();
+  const arLink = mkEl();
+  const conciergeStatus = mkEl();
+  const form = mkEl();
+  const inputs = {
+    'concierge-store': mkEl({ value: 'https://artwall.example' }),
+    'concierge-product': mkEl({ value: 'https://artwall.example/products/print' }),
+    'concierge-category': mkEl({ value: 'Wall art & framed prints' }),
+    'concierge-dims': mkEl({ value: '60 x 90 cm' }),
+  };
+  const pills = ['armchair', 'sofa', 'chair'].map((model, i) => mkEl({ dataset: { model }, attrs: { 'aria-pressed': String(i === 0) } }));
+  const byId = {
+    'shopify-demo': slot, 'shopify-concierge-form': form, 'shopify-concierge-status': conciergeStatus,
+    'shopify-demo-dims': dims, 'shopify-demo-status': status, 'shopify-qr-box': qrBox, 'shopify-ar-link': arLink,
+    ...inputs,
+  };
+  const winEvents = {};
+  let observed = 0, disconnected = 0, observerCb;
+  class IO { constructor(cb) { observerCb = cb; } observe() { observed++; } disconnect() { disconnected++; } }
+  const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
+  const gate = { still: () => false, async wait(){}, async load(){} };
+  win.SVSceneGate = gate;
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  runInNewContext(read('shopify/shopify-demo.js'), {
+    document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
+    window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },
+    encodeURIComponent, Promise, Boolean, String, Math, Array,
+  });
+  assert.equal(observed, 1);
+  assert.equal(dims.textContent, '93 × 77 × 80 cm (W × H × D)');
+  assert.match(arLink.getAttribute('href'), /rivet_aiden_armchair_homepage_meshopt\.glb/);
+  pills[1].events.click();
+  assert.equal(dims.textContent, '219 × 79 × 102 cm (W × H × D)');
+  assert.equal(pills[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(pills[0].getAttribute('aria-pressed'), 'false');
+  assert.match(arLink.getAttribute('href'), /VelvetSofa\.glb/);
+  form.events.submit({ preventDefault(){} });
+  assert.match(win.location.href, /^mailto:hello@sceneview\.dev\?/);
+  assert.match(win.location.href, /artwall\.example/);
+  assert.match(conciergeStatus.textContent, /email app should open/i);
+  winEvents.pagehide({ persisted: true });
+  assert.equal(disconnected, 1);
+  winEvents.pageshow({ persisted: true });
+  assert.equal(observed, 2);
+  observerCb([{ isIntersecting: true }]);
+  await new Promise(setImmediate); await new Promise(setImmediate);
 });

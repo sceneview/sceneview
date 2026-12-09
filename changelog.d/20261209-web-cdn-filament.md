@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website (`web.html`): load `filament@{{FILAMENT_WEB_VERSION}}/filament.js` before `sceneview-web.js` in CDN snippets.** Aligns `website-static/web.html` with `sceneview-web/README.md` (`#5536`) across all 3 CDN blocks (adding the matching `filamentWeb` runtime script tag before `sceneview-web`), updates the `Bundler import` card to named exports (`import { modelViewer } from "sceneview-web";`), and resolves `{{FILAMENT_WEB_VERSION}}` from `gradle/libs.versions.toml` in `tools/prepare-site.py`.

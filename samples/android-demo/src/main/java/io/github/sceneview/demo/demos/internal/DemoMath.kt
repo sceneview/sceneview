@@ -169,8 +169,11 @@ internal object DemoMath {
      *
      * 0.86, not the 0.92 it was (#4053): measured at the front face it leaves 7 % of the width
      * on each side, so a wide model sits inside the screen instead of touching both edges.
+     * 0.73 since the Chronograph took over the viewer (#5483): at the three-quarter resting angle
+     * its lugs reached past that front-face measure and touched both edges on the Pixel 4a, so
+     * the art director asked for the camera 18 % further back (0.86 / 1.18).
      */
-    const val VIEWER_HORIZONTAL_FILL = 0.86f
+    const val VIEWER_HORIZONTAL_FILL = 0.73f
 
     /** Share of the model's depth added to the fit distance — see [viewerFraming]. */
     const val DEPTH_ALLOWANCE = 1f / 3f
@@ -209,9 +212,9 @@ internal object DemoMath {
 
     private fun Float.wrapTo360(): Float = ((this % 360f) + 360f) % 360f
 
-    /** Graphite concept car, fitted into a one-metre maquette. */
-    const val CAR_ASSET = "models/khronos_car_concept.glb"
-    const val CAR_SIZE_METRES = 1f
+    /** Default AR subject and its estimated physical longest dimension. */
+    val PLACEMENT_SUBJECT_ASSET = DemoSubjects.arPlacement.assetPath
+    val PLACEMENT_SUBJECT_SIZE_METRES = DemoSubjects.arPlacement.realSizeMetres
 
     /**
      * Per-asset yaw, in degrees, that an AR placement adds on top of an asset's loaded glTF

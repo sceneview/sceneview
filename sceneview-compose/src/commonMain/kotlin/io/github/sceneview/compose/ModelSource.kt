@@ -29,6 +29,10 @@ public sealed interface ModelSource {
      * file in each platform's asset location — or use a Compose Multiplatform resource
      * and pass the bytes through [Bytes] instead.
      *
+     * A multi-file model works: a `.gltf` finds the `.bin` and textures it references
+     * by relative URI next to itself, in the same asset location — on desktop, on the
+     * classpath, so they load from the application JAR like the `.gltf` does.
+     *
      * The path must be **relative and scheme-less**, and that is checked here for the
      * same reason [Url]'s http/https rule is: a bundled-file type whose string can name
      * something other than a bundled file is a hole an app opens without noticing. On

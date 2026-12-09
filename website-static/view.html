@@ -42,9 +42,9 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-<script src="/assets/site-data.js" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script>
 <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 </head>
 <body data-sheet-view>
@@ -93,10 +93,10 @@
         <section aria-labelledby="vp-featured">
           <h3 id="vp-featured" class="vp-cat-title">Featured models</h3>
           <ul class="vp-samples">
-            <li><a class="vp-sample card" data-sample="CarConcept-graphite.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FCarConcept-graphite.glb"><img src="/models/platforms/thumbnails/CarConcept.webp" alt="" width="256" height="256" loading="lazy"><span>Car Concept</span></a></li>
+            <li><a class="vp-sample card" data-sample="ChronographWatch.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FChronographWatch.glb"><img src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="256" height="256" loading="lazy"><span>Chronograph Watch</span></a></li>
             <li><a class="vp-sample card" data-sample="SunglassesKhronos.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FSunglassesKhronos.glb"><img src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="" width="256" height="256" loading="lazy"><span>Sunglasses</span></a></li>
             <li><a class="vp-sample card" data-sample="MaterialsVariantsShoe.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FMaterialsVariantsShoe.glb"><img src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="" width="256" height="256" loading="lazy"><span>Shoe</span></a></li>
-            <li><a class="vp-sample card" data-sample="ChronographWatch.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FChronographWatch.glb"><img src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="256" height="256" loading="lazy"><span>Chronograph Watch</span></a></li>
+            <li><a class="vp-sample card" data-sample="GameBoyClassic.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FGameBoyClassic.glb"><img src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="" width="256" height="256" loading="lazy"><span>Game Boy</span></a></li>
           </ul>
         </section>
         <div class="vp-cats" role="group" aria-label="Filter the catalogue">
@@ -349,7 +349,7 @@
     var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0'];
     // The compiled SceneView KMP core, loaded ONLY to convert a .3mf into a GLB
     // (`sceneview.threeMfToGlb`), exactly as /open/ does. It never renders.
-    var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.34.0';
+    var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
     // The 3D AR Model Viewer app declares a verified App Link on https://ar.sceneview.dev/open?url=
     // (VIEW + BROWSABLE, autoVerify), so an Android intent can hand it the model.
     var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
@@ -789,11 +789,13 @@
     engineReady.catch(function () {});
 
     var format = SUPPORTED[ext] ? ext : '';
-    download(modelUrl.href, function (received, total) {
-      var mb = function (n) { return (n / 1048576).toFixed(1); };
-      $('vp-loading-text').textContent = total
-        ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
-        : 'Downloading… ' + mb(received) + ' MB';
+    SVSceneGate.wait('vp-canvas').then(function () {
+      return download(modelUrl.href, function (received, total) {
+        var mb = function (n) { return (n / 1048576).toFixed(1); };
+        $('vp-loading-text').textContent = total
+          ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
+          : 'Downloading… ' + mb(received) + ' MB';
+      });
     })
       .then(function (buffer) {
         var detected = sniff(buffer);

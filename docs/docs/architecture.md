@@ -30,7 +30,7 @@ Jetpack Compose UI
 |---|---|
 | **App** | Your composables, state, and business logic. You call `SceneView { }` or `ARSceneView { }` and declare nodes. |
 | **SceneView composables** | `SceneView`, `ARSceneView`, `SceneScope`, `ARSceneScope`, and every node type (`ModelNode`, `LightNode`, `CubeNode`, etc.). These are `@Composable` functions that translate Compose state into scene-graph operations. |
-| **SceneNodeManager** | An internal class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
+| **SceneNodeManager** | A class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
 | **Google Filament** | The C++ physically-based rendering engine, accessed through JNI. Owns the `Engine`, `Scene`, `View`, `Renderer`, and all GPU resources. |
 | **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module. |
 
@@ -96,12 +96,7 @@ DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
 
 Keying on the components means a recomposition that did **not** change a transform leaves the
 runtime node untouched — so a transform that a gesture or a frame-loop driver wrote directly on
-the node survives the recomposition
-. The geometry/media nodes
-(`CubeNode`, `TextNode`, …) used the same unkeyed-`SideEffect` idiom until
-Their transforms use this
-component-keyed idiom too; their `SideEffect` now only carries diffed geometry/material updates
-(and idempotent text/bitmap setters).
+the node survives the recomposition. The geometry and media nodes (`CubeNode`, `TextNode`, …) use this component-keyed idiom for their transforms too; their `SideEffect` now only carries diffed geometry/material updates (and idempotent text/bitmap setters).
 
 Because these effects run on the main thread after composition, Filament's JNI calls (which
 *must* happen on the main thread) are naturally satisfied.
@@ -182,12 +177,12 @@ LaunchedEffect(engine, renderer, view, scene) {
                 modelLoader.updateLoad()
                 nodes.forEach { it.onFrame(frameTimeNanos) }
                 // only the GPU submit is gated
-                if (frameRateGate.shouldRender(active = isSceneFrameActive(/* pull sources */))) {
+                if (frameRateGate.shouldRender(active = isSceneFrameActive(/* pull sources */), frameTimeNanos = frameTimeNanos)) {
                     if (renderer.beginFrame(swapChain, frameTimeNanos)) {
                         renderer.render(view)
                         renderer.endFrame()
                     }
-                    frameRateGate.didRender()
+                    frameRateGate.didRender(frameTimeNanos)
                 }
             }
         }
@@ -199,12 +194,13 @@ Two kinds of source feed the gate, and the split is the whole design:
 
 - **Push** — one-shot events that call `requestRender()` once and are done: a touch, a node
   transform write, a node attached or detached, a surface created or resized, a lifecycle resume,
-  a recomposition, `Node.requestRender()` / `RenderInvalidator.requestRender()`.
+  `Node.requestRender()` / `RenderInvalidator.requestRender()`.
 - **Pull** — *states* that stay true across many frames and send no event of their own, asked once
   per tick: a gesture in flight, a camera manipulator still moving or still owing frames, a playing
   animation, a decoding video, an unfinished async load, an active mirrorer, a pending auto-fit.
 
-Only the gate's dirty flag is snapshot state; the settle debt is a plain counter. Making the debt
+Only the gate's dirty flag is snapshot state; the settle window (`owesSettle`, deadline, and
+minimum presented-frame floor) uses plain non-snapshot fields. Making them
 observable too would apply a snapshot 60 times a second on every rendering scene, which is exactly
 the cost this design exists to remove.
 
@@ -212,8 +208,8 @@ the cost this design exists to remove.
 says yes — which is the pre-4.38.0 behaviour verbatim.
 
 !!! tip "Safe async loading for imperative code"
-    Outside of composables, use `modelLoader.loadModelAsync(fileLocation) { model -> ... }`.
-    The callback is delivered on IO, but you must marshal any Filament calls back to Main.
+    Outside of composables, use `modelLoader.loadModelAsync(fileLocation) { model -> ... }` (or `loadModelInstanceAsync`).
+    File I/O runs off the main thread, and the callback is delivered on `Dispatchers.Main`, so it is safe for Filament calls.
 
 ---
 
@@ -244,8 +240,9 @@ Every node composable calls `NodeLifecycle`, which:
 
 ### Model instances
 
-`rememberModelInstance` returns `null` while loading and a `ModelInstance` once ready. The
-underlying `Model` (Filament asset) is tracked by `ModelLoader`, which destroys all
+`rememberModelInstance` returns `null` while loading and a `ModelInstance` once ready. It
+destroys the underlying `Model` via `modelLoader.destroyModel(it.model)` when the location
+changes or the composable leaves the tree; `ModelLoader` also tracks and destroys any remaining
 registered models when the loader itself is disposed.
 
 !!! info "No manual cleanup needed"
@@ -267,12 +264,12 @@ Every frame follows this sequence:
      ├─ node.onFrame(frameTimeNanos)     ← per-node frame tick (animations, etc.)
      ├─ CameraManipulator.update()       ← orbit/pan/zoom from gestures
      │   └─ cameraNode.transform = ...   ← updates Filament camera transform
-     ├─ onFrame callback                 ← user-supplied per-frame hook
-     └─ renderer.beginFrame / render / endFrame
-         └─ Filament PBR pipeline:
-             ├─ Shadow map passes
-             ├─ Color pass (PBR shading, IBL, fog)
-             └─ Post-processing (tone mapping, FXAA, bloom)
+     ├─ renderer.beginFrame / render / endFrame
+     │   └─ Filament PBR pipeline:
+     │       ├─ Shadow map passes
+     │       ├─ Color pass (PBR shading, IBL, fog)
+     │       └─ Post-processing (tone mapping, FXAA, bloom)
+     └─ onFrame callback                 ← user-supplied per-frame hook (fires when a frame was presented)
 
  3.  Result composited onto SurfaceView or TextureView
 ```
@@ -289,12 +286,13 @@ For AR scenes (`ARSceneView`), step 2 additionally:
 
 ## Module boundaries
 
-SceneView is split into two Gradle modules with a strict dependency direction:
+On Android, the core SDK is split across Gradle modules with a strict dependency direction:
 
 | Module | Contains | Depends on |
 |---|---|---|
-| `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | No ARCore dependency |
-| `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ArSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
+| `sceneview-core/` | KMP shared math, collision, geometry, animations, mesh format parsers | No Android/Filament dependency |
+| `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | `sceneview-core/` (no ARCore dependency) |
+| `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ARSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
 
 ### `sceneview/` -- pure 3D
 
@@ -317,7 +315,7 @@ Depends on `sceneview/` and adds:
   each frame. Both are owned by ARCore and re-derived from the physical camera's intrinsics, so
   unlike a plain `CameraNode` its `focalLength` has no effect and `updateProjection()` restores
   ARCore's matrix rather than building one from a lens. `near` / `far` are honoured.
-- **`ArSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** --
+- **`ARSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** --
   ARCore integration utilities.
 
 Artifact: `io.github.sceneview:arsceneview`

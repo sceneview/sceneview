@@ -115,8 +115,8 @@ SceneView(
 **Gotchas**
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
-- `cameraNode` needs a start position — if you forget it, the camera is at the origin looking straight down and you see nothing.
-- `mainLightNode` defaults to a sensible directional light; if you pass `null`, you'll only see anything with unlit materials.
+- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
+- `mainLightNode` defaults to a shadow-casting directional light; `SceneView` also adds a default `fillLightNode` and a neutral IBL `environment`. PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
 - `viewNodeWindowManager` is **required** if and only if you use [`ViewNode`](#viewnode). Without it, `ViewNode` renders a black rectangle.
 
 ---
@@ -198,10 +198,10 @@ Common factory methods on `MaterialLoader`:
 | Method | Purpose |
 |---|---|
 | `createColorInstance(color, metallic, roughness, reflectance)` | Solid PBR color |
-| `createColorInstance(color, unlit = true)` | Unlit flat color (no lighting needed) |
+| `createUnlitColorInstance(color)` | Unlit flat color (no lighting needed) |
 | `createTextureInstance(texture, ...)` | Textured PBR material |
-| `createImageInstance(texture, sampler)` | Unlit image on a quad |
-| `createVideoInstance(texture, chromaKeyColor?)` | Video texture, optional chroma key |
+| `createImageInstance(imageTexture, sampler)` | Unlit image on a quad |
+| `createVideoInstance(videoTexture, chromaKeyColor?)` | Video texture, optional chroma key |
 
 **Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `Scene` recompositions — use `remember(materialLoader)`.
 
@@ -292,7 +292,7 @@ ModelNode(
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    apply: ModelNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -326,7 +326,7 @@ instance?.let {
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
 - **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes.
 - **`centerOrigin` convention:** the bounding-box point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `null` keeps the model's authored pivot, `Position(0,0,0)` centers the bounding box on the node origin, `Position(0,-1,0)` bottom-aligns (the model sits on the origin). Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` keeps its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
-- **`autoAnimate = true` ignores `animationName`** — the code explicitly ORs the two to avoid double-playing.
+- **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
 
 ---
 
@@ -342,8 +342,9 @@ LightNode(
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
+    color: Color? = null,
     apply: LightManager.Builder.() -> Unit = {},
-    nodeApply: LightNodeImpl.() -> Unit = {},
+    nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -371,7 +372,7 @@ LightNode(
         intensity(50_000f)         // candela for point/spot
         color(1f, 0.95f, 0.9f)
         falloff(10f)
-        spotLightCone(innerAngle = 0.1f, outerAngle = 0.5f)
+        spotLightCone(0.1f, 0.5f)
         castShadows(true)
     }
 )
@@ -382,7 +383,7 @@ LightNode(
 - **`apply` is a named parameter, NOT a trailing lambda.** `LightNode { … }` will not compile — the trailing lambda is `content` (child nodes), not `apply`.
 - **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are candela. A 100 000 candela spot will blow out your scene; a 100 000 lux sun is correct daylight.
 - **`direction` only matters for directional-style lights.** Ignored by `POINT`.
-- **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createColorInstance(..., unlit = true)`.
+- **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createUnlitColorInstance(...)`.
 
 ---
 
@@ -543,7 +544,7 @@ CubeNode(
     position: Position = Position(0f),
     rotation: Rotation = Rotation(0f),
     scale: Scale = Scale(1f),
-    apply: CubeNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.CubeNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -594,10 +595,10 @@ Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes 
 
 ```kotlin
 CylinderNode(
-    radius: Float,
-    height: Float,
+    radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
+    height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = 24,                   // polygon resolution
+    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
@@ -670,6 +671,7 @@ PlaneNode(
     size: Size = Size(x = 1f, y = 1f),
     center: Position = Position(0f),
     normal: Direction = Direction(y = 1f), // face direction
+    uvScale: UvScale = UvScale(1.0f),
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
@@ -688,7 +690,7 @@ LineNode(
     start = Position(0f, 0f, 0f),
     end   = Position(1f, 0f, 0f),
     materialInstance = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, unlit = true)
+        materialLoader.createUnlitColorInstance(Color.Red)
     }
 )
 ```
@@ -699,7 +701,7 @@ Use an unlit material — lines have no real surface normals, so PBR shading ren
 
 ## PathNode
 
-A polyline defined by a list of points. Closed by default if `points.first() == points.last()`.
+A polyline defined by a list of points (at least 2). Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
 
 ```kotlin
 PathNode(
@@ -882,6 +884,12 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
   stays toward world `+Y`: it yaws and pitches, and never rolls.
 - **Yaw only**, for an upright sign: report the camera levelled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
+- **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
+  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
+  report a point offset from the node the way the camera is offset from what it looks at,
+  `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
+  orbit or look-at target. Facing the eye suits a label near the view centre that should turn
+  toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
 - **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays
   as it was last turned. The node class exposes the same thing as a `cameraPositionProvider`
@@ -1048,8 +1056,8 @@ ARSceneView(
             addImage("cover", coverBitmap)
         }
     },
-    onSessionUpdated = { _, frame ->
-        val imgs = frame.getUpdatedTrackables(AugmentedImage::class.java)
+    onSessionUpdated = { session, _ ->
+        val imgs = session.getAllTrackables(AugmentedImage::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
             .toList()
         if (imgs != detected) detected = imgs
@@ -1093,7 +1101,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Session
 
 var arSession by remember { mutableStateOf<Session?>(null) }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+val latestFrame = remember { arrayOfNulls<Frame>(1) }
 var hostStatus by remember { mutableStateOf<String?>(null) }
 val cloudNode = remember {
     java.util.concurrent.atomic.AtomicReference<
@@ -1102,7 +1110,7 @@ val cloudNode = remember {
 }
 
 // ARSceneView parameter — keeps the session and the latest frame:
-//   onSessionUpdated = { session, frame -> arSession = session; latestFrame = frame }
+//   onSessionUpdated = { session, frame -> arSession = session; latestFrame[0] = frame }
 
 // Inside ARSceneView { } (ARSceneScope):
 CloudAnchorNode(
@@ -1121,7 +1129,7 @@ CloudAnchorNode(
 // Regular Compose UI, outside ARSceneView (e.g. a Box overlay on top of it):
 Button(onClick = {
     val session = arSession ?: return@Button
-    val cameraPose = latestFrame?.camera?.pose ?: return@Button
+    val cameraPose = latestFrame[0]?.camera?.pose ?: return@Button
     if (session.estimateFeatureMapQualityForHosting(cameraPose) ==
         Session.FeatureMapQuality.INSUFFICIENT
     ) {
@@ -1135,8 +1143,8 @@ hostStatus?.let { Text(it) }
 ```
 
 Do not start hosting while feature-map quality is `INSUFFICIENT`: tell the user to move around
-instead. There is no future to keep or cancel: `host()` cancels the node's previous request, and
-the node cancels an in-flight request when it leaves composition.
+instead. You do not need to track the returned `HostCloudAnchorFuture` yourself: `host()` cancels
+the node's previous request, and the node cancels any in-flight request when it leaves composition.
 
 Or on the resolving side — resolve the ID to an `Anchor` first, then declare the node:
 
@@ -1172,7 +1180,7 @@ streetscapeGeometries.forEach { geom ->
 }
 ```
 
-Requires `config.streetscapeGeometryMode = StreetscapeGeometryMode.ENABLED` and VPS coverage.
+Requires `config.geospatialMode = Config.GeospatialMode.ENABLED`, `config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED`, and VPS coverage.
 
 ---
 
@@ -1269,7 +1277,7 @@ Destruction releases:
 
 - Filament entities and renderables
 - Geometry buffers
-- Default material instances (if `materialInstance = null`)
+- Node-owned material instances (such as the texture materials created internally by `ImageNode`, `VideoNode`, `TextNode`, `BillboardNode`, and `ViewNode`)
 - ViewNode: `SurfaceTexture`, `Surface`, `FrameLayout`
 
 Material instances you created yourself via `materialLoader.create*` are destroyed with the `MaterialLoader` when the scene disposes.
@@ -1285,7 +1293,7 @@ ModelNode(
     modelInstance = ship,
     animationName = "Idle",        // declarative: plays and loops one named animation
     apply = {
-        // Direct access to ModelNodeImpl members
+        // Direct access to io.github.sceneview.node.ModelNode members
         isShadowReceiver = true
         isShadowCaster = true
         // `animator` (Filament gltfio Animator) and playAnimation(...) are also available here
@@ -1315,7 +1323,7 @@ LightNode(
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
 | Forgetting `viewNodeWindowManager` on `SceneView` | ViewNode renders a black rectangle | Pass `viewNodeWindowManager = rememberViewNodeManager()` |
-| No light + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createColorInstance(..., unlit = true)` |
+| No light + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |
 | Storing `Frame` in `mutableStateOf` for AR | 60 FPS recomposition | Store only derived facts (`anchors`, `detectedImages`) and diff before assign |

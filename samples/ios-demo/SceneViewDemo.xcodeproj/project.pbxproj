@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D9EC00000000000000000001 /* DemoScreenRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */; };
+		AC72ED3F199D44839EF81D01 /* DemoDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */; };
 		B7E400000000000000000041 /* RerunSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000041 /* RerunSessionStore.swift */; };
 		B7E400000000000000000042 /* RerunSessionsLanding.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000042 /* RerunSessionsLanding.swift */; };
 		B7E400000000000000000043 /* RerunRRDReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000043 /* RerunRRDReader.swift */; };
@@ -279,6 +281,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DemoScreenRecordingTests.swift; path = SceneViewDemoTests/DemoScreenRecordingTests.swift; sourceTree = SOURCE_ROOT; };
+		AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DemoDocumentTests.swift; path = SceneViewDemoTests/DemoDocumentTests.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000041 /* RerunSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunSessionStore.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunSessionStore.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000042 /* RerunSessionsLanding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunSessionsLanding.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunSessionsLanding.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000043 /* RerunRRDReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunRRDReader.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunRRDReader.swift; sourceTree = SOURCE_ROOT; };
@@ -658,6 +662,8 @@
 		F00000000000000000000010 /* SceneViewDemoTests */ = {
 			isa = PBXGroup;
 			children = (
+				D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */,
+				AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */,
 				B7E500000000000000000013 /* RerunTraceTests.swift */,
 				B7E500000000000000000014 /* RerunPLYGLBWriterTests.swift */,
 				B7E500000000000000000015 /* RerunUSDZWriterTests.swift */,
@@ -1423,6 +1429,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D9EC00000000000000000001 /* DemoScreenRecordingTests.swift in Sources */,
+				AC72ED3F199D44839EF81D01 /* DemoDocumentTests.swift in Sources */,
 				B7E400000000000000000013 /* RerunTraceTests.swift in Sources */,
 				B7E400000000000000000014 /* RerunPLYGLBWriterTests.swift in Sources */,
 				B7E400000000000000000015 /* RerunUSDZWriterTests.swift in Sources */,

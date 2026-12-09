@@ -6,6 +6,8 @@
 
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,15 +139,13 @@ data class PlacementModel(
     }
 }
 
-/** Approved showcase models; the concept car is a one-metre maquette, not full size. */
-val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
-    PlacementModel(id = "khronos_car_concept", displayName = "Car Concept", assetLocation = "models/khronos_car_concept.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_sunglasses", displayName = "Sunglasses", assetLocation = "models/khronos_sunglasses.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_materials_variants_shoe", displayName = "Materials Variants Shoe", assetLocation = "models/khronos_materials_variants_shoe.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_diffuse_transmission_plant", displayName = "Diffuse Transmission Plant", assetLocation = "models/khronos_diffuse_transmission_plant.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_chronograph_watch", displayName = "Chronograph Watch", assetLocation = "models/khronos_chronograph_watch.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "phoenix_bird", displayName = "Phoenix", assetLocation = "models/phoenix_bird.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-)
+/** Offline subjects with estimated physical dimensions; Vespa opens the picker. */
+val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map { subject ->
+    PlacementModel(
+        id = subject.id, displayName = subject.displayName, assetLocation = subject.assetPath,
+        realWorldSizeMeters = subject.realSizeMetres, sizeIsMeasured = false,
+    )
+}
 
 /**
  * Resolves the Model Viewer's "View in AR" handoff (#3493) — and "Open with SceneView"'s

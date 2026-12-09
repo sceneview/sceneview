@@ -6,7 +6,7 @@ following the art direction in `DESIGN.md` ("Preview images", under "3D models s
 
 ```bash
 GEMINI_ENV_FILE=~/path/to/env-with-GEMINI_API_KEY python3 tools/demo-previews/gen.py \
-  tools/demo-previews/prompts.json /tmp/previews --refs tools/demo-previews/refs --only lighting,fog
+  tools/demo-previews/prompts.json /tmp/previews --refs tools/demo-previews/refs --only lighting,materials
 cp /tmp/previews/webp/*.webp samples/android-demo/src/main/res/drawable-nodpi/
 ```
 
@@ -207,14 +207,14 @@ b1dc1dc59:samples/android-demo/src/main/res/drawable-nodpi/<name>.webp`, decoded
 The iOS demo reads the same art from `samples/ios-demo/SceneViewDemo/Assets.xcassets/
 preview_<scene_id>.imageset/` — one universal JPEG per appearance (`preview_<id>.jpg` for
 light, `preview_<id>_dark.jpg` for dark; no 1x/2x/3x scales), 800×640 like the Android cards.
-`DemoItem.previewImageName` is the only lookup: `preview_` + the scene's `@sceneId` with
+`DemoItem.previewImageName` (in `Views/Home/DemoMediaCard.swift`) is the only lookup: `preview_` + the scene's `@sceneId` with
 hyphens turned into underscores, so an imageset whose name matches no `@sceneId` is never
 drawn. `--format jpg` writes the same crop of the same raw as a JPEG (q85) instead of a WebP,
 so a generated iOS card is one `gen.py` run plus a rename.
 
 The `gen.py` imagesets this section used to list are gone or superseded.
 `preview_model_viewer` and `preview_materials` carry Android cards (see "Cards shared with
-Android" below). `preview_fog` went with the iOS `fog` screen (#3765). #4951 removed
+Android" below). #4951 removed
 `preview_hero_model_viewer`, the dark 1600×1000 `BrowseOnlineModelsCard` artwork that no view
 has drawn since #4163, and `preview_dynamic_sky`: `dynamic-sky` has been an
 alias of `lighting` since #4277, so no `@sceneId` looked it up. Both showed the Damaged
@@ -224,7 +224,9 @@ The iOS cards of demos Android also lists are copies of the Android cards (see "
 with Android" below). The other iOS imagesets were
 not produced by this pipeline and are not in the table; regenerate one only once its prompt is
 recorded here, so the recorded prompt is always the one that produced the committed image
-(#3474).
+(#3474). `preview_ar_instant_placement` and `preview_placement_scene` were removed in #3905:
+no `@sceneId` computes either name since those scenes merged into `ar-placement`, which has
+its own `preview_ar_placement`.
 
 ### iOS cards cropped from simulator captures (#3786)
 

@@ -73,6 +73,9 @@ private class OutputBuffer(initialCapacity: Int, private val limit: Int) {
         if (needed > data.size) {
             var cap = data.size
             while (cap < needed) cap = if (cap > Int.MAX_VALUE / 2) Int.MAX_VALUE else cap * 2
+            // Never hold more than the declared size: doubling past it would cost up to twice the
+            // stream, plus a trimming copy at the end.
+            if (limit in 0 until cap) cap = limit
             data = data.copyOf(cap)
         }
     }
@@ -156,6 +159,10 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
             val last = (header and 1) != 0
             val type = (header ushr 1) and 0x3
             val blockSize = header ushr 3
+            // Block_Maximum_Size (RFC 8878 §3.1.1.2.3) bounds every block type. For an RLE block
+            // the size is the *regenerated* length, so without this check four input bytes
+            // could ask for 2 MiB of output, and a few kilobytes of them for the whole heap.
+            if (blockSize > MAX_BLOCK_SIZE) splatError("zstd: block larger than 128 KiB")
             when (type) {
                 0 -> { // raw
                     if (blockSize > end - pos) splatError("zstd: raw block overruns input")
@@ -169,7 +176,6 @@ private class FrameDecoder(private val src: ByteArray, private val end: Int, pri
                 }
                 2 -> {
                     if (blockSize > end - pos) splatError("zstd: compressed block overruns input")
-                    if (blockSize > MAX_BLOCK_SIZE) splatError("zstd: block larger than 128 KiB")
                     decodeCompressedBlock(pos, pos + blockSize)
                     pos += blockSize
                 }

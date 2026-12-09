@@ -10,13 +10,13 @@
   <!-- Not linked from the site. ?tier=low|mid|high forces a tier, ?when=immediate loads
        every entry at once instead of after the primary on idle. -->
 
-  <link rel="preload" as="image" href="/assets/posters/car-concept.webp">
+  <link rel="preload" as="image" href="/assets/demos-v4/thumb-web-demo.webp">
 
-<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
 <script src="/assets/theme.js"></script>
-<script src="/assets/v2.js" defer></script>
-<script src="/assets/site-data.js" defer></script>
+<script src="/assets/v2.js?v=5.7" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script>
 <link rel="canonical" href="https://sceneview.dev/scene-lab.html">
 <meta property="og:url" content="https://sceneview.dev/scene-lab.html">
 <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -45,7 +45,7 @@
   <main>
     <section class="stage" aria-label="3D scene">
       <canvas id="stage"></canvas>
-      <img class="poster" id="poster" src="/assets/posters/car-concept.webp" alt="" width="1200" height="960" fetchpriority="high">
+      <img class="poster" id="poster" src="/assets/demos-v4/thumb-ai-3d.webp" alt="Procedural titanium wireframe-to-solid studio scene in Scene loading lab" width="1600" height="900" fetchpriority="high">
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
@@ -92,7 +92,7 @@
     })();
   </script>
   <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
-  <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
+  <script type="text/plain" data-scene-src="/js/sceneview.js?v=4.79.0"></script>
   <script>
   (function () {
     var params = new URLSearchParams(location.search);
@@ -117,10 +117,10 @@
     var env = dark ? '/environments/studio_showroom_dark_ibl.ktx' : '/environments/studio_showroom_light_ibl.ktx';
     var descriptor = {
       environment: { url: env, intensity: 30000 },
-      // Frame the concept car with smaller product samples alongside it.
+      // Frame the chronograph watch with smaller product samples alongside it.
       camera: { target: [0, 0.6, 0], angle: 0.5, height: 2, radius: 9.5 * Math.max(1, (4 / 3) / stageAspect()) },
       models: [
-        { id: 'Car Concept', role: 'primary', src: M + 'CarConcept-graphite.glb' },
+        { id: 'Chronograph Watch', role: 'primary', src: M + 'ChronographWatch.glb', scale: 0.32, position: [0, 0.94, 0] },
         { id: 'Sunglasses', src: M + 'SunglassesKhronos.glb', position: [3.6, 0, 1.2], scale: 5 },
         { id: 'Shoe', optional: true, src: M + 'MaterialsVariantsShoe.glb', position: [-3.6, 0, 1.2], scale: 4 }
       ]
@@ -173,7 +173,59 @@
     // Frame time: the gap between drawn frames. The steady figure is read over 5 s once
     // the scene is complete.
     function trackFrames(sv) {
-      var last = 0, gaps = [], steady = null;
+      var last = 0, gaps = [], steady = null, retrySteadyOnFrame = false;
+      function pct(a, p) {
+        if (!a || !a.length) return null;
+        var s = a.slice().sort(function (x, y) { return x - y; });
+        return s[Math.min(s.length - 1, Math.floor(p * s.length))];
+      }
+      setInterval(function () {
+        if (!gaps.length) return;
+        var med = pct(gaps, 0.5);
+        var p95 = pct(gaps, 0.95);
+        if (med == null || p95 == null) return;
+        set('l-frame', med.toFixed(1) + ' ms', (1000 / med).toFixed(0) + ' fps, p95 ' + p95.toFixed(1) + ' ms' +
+          (lab.frames && lab.frames.fps != null ? ' · steady ' + lab.frames.fps + ' fps' : ''));
+      }, 500);
+      function startSteady() {
+        retrySteadyOnFrame = false;
+        steady = [];
+        var t0 = performance.now();
+        setTimeout(function () {
+          var total = performance.now() - t0;
+          var med = pct(steady, 0.5);
+          var p95 = pct(steady, 0.95);
+          if (!steady.length || med == null || p95 == null) {
+            lab.frames = {
+              windowMs: Math.round(total),
+              frames: 0,
+              fps: null,
+              medianMs: null,
+              p95Ms: null
+            };
+            steady = null;
+            retrySteadyOnFrame = true;
+            if (typeof document.addEventListener === 'function' && document.hidden) {
+              var onVisible = function () {
+                if (!document.hidden) {
+                  document.removeEventListener('visibilitychange', onVisible);
+                  if (retrySteadyOnFrame) startSteady();
+                }
+              };
+              document.addEventListener('visibilitychange', onVisible);
+            }
+            return;
+          }
+          lab.frames = {
+            windowMs: Math.round(total),
+            frames: steady.length,
+            fps: +(steady.length / (total / 1000)).toFixed(1),
+            medianMs: +med.toFixed(1),
+            p95Ms: +p95.toFixed(1)
+          };
+          steady = null;
+        }, 5000);
+      }
       sv.onFrame(function () {
         var now = performance.now();
         if (last) {
@@ -182,29 +234,9 @@
           if (steady) steady.push(now - last);
         }
         last = now;
+        if (retrySteadyOnFrame) startSteady();
       });
-      function pct(a, p) { var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }
-      setInterval(function () {
-        if (!gaps.length) return;
-        var med = pct(gaps, 0.5);
-        set('l-frame', med.toFixed(1) + ' ms', (1000 / med).toFixed(0) + ' fps, p95 ' + pct(gaps, 0.95).toFixed(1) + ' ms' +
-          (lab.frames ? ' · steady ' + lab.frames.fps + ' fps' : ''));
-      }, 500);
-      return function startSteady() {
-        steady = [];
-        var t0 = performance.now();
-        setTimeout(function () {
-          var total = performance.now() - t0;
-          lab.frames = {
-            windowMs: Math.round(total),
-            frames: steady.length,
-            fps: +(steady.length / (total / 1000)).toFixed(1),
-            medianMs: +pct(steady, 0.5).toFixed(1),
-            p95Ms: +pct(steady, 0.95).toFixed(1)
-          };
-          steady = null;
-        }, 5000);
-      };
+      return startSteady;
     }
 
     window.addEventListener('DOMContentLoaded', function () { SVSceneGate.run('stage', function () {
@@ -219,7 +251,7 @@
         window.sv = sv;
         lab.engineAt = Math.round(performance.now());
         set('t-engine', int(lab.engineAt));
-        $('status').textContent = 'Loading Car Concept';
+        $('status').textContent = 'Loading Chronograph Watch';
         var startSteady = trackFrames(sv);
         sceneStart = performance.now();
         var scene = window.scene = sv.loadScene(descriptor, {
@@ -227,14 +259,14 @@
           when: when,
           onProgress: function (e) {
             render(e.stats);
-            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Car Concept…';
+            if (e.type === 'model' && e.model.role !== 'primary') $('status').textContent = 'Loading scene assets around Chronograph Watch…';
           }
         });
         render(scene.stats);
-        scene.primary.then(function (car) { return car && car.ready.then(function () { return car; }); }).then(function (car) {
-          if (!car) return;
+        scene.primary.then(function (primaryModel) { return primaryModel && primaryModel.ready.then(function () { return primaryModel; }); }).then(function (primaryModel) {
+          if (!primaryModel) return;
           $('poster').classList.add('gone');
-          $('status').textContent = 'Car Concept ready — loading the surrounding scene';
+          $('status').textContent = 'Chronograph Watch ready — loading the surrounding scene';
         }, function () {});
         scene.complete.then(function (stats) {
           render(stats);

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.widget.Toast
@@ -105,8 +106,8 @@ import java.time.LocalDateTime
  * ARCore's `Session.startRecording` writes an ordinary MP4: the camera video any player can
  * show, plus the motion-sensor and camera data ARCore reads back so that
  * `ARSceneView(playbackDataset = file)` replays the session 1:1 without holding the phone up.
- * This demo also writes a track of its own into the same file — where you placed each stool —
- * which is something ARCore offers beyond ARKit, and reads it back on replay to put the stools
+ * This demo also writes a track of its own into the same file — where you placed each shoe —
+ * which is something ARCore offers beyond ARKit, and reads it back on replay to put the shoes
  * back where they were.
  *
  * Two steps in the dock, like a camera app:
@@ -528,7 +529,7 @@ private fun liveCaptureView(
     )
 }
 
-/** The live or replayed AR scene: camera, surfaces, and a stool on every placement. */
+/** The live or replayed AR scene: camera, surfaces, and a shoe on every placement. */
 @Composable
 private fun TakeScene(
     take: TakeState,
@@ -583,11 +584,11 @@ private fun TakeScene(
             ),
         ) {
             take.anchors.forEach { anchor ->
-                // One model instance per stool: a Filament instance can only hang off one node.
+                // One model instance per placed subject: a Filament instance can only hang off one node.
                 key(anchor) {
-                    val stool = rememberModelInstance(modelLoader, STOOL_ASSET)
+                    val subject = rememberModelInstance(modelLoader, RECORDING_SUBJECT_ASSET)
                     AnchorNode(anchor = anchor) {
-                        stool?.let { ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(y = -1f)) }
+                        subject?.let { ModelNode(modelInstance = it, scaleToUnits = DemoSubjects.arRecordPlayback.realSizeMetres, centerOrigin = Position(y = -1f)) }
                     }
                 }
             }
@@ -767,7 +768,7 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
     else -> false
 }
 
-private const val STOOL_ASSET = "models/khronos_car_concept.glb"
+private val RECORDING_SUBJECT_ASSET = DemoSubjects.arRecordPlayback.assetPath
 private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L

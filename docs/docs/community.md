@@ -52,7 +52,7 @@ first to avoid duplicates.
 ## Contributing
 
 We welcome contributions of all kinds — code, documentation, samples, and bug reports.
-See the [Contributing Guide](https://github.com/sceneview/sceneview/blob/main/contributing.md) for how to get started, including the
+See the [Contributing Guide](https://github.com/sceneview/sceneview/blob/main/CONTRIBUTING.md) for how to get started, including the
 AI-assisted workflow.
 
 ---

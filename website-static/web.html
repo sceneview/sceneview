@@ -81,9 +81,9 @@
   }
   </script>
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-<script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-web>
 
   <!-- ===== NAVIGATION ===== -->
@@ -104,7 +104,7 @@
   <!-- ===== HERO ===== -->
   <section class="web-hero page-intro">
     <div class="web-hero__container">
-
+      <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Filament.js + WebGL2 · Alpha SDK</span></div>
       <h1 class="web-hero__title">3D for the web · Alpha</h1>
       <p class="web-hero__subtitle lead">
         Add interactive 3D models to your website.
@@ -112,7 +112,7 @@
       </p>
 
       <div class="web-hero__actions actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary button btn btn--primary">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button primary btn btn--primary">
 
           Get started
         </a>
@@ -127,11 +127,12 @@
       </div>
 
       <div class="code-block web-hero__code"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
     await viewer.loadModel("model.glb");
-    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });
   });
 &lt;/script&gt;</code></pre></div>
     </div>
@@ -143,15 +144,15 @@
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
         <p class="web-demo__subtitle lead">
-          The Khronos Car Concept rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
+          The Mars Perseverance Rover rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
 
       <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
-          <p role="status">Loading the Car Concept model…</p>
+          <p role="status">Loading the Mars Perseverance Rover model…</p>
         </div>
-        <img class="scene-poster" src="/assets/posters/car-concept.webp" alt="Car Concept rendered from the model">
+        <img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Mars Perseverance Rover rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge badge">
 
@@ -261,7 +262,7 @@
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
             Written in Kotlin, compiled to JavaScript. Share types, models, and logic
-            with your Android codebase. Full npm distribution.
+            with your Android codebase. The browser bundle is published on npm and jsDelivr.
           </p>
         </div>
 
@@ -309,16 +310,17 @@
     <div class="web-install__container">
       <div class="web-install__header">
         <h2 class="web-install__title">Install</h2>
-        <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
+        <p class="web-install__subtitle lead">Load Filament.js, then the SceneView Web bundle.</p>
       </div>
 
-<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import "sceneview-web";
-const sceneview = window.sceneview;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
     await viewer.loadModel("model.glb");
-    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });
   });
 &lt;/script&gt;</code></pre></div></div><p class="note">Long code lines scroll horizontally. Focus a code block to scroll with the keyboard.</p>
     </div>
@@ -332,7 +334,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
         <p class="web-api__subtitle lead">The public sceneview-web package exports window.sceneview. Factory calls return promises. The live preview on this site uses a separate internal helper.</p>
       </div>
 
-<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in metres.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.destroy</h3><code class="web-api-card__sig">destroy()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
+<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in metres.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.dispose</h3><code class="web-api-card__sig">dispose()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
     </div>
   </section>
 
@@ -413,7 +415,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       var loading = document.getElementById('demoLoading');
       try {
         SVSceneGate.modelViewer('demoCanvas',
-          'models/platforms/CarConcept-graphite.glb',
+          'models/platforms/perseverance_rover.glb',
           { autoRotate: true }
         ).then(function() {
           if (loading) loading.classList.add('hidden');

@@ -13,15 +13,14 @@ SceneView targets Android (Jetpack Compose), Android TV, the web and Compose Mul
 
 ## Claude Code
 
-Install the SceneView plugin from the marketplace (Android and Web skills plus the MCP server):
+Install the SceneView plugin from the marketplace (the `sceneview` and `sceneview-web` skills):
 
 ```text
 /plugin marketplace add sceneview/claude-marketplace
 /plugin install sceneview@sceneview
 ```
 
-The plugin registers the MCP server. If you only need MCP tools without the skills,
-configure the server directly instead:
+The marketplace plugin supplies skills; add the MCP server separately for tools:
 
 ```bash
 claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
@@ -30,6 +29,8 @@ claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 ---
 
 ## Codex
+
+The repository also includes a [Codex / ChatGPT plugin](https://github.com/sceneview/sceneview/blob/main/agents/OPENAI-PLUGIN.md) with skills and MCP tools. Use the plugin or the manual MCP configuration below to avoid duplicate registrations.
 
 Add `sceneview-mcp` to `~/.codex/config.toml` (shared by the Codex CLI, IDE extension, and app):
 
@@ -49,6 +50,8 @@ codex mcp add sceneview -- npx -y sceneview-mcp
 ---
 
 ## Cursor
+
+The repository includes a [Cursor plugin](https://github.com/sceneview/sceneview/blob/main/.cursor-plugin/plugin.json) bundling the `sceneview` and `sceneview-web` skills, the Kotlin rule and MCP. For manual setup:
 
 1. **Install the MCP server** — click to open the pre-filled install dialog in Cursor:
 
@@ -122,6 +125,5 @@ For example: “Build an Android Compose screen using the current SceneView API 
 loads my GLB, shows loading and failure states, and supports orbit and zoom.”
 Specify the platform, model URL or asset path, and the interaction you need.
 
-The Claude plugin supplies Android and Web skills and registers the MCP server.
-Skills are instructions, while MCP exposes tools. Use either the plugin or a manual
-MCP setup to avoid duplicate server registrations.
+The Claude marketplace plugin supplies Android and Web skills. Skills are instructions;
+MCP exposes tools and is configured separately with `claude mcp add` above.

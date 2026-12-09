@@ -116,6 +116,9 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 //
 // Cinematic camera (Phase 3 — real cinematic shots)
 // --------------------------------------------------
+/** Loading completion is a content change even when the selected chip stays the same. */
+internal fun animationContentKey(activeModel: Any, modelInstance: Any?): Any = activeModel to modelInstance
+
 // The four scripted modes are not generic primitives ("orbit", "dolly", "crane") any
 // more — each one is a real cinematic shot type with its own keyframed choreography:
 //
@@ -535,20 +538,6 @@ private fun AnimationSection(onBack: () -> Unit) {
     // sets `eyeOverride` to take the lambda over the spherical math; the other modes
     // leave it null so the (yaw, radius, yHeight) path runs.
     //
-    // Gesture hand-off — the cinematic shots are a *starting point*, not a lock. The
-    // moment the user touches the screen the scripted manipulator records the begin
-    // event (kind + coords) into [pendingBegin] and flips `cameraMode` to FREE via
-    // [onUserGesture]. Compose recomposes immediately, builds a fresh
-    // `DefaultCameraManipulator`, and we **replay the pending begin call on it** so
-    // subsequent grabUpdate / scrollUpdate events have a valid origin and produce
-    // real deltas. Without this replay the gesture detector keeps routing updates to
-    // the new manipulator, but its internal Filament `Manipulator` never saw the
-    // begin event and returns zero-delta transforms — that's the bug v1 (commit
-    // 38c2842d) shipped: the swap happened, but the new manipulator was missing the
-    // `grabBegin` call so all gestures looked frozen.
-    val pendingBegin = remember {
-        androidx.compose.runtime.mutableStateOf<PendingGestureBegin?>(null)
-    }
     val scriptedManipulator = remember(activeModel, target) {
         ScriptedCameraManipulator(
             target = target,
@@ -556,59 +545,7 @@ private fun AnimationSection(onBack: () -> Unit) {
             radiusProvider = { radiusAnim.value },
             yHeightProvider = { yHeightAnim.value },
             eyeOverrideProvider = { trackingEye.value },
-            onGrabBegin = { x, y, strafe ->
-                if (cameraMode != CameraMode.FREE) {
-                    pendingBegin.value = PendingGestureBegin.Grab(x, y, strafe)
-                    cameraMode = CameraMode.FREE
-                }
-            },
-            onScrollBegin = { x, y, separation ->
-                if (cameraMode != CameraMode.FREE) {
-                    pendingBegin.value = PendingGestureBegin.Scroll(x, y, separation)
-                    cameraMode = CameraMode.FREE
-                }
-            },
         )
-    }
-    // For Free mode: capture the scripted manipulator's last eye and seed a stock
-    // gesture manipulator with that as its orbit home, so the hand-off is seamless.
-    //
-    // Important — viewport propagation. The SDK calls `setViewport(w,h)` on the active
-    // manipulator only via `sceneRenderer.onSurfaceResized`, which fires once when the
-    // surface is sized. When the user switches to Free *after* the surface is already
-    // sized, the freshly-built `DefaultCameraManipulator` never receives those dimensions,
-    // so its underlying Filament `Manipulator` operates against a 0x0 viewport and every
-    // gesture produces a zero-magnitude transform delta — i.e. taps/drags/pinches do
-    // nothing. We capture the viewport as the scripted manipulator sees it and forward
-    // it to the free manipulator the moment it appears.
-    //
-    // Once the viewport is forwarded, we replay any [pendingBegin] gesture event so the
-    // user's in-flight drag/pinch gets a valid begin call on the new manipulator and
-    // produces real deltas instead of zeros.
-    val freeManipulator = remember(cameraMode) {
-        if (cameraMode == CameraMode.FREE) {
-            CameraGestureDetector.DefaultCameraManipulator(
-                eyePosition = scriptedManipulator.currentEye(),
-                targetPosition = target,
-            ).also { mgr ->
-                val (w, h) = scriptedManipulator.lastViewport()
-                if (w > 0 && h > 0) mgr.setViewport(w, h)
-                // Replay the in-flight gesture's begin call so the underlying Filament
-                // Manipulator has a valid origin point. Without this, the next
-                // grabUpdate/scrollUpdate the gesture detector forwards lands on a
-                // manipulator that thinks no gesture is in progress and returns a
-                // zero-delta transform.
-                pendingBegin.value?.let { begin ->
-                    when (begin) {
-                        is PendingGestureBegin.Grab ->
-                            mgr.grabBegin(begin.x, begin.y, begin.strafe)
-                        is PendingGestureBegin.Scroll ->
-                            mgr.scrollBegin(begin.x, begin.y, begin.separation)
-                    }
-                    pendingBegin.value = null
-                }
-            }
-        } else null
     }
     // The loading scrim is translucent — the rooftop shows through it — so a new subject's camera
     // is eased in like any other change, and is in place by the time the scrim lifts. Hence the
@@ -616,9 +553,23 @@ private fun AnimationSection(onBack: () -> Unit) {
     // `instance != null`: what this screen has to wait for is its script, and `awaitStage()`
     // already parks that on the subject and on steady frames.
     val activeManipulator = continuity.driving(
-        source = (if (cameraMode == CameraMode.FREE) freeManipulator else null) ?: scriptedManipulator,
+        source = scriptedManipulator,
     )
 
+    // The fitted starting shot is independent of the current script and the previous model's
+    // Animatable values (which may still be easing when this composition measures a new subject).
+    val homeYaw = Math.toRadians(ANIMATION_START_YAW_DEGREES.toDouble()).toFloat()
+    val freeHomeEye = target + Position(sin(homeYaw) * baseRadius, baseYHeight, cos(homeYaw) * baseRadius)
+    val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        screen = "animation",
+        source = activeManipulator,
+        homeEye = { freeHomeEye },
+        homeTarget = { target },
+        key = animationContentKey(activeModel, modelInstance),
+        modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
+        onInteraction = { cameraMode = CameraMode.FREE },
+        onGesture = { cameraMode = CameraMode.FREE },
+    )
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
@@ -874,7 +825,10 @@ private fun AnimationSection(onBack: () -> Unit) {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     FilterChip(
                         selected = selectedModelIndex == index,
-                        onClick = { selectedModelIndex = index },
+                        onClick = {
+                            roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
+                            selectedModelIndex = index
+                        },
                         label = { Text(stringResource(model.nameRes)) },
                     )
                 }
@@ -896,7 +850,10 @@ private fun AnimationSection(onBack: () -> Unit) {
                 CameraMode.entries.forEach { camMode ->
                     FilterChip(
                         selected = cameraMode == camMode,
-                        onClick = { cameraMode = camMode },
+                        onClick = {
+                            if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeScriptedSource()
+                            cameraMode = camMode
+                        },
                         label = {
                             Text(
                                 when (camMode) {
@@ -971,7 +928,10 @@ private fun AnimationSection(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = activeEnvironment,
                 cameraNode = cameraNode,
-                cameraManipulator = activeManipulator,
+                cameraManipulator = roundTripCamera,
+                onTouchEvent = { event, hit ->
+                    roundTripCamera.touch(event, hit)
+                },
             ) {
                 // The ground the subject walks on: grounded at y = 0 like every subject here.
                 PlaneNode(size = Size(STAGE_FLOOR_SIZE, STAGE_FLOOR_SIZE, 0f), rotation = Rotation(x = -90f),
@@ -1013,28 +973,13 @@ private fun AnimationSection(onBack: () -> Unit) {
 }
 
 /**
- * Records an in-flight gesture's begin event so the host can replay it on the
- * fresh `DefaultCameraManipulator` after the FREE-mode swap. See [freeManipulator]
- * in [AnimationSection] for the rationale (TL;DR — without replay the new manipulator
- * has no origin point and every grabUpdate produces zero deltas).
- */
-private sealed class PendingGestureBegin {
-    data class Grab(val x: Int, val y: Int, val strafe: Boolean) : PendingGestureBegin()
-    data class Scroll(val x: Int, val y: Int, val separation: Float) : PendingGestureBegin()
-}
-
-/**
  * Camera manipulator driven by provider lambdas. By default it computes its eye
  * position from spherical coordinates `(yaw, radius, yHeight)` around [target] and
  * looks at the target. The TRACKING shot needs to leave the orbit circle and follow
  * a straight line, so [eyeOverrideProvider] returns a non-null absolute eye when
  * active — when present it bypasses the spherical math entirely.
  *
- * Gestures don't manipulate the camera directly here — instead they fire
- * [onGrabBegin] / [onScrollBegin] so the host can record the begin event, switch to
- * FREE mode, and replay the begin call on a real `DefaultCameraManipulator` seeded
- * at [currentEye]. From the user's point of view the cinematic shot was a starting
- * position, not a lock.
+ * The screen's persistent viewer controller owns gesture hand-off to a native manipulator.
  */
 private class ScriptedCameraManipulator(
     private val target: Position,
@@ -1042,17 +987,7 @@ private class ScriptedCameraManipulator(
     private val radiusProvider: () -> Float,
     private val yHeightProvider: () -> Float,
     private val eyeOverrideProvider: () -> Position? = { null },
-    private val onGrabBegin: (x: Int, y: Int, strafe: Boolean) -> Unit = { _, _, _ -> },
-    private val onScrollBegin: (x: Int, y: Int, separation: Float) -> Unit = { _, _, _ -> },
 ) : CameraGestureDetector.CameraManipulator {
-
-    // Latest viewport size pushed by the SDK's surface-resize callback. We don't use
-    // it here (this manipulator is gesture-less by design), but we expose it via
-    // [lastViewport] so that the demo can hand it to the freshly-built Free-mode
-    // `DefaultCameraManipulator` — see `freeManipulator` above for the rationale.
-    private var lastWidth: Int = 0
-    private var lastHeight: Int = 0
-    fun lastViewport(): Pair<Int, Int> = lastWidth to lastHeight
 
     fun currentEye(): Position {
         // TRACKING (or any future linear-path mode) supplies an absolute eye and
@@ -1067,14 +1002,7 @@ private class ScriptedCameraManipulator(
         )
     }
 
-    override fun setViewport(width: Int, height: Int) {
-        // Cache the viewport so a subsequent Free-mode swap can seed its manipulator
-        // with the right dimensions. Filament's underlying `Manipulator` returns a
-        // zero-delta transform until it knows the viewport, so without this capture
-        // the user's first gestures after entering Free mode produce no movement.
-        lastWidth = width
-        lastHeight = height
-    }
+    override fun setViewport(width: Int, height: Int) = Unit
 
     override fun getTransform(): Transform {
         val mat = dev.romainguy.kotlin.math.lookAt(
@@ -1085,17 +1013,12 @@ private class ScriptedCameraManipulator(
         return Transform(mat)
     }
 
-    // Any touch on the scene = "I want control". Forward the begin event (with its
-    // coordinates) to the host so it can flip into FREE mode AND replay the begin
-    // call on the freshly-built DefaultCameraManipulator. The replay is what makes
-    // the in-flight gesture actually move the camera — without it the new
-    // manipulator has no origin point recorded.
-    override fun grabBegin(x: Int, y: Int, strafe: Boolean) { onGrabBegin(x, y, strafe) }
+    override fun grabBegin(x: Int, y: Int, strafe: Boolean) = Unit
     @Suppress("EmptyFunctionBlock") // required interface stubs — no-ops are intentional
     override fun grabUpdate(x: Int, y: Int) {}
     @Suppress("EmptyFunctionBlock")
     override fun grabEnd() {}
-    override fun scrollBegin(x: Int, y: Int, separation: Float) { onScrollBegin(x, y, separation) }
+    override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
     @Suppress("EmptyFunctionBlock")
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {}
     @Suppress("EmptyFunctionBlock")

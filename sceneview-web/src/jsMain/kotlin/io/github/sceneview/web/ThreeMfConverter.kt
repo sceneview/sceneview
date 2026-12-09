@@ -33,23 +33,16 @@ internal object ThreeMfConverter {
      * Returns the GLB for a 3MF [buffer], or [buffer] itself for anything else — a glTF, a GLB, a
      * plain ZIP, a truncated file.
      *
-     * Never throws: a payload that sniffs as 3MF but fails to parse is returned untouched and
-     * reported on the console, so the caller's existing "Filament could not read this" error path
-     * stays the single failure story instead of two competing ones.
+     * A recognized but unreadable 3MF rejects the model load with its parse error.
      */
     fun convert(buffer: ArrayBuffer): ArrayBuffer {
         if (!startsWithZipMagic(buffer)) return buffer
         // Kotlin/JS ByteArray IS an Int8Array — view the payload, no copy (as loadSplatCloud does).
         val bytes = Int8Array(buffer).unsafeCast<ByteArray>()
         if (!ThreeMfLoader.isThreeMf(bytes)) return buffer
-        return try {
-            val glb = ThreeMfLoader.toGlb(bytes)
-            console.log("SceneView: converted a 3MF payload to GLB (${glb.size} bytes)")
-            glb.toArrayBuffer()
-        } catch (e: Throwable) {
-            console.error("SceneView: failed to convert 3MF payload", e)
-            buffer
-        }
+        val glb = ThreeMfLoader.toGlb(bytes)
+        console.log("SceneView: converted a 3MF payload to GLB (${glb.size} bytes)")
+        return glb.toArrayBuffer()
     }
 
     /** `true` when [buffer] is a 3MF: ZIP magic, then a `3D/3dmodel.model` part. */

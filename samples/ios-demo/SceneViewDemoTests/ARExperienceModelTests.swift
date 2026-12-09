@@ -3,6 +3,7 @@ import AVFoundation
 import RealityKit
 import SceneViewSwift
 import XCTest
+import UIKit
 @testable import SceneViewDemo
 
 /// Routing of the AR container model: which card each entry lands on, and
@@ -349,5 +350,101 @@ final class PlacementScaleLabelTests: XCTestCase {
     func testDimensionsAreSpokenInTheSameOrder() {
         XCTAssertEqual(PlacementScaleLabel.dimensionsAccessibility([0.5, 1.8, 0.3]),
                        "Width 0.50 metres, depth 0.30 metres, height 1.80 metres")
+    }
+}
+
+/// Synthetic sensor pixels exercise the same rotation and single aspect-fill draw as the
+/// live overlay. No AR session, model download, camera or LiDAR is required.
+@MainActor
+final class DepthOverlayLayoutTests: XCTestCase {
+    private let red: [UInt8] = [255, 0, 0, 255]
+    private let green: [UInt8] = [0, 255, 0, 255]
+    private let blue: [UInt8] = [0, 0, 255, 255]
+    private let yellow: [UInt8] = [255, 255, 0, 255]
+
+    func testFourOrientationsPreserveIdentifiableSensorCorners() throws {
+        let sensor = try sensorImage()
+        let cases: [(UIInterfaceOrientation, UIImage.Orientation, CGSize, [[UInt8]])] = [
+            (.landscapeRight, .up, CGSize(width: 4, height: 2), [red, green, blue, yellow]),
+            (.landscapeLeft, .down, CGSize(width: 4, height: 2), [yellow, blue, green, red]),
+            (.portrait, .right, CGSize(width: 2, height: 4), [blue, red, yellow, green]),
+            (.portraitUpsideDown, .left, CGSize(width: 2, height: 4), [green, yellow, red, blue])
+        ]
+        for (orientation, expectedRotation, viewport, expectedCorners) in cases {
+            let layout = DepthOverlayLayout(sensorSize: CGSize(width: 4, height: 2),
+                                            viewportSize: viewport, orientation: orientation)
+            XCTAssertEqual(layout.imageOrientation, expectedRotation)
+            XCTAssertEqual(layout.imageRect, CGRect(origin: .zero, size: viewport))
+            let pixels = try render(sensor, layout: layout, viewport: viewport)
+            XCTAssertEqual(corners(pixels, width: Int(viewport.width), height: Int(viewport.height)),
+                           expectedCorners, "orientation: \(orientation.rawValue)")
+        }
+    }
+
+    func testAspectFillCropsOnceAfterRotation() throws {
+        let sensor = try sensorImage()
+        let viewport = CGSize(width: 2, height: 2)
+        let cases: [(UIInterfaceOrientation, CGRect, [[UInt8]])] = [
+            (.landscapeRight, CGRect(x: -1, y: 0, width: 4, height: 2), [red, green, blue, yellow]),
+            (.landscapeLeft, CGRect(x: -1, y: 0, width: 4, height: 2), [yellow, blue, green, red]),
+            (.portrait, CGRect(x: 0, y: -1, width: 2, height: 4), [blue, red, yellow, green]),
+            (.portraitUpsideDown, CGRect(x: 0, y: -1, width: 2, height: 4), [green, yellow, red, blue])
+        ]
+        for (orientation, expectedRect, expectedCorners) in cases {
+            let layout = DepthOverlayLayout(sensorSize: CGSize(width: 4, height: 2),
+                                            viewportSize: viewport, orientation: orientation)
+            XCTAssertEqual(layout.imageRect, expectedRect)
+            let pixels = try render(sensor, layout: layout, viewport: viewport)
+            XCTAssertEqual(corners(pixels, width: 2, height: 2), expectedCorners)
+        }
+    }
+
+    func testZeroViewportDoesNotProduceAnInvalidDrawingRectangle() {
+        let layout = DepthOverlayLayout(sensorSize: CGSize(width: 4, height: 2),
+                                        viewportSize: .zero, orientation: .landscapeRight)
+        XCTAssertEqual(layout.imageRect, .zero)
+    }
+
+    private func sensorImage() throws -> CGImage {
+        // Four distinguishable quadrants in a non-square sensor map.
+        let pixels = red + red + green + green + blue + blue + yellow + yellow
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
+        return try XCTUnwrap(CGImage(
+            width: 4, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 16,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+    }
+
+    private func render(_ sensor: CGImage, layout: DepthOverlayLayout, viewport: CGSize) throws -> [UInt8] {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let rendered = UIGraphicsImageRenderer(size: viewport, format: format).image { context in
+            context.cgContext.interpolationQuality = .none
+            layout.draw(sensor)
+        }
+        let image = try XCTUnwrap(rendered.cgImage)
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let width = image.width, height = image.height
+        // Read a defined RGBA layout rather than relying on the renderer's native byte order.
+        try pixels.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(
+                data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.interpolationQuality = .none
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return pixels
+    }
+
+    private func corners(_ pixels: [UInt8], width: Int, height: Int) -> [[UInt8]] {
+        [0, width - 1, (height - 1) * width, height * width - 1].map {
+            Array(pixels[($0 * 4)..<($0 * 4 + 4)])
+        }
     }
 }

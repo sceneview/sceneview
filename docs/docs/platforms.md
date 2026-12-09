@@ -54,7 +54,7 @@ SceneView Web uses **Filament.js** -- the same Filament rendering engine as Andr
 - **Rendering**: Same PBR quality as Android
 - **WebXR**: the Kotlin/JS package provides AR/VR session APIs. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
 - **Format**: glTF 2.0 / GLB (same as Android)
-- **Install**: `npm install sceneview-web`
+- **Install**: two script tags, Filament.js then the `sceneview-web` browser bundle (both on jsDelivr)
 
 [:octicons-arrow-right-24: Web Quickstart](quickstart-web.md)
 

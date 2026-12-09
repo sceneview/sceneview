@@ -191,8 +191,8 @@ internal fun autoPlacementRecoveryCardShown(
     phase: PlacementPhase,
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** Quick place's real-size armchair, shared with the placement catalogue. */
-internal const val QUICK_PLACE_ASSET = DemoMath.CAR_ASSET
+/** Quick place's real-size subject, shared with the placement catalogue. */
+internal val QUICK_PLACE_ASSET = DemoMath.PLACEMENT_SUBJECT_ASSET
 
-/** The armchair's real longest side. */
-private const val QUICK_PLACE_SIZE_METRES = DemoMath.CAR_SIZE_METRES
+/** The subject's physical longest side. */
+private val QUICK_PLACE_SIZE_METRES = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES

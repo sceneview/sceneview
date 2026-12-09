@@ -2,7 +2,10 @@ package io.github.sceneview.ar.collaborative
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 
 /**
  * Creates and remembers a [CollaborativeSession] bound to the composable
@@ -16,8 +19,14 @@ import androidx.compose.runtime.remember
  * ### Transport ownership
  *
  * If you pass [closeTransportOnDispose] `= true` (the default) the helper also
- * closes the [transport] on dispose. Pass `false` when the transport outlives
- * the composable (e.g. a Nearby Connections link shared by several screens).
+ * closes the [transport] when the composable leaves the tree, or when a
+ * different [transport] instance is passed. Pass `false` when the transport
+ * outlives the composable (e.g. a Nearby Connections link shared by several
+ * screens). Each transport uses the last flag supplied for it.
+ *
+ * Changing [displayName] or [poseRateHz] replaces the session — the previous
+ * one is stopped, the new one started — on the **same** transport: the
+ * transport is neither closed nor re-created, so its connections survive.
  *
  * ### Typical usage
  *
@@ -64,13 +73,24 @@ public fun rememberCollaborativeSession(
         )
     }
 
+    // Declared BEFORE the session effect on purpose. Effects are disposed in
+    // reverse declaration order, so on exit (or on a transport swap) the
+    // session says `bye` and unsubscribes first, and only then is the transport
+    // closed. Keyed on the transport alone: a session rebuilt for a new
+    // displayName / poseRateHz must not close the transport it still uses.
+    val closeTransport by key(transport) { rememberUpdatedState(closeTransportOnDispose) }
+    DisposableEffect(transport) {
+        onDispose {
+            if (closeTransport) {
+                transport.close()
+            }
+        }
+    }
+
     DisposableEffect(session) {
         session.start()
         onDispose {
             session.stop()
-            if (closeTransportOnDispose) {
-                transport.close()
-            }
         }
     }
 

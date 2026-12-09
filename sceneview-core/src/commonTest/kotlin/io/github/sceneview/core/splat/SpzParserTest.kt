@@ -93,6 +93,43 @@ class SpzParserTest {
     }
 
     @Test
+    fun refusesAGzipFileOverTheMemoryBudgetAndAcceptsItWithinIt() {
+        val file = buildSpzGzip(samples, version = 3)
+        // The decode holds the inflated payload and 14 floats per splat at the same time.
+        val needed = Inflate.gunzip(file).size + samples.size * 14 * 4L
+        val e = assertFailsWith<SplatParseException> { SplatParser.fromSpz(file, maxDecodedBytes = needed - 1) }
+        assertTrue("memory budget" in e.message.orEmpty(), e.message)
+        assertFailsWith<SplatParseException> { SplatParser.parse(file, maxDecodedBytes = needed - 1) }
+        assertDecodes(SplatParser.fromSpz(file, maxDecodedBytes = needed))
+        assertDecodes(SplatParser.parse(file, maxDecodedBytes = needed))
+    }
+
+    @Test
+    fun refusesAGzipFileBeforeInflatingWhenItsDeclaredSizeIsOverBudget() {
+        val file = buildSpzGzip(samples, version = 3)
+        val payload = Inflate.gunzip(file).size
+        // Inflating gets half the budget; the trailer alone is enough to refuse.
+        val e = assertFailsWith<SplatParseException> { SplatParser.fromSpz(file, maxDecodedBytes = payload * 2L - 2) }
+        assertTrue("declared size" in e.message.orEmpty(), e.message)
+        assertFailsWith<SplatParseException> { SplatParser.fromSpz(file, maxDecodedBytes = 0) }
+        assertFailsWith<SplatParseException> { SplatParser.fromSpz(file, maxDecodedBytes = -1) }
+    }
+
+    @Test
+    fun gunzipStopsAStreamThatInflatesPastItsLimit() {
+        val payload = ByteArray(4096) { (it % 251).toByte() }
+        val file = gzipStored(payload)
+        assertEquals(payload.size, Inflate.gunzip(file, maxOutput = payload.size).size)
+        assertFailsWith<SplatParseException> { Inflate.gunzip(file, maxOutput = payload.size - 1) }
+        // A trailer that under-declares the size does not get the stream past the limit either.
+        val lying = file.copyOf()
+        lying[lying.size - 4] = 16
+        lying[lying.size - 3] = 0
+        val e = assertFailsWith<SplatParseException> { Inflate.gunzip(lying, maxOutput = 1024) }
+        assertTrue("DEFLATE: output exceeds" in e.message.orEmpty(), e.message)
+    }
+
+    @Test
     fun rejectsNonSpzInput() {
         assertFailsWith<SplatParseException> { SplatParser.fromSpz(bytesOf(1, 2, 3, 4, 5, 6)) }
     }

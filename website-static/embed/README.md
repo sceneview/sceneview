@@ -29,9 +29,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 |--------------|----------|--------------------------------------------------|
 | `model`      | required | URL to a `.glb` or `.gltf` 3D model              |
 | `autorotate` | `true`   | Auto-rotate the model (`true` / `false`)          |
-| `ar`         | `false`  | Enable AR button on supported devices             |
-| `bg`         | `1a1a2e` | Background color as hex (with or without `#`)     |
-| `poster`     | —        | URL to a poster image shown while loading         |
+| `bg`         | page     | Background color as hex (with or without `#`); defaults to the site page background |
 | `nofooter`   | —        | Hide the "Powered by SceneView" footer if present |
 
 ## Examples
@@ -54,17 +52,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 ></iframe>
 ```
 
-### With AR enabled
-
-```html
-<iframe
-  src="https://sceneview.dev/embed?model=https://example.com/chair.glb&ar=true"
-  width="100%" height="500" frameborder="0"
-  allow="xr-spatial-tracking"
-></iframe>
-```
-
-### Dark transparent background
+### Black background
 
 ```html
 <iframe

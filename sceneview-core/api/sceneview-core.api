@@ -913,7 +913,9 @@ public final class io/github/sceneview/core/splat/SplatParser {
 	public static final field INSTANCE Lio/github/sceneview/core/splat/SplatParser;
 	public final fun fromPly ([B)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun fromSpz ([B)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun fromSpz ([BJ)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun parse ([B)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun parse ([BJ)Lio/github/sceneview/core/splat/SplatCloud;
 }
 
 public final class io/github/sceneview/core/stl/StlLoader {

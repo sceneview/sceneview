@@ -63,6 +63,11 @@
     <!-- Shown under a disabled CTA when the origin catalog exposes a model but
          not a downloadable format the demo can render (#2645). -->
     <string name="gallery_not_downloadable">This model isn\'t available to download from its source.</string>
+    <plurals name="gallery_unsupported_extensions">
+        <item quantity="one">This model requires an unsupported glTF extension (%1$s).</item>
+        <item quantity="other">This model requires unsupported glTF extensions (%1$s).</item>
+    </plurals>
+    <string name="gallery_back">Back to gallery</string>
     <string name="sketchfab_loading_model">Loading %s…</string>
     <!-- Multi-source generalization of sketchfab_streaming_from (#2645): %s is
          the origin catalog display name (Sketchfab / Icosa Gallery / Poly Haven). -->
@@ -425,6 +430,7 @@
     <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
     <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
     <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
+    <string name="demo_model_desc_bundled">Explore the surfaces and details of this bundled model.</string>
     <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
     <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
 </resources>

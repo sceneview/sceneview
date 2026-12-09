@@ -55,6 +55,18 @@ enum RerunRRDReader {
         case nothingToReplay
     }
 
+    /// Allocation limits are independent of body size: Arrow Null arrays have no buffers.
+    struct ArrowLimits {
+        var maxRowsPerBatch = 100_000
+        var maxFieldsPerSchema = 4_096
+    }
+
+    enum RowTimes {
+        case staticData
+        case time([Int64?])
+        case otherTimeline
+    }
+
     /// A decoded recording: its name and the capture the replay loads.
     struct Recording: Sendable, Equatable {
         /// The recording's name (`RecordingInfo`), `nil` when the file has none.
@@ -201,7 +213,7 @@ extension RerunRRDReader {
 
                 case "world/points/live":
                     let positions = try chunk.floatVectors("Points3D:positions", size: 3)
-                    if let times = chunk.times {
+                    if case let .time(times) = chunk.times {
                         for row in 0..<chunk.rowCount {
                             if let time = times[row], let flat = positions?[row], flat.count >= 3 {
                                 sightings.append((time, order, Self.vectors3(flat)))
@@ -215,7 +227,7 @@ extension RerunRRDReader {
                     let rotations = try chunk.floatVectors("Transform3D:quaternion", size: 4)
                     let blobs = try chunk.blobs("EncodedImage:blob")
                     let mediaTypes = try chunk.strings("EncodedImage:media_type")
-                    if let times = chunk.times {
+                    if case let .time(times) = chunk.times {
                         for row in 0..<chunk.rowCount {
                             guard let time = times[row] else { continue }
                             let position = translations?[row].flatMap { $0.count >= 3 ? SIMD3($0[0], $0[1], $0[2]) : nil }
@@ -307,10 +319,7 @@ extension RerunRRDReader {
             }
             // Reject coordinates that would trap when the replay converts them to voxel keys.
             for point in points + seen.flatMap({ $0.points }) where Self.isFinite(point) {
-                let scaled = point / RerunTrace.pointVoxel
-                guard [scaled.x, scaled.y, scaled.z].allSatisfy({
-                    Double($0) >= Double(Int64.min) && Double($0) < Double(Int64.max)
-                }) else { throw Failure.malformed("point outside voxel range") }
+                guard RerunTrace.voxelKey(point) != nil else { throw Failure.malformed("point outside voxel range") }
             }
             let mapPoints = points.indices.filter { Self.isFinite(points[$0]) }
 
@@ -335,7 +344,7 @@ extension RerunRRDReader {
             let colors = pointColors.flatMap { $0.count == points.count ? $0 : nil }
             var byVoxel: [Int64: Int] = [:]
             for index in mapPoints {
-                let voxel = RerunTrace.voxelKey(points[index])
+                guard let voxel = RerunTrace.voxelKey(points[index]) else { continue }
                 if byVoxel[voxel] == nil { byVoxel[voxel] = index }
             }
             var sighted = Set<Int64>()
@@ -344,7 +353,7 @@ extension RerunRRDReader {
                 line += positions.map(JSONText.vector).joined(separator: ",") + "]"
                 if let colors {
                     line += ",\"colors\":[" + positions.map { point in
-                        guard let index = byVoxel[RerunTrace.voxelKey(point)] else { return "[-1,-1,-1]" }
+                        guard let voxel = RerunTrace.voxelKey(point), let index = byVoxel[voxel] else { return "[-1,-1,-1]" }
                         let c = colors[index]
                         return "[\(c >> 24),\(c >> 16 & 0xFF),\(c >> 8 & 0xFF)]"
                     }.joined(separator: ",") + "]"
@@ -353,10 +362,10 @@ extension RerunRRDReader {
             }
             let sightingLines = seen.map { sighting -> (time: Int64, line: String) in
                 let positions = sighting.points.filter(Self.isFinite)
-                for point in positions { sighted.insert(RerunTrace.voxelKey(point)) }
+                for point in positions { if let voxel = RerunTrace.voxelKey(point) { sighted.insert(voxel) } }
                 return (sighting.time, pointLine(time: sighting.time, positions: positions))
             }
-            let unseen = seen.isEmpty ? mapPoints : mapPoints.filter { !sighted.contains(RerunTrace.voxelKey(points[$0])) }
+            let unseen = seen.isEmpty ? mapPoints : mapPoints.filter { RerunTrace.voxelKey(points[$0]).map { !sighted.contains($0) } ?? true }
             var log = unseen.isEmpty ? "" : pointLine(time: start, positions: unseen.map { points[$0] })
             var textures: [String] = []
             for plane in planeEvents {
@@ -440,12 +449,12 @@ extension RerunRRDReader {
             )
         }
 
-        /// Static dense data, with non-finite points omitted. Colours whose count differs from
+        /// Static dense data, with non-finite points and those outside ``RerunBounds`` omitted. Colours whose count differs from
         /// the point count are ignored (every point white), as Android does.
         private func denseCloud() throws -> RerunDenseCloud? {
             guard let positions = densePositions else { return nil }
             let denseColors = self.denseColors.flatMap { $0.count == positions.count ? $0 : nil }
-            let kept = positions.indices.filter { Self.isFinite(positions[$0]) }
+            let kept = positions.indices.filter { RerunBounds.isPlausible(positions[$0]) }
             guard !kept.isEmpty else { return nil }
             let colors: [SIMD3<UInt8>] = kept.map { i in
                 guard let c = denseColors?[i] else { return SIMD3(255, 255, 255) }
@@ -719,7 +728,7 @@ extension RerunRRDReader {
 
     /// A bounds-checked window on the file's bytes: every read throws
     /// ``Failure/truncated`` rather than trapping, whatever offset the data claims.
-    fileprivate struct Bytes {
+    struct Bytes {
         private let storage: [UInt8]
         private let start: Int
         let count: Int
@@ -835,7 +844,7 @@ extension RerunRRDReader {
     /// Reads FlatBuffers the standard way: a table starts with a signed offset back to its
     /// vtable, the vtable lists each field's offset in the table (0 when absent), tables,
     /// vectors and strings are reached through unsigned forward offsets.
-    fileprivate struct FlatBuffer {
+    struct FlatBuffer {
         let bytes: Bytes
 
         func root() throws -> Int { try indirect(0) }
@@ -899,7 +908,7 @@ extension RerunRRDReader {
 extension RerunRRDReader {
     /// An Arrow type, as far as the reader tells types apart: the layouts Rerun components
     /// use get their own case, anything else is kept only to be reported.
-    fileprivate enum ArrowType: Equatable {
+    enum ArrowType: Equatable {
         case null
         case bool
         case int(bits: Int, signed: Bool)
@@ -973,7 +982,7 @@ extension RerunRRDReader {
         }
     }
 
-    fileprivate struct ArrowField {
+    struct ArrowField {
         var name: String
         var type: ArrowType
         var children: [ArrowField]
@@ -981,21 +990,32 @@ extension RerunRRDReader {
 
         /// `Field`: name (0), type discriminant (2) and table (3), dictionary (4),
         /// children (5), custom metadata (6).
-        init(_ flat: FlatBuffer, table: Int, depth: Int = 0) throws {
+        init(_ flat: FlatBuffer, table: Int, depth: Int, remaining: inout Int) throws {
+            guard remaining > 0 else { throw Failure.malformed("Arrow schema field budget exceeded") }
+            remaining -= 1
             guard depth < 32 else { throw Failure.malformed("Arrow schema nested too deep") }
             name = try flat.string(table, 0) ?? ""
             metadata = try flat.keyValues(table, 6)
-            children = try flat.tables(table, 5).map { try ArrowField(flat, table: $0, depth: depth + 1) }
+            children = try Self.fields(flat, table: table, slot: 5, depth: depth + 1, remaining: &remaining)
             if try flat.table(table, 4) != nil {
                 type = .unsupported("dictionary-encoded")
             } else {
                 type = try ArrowType(id: flat.u8(table, 2), table: flat.table(table, 3), flat: flat)
             }
         }
+        /// Check the vector count before allocating even its list of field references.
+        static func fields(_ flat: FlatBuffer, table: Int, slot: Int, depth: Int,
+                           remaining: inout Int) throws -> [ArrowField] {
+            guard let vector = try flat.vector(table, slot, elementSize: 4) else { return [] }
+            guard vector.count <= remaining else { throw Failure.malformed("Arrow schema field budget exceeded") }
+            return try (0..<vector.count).map {
+                try ArrowField(flat, table: flat.indirect(vector.start + 4 * $0), depth: depth, remaining: &remaining)
+            }
+        }
     }
 
     /// One decoded Arrow array: its buffers (sizes and offsets checked when read) and children.
-    fileprivate struct ArrowArray {
+    struct ArrowArray {
         var name: String
         var type: ArrowType
         var length: Int
@@ -1055,22 +1075,23 @@ extension RerunRRDReader {
         func child(_ name: String) -> ArrowArray? { children.first { $0.name == name } }
     }
 
-    fileprivate struct Schema {
+    struct Schema {
         var fields: [ArrowField]
         var metadata: [String: String]
 
         /// `Schema`: endianness (0), fields (1), custom metadata (2).
-        init(_ flat: FlatBuffer, table: Int) throws {
+        init(_ flat: FlatBuffer, table: Int, limits: ArrowLimits) throws {
             guard try flat.i16(table, 0) == 0 else { throw Failure.unexpectedLayout("big-endian Arrow data") }
-            fields = try flat.tables(table, 1).map { try ArrowField(flat, table: $0) }
+            var remaining = limits.maxFieldsPerSchema
+            fields = try ArrowField.fields(flat, table: table, slot: 1, depth: 0, remaining: &remaining)
             metadata = try flat.keyValues(table, 2)
         }
     }
 
     /// The Arrow IPC streaming format: messages prefixed by `0xFFFFFFFF` and a length (or
     /// the length alone, the pre-1.0 form), a flatbuffer `Message`, then its body.
-    fileprivate enum ArrowStream {
-        static func chunks(in ipc: Bytes) throws -> [Chunk] {
+    enum ArrowStream {
+        static func chunks(in ipc: Bytes, limits: ArrowLimits = ArrowLimits()) throws -> [Chunk] {
             var position = 0
             var schema: Schema?
             var chunks: [Chunk] = []
@@ -1094,10 +1115,10 @@ extension RerunRRDReader {
                 guard let header = try flat.table(message, 2) else { throw Failure.malformed("Arrow message without header") }
                 switch try flat.u8(message, 1) {
                 case 1:
-                    schema = try Schema(flat, table: header)
+                    schema = try Schema(flat, table: header, limits: limits)
                 case 3:
                     guard let schema else { throw Failure.malformed("record batch before its schema") }
-                    if let chunk = try Chunk(schema: schema, flat: flat, batch: header, body: body) { chunks.append(chunk) }
+                    if let chunk = try Chunk(schema: schema, flat: flat, batch: header, body: body, limits: limits) { chunks.append(chunk) }
                 default:
                     continue // Dictionary batches, tensors: nothing the writer emits.
                 }
@@ -1196,16 +1217,15 @@ extension RerunRRDReader {
     /// One Rerun chunk: rows of components on one entity, on the `time` timeline or static.
     /// Columns are found by their `rerun:component` metadata (`Points3D:positions`), never
     /// by position.
-    fileprivate struct Chunk {
+    struct Chunk {
         var entityPath: String
         var rowCount: Int
-        /// Nanoseconds on the `time` timeline, one per row (`nil` for a row not on it);
-        /// `nil` for a static chunk.
-        var times: [Int64?]?
+        /// Other timelines need no per-row timestamp storage.
+        var times: RowTimes
         var columns: [String: ArrowArray]
 
         /// `nil` for a chunk on an entity the replay does not read: it is not decoded.
-        init?(schema: Schema, flat: FlatBuffer, batch: Int, body: Bytes) throws {
+        init?(schema: Schema, flat: FlatBuffer, batch: Int, body: Bytes, limits: ArrowLimits) throws {
             guard let path = schema.metadata["rerun:entity_path"] else { return nil }
             entityPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
             guard Contents.reads(entityPath) else { return nil }
@@ -1213,6 +1233,7 @@ extension RerunRRDReader {
             // `RecordBatch`: length (0), nodes (1), buffers (2), compression (3).
             let length = try flat.i64(batch, 0)
             guard length >= 0, length <= Int64(Int32.max) else { throw Failure.malformed("record batch length") }
+            guard length <= Int64(limits.maxRowsPerBatch) else { throw Failure.malformed("Arrow row budget exceeded") }
             rowCount = Int(length)
             guard try flat.table(batch, 3) == nil else { throw Failure.compressed }
             var nodes: [(length: Int, nullCount: Int)] = []
@@ -1257,9 +1278,7 @@ extension RerunRRDReader {
                     columns[field.metadata["rerun:component"] ?? field.name] = array
                 }
             }
-            // Rows on another timeline only: none of them has a time on ours.
-            if hasIndex, times == nil { times = [Int64?](repeating: nil, count: rowCount) }
-            self.times = times
+            self.times = times.map(RowTimes.time) ?? (hasIndex ? .otherTimeline : .staticData)
             self.columns = columns
         }
 

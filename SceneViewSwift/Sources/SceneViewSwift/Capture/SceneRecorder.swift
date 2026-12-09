@@ -158,7 +158,8 @@ public final class SceneRecorder: ObservableObject {
     ///
     /// - Parameters:
     ///   - url: The MP4 to write; a new file under `captures/` by default. An existing file
-    ///     is replaced.
+    ///     is replaced only after a recording with frames finishes successfully. Directory
+    ///     URLs are refused; an unsuccessful recording leaves an existing file intact.
     ///   - settings: Size, frame rate, bit rate, microphone and time limit.
     @discardableResult
     public func startRecording(to url: URL? = nil, settings: VideoSettings = VideoSettings()) -> Bool {

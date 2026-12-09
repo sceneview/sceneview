@@ -2,70 +2,95 @@
   {
     "name": "Volkswagen Group apps",
     "evidence": "Google Play builds",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "Volkswagen",
         "url": "https://play.google.com/store/apps/details?id=com.volkswagen.weconnect",
-        "logo": "/assets/brand/used-in/volkswagen-logo.svg"
+        "logo": "/assets/brand/used-in/volkswagen-logo.svg",
+        "check": "Volkswagen 4.8.1, checked on 17 Nov 2026: 362 io.github.sceneview classes in the Play build"
       },
       {
         "name": "myAudi",
         "url": "https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant",
-        "logo": "/assets/brand/used-in/audi-logo.svg"
+        "logo": "/assets/brand/used-in/audi-logo.svg",
+        "check": "myAudi 5.10.1, checked on 17 Nov 2026: 172 io.github.sceneview classes in the Play build"
       },
       {
         "name": "My Porsche",
         "url": "https://play.google.com/store/apps/details?id=de.porsche.one",
-        "logo": "/assets/brand/used-in/porsche-logo.svg"
+        "logo": "/assets/brand/used-in/porsche-logo.svg",
+        "check": "My Porsche 21.26.46, checked on 17 Nov 2026: 130 io.github.sceneview classes, SceneView in the app’s licence file"
       },
       {
         "name": "My CUPRA",
         "url": "https://play.google.com/store/apps/details?id=com.cupra.mycupra",
-        "logo": "/assets/brand/used-in/cupra-logo.svg"
+        "logo": "/assets/brand/used-in/cupra-logo.svg",
+        "check": "My CUPRA 3.0.2, checked on 17 Nov 2026: SceneView 2.3.x classes and material files in the Play build"
       }
     ]
   },
   {
     "name": "Philips Hue",
     "evidence": "Google Play build",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "Philips Hue",
         "url": "https://play.google.com/store/apps/details?id=com.philips.lighting.hue2",
-        "logo": "/assets/brand/used-in/philips-hue-logo.svg"
+        "logo": "/assets/brand/used-in/philips-hue-logo.svg",
+        "check": "Philips Hue 6.5.0, checked on 17 Nov 2026: SceneView 2.3.x classes and material files in the Play build"
       }
     ]
   },
   {
     "name": "IKEA",
     "evidence": "Google Play build",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "IKEA",
         "url": "https://play.google.com/store/apps/details?id=com.ingka.ikea.app",
-        "logo": "/assets/brand/used-in/ikea-wordmark-black.svg"
+        "logo": "/assets/brand/used-in/ikea-wordmark-black.svg",
+        "check": "IKEA 5.14.0, checked on 17 Nov 2026: SceneView AR 2.3.x classes in the Play build"
       }
     ]
   },
   {
     "name": "Medal",
     "evidence": "Google Play build",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "Medal",
         "url": "https://play.google.com/store/apps/details?id=tv.medal.recorder",
-        "logo": "/assets/brand/used-in/medal-logo-black.svg"
+        "logo": "/assets/brand/used-in/medal-logo-black.svg",
+        "check": "Medal 7.4.1, checked on 18 Nov 2026: the app’s open-source licences list io.github.sceneview 4.62.0"
+      }
+    ]
+  },
+  {
+    "name": "Wikiloc",
+    "evidence": "Google Play build",
+    "links": [
+      {
+        "name": "Wikiloc",
+        "url": "https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid",
+        "check": "Wikiloc 3.65.7, checked in November 2026: 924 io.github.sceneview classes in the Play build; confirmed by the Wikiloc team"
+      }
+    ]
+  },
+  {
+    "name": "Safie Viewer",
+    "evidence": "Google Play build",
+    "links": [
+      {
+        "name": "Safie Viewer",
+        "url": "https://play.google.com/store/apps/details?id=com.safie.safieviewer",
+        "logo": "/assets/brand/used-in/safie-logo-white.svg",
+        "check": "Safie Viewer 4.42.1, checked on 18 Nov 2026: SceneView 4.x classes in the Play build; the team presented it in a public talk (Mobile Dev Japan #3)"
       }
     ]
   },
   {
     "name": "Bitkey",
     "evidence": "Public build dependency",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "Bitkey",
@@ -77,7 +102,6 @@
   {
     "name": "Vocable",
     "evidence": "Public build dependency",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "Vocable",
@@ -87,9 +111,19 @@
     ]
   },
   {
+    "name": "Meshtastic",
+    "evidence": "Public build dependency",
+    "links": [
+      {
+        "name": "Meshtastic",
+        "url": "https://github.com/meshtastic/Meshtastic-Android/blob/main/feature/node/build.gradle.kts",
+        "logo": "/assets/brand/used-in/meshtastic-typelogo.svg"
+      }
+    ]
+  },
+  {
     "name": "GeneXus Augmented Reality",
     "evidence": "Maven Central dependency",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "GeneXus Augmented Reality",
@@ -101,7 +135,6 @@
   {
     "name": "TruVideo camera SDK",
     "evidence": "Maven Central dependency",
-    "record": "website-static/companies.html (adoption record before pass 8)",
     "links": [
       {
         "name": "TruVideo camera SDK",

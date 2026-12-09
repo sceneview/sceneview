@@ -582,7 +582,7 @@ struct RerunCaptureRecorder: Sendable {
     }
 
     private func nanos(_ time: TimeInterval) -> Int64 {
-        Int64(((time - (origin ?? time)) * 1e9).rounded())
+        Int64(RerunBounds.int(((time - (origin ?? time)) * 1e9).rounded()))
     }
 
     private mutating func addPose(t: Int64, position: SIMD3<Float>, orientation: simd_quatf, force: Bool) {
@@ -677,11 +677,8 @@ struct RerunCaptureRecorder: Sendable {
 
     /// Packs the voxel of `p` into one key: 21 signed bits per axis (Android's `voxelKey`).
     static func voxelKey(_ p: SIMD3<Float>, size: Float) -> Int64 {
-        let mask: Int64 = 0x1FFFFF
-        let ix = Int64(floor(p.x / size)) & mask
-        let iy = Int64(floor(p.y / size)) & mask
-        let iz = Int64(floor(p.z / size)) & mask
-        return (ix << 42) | (iy << 21) | iz
+        func cell(_ v: Float) -> Int64 { Int64(RerunBounds.int(floor(v / size))) & 0x1FFFFF }
+        return (cell(p.x) << 42) | (cell(p.y) << 21) | cell(p.z)
     }
 
     private mutating func updatePlanes(_ planes: [RerunCapturePlane], t: Int64) {

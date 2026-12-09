@@ -41,8 +41,8 @@ import io.github.sceneview.rememberView
  *                   passed to [io.github.sceneview.SceneView].
  * @param density    Volumetric fog density [0.0, 1.0]. Higher values produce thicker fog.
  *                   Default 0.05.
- * @param height     Height falloff in world-space meters. Fog is denser below this height.
- *                   Default 1.0.
+ * @param height     Exponential height falloff rate (`View.FogOptions.heightFalloff`). Higher
+ *                   values thin the fog more steeply above `y = 0`. Default 1.0.
  * @param color      Fog colour. Default light grey-blue (0xFFCCDDFF).
  * @param enabled    Whether fog is active. Default `true`.
  */

@@ -8,7 +8,7 @@
 # - Every credential is OPTIONAL (every tool is free; the two keys below are
 #   bring-your-own third-party accounts). Setting them `required: true` would
 #   block 100% of users at install time.
-# - The startCommand uses `node dist/index.js` directly so MCPize runs the
+# - The startCommand uses the hosted stdio entry so MCPize runs the
 #   package we built in the same sandbox — avoids a second `npx` resolve and
 #   any version drift between source and the npm registry.
 
@@ -16,12 +16,12 @@ version: 1
 name: sceneview-mcp
 description: >-
   Cross-platform 3D & AR MCP for Android (Compose + Filament), iOS / macOS /
-  visionOS (SwiftUI + RealityKit), and Web (Filament.js + WebXR). 33 free
-  tools: samples, guides, validator, project analysis, migration, the 3D
+  visionOS (SwiftUI + RealityKit), and Web (Filament.js + WebXR). 32 free
+  tools: samples, guides, validator, migration, the 3D
   viewer widget, and 3D preview / artifact / scene generation.
 
 runtime: typescript
-entry: dist/index.js
+entry: dist/mcpize-stdio.js
 
 build:
   install: npm ci
@@ -31,7 +31,7 @@ build:
 # becomes addressable over their HTTP/SSE gateway.
 startCommand:
   type: stdio
-  command: node dist/index.js
+  command: node dist/mcpize-stdio.js
 
 # Per-user credentials surfaced in the MCP config. All optional, and none of
 # them is a SceneView account: they are your own third-party API keys, billed

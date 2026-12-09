@@ -159,7 +159,7 @@ jobs:
       app-store-scripts: ${{ steps.filter.outputs.app-store-scripts }}
       agent-rules-versions: ${{ steps.filter.outputs.agent-rules-versions }}
       play-store-scripts: ${{ steps.filter.outputs.play-store-scripts }}
-      # pages-build-ensure.sh and retry-on-429.sh — gates `ci-retry-scripts`.
+      # Dependency policy and retry scripts — gates `ci-retry-scripts`.
       ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
       website-coherence: ${{ steps.filter.outputs.website-coherence }}
@@ -291,6 +291,8 @@ jobs:
               - '.github/workflows/ar-emulator.yml'
               - 'gradle/libs.versions.toml'
               - 'arsceneview/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/ar/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/**'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/*A[Rr]*.kt'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/Rerun*.kt'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAsk*.kt'
@@ -306,6 +308,7 @@ jobs:
               - '.claude/scripts/ar-*.sh'
               - '.claude/scripts/ar-*.py'
               - '.claude/scripts/sideload-arcore.sh'
+              - 'tools/test_ar_replay_reporting.py'
             # `web` gates the Gradle Kotlin/JS build of the sceneview-web
             # library, website viewer colour regressions and the desktop-demo
             # compile (#2540) that live in the same job. samples/web-demo is a
@@ -319,6 +322,7 @@ jobs:
               - 'samples/desktop-demo/**'
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
+              - 'tools/test-web-model-resource-load.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -374,6 +378,9 @@ jobs:
             # offline suite (stubbed curl/date/sleep, no network, no secrets).
             ci-retry-scripts:
               - '.github/workflows/ci.yml'
+              - '.github/actions/setup-gradle/**'
+              - 'settings.gradle'
+              - '.github/scripts/test_gradle_dependency_policy.py'
               - '.github/scripts/pages-build-ensure.sh'
               - '.github/scripts/retry-on-429.sh'
               - '.github/scripts/test-pages-build-ensure.sh'
@@ -626,8 +633,8 @@ jobs:
       - name: Run the offline App Store script tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
 
-  # Offline tests for the Pages-build check (docs.yml, release.yml) and the
-  # Maven Central 429 rerun (Unit tests, Flutter plugin tests).
+  # Offline tests for repository routing, CI network settings, the Pages-build
+  # check and the Maven Central 429 rerun. No Gradle invocation.
   ci-retry-scripts:
     name: CI retry scripts tests
     needs: changes
@@ -637,10 +644,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          # Cone mode also checks out root files, including settings.gradle.
+          sparse-checkout: |
+            .github/scripts
+            .github/actions/setup-gradle
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
+
+      - name: Check repository routing and CI network settings without Gradle
+        run: python3 .github/scripts/test_gradle_dependency_policy.py
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
@@ -707,7 +720,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Check public website style coherence
@@ -767,6 +780,21 @@ jobs:
   # is `cache-read-only` on non-push, so the cache is consistent across them).
   # Trades a few extra runner-minutes for ~3 min wall-clock. All three are
   # required checks on `main` by job name.
+  #
+  # Memory budget for these three 16 GB Linux jobs (Kotlin 2.4.21): compilation
+  # uses a separate Kotlin daemon, inheriting Gradle's 3g heap unless overridden
+  # (https://kotlinlang.org/docs/gradle-compilation-and-caches.html). Gradle 9.9.3
+  # defaults to one worker per CPU (four here); configuration cache also allows
+  # tasks from the same project to overlap, including debug/release. Unit-test
+  # jobs 147945777420 / 147921911521 exhausted that shared heap compiling the
+  # demo's debug/release variants concurrently (ASM analysis of RenderContent
+  # in GalleryModelViewerScreen.kt in the first job). Give Kotlin 4g and cap
+  # Gradle at two workers: 3g Gradle + 4g Kotlin + at most 2 x 2g demo test JVMs
+  # = 11g of heap ceilings, leaving ~5 GB for metaspace, code caches, native
+  # allocations, other workers and the OS. This is a budget, not measured RSS.
+  # Apply the same flags to every invocation below, including bundle/lint/detekt
+  # prerequisites, so later steps reuse the same daemon settings. Keep local
+  # defaults and both demo test variants unchanged.
   build:
     name: Build libraries & samples
     needs: changes
@@ -794,7 +822,7 @@ jobs:
         # If this step is ever narrowed to explicit tasks, add
         # `:snippets-check:compileDebugKotlin` so that coverage is kept.
         run: |
-          ./gradlew \
+          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             assembleDebug \
             :samples:android-demo:assembleDebug \
             :samples:android-tv-demo:assembleDebug \
@@ -831,7 +859,7 @@ jobs:
         if: inputs.force-all || needs.changes.outputs.build-system == 'true'
         env:
           SV_ALLOW_MISSING_SECRETS: "1"
-        run: ./gradlew :samples:android-demo:bundleRelease --stacktrace
+        run: ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:bundleRelease --stacktrace
 
   lint:
     name: Lint
@@ -856,7 +884,7 @@ jobs:
       - name: Lint
         if: inputs.force-all || needs.changes.outputs.android == 'true'
         # Rerun only on a Maven Central HTTP 429 (job 144324229215, 03/12).
-        run: bash .github/scripts/retry-on-429.sh ./gradlew :samples:android-demo:lintDebug --stacktrace
+        run: bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:lintDebug --stacktrace
 
       # detekt is applied to every Kotlin Android/KMP subproject in
       # build.gradle with a hand-tuned config (buildSrc/config/detekt/detekt.yml).
@@ -877,7 +905,10 @@ jobs:
       # What still blocks is the bug-finding rules (potential-bugs,
       # coroutines, exceptions, empty-blocks, dead code).
       - name: Detekt
-        run: ./gradlew :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
+        run: |
+          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
+            :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt \
+            :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
 
       - name: Upload detekt reports
         if: always()
@@ -984,7 +1015,7 @@ jobs:
         # reruns this command, at most 3 runs, only when the output shows a
         # 429; a test failure is returned on the first run.
         run: |
-          bash .github/scripts/retry-on-429.sh ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             :sceneview:testDebugUnitTest \
             :arsceneview:testDebugUnitTest \
             :sceneview-core:androidTest \
@@ -1074,6 +1105,9 @@ jobs:
       - name: Website studio lighting and colour regressions
         run: node --test tools/test-web-tone-mapping.cjs
 
+      - name: Model resource loading lifecycle regressions
+        run: node --test tools/test-web-model-resource-load.cjs
+
       - name: Build web targets
         run: |
           ./gradlew \
@@ -1097,6 +1131,14 @@ jobs:
       # step fires when the sample or the façade it consumes changes.
       - name: Compile desktop demo
         run: ./gradlew :samples:desktop-demo:compileKotlinDesktop --stacktrace
+
+      # sceneview-compose's JVM tests (commonTest + desktopTest): the orbit
+      # maths, the classpath loading of a multi-file glTF and the cancellation
+      # of a model download. Plain JVM tests — no Filament native is loaded.
+      # Until this step no workflow ran them: `desktopTest` was not even
+      # compiled, and commonTest only ran on the iOS simulator leg.
+      - name: sceneview-compose desktop tests
+        run: ./gradlew :sceneview-compose:desktopTest --stacktrace
 
       # BLOCKING since #3085. sceneview-web jsTest covers the pure-JS
       # node/tracker/splat maths (e.g. SplatWebBuffersTest, #2646) that the
@@ -1148,6 +1190,14 @@ jobs:
           name: web-bundle-smoke
           path: samples/web-demo/test-results/
           if-no-files-found: ignore
+
+      # Reuse the production bundle, webpack from the Kotlin/JS build, and the
+      # runner's Chrome to exercise the tarball in two browser bundlers.
+      - name: Test the packed npm viewer with Vite and webpack
+        working-directory: sceneview-web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
 
   # ── Flutter plugin + demo build ─────────────────────────────────────────
   # Protects the Kotlin 2.0 Compose Compiler plugin wiring in

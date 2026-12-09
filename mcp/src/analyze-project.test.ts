@@ -1,15 +1,20 @@
 import { promises as fs } from "node:fs";
+import type { Server as NodeHttpServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   analyzeProject,
   formatAnalysisReport,
   LATEST_SCENEVIEW_VERSION,
   MAX_FILES_SCANNED,
 } from "./analyze-project.js";
+import { startHttpServer } from "./http.js";
+import { createSceneViewServer } from "./server.js";
+import { dispatchTool } from "./tools/index.js";
 
 // Resolve the on-disk fixture directory. Fixtures live in `src/__fixtures__`
 // and are NOT copied to `dist/` by tsc (non-TS files are ignored). To make
@@ -287,5 +292,151 @@ describe("analyzeProject — scan limits", () => {
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+// ─── Surfaces ────────────────────────────────────────────────────────────────
+//
+// `analyze_project` reads the disk of the machine the server runs on. Locally
+// that is the user's own project; on the shared HTTP surface it would be the
+// HOST's files, with the absolute path, the project type, the SceneView
+// version and the flagged files and lines sent back to an anonymous caller.
+
+type TextResult = { isError?: boolean; content: Array<{ type: string; text: string }> };
+
+// Both transports record calls through the same process-level telemetry hook.
+beforeAll(() => {
+  vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
+});
+afterAll(() => vi.unstubAllEnvs());
+
+it("opts both transport suites out of telemetry at the process level", () => {
+  expect(process.env.SCENEVIEW_TELEMETRY).toBe("0");
+});
+
+describe("analyze_project — HTTP transport never reads the host's disk", () => {
+  let server: NodeHttpServer;
+  let base: string;
+  let nextId = 1;
+
+  beforeAll(async () => {
+    server = await startHttpServer({
+      port: 0,
+      host: "127.0.0.1",
+      log: null,
+    });
+    const address = server.address();
+    if (typeof address !== "object" || !address) throw new Error("server has no address");
+    base = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  async function rpc(method: string, params?: unknown): Promise<Record<string, unknown>> {
+    const res = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { result?: Record<string, unknown>; error?: unknown };
+    expect(body.error).toBeUndefined();
+    return body.result ?? {};
+  }
+
+  it("tools/list does not advertise it", async () => {
+    const result = await rpc("tools/list");
+    const names = (result.tools as Array<{ name: string }>).map((t) => t.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain("analyze_project");
+  });
+
+  for (const [label, args] of [
+    ["no path (the server's working directory)", {}],
+    ["a host path", { path: ANDROID_WARN }],
+    ["a relative path", { path: "." }],
+  ] as const) {
+    it(`tools/call refuses ${label} without scanning anything`, async () => {
+      const result = (await rpc("tools/call", {
+        name: "analyze_project",
+        arguments: args,
+      })) as unknown as TextResult;
+      expect(result.isError).toBe(true);
+      const text = result.content.map((c) => c.text).join("\n");
+      expect(text).toContain("analyze_project");
+      expect(text).toContain("not available on this remote server");
+      expect(text).toContain("npx sceneview-mcp");
+      // Nothing of the host leaks: no absolute path, no report.
+      expect(text).not.toContain(process.cwd());
+      expect(text).not.toContain(FIXTURES);
+      expect(text).not.toContain("SceneView project analysis");
+      expect(text).not.toMatch(/\*\*Path:\*\*|\*\*Scan:\*\*|MainActivity|io\.github\.sceneview/);
+    });
+  }
+});
+
+describe("analyze_project — dispatcher refuses any non-local caller", () => {
+  // The remote server withholds the tool before dispatch; the dispatcher must
+  // hold on its own for a front end that calls it directly.
+  for (const [label, ctx] of [
+    ["the remote surface", { extras: { surface: "remote" } }],
+    ["an authenticated user", { userId: "user_1" }],
+    ["an API key", { apiKeyId: "key_1" }],
+  ] as const) {
+    it(`refuses ${label}`, async () => {
+      const result = await dispatchTool("analyze_project", { path: ANDROID_WARN }, ctx);
+      expect(result.isError).toBe(true);
+      const text = result.content.map((c) => c.text).join("\n");
+      expect(text).toContain("not available on this remote server");
+      expect(text).toContain("npx sceneview-mcp");
+      expect(text).not.toContain(ANDROID_WARN);
+    });
+  }
+
+  it("still scans for a local caller, with or without the stdio marker", async () => {
+    for (const ctx of [undefined, {}, { extras: { surface: "stdio" } }]) {
+      const result = await dispatchTool("analyze_project", { path: ANDROID_WARN }, ctx);
+      expect(result.isError).toBeFalsy();
+      expect(result.content[0]?.text).toContain(path.resolve(ANDROID_WARN));
+    }
+  });
+});
+
+describe("analyze_project — local stdio server is unchanged", () => {
+  async function connect(): Promise<Client> {
+    const server = createSceneViewServer({ surface: "stdio" });
+    const client = new Client({ name: "test-host", version: "0.0.1" }, { capabilities: {} });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    return client;
+  }
+
+  it("lists the tool and scans the given path", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).toContain("analyze_project");
+
+    const result = (await client.callTool({
+      name: "analyze_project",
+      arguments: { path: ANDROID_WARN },
+    })) as unknown as TextResult;
+    expect(result.isError).toBeFalsy();
+    const expected = formatAnalysisReport(await analyzeProject({ path: ANDROID_WARN }));
+    expect(result.content[0]?.text).toContain(expected);
+  });
+
+  it("defaults to the server's working directory", async () => {
+    const client = await connect();
+    const result = (await client.callTool({
+      name: "analyze_project",
+      arguments: {},
+    })) as unknown as TextResult;
+    expect(result.isError).toBeFalsy();
+    expect(result.content[0]?.text).toContain(path.resolve(process.cwd()));
   });
 });

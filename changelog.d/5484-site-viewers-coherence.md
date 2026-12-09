@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Web 3D viewers: interaction & version coherence (`#5484`).** Aligned `website-static/js/sceneview.js`, `website-static/assets/spatial.js`, `view.html`, `open/index.html`, `scene-lab.html`, and `assets/model-input.js` with Règle commune v1: double-click / double-tap animated zoom round-trip (`.5x` / home), two-finger pinch-to-zoom, permanent auto-rotate stop on first gesture, orbit preservation across resize and model switches, dt-normalized inertia, elevation bounds, and `?v=4.79.0` runtime alignment.

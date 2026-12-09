@@ -34,14 +34,14 @@
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="/assets/theme.js"></script>
-<link rel="stylesheet" href="/assets/v2.css">
-<script src="/assets/v2.js" defer></script>
-<script src="/assets/scene-gate.js"></script>
+<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/v2.js?v=5.7" defer></script>
+<script src="/assets/scene-gate.js?v=5.7"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js?v=4.79.0"></script>
 <script src="/assets/hero-fit.js" defer></script>
 <script src="/assets/model-input.js" defer></script>
-<script src="/assets/spatial.js" defer></script><script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/spatial.js" defer></script><script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="masthead">
@@ -136,7 +136,7 @@
 const viewer = await sceneview.createViewer("canvas");
 await viewer.loadModel("https://sceneview.dev/web-demo/models/animated_dragon.glb");
 viewer.setAutoRotate(true);
-window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });</code></pre></div>
+window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });</code></pre></div>
 <div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab" hidden>
 <div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-kotlin">import io.github.sceneview.SceneView

@@ -59,3 +59,91 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
   }
   assert.equal(focused,true);
 });
+
+test('in-site and README anchors point at a real target', () => {
+  const {readdirSync, existsSync, readFileSync} = fs;
+  const root = 'website-static';
+  const {join, dirname, extname} = require('node:path');
+  const pages = [];
+  const walk = (dir) => readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walk(path); else if (entry.name.endsWith('.html')) pages.push(path);
+  });
+  walk(root);
+  const idCache = new Map();
+  const idsOf = (file) => {
+    if (!idCache.has(file)) idCache.set(file, new Set([...readFileSync(file, 'utf8').matchAll(/\b(?:id|name)="([^"]+)"/g)].map((m) => m[1])));
+    return idCache.get(file);
+  };
+  const readme = 'README.md';
+  const slug = (title) => title.trim().toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+  const readmeIds = existsSync(readme) ? new Set([...readFileSync(readme, 'utf8').matchAll(/^#+ (.+)$/gm)].map((m) => slug(m[1]))) : null;
+  const broken = [];
+  for (const page of pages) {
+    for (const [, href] of readFileSync(page, 'utf8').matchAll(/href="([^"]*#[^"]+)"/g)) {
+      const [url, fragment] = href.replace(/&amp;/g, '&').split('#');
+      if (!fragment || fragment.startsWith('/')) continue;
+      if (/^https:\/\/github\.com\/sceneview\/sceneview\/?$/.test(url)) {
+        if (readmeIds && !readmeIds.has(fragment)) broken.push(`${page}: ${href}`);
+        continue;
+      }
+      if (/^[a-z]+:/i.test(url)) continue;
+      let target = url === '' ? page : url.startsWith('/') ? join(root, url) : join(dirname(page), url);
+      if (url.endsWith('/') || (existsSync(target) && !extname(target))) target = join(target, 'index.html');
+      else if (!extname(target) && existsSync(`${target}.html`)) target = `${target}.html`;
+      if (existsSync(target) && !idsOf(target).has(fragment)) broken.push(`${page}: ${href}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});
+
+test('copyable code on the site and in the docs only uses APIs and commands that exist', () => {
+  const decode = text => text.replace(/<[^>]*>/g, '').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const kotlin = ['sceneview/src/main/java/io/github/sceneview/SceneView.kt', 'sceneview/src/main/java/io/github/sceneview/SceneScope.kt',
+    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneView.kt', 'arsceneview/src/main/java/io/github/sceneview/ar/PlacementScene.kt',
+    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneScope.kt', 'sceneview/src/main/java/io/github/sceneview/loaders/EnvironmentLoader.kt',
+    'sceneview/src/main/java/io/github/sceneview/SceneFactories.kt', 'sceneview/src/main/java/io/github/sceneview/node/Node.kt'].map(read).join('\n');
+  const functions = new Set([...kotlin.matchAll(/\bfun (?:[\w.]+\.)?(\w+)\(/g)].map(m => m[1]));
+  const parameters = new Set([...kotlin.matchAll(/^\s+(\w+): /gm)].map(m => m[1]));
+  // ai-3d.html presents its snippets as what an assistant generates: each one must compile.
+  for (const [, html] of read('website-static/ai-3d.html').matchAll(/<pre class="code"><code>([\s\S]*?)<\/code><\/pre>/g)) {
+    const code = decode(html), declared = new Set([...code.matchAll(/\bval (\w+) =/g)].map(m => m[1]));
+    for (const [, name] of code.matchAll(/\b([a-z]\w*)\(/g)) assert.ok(['let', 'fillMaxSize'].includes(name) || functions.has(name), `ai-3d.html: ${name}() does not exist`);
+    for (const [, name] of code.matchAll(/^\s+(\w+) = /gm)) assert.ok(parameters.has(name) || name === 'position', `ai-3d.html: no parameter ${name}`);
+    for (const name of ['engine', 'modelLoader', 'environmentLoader']) if (new RegExp(`= ${name}\\b|\\(${name}[,)]`).test(code)) assert.ok(declared.has(name), `ai-3d.html: ${name} is never declared`);
+    assert.doesNotMatch(code, /modelInstance = rememberModelInstance|\b(?:position|scale)\(\d|centerOrigin\(\)|lookAt\(\d/);
+  }
+  // sceneview-web exposes dispose() on the viewer (destroy() belongs to NodeHandle); copyable paths are complete.
+  const pages = fs.readdirSync('website-static', {recursive: true}).filter(file => /\.(?:html|js)$/.test(file) && !/^(?:api|docs|js)\//.test(file));
+  for (const file of pages) {
+    const source = read(`website-static/${file}`);
+    assert.doesNotMatch(source, /viewer\.destroy\(/, file);
+    for (const [, html] of source.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) assert.doesNotMatch(decode(html), /src="…/, file);
+  }
+  // The browser bundle needs the Filament.js global: every script tag loads it first.
+  const docs = ['quickstart-web.md', '3d-ar-library.md'].map(file => read(`docs/docs/${file}`));
+  for (const source of [...docs, read('website-static/web.html'), read('website-static/index.html')]) {
+    for (const [line] of source.matchAll(/^.*sceneview-web@.*$/gm)) {
+      const before = source.slice(0, source.indexOf(line));
+      assert.match(before.split('\n').slice(-1)[0] + before.split('\n').slice(-2)[0], /filament@(?:\{\{ filament_web_version \}\}|\{\{FILAMENT_WEB_VERSION\}\}|\d+\.\d+\.\d+)\/filament\.js/, line);
+    }
+  }
+  assert.match(read('docs/hooks/markdown_pages.py'), /\{\{ filament_web_version \}\}/);
+  // Up to 4.79.0 the npm entry is the UMD bundle, which requires an npm module named "Filament": bundlers cannot import it.
+  const [major, minor] = read('gradle.properties').match(/^VERSION_NAME=(\d+)\.(\d+)/m).slice(1).map(Number);
+  if (major === 4 && minor <= 79) for (const source of [read('website-static/web.html'), ...docs]) assert.doesNotMatch(source, /from (?:"|&quot;)sceneview-web/);
+  // An MCP command alone connects nothing: the interstitials show the client command.
+  assert.match(read('website-static/go/codex/index.html'), /codex mcp add sceneview -- npx -y sceneview-mcp/);
+  assert.match(read('website-static/go/claude/index.html'), /claude mcp add sceneview -- npx -y sceneview-mcp/);
+  assert.doesNotMatch(read('website-static/go/chatgpt/index.html'), /<code>npx/);
+  assert.doesNotMatch(read('website-static/go/mcp/index.html'), /npx<\/span> <span class="str">sceneview-mcp/);
+  // Documentation: public types, valid parameters and working commands.
+  assert.doesNotMatch(read('docs/docs/nodes.md'), /\w+NodeImpl\.\(\)|Direct access to \w+Impl/);
+  const integrations = read('docs/docs/integrations.md');
+  assert.doesNotMatch(integrations, /modelInstance = model!!/);
+  if (integrations.includes('getProduct(productId)')) assert.match(integrations, /val productId: String = checkNotNull\(savedStateHandle\["productId"\]\)/);
+  assert.doesNotMatch(read('docs/docs/sceneform-replacement.md') + read('docs/docs/showcase.md'), /plus `isPositionEditable = true`|when `isPositionEditable = true`/);
+  assert.doesNotMatch(read('docs/docs/troubleshooting.md'), /--texture-compress png/);
+  assert.doesNotMatch(read('docs/docs/performance.md'), /Enable \*\*Draco|Draco compressed,/);
+  assert.doesNotMatch(read('website-static/embed/README.md'), /^\| `(?:ar|poster)`|ar=true|1a1a2e/m);
+});

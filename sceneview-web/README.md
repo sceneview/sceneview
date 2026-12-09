@@ -12,6 +12,7 @@ npm install sceneview-web
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
 <script src="sceneview-web.js"></script>
 ```
 
@@ -31,20 +32,56 @@ SceneView.create(
 
 ## JavaScript API
 
-For browser usage without Kotlin, load the `sceneview-web.js` bundle and use the
-global `sceneview` object it registers on `window`:
+### From a CDN
+
+Filament.js is not inside the bundle: load it first, at the version the bundle was built
+against (`1.52.3`). `filament.js` fetches `filament.wasm` from its own folder, so the CDN
+URL below is all it needs. The bundle then registers the global `sceneview` object on
+`window`. A complete page:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.79.0/sceneview-web.js"></script>
-<script>
-  sceneview.modelViewer("scene-canvas", "model.glb").then((viewer) => {
-    viewer.setBackgroundColor(0.05, 0.05, 0.08, 1);
-  });
-</script>
+<!DOCTYPE html>
+<html>
+  <body>
+    <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.79.0/sceneview-web.js"></script>
+    <script>
+      sceneview
+        .modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb")
+        .then((viewer) => {
+          viewer.setBackgroundColor(0.05, 0.05, 0.08, 1);
+        });
+    </script>
+  </body>
+</html>
 ```
 
-> TypeScript declarations ship with the package (`sceneview-web.d.ts`) — the
-> `sceneview` global is typed automatically when you `import "sceneview-web"`.
+Without the Filament script, the first `createViewer` / `modelViewer` call fails on a
+missing `Filament` global.
+
+### From npm, with a bundler
+
+```js
+import { modelViewer } from "sceneview-web";
+
+const viewer = await modelViewer("scene-canvas", "model.glb");
+```
+
+Vite and webpack 5 emit the matching `filament.wasm` from the installed
+`filament` dependency as a build asset. Deploy the build output and serve
+`.wasm` files as `application/wasm`. For an app served under `/shop/`, set
+Vite's `base` to `"/shop/"`. A direct visit to `/shop/products/item` then
+loads the same WASM asset as a visit to `/shop/`.
+
+The npm viewer initializes its own pinned Filament runtime, including when a
+webpack app uses `externals: { filament: "Filament" }` for its other imports.
+To have SceneView use a CDN-provided runtime, load the two scripts in the
+[CDN example](#from-a-cdn). The npm import also registers its API on
+`globalThis.sceneview`.
+
+> TypeScript declarations ship with the package (`sceneview-web.d.ts`): the named imports
+> and the `sceneview` global are both typed.
 
 ### Factory functions (`sceneview.*`)
 
@@ -60,7 +97,10 @@ global `sceneview` object it registers on `window`:
 | `sceneview.haptic` | Cross-platform haptic facade (`sceneview.haptic.light()` etc.); no-op where the browser has no vibration API |
 | `sceneview.version` | Library version string |
 
-Every factory returns a `Promise<SceneViewer>`.
+Every factory returns a `Promise<SceneViewer>`. If the initial model fails to load,
+`modelViewer` and `modelViewerAutoRotate` reject with the same error as `viewer.loadModel(url)`. Use
+`error.viewer.loadModel(url)` to retry on the same canvas or `error.viewer.dispose()`
+to release it. Initialization errors have no viewer.
 
 ### Viewer instance methods
 

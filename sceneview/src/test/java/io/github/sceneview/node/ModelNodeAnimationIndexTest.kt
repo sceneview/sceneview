@@ -1,0 +1,113 @@
+package io.github.sceneview.node
+
+import com.google.android.filament.gltfio.Animator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+/** Index validation on real ModelNodes, with Filament's native side replaced by Robolectric. */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    instrumentedPackages = ["com.google.android.filament"],
+    shadows = [ModelNodeAnimationIndexTest.RecordingAnimator::class]
+)
+class ModelNodeAnimationIndexTest {
+
+    @Before
+    fun resetAnimator() {
+        clipCount = 2
+        appliedIndices.clear()
+    }
+
+    private fun model() = ModelNode(
+        FilamentWithoutJni.modelInstance(FilamentWithoutJni.engine()),
+        autoAnimate = false
+    )
+
+    @Test
+    fun `invalid play indices never reach Filament on empty or animated models`() {
+        for (count in listOf(0, 2)) {
+            clipCount = count
+            val node = model()
+            for (index in listOf(Int.MIN_VALUE, -1, count, Int.MAX_VALUE)) {
+                node.playAnimation(index)
+                assertTrue("count=$count index=$index", node.playingAnimations.isEmpty())
+            }
+            node.onFrame(System.nanoTime() + 1_000_000_000L)
+        }
+        assertTrue(appliedIndices.isEmpty())
+    }
+
+    @Test
+    fun `invalid speed and stop indices leave playback unchanged`() {
+        for (count in listOf(0, 2)) {
+            clipCount = count
+            val node = model()
+            val invalidIndices = listOf(Int.MIN_VALUE, -1, count, Int.MAX_VALUE)
+            // The public map can contain arbitrary keys. Even then an invalid argument is a no-op.
+            for (index in invalidIndices) {
+                node.playingAnimations[index] = ModelNode.PlayingAnimation(speed = 1f)
+            }
+            if (count > 0) node.playAnimation(0)
+            val before = node.playingAnimations.mapValues { it.value.copy() }
+
+            for (index in invalidIndices) {
+                node.setAnimationSpeed(index, 3f)
+                node.stopAnimation(index)
+            }
+
+            assertEquals(before, node.playingAnimations)
+            assertTrue(appliedIndices.isEmpty())
+        }
+    }
+
+    @Test
+    fun `first and last valid clips still play change speed and stop`() {
+        val node = model()
+        node.playAnimation(0, speed = 1f)
+        node.playAnimation(clipCount - 1, speed = 2f)
+        node.setAnimationSpeed(0, -1f)
+        assertEquals(-1f, node.playingAnimations[0]!!.speed, 0f)
+        assertEquals(2f, node.playingAnimations[1]!!.speed, 0f)
+
+        node.onFrame(System.nanoTime() + 1_000_000_000L)
+        assertEquals(listOf(0, 1), appliedIndices)
+
+        node.stopAnimation(0)
+        assertFalse(node.playingAnimations.containsKey(0))
+        assertTrue(node.playingAnimations.containsKey(1))
+        node.stopAnimation(1)
+        assertTrue(node.playingAnimations.isEmpty())
+    }
+
+    @Suppress("UnusedParameter") // Robolectric matches the shadowed signature.
+    @Implements(Animator::class)
+    class RecordingAnimator {
+        @Implementation
+        fun getAnimationCount(): Int = clipCount
+
+        @Implementation
+        fun getAnimationDuration(index: Int): Float {
+            check(index in 0 until clipCount) { "invalid animation index $index reached Filament" }
+            return 10f
+        }
+
+        @Implementation
+        fun applyAnimation(index: Int, time: Float) {
+            check(index in 0 until clipCount) { "invalid animation index $index reached Filament" }
+            appliedIndices += index
+        }
+    }
+
+    companion object {
+        var clipCount = 2
+        val appliedIndices = mutableListOf<Int>()
+    }
+}

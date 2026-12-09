@@ -118,14 +118,14 @@ enum class RigSubject(
     val yawDegrees: Float,
     val heightRatio: Float = 1f,
 ) {
-    Car(
-        label = "Car Concept",
-        assetPath = "models/khronos_car_concept.glb",
+    Vespa(
+        label = DemoSubjects.cameraGestures.displayName,
+        assetPath = DemoSubjects.cameraGestures.assetPath,
         groundX = 0f,
         groundZ = 0f,
         extent = 1f,
         yawDegrees = 150f,
-        heightRatio = 0.27f,
+        heightRatio = 1f,
     ),
 }
 
@@ -189,16 +189,16 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /** Pivot of the single-car stage, restored by the Recenter action. */
-    val SCENE_TARGET = Position(0f, 0.135f, 0f)
+    /** Pivot of the single-subject stage, restored by the Recenter action. */
+    val SCENE_TARGET get() = focusTarget(RigSubject.entries.first())
 
-    /** World-space framing bounds retained for the car stage's auto-fit distance. */
-    const val SCENE_EXTENT_X: Float = 1.46f
-    const val SCENE_EXTENT_Y: Float = 0.86f
-    const val SCENE_EXTENT_Z: Float = 1.12f
+    /** Conservative stage bounds for a one-metre subject, independent of its proportions. */
+    const val SCENE_EXTENT_X: Float = 1f
+    const val SCENE_EXTENT_Y: Float = 1f
+    const val SCENE_EXTENT_Z: Float = 1f
 
-    /** Fraction of the binding axis filled by the stage; retained above one for the auto-fit. */
-    const val STAGE_FILL: Float = 1.08f
+    /** Fraction of the binding axis filled by the stage, with margin around the loaded subject. */
+    const val STAGE_FILL: Float = 0.82f
 
     /**
      * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
@@ -212,8 +212,8 @@ object CameraRig {
      * now. Move mode drags a subject off its authored spot, and a camera that recentred on the
      * authored one framed the empty floor it had left.
      */
-    fun focusTarget(subject: RigSubject, standsAt: Position): Position =
-        Position(standsAt.x, standsAt.y + subject.extent * subject.heightRatio * 0.46f, standsAt.z)
+    fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent * subject.heightRatio): Position =
+        Position(standsAt.x, standsAt.y + height * 0.46f, standsAt.z)
 
     /** Eye position for [pose] — the single conversion from spherical to world space. */
     fun eye(pose: OrbitPose): Position {
