@@ -12,6 +12,10 @@ canvas{width:100%!important;height:100%!important;display:block;}
    poster is never enlarged. The View in 3D button is centered on the frame in v2.css. */
 .viewer-frame{position:relative;height:calc(100svh - var(--header-h) - 2 * var(--space-32));min-height:320px;}
 .viewer-frame>.scene-poster{position:absolute;inset:0;width:100%;height:100%;min-height:0;object-fit:scale-down;}
+/* A model that fails says so once: scene-gate.js's notice fills the frame, and sceneview.js's
+   "3D preview unavailable" overlay (inline display:flex) under it is dropped. */
+.viewer-frame>.scene-error{inset:0;max-width:none;}
+.viewer-frame>.sceneview-fallback{display:none!important;}
 /* The help for a missing model shows only when the script finds none (.is-flex-visible). */
 .empty{display:none;align-items:center;justify-content:center;height:calc(100vh - 56px);text-align:left;color:var(--text);}
 .empty h2{color:var(--text);margin-bottom:var(--space-8);}

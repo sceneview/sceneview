@@ -29,7 +29,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 |--------------|----------|--------------------------------------------------|
 | `model`      | required | URL to a `.glb` or `.gltf` 3D model              |
 | `autorotate` | `true`   | Auto-rotate the model (`true` / `false`)          |
-| `bg`         | page     | Background color as hex (with or without `#`); defaults to the site page background |
+| `bg`         | page     | Background color as 3- or 6-digit hex (`ff0000`, `#f00`) for the page, the frame and the 3D; text switches to the light or dark theme to stay readable unless `theme` is set |
 | `nofooter`   | —        | Hide the "Powered by SceneView" footer if present |
 
 ## Examples
