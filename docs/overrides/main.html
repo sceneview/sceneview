@@ -29,7 +29,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="refresh" content="0; url={{ page.meta.redirect }}">
-    <link rel="canonical" href="https://sceneview.dev{{ page.meta.redirect }}">
+    <link rel="canonical" href="https://sceneview.dev{{ page.meta.redirect.split('#')[0] }}">
     <meta name="robots" content="noindex, follow">
   {% else %}
     {{ super() }}

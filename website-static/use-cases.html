@@ -196,8 +196,8 @@
           <div class="uc-case__side">
           <figure class="uc-shot">
             <div class="uc-shot__frame">
-              <img class="uc-shot__img uc-shot__img--light" src="assets/demos/use-case-room-size-light.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square metres." loading="lazy">
-              <img class="uc-shot__img uc-shot__img--dark" src="assets/demos/use-case-room-size-dark.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square metres." loading="lazy">
+              <img class="uc-shot__img uc-shot__img--light" src="assets/demos/use-case-room-size-light.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square meters." loading="lazy">
+              <img class="uc-shot__img uc-shot__img--dark" src="assets/demos/use-case-room-size-dark.jpg" width="424" height="128" alt="The demo's summary card: path 2.0 m, 3 planes, 2.0k points, 2 anchors, and the line Room 3.9 by 3.8 m, 15 square meters." loading="lazy">
             </div>
             <figcaption>The same replay, top of the screen. The last line is the room: two lengths and the floor they make.</figcaption>
           </figure>
@@ -211,7 +211,7 @@
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay reads the room off the scan and shows it as <code>Room 3.9 &times; 3.8 m &middot; 15 m&sup2;</code> &mdash; the rectangle that fits the floor, squared to the walls.</li>
-                <li><strong>In your own app:</strong> the phone hands you every patch of floor it has found, with its outline in metres. Adding them up is a dozen lines.</li>
+                <li><strong>In your own app:</strong> the phone hands you every patch of floor it has found, with its outline in meters. Adding them up is a dozen lines.</li>
               </ul>
             </div>
 
@@ -227,7 +227,7 @@
         </div>
 
         <div class="uc-code">
-          <p class="uc-code__intro">The smallest version: add up the floor the phone has found so far and show it in square metres.</p>
+          <p class="uc-code__intro">The smallest version: add up the floor the phone has found so far and show it in square meters.</p>
           <div class="code-card code-card--kotlin card">
             <div class="code-card__header">
               <div class="code-card__lang-wrap">
@@ -316,7 +316,7 @@
               <h3 class="uc-block__title">What you get</h3>
               <ul class="uc-list">
                 <li><strong>In the demo app, on Android:</strong> the replay draws the outline of the floor with its two lengths, and a <strong>Map</strong> button turns the view to look at the room from straight above.</li>
-                <li><strong>In your own app:</strong> the corners of the floor, in metres, ready to draw at any size.</li>
+                <li><strong>In your own app:</strong> the corners of the floor, in meters, ready to draw at any size.</li>
               </ul>
             </div>
 
@@ -351,7 +351,7 @@
 <span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.polygon
 
-<span class="uc-syn-comment">/** The corners of one floor patch on the ground, in metres: x across, y deep. */</span>
+<span class="uc-syn-comment">/** The corners of one floor patch on the ground, in meters: x across, y deep. */</span>
 <span class="syn-pink">fun</span> <span class="syn-purple">Plane</span>.<span class="syn-blue">outline</span>(): <span class="syn-purple">List</span>&lt;<span class="syn-purple">Offset</span>&gt; {
     <span class="syn-pink">val</span> local = polygon
     <span class="syn-pink">return</span> <span class="syn-purple">List</span>(local.<span class="syn-blue">limit</span>() / <span class="syn-orange">2</span>) { i -&gt;

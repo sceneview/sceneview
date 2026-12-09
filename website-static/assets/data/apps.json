@@ -19,7 +19,7 @@
         "name": "My Porsche",
         "url": "https://play.google.com/store/apps/details?id=de.porsche.one",
         "logo": "/assets/brand/used-in/porsche-logo.svg",
-        "check": "My Porsche 21.26.46, checked on 17 Nov 2026: 130 io.github.sceneview classes, SceneView in the app’s licence file"
+        "check": "My Porsche 21.26.46, checked on 17 Nov 2026: 130 io.github.sceneview classes, SceneView in the app’s license file"
       },
       {
         "name": "My CUPRA",
@@ -61,7 +61,7 @@
         "name": "Medal",
         "url": "https://play.google.com/store/apps/details?id=tv.medal.recorder",
         "logo": "/assets/brand/used-in/medal-logo-black.svg",
-        "check": "Medal 7.4.1, checked on 18 Nov 2026: the app’s open-source licences list io.github.sceneview 4.62.0"
+        "check": "Medal 7.4.1, checked on 18 Nov 2026: the app’s open-source licenses list io.github.sceneview 4.62.0"
       }
     ]
   },

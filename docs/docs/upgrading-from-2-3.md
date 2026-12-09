@@ -201,7 +201,7 @@ FileLoader.httpLoader = FuelBuilder()
     .build()
 ```
 
-Behaviour change: when an `http`/`https` load fails, `FileLoader.loadFileBuffer` now logs the
+Behavior change: when an `http`/`https` load fails, `FileLoader.loadFileBuffer` now logs the
 error and returns `null` instead of throwing. Code that caught the exception to show an error
 should check for `null` instead.
 
@@ -234,8 +234,7 @@ Scene(
 `ARSceneView.onFrame` called `Session.update()` without a guard, so an exception from ARCore (for
 example a `FatalException` from its native side, or the camera being taken away) ended the
 process. Since 2.3.4 that frame's AR update is skipped and logged once, the scene keeps
-rendering, and the next frame tries again
-. It is not reported through
+rendering, and the next frame tries again. It is not reported through
 `onSessionFailed`, which keeps meaning that the session could not be created.
 
 If you wrapped `onFrame` in a `try` in a subclass to work around this, you can remove it.

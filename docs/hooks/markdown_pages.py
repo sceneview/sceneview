@@ -27,6 +27,14 @@ def on_page_read_source(page, config, **kwargs):
     return content
 
 
+def on_page_markdown(markdown, page, config, **kwargs):
+    # A redirect stub (`redirect:` front matter) is noindex and only forwards the reader:
+    # keep it out of the search index too, or a search lands on "This guide has moved".
+    if page.meta.get("redirect"):
+        page.meta["search"] = {"exclude": True}
+    return markdown
+
+
 def on_page_context(context, page, config, **kwargs):
     # contributing.md is copied from the root CONTRIBUTING.md at deploy time (docs.yml), so the
     # theme's "Edit this page" link would open docs/docs/contributing.md, which is not in the repo.

@@ -93,7 +93,7 @@ The Android demo contains **46 demos**. A phone lists 44: the Android XR demo is
 | **3D** | Model viewers, materials, lighting, animation and physics scenes. |
 | **AR** | Place models in your room, measure, track images and explore camera-based demos. |
 
-Search finds demos across the catalogue.
+Search finds demos across the catalog.
 
 [![Get it on Google Play](/assets/brand/stores/google-play-badge-trimmed.png){ width="180" }](https://play.google.com/store/apps/details?id=io.github.sceneview.demo)
 

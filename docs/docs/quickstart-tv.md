@@ -68,7 +68,7 @@ fun TvModelViewer() {
     val model = rememberModelInstance(modelLoader, "models/toy_car.glb")
     val cameraNode = rememberCameraNode(engine)
     var yaw by remember { mutableFloatStateOf(0f) }       // degrees around the model
-    var distance by remember { mutableFloatStateOf(3f) }  // metres from the model
+    var distance by remember { mutableFloatStateOf(3f) }  // meters from the model
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(yaw, distance) {
@@ -117,9 +117,9 @@ fun TvModelViewer() {
 |---|---|---|
 | Input | Touch (pinch, rotate, tap) | D-pad (arrows, select, play/pause) |
 | Screen | Portrait/landscape | Landscape only (16:9) |
-| Distance | Arms length | 3+ meters ("10-foot UI") |
+| Distance | Arm's length | 3+ meters ("10-foot UI") |
 | Focus | Touch targets | D-pad focus management |
 
 ## Sample
 
-See `samples/android-tv-demo/` for a complete Android TV sample with D-pad orbit/zoom controls and model cycling.
+See [`samples/android-tv-demo/`](https://github.com/sceneview/sceneview/tree/main/samples/android-tv-demo) for a complete Android TV sample with D-pad orbit/zoom controls and model cycling.

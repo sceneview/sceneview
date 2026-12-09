@@ -119,21 +119,28 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 - **Memory Profiler** — watch for repeated allocations each frame (GC pauses cause
   jank). Look for leaked `ModelInstance` or `Material` objects.
 
-### Filament debug stats
+### In-app frame stats
 
-Enable Filament's built-in frame statistics to see draw calls, triangle counts, and
-GPU timing without leaving your app:
+`DebugOverlay` draws the frame rate, the last frame time and a node count over the scene. It
+reads a `DebugStats` that you update from `onFrame` (pass `nodeCount` to fill the node count);
+both are experimental. On a scene that renders on demand it shows `idle` once frames stop.
+It does not report draw calls or GPU time: for GPU counters and timing, record a trace with
+[Android GPU Inspector](https://developer.android.com/agi).
 
 ```kotlin
-val view = rememberView(engine)
-
-SceneView(
-    engine = engine,
-    view = view,
-    modelLoader = modelLoader,
-    // ...
-) {
-    // Configure Filament view options on `view` outside the scope
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProfiledScene() {
+    val stats = rememberDebugStats()
+    Box(Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            onFrame = { frameTimeNanos -> stats.onFrame(frameTimeNanos) }
+        ) {
+            // nodes here
+        }
+        DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
+    }
 }
 ```
 
@@ -347,7 +354,7 @@ SceneView(engine = engine, modelLoader = modelLoader, /* ... */) { }
 
 Part of what the first `rememberEngine()` and `rememberModelLoader()` do inside their
 composition can run on a background thread instead: loading Filament's native
-libraries, initialising the GPU driver, creating the shared EGL context, and building
+libraries, initializing the GPU driver, creating the shared EGL context, and building
 the Basis Universal tables gltfio's texture loader needs. `EngineWarmUp` does it;
 `rememberEngine()` then takes the prepared context. The `Engine` itself is still built
 on the main thread: Filament ties an engine to the thread that creates it. To build the
@@ -451,7 +458,7 @@ lifecycle resume. A **recomposition is not one of them**: an invalidation comes 
 that changed, not from the fact that the composable ran again — so a counter that writes Compose
 state from `onFrame` recomposes once per presented frame and is measuring itself, not the scene.
 Once everything stops it draws a short tail of settle frames
-(Filament finalises texture uploads, IBL and shadow work across several frames) and then **parks**:
+(Filament finalizes texture uploads, IBL and shadow work across several frames) and then **parks**:
 the loop suspends on the snapshot rather than polling, so an idle scene schedules no work at all —
 no GPU frame *and* no periodic CPU wake-up.
 

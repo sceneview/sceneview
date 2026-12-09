@@ -59,7 +59,7 @@ fun SkyScreen() {
 }
 ```
 
-### Sun colour model
+### Sun color model
 
 | Time | Appearance |
 |---|---|
@@ -86,7 +86,7 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
         enabled = fogEnabled,
         density = fogDensity,     // [0.0–1.0], higher = thicker
         height = 1.0f,            // exponential height falloff rate (View.FogOptions.heightFalloff)
-        color = Color(0xFFCCDDFF) // androidx.compose.ui.graphics.Color, light blue-grey
+        color = Color(0xFFCCDDFF) // androidx.compose.ui.graphics.Color, light blue-gray
     )
 
     // Your scene content
@@ -99,7 +99,7 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 |---|---|
 | `density` | Volumetric fog thickness `[0.0, 1.0]`. Try `0.02` for light haze, `0.15` for dense fog |
 | `height` | Exponential height falloff rate (`View.FogOptions.heightFalloff`) — higher values thin the fog faster above `y = 0` |
-| `color` | Fog colour. Match your sky tint for realism |
+| `color` | Fog color. Match your sky tint for realism |
 | `enabled` | Toggle fog on/off reactively |
 
 ---
@@ -121,5 +121,5 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 
 ## What's next
 
-- See the `lighting` demo (`LightingDemo.kt`, Sun rig) in `samples/android-demo` for a full interactive implementation with a time slider
+- See the `lighting` demo ([`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt), Sun rig) in `samples/android-demo` for a full interactive implementation with a time slider
 - Combine with `ReflectionProbeNode` for indoor/outdoor transitions

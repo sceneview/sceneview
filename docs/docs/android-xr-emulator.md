@@ -122,7 +122,7 @@ You can navigate the space using mouse and keyboard.
 ### Recording
 
 - **Screenshot**: Use the camera icon in the emulator toolbar
-- **Screen Record**: Use the video icon to record a session (ideal for communication)
+- **Screen Record**: Use the video icon to record a session
 
 ## 5. Run SceneView in the XR emulator
 
@@ -392,11 +392,11 @@ fun SceneViewContent() {
 
 ## 8. Tips for screenshots and recordings
 
-1. **Use passthrough mode** for mixed-reality screenshots (toggle in emulator menu) --
+1. **Use passthrough mode** for mixed-reality screenshots (toggle in emulator menu) —
    shows SceneView panel floating in a simulated room
 2. **Orbit the view** with mouse drag to find the best angle showing the spatial panel
 3. **Screen record** from emulator toolbar for demo videos
-4. **Multi-panel layouts** (`SpatialRow`) are visually impressive for communication
+4. **Multi-panel layouts** (`SpatialRow`) show several spatial panels side by side
 5. **Add an Orbiter** with controls to show the interactive nature of spatial UI
 6. For best visual quality, use **host GPU mode** (`-gpu host` flag or config setting)
 

@@ -201,3 +201,24 @@ test('sponsors.json lists only real Gold and Silver sponsors, read by the docs a
     if (sponsor.logo !== undefined) assert.match(sponsor.logo, /^https:\/\//, `${sponsor.name}: logo must be https`);
   }
 });
+
+test('docs pages carry no maintainer notes, stray punctuation or redirect stubs in the sitemap', () => {
+  const pages = fs.readdirSync('docs/docs', {recursive: true}).filter(file => file.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(file));
+  for (const file of pages) {
+    const source = read(`docs/docs/${file}`);
+    // Notes about moved guides, regression warnings, test files, audit dates and internal planning stay in the repository.
+    assert.doesNotMatch(source, /The former [\w ]+ guide|This replaces the|there is no separate|Reverting this|Tested in `|\(checked \d{4}-\d{2}-\d{2}\)|blob\/main\/DESIGN\.md|Filament's built-in frame statistics|investor pitch|billion-dollar/i, file);
+    // A period or semicolon left behind by a removed reference: "the switch ." or a line that starts with ".".
+    // The two upgrading-from-2-3.md lines are pinned verbatim by tools/docs-version-exceptions.json: fix them with it.
+    const pinned = source.replace("matching `matc` ; 2.3.2 moved to 1.68.2\n.\n", '').replace('Fuel 3.0.0-alpha04\n. The property', '');
+    assert.doesNotMatch(pinned, /[A-Za-z`)] [.;](?: |$)|^\s*\.(?: [A-Z]|$)/m, file);
+  }
+  // "The retained Apple API cheatsheet" is the frozen copy at the last Apple release, linked from End of life.
+  const frozen = 'https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md';
+  if (read('docs/docs/cheatsheet.md').includes('[Apple API Cheatsheet](')) assert.ok(read('docs/docs/cheatsheet.md').includes(`[Apple API Cheatsheet](${frozen})`));
+  assert.ok(read('docs/docs/end-of-life.md').includes(`](${frozen})`));
+  // A redirect stub is noindex: it stays out of the sitemap and the search index, and its canonical has no fragment.
+  assert.match(read('docs/overrides/sitemap.xml'), /not \(file\.page\.meta and file\.page\.meta\.redirect\)/);
+  assert.match(read('docs/hooks/markdown_pages.py'), /if page\.meta\.get\("redirect"\):\s+page\.meta\["search"\] = \{"exclude": True\}/);
+  assert.match(read('docs/overrides/main.html'), /rel="canonical" href="https:\/\/sceneview\.dev\{\{ page\.meta\.redirect\.split\('#'\)\[0\] \}\}"/);
+});

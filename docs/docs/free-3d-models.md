@@ -203,38 +203,12 @@ These models are currently bundled or referenced in the sample apps:
 
 | Model | Used in | Source |
 |---|---|---|
-| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, web-demo, flutter-demo, react-native-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
-| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, android-tv-demo, ios-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
-| Fox | android-demo, android-tv-demo, ios-demo, website | Khronos glTF Sample Assets |
-| khronos_toy_car.glb (ToyCar) | android-demo, android-tv-demo, ios-demo, website | Khronos (ToyCar), CC0-1.0 |
-| FlightHelmet | android-demo, flutter-demo | Khronos glTF Sample Assets |
-| Avocado | flutter-demo | Khronos glTF Sample Assets |
-| Lantern | android-demo, android-tv-demo, ios-demo, website | Khronos glTF Sample Assets |
-
----
-
-## Recommended Additions for Business Demos
-
-Priority models to add to SceneView sample apps for maximum business impact:
-
-### High Priority (add first)
-
-| Model | Category | Why | Target demo |
-|---|---|---|---|
-| Modern Apartment (Sketchfab) | Real Estate | Shows property tech use case. Huge market. | AR tap-to-place, 3D viewer |
-| MaterialsVariantsShoe (Khronos) | E-Commerce | Product configurator with color variants. Already in GLB. | Product viewer with variants |
-| CarConcept (Khronos) | Automotive | Car configurator with material variants. Premium industry. | Car configurator demo |
-| Luxury Wristwatch (Sketchfab) | E-Commerce | Luxury product visualization. High perceived value. | Product viewer |
-| ISS (NASA) | Education | Iconic, public domain, impressive. Instant credibility. | 3D viewer |
-
-### Medium Priority
-
-| Model | Category | Why | Target demo |
-|---|---|---|---|
-| Human Anatomy (Sketchfab) | Medical/EdTech | Health tech is a billion-dollar market. | 3D viewer |
-| Earth 3D Globe (Sketchfab) | Education | Data visualization on globe. SaaS dashboards. | 3D viewer |
-| Tesla Cybertruck (Sketchfab) | Automotive | Lightweight (9.4K tri), recognizable. Mobile AR. | AR demo |
-| CommercialRefrigerator (Khronos) | Retail | Door animation shows interactivity. Equipment configurator. | 3D viewer |
+| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, web-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
+| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, android-tv-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
+| Fox | android-demo, android-tv-demo, website | Khronos glTF Sample Assets |
+| khronos_toy_car.glb (ToyCar) | android-demo, android-tv-demo, website | Khronos (ToyCar), CC0-1.0 |
+| FlightHelmet | android-demo | Khronos glTF Sample Assets |
+| Lantern | android-demo, android-tv-demo, website | Khronos glTF Sample Assets |
 
 ---
 
@@ -325,7 +299,5 @@ sceneview.modelViewer("canvas",
 
 1. **For mobile AR:** Keep models under 5 MB. Fox (159 KB), Duck (118 KB), and Cybertruck (9.4K triangles) are ideal.
 2. **For product demos:** Use MaterialsVariantsShoe or ChronographWatch — they show configurator features (color/material switching).
-3. **For investor pitches:** Modern Apartment + car configurator + medical anatomy = three massive markets in one demo.
-4. **For enterprise demos:** Architecture (real estate), automotive (dealerships), and medical (health tech) models carry the most weight.
-5. **For technical showcases:** Khronos models demonstrate advanced PBR features (transmission, sheen, clearcoat, iridescence).
-6. **Always check licenses** on Sketchfab models — they can change. Khronos, NASA, and Smithsonian are permanently free.
+3. **For technical showcases:** Khronos models demonstrate advanced PBR features (transmission, sheen, clearcoat, iridescence).
+4. **Always check licenses** on Sketchfab models — they can change. Khronos, NASA, and Smithsonian are permanently free.

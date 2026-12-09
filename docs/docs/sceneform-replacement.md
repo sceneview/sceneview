@@ -57,7 +57,7 @@ fun ArScreen() {
 ```
 
 `models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
-centre reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
+center reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
 `AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
 [`llms.txt`](https://sceneview.dev/llms.txt).
 
