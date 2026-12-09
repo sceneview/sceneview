@@ -82,8 +82,8 @@
         document.body.style.setProperty('--embed-background', '#' + hex);
         options.backgroundColor = rgb.concat(1);
         // The text sits on that color: a light one takes the light theme, a dark one the dark theme,
-        // unless ?theme= says otherwise. theme.js reads ?theme= each time it applies the theme.
-        if (!params.has('theme')) {
+        // unless ?theme=light or ?theme=dark says otherwise. theme.js reads ?theme= each time it applies the theme.
+        if (!/^(light|dark)$/.test(params.get('theme') || '')) {
           var linear = rgb.map(function (c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
           var theme = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179 ? 'light' : 'dark';
           var themed = new URL(location.href);
