@@ -92,8 +92,8 @@ enum RerunGeometry {
     static let anchorRing: Float = 0.16
     static let gridCell: Float = 0.5
     static let gridMajorEvery = 2
-    /// The grid stops this many cells from the origin (500 m): past that it is not a room.
-    static let gridMaxCells = 1_000
+    /// At most 401 lines per axis, centred on the displayed bounds rather than the origin.
+    static let gridMaxLines = 401
     static let axisLength: Float = 0.3
     /// Coloured points read as the room's texture, not as markers: a touch larger.
     static let pointScale: Float = 1.25
@@ -412,23 +412,36 @@ enum RerunGeometry {
     /// not crawl, and the RGB axis gizmo at the world origin — where the session started.
     static func buildStage(bounds: (SIMD3<Float>, SIMD3<Float>), y: Float, style: RerunStyle, into out: inout [RerunLayer: RerunMesh]) {
         let (lo, hi) = bounds
-        let margin: Float = 1
-        // Saturated and capped: bounds from a file never trap, nor ask for millions of lines.
-        func cell(_ v: Float) -> Int { min(max(RerunBounds.int(v), -gridMaxCells), gridMaxCells) }
-        let minX = cell(((lo.x - margin) / gridCell).rounded(.down)), maxX = max(minX, cell(((hi.x + margin) / gridCell).rounded(.up)))
-        let minZ = cell(((lo.z - margin) / gridCell).rounded(.down)), maxZ = max(minZ, cell(((hi.z + margin) / gridCell).rounded(.up)))
-        let up = SIMD3<Float>(0, 1, 0)
-        for i in minX...maxX {
-            let major = i % gridMajorEvery == 0
-            addRibbon(&out[major ? .gridMajor : .gridMinor, default: RerunMesh()],
-                      SIMD3(Float(i) * gridCell, y, Float(minZ) * gridCell), SIMD3(Float(i) * gridCell, y, Float(maxZ) * gridCell),
-                      normal: up, halfWidth: major ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        guard y.isFinite, (0..<3).allSatisfy({ lo[$0].isFinite && hi[$0].isFinite && lo[$0] <= hi[$0] }) else { return }
+        // Only bounded offsets become integers. Absolute cells may be far beyond Int64.
+        func window(_ low: Float, _ high: Float) -> (centre: Double, cells: ClosedRange<Int>) {
+            let step = Double(gridCell)
+            let centre = ((Double(low) / 2 + Double(high) / 2) / step).rounded(.down)
+            let radius = Double((gridMaxLines - 1) / 2)
+            let first = max(-radius, min(radius, ((Double(low) - 1) / step).rounded(.down) - centre))
+            let last = max(first, min(radius, ((Double(high) + 1) / step).rounded(.up) - centre))
+            return (centre, Int(first)...Int(last))
         }
-        for k in minZ...maxZ {
-            let major = k % gridMajorEvery == 0
-            addRibbon(&out[major ? .gridMajor : .gridMinor, default: RerunMesh()],
-                      SIMD3(Float(minX) * gridCell, y, Float(k) * gridCell), SIMD3(Float(maxX) * gridCell, y, Float(k) * gridCell),
-                      normal: up, halfWidth: major ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        let x = window(lo.x, hi.x), z = window(lo.z, hi.z)
+        func position(_ centre: Double, _ offset: Int) -> Float { Float((centre + Double(offset)) * Double(gridCell)) }
+        func major(_ centre: Double, _ offset: Int) -> Bool {
+            (centre.truncatingRemainder(dividingBy: Double(gridMajorEvery)) + Double(offset))
+                .truncatingRemainder(dividingBy: Double(gridMajorEvery)) == 0
+        }
+        let minX = position(x.centre, x.cells.lowerBound), maxX = position(x.centre, x.cells.upperBound)
+        let minZ = position(z.centre, z.cells.lowerBound), maxZ = position(z.centre, z.cells.upperBound)
+        let up = SIMD3<Float>(0, 1, 0)
+        for i in x.cells {
+            let isMajor = major(x.centre, i)
+            addRibbon(&out[isMajor ? .gridMajor : .gridMinor, default: RerunMesh()],
+                      SIMD3(position(x.centre, i), y, minZ), SIMD3(position(x.centre, i), y, maxZ),
+                      normal: up, halfWidth: isMajor ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        }
+        for k in z.cells {
+            let isMajor = major(z.centre, k)
+            addRibbon(&out[isMajor ? .gridMajor : .gridMinor, default: RerunMesh()],
+                      SIMD3(minX, y, position(z.centre, k)), SIMD3(maxX, y, position(z.centre, k)),
+                      normal: up, halfWidth: isMajor ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
         }
         addSegment(&out[.axisX, default: RerunMesh()], .zero, SIMD3(axisLength, 0, 0), style.axisRadius)
         addSegment(&out[.axisY, default: RerunMesh()], .zero, SIMD3(0, axisLength, 0), style.axisRadius)

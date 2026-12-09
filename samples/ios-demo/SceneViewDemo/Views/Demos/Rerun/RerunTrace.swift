@@ -98,8 +98,8 @@ struct RerunFrame: Sendable {
 /// voxel map, planes and anchors one snapshot per change.
 ///
 /// What a file may claim. A `.svscan` or a `.rrd` arrives by AirDrop or Mail, so every number
-/// in it is hostile: a coordinate is checked here once, at import, and a float only becomes an
-/// integer through ``int(_:)``, which cannot trap.
+/// in it is hostile: coordinates are checked at import, and integer conversions must either
+/// check exact representability or saturate through ``int(_:)``.
 enum RerunBounds {
     /// Farther than this from the origin is not a room: the point is ignored (and counted).
     static let maxMetres: Float = 1e6
@@ -176,9 +176,9 @@ final class RerunTrace: @unchecked Sendable {
     func secondsOf(_ nanos: Int64) -> Float {
         let origin = originNanos ?? nanos
         originNanos = origin
-        // A file may hold any two times: their difference saturates instead of overflowing.
-        let (delta, overflow) = nanos.subtractingReportingOverflow(origin)
-        let elapsed = overflow ? (nanos > origin ? Int64.max : 0) : max(0, delta)
+        guard nanos > origin else { return 0 }
+        // The positive distance can span all of UInt64, even though both dates are signed.
+        let elapsed = UInt64(bitPattern: nanos) &- UInt64(bitPattern: origin)
         return Float(Double(elapsed) / 1e9)
     }
 
@@ -235,8 +235,7 @@ final class RerunTrace: @unchecked Sendable {
         seen.reserveCapacity(positions.count)
         for (i, p) in positions.enumerated() {
             if let confidences, i < confidences.count, confidences[i] < Self.minPointConfidence { continue }
-            guard RerunBounds.isPlausible(p) else { continue }
-            let key = Self.voxelKey(p)
+            guard RerunBounds.isPlausible(p), let key = Self.voxelKey(p) else { continue }
             var index = voxelIndex[key] ?? -1
             if index < 0, points.count < Self.maxMapPoints {
                 index = points.count
@@ -362,9 +361,11 @@ final class RerunTrace: @unchecked Sendable {
     }
 
     /// Packs the voxel of `p` into one key: 21 signed bits per axis.
-    static func voxelKey(_ p: SIMD3<Float>) -> Int64 {
-        func cell(_ v: Float) -> Int64 { Int64(RerunBounds.int((v / pointVoxel).rounded(.down))) & 0x1FFFFF }
-        return (cell(p.x) << 42) | (cell(p.y) << 21) | cell(p.z)
+    static func voxelKey(_ p: SIMD3<Float>) -> Int64? {
+        guard let x = Int64(exactly: (p.x / pointVoxel).rounded(.down)),
+              let y = Int64(exactly: (p.y / pointVoxel).rounded(.down)),
+              let z = Int64(exactly: (p.z / pointVoxel).rounded(.down)) else { return nil }
+        return ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF)
     }
 
     /// Number of leading entries of the sorted `values` that are `<= t`.
@@ -449,8 +450,7 @@ enum RerunLog {
             var confidences = (obj["confidences"] as? [Any])?.compactMap { ($0 as? NSNumber)?.floatValue }
             var colors = (obj["colors"] as? [Any])?.compactMap { entry -> UInt32? in
                 guard let rgb = floats(entry), rgb.count == 3 else { return nil }
-                // A negative channel marks a point no photo showed: no colour, as on Android.
-                return rgb.contains { $0 < 0 } ? 0 : packRGB(rgb)
+                return packRGB(rgb)
             }
             if confidences?.count != positions.count { confidences = nil }
             if colors?.count != positions.count { colors = nil }
@@ -485,8 +485,9 @@ enum RerunLog {
 
     /// `[r, g, b]` in 0…255 → `0xFFRRGGBB`, each channel clamped.
     static func packRGB(_ rgb: [Float]) -> UInt32 {
-        // Clamped as a float first: `Int(v)` traps on `inf` and past `Int.max`. NaN reads as 0.
-        func channel(_ v: Float) -> UInt32 { v.isNaN ? 0 : UInt32(min(max(v, 0), 255)) }
+        // A negative channel is the wire format's "no photo colour" sentinel.
+        guard rgb.count == 3, rgb.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return 0 }
+        func channel(_ v: Float) -> UInt32 { UInt32(min(max(v, 0), 255)) }
         return 0xFF00_0000 | channel(rgb[0]) << 16 | channel(rgb[1]) << 8 | channel(rgb[2])
     }
 
@@ -591,6 +592,13 @@ struct RerunManifest: Sendable {
         var fy: Float
         var cx: Float
         var cy: Float
+
+        /// Dimensions must survive the export adapter's integer conversion unchanged.
+        var isValid: Bool {
+            [width, height, fx, fy, cx, cy].allSatisfy(\.isFinite)
+                && fx > 0 && fy > 0 && width > 0 && height > 0
+                && Int(exactly: width) != nil && Int(exactly: height) != nil
+        }
     }
 
     var intrinsics: Intrinsics?
@@ -619,9 +627,11 @@ struct RerunManifest: Sendable {
             return SIMD3(array[0].floatValue, array[1].floatValue, array[2].floatValue)
         }
         let intrinsicsObject = root["intrinsics"] as? [String: Any]
-        let intrinsics = intrinsicsObject.map {
-            Intrinsics(width: float($0, "width"), height: float($0, "height"), fx: float($0, "fx"),
-                       fy: float($0, "fy"), cx: float($0, "cx"), cy: float($0, "cy"))
+        let intrinsics = intrinsicsObject.flatMap { obj -> Intrinsics? in
+            guard ["width", "height", "fx", "fy", "cx", "cy"].allSatisfy({ obj[$0] is NSNumber }) else { return nil }
+            let value = Intrinsics(width: float(obj, "width"), height: float(obj, "height"), fx: float(obj, "fx"),
+                                   fy: float(obj, "fy"), cx: float(obj, "cx"), cy: float(obj, "cy"))
+            return value.isValid ? value : nil
         }
         let lens = intrinsics.flatMap { RerunLens.of(width: $0.width, height: $0.height, fx: $0.fx, fy: $0.fy) } ?? .default
         let textures = (root["textures"] as? [[String: Any]] ?? []).compactMap { obj -> RerunPlaneTexture? in
