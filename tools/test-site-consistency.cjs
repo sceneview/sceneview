@@ -373,5 +373,64 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
   assert.match(read('docs/overrides/main.html'), /rel="canonical" href="https:\/\/sceneview\.dev\{\{ page\.meta\.redirect\.split\('#'\)\[0\] \}\}"/);
 });
 
+test('public prose is written in American English', () => {
+  // sceneview.dev and the docs read in US English. Only what a reader sees is
+  // checked: code (<code>, <pre>, fenced blocks, `spans`), scripts, comments and URLs keep their identifiers
+  // (pixelsPerMetre, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
+  const british = new RegExp('\\b(?:' + [
+    'colour(?:s|ed|ing|ful|less)?', 'behaviour(?:s|al)?', 'favour(?:s|ed|ite|ites|able)?', 'honour(?:s|ed|ing)?',
+    'neighbour(?:s|ing|hood)?', '(?:centi|milli|micro|kilo)?metres?', 'centre[sd]?', 'litres?', 'theatres?', 'grey',
+    'catalogues?', 'licences?', 'travell(?:ed|ing|er)', 'cancell(?:ed|ing)', 'modell(?:ed|ing)', 'labell(?:ed|ing)',
+    'levell(?:ed|ing)', 'marshall(?:ed|ing)', 'judgement', 'analogue', 'maths',
+    '(?:organ|optim|normal|visual|recogn|custom|initial|serial|synchron|neutral|real|final|standard|minim|maxim|priorit|summar|util|local|memo|raster)is(?:e|es|ed|ing|ations?)',
+    'analys(?:e|ed|ing)', '(?<!real[\\s-]+)estate agents?', 'car boots?', 'fortnights?',
+  ].join('|') + ')\\b', 'gi');
+  const html = source => {
+    const shown = [];
+    for (const [tag] of source.matchAll(/<meta\b[^>]*>/gi)) {
+      if (/(?:name|property)="(?:description|(?:og|twitter):(?:title|description|image:alt))"/.test(tag)) shown.push(tag.match(/content="([^"]*)"/)?.[1] || '');
+    }
+    const body = source.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/gi, ' ');
+    for (const [, text] of body.matchAll(/\s(?:alt|title|aria-label|placeholder)="([^"]*)"/g)) shown.push(text);
+    return [body.replace(/<[^>]*>/g, ' '), ...shown].join('\n');
+  };
+  const markdown = source => {
+    let fence = null;
+    return source.split('\n').filter(line => {
+      const open = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fence) { if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null; return false; }
+      if (open) { fence = open[1]; return false; }
+      return true;
+    }).join('\n').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(code|pre)\b[\s\S]*?<\/\1>/gi, ' ')
+      // Code spans pair across line breaks; link targets, reference definitions and raw HTML tags are not prose.
+      .replace(/``[^`]+``|`[^`]*`/g, ' ').replace(/\]\([^)]*\)/g, ']').replace(/^ {0,3}\[[^\]]+\]:\s*\S+.*$/gm, ' ')
+      .replace(/<[^>]*>/g, tag => ' ' + [...tag.matchAll(/\s(?:alt|title)="([^"]*)"/g)].map(m => m[1]).join(' ') + ' ');
+  };
+  const words = text => [...text.replace(/https?:\/\/\S+/g, ' ').matchAll(british)].map(m => m[0]);
+  assert.deepEqual(words(html('<p title="Its colour">Its behaviour</p><code>centreOrigin</code><a href="/a/catalogue/">x</a>')), ['behaviour', 'colour']);
+  assert.deepEqual(words(markdown('A `pixelsPerMetre` grey\n```kotlin\nval colour = 1\n```\n[metre](https://e.org/metre)')), ['grey', 'metre']);
+  assert.deepEqual(words(markdown('A real-estate agent, a real\nestate agent, an estate agent. `a\ncentre` <img src="/web-catalogue.webp" alt="A grey sofa">\n[x]: https://e.org/catalogue')), ['estate agent', 'grey']);
+  const {join} = require('node:path');
+  const hits = [];
+  const walk = (dir, ext, fn) => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walk(path, ext, fn);
+    else if (entry.name.endsWith(ext)) fn(path);
+  });
+  walk('website-static', '.html', file => {
+    // credits.html: the hand-written part only; the generated list repeats each model's own title.
+    const source = file.endsWith('credits.html') ? read(file).split('BEGIN GENERATED CREDITS')[0] : read(file);
+    for (const word of words(html(source))) hits.push(`${file}: ${word}`);
+  });
+  walk('docs/docs', '.md', file => {
+    if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) return;
+    for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
+  });
+  // CONTRIBUTING.md and llms.txt are US English too, but they join this check only once ci.yml's
+  // website-coherence filter lists them: docs.yml already runs this test on them before each deploy,
+  // so a pull request that ci.yml never checked would otherwise block the deploy after merge.
+  assert.deepEqual(hits, [], 'US spelling: color, behavior, center, meter, gray, catalog, license (noun), canceled, -ize, apartment, elevator, car trunk');
+});
+
 // Older API reference versions: the 404 page sends their links to the current reference.
 require('./test-api-archive.cjs');

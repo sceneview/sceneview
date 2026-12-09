@@ -217,7 +217,7 @@ observable too would apply a snapshot 60 times a second on every rendering scene
 the cost this design exists to remove.
 
 `FrameRatePolicy.Continuous` short-circuits both halves — the loop never parks and the gate always
-says yes — which is the pre-4.38.0 behaviour verbatim.
+says yes — which is the pre-4.38.0 behavior verbatim.
 
 !!! tip "Safe async loading for imperative code"
     Outside of composables, use `modelLoader.loadModelAsync(fileLocation) { model -> ... }` (or `loadModelInstanceAsync`).
