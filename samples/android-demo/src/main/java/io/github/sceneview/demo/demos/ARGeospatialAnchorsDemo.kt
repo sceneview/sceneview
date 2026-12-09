@@ -360,6 +360,8 @@ internal class GeospatialDrop(val id: Int, val mode: GeospatialAnchorMode) {
         outcome = dropOutcomeOf(stateName, anchor != null)
         if (outcome == DropOutcome.Anchored) {
             resolvedAnchor = anchor
+            // The resolve can finish before the provisional pin's AnchorNode is composed.
+            provisional?.detach()
             provisional = null
         } else {
             anchor?.detach()

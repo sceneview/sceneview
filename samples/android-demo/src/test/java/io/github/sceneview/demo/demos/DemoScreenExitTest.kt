@@ -85,20 +85,21 @@ class DemoScreenExitTest {
         assertNull(drop.resolvedAnchor)
     }
 
-    @Test fun currentGeospatialResolveReplacesPinAndCanBeCleared() {
+    @Test fun geospatialResolveBeforeCompositionDetachesProvisionalThenClearDetachesResolved() {
         val requests = CloudRequestGeneration()
         val drop = GeospatialDrop(0, GeospatialAnchorMode.Rooftop).apply {
-            provisional = session.anchor()
+            provisional = session.anchor("detach provisional")
             future = session.future()
         }
-        val result = session.anchor()
+        val result = session.anchor("detach resolved")
         drop.settle(requests, requests.current, result, "SUCCESS")
+        assertEquals(listOf("detach provisional"), session.calls)
         assertSame(result, drop.resolvedAnchor)
         assertNull(drop.provisional)
         assertNull(drop.future)
         assertEquals(DropOutcome.Anchored, drop.outcome)
         drop.release()
-        assertEquals(listOf("detach"), session.calls)
+        assertEquals(listOf("detach provisional", "detach resolved"), session.calls)
     }
 
     @Test fun measureExitWithBoardAndObjectAnchorsDropsBothShutterCandidates() {
@@ -169,10 +170,10 @@ class DemoScreenExitTest {
             if (closing) callsAfterClose++
         }
 
-        fun anchor(): Anchor = object : Anchor() {
+        fun anchor(detachEvent: String = "detach"): Anchor = object : Anchor() {
             override fun equals(other: Any?) = this === other
             override fun hashCode() = System.identityHashCode(this)
-            override fun detach() = record("detach")
+            override fun detach() = record(detachEvent)
             override fun getTrackingState(): TrackingState {
                 record("trackingState")
                 return TrackingState.TRACKING
