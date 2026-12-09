@@ -200,6 +200,23 @@ private val DROP_PROPS = DemoSubjects.pointAndAskProps.map { subject ->
  */
 private data class PlacedProp(val id: Int, val anchor: Anchor, val prop: PropSpec)
 
+@Composable
+internal fun <F, P, A> rememberAskSessionState(): AskSessionState<F, P, A> {
+    val state = remember { AskSessionState<F, P, A>() }
+    DisposableEffect(state) {
+        // Forget the frame and invalidate pending answers. Session close releases any uncomposed anchors.
+        onDispose { state.onFailure(fatal = true) }
+    }
+    return state
+}
+
+internal fun AskSessionState<*, *, *>.answerHandler(
+    generation: Int,
+    accept: (AskStep) -> Unit,
+): (AskStep) -> Unit = { step ->
+    if (this.generation == generation) accept(step)
+}
+
 /**
  * One world-anchored answer (P2): the tapped surface's ARCore [Anchor] plus the streamed
  * answer, rendered on a `ViewNode` at that pose. Every tap that lands on a tracked surface
@@ -397,7 +414,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
     }
 
     var isTracking by remember { mutableStateOf(false) }
-    val sessionState = remember { AskSessionState<Frame, AnswerPanel, PlacedProp>() }
+    val sessionState = rememberAskSessionState<Frame, AnswerPanel, PlacedProp>()
     var latestFrame by sessionState::latestFrame
     var arSessionFailed by remember { mutableStateOf(false) }
     // QA camera backdrop (#3308): the emulator has no camera HAL, so a blurred room photo
@@ -466,17 +483,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
     // knock the NEXT round out of its capture and wedge the demo (every later tap swallowed
     // by the busy-guard). Reset cancels it instead.
     var askJob by remember { mutableStateOf<Job?>(null) }
-
-    // Belt and braces on the #2043 anchor contract. `AnchorNode.destroy()` already detaches
-    // on dispose, so this only covers the window where a panel/prop is in the list but its
-    // node has not composed yet (tap, then dispose in the same frame). `detach()` is
-    // idempotent, so overlapping with the node's own detach is harmless.
-    DisposableEffect(Unit) {
-        onDispose {
-            panels.forEach { runCatching { it.anchor.detach() } }
-            placedProps.forEach { runCatching { it.anchor.detach() } }
-        }
-    }
 
     // Tap ping — a one-shot expanding ring at the tapped point, connecting the gesture
     // to the answer that follows. Keyed by timestamp so consecutive taps re-animate.
@@ -552,11 +558,9 @@ fun PointAndAskDemo(onBack: () -> Unit) {
         // panel pinned by a LATER tap can never steal this round's deltas.
         val panel = pendingPanel
         val generation = sessionState.generation
-        val onStep: (AskStep) -> Unit = { newStep ->
-            if (sessionState.generation == generation) {
-                panel?.accept(newStep, failedText)
-                step = newStep
-            }
+        val onStep = sessionState.answerHandler(generation) { newStep ->
+            panel?.accept(newStep, failedText)
+            step = newStep
         }
         val fail: (AskFailure) -> Unit = { failure ->
             Log.w(ASK_LOG_TAG, "Point & Ask round failed: $failure (#3407).")
