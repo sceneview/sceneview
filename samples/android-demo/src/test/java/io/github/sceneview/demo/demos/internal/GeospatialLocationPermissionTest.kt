@@ -28,7 +28,7 @@ class GeospatialLocationPermissionTest {
 
     @Test
     fun `the precise answer opens the scene`() {
-        val access = GeospatialLocationPermission.answer(result(coarse = true, fine = true))
+        val access = completeAnswer(result(coarse = true, fine = true))
         assertEquals(LocationAccess.Precise, access)
         assertTrue(access.opensScene)
     }
@@ -36,7 +36,7 @@ class GeospatialLocationPermissionTest {
     /** "Approximate" in the system dialog: a grant, but not the one `Session.configure` needs. */
     @Test
     fun `the approximate answer does not open the scene`() {
-        val access = GeospatialLocationPermission.answer(result(coarse = true, fine = false))
+        val access = completeAnswer(result(coarse = true, fine = false))
         assertEquals(LocationAccess.ApproximateOnly, access)
         assertFalse(access.opensScene)
     }
@@ -44,27 +44,33 @@ class GeospatialLocationPermissionTest {
     @Test
     fun `approximate then precise - only the second answer opens the scene`() {
         val answers = listOf(result(coarse = true, fine = false), result(coarse = true, fine = true))
-        assertEquals(listOf(false, true), answers.map { GeospatialLocationPermission.answer(it).opensScene })
+        assertEquals(listOf(false, true), answers.map { completeAnswer(it).opensScene })
     }
 
     @Test
     fun `a refusal is told apart from the approximate answer`() {
-        val access = GeospatialLocationPermission.answer(result(coarse = false, fine = false))
+        val access = completeAnswer(result(coarse = false, fine = false))
         assertEquals(LocationAccess.Denied, access)
         assertFalse(access.opensScene)
     }
 
-    /** A request cancelled before the user answered comes back empty. */
     @Test
-    fun `a permission missing from the answer is not granted`() {
-        assertEquals(LocationAccess.Denied, GeospatialLocationPermission.answer(emptyMap()))
+    fun `interrupted and partial answers preserve current grants`() {
         assertEquals(
             LocationAccess.ApproximateOnly,
-            GeospatialLocationPermission.answer(mapOf(Manifest.permission.ACCESS_COARSE_LOCATION to true)),
+            GeospatialLocationPermission.answer(emptyMap()) { LocationAccess.ApproximateOnly },
+        )
+        assertEquals(
+            LocationAccess.ApproximateOnly,
+            GeospatialLocationPermission.answer(mapOf(Manifest.permission.ACCESS_FINE_LOCATION to false)) {
+                LocationAccess.ApproximateOnly
+            },
         )
         assertEquals(
             LocationAccess.Precise,
-            GeospatialLocationPermission.answer(mapOf(Manifest.permission.ACCESS_FINE_LOCATION to true)),
+            GeospatialLocationPermission.answer(mapOf(Manifest.permission.ACCESS_COARSE_LOCATION to true)) {
+                LocationAccess.Precise
+            },
         )
     }
 
@@ -92,9 +98,12 @@ class GeospatialLocationPermissionTest {
             assertEquals("$name: no other launch", 2, Regex("""[lL]auncher\.launch\(""").findAll(source).count())
             assertTrue("$name: several permissions in one request", "ActivityResultContracts.RequestMultiplePermissions()" in source)
             assertFalse("$name: a single-permission request", "ActivityResultContracts.RequestPermission()" in source)
-            assertTrue("$name: the answer decides", "GeospatialLocationPermission.answer(result)" in source)
+            assertTrue("$name: the answer decides", "GeospatialLocationPermission.answer(result, ::readAccess)" in source)
         }
     }
+
+    private fun completeAnswer(result: Map<String, Boolean>) =
+        GeospatialLocationPermission.answer(result) { error("A complete result contains both grants") }
 
     private fun result(coarse: Boolean, fine: Boolean) = mapOf(
         Manifest.permission.ACCESS_COARSE_LOCATION to coarse,

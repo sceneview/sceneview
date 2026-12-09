@@ -15,7 +15,6 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -49,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -221,13 +219,7 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
             .filterIsInstance<Activity>()
             .firstOrNull()
     }
-    fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-
-    fun readAccess() = GeospatialLocationPermission.access(
-        fine = granted(Manifest.permission.ACCESS_FINE_LOCATION),
-        coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
-    )
+    fun readAccess() = GeospatialLocationPermission.readAccess(context)
 
     var access by remember { mutableStateOf(readAccess()) }
     var asked by remember { mutableStateOf(false) }
@@ -241,7 +233,7 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        access = GeospatialLocationPermission.answer(result)
+        access = GeospatialLocationPermission.answer(result, ::readAccess)
         asked = true
         permissionEpoch++
     }
