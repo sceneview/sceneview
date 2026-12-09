@@ -3,8 +3,34 @@
   'use strict';
   const still = () => matchMedia('(max-width: 820px), (pointer: coarse), (prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
   const permissions = new WeakMap();
-  let scripts, active, queue = Promise.resolve(), catalogue = 0;
+  let scripts, active, queue = Promise.resolve(), catalogue = 0, claimed = false;
   const targetFor = target => typeof target === 'string' ? document.getElementById(target) : target;
+  // A slot marked data-scene-in-view downloads nothing until it is on screen and the page
+  // has stopped scrolling: no engine, model or lighting with the page, and the engine's
+  // start-up never lands in the middle of a scroll. Once live, the viewer pauses itself
+  // off-screen.
+  function visible(target) {
+    const node = targetFor(target);
+    if (!node || typeof IntersectionObserver !== 'function') return Promise.resolve();
+    return new Promise(resolve => {
+      let seen = false, timer;
+      const settle = () => {
+        clearTimeout(timer);
+        if (seen) timer = setTimeout(done, 300);
+      };
+      const observer = new IntersectionObserver(entries => {
+        seen = entries[entries.length - 1].isIntersecting;
+        settle();
+      });
+      function done() {
+        observer.disconnect();
+        window.removeEventListener?.('scroll', settle);
+        resolve();
+      }
+      window.addEventListener?.('scroll', settle, {passive: true});
+      observer.observe(node);
+    });
+  }
   function wait(target, force = false) {
     const node = targetFor(target);
     if (!node || (!force && !still())) return Promise.resolve();
@@ -50,6 +76,14 @@
     }
     const needsGesture = catalogue++ > 0 || slot.hasAttribute('data-scene-manual');
     await wait(target, needsGesture);
+    if (!needsGesture && slot.hasAttribute('data-scene-in-view')) {
+      slot.classList.add('scene-waiting');
+      await visible(slot);
+      slot.classList.remove('scene-waiting');
+      // A scene opened by hand while this one waited out of view keeps the stage.
+      if (claimed) await wait(target, true);
+    }
+    claimed = true;
     queue = queue.catch(() => {}).then(async () => {
       if (active) {
         active.viewer.dispose();
@@ -80,5 +114,5 @@
     return queue;
   }
   window.addEventListener?.('pagehide', event => { if (!event.persisted) { active?.viewer.dispose(); active = null; } });
-  window.SVSceneGate = {still, wait, load, run, modelViewer};
+  window.SVSceneGate = {still, wait, visible, load, run, modelViewer};
 })();

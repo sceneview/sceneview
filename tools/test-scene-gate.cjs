@@ -4,12 +4,12 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const boot = readFileSync('website-static/assets/scene-gate.js', 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-function fixture(criterion = 'desktop') {
+function fixture(criterion = 'desktop', globals = {}) {
   const requests = [], calls = [], elements = []; let live = 0;
   function element(tag = 'div') {
     const node = {tag, children:[], events:{}, parentElement:null, className:'',
-      classList:{add(){},remove(){}},
-      hasAttribute(name){return name === 'data-scene-manual' && !!node.manual;},
+      classes:new Set(), classList:{add(name){node.classes.add(name);},remove(name){node.classes.delete(name);}},
+      hasAttribute(name){return name === 'data-scene-manual' ? !!node.manual : name === 'data-scene-in-view' && !!node.inView;},
       matches(selector){return selector === 'canvas' ? tag === 'canvas' : selector === '[data-scene-slot]' && node.slot;},
       querySelector(selector){return node.children.find(child => selector === '.' + child.className);},
       append(child){child.remove(); child.parentElement=node; node.children.push(child);},
@@ -27,11 +27,14 @@ function fixture(criterion = 'desktop') {
     live++; assert.ok(live <= 1, 'Only one renderer may be alive'); calls.push('create');
     return {setPixelRatio(){}, async loadModel(url){calls.push(url);}, dispose(){live--;calls.push('dispose');}};
   }};
-  const window = {};
-  runInNewContext(boot, {window,document,SceneView,URL,location:{href:'https://example.test/'},console,
+  const listeners = {};
+  const window = {addEventListener(type, cb) { (listeners[type] ||= []).push(cb); },
+    removeEventListener(type, cb) { listeners[type] = (listeners[type] || []).filter(l => l !== cb); }};
+  runInNewContext(boot, {window,document,SceneView,URL,location:{href:'https://example.test/'},console,...globals,
     navigator:{connection:{saveData:criterion==='saveData'}},matchMedia:query=>({matches:criterion!=='desktop' && query.includes(criterion)})});
   const click = i => {const button=slots[i].children.find(n=>n.tag==='button');assert.ok(button); assert.equal(button.textContent,'View in 3D');button.events.click();};
-  return {gate:window.SVSceneGate,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length};
+  return {gate:window.SVSceneGate,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length,
+    scroll:()=>(listeners.scroll || []).forEach(cb=>cb())};
 }
 for (const criterion of ['max-width: 820px','pointer: coarse','prefers-reduced-motion: reduce','saveData']) {
   test(`${criterion}: poster and explicit gesture precede all engine requests`, async () => {
@@ -55,6 +58,84 @@ test('desktop gallery disposes the first scene before creating the next and can 
   f.click(0); await tick(); await tick();
   assert.deepEqual(f.calls.slice(-3),['dispose','create','/ChronographWatch.glb']);
   assert.equal(f.live(),1); assert.equal(f.canvases(),1); assert.equal(f.requests.length,2);
+});
+
+// IntersectionObserver stand-in: the test decides when a slot scrolls into view.
+function viewport() {
+  const observers = [];
+  class IntersectionObserver {
+    constructor(callback) { this.callback = callback; this.nodes = []; this.connected = true; observers.push(this); }
+    observe(node) { this.nodes.push(node); }
+    disconnect() { this.connected = false; }
+  }
+  const show = (node, isIntersecting = true) => observers.filter(o => o.connected && o.nodes.includes(node))
+    .forEach(o => o.callback([{target: node, isIntersecting}]));
+  // A manual clock: `elapse()` runs the timers that are due.
+  let now = 0, timers = [];
+  const setTimeout = (fn, ms) => { timers.push({fn, at: now + ms}); return timers.length; };
+  const clearTimeout = id => { if (timers[id - 1]) timers[id - 1].fn = null; };
+  const elapse = ms => { now += ms; timers.filter(t => t.fn && t.at <= now).forEach(t => { const fn = t.fn; t.fn = null; fn(); }); };
+  return {IntersectionObserver, observers, show, elapse, globals: {IntersectionObserver, setTimeout, clearTimeout}};
+}
+test('desktop: a data-scene-in-view slot requests nothing until it is on screen and the scroll has settled', async () => {
+  const view = viewport(), f = fixture('desktop', view.globals);
+  f.slots[0].inView = true;
+  const pending = f.gate.modelViewer('a', '/perseverance_rover.glb');
+  await tick(); await tick();
+  assert.deepEqual(f.requests, []); assert.equal(f.live(), 0); assert.deepEqual(f.calls, []);
+  // While it waits, the slot says so, so the page can keep its still instead of a loading status.
+  assert.ok(f.slots[0].classes.has('scene-waiting'));
+  assert.equal(view.observers.length, 1); assert.deepEqual(view.observers[0].nodes, [f.slots[0]]);
+  view.show(f.slots[0], false); view.elapse(1000); await tick();
+  assert.deepEqual(f.requests, []);
+  // On screen, but the page is still scrolling: the engine waits for the scroll to settle.
+  view.show(f.slots[0]); view.elapse(250); f.scroll(); view.elapse(250); f.scroll(); view.elapse(250); await tick();
+  assert.deepEqual(f.requests, []);
+  // Scrolled past before it settled: still nothing.
+  view.show(f.slots[0], false); view.elapse(1000); await tick();
+  assert.deepEqual(f.requests, []);
+  view.show(f.slots[0]); view.elapse(300); await pending;
+  assert.deepEqual(f.requests, ['/filament.js', '/sceneview.js']);
+  assert.deepEqual(f.calls, ['create', '/perseverance_rover.glb']);
+  assert.equal(view.observers[0].connected, false);
+  assert.ok(!f.slots[0].classes.has('scene-waiting'));
+  // No button on desktop: the scene starts on its own once seen.
+  assert.ok(!f.slots[0].children.some(n => n.tag === 'button'));
+});
+test('desktop: a scene opened by hand keeps the stage when the first one scrolls into view later', async () => {
+  const view = viewport(), f = fixture('desktop', view.globals);
+  f.slots[0].inView = true;
+  const first = f.gate.modelViewer('a', '/perseverance_rover.glb');
+  const second = f.gate.modelViewer('b', '/SunglassesKhronos.glb');
+  await tick();
+  f.click(1); await second;
+  assert.deepEqual(f.calls, ['create', '/SunglassesKhronos.glb']);
+  view.show(f.slots[0]); view.elapse(300); await tick(); await tick();
+  assert.deepEqual(f.calls, ['create', '/SunglassesKhronos.glb']);
+  f.click(0); await first;
+  assert.deepEqual(f.calls, ['create', '/SunglassesKhronos.glb', 'dispose', 'create', '/perseverance_rover.glb']);
+  assert.equal(f.live(), 1); assert.equal(f.canvases(), 1);
+});
+test('desktop: a slot without data-scene-in-view (embed, preview, AI 3D) starts at once', async () => {
+  const view = viewport(), f = fixture('desktop', view.globals);
+  await f.gate.modelViewer('a', '/ChronographWatch.glb');
+  assert.deepEqual(f.requests, ['/filament.js', '/sceneview.js']);
+  assert.deepEqual(f.calls, ['create', '/ChronographWatch.glb']);
+  assert.equal(view.observers.length, 0);
+  assert.ok(!f.slots[0].classes.has('scene-waiting'));
+});
+test('web.html: the live demo goes through the gate that waits for the canvas to be seen', () => {
+  const html = readFileSync('website-static/web.html', 'utf8');
+  assert.match(html, /SVSceneGate\.modelViewer\('demoCanvas',/);
+  assert.doesNotMatch(html, /data-scene-manual/);
+  // Only the Web page asks to wait: an embed or preview the host page already shows starts at once.
+  assert.match(html, /<div class="web-demo__canvas-wrap media" data-scene-in-view>\s*<div class="web-demo__loading" id="demoLoading">/);
+  assert.deepEqual(pagesIn('website-static').filter(file => readFileSync(file, 'utf8').includes('data-scene-in-view')), ['website-static/web.html']);
+  // Nothing loads while it waits, so the loading status gives way to the still.
+  assert.match(readFileSync('website-static/assets/scene-gate.css', 'utf8'), /^\.scene-waiting>#demoLoading\{display:none\}$/m);
+  // The engine URLs the home page and the web demo use, so the browser cache carries them.
+  assert.match(html, /data-scene-src="\/js\/filament\/filament\.js"/);
+  assert.match(html, /data-scene-src="\/js\/sceneview\.js"/);
 });
 
 // A stronger contract than checking global names: page event attributes may only

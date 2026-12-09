@@ -48,9 +48,9 @@
 
   <!-- Filament.js v1.72.1 WASM engine (required by SceneView Web) — version pinned by
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
-  <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
+  <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
   <!-- SceneView Web library -->
-  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -81,7 +81,7 @@
   }
   </script>
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.8"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
 <script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-web>
@@ -148,7 +148,7 @@
         </p>
       </div>
 
-      <div class="web-demo__canvas-wrap media">
+      <div class="web-demo__canvas-wrap media" data-scene-in-view>
         <div class="web-demo__loading" id="demoLoading">
           <p role="status">Loading the Mars Perseverance Rover model…</p>
         </div>

@@ -33,10 +33,13 @@
     <link rel="preload" href="models/kitchenaid_stand_mixer.glb" as="fetch" crossorigin>
 
     <!-- Filament.js WASM engine — self-hosted (never an external CDN, see issue #1586).
-         filament.js resolves filament.wasm relative to its own directory (js/filament/). -->
-    <script src="js/filament/filament.js"></script>
-    <!-- SceneView.js — staged from website-static/js/sceneview.js (see README). -->
-    <script src="js/sceneview.js"></script>
+         filament.js resolves filament.wasm relative to its own directory. The engine and the
+         viewer load from the site root, the URLs the home page and the Web page use, so a
+         visitor coming from them does not download them a second time (the Playground shares
+         the engine; it still loads the viewer as /js/sceneview.js?v=4.79.0). -->
+    <script src="/js/filament/filament.js"></script>
+    <!-- SceneView.js — website-static/js/sceneview.js (see README). -->
+    <script src="/js/sceneview.js"></script>
     <!-- Source-agnostic model catalog layer (Sketchfab | Icosa | Poly Haven | bundled samples). -->
     <script src="js/model-sources.js"></script>
 
@@ -1152,6 +1155,11 @@
       // (generated from assets/catalog.json) stays the source of truth.
       // A `frontYaw` (degrees from glTF's +Z, as on /view's tiles, #4575) opens the
       // camera on the model's front three-quarter.
+      // An `animationBounds` box ({ min, max }, metres) holds every pose of the model's
+      // clip: the Animation tab frames it while the clip plays, since the viewer frames
+      // a model on its rest pose. The dragon's flight climbs five times its rest height;
+      // its box is website-static/assets/dragon-bounds.json, baked from this same file
+      // by tools/generate-hero-bounds.mjs.
       // Each card shows `thumbs/<file>.webp`, a 320 px square rendered from this page's
       // photo studio (light theme), so the previews match what a pick shows.
       var DEFAULT_MODEL = { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb' };
@@ -1168,7 +1176,8 @@
         { name: 'Vespa Primavera ET3', file: 'vespa_et3.glb', category: 'Vehicles & science', author: 'Nadia Ribitis', license: 'CC BY 4.0' },
         { name: 'Perseverance Mars rover', file: 'perseverance_rover.glb', category: 'Vehicles & science', author: 'NASA/JPL-Caltech', license: 'NASA media guidelines' },
         { name: 'Triceratops skeleton', file: 'triceratops_skeleton.glb', category: 'Vehicles & science', author: 'Smithsonian NMNH', license: 'CC0' },
-        { name: 'Animated dragon', file: 'animated_dragon.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
+        { name: 'Animated dragon', file: 'animated_dragon.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0',
+          animationBounds: { min: [-3.156, -0.123, -3.328], max: [3.156, 5.027, 2.655] } },
         { name: 'Animated butterfly', file: 'animated_butterfly.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
         { name: 'Phoenix', file: 'phoenix_bird.glb', category: 'Animated', author: 'NORBERTO-3D', license: 'CC BY 4.0' }
       ]).map(function(m) {
@@ -1242,6 +1251,8 @@
       function applyStudio() {
         if (!sceneViewInstance) return;
         sceneViewInstance.setStudio(studioOn && !studioSuspended ? currentTheme() : false);
+        // Turning the studio on or off frames the rest pose: a clip in flight keeps its path.
+        if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
       }
 
       function setStudioOn(on) {
@@ -1358,7 +1369,7 @@
         loadingModelName.textContent = modelName || modelFile;
         try {
           // Keep the opaque loading surface until geometry, textures and lighting are ready.
-          var instance = await SceneView.create('scene-canvas', { iblUrl: 'environments/neutral_ibl.ktx', studio: studioOn ? currentTheme() : false });
+          var instance = await SceneView.create('scene-canvas', { studio: studioOn ? currentTheme() : false });
           sceneViewInstance = instance;
           // Test hook for the live-engine Playwright suite.
           window.sceneViewInstance = instance;
@@ -1397,6 +1408,9 @@
 
       // The name of the model on screen, for the caption.
       var currentModelName = null;
+      // The bounds of the clip the Animation tab frames whole (see setupAnimation), or null;
+      // any other model load frames its own rest pose and clears it.
+      var framedOnClip = null;
 
       /** Name and credit on the 3D view. `credit` may be empty. */
       function setCaption(name, credit) {
@@ -1409,6 +1423,7 @@
 
       function loadModel(url, name, credit) {
         if (!sceneViewInstance) return;
+        framedOnClip = null;
         showChip('Loading ' + (name || 'model') + '...');
         var frontYaw = curatedFrontYaw(url);
         var entry = curatedEntry(url);
@@ -2092,6 +2107,22 @@
       // Web face of Android's Animation demos. Loads an animated glTF model
       // and drives its keyframe/skinning animation through sceneview.js.
 
+      // Point the camera at a box that holds every pose of a clip: eye level with its
+      // centre, at the distance where the cylinder it sweeps over a full orbit fills
+      // `fill` of the view in height and in width (website-static/assets/hero-fit.js), so the
+      // whole flight stays in frame at every angle of the turntable.
+      function frameAnimationBounds(box, fill) {
+        var orbit = sceneViewInstance.getCameraOrbit();
+        var t = Math.tan(orbit.fov * Math.PI / 360) * fill;
+        var aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
+        var size = [0, 1, 2].map(function(i) { return box.max[i] - box.min[i]; });
+        var target = [0, 1, 2].map(function(i) { return (box.min[i] + box.max[i]) / 2; });
+        var sweep = Math.hypot(size[0], size[2]) / 2;
+        var tw = t * Math.max(0.1, aspect);
+        var radius = Math.max(sweep + size[1] / (2 * t), sweep * Math.sqrt(1 + 1 / (tw * tw)));
+        sceneViewInstance.setCameraOrbit({ target: target, radius: radius, height: target[1] });
+      }
+
       function setupAnimation() {
         var modelSelect = document.getElementById('anim-model-select');
         var status = document.getElementById('anim-status');
@@ -2107,6 +2138,9 @@
               currentModelName = entry ? entry.name : file;
               setCaption(currentModelName, entry ? entry.author + ' · ' + entry.license : '');
               sceneViewInstance.playAnimation(0, loop);
+              // loadModel() framed the rest pose; a clip that travels gets its whole path.
+              framedOnClip = (entry && entry.animationBounds) || null;
+              if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
               status.textContent = 'Playing — clip 0' + (loop ? ' (looping)' : '');
             })
             .catch(function(err) {
@@ -2119,6 +2153,8 @@
         document.getElementById('anim-stop').addEventListener('click', function() {
           if (!sceneViewInstance) return;
           sceneViewInstance.stopAnimation();
+          // Back on the rest pose: frame it again, as on load.
+          if (framedOnClip) { sceneViewInstance.frameModel(); framedOnClip = null; }
           status.textContent = 'Stopped — rest pose.';
         });
       }

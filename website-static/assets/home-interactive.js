@@ -141,20 +141,22 @@
     syncChips(modelSelect.value);
   }
 
-  /* 7. Theme-aware 3D Room Scan videos (plays only visible theme video when in viewport) */
+  /* 7. 3D Room Scan videos. The markup keeps preload="none", so nothing downloads with
+     the page: a video's file is first requested when its own card has been on screen for
+     a moment (a fast scroll past fetches nothing), only in the visible theme. Its source
+     is never reassigned, and it pauses as soon as its card leaves the screen. */
   const scanWrap = document.querySelector('[data-scan]');
   if (scanWrap) {
     const videos = [...scanWrap.querySelectorAll('video')];
     const pauseBtn = scanWrap.querySelector('.scan-pause-btn');
+    const onScreen = new Set();
     let userPaused = false;
-    let inView = false;
 
     const syncVideos = () => {
       const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-      const allowPlay = inView && !userPaused && !reducedMotion.matches;
       videos.forEach(v => {
-        const matchesTheme = theme === 'light' ? v.classList.contains('scan-card__video--light') : v.classList.contains('scan-card__video--dark');
-        if (allowPlay && matchesTheme) {
+        const matchesTheme = v.classList.contains(`scan-card__video--${theme}`);
+        if (matchesTheme && onScreen.has(v.closest('.scan-card')) && !userPaused && !reducedMotion.matches) {
           v.play().catch(() => {});
         } else {
           v.pause();
@@ -162,14 +164,23 @@
       });
     };
 
+    const cards = [...scanWrap.querySelectorAll('.scan-card')];
     if ('IntersectionObserver' in window) {
+      const dwell = new Map();
       const io = new IntersectionObserver(entries => {
-        inView = entries.some(e => e.isIntersecting);
-        syncVideos();
+        entries.forEach(({target, isIntersecting}) => {
+          clearTimeout(dwell.get(target));
+          if (isIntersecting) {
+            dwell.set(target, setTimeout(() => { onScreen.add(target); syncVideos(); }, 300));
+          } else if (onScreen.delete(target)) {
+            syncVideos();
+          }
+        });
       }, {threshold: 0.15});
-      io.observe(scanWrap);
+      cards.forEach(card => io.observe(card));
     } else {
-      inView = true;
+      cards.forEach(card => onScreen.add(card));
+      syncVideos();
     }
 
     const mo = new MutationObserver(syncVideos);
