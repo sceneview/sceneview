@@ -140,6 +140,10 @@ public class ARRecorder {
      */
     private val previousCameraConfig = AtomicReference<CameraConfig?>(null)
 
+    // A rejected start or clearError() can change the public state without stopping ARCore.
+    // Callers serialize start/stop and frame processing as required by the threading contract.
+    private var hasActiveRecording = false
+
     private var _state by mutableStateOf(State.IDLE)
     private var _recordingFile by mutableStateOf<File?>(null)
     private var _errorMessage by mutableStateOf<String?>(null)
@@ -190,7 +194,7 @@ public class ARRecorder {
      * `onSessionUpdated`. Calling this on every frame with the same session is a no-op (it's
      * an `AtomicReference.set`), matching [io.github.sceneview.ar.rerun.RerunBridge.logFrame].
      *
-     * Side-effect (#1770): while [state] is [State.RECORDING], the call also polls
+     * Side-effect (#1770): while a native recording is active, the call also polls
      * [Session.getRecordingStatus][com.google.ar.core.Session.getRecordingStatus]. If ARCore
      * reports [com.google.ar.core.RecordingStatus.IO_ERROR] (disk full, MP4 path unmounted,
      * permission revoked mid-recording), the recorder transitions to [State.IO_ERROR] and
@@ -202,13 +206,14 @@ public class ARRecorder {
         // Surface disk-IO faults as a distinct state — without this poll, ARCore's
         // RecordingStatus.IO_ERROR would only be observable via the next stopRecording() call
         // throwing, which is too late to alert the user (#1770).
-        if (_state == State.RECORDING) {
+        if (hasActiveRecording) {
             // A closed session is never read (#4026): ARCore keeps its native handle set, so
             // the getter would run on freed memory. Otherwise a runtime failure of the
             // JNI-backed getter is swallowed, never an Error (#1845).
             val status: com.google.ar.core.RecordingStatus? =
                 readUnlessClosed(isClosedSession(session), null) { session.recordingStatus }
             if (status == com.google.ar.core.RecordingStatus.IO_ERROR) {
+                hasActiveRecording = false
                 // Write order matters (#1845): the previous code wrote [_errorMessage] first
                 // then [_state], so a UI-thread reader that observed the writes individually
                 // could see `state == RECORDING` paired with a non-null [errorMessage] — an
@@ -433,7 +438,7 @@ public class ARRecorder {
     ): Boolean {
         // Pausing to change resolution would auto-stop an existing recording. Reject a
         // duplicate start before touching the camera, retaining its original restore config.
-        if (_state == State.RECORDING || _state == State.IO_ERROR || previousCameraConfig.get() != null) {
+        if (hasActiveRecording || _state == State.IO_ERROR || previousCameraConfig.get() != null) {
             _errorMessage = "Cannot start: already recording or awaiting camera config restoration — " +
                 "call stop() first"
             _state = State.ERROR
@@ -485,6 +490,7 @@ public class ARRecorder {
                 )
             }
             session.startRecording(config)
+            hasActiveRecording = true
             _recordingFile = file
             _errorMessage = null
             _state = State.RECORDING
@@ -517,6 +523,7 @@ public class ARRecorder {
      */
     public fun stop(): File? {
         val session = sessionRef.get() ?: run {
+            hasActiveRecording = false
             _state = State.IDLE
             return _recordingFile
         }
@@ -526,6 +533,7 @@ public class ARRecorder {
         // before closing, so ARCore has already finalized the file; calling `stopRecording()`
         // now would run on freed native memory.
         if (isClosedSession(session)) {
+            hasActiveRecording = false
             previousCameraConfig.set(null)
             _state = State.IDLE
             return _recordingFile
@@ -545,6 +553,7 @@ public class ARRecorder {
             _state = State.ERROR
             null
         } finally {
+            hasActiveRecording = false
             // Restore the camera config even if stopRecording() threw — leaking the
             // higher-res CPU image stream for the rest of the session is worse than the
             // stop failure itself (#1358).
