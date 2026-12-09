@@ -296,7 +296,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
 
-test('home model chips, picker and preview offer the same models, and no rigged model frozen in its bind pose', () => {
+test('home model chips, picker and preview offer the same models, without the Astronaut frozen in its T-pose', () => {
   const home = read('index.html'), demo = read('assets/home-demo.js');
   const chips = [...home.matchAll(/data-model-chip="([^"]+)"/g)].map(m => m[1]);
   const picker = home.split('id="home-model"')[1].split('</select>')[0];
@@ -304,7 +304,7 @@ test('home model chips, picker and preview offer the same models, and no rigged 
   const models = [...demo.split('const models = {')[1].split('};')[0].matchAll(/^\s+(\w+): \{/gm)].map(m => m[1]);
   assert.ok(chips.length >= 4, chips.join());
   assert.deepEqual(options, chips); assert.deepEqual(models, chips);
-  // The preview loads with animation off: the Astronaut (19 MB) showed its rig's T-pose.
+  // The preview loads with animation off: the Astronaut (20 MB) showed its rig's T-pose.
   assert.match(demo, /addModel\([^)]*\{animation: false\}\)/);
   assert.ok(!chips.includes('AnimatedAstronaut'));
   assert.doesNotMatch(home + demo, /AnimatedAstronaut|Astronaut \(Rigged\)/);
