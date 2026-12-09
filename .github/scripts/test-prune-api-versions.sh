@@ -47,6 +47,18 @@ d=$(tree fewer latest 4.79.0)
 code=$(run_ok "$d" 3)
 check fewer-versions-than-keep "$code $(left "$d")" "0 4.79.0 latest"
 
+d=$(tree patchrelease latest 4.77.0 4.78.0 4.79.0)
+code=$(run_ok "$d" 2 4.79.1)
+check patch-release-keeps-two-minors-before-it "$code $(left "$d")" "0 4.77.0 4.78.0 latest"
+
+d=$(tree minorrelease latest 4.77.0 4.78.0 4.79.0)
+code=$(run_ok "$d" 2 4.80.0)
+check minor-release-keeps-two-minors-before-it "$code $(left "$d")" "0 4.78.0 4.79.0 latest"
+
+d=$(tree badcurrent latest 4.78.0)
+bash "$HERE/prune-api-versions.sh" "$d" 2 latest >/dev/null 2>&1; code=$?
+check refuses-bad-current "$code $(left "$d")" "2 4.78.0 latest"
+
 # ── site-size-check.sh ──────────────────────────────────────────────────
 fixture() { # FILE TRUNCATED models_bytes other_bytes api_bytes
   printf '{"truncated":%s,"tree":[{"path":"models/a.glb","type":"blob","size":%s},{"path":"index.html","type":"blob","size":%s},{"path":"api/sceneview/4.1.0/x.html","type":"blob","size":%s},{"path":"models","type":"tree"}]}' "$2" "$3" "$4" "$5" > "$1"

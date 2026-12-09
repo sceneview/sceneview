@@ -344,16 +344,29 @@ jobs:
           done
           # NUL-delimited (plain --name-only quotes unusual names), written to
           # a file so a failed listing stops the job.
-          git -C "$live" ls-tree -z --name-only HEAD:api/sceneview > "$listing"
+          # A missing api/sceneview/ (empty listing) starts from nothing; a
+          # failed tree read stops the job.
+          present="$(git -C "$live" ls-tree HEAD -- api/sceneview)"
+          if [ -n "$present" ]; then
+            git -C "$live" ls-tree -z --name-only HEAD:api/sceneview > "$listing"
+          else
+            echo "::warning::sceneview.github.io has no api/sceneview/; publishing latest/ alone."
+            : > "$listing"
+          fi
           entries=()
           while IFS= read -r -d '' name; do entries+=("$name"); done < "$listing"
           # Which version does the published latest/ document?
-          previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt 2>/dev/null | tr -d '[:space:]' || true)"
-          if ! [[ "$previous" =~ $semver ]]; then
-            previous="$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+          # A marker that exists must be read (a failed fetch stops the job);
+          # the commit message is the fallback only for a latest/ without one.
+          # If that lookup fails, the job stops rather than lose the version.
+          previous=""
+          if [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest/version.txt)" ]; then
+            previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt | tr -d '[:space:]')"
+          elif [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest)" ]; then
+            message="$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
                 "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/commits?path=api/sceneview/latest&per_page=1" |
-              jq -r '.[0].commit.message // ""' |
-              sed -nE 's/^deploy: API docs for v([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\1/p' | head -1 || true)"
+              jq -r '.[0].commit.message // ""')"
+            previous="$(sed -nE '1s/^deploy: API docs for v([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\1/p' <<< "$message")"
           fi
           [[ "$previous" =~ $semver ]] && [ "$previous" != "$VERSION" ] || previous=""
           echo "latest/ held ${previous:-an unverified version}; it becomes v$VERSION."
@@ -365,7 +378,7 @@ jobs:
             [ "$name" = latest ] || [ "$name" = "$VERSION" ] || mkdir -p "$plan/$name"
           done
           [ -z "$previous" ] || mkdir -p "$plan/$previous"
-          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS"
+          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS" "$VERSION"
           # Check out only what survives (top-level files come with the cone).
           wanted=(api/sceneview/latest)
           for name in "${entries[@]}"; do
@@ -380,13 +393,14 @@ jobs:
               cp -R "$src" "aggregated-dokka/$name"
             fi
           done
-          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ]; then
+          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ] &&
+             [ -d "$live/api/sceneview/latest" ]; then
             cp -R "$live/api/sceneview/latest" "aggregated-dokka/$previous"
             rm -f "aggregated-dokka/$previous/version.txt"
             echo "Moved the previous latest/ to $previous/."
           fi
           rm -rf "$live" "$plan" "$listing"
-          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS"
+          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS" "$VERSION"
 
       # Fail before deploying when the published site would pass 950 MB, a
       # margin under GitHub Pages' 1 GB limit (#5587). Sizes come from the

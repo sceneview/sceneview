@@ -7,15 +7,19 @@
 # Page builds started failing at random. release.yml deployed with
 # `keep_files: true`, so no deploy ever removed an old version.
 #
-# Usage: prune-api-versions.sh API_DIR KEEP_MINORS
-#   API_DIR      e.g. site-repo/api/sceneview
-#   KEEP_MINORS  number of minor versions to keep (>= 1)
+# Usage: prune-api-versions.sh API_DIR KEEP_MINORS [CURRENT_VERSION]
+#   API_DIR          e.g. site-repo/api/sceneview
+#   KEEP_MINORS      number of minor versions to keep (>= 1)
+#   CURRENT_VERSION  the version published as latest/: every folder of its
+#                    minor is deleted (latest/ documents it), and the
+#                    KEEP_MINORS minors kept are the ones before it
 # Only folders named MAJOR.MINOR.PATCH are candidates: `latest/` and anything
 # else is left alone. Prints one `keep` or `delete` line per version folder.
 set -euo pipefail
 
 dir="${1:?API_DIR}"
 keep="${2:?KEEP_MINORS}"
+current="${3:-}"
 case "$keep" in ''|*[!0-9]*) echo "KEEP_MINORS must be a positive integer" >&2; exit 2 ;; esac
 [ "$keep" -ge 1 ] || { echo "KEEP_MINORS must be at least 1" >&2; exit 2; }
 [ -d "$dir" ] || { echo "no such directory: $dir" >&2; exit 2; }
@@ -24,9 +28,14 @@ case "$keep" in ''|*[!0-9]*) echo "KEEP_MINORS must be a positive integer" >&2; 
 versions="$(for d in "$dir"/*/; do basename "$d"; done |
   grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)"
 [ -n "$versions" ] || exit 0
+current_minor=""
+if [ -n "$current" ]; then
+  echo "$current" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "CURRENT_VERSION must be MAJOR.MINOR.PATCH" >&2; exit 2; }
+  current_minor="${current%.*}"
+fi
 
 # Newest patch of each minor, for the last KEEP_MINORS minors.
-kept="$(echo "$versions" | awk -F. '{ best[$1"."$2] = $0; if (!seen[$1"."$2]++) order[++n] = $1"."$2 }
+kept="$(echo "$versions" | awk -F. -v cur="$current_minor" '$1"."$2 == cur { next } { best[$1"."$2] = $0; if (!seen[$1"."$2]++) order[++n] = $1"."$2 }
   END { for (i = 1; i <= n; i++) print best[order[i]] }' | sort -V | tail -n "$keep")"
 
 echo "$versions" | while read -r v; do
