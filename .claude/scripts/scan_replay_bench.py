@@ -278,10 +278,22 @@ class DeviceLock:
             self.held = False
 
 
+def resolve_single_serial(adb):
+    """The serial of the only connected device; exits when none or several are connected."""
+    out = subprocess.run([adb, "devices"], capture_output=True, text=True, check=False).stdout
+    serials = [line.split("\t")[0] for line in out.splitlines()[1:] if line.endswith("\tdevice")]
+    if len(serials) != 1:
+        sys.exit(f"scan-replay-bench: {len(serials)} adb devices connected; pass --serial or ANDROID_SERIAL")
+    return serials[0]
+
+
 class Device:
     def __init__(self, adb, serial):
-        # No serial: adb picks the only connected device, as it does without -s.
-        self.prefix = [adb, "-s", serial] if serial else [adb]
+        # No serial: resolve the single connected device ONCE and pin it, so both builds and
+        # the copied recordings can never land on two different phones mid-run.
+        if not serial:
+            serial = resolve_single_serial(adb)
+        self.prefix = [adb, "-s", serial]
 
     def call(self, *args, **kwargs):
         return command(self.prefix + list(args), **kwargs)
