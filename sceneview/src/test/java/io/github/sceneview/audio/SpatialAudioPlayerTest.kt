@@ -86,7 +86,7 @@ class SpatialAudioPlayerTest {
     fun `a source started before it is prepared plays at its spatial gain without a new listener pose`() {
         val listener = Position(x = 0f)
         val right = Position(x = 1f)
-        SpatialAudioEngine.setListenerPose(listener, Position(z = -1f), right)
+        SpatialAudioEngine.setListenerPose(listener, right)
         val falloff = AudioFalloff.Inverse()
         val sourcePosition = Position(x = 3f)
         val player = player(falloff, volume = 0.8f)

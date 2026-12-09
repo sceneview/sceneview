@@ -228,7 +228,6 @@ internal class SpatialAudioPlayer
     @MainThread
     override fun updateFromListener(
         listenerPosition: Position,
-        @Suppress("UNUSED_PARAMETER") listenerForward: Position,
         listenerRight: Position
     ) {
         if (destroyed) return

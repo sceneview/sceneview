@@ -793,8 +793,7 @@ fun List<List<Int>>.getOffsets(): List<IntRange> {
 }
 
 /**
- * The Filament primitive → source-index-range mapping a geometry resize should apply, given the
- * number of Filament primitives the renderable was actually built with ([builtPrimitiveCount]).
+ * Combines the source index ranges for a renderable built with a single Filament primitive.
  *
  * [io.github.sceneview.components.RenderableComponent.setGeometry]'s single-[Geometry] overload
  * defaults to `this` (the new geometry's own raw, un-merged [Geometry.primitivesOffsets])
@@ -808,8 +807,8 @@ fun List<List<Int>>.getOffsets(): List<IntRange> {
  * rest draw nothing (#3855, e.g. a resized `CylinderNode(materialInstance = …)` rendering as a
  * single triangle instead of the whole cylinder).
  */
-internal fun List<IntRange>.mergedForPrimitiveCount(builtPrimitiveCount: Int): List<IntRange> =
-    if (builtPrimitiveCount == 1 && size > 1) {
+internal fun List<IntRange>.mergedForSinglePrimitive(): List<IntRange> =
+    if (size > 1) {
         listOf(first().first..last().last)
     } else {
         this

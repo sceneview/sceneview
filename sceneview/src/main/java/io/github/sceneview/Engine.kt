@@ -424,8 +424,6 @@ private val transformStateByEngine = java.util.WeakHashMap<Engine, TransformStat
 internal fun Engine.transformState(): TransformState =
     transformStateByEngine.getOrPut(this) { TransformState() }
 
-internal fun Engine.transformGeneration(): Int = transformState().generation
-
 internal fun Engine.bumpTransformGeneration() {
     val state = transformState()
     state.generation++
