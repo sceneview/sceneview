@@ -370,7 +370,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   const element = () => ({children: [], append(...items) {this.children.push(...items);}, replaceChildren(...items) {this.children = items;}, addEventListener() {}});
   const tiers = element(), members = element(), status = element();
   const responses = [
-    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
+    {data: {collective: {tiers: {nodes: [{name: 'Backer', slug: 'backer', legacyId: 42, description: 'Current benefits', amount: {value: 5, currency: 'USD'}, interval: 'month'}]}}}},
     [{role: 'BACKER', name: ' Guest '}, {role: 'BACKER', name: 'SceneView for Android'}, {role: 'BACKER', name: 'SceneView project', profile: 'https://opencollective.com/sceneview/'}, {role: 'ADMIN', name: 'Admin'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer', image: 'javascript:alert(1)'}, {role: 'BACKER', name: 'Backer', profile: 'https://opencollective.com/backer'}, {role: 'BACKER', name: 'Inactive', isActive: false}]
   ];
   await runInNewContext(read('assets/sponsors.js'), {
@@ -381,6 +381,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   assert.equal(tiers.children.length, 1);
   assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
   assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
+  assert.equal(tiers.children[0].children[3].href, 'https://opencollective.com/sceneview/contribute/backer-42', 'Open Collective tier pages need slug-legacyId');
   assert.equal(members.children.length, 1);
   assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
   assert.equal(members.children[0].children[0].textContent, 'Backer');
