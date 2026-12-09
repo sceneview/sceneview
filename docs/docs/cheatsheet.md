@@ -22,7 +22,7 @@ implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")    // 
 
 ---
 
-## Core Remember Hooks
+## Core remember hooks
 
 ```kotlin
 val engine = rememberEngine()
@@ -173,7 +173,7 @@ semantic haptics belong to the app. On Android, `AutoPlacementScene` clears a co
 Hosts driving `AutoPlacementState` directly should call `cameraResumed()` from
 `onSessionResumed` to do the same.
 
-States match Swift's `ARPlacementPhase`: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
+`PlacementPhase` states: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
 `PLACED`, `ADJUSTING`, `TRACKING_LOST`, `RECOVERING`, `RECOVERY_FAILED`, `CAMERA_ERROR`.
 The no-surface and recovery deadlines are both ten seconds. A controller manages one
 object; repeated requests while placed are ignored. Multi-object hosts explicitly own
@@ -332,12 +332,12 @@ ARSceneView(
 ```
 
 Prefer leaving it `null` — the default AR camera tuning is correct for both back- and
-front-camera sessions. Note: the **iOS** `ARSceneView(cameraExposure:)` is a different
-mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
+front-camera sessions. Note: the end-of-life **iOS** package's `ARSceneView(cameraExposure:)` is a
+different mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
 
 ---
 
-## Node Types — 3D
+## Node types — 3D
 
 | Node | Key Parameters |
 |---|---|
@@ -364,7 +364,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 
 ---
 
-## Node Types — AR
+## Node types — AR
 
 | Node | Key Parameters |
 |---|---|
@@ -376,7 +376,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 
 ---
 
-## Common Node Properties
+## Common node properties
 
 ```kotlin
 node.position = Position(x, y, z)      // meters
@@ -402,7 +402,7 @@ node.animateRotations(Rotation(0f), Rotation(y = 360f)).also {
 
 ---
 
-## Math Types
+## Math types
 
 ```kotlin
 import io.github.sceneview.math.*
@@ -417,7 +417,7 @@ Size(x = 1f, y = 0.5f, z = 0f)        // Float3 — dimensions in meters
 
 ---
 
-## Resource Loading
+## Resource loading
 
 ```kotlin
 // Composable (preferred)
@@ -438,8 +438,7 @@ materialLoader.createColorInstance(Color.Red)
 ### Custom 3D content
 
 Authoring your own model? See the [Blender pipeline recipe](recipes/blender-pipeline.md):
-export `.glb` from Blender for Android (native), or convert `.glb` → `.usdz` via Reality
-Converter + Reality Composer Pro for Apple platforms.
+export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ### Thumbnails (off screen, no view)
 
@@ -460,7 +459,7 @@ failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Fa
 
 ---
 
-## Threading Rules
+## Threading rules
 
 | Safe | Unsafe |
 |---|---|
@@ -517,13 +516,14 @@ allows `https://sceneview.dev`.
 
 ---
 
-## Spatial Audio & Haptic — cross-platform availability
+## Spatial audio & haptic — cross-platform availability
 
 v4.12.0 shipped Spatial Audio and Haptic Feedback. Both have
-real implementations on **all three platforms** — they are *not* Android-only —
-each using the platform-native audio / vibration backend:
+real implementations on **Android and the web** — they are *not* Android-only —
+each using the platform-native audio / vibration backend. The iOS column describes the
+end-of-life SwiftUI package:
 
-| Feature | Android | Web (`sceneview-web`) | iOS |
+| Feature | Android | Web (`sceneview-web`) | iOS (end of life) |
 |---|---|---|---|
 | **Spatial Audio** | `SpatialAudioNode(source = …)` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). | `SpatialAudioNode.spatial(...)` |
 | **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` is accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |

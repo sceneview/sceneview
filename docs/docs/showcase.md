@@ -1,3 +1,7 @@
+---
+description: "Why SceneView for 3D and AR on Android: composable nodes, Filament rendering, ARCore integration and AI tooling, with the code for a model viewer and AR placement."
+---
+
 # Why SceneView
 
 SceneView is an open-source Compose-native 3D and AR library for Kotlin.

@@ -159,7 +159,7 @@ ARSceneView(
 - `materialLoader.create*`
 - anything that touches `Engine`, `Scene`, `View`, `Renderer`, or a `*Node`
 
-Violating this rule causes silent crashes (SIGSEGV in `libfilament.so`) or opaque "invalid engine" errors.
+Violating this rule can cause native crashes (often in `libfilament-jni.so`).
 
 ### Safe patterns
 
@@ -332,7 +332,7 @@ instance?.let {
 
 ## LightNode
 
-Directional, point, spot, or sun lights. At least one light is required for PBR materials to be visible.
+Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light, a fill light and a neutral environment by default.
 
 ### Signature
 
@@ -1322,7 +1322,7 @@ LightNode(
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
 | Forgetting `viewNodeWindowManager` on `SceneView` | ViewNode renders a black rectangle | Pass `viewNodeWindowManager = rememberViewNodeManager()` |
-| No light + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
+| No light and no environment + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |
 | Storing `Frame` in `mutableStateOf` for AR | 60 FPS recomposition | Store only derived facts (`anchors`, `detectedImages`) and diff before assign |

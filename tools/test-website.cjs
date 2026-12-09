@@ -442,6 +442,7 @@ test('sponsors read live tier terms and deduplicate active backers safely', asyn
   assert.equal(tiers.children[0].children[1].textContent, '$5.00 / month');
   assert.equal(tiers.children[0].children[2].textContent, 'Current benefits');
   assert.equal(tiers.children[0].children[3].href, 'https://opencollective.com/sceneview/contribute/backer-42', 'Open Collective tier pages need slug-legacyId');
+  assert.match(status.textContent, /does not buy support, private features or priority on issues/, 'live tiers replace the static note, so the status line must keep what a sponsorship does not buy');
   assert.equal(members.children.length, 1);
   assert.equal(members.children[0].children.length, 1, 'unsafe image URL must be omitted');
   assert.equal(members.children[0].children[0].textContent, 'Backer');

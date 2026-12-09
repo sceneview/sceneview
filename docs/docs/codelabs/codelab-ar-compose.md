@@ -1,8 +1,13 @@
-# CodeLab: AR with Jetpack Compose — SceneView
+---
+title: "Codelab: AR with Jetpack Compose"
+description: "Build an ARCore app with SceneView and Jetpack Compose: plane detection, an anchored model, depth occlusion and a status overlay."
+---
+
+# Codelab: AR with Jetpack Compose
 
 **Time:** ~20 minutes
 
-**Prerequisites:** Complete the [3D CodeLab](codelab-3d-compose.md) first, or have basic SceneView knowledge.
+**Prerequisites:** Complete the [3D codelab](codelab-3d-compose.md) first, or have basic SceneView knowledge.
 
 **What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world.
 

@@ -1,3 +1,7 @@
+---
+description: "Profile and optimize SceneView 3D and AR scenes on Android: per-frame allocations, model and texture budgets, lights, post-processing, Compose integration, AR callbacks and device tiers."
+---
+
 # Performance Guide
 
 Ship smooth 60fps 3D and AR experiences on Android. This guide covers profiling,
@@ -79,17 +83,11 @@ Three distinct failure modes, all from the same root cause:
     `eyeScratch` / `centerScratch` / `upScratch` and rewrites them per frame instead
     of allocating. Follow the same pattern in your render loop.
 
-=== "Apple (SwiftUI / RealityKit)"
-
-    | Avoid per frame | Use instead | Why |
-    |---|---|---|
-    | Driving `@State` from a per-frame `onFrame` / RealityKit `update` closure | Mutate a reference box (a `class` you hold), or subscribe to scene events, and only flip `@State` when UI-visible state actually changes | A `@State` write every frame churns the SwiftUI view `body` — the per-frame loop should touch entities, not view state |
-
 ### One-line takeaway
 
-> Per-frame code reads cached values and writes whole transforms. If a getter's
-> name implies a decomposition (`world*`, `*.transform`) or returns a fresh array
-> or object, hoist it out of the loop or use its allocation-free overload.
+> Per-frame code reads cached values (the `world*` getters are cached) and writes whole
+> transforms. If a getter returns a fresh array or object, or decomposes a matrix
+> (`pose.transform`), hoist it out of the loop or use its allocation-free overload.
 
 ---
 

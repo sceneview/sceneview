@@ -1,3 +1,7 @@
+---
+description: "Test SceneView apps: JUnit tests for scene logic, Compose UI tests, screenshot tests, instrumented tests, a CI pipeline and AR replay from a recorded session."
+---
+
 # Testing SceneView Apps
 
 Strategies for testing 3D and AR features in your Android app.

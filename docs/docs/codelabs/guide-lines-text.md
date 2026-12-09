@@ -1,3 +1,7 @@
+---
+description: "Draw 3D lines and polylines with LineNode and PathNode, and add camera-facing labels with TextNode in SceneView."
+---
+
 # Advanced guide: Lines, paths, and text labels
 
 **Time:** ~15 minutes

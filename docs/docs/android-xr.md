@@ -1,3 +1,7 @@
+---
+description: "Use SceneView with Android XR: opt-in hand and face tracking (preview) and an experimental strategy for rendering SceneView inside a SpatialPanel."
+---
+
 # Android XR Integration
 
 !!! warning "Status: preview, opt-in"
