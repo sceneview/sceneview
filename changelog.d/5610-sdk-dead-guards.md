@@ -1,2 +1,2 @@
 <!-- category: Changed -->
-- Removed internal dead branches without changing SDK behaviour.
+- Removed obsolete platform checks, unused internal accessors, and redundant audio and geometry parameters while preserving SDK behaviour and public APIs.
