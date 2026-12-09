@@ -28,6 +28,36 @@ class ThreeMfLoaderTest {
     }
 
     @Test
+    fun modelPartOverThePlatformBudgetIsRejectedBeforeInflation() {
+        val declared = maxZipEntryBytes.toLong() + 1
+        val archive = cubeWithDirectorySize(24, declared.toInt())
+        val error = assertFailsWith<ThreeMfParseException> { ThreeMfLoader.toGlb(archive) }
+        assertContains(error.message.orEmpty(), "$declared bytes")
+        assertContains(error.message.orEmpty(), "$maxZipEntryBytes-byte limit")
+    }
+
+    @Test
+    fun inflationStopsAtTheModelPartsDeclaredOutputSize() {
+        val archive = cubeWithDirectorySize(24, 31)
+        val error = assertFailsWith<ThreeMfParseException> { ThreeMfLoader.toGlb(archive) }
+        assertContains(error.cause?.message.orEmpty(), "output exceeds the 31-byte limit")
+    }
+
+    @Test
+    fun inflationCannotReadPastTheCompressedMember() {
+        val archive = cubeWithDirectorySize(20, 1)
+        val error = assertFailsWith<ThreeMfParseException> { ThreeMfLoader.toGlb(archive) }
+        assertContains(error.cause?.message.orEmpty(), "end of input")
+    }
+
+    // The cube's final central directory record is the model part, with no extras or comment.
+    private fun cubeWithDirectorySize(field: Int, size: Int): ByteArray =
+        ThreeMfTestFixtures.CubeThreeMf.also { bytes ->
+            val record = bytes.size - 22 - "3D/3dmodel.model".length - 46
+            for (i in 0..3) bytes[record + field + i] = (size ushr (8 * i)).toByte()
+        }
+
+    @Test
     fun readsBuildItemTransform() {
         val item = ThreeMfLoader.parse(ThreeMfTestFixtures.CubeThreeMf).items.single()
 

@@ -1,0 +1,39 @@
+Prueba el SDK SceneView en tu móvil antes de escribir código.
+
+SceneView es un SDK 3D y de realidad aumentada de código abierto para Jetpack Compose y web, basado en ARCore en Android. Su demo tiene más de 40 pantallas: cada una muestra una función para tu app. El código de todas está en GitHub; su llamada central al SDK suele ocupar pocas líneas.
+
+EMPIEZA AQUÍ
+
+- Ask in AR (beta) — pregunta en voz alta dónde colgar un cuadro, si cabe un sofá de 2 m o cómo purgar un radiador; la respuesta se dibuja sobre las paredes y el suelo reales de tu habitación. Son respuestas predefinidas que tu móvil elige según tu pregunta; medidas aproximadas y preguntas en inglés por ahora.
+- Inicio — un modelo destacado en una escena 3D en vivo. Ábrelo para girarlo en pantalla o colocarlo en tu habitación a tamaño real.
+- Matter — presiona una placa de espuma viscoelástica, gel, terciopelo, cuero, mármol o acero cepillado. La espuma cede bajo tu dedo y vuelve despacio; el acero no se mueve. Cada material cambia la vibración del móvil.
+- Cosmos — una galaxia, una colisión de partículas, un campo de flujo y un sistema estelar con anillos. Un recorrido de cámara los atraviesa; toca la pantalla para retomar su control.
+- 3D Scan — recorre una habitación y ve aparecer sus paredes en 3D mientras aumenta la superficie cubierta. En móviles con profundidad ARCore, dibuja después un plano orientativo de la forma real del cuarto, con puertas, ventanas, medidas y superficie, para compartir como PDF o dibujo DXF. ¿Falta una esquina? Reescanéala y se une a la habitación. ¿Sin habitación? Toca "See an example" para ver un escaneo grabado en 3D, como mapa o a través de la cámara.
+
+LOS EJEMPLOS MUESTRAN
+
+- Modelos 3D — carga GLB y glTF, reproduce sus animaciones y orbita, pellizca y acerca o aleja la cámara. Toca "Surprise me" para el siguiente modelo.
+- Realidad aumentada — coloca un coche de juguete, sofá o taza de café en el suelo o una mesa, cuelga algo plano en una pared, sigue imágenes y caras, y mide distancias, paredes, puertas y ventanas.
+- Integración con el entorno — muebles y personas reales quedan ante los objetos virtuales; la luz de la habitación ilumina el modelo.
+- Iluminación y materiales — cambia entornos HDR y ve reflejos y sombras cambiar en tiempo real.
+- Anclajes, profundidad, física, geometría, audio espacial y más.
+- Tus archivos — abre un archivo GLB, glTF, OBJ, STL o PLY y ve cómo lo renderiza el SDK.
+
+Las pantallas siguen el tema claro u oscuro del móvil. La app está en inglés.
+
+PARA DESARROLLADORES
+
+Un modelo 3D en pantalla es un composable; colocarlo en AR, una llamada. Busca una pantalla como la que quieres crear y copia su código de GitHub a tu proyecto. SDK, ejemplos y app son de código abierto: SceneView tiene más de 1.300 estrellas en GitHub y más de 500 repositorios públicos lo declaran dependencia.
+
+github.com/sceneview/sceneview
+
+PRIVACIDAD
+
+Sin cuenta, anuncios ni seguimiento entre apps. Los modelos se renderizan en tu dispositivo. Tu escaneo grabado queda en él hasta que lo elimines; al compartirlo, se envía la copia que eliges.
+
+La app envía estadísticas de uso e informes de fallos vía Firebase, que usa un ID de instalación de la app, para decidir qué mejorar después. Desactiva ambos en "About › Privacy & notifications".
+
+Algunas funciones usan la red: explorar y descargar modelos en línea, el paquete de modelos HD (descargado por Wi-Fi), descargar modelos de IA ejecutados en el dispositivo, un vídeo de demo en streaming, notificaciones opcionales y actualizaciones de la app. Los ejemplos de AR en la nube (Cloud Anchors, Geospatial, Streetscape) envían datos visuales y, en Geospatial, tu ubicación al servicio ARCore de Google. Ask in AR escucha mediante el reconocimiento de voz del móvil, que puede enviar tu voz a su proveedor. El ejemplo de etiquetado de objetos usa ML Kit de Google, que puede enviar sus propios diagnósticos a Google.
+
+Código abierto bajo Apache License 2.0.
+https://github.com/sceneview/sceneview

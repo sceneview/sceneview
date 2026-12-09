@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`MaterialLoader.loadMaterialAsync` no longer crashes the app on a failed load ([#5512](https://github.com/sceneview/sceneview/pull/5512)).** A missing file, a network error or a `.filamat` compiled for another Filament version threw out of the loader's coroutine: the process crashed, `onResult` was never called, and every later `loadMaterialAsync` on that loader did nothing. The failure is now logged and `onResult(null)` is delivered on the main thread, as `ModelLoader.loadModelAsync` already does; a cancelled load still calls nothing.

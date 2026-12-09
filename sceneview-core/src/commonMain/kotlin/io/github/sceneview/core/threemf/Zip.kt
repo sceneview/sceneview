@@ -4,9 +4,12 @@ import io.github.sceneview.core.splat.Inflate
 import io.github.sceneview.core.splat.readLe16
 import io.github.sceneview.core.splat.readLe32
 
+/** Browser model conversion shares the page's heap. Native readers keep the full ByteArray range. */
+internal expect val maxZipEntryBytes: Int
+
 /**
  * Minimal in-memory ZIP (OPC package) reader — just enough to pull one named entry out of a `.3mf`
- * container on every Kotlin Multiplatform target, with no `java.util.zip` and no `expect`/`actual`.
+ * container on every Kotlin Multiplatform target.
  *
  * A 3MF file is an OPC package: a plain ZIP whose payload is `3D/3dmodel.model`. Entries are either
  * stored (method 0) or raw DEFLATE (method 8), both handled here — DEFLATE via the pure-Kotlin
@@ -62,16 +65,18 @@ internal object Zip {
         val entries = ArrayList<Entry>(count)
         var at = directoryOffset
         repeat(count) {
-            if (at + CENTRAL_HEADER_SIZE > bytes.size ||
+            if (at > bytes.size - CENTRAL_HEADER_SIZE ||
                 readLe32(bytes, at) != CENTRAL_HEADER_SIGNATURE
             ) {
                 threeMfError("ZIP central directory truncated at entry ${entries.size}")
             }
             entries += readCentralEntry(bytes, at)
-            at += CENTRAL_HEADER_SIZE +
+            val length = CENTRAL_HEADER_SIZE +
                 readLe16(bytes, at + CENTRAL_NAME_LENGTH) +
                 readLe16(bytes, at + CENTRAL_EXTRA_LENGTH) +
                 readLe16(bytes, at + CENTRAL_COMMENT_LENGTH)
+            if (length > bytes.size - at) threeMfError("ZIP central directory entry truncated")
+            at += length
         }
         return entries
     }
@@ -79,7 +84,7 @@ internal object Zip {
     private fun readCentralEntry(bytes: ByteArray, at: Int): Entry {
         val nameLength = readLe16(bytes, at + CENTRAL_NAME_LENGTH)
         val nameStart = at + CENTRAL_HEADER_SIZE
-        if (nameStart + nameLength > bytes.size) threeMfError("ZIP entry name truncated")
+        if (nameLength > bytes.size - nameStart) threeMfError("ZIP entry name truncated")
         return Entry(
             name = bytes.decodeToString(nameStart, nameStart + nameLength),
             method = readLe16(bytes, at + CENTRAL_METHOD),
@@ -93,20 +98,29 @@ internal object Zip {
         if (entry.compressedSize == ZIP64_MARKER || entry.uncompressedSize == ZIP64_MARKER) {
             threeMfError("ZIP64 archives are not supported (entry \"${entry.name}\")")
         }
+        val declared = entry.uncompressedSize.toLong() and 0xFFFFFFFFL
+        if (declared > maxZipEntryBytes) {
+            threeMfError(
+                "ZIP entry \"${entry.name}\" declares $declared bytes, exceeding the $maxZipEntryBytes-byte limit"
+            )
+        }
         val local = entry.localHeaderOffset
-        if (local < 0 || local + LOCAL_HEADER_SIZE > bytes.size ||
+        if (local < 0 || local > bytes.size - LOCAL_HEADER_SIZE ||
             readLe32(bytes, local) != LOCAL_HEADER_SIGNATURE
         ) {
             threeMfError("ZIP local header missing for entry \"${entry.name}\"")
         }
-        val dataStart = local + LOCAL_HEADER_SIZE +
-            readLe16(bytes, local + LOCAL_NAME_LENGTH) +
-            readLe16(bytes, local + LOCAL_EXTRA_LENGTH)
-        if (dataStart < 0 || dataStart + entry.compressedSize > bytes.size) {
+        val headerEnd = local + LOCAL_HEADER_SIZE
+        val extra = readLe16(bytes, local + LOCAL_NAME_LENGTH) + readLe16(bytes, local + LOCAL_EXTRA_LENGTH)
+        if (entry.compressedSize < 0 || extra.toLong() + entry.compressedSize > bytes.size - headerEnd) {
             threeMfError("ZIP entry \"${entry.name}\" data truncated")
         }
+        val dataStart = headerEnd + extra
         return when (entry.method) {
-            METHOD_STORED -> bytes.copyOfRange(dataStart, dataStart + entry.uncompressedSize)
+            METHOD_STORED -> {
+                if (entry.compressedSize != entry.uncompressedSize) threeMfError("ZIP stored entry sizes differ")
+                bytes.copyOfRange(dataStart, dataStart + entry.compressedSize)
+            }
             METHOD_DEFLATE -> inflateEntry(bytes, dataStart, entry)
             else -> threeMfError(
                 "ZIP entry \"${entry.name}\" uses unsupported compression method ${entry.method}"
@@ -115,12 +129,13 @@ internal object Zip {
     }
 
     private fun inflateEntry(bytes: ByteArray, dataStart: Int, entry: Entry): ByteArray {
-        val inflated = runCatching { Inflate.raw(bytes, dataStart, entry.uncompressedSize) }
-            .getOrElse { threeMfError("ZIP entry \"${entry.name}\" is not valid DEFLATE data", it) }
+        val inflated = runCatching {
+            Inflate.raw(bytes, dataStart, dataStart + entry.compressedSize, maxOutput = entry.uncompressedSize)
+        }.getOrElse { threeMfError("ZIP entry \"${entry.name}\" is not valid DEFLATE data", it) }
         // The central directory's uncompressed size is authoritative: a stream that inflates to a
         // different length is corrupt, and silently accepting it would hand the XML parser a
         // truncated document whose error would point at the wrong layer.
-        if (entry.uncompressedSize >= 0 && inflated.size != entry.uncompressedSize) {
+        if (inflated.size != entry.uncompressedSize) {
             threeMfError(
                 "ZIP entry \"${entry.name}\" inflated to ${inflated.size} bytes, " +
                     "expected ${entry.uncompressedSize}"

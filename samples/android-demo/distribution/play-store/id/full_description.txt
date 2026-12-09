@@ -1,0 +1,39 @@
+Lihat kemampuan SceneView SDK di ponselmu sebelum menulis kode.
+
+SceneView adalah SDK 3D dan augmented reality sumber terbuka untuk Jetpack Compose dan web, berbasis ARCore di Android. Aplikasi ini demonya: lebih dari 40 layar, masing-masing contoh fitur untuk aplikasimu. Kode sumber tiap layar ada di GitHub; panggilan inti SDK-nya sering hanya beberapa baris.
+
+MULAI DI SINI
+
+- Ask in AR (beta) — tanyakan dengan suara di mana menggantung lukisan, apakah sofa 2 m muat, atau cara membuang udara dari radiator. Jawaban digambar di ruanganmu, pada dinding dan lantai asli. Jawaban sudah disiapkan dan dipilih di ponsel sesuai pertanyaanmu; ukurannya perkiraan dan pertanyaan masih dalam bahasa Inggris.
+- Beranda — model pilihan dalam adegan 3D real time. Buka untuk memutarnya di layar atau menaruhnya di ruangan dengan ukuran asli.
+- Matter — tekan lempengan busa memori, gel, beludru, kulit, marmer, atau baja bertekstur sikat. Busa melesak di bawah jari lalu kembali perlahan, baja tidak bergerak. Getaran ponsel berubah sesuai bahan.
+- Cosmos — galaksi, tumbukan partikel, medan aliran, dan sistem bintang bercincin, dihubungkan tur kamera yang terbang melaluinya. Sentuh layar untuk mengambil alih kamera lagi.
+- 3D Scan — berjalanlah di ruangan dan lihat dindingnya muncul dalam 3D, dengan luas cakupan terus bertambah. Di ponsel dengan kedalaman ARCore, lalu digambar denah perkiraan bentuk asli ruangan, lengkap dengan pintu, jendela, dimensi, dan luas, untuk dibagikan sebagai PDF atau gambar DXF. Ada sudut terlewat? Pindai ulang bagian itu untuk menyatukannya dengan ruangan. Tidak ada ruangan? Ketuk "See an example" untuk memutar ulang rekaman pemindaian dalam 3D, sebagai peta, atau lewat kamera.
+
+YANG DITAMPILKAN CONTOH
+
+- Model 3D — muat berkas GLB dan glTF, putar animasinya, serta orbitkan kamera, cubit, dan zoom. Ketuk "Surprise me" untuk model berikutnya.
+- Augmented reality — taruh mobil mainan, sofa, atau cangkir kopi di lantai atau meja, gantung benda datar pada dinding, lacak gambar dan wajah, serta ukur jarak, dinding, pintu, dan jendela.
+- Menyatu dengan dunia nyata — perabot dan orang nyata tetap di depan objek virtual; cahaya ruangan menerangi model.
+- Cahaya dan material — ganti lingkungan HDR dan lihat pantulan serta bayangan berubah secara real time.
+- Anchor, kedalaman, fisika, geometri, audio spasial, dan lainnya.
+- Berkasmu — buka GLB, glTF, OBJ, STL, atau PLY untuk melihat cara SDK merendernya.
+
+Tiap layar mengikuti tema terang atau gelap ponselmu. Aplikasi ini berbahasa Inggris.
+
+UNTUK DEVELOPER
+
+Model 3D di layar cukup satu composable, penempatan AR satu panggilan. Cari layar yang mirip dengan yang ingin dibuat, temukan kodenya di GitHub, lalu salin ke proyekmu. SDK, contoh, dan aplikasi ini bersumber terbuka: SceneView punya lebih dari 1.300 bintang di GitHub dan lebih dari 500 repositori publik menyatakannya sebagai dependensi.
+
+github.com/sceneview/sceneview
+
+PRIVASI
+
+Tanpa akun, iklan, atau pelacakan lintas aplikasi. Model dirender di perangkatmu. Rekaman pemindaian tetap di perangkat hingga dihapus; berbagi mengirim salinan pilihanmu.
+
+Aplikasi mengirim statistik penggunaan dan laporan crash melalui Firebase, yang memakai ID instalasi aplikasi, untuk menentukan perbaikan berikutnya. Matikan keduanya di "About › Privacy & notifications".
+
+Sebagian fitur memakai jaringan: menelusuri dan mengunduh model daring, paket model HD (diunduh lewat Wi-Fi), unduhan model AI yang berjalan di perangkat, video demo streaming, notifikasi opsional, dan pembaruan aplikasi. Contoh AR cloud (Cloud Anchors, Geospatial, Streetscape) mengirim data visual, dan untuk Geospatial lokasimu, ke layanan ARCore Google. Ask in AR mendengar lewat pengenalan suara ponsel, yang dapat mengirim suaramu ke penyedianya. Contoh pelabelan objek memakai ML Kit Google, yang dapat mengirim diagnostiknya sendiri ke Google.
+
+Sumber terbuka di bawah Apache License 2.0.
+https://github.com/sceneview/sceneview

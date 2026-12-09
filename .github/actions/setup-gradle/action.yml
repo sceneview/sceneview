@@ -60,6 +60,15 @@ runs:
         cache-provider: basic
         cache-read-only: ${{ github.ref != 'refs/heads/main' || runner.environment == 'self-hosted' }}
 
+    # Job environment only: no user-home properties file, including on the
+    # shared self-hosted Mac. Defaults and Gradle 9.9.3 source links are in
+    # .github/DEPENDENCY_RESOLUTION.md. max.retries is NOT the supported key.
+    - name: Configure CI repository retries and timeouts
+      shell: bash
+      run: |
+        printf 'GRADLE_OPTS=%s -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000\n' \
+          "${GRADLE_OPTS:-}" >> "$GITHUB_ENV"
+
     # Capture evidence for intermittent Maven failures without changing cache behavior.
     - name: Install dependency resolution diagnostics
       if: runner.environment != 'self-hosted'

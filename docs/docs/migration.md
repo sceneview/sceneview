@@ -195,7 +195,7 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   parks with the rest of the scene. A `VideoNode` answers the same way, plus a direct read of
   `player.isPlaying`.
 - Pre-compiled consumers must recompile. A caller passing nine or more **positional** arguments
-  gets a type error at slot 9 rather than a silent behaviour change — the slot went from `Boolean`
+  gets a type error at slot 9 rather than a silent behavior change — the slot went from `Boolean`
   to `FrameRatePolicy`.
 - `maxFps` is new, and it is an argument of both modes rather than a policy of its own:
   `OnDemand(maxFps = 30)` renders on demand and, when it does render, never faster than 30 fps;
@@ -340,7 +340,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | `SceneView(onFrame = …)` | after its frame was presented | **none** — it is an observer |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
-`Node.onFrame` is a *driver*: `PhysicsNode` steps its simulation there, and a driver that only runs
+`Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs
 when a frame happens could never produce the first one. So setting it is read as "keep rendering",
 and `node.onFrame = null` is how you stop asking. A transform written there is on screen in the same
 frame — it runs ahead of the GPU submit, not after it.
@@ -365,7 +365,7 @@ Two consequences worth knowing before you go looking for a leak:
 `CameraControlMode` now exposes three **native Apple** cases that delegate to
 `realityViewCameraControls(_:)` introduced in iOS 18 / macOS 15:
 
-| New case | Behaviour | SDK requirement |
+| New case | Behavior | SDK requirement |
 |---|---|---|
 | `.none` | Disables all gesture interaction | iOS 18+, macOS 15+ |
 | `.tilt` | Tilt camera up/down about horizontal axis | iOS 18+, macOS 15+ |
@@ -402,8 +402,7 @@ a "no gestures" mode by disabling the modifier entirely, you can now use
 Pre-v4.11.0, `CloudAnchorNode.host(session, ttlDays, onCompleted)` returned `Unit`
 and stored the in-flight future privately — apps had no way to cancel a pending
 host request when the UI scope was leaving. The network round-trip ran to
-completion regardless, accruing a Google Cloud billing event whether or not the
-caller was still listening.
+completion regardless, whether or not the caller was still listening.
 
 v4.11.0 surfaces the underlying ARCore [`HostCloudAnchorFuture`](https://developers.google.com/ar/reference/java/com/google/ar/core/HostCloudAnchorFuture)
 as the return value so callers can cancel via `future.cancel()` — typically from
@@ -411,14 +410,12 @@ as the return value so callers can cancel via `future.cancel()` — typically fr
 `CloudAnchorNode.resolve(...)`, `TerrainAnchorNode.resolve(...)`, and
 `RooftopAnchorNode.resolve(...)`.
 
-**Billing rationale.** Each pending host/resolve future is **one Google Cloud
-ARCore API request**. Without explicit cancellation, the request runs to
-completion (a few seconds, sometimes longer for cross-continent resolves) and
-the billing event lands on your Google Cloud project even after the user has
-navigated away from the screen that started it. For apps that surface a "Place
-anchor" CTA inside a navigable hierarchy (Compose / Fragment / Activity stack)
-this is a measurable cost on cancelled user flows — see
-[Google's ARCore Cloud Anchors documentation](https://developers.google.com/ar/develop/cloud-anchors).
+**Why cancel.** Each pending host/resolve future is **one ARCore API request**.
+Without explicit cancellation, the request runs to completion (a few seconds,
+sometimes longer for cross-continent resolves) even after the user has
+navigated away from the screen that started it. Host and resolve requests are
+subject to the ARCore API quotas — see
+[Google's Cloud Anchors developer guide](https://developers.google.com/ar/develop/java/cloud-anchors/developer-guide#api_quotas_for_host_and_resolve_requests).
 Cancellation does **not** invoke the `onCompleted` callback (matches ARCore
 semantics), so observers stay clean.
 
@@ -434,7 +431,7 @@ DisposableEffect(anchorNode) {
     onDispose { /* nothing to cancel — the future was internal */ }
 }
 
-// v4.11.0 — capture the future, cancel on dispose to free the billing event
+// v4.11.0 — capture the future, cancel on dispose to stop the pending request
 DisposableEffect(anchorNode) {
     val future = anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
     onDispose { future.cancel() }
@@ -471,7 +468,7 @@ through `RealityViewContent.environment = .skybox(...)`.
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ silently ignored
 
-// v4.4.0 (intended behaviour)
+// v4.4.0 (intended behavior)
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ now renders HDR as background
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: false))
@@ -528,7 +525,7 @@ zoom-in). v4.4.0 writes the baseline `60°` FOV in orbit/pan regardless, and
 mirrors `camera.fov` only in `.firstPerson`. On `.firstPerson` exit, `camera.fov`
 itself is reset to `60` so the next entry starts fresh.
 
-**Action**: no code change required — the previous behaviour was a bug.
+**Action**: no code change required — the previous behavior was a bug.
 
 ### Apple package support
 
@@ -547,16 +544,16 @@ credit from [@radcli14](https://github.com/radcli14)'s
 ### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit
 
 In v4.2.0 these two modes existed in the enum but `applyCamera()` ignored
-them — they produced orbit behaviour at runtime. v4.3.0 wires them to
+them — they produced orbit behavior at runtime. v4.3.0 wires them to
 real per-mode handlers.
 
 **Action**:
 
-- Apps that called `.cameraControls(.pan)` *expecting* orbit behaviour
+- Apps that called `.cameraControls(.pan)` *expecting* orbit behavior
   should switch to `.cameraControls(.orbit)` (or drop the modifier
   entirely — orbit is the default).
 - Apps that called `.cameraControls(.firstPerson)` get FOV-zoom pinch
-  instead of dolly. To keep the v4.2.0 orbit-with-dolly behaviour,
+  instead of dolly. To keep the v4.2.0 orbit-with-dolly behavior,
   switch to `.orbit`.
 
 ```swift
@@ -574,10 +571,10 @@ SceneView { /* ... */ }
 iOS v4.3.0 introduces an intermediate `contentRoot` Entity and translates
 it on the first frame the scene's `visualBounds` is non-empty so the
 centroid lands on the world origin. Most demos benefit; scenes that rely
-on intentional off-centre placement (carousels, dioramas, story-mode)
-will see content re-centre.
+on intentional off-center placement (carousels, dioramas, story-mode)
+will see content re-center.
 
-**Action**: append `.autoCenterContent(false)` for off-centre-by-design
+**Action**: append `.autoCenterContent(false)` for off-center-by-design
 scenes.
 
 ```swift
@@ -599,9 +596,7 @@ SceneView { root in
 
 ---
 
-## SceneView 3.6.x to 4.0.0 (Release Candidate)
-
-**Status:** `v4.0.0` is live as a release candidate. Maven Central and Swift Package Manager artifacts are **not** built from the RC tag — pin to the tag manually to test, or wait for the `v4.0.0` stable tag.
+## SceneView 3.6.x to 4.0.0
 
 4.0.0 is a **strictly additive** release for the SDK side. Existing 3.6.x code compiles and runs unchanged. The version bump reflects two new capabilities, not breaking changes.
 
@@ -626,7 +621,7 @@ fun MyARScreen() {
 }
 ```
 
-And on iOS:
+And on iOS (end of life):
 
 ```swift
 import SceneViewSwift
@@ -645,7 +640,7 @@ struct MyARView: View {
 
 No breaking changes — this is a new `io.github.sceneview.ar.rerun` package on Android and a new `SceneViewSwift.RerunBridge` type on iOS. Nothing existing was touched.
 
-### 2. New: `ARSceneView.onFrame` hook on iOS
+### 2. New: `ARSceneView.onFrame` hook (iOS, end of life)
 
 `SceneViewSwift.ARSceneView` gained a new `onFrame(_ handler:)` modifier mirroring Android's `onSessionUpdated` callback. Fires from the existing `ARSessionDelegate.session(_:didUpdate:)` without adding a second delegate. Used by the Rerun bridge, but useful for any per-frame custom logic (pose streaming, custom tracking analytics, etc.).
 
@@ -658,14 +653,15 @@ ARSceneView()
 
 ### 3. Version bump — just the number
 
-Update your Gradle / SPM / pubspec / package.json references:
+Update your Gradle references. SceneViewSwift, `flutter_sceneview` and `@sceneview-sdk/react-native`
+are end of life: see [End of life](end-of-life.md).
 
 ```kotlin
 // Before
-implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
-implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:sceneview:3.6.2")
+implementation("io.github.sceneview:arsceneview:3.6.2")
 
-// After (4.0.0)
+// After (4.0.0+)
 implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
@@ -806,15 +802,15 @@ Both are now available directly in the `SceneView { }` DSL:
 SceneView {
     ShapeNode(
         polygonPath = listOf(Position2(0f, 0f), Position2(1f, 0f), Position2(0.5f, 1f)),
-        color = Color(0xFF2196F3.toInt())
+        color = colorOf(0xFF2196F3.toInt())
     )
-    PhysicsNode(gravity = -9.81f, floorY = 0f) {
-        SphereNode(radius = 0.1f, materialInstance = mat)
-    }
+    var sphere by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+    SphereNode(radius = 0.1f, materialInstance = mat, apply = { sphere = this })
+    sphere?.let { PhysicsNode(node = it, restitution = 0.6f, floorY = 0f, radius = 0.1f) }
 }
 ```
 
-### 7. Swift: Declarative `SceneView` with `@NodeBuilder`
+### 7. Swift: Declarative `SceneView` with `@NodeBuilder` (iOS, end of life)
 
 SwiftUI `SceneView` now supports a declarative builder matching Android's `SceneView { }`:
 
@@ -834,7 +830,7 @@ SceneView {
 }
 ```
 
-### 8. Swift: `NodeGesture` automatic cleanup
+### 8. Swift: `NodeGesture` automatic cleanup (iOS, end of life)
 
 `NodeGesture` now tracks entities with weak references and automatically purges stale handlers.
 Entity fluent extensions are available for cleaner syntax:
@@ -962,8 +958,8 @@ implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 The `childNodes` parameter is gone (`Scene(childNodes = …)` remains as a deprecated 2.x shim). Declare nodes directly inside the `SceneView { }` trailing lambda.
 
 ```kotlin
-// Before — nodes passed as a list
-SceneView(
+// Before (2.x) — Scene, nodes passed as a list
+Scene(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
@@ -1028,10 +1024,10 @@ declared inside that lambda are automatically parented to the enclosing node.
 ### 4. `ARSceneView` — AR nodes move into the content block
 
 ```kotlin
-// Before
+// Before (2.x) — ARScene, nodes passed as a list
 var anchor: Anchor? = null
 
-ARSceneView(
+ARScene(
     modifier = Modifier.fillMaxSize(),
     childNodes = rememberNodes { /* populated imperatively in onSessionUpdated */ },
     onSessionUpdated = { session, frame ->
@@ -1160,12 +1156,10 @@ class MainActivity : ComponentActivity() {
 
 ### 9. Sceneform / legacy Java classes
 
-All classes that were still present under `com.google.ar.sceneform.*` and
-`io.github.sceneview.collision.*` as Java files have been converted to Kotlin. The class names
-and package paths are unchanged — only the file extension changes from `.java` to `.kt`.
-
-If you were importing these classes directly (e.g. `com.google.ar.sceneform.rendering.Color`),
-the imports continue to work. No action required.
+The legacy `com.google.ar.sceneform.*` packages are gone in 4.x — replace imports such as
+`com.google.ar.sceneform.rendering.Color` with `io.github.sceneview.math.Color` / `colorOf(...)`.
+The collision types under `io.github.sceneview.collision.*` remain in Kotlin (in `sceneview-core`)
+under the same package path.
 
 ---
 
@@ -1173,7 +1167,7 @@ the imports continue to work. No action required.
 
 | Change | Action |
 |---|---|
-| Bump dependency to `4.0.0` | Update `build.gradle` |
+| Bump dependency to `{{ sceneview_version }}` | Update `build.gradle` |
 | Remove `childNodes = rememberNodes { }` | Move node declarations into `SceneView { }` |
 | Replace `add(ModelNode(...))` | Use `ModelNode(...)` composable directly |
 | Replace `addChildNode(...)` | Use nested `NodeScope` content lambda |

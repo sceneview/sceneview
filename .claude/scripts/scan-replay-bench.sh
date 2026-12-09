@@ -2,7 +2,7 @@
 # Compare two debug APKs over private ARCore walks; no build and no upload.
 # Usage: bash .claude/scripts/scan-replay-bench.sh --apk-a main.apk --label-a main \
 #          --apk-b v2.apk --label-b v2 [--corpus DIR] [--walks all|A,B|id,id] \
-#          [--serial 09291JEC223501] [--out DIR] [--measure-only]
+#          [--serial SERIAL] [--out DIR] [--measure-only]
 # --measure-only: no screen recording or UI polls during the live scan; ScanBench cadence only.
 # Requires Python 3.9+, adb, ffmpeg and ffprobe. No drawtext or browser required.
 # Outputs default to ~/sceneview-bench/YYYY-MM-DD-HHMM; repository paths are refused.

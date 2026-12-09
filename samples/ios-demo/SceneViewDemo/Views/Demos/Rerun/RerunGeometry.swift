@@ -92,6 +92,8 @@ enum RerunGeometry {
     static let anchorRing: Float = 0.16
     static let gridCell: Float = 0.5
     static let gridMajorEvery = 2
+    /// At most 401 lines per axis, centred on the displayed bounds rather than the origin.
+    static let gridMaxLines = 401
     static let axisLength: Float = 0.3
     /// Coloured points read as the room's texture, not as markers: a touch larger.
     static let pointScale: Float = 1.25
@@ -410,21 +412,36 @@ enum RerunGeometry {
     /// not crawl, and the RGB axis gizmo at the world origin — where the session started.
     static func buildStage(bounds: (SIMD3<Float>, SIMD3<Float>), y: Float, style: RerunStyle, into out: inout [RerunLayer: RerunMesh]) {
         let (lo, hi) = bounds
-        let margin: Float = 1
-        let minX = Int(((lo.x - margin) / gridCell).rounded(.down)), maxX = Int(((hi.x + margin) / gridCell).rounded(.up))
-        let minZ = Int(((lo.z - margin) / gridCell).rounded(.down)), maxZ = Int(((hi.z + margin) / gridCell).rounded(.up))
-        let up = SIMD3<Float>(0, 1, 0)
-        for i in minX...maxX {
-            let major = i % gridMajorEvery == 0
-            addRibbon(&out[major ? .gridMajor : .gridMinor, default: RerunMesh()],
-                      SIMD3(Float(i) * gridCell, y, Float(minZ) * gridCell), SIMD3(Float(i) * gridCell, y, Float(maxZ) * gridCell),
-                      normal: up, halfWidth: major ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        guard y.isFinite, (0..<3).allSatisfy({ lo[$0].isFinite && hi[$0].isFinite && lo[$0] <= hi[$0] }) else { return }
+        // Only bounded offsets become integers. Absolute cells may be far beyond Int64.
+        func window(_ low: Float, _ high: Float) -> (centre: Double, cells: ClosedRange<Int>) {
+            let step = Double(gridCell)
+            let centre = ((Double(low) / 2 + Double(high) / 2) / step).rounded(.down)
+            let radius = Double((gridMaxLines - 1) / 2)
+            let first = max(-radius, min(radius, ((Double(low) - 1) / step).rounded(.down) - centre))
+            let last = max(first, min(radius, ((Double(high) + 1) / step).rounded(.up) - centre))
+            return (centre, Int(first)...Int(last))
         }
-        for k in minZ...maxZ {
-            let major = k % gridMajorEvery == 0
-            addRibbon(&out[major ? .gridMajor : .gridMinor, default: RerunMesh()],
-                      SIMD3(Float(minX) * gridCell, y, Float(k) * gridCell), SIMD3(Float(maxX) * gridCell, y, Float(k) * gridCell),
-                      normal: up, halfWidth: major ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        let x = window(lo.x, hi.x), z = window(lo.z, hi.z)
+        func position(_ centre: Double, _ offset: Int) -> Float { Float((centre + Double(offset)) * Double(gridCell)) }
+        func major(_ centre: Double, _ offset: Int) -> Bool {
+            (centre.truncatingRemainder(dividingBy: Double(gridMajorEvery)) + Double(offset))
+                .truncatingRemainder(dividingBy: Double(gridMajorEvery)) == 0
+        }
+        let minX = position(x.centre, x.cells.lowerBound), maxX = position(x.centre, x.cells.upperBound)
+        let minZ = position(z.centre, z.cells.lowerBound), maxZ = position(z.centre, z.cells.upperBound)
+        let up = SIMD3<Float>(0, 1, 0)
+        for i in x.cells {
+            let isMajor = major(x.centre, i)
+            addRibbon(&out[isMajor ? .gridMajor : .gridMinor, default: RerunMesh()],
+                      SIMD3(position(x.centre, i), y, minZ), SIMD3(position(x.centre, i), y, maxZ),
+                      normal: up, halfWidth: isMajor ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
+        }
+        for k in z.cells {
+            let isMajor = major(z.centre, k)
+            addRibbon(&out[isMajor ? .gridMajor : .gridMinor, default: RerunMesh()],
+                      SIMD3(minX, y, position(z.centre, k)), SIMD3(maxX, y, position(z.centre, k)),
+                      normal: up, halfWidth: isMajor ? style.gridMajorHalfWidth : style.gridMinorHalfWidth)
         }
         addSegment(&out[.axisX, default: RerunMesh()], .zero, SIMD3(axisLength, 0, 0), style.axisRadius)
         addSegment(&out[.axisY, default: RerunMesh()], .zero, SIMD3(0, axisLength, 0), style.axisRadius)
@@ -446,9 +463,8 @@ enum RerunGeometry {
         return (raw * 100).rounded() / 100
     }
 
-    /// Bounds of what the camera frames: trail, planes, anchors. Points are left out — one far
-    /// outlier would zoom the whole view out.
-    static func contentBounds(_ frame: RerunFrame) -> (SIMD3<Float>, SIMD3<Float>)? {
+    /// Bounds of the visible trail, planes and anchors; also used for the grid extent.
+    static func contentBounds(_ frame: RerunFrame, hidden: Set<RerunGroup> = []) -> (SIMD3<Float>, SIMD3<Float>)? {
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
         var any = false
@@ -457,10 +473,55 @@ enum RerunGeometry {
             lo = simd_min(lo, p)
             hi = simd_max(hi, p)
         }
-        frame.trail.forEach(add)
-        frame.planes.forEach { $0.polygon.forEach(add) }
-        frame.anchors.forEach { add($0.pose.position) }
+        if !hidden.contains(.trail) { frame.trail.forEach(add) }
+        if !hidden.contains(.planes) { frame.planes.forEach { $0.polygon.forEach(add) } }
+        if !hidden.contains(.anchors) { frame.anchors.forEach { add($0.pose.position) } }
         return any ? (lo, hi) : nil
+    }
+
+    /// Android's ArDebugGeometry.subjectBounds / robustBounds: include the cloud bodies, but
+    /// trim distant outliers so a single stray point cannot zoom the whole replay out.
+    /// Dense clouds use less trimming so thin walls remain in the frame.
+    static func subjectBounds(_ frame: RerunFrame, dense: RerunDenseCloud? = nil,
+                              hidden: Set<RerunGroup> = []) -> (SIMD3<Float>, SIMD3<Float>)? {
+        var bounds = contentBounds(frame, hidden: hidden)
+        if !hidden.contains(.points) {
+            let bodies = [robustBounds(frame.mapPoints),
+                          dense.flatMap { robustBounds($0.positions[...], trim: denseTrim) }]
+            for body in bodies.compactMap({ $0 }) {
+                if let (lo, hi) = bounds {
+                    bounds = (simd_min(lo, body.0), simd_max(hi, body.1))
+                } else {
+                    bounds = body
+                }
+            }
+        }
+        return bounds
+    }
+
+    static let robustTrim: Float = 0.04
+    static let denseTrim: Float = 0.005
+    static let robustSamples = 4096
+    static let robustMinPoints = 32
+
+    /// Per-axis quantiles on evenly spaced samples, with Android's constants and index rule.
+    /// Too few points cannot distinguish the cloud body from strays; nonfinite bounds are rejected.
+    static func robustBounds(_ positions: ArraySlice<SIMD3<Float>>, trim: Float = robustTrim)
+        -> (SIMD3<Float>, SIMD3<Float>)? {
+        let count = positions.count
+        guard count >= robustMinPoints else { return nil }
+        let samples = min(count, robustSamples)
+        let cut = Int(Float(samples) * trim)
+        var lo = SIMD3<Float>.zero, hi = SIMD3<Float>.zero
+        for a in 0..<3 {
+            let axis = (0..<samples).map { i in
+                positions[positions.startIndex + i * count / samples][a]
+            }.sorted { !$1.isTotallyOrdered(belowOrEqualTo: $0) } // NaN last, as Kotlin's sort
+            lo[a] = axis[cut]
+            hi[a] = axis[samples - 1 - cut]
+        }
+        guard (0..<3).allSatisfy({ lo[$0].isFinite && hi[$0].isFinite }) else { return nil }
+        return (lo, hi)
     }
 
     /// Grid extent: the content bounds snapped to the grid.

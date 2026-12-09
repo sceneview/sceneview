@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -132,7 +134,9 @@ fun CameraPathDemo(onBack: () -> Unit) {
     StageSkyFog(view, sky, renderInvalidator::requestRender)
     val firstFrame = rememberFirstFrameState(engine)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.cameraPath.environmentPath(),
+    )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
     val floorMaterial = remember(materialLoader) {
@@ -436,8 +440,8 @@ internal val HERO_BEATS = listOf(
     HeroBeat(azimuthDegrees = 325f, elevationDegrees = 8f, distanceScale = 1.05f),
 )
 
-/** The bundled graphite Car Concept, framed at one metre for the cinematic camera path. */
-internal const val CAMERA_PATH_SUBJECT_ASSET = "models/khronos_car_concept.glb"
+/** The bundled drone; the cinematic path fits its loaded bounds. */
+internal val CAMERA_PATH_SUBJECT_ASSET = DemoSubjects.cameraPath.assetPath
 private const val SUBJECT_UNITS = 1f
 private const val FALLBACK_DEPTH = 0.6f
 private const val FALLBACK_ASPECT = 0.47

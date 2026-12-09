@@ -169,7 +169,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: "object",
       properties: {
         port: {
-          type: "number",
+          type: "integer",
+          minimum: 1,
+          maximum: 65535,
           description: "TCP port to listen on. Default: 9876.",
         },
         recordingName: {
@@ -181,6 +183,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           type: "boolean",
           description:
             "Automatically spawn the Rerun viewer process. Default: true.",
+        },
+        shareBaseUrl: {
+          type: "string",
+          description:
+            "Viewer page URL printed in the save instructions. Defaults to https://sceneview.dev/rerun/.",
         },
       },
     },
@@ -393,6 +400,7 @@ export async function dispatchTool(
           port: args.port as number | undefined,
           recordingName: args.recordingName as string | undefined,
           spawnViewer: args.spawnViewer as boolean | undefined,
+          shareBaseUrl: args.shareBaseUrl as string | undefined,
         });
       } catch (err) {
         return {

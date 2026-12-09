@@ -41,6 +41,14 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
+# The README summary follows dependency versions, independently of VERSION_NAME.
+# Older temporary fixtures do not carry the README generator.
+if [ -f "$REPO_ROOT/tools/sync-readme-dependencies.py" ]; then
+    if ! python3 "$REPO_ROOT/tools/sync-readme-dependencies.py" ${FIX_MODE:+"$FIX_MODE"}; then
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
 # ─── Source of truth ───────────────────────────────────────────────────────
 # SceneViewSwift, Flutter and React Native ended at this release (DEPRECATION.md).
 # Their install snippets must never follow the Android release version.
@@ -619,6 +627,11 @@ if [ -f "$CODEX_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CODEX_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
     add_check ".codex-plugin/plugin.json" "$V"
 fi
+CURSOR_PLUGIN_JSON="$REPO_ROOT/.cursor-plugin/plugin.json"
+if [ -f "$CURSOR_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$CURSOR_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check ".cursor-plugin/plugin.json" "$V"
+fi
 
 # ─── 8. iOS demo ────────────────────────────────────────────────────────
 IOS_ABOUT="$REPO_ROOT/SceneViewSwift/Examples/SceneViewDemo/SceneViewDemo/Views/AboutView.swift"
@@ -831,7 +844,6 @@ SPM_FILES=(
     # that the release sweep kept missing (drift fixed by hand in #1217
     # and again in #1262). Listed explicitly so `--fix` keeps them in sync.
     pro/gpt-store/gpt-instructions.md
-    marketing/stackoverflow/qa-drafts.md
     # Agent skills under agents/* — installed into `~/.android/cli/skills/xr/`
     # by `bash .claude/scripts/install-sceneview-*-skill.sh`. The Android skill
     # SPM tag prose is checked explicitly in section 14; the iOS skill ships a
@@ -1048,26 +1060,21 @@ if [ -f "$WEB_DEMO_TESTS_PKG" ]; then
     add_check "samples/web-demo/package.json" "$V"
 fi
 
-# samples/web-demo/package-lock.json — the lockfile sibling of the package.json
-# above. `npm install` rewrites the lock's two version slots (root `.version`
-# and `.packages[""].version`) to match package.json, so a stale lock (it
-# shipped 4.12.0 while package.json was 4.17.0) makes a plain `npm install`
-# dirty the working tree in CI / device-QA. Track both slots so a partial drift
-# between them is still caught, the same way MARKETING_VERSION is swept per
-# occurrence above.
-WEB_DEMO_TESTS_LOCK="$REPO_ROOT/samples/web-demo/package-lock.json"
-if [ -f "$WEB_DEMO_TESTS_LOCK" ]; then
+# npm stores the package's own version twice in each web test lockfile.
+WEB_TEST_LOCKS=(samples/web-demo/package-lock.json sceneview-web/package-lock.json)
+for lock in "${WEB_TEST_LOCKS[@]}"; do
+    [ -f "$REPO_ROOT/$lock" ] || continue
     while IFS= read -r V; do
-        [ -n "$V" ] && add_check "samples/web-demo/package-lock.json" "$V"
+        [ -n "$V" ] && add_check "$lock" "$V"
     done < <(python3 -c "
 import json
-d = json.load(open('$WEB_DEMO_TESTS_LOCK'))
+d = json.load(open('$REPO_ROOT/$lock'))
 vs = [d['version']] if 'version' in d else []
 pkg = d.get('packages', {}).get('', {})
 if isinstance(pkg, dict) and 'version' in pkg: vs.append(pkg['version'])
 print('\n'.join(sorted(set(vs))))
 " 2>/dev/null)
-fi
+done
 
 # ROADMAP.md — "## Current: vX.Y.Z stable" header + the "GitHub Release"
 # table row both encode the latest release version. Was 5 minors stale at
@@ -1306,8 +1313,8 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Claude Code and Codex/ChatGPT plugin manifests (track VERSION_NAME).
-    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+    # Fix the Claude Code, Codex/ChatGPT and Cursor plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
         PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
         if [ -f "$PLUGIN_JSON" ]; then
             CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
@@ -1742,16 +1749,17 @@ with open('$WEB_DEMO_TESTS_PKG', 'w') as f:
         fi
     fi
 
-    # samples/web-demo/package-lock.json — keep the lockfile's two version slots
+    # Web test lockfiles — keep each lockfile's two version slots
     # (root + packages[""]) in lockstep with package.json. Mutated + re-dumped via
     # python with `ensure_ascii=False` so the output is byte-for-byte what `npm
     # install` writes (verified), leaving the QA tree clean. Only the version
     # strings change; every other field is round-tripped untouched. The guard
     # fires when EITHER slot drifts so a partial drift still converges.
-    if [ -f "$WEB_DEMO_TESTS_LOCK" ]; then
+    for lock in "${WEB_TEST_LOCKS[@]}"; do
+        [ -f "$REPO_ROOT/$lock" ] || continue
         CHANGED=$(python3 -c "
 import json
-p = '$WEB_DEMO_TESTS_LOCK'
+p = '$REPO_ROOT/$lock'
 src = '$SOURCE_VERSION'
 with open(p) as f:
     data = json.load(f)
@@ -1769,8 +1777,8 @@ if changed:
         f.write('\n')
     print(old)
 " 2>/dev/null || echo "")
-        [ -n "$CHANGED" ] && echo -e "  Fixed: samples/web-demo/package-lock.json ($CHANGED -> $SOURCE_VERSION)"
-    fi
+        [ -n "$CHANGED" ] && echo -e "  Fixed: $lock ($CHANGED -> $SOURCE_VERSION)"
+    done
 
     # ROADMAP.md — Current version header + GitHub Release row.
     if [ -f "$ROADMAP_MD" ]; then

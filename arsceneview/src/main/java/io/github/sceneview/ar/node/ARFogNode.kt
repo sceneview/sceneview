@@ -48,7 +48,8 @@ data class ARFogConfig(
  * onto the [cameraStream] passed in.
  *
  * To match a virtual [io.github.sceneview.node.FogNode] visually, pass the
- * same `density`, `start`, `end`, and `color`. The shader fog factor is
+ * same `density` and `color` (`FogNode` fixes `distance = 0.5f` and
+ * `cutOffDistance = 40f`). The shader fog factor is
  * `1 - exp(-density * max(depth - start, 0))`, clamped to `[0, 1]`, and
  * collapses to a no-op when `enabled` is false.
  *
@@ -58,10 +59,11 @@ data class ARFogConfig(
  *
  * ### Usage
  * ```kotlin
+ * val cameraStream = rememberARCameraStream(materialLoader, creator = {
+ *     createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
+ * })
  * ARSceneView(
- *     cameraStream = rememberARCameraStream(materialLoader, creator = {
- *         createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
- *     }),
+ *     cameraStream = cameraStream,
  *     sessionConfiguration = { _, config -> config.depthMode = Config.DepthMode.AUTOMATIC },
  * ) {
  *     ARFogNode(

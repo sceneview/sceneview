@@ -6,11 +6,11 @@ package io.github.sceneview.web.xr
  * Usage from a WebXR render loop:
  *
  * ```kotlin
- * val leftHand = XRHandNode(Handedness.LEFT)
- *     .joint(Joint.INDEX_TIP) { pose ->
+ * val leftHand = XRHandNode(XRHandNode.Handedness.LEFT)
+ *     .joint(XRHandNode.Joint.INDEX_TIP) { pose ->
  *         // pose is the per-frame XRPose for the index fingertip
  *     }
- *     .joint(Joint.WRIST) { pose -> /* ... */ }
+ *     .joint(XRHandNode.Joint.WRIST) { pose -> /* ... */ }
  *
  * webXrSession.onFrame = { frame, _ ->
  *     leftHand.update(frame, webXrSession.referenceSpace)

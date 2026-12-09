@@ -57,6 +57,7 @@ public struct ModelNode: @unchecked Sendable {
         nonmutating set { registry.controllers = newValue }
     }
     fileprivate func trackController(_ controller: AnimationPlaybackController) {
+        registry.controllers.removeAll { !$0.isValid }
         registry.controllers.append(controller)
     }
 
@@ -517,7 +518,7 @@ public struct ModelNode: @unchecked Sendable {
         speed: Float = 1.0,
         transitionDuration: TimeInterval = 0.2
     ) {
-        guard index < entity.availableAnimations.count else { return }
+        guard entity.availableAnimations.indices.contains(index) else { return }
         let animation = entity.availableAnimations[index]
         let resource = if loop { animation.repeat() } else { animation }
         let controller = entity.playAnimation(
@@ -581,14 +582,14 @@ public struct ModelNode: @unchecked Sendable {
     /// controllers returned by `playAnimation(...)` (in [activeControllers])
     /// so pause/resume can target them individually. (#883)
     public func pauseAllAnimations() {
-        for controller in activeControllers {
+        for controller in activeControllers where controller.isValid {
             controller.pause()
         }
     }
 
     /// Resumes every paused animation playback controller in place.
     public func resumeAllAnimations() {
-        for controller in activeControllers {
+        for controller in activeControllers where controller.isValid {
             controller.resume()
         }
     }

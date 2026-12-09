@@ -1,6 +1,6 @@
 {
   "name": "sceneview",
-  "version": "4.5.3",
+  "version": "4.6.1",
   "description": "SceneView 3D & AR SDK — API reference, samples, code validation and generation for Android and the web.",
   "contextFileName": "agents/AGENTS-snippet.md",
   "mcpServers": {

@@ -69,36 +69,36 @@ final class ThreeMFModelParser: NSObject, XMLParserDelegate {
             currentObject = object
 
         case "vertex":
-            guard var object = currentObject,
+            // Appended in place, through the optional: a local copy of the struct would
+            // share the array's storage with `currentObject`, so every `append` would
+            // copy the whole array first — quadratic in the size of the mesh.
+            guard currentObject != nil,
                   let x = float(attributes, "x"),
                   let y = float(attributes, "y"),
                   let z = float(attributes, "z") else { return }
-            object.vertices.append(SIMD3<Float>(x, y, z))
-            currentObject = object
+            currentObject?.vertices.append(SIMD3<Float>(x, y, z))
 
         case "triangle":
-            guard var object = currentObject,
+            guard currentObject != nil,
                   let v1 = integer(attributes, "v1"),
                   let v2 = integer(attributes, "v2"),
                   let v3 = integer(attributes, "v3") else { return }
-            object.triangles.append(ThreeMFTriangle(
+            currentObject?.triangles.append(ThreeMFTriangle(
                 v1: v1,
                 v2: v2,
                 v3: v3,
                 propertyGroup: integer(attributes, "pid"),
                 propertyIndex: integer(attributes, "p1")
             ))
-            currentObject = object
 
         case "component":
-            guard var object = currentObject,
+            guard currentObject != nil,
                   let objectID = integer(attributes, "objectid") else { return }
-            object.components.append(ThreeMFComponent(
+            currentObject?.components.append(ThreeMFComponent(
                 objectID: objectID,
                 path: attributeValue(attributes, "path"),
                 transform: transform(attributes)
             ))
-            currentObject = object
 
         case "item":
             guard let objectID = integer(attributes, "objectid") else { return }

@@ -26,7 +26,7 @@ except ImportError:  # CI runners have pip but not always Pillow.
         print("ar-contact-sheet: Pillow unavailable, no board")
         sys.exit(0)
 
-COLOURS = {"replayed": (46, 160, 67), "alive": (88, 96, 105), "skipped": (191, 135, 0),
+COLOURS = {"flaky-retried": (191, 135, 0), "replayed": (46, 160, 67), "alive": (88, 96, 105), "skipped": (191, 135, 0),
            "failed": (207, 34, 46), "crashed": (130, 7, 30)}
 
 

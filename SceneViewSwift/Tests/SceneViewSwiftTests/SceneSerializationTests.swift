@@ -111,6 +111,67 @@ final class SceneSerializationTests: XCTestCase {
         XCTAssertEqual(child.position.x, 5.0, accuracy: 0.001)
     }
 
+    /// Siblings that share a name each get their own snapshot back, in order — not the
+    /// first one's transform and enabled state twice.
+    func testSceneStateApplyRestoresSameNamedSiblingsInOrder() throws {
+        let root = Entity()
+        root.name = "Root"
+        let first = Entity()
+        first.name = "shiba"
+        first.position = [1, 2, 3]
+        first.isEnabled = true
+        let second = Entity()
+        second.name = "shiba"
+        second.position = [-4, -5, -6]
+        second.isEnabled = false
+        root.addChild(first)
+        root.addChild(second)
+
+        // Through the saved format, as a real save and reload would go.
+        let data = try SceneSerializer.encode(SceneState(root: root))
+        let state = try SceneSerializer.decode(from: data)
+        XCTAssertEqual(state.nodes.filter { $0.name == "shiba" }.count, 2)
+
+        first.position = [9, 9, 9]
+        first.isEnabled = false
+        second.position = [8, 8, 8]
+        second.isEnabled = true
+
+        state.apply(to: root)
+
+        XCTAssertEqual(first.position.x, 1.0, accuracy: 0.001)
+        XCTAssertEqual(first.position.y, 2.0, accuracy: 0.001)
+        XCTAssertEqual(first.position.z, 3.0, accuracy: 0.001)
+        XCTAssertTrue(first.isEnabled)
+        XCTAssertEqual(second.position.x, -4.0, accuracy: 0.001)
+        XCTAssertEqual(second.position.y, -5.0, accuracy: 0.001)
+        XCTAssertEqual(second.position.z, -6.0, accuracy: 0.001)
+        XCTAssertFalse(second.isEnabled)
+    }
+
+    /// More same-named entities than snapshots: the extra ones are left alone.
+    func testSceneStateApplyLeavesExtraSameNamedEntitiesUnchanged() {
+        let root = Entity()
+        root.name = "Root"
+        let saved = Entity()
+        saved.name = "shiba"
+        saved.position = [1, 0, 0]
+        root.addChild(saved)
+
+        let state = SceneState(root: root)
+
+        let added = Entity()
+        added.name = "shiba"
+        added.position = [7, 7, 7]
+        root.addChild(added)
+        saved.position = [0, 0, 0]
+
+        state.apply(to: root)
+
+        XCTAssertEqual(saved.position.x, 1.0, accuracy: 0.001)
+        XCTAssertEqual(added.position.x, 7.0, accuracy: 0.001)
+    }
+
     func testSceneStateSkipsUnnamedEntities() {
         let root = Entity()
         root.name = "Root"

@@ -43,7 +43,7 @@ fun createARCameraStream(materialLoader: MaterialLoader) = ARCameraStream(materi
  * Pass [iblBuffer] (e.g. read from `assets/environments/neutral/neutral_ibl.ktx`) to give
  * PBR materials something sensible to reflect in the first frames before ARCore's
  * `ENVIRONMENTAL_HDR` light estimate stabilises (#1063). ARCore replaces the IBL each frame
- * in [ARScene]'s update loop once the estimate is available; without this baseline metals
+ * in [ARSceneView]'s update loop once the estimate is available; without this baseline metals
  * show up jet-black until ARCore has had several frames of camera motion to learn the
  * environment.
  *

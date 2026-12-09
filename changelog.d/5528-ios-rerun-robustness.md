@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **iOS demo: bounded Rerun imports and reliable exports.** Preserve extreme timestamp differences, reject invalid point colours and voxel coordinates, and cap floor grids around the displayed scene. Bound Arrow rows and schema expansion, validate scan archive ranges before copying selected files, and handle invalid camera intrinsics and extreme export numbers without trapping.

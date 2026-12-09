@@ -23,11 +23,11 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>Open a 3D model from a link — SceneView</title>
-  <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser and in AR on your phone. Free, no upload, no account.">
+  <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser, then in AR on Android with the free 3D AR Viewer app. Free, no upload, no account.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/view">
   <meta property="og:title" content="SceneView 3D Viewer — open a 3D model from a link">
-  <meta property="og:description" content="Paste the link of a .glb, .gltf or .3mf file and see it in 3D, then in AR on your phone.">
+  <meta property="og:description" content="Paste the link of a .glb, .gltf or .3mf file and see it in 3D, then in AR on an Android phone with 3D AR Viewer.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/view">
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -42,9 +42,9 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
-<script src="/assets/site-data.js" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script>
 <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 </head>
 <body data-sheet-view>
@@ -66,40 +66,42 @@
     <div class="vp-container">
 
       <!-- ── Empty state: no ?url= ─────────────────────────────────── -->
-      <section id="vp-empty" class="vp-empty page-intro" aria-labelledby="vp-empty-title" hidden>
-        <p class="crumbs"><a href="/demos/">All demos</a></p>
-        <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
-        <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D, and in AR on your phone.</p>
+      <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title" hidden>
+        <div class="page-intro">
+          <p class="crumbs"><a href="/demos/">All demos</a></p>
+          <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
+          <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. On Android, open it in AR with the free 3D AR Viewer app; iPhone and iPad need a USDZ copy.</p>
 
-        <form id="vp-form" class="vp-form" novalidate>
-          <label for="vp-input" class="vp-sr">Link to a 3D model</label>
-          <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
-                 placeholder="https://example.com/model.glb"
-                 autocomplete="off" autocapitalize="off" spellcheck="false"
-                 aria-describedby="vp-form-error">
-          <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open in 3D</button>
-        </form>
-        <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
-          <span id="vp-form-error-text"></span>
-        </p>
-        <p class="vp-privacy">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <span>Your browser loads the file straight from where it is hosted. Nothing is uploaded to SceneView.</span>
-        </p>
+          <form id="vp-form" class="vp-form" novalidate>
+            <label for="vp-input" class="vp-sr">Link to a 3D model</label>
+            <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
+                   placeholder="https://example.com/model.glb"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   aria-describedby="vp-form-error">
+            <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open in 3D</button>
+          </form>
+          <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+            <span id="vp-form-error-text"></span>
+          </p>
+          <p class="vp-privacy">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>Your browser loads the file straight from where it is hosted. Nothing is uploaded to SceneView.</span>
+          </p>
+        </div>
 
-        <h2 class="vp-section-title">Or open a real product</h2>
-        <p class="vp-catalogue-lead lead">63 real products, each at its real-world size — open one in 3D, then place it in your room in AR.</p>
+        <h2 class="vp-section-title">Or open a sample model</h2>
+        <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR with the 3D AR Viewer app on Android.</p>
         <section aria-labelledby="vp-featured">
           <h3 id="vp-featured" class="vp-cat-title">Featured models</h3>
           <ul class="vp-samples">
-            <li><a class="vp-sample card" data-sample="CarConcept-graphite.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FCarConcept-graphite.glb"><img src="/models/platforms/thumbnails/CarConcept.webp" alt="" width="256" height="256" loading="lazy"><span>Car Concept</span></a></li>
+            <li><a class="vp-sample card" data-sample="ChronographWatch.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FChronographWatch.glb"><img src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="256" height="256" loading="lazy"><span>Chronograph Watch</span></a></li>
             <li><a class="vp-sample card" data-sample="SunglassesKhronos.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FSunglassesKhronos.glb"><img src="/models/platforms/thumbnails/SunglassesKhronos.webp" alt="" width="256" height="256" loading="lazy"><span>Sunglasses</span></a></li>
             <li><a class="vp-sample card" data-sample="MaterialsVariantsShoe.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FMaterialsVariantsShoe.glb"><img src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="" width="256" height="256" loading="lazy"><span>Shoe</span></a></li>
-            <li><a class="vp-sample card" data-sample="ChronographWatch.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FChronographWatch.glb"><img src="/models/platforms/thumbnails/ChronographWatch.webp" alt="" width="256" height="256" loading="lazy"><span>Chronograph Watch</span></a></li>
+            <li><a class="vp-sample card" data-sample="GameBoyClassic.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2FGameBoyClassic.glb"><img src="/models/platforms/thumbnails/GameBoyClassic.webp" alt="" width="256" height="256" loading="lazy"><span>Game Boy</span></a></li>
           </ul>
         </section>
-        <div class="vp-cats" role="group" aria-label="Filter the catalogue">
+        <div class="vp-cats" role="group" aria-label="Filter the catalog">
           <button type="button" class="vp-cat-chip" data-cat="all" aria-pressed="true">All</button>
           <button type="button" class="vp-cat-chip" data-cat="furniture" aria-pressed="false">Furniture</button>
           <button type="button" class="vp-cat-chip" data-cat="cars" aria-pressed="false">Cars</button>
@@ -180,7 +182,7 @@
             <li><a class="vp-sample card" data-sample="jbl_charge_speaker.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fjbl_charge_speaker.glb">
               <img src="/models/platforms/thumbnails/jbl_charge_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>JBL Charge speaker<small>18 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="ue_boom_speaker.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fue_boom_speaker.glb">
-              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span> Ears BOOM speaker<small>26 cm</small></span></a></li>
+              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>Ultimate Ears BOOM speaker<small>26 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="gopro_hero_8.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fgopro_hero_8.glb">
               <img src="/models/platforms/thumbnails/gopro_hero_8.webp" alt="" width="256" height="256" loading="lazy"><span>GoPro HERO8<small>6.6 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="canon_eos_rp_v2.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fcanon_eos_rp_v2.glb">
@@ -304,13 +306,13 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
             Copy link
           </button>
-          <a class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-armv" hidden>Open in 3D AR Model Viewer</a>
+          <a class="vp-btn vp-btn--tonal button btn btn--secondary" id="vp-armv" hidden>Open in 3D AR Viewer</a>
         </div>
         <p id="vp-ar-note" class="vp-ar-note" hidden></p>
 
         <div id="vp-qr" class="vp-qr card" hidden>
           <div class="vp-qr__code" id="vp-qr-code" aria-hidden="true"></div>
-          <p><strong>Scan with your phone</strong>This link opens the same model on your phone, where you can place it in your room in AR.</p>
+          <p><strong>Scan with your phone</strong>This link opens the same model on your phone. On Android, the 3D AR Viewer app places it in your room in AR.</p>
         </div>
 
         <div class="vp-footnote">
@@ -327,7 +329,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
@@ -349,8 +351,8 @@
     var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0'];
     // The compiled SceneView KMP core, loaded ONLY to convert a .3mf into a GLB
     // (`sceneview.threeMfToGlb`), exactly as /open/ does. It never renders.
-    var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.34.0';
-    // The 3D AR Model Viewer app declares a verified App Link on https://ar.sceneview.dev/open?url=
+    var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
+    // The 3D AR Viewer app declares a verified App Link on https://ar.sceneview.dev/open?url=
     // (VIEW + BROWSABLE, autoVerify), so an Android intent can hand it the model.
     var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
     var ARMV_LINK_HOST = 'ar.sceneview.dev';
@@ -400,11 +402,23 @@
       return dot > slash ? path.substring(dot + 1) : '';
     }
 
+    function humanizeModelName(raw) {
+      var clean = String(raw || '')
+        .replace(/\.(?:glb|gltf|3mf|usdz)$/i, '')
+        .replace(/(?:_homepage)?_(?:meshopt|draco|compressed)$/i, '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!clean) return '';
+      return clean.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    }
+
     function fileNameOf(url) {
       var path = url.pathname;
       var name = path.substring(path.lastIndexOf('/') + 1);
       try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
-      return name || url.hostname;
+      return humanizeModelName(name) || name || url.hostname;
     }
 
     function shareUrlFor(modelUrl, usdzUrl) {
@@ -756,7 +770,8 @@
     var modelUrl = checked.url;
     var usdzCheck = rawUsdz ? checkModelUrl(rawUsdz) : null;
     var usdzUrl = usdzCheck && usdzCheck.url && extensionOf(usdzCheck.url) === 'usdz' ? usdzCheck.url.href : null;
-    var fileName = fileNameOf(modelUrl);
+    // A catalogue model is named the way its tile names it; any other link by its file name.
+    var fileName = catalogueLabel(modelUrl) || fileNameOf(modelUrl);
     var ext = extensionOf(modelUrl);
 
     $('vp-empty').hidden = true;
@@ -789,11 +804,13 @@
     engineReady.catch(function () {});
 
     var format = SUPPORTED[ext] ? ext : '';
-    download(modelUrl.href, function (received, total) {
-      var mb = function (n) { return (n / 1048576).toFixed(1); };
-      $('vp-loading-text').textContent = total
-        ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
-        : 'Downloading… ' + mb(received) + ' MB';
+    SVSceneGate.wait('vp-canvas').then(function () {
+      return download(modelUrl.href, function (received, total) {
+        var mb = function (n) { return (n / 1048576).toFixed(1); };
+        $('vp-loading-text').textContent = total
+          ? 'Downloading… ' + Math.min(100, Math.round(received / total * 100)) + ' %'
+          : 'Downloading… ' + mb(received) + ' MB';
+      });
     })
       .then(function (buffer) {
         var detected = sniff(buffer);
@@ -843,6 +860,14 @@
         if (typeof viewer.requestRender === 'function') viewer.requestRender();
         setTimeout(done, 1000);  // a hidden tab presents no frame: never hold the veil on it
       });
+    }
+
+    // The name a catalogue tile shows for its own file ("Tesla Model 3"), or ''.
+    function catalogueLabel(url) {
+      var m = url.hostname === 'sceneview.dev' && /^\/models\/platforms\/([\w.-]+\.glb)$/.exec(url.pathname);
+      if (!m) return '';
+      var label = document.querySelector('.vp-sample[data-sample="' + m[1] + '"] span');
+      return label && label.firstChild ? label.firstChild.textContent.trim() : '';
     }
 
     // The front yaw a catalogue tile declares for its own file, or 0.
@@ -910,12 +935,12 @@
 
     // "View in AR". sceneview-web's WebXR AR (ARSceneView) is a Kotlin/JS API and is not
     // exported by the script-tag bundle, so the page hands the model to the platform's
-    // own AR viewer: Quick Look on iOS (needs a USDZ), Scene Viewer on Android (reads
-    // .glb/.gltf itself), and a QR code on desktop to continue on a phone.
+    // own AR viewer: Quick Look on iOS (needs a USDZ), the 3D AR Viewer app on Android
+    // (wired by wireArmv; Google's Scene Viewer intent closes on open since October 2026,
+    // google/model-viewer#5210), and a QR code on desktop to continue on a phone.
     function wireAr(share) {
       var arButton = $('vp-ar');
       var note = $('vp-ar-note');
-      var sceneViewerFormat = format === 'glb' || format === 'gltf';
 
       if (isIOS) {
         if (usdzUrl) {
@@ -935,17 +960,8 @@
       }
 
       if (isAndroid) {
-        if (sceneViewerFormat) {
-          arButton.hidden = false;
-          arButton.addEventListener('click', function () {
-            var file = 'https://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(modelUrl.href) +
-              '&mode=ar_preferred&title=' + encodeURIComponent(fileName);
-            location.href = 'intent://' + file.replace(/^https:\/\//, '') +
-              '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;' +
-              'action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end;';
-          });
-        } else {
-          setNote('Google’s AR viewer only reads .glb and .gltf. Open this .3mf in 3D AR Model Viewer below.');
+        if (modelUrl.protocol !== 'https:') {
+          setNote('AR on Android opens the model from its https link in the 3D AR Viewer app.');
         }
         return;
       }
@@ -978,7 +994,7 @@
       }
     }
 
-    // "Open in 3D AR Model Viewer" — Android only. The app claims
+    // "Open in 3D AR Viewer" — Android only. The app claims
     // https://ar.sceneview.dev/open?url=<https link>; without it installed the intent
     // falls back to its Play Store page.
     function wireArmv() {
@@ -988,6 +1004,8 @@
       var a = $('vp-armv');
       a.href = 'intent://' + link + '#Intent;scheme=https;package=' + ARMV_PACKAGE +
         ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+      // The only AR path on Android, so it takes the primary style.
+      a.className = a.className.replace('vp-btn--tonal', 'vp-btn--primary');
       a.hidden = false;
     }
   })();

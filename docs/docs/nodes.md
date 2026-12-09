@@ -1,13 +1,11 @@
 ---
-title: SceneView nodes reference — ModelNode, AnchorNode, LightNode and every node composable
-description: "Every node composable of SceneView and ARSceneView on Android: what it is, its parameters, a copy-paste example and the traps around lifecycle, recomposition and threading."
+title: SceneView nodes reference — ModelNode, AnchorNode, LightNode and the most-used node composables
+description: "The most-used node composables of SceneView and ARSceneView on Android: what each is, its parameters, a copy-paste example and the traps around lifecycle, recomposition and threading."
 ---
 
-# SceneView nodes — complete reference
+# SceneView nodes — reference
 
-![Procedural geometry rendered with SceneView](/assets/demos/geometry.webp)
-
-A scannable, AI-first reference for every node type exposed by `SceneView` and `ARSceneView` on Android. Each section answers four questions:
+A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms.txt`](https://sceneview.dev/llms.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
 
 1. **What is it?** — one line
 2. **Signature** — the composable parameters (source of truth: `SceneScope.kt` / `ARSceneScope.kt`)
@@ -46,6 +44,9 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [CubeNode](#cubenode) — box
 - [SphereNode](#spherenode) — sphere
 - [CylinderNode](#cylindernode) — cylinder
+- [ConeNode](#conenode) — cone
+- [TorusNode](#torusnode) — torus
+- [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
 - [LineNode](#linenode) — line segment
 - [PathNode](#pathnode) — polyline
@@ -81,7 +82,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 
 ## SceneView
 
-`SceneView` is the Composable that hosts a Filament scene. All other node composables are declared inside its trailing content block. (`Scene { }` is the pre-v3.6 name and still works as a `@Deprecated` alias.)
+`SceneView` is the Composable that hosts a Filament scene. All other node composables are declared inside its trailing content block. (`Scene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
 val engine = rememberEngine()
@@ -115,15 +116,15 @@ SceneView(
 **Gotchas**
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
-- `cameraNode` needs a start position — if you forget it, the camera is at the origin looking straight down and you see nothing.
-- `mainLightNode` defaults to a sensible directional light; if you pass `null`, you'll only see anything with unlit materials.
+- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
+- `mainLightNode` defaults to a shadow-casting directional light; `SceneView` also adds a default `fillLightNode` and a neutral IBL `environment`. PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
 - `viewNodeWindowManager` is **required** if and only if you use [`ViewNode`](#viewnode). Without it, `ViewNode` renders a black rectangle.
 
 ---
 
 ## ARSceneView
 
-Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-v3.6 name and still works as a `@Deprecated` alias.)
+Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
 ARSceneView(
@@ -158,7 +159,7 @@ ARSceneView(
 - `materialLoader.create*`
 - anything that touches `Engine`, `Scene`, `View`, `Renderer`, or a `*Node`
 
-Violating this rule causes silent crashes (SIGSEGV in `libfilament.so`) or opaque "invalid engine" errors.
+Violating this rule can cause native crashes (often in `libfilament-jni.so`).
 
 ### Safe patterns
 
@@ -177,7 +178,7 @@ instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
 
 - Returns `null` while the first load is in progress — **always handle the null case**.
 - Triggers recomposition when ready.
-- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch .
+- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch.
 - Automatically disposed when the composable leaves the tree.
 - File path is relative to `src/main/assets/`.
 - For remote URLs (or `file://` / `content://`), use `rememberModelInstance(modelLoader, fileLocation = "https://…")`. A positional location with a scheme is routed to the same overload.
@@ -198,12 +199,12 @@ Common factory methods on `MaterialLoader`:
 | Method | Purpose |
 |---|---|
 | `createColorInstance(color, metallic, roughness, reflectance)` | Solid PBR color |
-| `createColorInstance(color, unlit = true)` | Unlit flat color (no lighting needed) |
+| `createUnlitColorInstance(color)` | Unlit flat color (no lighting needed) |
 | `createTextureInstance(texture, ...)` | Textured PBR material |
-| `createImageInstance(texture, sampler)` | Unlit image on a quad |
-| `createVideoInstance(texture, chromaKeyColor?)` | Video texture, optional chroma key |
+| `createImageInstance(imageTexture, sampler)` | Unlit image on a quad |
+| `createVideoInstance(videoTexture, chromaKeyColor?)` | Video texture, optional chroma key |
 
-**Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `Scene` recompositions — use `remember(materialLoader)`.
+**Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `SceneView` recompositions — use `remember(materialLoader)`.
 
 ---
 
@@ -235,11 +236,10 @@ NodeLifecycle(node, content) // attaches to scene + disposes on leave
 Because the effect body runs only when a declared component changes, a **bare** recomposition
 (one where `rotation` never changed) never re-applies the declared value — so a rotation a
 gesture (`NodeGestureDelegate`) or a frame-loop driver (physics, animation, camera-follow) wrote
-directly on the runtime node **survives** the recomposition. Reverting this back to an unkeyed
-`SideEffect` makes a gesture-rotated model snap back to its declared rotation — the geometry/media nodes
+directly on the runtime node **survives** the recomposition. The geometry and media nodes
 (`CubeNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ImageNode`,
-`BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `ShapeNode`, plus `LightNode`'s
-position) use keyed transform effects. The keys are the
+`BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `ShapeNode`) and `LightNode`'s
+position use the same keyed effects. The keys are the
 individual scalar components, not the `Float3` wrapper.
 
 **Non-transform parameters** still flow through an unkeyed `SideEffect`, which is correct for
@@ -265,7 +265,7 @@ Key consequences:
 - **A declared `position` / `rotation` / `scale` is applied only when it actually changes** — on
   every node composable, a runtime transform a gesture or frame driver wrote is not clobbered by
   an unrelated recomposition.
-- **Changing geometry parameters (`size`, `radius`, `stacks`, …) triggers `updateGeometry()`** under the hood — a O(vertex count) rebuild. Cheap for small meshes, not free.
+- **Changing geometry parameters (`size`, `radius`, `stacks`, …) triggers `updateGeometry()`** under the hood — an O(vertex count) rebuild. Cheap for small meshes, not free.
 - **The collision shape follows the geometry.** `updateGeometry()` re-derives `collisionShape` from the new bounding box, so a resized node picks at the size it renders at. If you assign `node.collisionShape` yourself, that collider is yours and is never overwritten — including a deliberate `null`, which keeps the node unpickable. Call `updateCollisionShape()` to hand it back to the automatic refresh.
 - **Changing the `modelInstance` reference rebuilds the node** — use the same instance when toggling props.
 - **Never call `node.destroy()` manually** — let the composable's `NodeLifecycle` do it.
@@ -292,7 +292,7 @@ ModelNode(
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    apply: ModelNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -326,13 +326,13 @@ instance?.let {
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
 - **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes.
 - **`centerOrigin` convention:** the bounding-box point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `null` keeps the model's authored pivot, `Position(0,0,0)` centers the bounding box on the node origin, `Position(0,-1,0)` bottom-aligns (the model sits on the origin). Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` keeps its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
-- **`autoAnimate = true` ignores `animationName`** — the code explicitly ORs the two to avoid double-playing.
+- **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
 
 ---
 
 ## LightNode
 
-Directional, point, spot, or sun lights. At least one light is required for PBR materials to be visible.
+Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light, a fill light and a neutral environment by default.
 
 ### Signature
 
@@ -342,8 +342,9 @@ LightNode(
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
+    color: Color? = null,
     apply: LightManager.Builder.() -> Unit = {},
-    nodeApply: LightNodeImpl.() -> Unit = {},
+    nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -371,7 +372,7 @@ LightNode(
         intensity(50_000f)         // candela for point/spot
         color(1f, 0.95f, 0.9f)
         falloff(10f)
-        spotLightCone(innerAngle = 0.1f, outerAngle = 0.5f)
+        spotLightCone(0.1f, 0.5f)
         castShadows(true)
     }
 )
@@ -382,13 +383,13 @@ LightNode(
 - **`apply` is a named parameter, NOT a trailing lambda.** `LightNode { … }` will not compile — the trailing lambda is `content` (child nodes), not `apply`.
 - **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are candela. A 100 000 candela spot will blow out your scene; a 100 000 lux sun is correct daylight.
 - **`direction` only matters for directional-style lights.** Ignored by `POINT`.
-- **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createColorInstance(..., unlit = true)`.
+- **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createUnlitColorInstance(...)`.
 
 ---
 
 ## SecondaryCamera (formerly CameraNode)
 
-Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favour of `SecondaryCamera` — it never becomes the active rendering camera.
+Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favor of `SecondaryCamera` — it never becomes the active rendering camera.
 
 ```kotlin
 SecondaryCamera(
@@ -418,8 +419,7 @@ Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world l
     A `ViewNode` draws its Compose content into a texture, so Android never dispatches
     touches to it. The node forwards them itself: the scene's picking hit is converted to a
     view pixel and the whole `DOWN → MOVE → UP` stream is dispatched into the embedded
-    hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work
-    .
+    hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work.
 
     As on screen, a gesture the content **consumes** never reaches the scene gesture
     listener or the camera manipulator — and a Material `Surface`/`Card` consumes touches
@@ -480,7 +480,7 @@ SceneView(engine = engine, cameraNode = cameraNode, viewNodeWindowManager = wind
 ```
 
 `rotation` is ignored while a provider is set and applies again when it goes back to `null`. For
-an upright card that only turns about the vertical axis, report the camera levelled with it:
+an upright card that only turns about the vertical axis, report the camera leveled with it:
 `{ cameraNode.worldPosition.copy(y = 0.4f) }`.
 
 A card beside the model, off the view axis, faces the eye at an angle to the screen and reads as
@@ -543,7 +543,7 @@ CubeNode(
     position: Position = Position(0f),
     rotation: Rotation = Rotation(0f),
     scale: Scale = Scale(1f),
-    apply: CubeNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.CubeNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -568,7 +568,7 @@ Changing `height` triggers `updateGeometry()` — the mesh is rebuilt in-place, 
 ### Gotchas
 
 - The **geometry rebuild** (on `size` / `center` changes) runs on the main thread. Smooth at 60 FPS for small cubes; don't drive it from a physics loop for hundreds of nodes.
-- `materialInstance = null` uses a default opaque grey — good for quick prototyping, not for production.
+- `materialInstance = null` uses a default opaque gray — good for quick prototyping, not for production.
 - Procedural geometry nodes **do not share material instances by default** — creating N cubes with `createColorInstance(red)` makes N material instances. `remember` the instance yourself and pass it to all nodes.
 
 ---
@@ -594,10 +594,10 @@ Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes 
 
 ```kotlin
 CylinderNode(
-    radius: Float,
-    height: Float,
+    radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
+    height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = 24,                   // polygon resolution
+    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
@@ -626,11 +626,11 @@ Useful for arrows, indicators, or procedural trees.
 
 ## TorusNode
 
-A donut (torus) shape defined by a major radius (ring centre) and minor radius (tube thickness).
+A donut (torus) shape defined by a major radius (ring center) and minor radius (tube thickness).
 
 ```kotlin
 TorusNode(
-    majorRadius: Float = 1.0f,             // centre-to-tube distance
+    majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
     majorSegments: Int = 32,               // ring resolution
@@ -670,6 +670,7 @@ PlaneNode(
     size: Size = Size(x = 1f, y = 1f),
     center: Position = Position(0f),
     normal: Direction = Direction(y = 1f), // face direction
+    uvScale: UvScale = UvScale(1.0f),
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
@@ -688,7 +689,7 @@ LineNode(
     start = Position(0f, 0f, 0f),
     end   = Position(1f, 0f, 0f),
     materialInstance = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, unlit = true)
+        materialLoader.createUnlitColorInstance(Color.Red)
     }
 )
 ```
@@ -699,7 +700,7 @@ Use an unlit material — lines have no real surface normals, so PBR shading ren
 
 ## PathNode
 
-A polyline defined by a list of points. Closed by default if `points.first() == points.last()`.
+A polyline defined by a list of points (at least 2). Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
 
 ```kotlin
 PathNode(
@@ -751,7 +752,7 @@ MeshNode(
 
 ## TextNode
 
-A one-line text label. The text is drawn with Android `Canvas` into a bitmap — centred, on a
+A one-line text label. The text is drawn with Android `Canvas` into a bitmap — centered, on a
 rounded background — and shown on a flat quad that can turn toward the camera.
 
 ### Signature
@@ -759,7 +760,7 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not metres
+    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
     textColor: Int = android.graphics.Color.WHITE,
     backgroundColor: Int = 0xCC000000.toInt(),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
@@ -880,8 +881,14 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 
 - **A full look-at.** The front of the quad points at the position you return and its top edge
   stays toward world `+Y`: it yaws and pitches, and never rolls.
-- **Yaw only**, for an upright sign: report the camera levelled with the node,
+- **Yaw only**, for an upright sign: report the camera leveled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
+- **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
+  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
+  report a point offset from the node the way the camera is offset from what it looks at,
+  `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
+  orbit or look-at target. Facing the eye suits a label near the view center that should turn
+  toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
 - **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays
   as it was last turned. The node class exposes the same thing as a `cameraPositionProvider`
@@ -894,11 +901,11 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 
 ## ReflectionProbeNode
 
-Overrides the scene's indirect light (IBL) with a baked `Environment` inside a spherical zone. With `radius = 0f` (the default) the probe is global and always active; otherwise it applies only while `cameraPosition` is within `radius` metres of `position`.
+Overrides the scene's indirect light (IBL) with a baked `Environment` inside a spherical zone. With `radius = 0f` (the default) the probe is global and always active; otherwise it applies only while `cameraPosition` is within `radius` meters of `position`.
 
-When several zones hold the camera, the highest `priority` wins (on a tie, the probe added most recently). When none does, the scene goes back to its current environment, so a dark/light toggle made while a probe was active is honoured. Environment changes never override an active probe.
+When several zones hold the camera, the highest `priority` wins (on a tie, the probe added most recently). When none does, the scene goes back to its current environment, so a dark/light toggle made while a probe was active is honored. Environment changes never override an active probe.
 
-In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently . A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
+In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently. A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
 
 ```kotlin
 val scene = rememberScene(engine)
@@ -1048,8 +1055,8 @@ ARSceneView(
             addImage("cover", coverBitmap)
         }
     },
-    onSessionUpdated = { _, frame ->
-        val imgs = frame.getUpdatedTrackables(AugmentedImage::class.java)
+    onSessionUpdated = { session, _ ->
+        val imgs = session.getAllTrackables(AugmentedImage::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
             .toList()
         if (imgs != detected) detected = imgs
@@ -1072,7 +1079,7 @@ ARSceneView(
 
 ## AugmentedFaceNode
 
-Front-camera face tracking (iOS-like FaceID style overlays). Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
+Front-camera face tracking for face-mesh effects such as masks and make-up. Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
 
 ```kotlin
 AugmentedFaceNode(
@@ -1093,7 +1100,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Session
 
 var arSession by remember { mutableStateOf<Session?>(null) }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+val latestFrame = remember { arrayOfNulls<Frame>(1) }
 var hostStatus by remember { mutableStateOf<String?>(null) }
 val cloudNode = remember {
     java.util.concurrent.atomic.AtomicReference<
@@ -1102,7 +1109,7 @@ val cloudNode = remember {
 }
 
 // ARSceneView parameter — keeps the session and the latest frame:
-//   onSessionUpdated = { session, frame -> arSession = session; latestFrame = frame }
+//   onSessionUpdated = { session, frame -> arSession = session; latestFrame[0] = frame }
 
 // Inside ARSceneView { } (ARSceneScope):
 CloudAnchorNode(
@@ -1121,7 +1128,7 @@ CloudAnchorNode(
 // Regular Compose UI, outside ARSceneView (e.g. a Box overlay on top of it):
 Button(onClick = {
     val session = arSession ?: return@Button
-    val cameraPose = latestFrame?.camera?.pose ?: return@Button
+    val cameraPose = latestFrame[0]?.camera?.pose ?: return@Button
     if (session.estimateFeatureMapQualityForHosting(cameraPose) ==
         Session.FeatureMapQuality.INSUFFICIENT
     ) {
@@ -1135,8 +1142,8 @@ hostStatus?.let { Text(it) }
 ```
 
 Do not start hosting while feature-map quality is `INSUFFICIENT`: tell the user to move around
-instead. There is no future to keep or cancel: `host()` cancels the node's previous request, and
-the node cancels an in-flight request when it leaves composition.
+instead. You do not need to track the returned `HostCloudAnchorFuture` yourself: `host()` cancels
+the node's previous request, and the node cancels any in-flight request when it leaves composition.
 
 Or on the resolving side — resolve the ID to an `Anchor` first, then declare the node:
 
@@ -1172,7 +1179,7 @@ streetscapeGeometries.forEach { geom ->
 }
 ```
 
-Requires `config.streetscapeGeometryMode = StreetscapeGeometryMode.ENABLED` and VPS coverage.
+Requires `config.geospatialMode = Config.GeospatialMode.ENABLED`, `config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED`, and VPS coverage.
 
 ---
 
@@ -1245,7 +1252,7 @@ LightNode(
 Button(onClick = { glowing = !glowing }) { Text("Toggle glow") }
 ```
 
-Procedural geometry parameters also work from state. A radius, size or centre change reuses
+Procedural geometry parameters also work from state. A radius, size or center change reuses
 its buffers. Changing tessellation (`SphereNode(stacks, slices)`, `CylinderNode(sideCount)`,
 `ConeNode(sideCount)`, `TorusNode(majorSegments, minorSegments)`,
 `CapsuleNode(capStacks, sideSlices)`), growing `PathNode(points)` or `TubeNode(points)`,
@@ -1269,7 +1276,7 @@ Destruction releases:
 
 - Filament entities and renderables
 - Geometry buffers
-- Default material instances (if `materialInstance = null`)
+- Node-owned material instances (such as the texture materials created internally by `ImageNode`, `VideoNode`, `TextNode`, `BillboardNode`, and `ViewNode`)
 - ViewNode: `SurfaceTexture`, `Surface`, `FrameLayout`
 
 Material instances you created yourself via `materialLoader.create*` are destroyed with the `MaterialLoader` when the scene disposes.
@@ -1285,7 +1292,7 @@ ModelNode(
     modelInstance = ship,
     animationName = "Idle",        // declarative: plays and loops one named animation
     apply = {
-        // Direct access to ModelNodeImpl members
+        // Direct access to io.github.sceneview.node.ModelNode members
         isShadowReceiver = true
         isShadowCaster = true
         // `animator` (Filament gltfio Animator) and playAnimation(...) are also available here
@@ -1315,7 +1322,7 @@ LightNode(
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
 | Forgetting `viewNodeWindowManager` on `SceneView` | ViewNode renders a black rectangle | Pass `viewNodeWindowManager = rememberViewNodeManager()` |
-| No light + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createColorInstance(..., unlit = true)` |
+| No light and no environment + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |
 | Storing `Frame` in `mutableStateOf` for AR | 60 FPS recomposition | Store only derived facts (`anchors`, `detectedImages`) and diff before assign |
@@ -1331,6 +1338,5 @@ LightNode(
 ## See also
 
 - [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the machine-readable API surface consumed by `sceneview-mcp`
-- [Design system](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `Scene`
 - [Samples](samples.md) — runnable apps for every platform
 - [sceneview-mcp](https://www.npmjs.com/package/sceneview-mcp) — MCP server that exposes this reference to any MCP client
