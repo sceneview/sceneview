@@ -1603,15 +1603,8 @@ class SceneView internal constructor(
         assetLoader?.delete()
         models.clear()
 
-        // Destroy light entities. The LightManager component is a separately
-        // managed native allocation — destroying the entity alone leaks it
-        // (#1700), mirroring the Android LightNode.destroy() teardown. Destroy
-        // the component first, then the entity.
-        val lightManager = engine.getLightManager()
-        lightEntities.forEach { entity ->
-            if (lightManager.hasComponent(entity)) lightManager.destroy(entity)
-            engine.destroyEntity(entity)
-        }
+        // Filament.js destroyEntity releases all attached components, including the light.
+        lightEntities.forEach { entity -> engine.destroyEntity(entity) }
         lightEntities.clear()
 
         // Destroy the environment GPU resources — IBL + skybox (issue #1496).

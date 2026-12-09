@@ -4790,18 +4790,30 @@ costs a 4-byte comparison.
 **On the web it is the same story — no new call:**
 ```js
 // `sceneview-web` sniffs the payload it fetched, so a .3mf URL goes where a .glb URL goes.
-sceneview.modelViewer("canvas", "print.3mf");
+sceneview.modelViewer("canvas", "print.3mf").catch(error => {
+  console.error("Could not load print", error);
+  error.viewer?.dispose();
+});
+```
 
-// When you hold the BYTES instead — a dropped file, a fetch you made yourself:
+When you already have the bytes of a dropped file, you can convert it to GLB directly.
+
+```js
 const buffer = await file.arrayBuffer();
 if (sceneview.isThreeMf(buffer)) {
-  const glb = sceneview.threeMfToGlb(buffer);           // Uint8Array, self-contained GLB
-  const url = URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
-  sceneview.modelViewer("canvas", url);
+  try {
+    const glb = sceneview.threeMfToGlb(buffer); // Uint8Array, self-contained GLB
+    const url = URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
+    await sceneview.modelViewer("canvas", url).finally(() => URL.revokeObjectURL(url));
+  } catch (error) {
+    console.error("Could not open 3MF", error);
+    error.viewer?.dispose();
+  }
 }
 ```
-`isThreeMf` never throws; `threeMfToGlb` throws when the payload is not a readable 3MF. Both take an
-`ArrayBuffer` or any `ArrayBufferView`.
+`isThreeMf` detects the model part without decompressing it and never throws. Even after detection
+succeeds, `threeMfToGlb` throws if the 3MF is unreadable or its uncompressed model part exceeds
+the web limit of 128 MiB. Both functions take an `ArrayBuffer` or any `ArrayBufferView`.
 
 **Direct access (all platforms — Android, iOS, web; `sceneview-core`, no platform dependency):**
 ```kotlin
@@ -9715,18 +9727,28 @@ controller.dispose()
 
 ### JavaScript API (window.sceneview — from script-tag usage)
 
-```js
-// Simple model viewer (creates viewer + loads model)
-sceneview.modelViewer(canvasId, modelUrl)
-  .then(sv => { /* SceneViewer instance */ })
+Both model helpers resolve after the initial model and its resources load. If the model fails to
+load, they reject with the same error as `viewer.loadModel(url)`. The caller owns `error.viewer` and can call
+`loadModel(url)` on it to retry, or `dispose()` when finished. Initialization errors have no viewer.
 
-// Model viewer with autoRotate toggle
-sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
-  .then(sv => { /* SceneViewer instance */ })
+```js
+const viewer = await sceneview.modelViewer(canvasId, modelUrl).catch(async error => {
+  if (!error.viewer) throw error;
+  try {
+    await error.viewer.loadModel(fallbackUrl);
+    return error.viewer;
+  } catch (retryError) {
+    error.viewer.dispose();
+    throw retryError;
+  }
+});
+
+// Use the same error handling with the explicit auto-rotate option.
+// await sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
 
 // 3MF (#3482) — a `.3mf` URL needs nothing extra; these are for raw bytes.
 sceneview.isThreeMf(bytes)      // ArrayBuffer | ArrayBufferView -> boolean, never throws
-sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB); throws if not a readable 3MF
+sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB), throws for unreadable 3MF or a model part over 128 MiB uncompressed
 
 // Full viewer (camera + light customization)
 sceneview.createViewer(canvasId)          // autoRotate=true, cameraControls=true

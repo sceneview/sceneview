@@ -285,7 +285,10 @@ export function createViewerFull(
   lightIntensity: number
 ): Promise<SceneViewer>;
 
-/** One-call helper: create a viewer AND load a model. */
+/** Resolves after the initial model and its resources load.
+ * On initial model load failure the promise rejects with the same error as `viewer.loadModel(url)`.
+ * Its `viewer: SceneViewer` can retry with `loadModel(url)` or be released with `dispose()`.
+ * Viewer initialization errors have no `viewer` property. */
 export function modelViewer(canvasId: string, modelUrl: string): Promise<SceneViewer>;
 
 /** Like {@link modelViewer} with explicit auto-rotate override. */
@@ -317,8 +320,12 @@ export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
  * ```js
  * const buf = await file.arrayBuffer();
  * if (sceneview.isThreeMf(buf)) {
- *   const glb = sceneview.threeMfToGlb(buf);
- *   const url = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+ *   try {
+ *     const glb = sceneview.threeMfToGlb(buf);
+ *     // Use the GLB bytes in your viewer.
+ *   } catch (error) {
+ *     console.error('Could not convert 3MF', error);
+ *   }
  * }
  * ```
  */

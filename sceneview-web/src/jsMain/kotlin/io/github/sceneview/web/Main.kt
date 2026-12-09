@@ -80,18 +80,24 @@ fun jsCreateViewerFull(
     return createViewerImpl(canvasId, autoRotate, cameraControls, cameraX, cameraY, cameraZ, fov, lightIntensity)
 }
 
-fun jsModelViewer(canvasId: String, modelUrl: String): Promise<SceneViewJS> {
-    return createViewerImpl(canvasId, autoRotate = true, cameraControls = true).then { viewer ->
-        viewer.loadModel(modelUrl)
-        viewer
-    }
-}
+/**
+ * Resolves with the viewer once its initial model and resources have loaded.
+ * A failed model load rejects with the same error as `loadModel`. Its `viewer` can retry or be disposed.
+ */
+fun jsModelViewer(canvasId: String, modelUrl: String): Promise<SceneViewJS> =
+    jsModelViewerAutoRotate(canvasId, modelUrl, autoRotate = true)
 
+/** Like [jsModelViewer], with explicit auto-rotation. */
 fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Boolean): Promise<SceneViewJS> {
     return createViewerImpl(canvasId, autoRotate = autoRotate, cameraControls = true).then { viewer ->
-        viewer.loadModel(modelUrl)
-        viewer
-    }
+        viewer.loadModel(modelUrl).then(
+            onFulfilled = { viewer },
+            onRejected = { error ->
+                error.asDynamic().viewer = viewer
+                throw error
+            },
+        )
+    }.unsafeCast<Promise<SceneViewJS>>() // JavaScript then adopts the load promise.
 }
 
 /**
@@ -110,7 +116,7 @@ fun jsIsThreeMf(bytes: dynamic): Boolean =
  *
  * Accepts an `ArrayBuffer` or any `ArrayBufferView`. Throws for an unreadable 3MF or a model
  * part larger than 128 MiB after decompression, regardless of the downloaded archive size.
- * [jsIsThreeMf] can still identify a package that exceeds this web conversion limit.
+ * Handle conversion errors even if [jsIsThreeMf] returned `true`. It only detects the model part.
  */
 fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
     val buffer = asArrayBuffer(bytes)

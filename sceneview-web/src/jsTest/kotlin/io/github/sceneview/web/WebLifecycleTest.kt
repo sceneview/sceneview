@@ -1,7 +1,9 @@
 package io.github.sceneview.web
 
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.math.Position
 import io.github.sceneview.web.nodes.GeometryConfig
+import io.github.sceneview.web.nodes.Node
 import kotlinx.browser.window
 import kotlin.js.Promise
 import kotlin.test.AfterTest
@@ -73,6 +75,40 @@ class WebLifecycleTest {
                 assertEquals(settled + 1, f.submittedFrames)
                 repeat(RenderGate.SETTLE_FRAMES + 5) { tick() }
                 assertEquals(settled + RenderGate.SETTLE_FRAMES, f.submittedFrames)
+            }
+        })
+    }
+
+    @Test
+    fun movingAnUnregisteredAncestorRepaintsItsVisibleCube(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        val pivot = Node(f.sceneView.engine, f.sceneView.newEntity())
+        val group = Node(f.sceneView.engine, f.sceneView.newEntity())
+        group.parent = pivot
+        val cube = f.sceneView.addCubeNode(parent = group)
+        return cleanup(f, lifecycleTick().then {
+            try {
+                f.withRenderLoop { tick ->
+                    assertEquals(1, f.visibleCount())
+                    repeat(RenderGate.SETTLE_FRAMES) { tick() }
+                    val settled = f.submittedFrames
+                    tick()
+                    assertEquals(settled, f.submittedFrames)
+                    pivot.position = Position(2f, 0f, 0f)
+                    tick()
+                    assertEquals(2f, cube.worldPosition.x)
+                    assertEquals(settled + 1, f.submittedFrames)
+                    repeat(RenderGate.SETTLE_FRAMES) { tick() }
+                    assertEquals(settled + RenderGate.SETTLE_FRAMES, f.submittedFrames)
+                    group.parent = null
+                    tick()
+                    assertEquals(0f, cube.worldPosition.x)
+                    assertEquals(settled + RenderGate.SETTLE_FRAMES + 1, f.submittedFrames)
+                }
+            } finally {
+                group.destroy()
+                pivot.destroy()
             }
         })
     }
