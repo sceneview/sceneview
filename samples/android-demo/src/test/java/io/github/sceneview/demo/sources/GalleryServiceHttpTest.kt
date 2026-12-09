@@ -238,6 +238,39 @@ class GalleryServiceHttpTest {
         }
     }
 
+    @Test fun `invalidating a nested Icosa root also downloads its sibling buffer again`() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val source = IcosaGalleryService(context, baseUrl = server.url("/v1/").toString())
+            val model = GalleryModel(sourceId = ModelSourceId.ICOSA, id = "nested", name = "Nested")
+            val detail = """
+                {"formats":[{"formatType":"GLTF2",
+                  "root":{"url":"${server.url("/model.gltf")}","relativePath":"scene/model.gltf"},
+                  "resources":[{"url":"${server.url("/mesh.bin")}","relativePath":"buffers/mesh.bin"}]}]}
+            """.trimIndent()
+            val rootJson = """{"asset":{"version":"2.0"},"buffers":[{"uri":"../buffers/mesh.bin","byteLength":4}]}"""
+            fun enqueueBundle(buffer: String) {
+                for (body in listOf(detail, buffer, rootJson)) server.enqueue(MockResponse.Builder().body(body).build())
+            }
+
+            enqueueBundle("x")
+            val root = source.download(model)
+            val dir = File(context.cacheDir, "${NetworkModelDownloader.CACHE_DIR_NAME}/${source.id.slug}")
+            val neighbour = File(dir, "neighbour.glb").apply { writeText("keep") }
+            val buffer = File(dir, "nested/buffers/mesh.bin")
+            assertEquals(File(dir, "nested/scene/model.gltf"), root)
+            assertEquals("x", buffer.readText())
+            source.invalidateDownload(model)
+            assertTrue("the entire cache entry was removed", !File(dir, "nested").exists())
+            assertEquals("keep", neighbour.readText())
+
+            enqueueBundle("mesh")
+            assertEquals(rootJson, source.download(model).readText())
+            assertEquals("mesh", buffer.readText())
+            assertEquals(6, server.requestCount)
+        }
+    }
+
     @Test fun `readBoundedBody rejects an over-cap body and accepts one under it`() {
         MockWebServer().use { server ->
             server.start()

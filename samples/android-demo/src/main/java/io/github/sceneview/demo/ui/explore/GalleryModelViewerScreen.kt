@@ -71,7 +71,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -134,6 +133,8 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -199,22 +200,27 @@ internal fun GalleryModelViewerStages(
     ) -> Unit,
 ) {
     val unavailableMessage = stringResource(R.string.gallery_not_downloadable)
+    val context = LocalContext.current
     var stage by remember(model.cardKey) {
-        mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading else Stage.Error(unavailableMessage))
+        mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading(attempt = 0) else Stage.Error(unavailableMessage))
     }
-    // A downloaded file the loader refused used to leave `Stage.Rendering` on its spinner for
-    // good: `rememberModelInstance` answers `null` for a failure as for a load in progress.
-    // The failure now ends on the error card, and an unreadable file leaves the cache first,
-    // so that Retry downloads it again instead of being handed the same bytes.
-    val stageScope = rememberCoroutineScope()
-    val onModelLoadFailed: (File, Throwable) -> Unit = { file, error ->
-        stageScope.launch {
-            // The class only, as for a failed download.
-            android.util.Log.w("GalleryViewer", "Model load failed: ${error.javaClass.name}")
-            if (error.meansUnreadableFile()) {
-                withContext(Dispatchers.IO) { invalidateCachedModel(file) }
-            }
-            if (stage == Stage.Rendering(file)) stage = Stage.Error(message = "")
+    fun onModelLoadFailed(rendering: Stage.Rendering, error: Throwable) {
+        if (stage != rendering) return
+        android.util.Log.w("GalleryViewer", "Model load failed: ${error.javaClass.name}")
+        stage = if (error is UnsupportedGltfExtensionException) {
+            Stage.Error(
+                context.resources.getQuantityString(
+                    R.plurals.gallery_unsupported_extensions, error.extensions.size, error.extensions.joinToString(),
+                ),
+            )
+        } else {
+            Stage.Error(
+                message = "",
+                retry = Stage.Downloading(
+                    attempt = rendering.attempt + 1,
+                    invalidateDownload = !error.hasOutOfMemoryCause(),
+                ),
+            )
         }
     }
 
@@ -287,7 +293,7 @@ internal fun GalleryModelViewerStages(
                 label = "sketchfab-stage",
             ) { s ->
                 val heroModifier: Modifier = when (s) {
-                    Stage.Downloading, is Stage.Rendering ->
+                    is Stage.Downloading, is Stage.Rendering ->
                         Modifier
                             .sharedBounds(
                                 sharedContentState = rememberSharedContentState(key = heroKey),
@@ -297,11 +303,11 @@ internal fun GalleryModelViewerStages(
                     is Stage.Error -> Modifier
                 }
                 when (s) {
-                    Stage.Downloading -> DownloadingContent(
+                    is Stage.Downloading -> DownloadingContent(
                         model = model,
                         source = source,
-                        onReady = { file -> stage = Stage.Rendering(file) },
-                        onError = { stage = Stage.Error(it) },
+                        download = s,
+                        onResult = { if (stage == s) stage = it },
                         heroModifier = heroModifier,
                     )
                     is Stage.Rendering -> viewer(
@@ -309,12 +315,17 @@ internal fun GalleryModelViewerStages(
                         heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
                         heroBack,
                         { viewerCamera[0] = it },
-                        { error -> onModelLoadFailed(s.file, error) },
+                        { error -> onModelLoadFailed(s, error) },
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
-                        onRetry = { if (model.downloadable) stage = Stage.Downloading else onDismiss() },
-                        retryLabel = if (model.downloadable) "Retry" else "Back to gallery",
+                        onAction = {
+                            if (s.retry == null) onDismiss()
+                            else if (stage == s) stage = s.retry
+                        },
+                        actionLabel = stringResource(
+                            if (s.retry == null) R.string.gallery_back else R.string.demo_loading_retry,
+                        ),
                     )
                 }
             }
@@ -356,37 +367,19 @@ internal fun GalleryModelViewerStages(
     } // close Dialog
 }
 
-private sealed interface Stage {
-    data object Downloading : Stage
-    data class Rendering(val file: File) : Stage
-
-    /** [message] is the line under the card's title; blank when the title says it all. */
-    data class Error(val message: String) : Stage
+private fun Throwable.hasOutOfMemoryCause(): Boolean {
+    if (this is OutOfMemoryError) return true
+    val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    return generateSequence(cause) { it.cause }.takeWhile(seen::add).any { it is OutOfMemoryError }
 }
 
-/**
- * Whether a failed load says the file itself is bad. A glTF that requires an extension
- * Filament cannot load and a model too large for the heap are intact files: downloading
- * them again would give the same result.
- */
-private fun Throwable.meansUnreadableFile(): Boolean =
-    this !is UnsupportedGltfExtensionException && this !is OutOfMemoryError
+private sealed interface Stage {
+    // AnimatedContent can still hold the previous load at this path during its error fade.
+    data class Downloading(val attempt: Int, val invalidateDownload: Boolean = false) : Stage
+    data class Rendering(val file: File, val attempt: Int) : Stage
 
-/**
- * Removes [file] from the gallery cache so the next download fetches it again. Every source
- * trusts a file that exists (`SketchfabService.downloadModel`, `NetworkModelDownloader`), so
- * an unreadable one would otherwise be served on every retry.
- *
- * A `.glb` is self-contained and shares its directory with the other models of its source:
- * only the file goes. Any other root is a multi-file glTF in a directory of its own
- * (`NetworkModelDownloader.downloadBundle`), where the unreadable part may just as well be a
- * buffer or a texture beside it: the directory goes.
- */
-internal fun invalidateCachedModel(file: File) {
-    runCatching {
-        val bundleDirectory = file.parentFile?.takeIf { !file.extension.equals("glb", ignoreCase = true) }
-        if (bundleDirectory != null) bundleDirectory.deleteRecursively() else file.delete()
-    }
+    /** [message] is the line under the card's title; blank when the title says it all. */
+    data class Error(val message: String, val retry: Downloading? = null) : Stage
 }
 
 // ── Downloading ───────────────────────────────────────────────────────────
@@ -407,8 +400,8 @@ internal fun invalidateCachedModel(file: File) {
 private fun DownloadingContent(
     model: GalleryModel,
     source: ModelSource,
-    onReady: (File) -> Unit,
-    onError: (String) -> Unit,
+    download: Stage.Downloading,
+    onResult: (Stage) -> Unit,
     heroModifier: Modifier = Modifier,
 ) {
     // Capture outside the coroutine so stringResource() is called on the composition thread.
@@ -417,30 +410,33 @@ private fun DownloadingContent(
     // (bytesRead, totalBytes) — totalBytes == -1L when server omits Content-Length.
     var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
-    LaunchedEffect(model.cardKey) {
+    LaunchedEffect(model.cardKey, download) {
         // Conflated channel: only the latest progress event matters for the UI.
         val progressChannel = Channel<Pair<Long, Long>>(Channel.CONFLATED)
         // Collect on the main coroutine so Compose state is written on the UI thread.
         val collector = launch {
             for (p in progressChannel) { downloadProgress = p }
         }
-        val result = withContext(Dispatchers.IO) {
+        val nextStage = withContext(Dispatchers.IO) {
+            var needsInvalidation = download.invalidateDownload
             runCatching {
-                source.download(model) { read, total ->
+                if (needsInvalidation) {
+                    source.invalidateDownload(model)
+                    needsInvalidation = false
+                }
+                val file = source.download(model) { read, total ->
                     progressChannel.trySend(Pair(read, total))
                 }
+                Stage.Rendering(file, download.attempt)
+            }.getOrElse {
+                // The class only: a message may carry a signed CDN URL.
+                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
+                Stage.Error(downloadFailedMsg, retry = Stage.Downloading(download.attempt + 1, needsInvalidation))
             }
         }
         progressChannel.close()
         collector.join()
-        result.fold(
-            onSuccess = onReady,
-            onFailure = {
-                // The class only: a message may carry a signed CDN URL.
-                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
-                onError(downloadFailedMsg)
-            },
-        )
+        onResult(nextStage)
     }
 
     val infinite = rememberInfiniteTransition(label = "thumb-zoom")
@@ -975,7 +971,7 @@ object GalleryViewerTestTags {
 // ── Error ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ErrorContent(message: String, onRetry: () -> Unit, retryLabel: String = "Retry") {
+private fun ErrorContent(message: String, onAction: () -> Unit, actionLabel: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -998,7 +994,7 @@ private fun ErrorContent(message: String, onRetry: () -> Unit, retryLabel: Strin
             )
         }
         Spacer(Modifier.height(SceneViewTokens.Space.md))
-        Button(onClick = onRetry) { Text(retryLabel) }
+        Button(onClick = onAction) { Text(actionLabel) }
     }
 }
 
