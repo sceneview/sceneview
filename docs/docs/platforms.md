@@ -51,7 +51,7 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 
 SceneView Web uses **Filament.js** -- the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
 
-- **Rendering**: Same PBR quality as Android
+- **Rendering**: Filament PBR; the web runtime pins an older Filament.js release than Android, so results can differ
 - **WebXR**: not in the published `sceneview-web` npm package yet. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
 - **Format**: glTF 2.0 / GLB (same as Android)
 - **Install**: two script tags, Filament.js then the `sceneview-web` browser bundle (both on jsDelivr)

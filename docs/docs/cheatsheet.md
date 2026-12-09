@@ -1,6 +1,6 @@
 ---
 title: API Cheatsheet — SceneView Android
-description: "Complete API reference for SceneView's composable node types, composables, resource loading, camera controls, gestures, and AR features on Android."
+description: "Quick reference for SceneView's most-used Android APIs: composable nodes, resource loading, camera, gestures and AR."
 ---
 
 # API Cheatsheet
@@ -253,7 +253,7 @@ ARSceneView(
     // fillLightNode = null,     // v4.3.0+: pass null to disable the dual-light AR baseline
     cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
-    // playbackDataset = file,      // v4.5+: deterministic replay from a recorded MP4 (File)
+    // playbackDataset = file,      // v4.0.8+: deterministic replay from a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
     onSessionUpdated = { session, frame -> },
     onSessionFailure = { failure ->     // v4.11+: typed exhaustive when
@@ -537,11 +537,10 @@ each using the platform-native audio / vibration backend:
 | **Spatial Audio** | `SpatialAudioNode(source = …)` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). | `SpatialAudioNode.spatial(...)` |
 | **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` is accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
 
-See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/)
-for the iOS maturity detail.
+See the [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) for the status of the iOS column.
 
 ---
 
 ## Apple, Flutter and React Native
 
-End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet.
+End of life at 4.68.0: see [End of life](end-of-life.md).

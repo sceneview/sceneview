@@ -72,7 +72,7 @@ fun modelPickerUpdatesSelection() {
 
 ## Screenshot testing
 
-For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (they use layoutlib, not a real GPU).
+For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (Paparazzi renders through layoutlib and Roborazzi through Robolectric; neither has a GPU).
 
 **What you can screenshot-test:**
 
@@ -161,8 +161,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'

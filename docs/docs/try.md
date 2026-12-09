@@ -1,6 +1,6 @@
 # Try SceneView
 
-Open the web demo in your browser, or get the demo app running on your device in under a minute.
+Open the web demo in your browser, or install the Android demo app on your device.
 
 ---
 

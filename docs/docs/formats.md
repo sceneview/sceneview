@@ -27,13 +27,12 @@ extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 
 
 Apple, Flutter and React Native support describes their final release: these platforms are [end of life](end-of-life.md).
 
-## 3MF — the format AI print flows emit
+## 3MF — 3D-print packages
 
-Ask ChatGPT for a 3D print from a drawing and it hands back a `.3mf`: an OPC/ZIP package
+3MF is a 3D-printing package format that slicers save and open: an OPC/ZIP package
 whose `3D/3dmodel.model` part is XML, with `<vertices>`, `<triangles>`, `<components>` and a
-`<build>` plate, in millimetres and Z-up. It is what every slicer and every image-to-print
-flow produces — and until SceneView read it, no Android app opened one in 3D, let alone in
-AR.
+`<build>` plate, in millimetres and Z-up. SceneView opens it on Android in 3D and in AR,
+with no conversion step on your side.
 
 ### There is no new API
 

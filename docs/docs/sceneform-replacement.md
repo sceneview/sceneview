@@ -1,11 +1,11 @@
 ---
 title: Sceneform replacement — move from Sceneform to SceneView
-description: "Google archived Sceneform in 2021. SceneView is its maintained, Compose-native successor on ARCore and Filament: the Gradle dependency, a minimal tap-to-place AR screen, and the Sceneform to SceneView class mapping."
+description: "Google archived Sceneform in 2020. SceneView is its maintained, Compose-native successor on ARCore and Filament: the Gradle dependency, a minimal tap-to-place AR screen, and the Sceneform to SceneView class mapping."
 ---
 
 # Sceneform replacement: SceneView
 
-**Google archived Sceneform in 2021 and ships no replacement renderer for ARCore.** SceneView is
+**Google archived Sceneform in 2020 and ships no replacement renderer for ARCore.** SceneView is
 the maintained successor: it started as the community continuation of Sceneform, was rewritten
 as a Compose-native library, and keeps the same job (ARCore for tracking, a real-time renderer
 for the model), with Google
@@ -13,8 +13,8 @@ for the model), with Google
 Models are standard glTF (`.glb` / `.gltf`) instead of `.sfb`.
 
 SceneView is open source (Apache 2.0) and ships in apps on Google Play such as the
-Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA. Lenskart ships
-[Sceneform Maintained](https://github.com/sceneview/sceneform-android), SceneView's predecessor.
+Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
+[Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
 ## Dependency
 

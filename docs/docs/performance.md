@@ -8,9 +8,8 @@ for the SceneView SDK.
 
 ## Hot Paths & Allocation-Free APIs
 
-This is the **single most common performance bug** in SceneView apps, and the one
-that AI assistants reintroduce most often. A common anti-pattern is that **getters that decompose a matrix
-or allocate are far too easy to call once per frame.** They cost almost nothing
+A frequent performance bug in SceneView apps is that **getters that decompose a matrix
+or allocate are easy to call once per frame by accident.** They cost almost nothing
 when called occasionally, so the cost is invisible in code review — but in a
 render-rate loop they melt your frame budget.
 
@@ -115,8 +114,8 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 
 - **CPU Profiler** — look for long `onFrame` or `onSessionUpdated` calls, excessive
   allocations, or blocking I/O on the main thread.
-- **GPU Profiler** — check for overdraw (red = 4x overdraw), long fragment shader
-  times, or GPU-bound frames.
+- **Android GPU Inspector (AGI)**, a separate tool — GPU-bound frames and fragment shader
+  cost. For overdraw, use **Developer options > Debug GPU overdraw** (red = 4x overdraw).
 - **Memory Profiler** — watch for repeated allocations each frame (GC pauses cause
   jank). Look for leaked `ModelInstance` or `Material` objects.
 
@@ -168,7 +167,7 @@ single-handedly destroy your frame rate.
 - **gltfpack** — CLI tool that simplifies, compresses, and optimizes glTF/GLB files
 
 Use **LOD (Level of Detail)** when available: show high-poly when the camera is close,
-swap to low-poly at distance. This can cut triangle count by 50-80% for complex scenes.
+swap to low-poly at distance. This cuts the triangle count of distant objects.
 
 ### Textures
 
@@ -206,7 +205,7 @@ Smaller files mean faster loading and less memory pressure:
 ```bash
 # Example: optimize a model with gltfpack
 gltfpack -i model.glb -o model_optimized.glb -tc -cc -si 0.5
-# -tc = texture compression, -cc = codec compression, -si = simplification ratio
+# -tc = KTX2 (BasisU) textures, -cc = meshopt compression with a higher ratio, -si = simplification ratio
 ```
 
 ---
@@ -263,16 +262,18 @@ val environment = rememberEnvironment(environmentLoader) {
 
 Post-processing effects look great but eat into your frame budget:
 
-| Effect | Typical cost | Notes |
+| Effect | Relative cost | Notes |
 |---|---|---|
-| Bloom | ~1-2ms | Acceptable on mid-tier and above |
-| Depth of Field | ~1-2ms | Use sparingly, mainly for screenshots |
-| SSAO | ~2-3ms | Most expensive — skip on low-end devices |
-| Anti-aliasing (FXAA) | ~0.5ms | Cheap, usually worth enabling |
+| Bloom | Medium | Acceptable on mid-tier and above |
+| Depth of Field | Medium | Use sparingly, mainly for screenshots |
+| SSAO | High | Most expensive — skip on low-end devices |
+| Anti-aliasing (FXAA) | Low | Cheap, usually worth enabling |
+
+Measure the real cost on your target devices with Android GPU Inspector.
 
 !!! warning "SSAO on budget devices"
     Screen-Space Ambient Occlusion is the most expensive post-process effect. On
-    low-end devices it can take 3ms+ alone — nearly 20% of your frame budget.
+    low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
 Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
@@ -554,7 +555,7 @@ ARSceneView(
 
 !!! tip "Disable planes after placement"
     Once the user has placed an object, disable `planeRenderer`. This removes
-    overdraw from plane visualization and saves 1-2ms per frame on most devices.
+    overdraw from plane visualization and the cost of drawing the planes.
 
 ---
 
