@@ -12,6 +12,7 @@ internal class WebLifecycleFixture {
     private val filament: dynamic = js("Filament")
     private val saved: dynamic = js("Object").getOwnPropertyDescriptors(filament)
     private val originalFetch: dynamic = window.asDynamic().fetch
+    private val originalWorker: dynamic = window.asDynamic().Worker
     val native: dynamic = js("""
         (function() {
             var nextId = 0;
@@ -49,6 +50,7 @@ internal class WebLifecycleFixture {
                 destroyAsset: function(a) { a.free(); f.freed.push('asset'); }, delete: function() {}
             };
             f.submittedFrames = 0;
+            f.textureUploads = 0;
             f.renderer = {
                 beginFrame: function() { return true; }, renderView: function() {},
                 endFrame: function() { f.submittedFrames++; }
@@ -79,7 +81,8 @@ internal class WebLifecycleFixture {
                     b[name] = function() { return b; };
                 });
                 b.build = function() {
-                    return { setImage: function() {}, setBufferAt: function() {}, setBuffer: function() {} };
+                    return { setImage: function() { f.textureUploads++; },
+                        setBufferAt: function() {}, setBuffer: function() {} };
                 };
                 return b;
             }
@@ -135,6 +138,30 @@ internal class WebLifecycleFixture {
     )
     val viewer = SceneViewJS().also { it.attach(sceneView) }
 
+    /** Queue replies so a test can deliver one even after its worker has been terminated. */
+    fun holdSplatSorts(): dynamic {
+        val workerConstructor: dynamic = js("""
+            (function() {
+                function Worker() {}
+                Worker.sorts = [];
+                Worker.prototype.postMessage = function(message) {
+                    if (message.pixels) {
+                        var reply = this.onmessage;
+                        Worker.sorts.push({
+                            worker: this,
+                            finish: function() { reply({data: message.pixels}); }
+                        });
+                    }
+                };
+                Worker.prototype.terminate = function() { this.terminated = true; };
+                return Worker;
+            })()
+        """)
+        window.asDynamic().Worker = workerConstructor
+        sceneView.camera.asDynamic().getPosition = { arrayOf(0.0, 0.0, 5.0) }
+        return workerConstructor.sorts
+    }
+
     fun respond(status: Int = 200) {
         window.asDynamic().fetch = { _: dynamic ->
             val response: dynamic = js("({})")
@@ -151,6 +178,7 @@ internal class WebLifecycleFixture {
             sceneView.destroy()
         } finally {
             window.asDynamic().fetch = originalFetch
+            window.asDynamic().Worker = originalWorker
             val target: dynamic = filament
             val descriptors: dynamic = saved
             js("Object.keys(target).forEach(function(key) { delete target[key]; })")
@@ -160,6 +188,7 @@ internal class WebLifecycleFixture {
 
     fun visibleCount(): Int = native.visible.size.unsafeCast<Int>()
     val submittedFrames: Int get() = native.submittedFrames.unsafeCast<Int>()
+    val textureUploads: Int get() = native.textureUploads.unsafeCast<Int>()
 
     fun withRenderLoop(block: (tick: () -> Unit) -> Unit) {
         val browser = window.asDynamic()

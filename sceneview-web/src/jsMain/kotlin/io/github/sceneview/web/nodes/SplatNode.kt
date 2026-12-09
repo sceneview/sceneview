@@ -33,6 +33,7 @@ import io.github.sceneview.web.splat.attributeTypeFloat3
 import io.github.sceneview.web.splat.vertexBufferBuilder
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint16Array
+import org.khronos.webgl.Uint8Array
 import kotlin.math.max
 
 /**
@@ -142,7 +143,7 @@ class SplatNode internal constructor(
     /** Instance count currently displayed per batch — `0` means hidden via layer mask. */
     private val batchVisibleCounts: IntArray = IntArray(batches.size) { batches[it].count() }
 
-    private val orderWorker: SplatOrderWorker
+    private var orderWorker: SplatOrderWorker?
     private var lastRequestedCameraPosition: Position? = null
 
     init {
@@ -157,12 +158,7 @@ class SplatNode internal constructor(
         scaleTexture.setImage(filamentEngine, 0, pixelBufferFloat(scale))
         val pixels = SplatWebBuffers.packOrder(identityOrder, textureSize)
         orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(pixels))
-        orderWorker = SplatOrderWorker(splatCloud.positions, splatCloud.count, pixels) { sorted ->
-            if (!isDestroyed && lastRequestedCameraPosition != null) {
-                orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(sorted))
-                onInvalidate?.invoke()
-            }
-        }
+        orderWorker = createOrderWorker(pixels)
 
         // The shared unit quad ([-1, 1]^2 at z = 0) instanced once per splat.
         quadVertexBuffer = vertexBufferBuilder()
@@ -266,6 +262,27 @@ class SplatNode internal constructor(
         builder.build(filamentEngine, batchEntity)
     }
 
+    private fun createOrderWorker(pixels: Uint8Array) =
+        SplatOrderWorker(splatCloud.positions, splatCloud.count, pixels) { sorted ->
+            if (!isDestroyed && lastRequestedCameraPosition != null) {
+                orderTexture.setImage(filamentEngine, 0, pixelBufferUbyte(sorted))
+                onInvalidate?.invoke()
+            }
+        }
+
+    override fun onRemovedFromScene() {
+        orderWorker?.dispose()
+        orderWorker = null
+        lastRequestedCameraPosition = null
+    }
+
+    override fun onAddedToScene() {
+        if (!isDestroyed && orderWorker == null) {
+            // The previous attachment may have transferred its order buffer to a worker.
+            orderWorker = createOrderWorker(Uint8Array(textureSize * textureSize * 4))
+        }
+    }
+
     /**
      * Re-sorts back-to-front when the camera has moved more than ~1% of the cloud radius
      * since the last sorted position — the same threshold as the Android node.
@@ -273,6 +290,7 @@ class SplatNode internal constructor(
      */
     override fun onFrame(deltaTime: Float) {
         super.onFrame(deltaTime)
+        val worker = orderWorker ?: return
         val provider = cameraPositionProvider ?: return
         if (isDestroyed) return
         // Map the camera world position into this node's model space so
@@ -287,7 +305,7 @@ class SplatNode internal constructor(
             if (dx * dx + dy * dy + dz * dz < threshold * threshold) return
         }
         lastRequestedCameraPosition = cameraLocal
-        orderWorker.request(cameraLocal)
+        worker.request(cameraLocal)
     }
 
     private fun buildDataTexture(format: dynamic = formatRgba16f()) = textureBuilder()
@@ -307,7 +325,7 @@ class SplatNode internal constructor(
      */
     override fun destroy() {
         if (isDestroyed) return
-        orderWorker.dispose()
+        orderWorker?.dispose()
         // Remove the batch entities from the scene FIRST (the factory's hook) — a
         // destroyed renderable must never be left registered.
         onDetach?.invoke(batchEntities.toTypedArray())

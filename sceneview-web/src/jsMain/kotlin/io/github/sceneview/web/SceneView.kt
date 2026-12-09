@@ -319,7 +319,7 @@ class SceneView internal constructor(
 
     private fun registerModel(model: LoadedModel) {
         models.add(model)
-        contentRoot?.let(model::adoptFlatRoot)
+        if (autoCenterContent) contentRoot?.let(model::adoptFlatRoot)
     }
 
     private fun markModelLoaded(model: LoadedModel) {

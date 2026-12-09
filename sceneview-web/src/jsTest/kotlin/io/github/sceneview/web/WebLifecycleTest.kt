@@ -100,6 +100,42 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun removingASortingSplatThenDestroyingTheViewPreventsLateTextureUploads() {
+        val f = fixture()
+        val sorts = f.holdSplatSorts()
+        val splat = f.sceneView.addSplatNode(singleSplat())
+        f.withRenderLoop { tick -> tick() }
+        assertEquals(1, sorts.length.unsafeCast<Int>())
+        val uploads = f.textureUploads
+        f.sceneView.removeNode(splat)
+        f.sceneView.destroy()
+        sorts[0].finish()
+        assertEquals(uploads, f.textureUploads)
+        assertTrue(sorts[0].worker.terminated == true)
+    }
+
+    @Test
+    fun reattachingASplatSortsAtTheSameCameraPositionAndIgnoresTheOldReply() {
+        val f = fixture()
+        val sorts = f.holdSplatSorts()
+        val parent = f.viewer.addNode().node
+        val splat = f.sceneView.addSplatNode(singleSplat(), parent = parent)
+        f.withRenderLoop { tick ->
+            assertEquals(1, sorts.length.unsafeCast<Int>())
+            val uploads = f.textureUploads
+            f.sceneView.removeNode(parent)
+            f.sceneView.addNode(parent)
+            f.sceneView.addNode(splat, parent)
+            tick()
+            assertEquals(2, sorts.length.unsafeCast<Int>())
+            sorts[0].finish()
+            assertEquals(uploads, f.textureUploads)
+            sorts[1].finish()
+            assertEquals(uploads + 1, f.textureUploads)
+        }
+    }
+
+    @Test
     fun requestRenderRepaintsDirectFilamentChangesAndSettlesAgain() {
         val f = fixture()
         var exposure = 0.0
@@ -151,6 +187,29 @@ class WebLifecycleTest {
             f.withRenderLoop { tick -> tick() }
             assertTrue(f.native.assets[2].boundsReads.unsafeCast<Int>() > 0)
             assertEquals(-2.5, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+        })
+    }
+
+    @Test
+    fun disablingAutoCenterAfterTheFirstModelKeepsTheNextFlatRootInPlace(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        return cleanup(f, f.viewer.loadModel("https://example.test/first.glb").then {
+            f.native.assets[0].bounds = js("({min: [4,-1,-1], max: [6,1,1]})")
+            f.withRenderLoop { tick -> tick() }
+            assertEquals(-5.0, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+            f.viewer.setAutoCenterContent(false)
+            f.viewer.loadModel("https://example.test/second.glb")
+        }.then {
+            val second = f.native.assets[1].getRoot()
+            f.withRenderLoop { tick ->
+                tick()
+                assertNull(second.parent, "the second asset must keep its authored placement")
+                f.viewer.setAutoCenterContent(true)
+                tick()
+                assertTrue(second.parent === f.native.assets[0].getRoot().parent)
+            }
         })
     }
 
