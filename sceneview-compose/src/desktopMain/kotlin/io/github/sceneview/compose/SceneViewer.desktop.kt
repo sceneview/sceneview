@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.URI
 import java.util.Base64
 import kotlin.math.sqrt
 import io.github.erkko68.filament.compose.scene.CameraState as FilamentCameraState
@@ -271,101 +272,145 @@ private fun ModelSource.loadDescription(): String = when (this) {
 private suspend fun loadModelBytes(model: ModelSource): ByteArray = when (model) {
     is ModelSource.Asset -> withContext(Dispatchers.IO) { loadDesktopAsset(model.path) }
     is ModelSource.Bytes -> model.bytes
-    is ModelSource.Url -> withContext(Dispatchers.IO) { fetchModelBytes(model.url) }
+    is ModelSource.Url -> withContext(Dispatchers.IO) { fetchDesktopModelBytes(model.url) }
 }
 
-/**
- * Reads the classpath asset at [path], with the files it references.
- *
- * A GLB is returned as is. A `.gltf` is JSON that names its buffers and textures by
- * relative URI, and filament-kmp loads a model from one byte array: it has no resolver
- * for those names and refuses any that is not a `data:` URI. So the siblings are read
- * here, from the asset's own folder on the classpath, and embedded into the JSON — which
- * makes [ModelSource.Asset] resolve a multi-file model on desktop as it does on Android.
- */
 internal fun loadDesktopAsset(
     path: String,
     loader: ClassLoader = DesktopAssets.classLoader(),
 ): ByteArray {
     val bytes = DesktopAssets.bytes(path, loader)
-    if (bytes.isGlb()) return bytes
     val folder = path.removePrefix("/").substringBeforeLast('/', missingDelimiterValue = "")
-    return inlineExternalResources(bytes) { uri ->
-        DesktopAssets.bytes(resolveSibling(folder, uri), loader)
-    }
+    return prepareDesktopModel(bytes) { uri -> DesktopAssets.bytes(resolveSibling(folder, uri), loader) }
 }
 
-/**
- * Replaces every relative `"uri"` of the glTF JSON [gltf] with a base64 `data:` URI of the
- * bytes [readSibling] returns for it (the URI is passed percent-decoded). `data:` URIs and
- * URIs with a scheme are left alone. Returns [gltf] itself when there is nothing to embed,
- * which is also what happens to bytes that are not JSON at all.
- */
-internal fun inlineExternalResources(
-    gltf: ByteArray,
-    readSibling: (uri: String) -> ByteArray,
-): ByteArray {
-    val json = gltf.decodeToString()
-    val out = StringBuilder()
+/** Embeds relative buffer and image URIs in bundled glTF JSON. GLB bytes pass straight through. */
+internal fun prepareDesktopModel(bytes: ByteArray, readSibling: (String) -> ByteArray): ByteArray {
+    if (bytes.isGlb()) return bytes
     var copied = 0
-    var index = 0
-    while (index < json.length) {
-        val value = nextUriValue(json, index) ?: break
-        index = value.last + 1
-        val uri = unescapeJson(json.substring(value.first, value.last))
-        if (uri.isEmpty() || RESOURCE_URI_SCHEME.containsMatchIn(uri)) continue
-        val encoded = Base64.getEncoder().encodeToString(readSibling(percentDecode(uri)))
-        out.append(json, copied, value.first)
-            .append("data:").append(mimeType(uri)).append(";base64,").append(encoded)
-        copied = value.last
-    }
-    if (copied == 0) return gltf
-    return out.append(json, copied, json.length).toString().encodeToByteArray()
-}
-
-/**
- * The next string value of a `"uri"` key at or after [from], as the range between its
- * quotes (`last` is the closing quote), or null when there is none. Walks the JSON string
- * by string, so a quote or the word `uri` inside another string cannot be mistaken for it.
- */
-private fun nextUriValue(json: String, from: Int): IntRange? {
-    var index = from
-    while (index < json.length) {
-        if (json[index] != '"') {
-            index++
-            continue
-        }
-        val end = stringEnd(json, index) ?: return null
-        val isUriKey = end - index == URI_KEY.length + 1 && json.startsWith(URI_KEY, index + 1)
-        index = end + 1
-        if (!isUriKey) continue
-        var cursor = skipWhitespace(json, index)
-        if (json.getOrNull(cursor) != ':') continue
-        cursor = skipWhitespace(json, cursor + 1)
-        if (json.getOrNull(cursor) != '"') continue
-        val valueEnd = stringEnd(json, cursor) ?: return null
-        return cursor + 1..valueEnd
-    }
-    return null
-}
-
-/** Index of the quote closing the JSON string opened at [open], or null if unterminated. */
-private fun stringEnd(json: String, open: Int): Int? {
-    var index = open + 1
-    while (index < json.length) {
-        when (json[index]) {
-            '\\' -> index += 2
-            '"' -> return index
-            else -> index++
+    val output = ByteArrayOutputStream()
+    // Visit the arrays in document order so only the URI values need to be spliced.
+    for ((name, array) in JsonValue(bytes, 0, bytes.size).fields()) {
+        if (name != "images" && name != "buffers") continue
+        for (entry in array.elements()) {
+            val fields = entry.fields()
+            val value = fields["uri"] ?: continue
+            val path = value.relativePath() ?: continue
+            val data = readSibling(path)
+            val type = if (name == "buffers") {
+                BINARY_MIME
+            } else {
+                fields["mimeType"]?.string()?.baseMimeType() ?: imageType(path, data)
+            }
+            output.write(bytes, copied, value.start + 1 - copied)
+            output.write(URI("data", "$type;base64,", null).toASCIIString().encodeToByteArray())
+            Base64.getEncoder().wrap(output).use { it.write(data) }
+            copied = value.end - 1
         }
     }
-    return null
+    if (copied == 0) return bytes
+    output.write(bytes, copied, bytes.size - copied)
+    return output.toByteArray()
 }
 
-private fun skipWhitespace(json: String, from: Int): Int {
-    var index = from
-    while (index < json.length && json[index].isWhitespace()) index++
-    return index
+private fun String.baseMimeType(): String? =
+    substringBefore(';').trim(' ', '\t').takeIf(BASE_MIME_TYPE::matches)?.lowercase()
+
+private fun imageType(path: String, data: ByteArray): String =
+    when {
+        data.matches(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
+        data.matches(0, 0xff, 0xd8, 0xff) -> "image/jpeg"
+        data.matches(0, 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/ktx2"
+        data.matches(0, 0x52, 0x49, 0x46, 0x46) && data.matches(8, 0x57, 0x45, 0x42, 0x50) -> "image/webp"
+        else -> when (path.substringAfterLast('.', "").lowercase()) {
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "ktx2" -> "image/ktx2"
+            "webp" -> "image/webp"
+            else -> BINARY_MIME
+        }
+    }
+
+private fun ByteArray.matches(offset: Int, vararg signature: Int): Boolean =
+    size >= offset + signature.size && signature.indices.all { this[offset + it] == signature[it].toByte() }
+
+/** A slice of the original UTF-8 JSON. Children are scanned only for the glTF tables we inspect. */
+private class JsonValue(val bytes: ByteArray, val start: Int, val end: Int) {
+    fun fields(): Map<String, JsonValue> = children('{').toMap()
+    fun elements(): List<JsonValue> = children('[').map { it.second }.toList()
+    fun string(limit: Int = end - start): String? =
+        if (end > start + 1 && charAt(start) == '"') {
+            unescapeJson(bytes.decodeToString(start + 1, start + 1 + minOf(limit, end - start - 2)))
+        } else null
+
+    fun relativePath(): String? {
+        // Skip embedded data without copying its payload. Each character can be a six-byte JSON escape.
+        if (string(limit = "data:".length * 6)?.startsWith("data:", ignoreCase = true) == true) return null
+        val uri = string() ?: return null
+        if (uri.isEmpty() || RESOURCE_URI_SCHEME.containsMatchIn(uri)) return null
+        return percentDecode(uri)
+    }
+
+    private fun charAt(index: Int) = bytes[index].toInt().toChar()
+
+    private fun skipWhitespace(from: Int): Int {
+        var index = from
+        while (index < end && charAt(index).isWhitespace()) index++
+        return index
+    }
+
+    private fun children(open: Char): Sequence<Pair<String, JsonValue>> = sequence {
+        var at = skipWhitespace(start)
+        if (at >= end || charAt(at) != open) return@sequence
+        at = skipWhitespace(at + 1)
+        while (at < end && charAt(at) != '}' && charAt(at) != ']') {
+            var name = ""
+            if (open == '{') {
+                if (charAt(at) != '"') return@sequence
+                val quote = stringEnd(at)
+                name = unescapeJson(bytes.decodeToString(at + 1, quote))
+                at = skipWhitespace(quote + 1)
+                if (at >= end || charAt(at) != ':') return@sequence
+                at = skipWhitespace(at + 1)
+            }
+            val next = valueEnd(at)
+            yield(name to JsonValue(bytes, at, next))
+            at = skipWhitespace(next)
+            if (at >= end || charAt(at) != ',') return@sequence
+            at = skipWhitespace(at + 1)
+        }
+    }
+
+    private fun stringEnd(open: Int): Int {
+        var at = open + 1
+        while (at < end) {
+            when (charAt(at)) {
+                '\\' -> at += 2
+                '"' -> return at
+                else -> at++
+            }
+        }
+        throw IllegalArgumentException("Unterminated glTF JSON string")
+    }
+
+    private fun valueEnd(start: Int): Int {
+        var at = start
+        var depth = 0
+        while (at < end) {
+            when (charAt(at)) {
+                '"' -> at = stringEnd(at)
+                '{', '[' -> depth++
+                '}', ']' -> {
+                    if (depth == 0) return at
+                    depth--
+                }
+                ',' -> if (depth == 0) return at
+                else -> if (depth == 0 && charAt(at).isWhitespace()) return at
+            }
+            at++
+        }
+        return at
+    }
 }
 
 private fun unescapeJson(raw: String): String {
@@ -440,16 +485,6 @@ private fun resolveSibling(folder: String, uri: String): String {
     return segments.joinToString("/")
 }
 
-/** gltfio picks its image decoder from this type, so a texture must carry the right one. */
-private fun mimeType(uri: String): String =
-    when (uri.substringAfterLast('.', missingDelimiterValue = "").lowercase()) {
-        "png" -> "image/png"
-        "jpg", "jpeg" -> "image/jpeg"
-        "ktx2" -> "image/ktx2"
-        "webp" -> "image/webp"
-        else -> "application/octet-stream"
-    }
-
 private fun ByteArray.isGlb(): Boolean =
     size >= GLB_MAGIC.size && GLB_MAGIC.indices.all { this[it] == GLB_MAGIC[it] }
 
@@ -475,7 +510,10 @@ private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError)
     onError?.invoke(SceneViewerError(what, cause))
 }
 
-private const val URI_KEY = "uri"
+private const val BINARY_MIME = "application/octet-stream"
+// RFC 6838 section 4.2, restricted-name syntax for both halves of a media type.
+private const val MIME_NAME = "[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}"
+private val BASE_MIME_TYPE = Regex("$MIME_NAME/$MIME_NAME")
 private const val HEX_RADIX = 16
 private const val UNICODE_ESCAPE_DIGITS = 4
 private const val PERCENT_ESCAPE_LENGTH = 3

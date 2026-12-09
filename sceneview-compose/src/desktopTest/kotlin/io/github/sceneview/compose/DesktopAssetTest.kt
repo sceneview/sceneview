@@ -2,6 +2,8 @@ package io.github.sceneview.compose
 
 import java.io.File
 import java.net.URLClassLoader
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Base64
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
@@ -28,6 +30,52 @@ class DesktopAssetTest {
             .toList()
 
     @Test
+    fun metadataUrisNeverTriggerAClasspathLookup() {
+        val gltf = """
+            {"asset":{"version":"2.0"},"extras":{"uri":"catalog/item","images":[{"uri":"icon"}]},
+             "buffers":[{"uri":"mesh.bin","extras":{"uri":"catalog/buffer"}}],
+             "extensions":{"VENDOR_catalog":{"buffers":[{"uri":"catalog/mesh"}]}}}
+        """.trimIndent()
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { path ->
+            assertEquals("mesh.bin", path)
+            byteArrayOf(0)
+        }
+        assertEquals(gltf.replace("mesh.bin", "data:application/octet-stream;base64,AA=="), prepared.decodeToString())
+    }
+
+    @Test
+    fun anEmbeddedImageKeepsItsMimeType() {
+        val png = resource("models/multifile/textures/checker.png")
+        val gltf = """
+            {"images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"IMAGE/JPEG"},
+                       {"uri":"signature"},{"uri":"misnamed.webp","mimeType":"image/bad\"name"},
+                       {"uri":"unknown.JPG","mimeType":"image/"}]}
+        """.trimIndent().encodeToByteArray()
+        val names = mutableListOf<String>()
+        val images = embedded(prepareDesktopModel(gltf) {
+            names += it
+            if (it == "unknown.JPG") byteArrayOf(0) else png
+        })
+        assertEquals(listOf("checker.png", "declared", "signature", "misnamed.webp", "unknown.JPG"), names)
+        assertEquals(listOf("image/png", "image/jpeg", "image/png", "image/png", "image/jpeg"), images.map { it.first })
+        assertContentEquals(png, images[3].second)
+    }
+
+    @Test
+    fun aQuotedMimeParameterStaysOutOfTheDataUri() {
+        val gltf = """{"images":[{"uri":"pixel.jpg","mimeType":"image/png; profile=\"sRGB\""}]}"""
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { byteArrayOf(0) }
+        assertEquals(gltf.replace("pixel.jpg", "data:image/png;base64,AA=="), prepared.decodeToString())
+    }
+
+    @Test
+    fun aHashInAMediaTypeIsEscapedInTheDataUri() {
+        val gltf = """{"images":[{"uri":"pixel","mimeType":"image/x#test"}]}"""
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { byteArrayOf(0) }
+        assertEquals(gltf.replace("\"pixel\"", "\"data:image/x%23test;base64,AA==\""), prepared.decodeToString())
+    }
+
+    @Test
     fun aMultiFileGltfAssetCarriesItsBufferAndItsTexture() {
         val gltf = loadDesktopAsset("models/multifile/triangle.gltf", loader)
 
@@ -40,7 +88,6 @@ class DesktopAssetTest {
         val json = gltf.decodeToString()
         assertFalse("triangle.bin" in json, "the external buffer URI is still there")
         assertFalse("textures/checker.png" in json, "the external texture URI is still there")
-        // Nothing else moved: the name with escaped quotes is intact.
         assertTrue("\"name\": \"a \\\"quoted\\\" triangle\"" in json)
         assertTrue("\"byteLength\": 68" in json)
     }
@@ -55,35 +102,23 @@ class DesktopAssetTest {
              "images":[{"uri":"..\/textures/base%20color.png"}],
              "buffers":[{"byteLength":6,"uri" : "./chair.bin"}]}
         """.trimIndent()
-        val jar = File.createTempFile("sceneview-compose-assets", ".jar")
-        try {
-            JarOutputStream(jar.outputStream()).use { out ->
-                mapOf(
-                    "models/chair/chair.gltf" to gltf.encodeToByteArray(),
-                    "models/chair/chair.bin" to bin,
-                    "models/textures/base color.png" to texture,
-                ).forEach { (name, bytes) ->
-                    out.putNextEntry(JarEntry(name))
-                    out.write(bytes)
-                    out.closeEntry()
-                }
-            }
-            URLClassLoader(arrayOf(jar.toURI().toURL()), null).use { jarLoader ->
-                val (image, buffer) = embedded(loadDesktopAsset("models/chair/chair.gltf", jarLoader))
-                assertEquals("image/png", image.first)
-                assertContentEquals(texture, image.second)
-                assertContentEquals(bin, buffer.second)
-            }
-        } finally {
-            jar.delete()
-        }
+        val prepared = loadFromJar(
+            "models/chair/chair.gltf",
+            "models/chair/chair.gltf" to gltf.encodeToByteArray(),
+            "models/chair/chair.bin" to bin,
+            "models/textures/base color.png" to texture,
+        )
+        val (image, buffer) = embedded(prepared)
+        assertEquals("image/png", image.first)
+        assertContentEquals(texture, image.second)
+        assertContentEquals(bin, buffer.second)
     }
 
     @Test
     fun aMissingSiblingFailsWithItsPath() {
         val gltf = """{"buffers":[{"uri":"absent.bin"}]}""".encodeToByteArray()
         val error = assertFailsWith<IllegalArgumentException> {
-            inlineExternalResources(gltf) { throw IllegalArgumentException("Classpath asset not found: $it") }
+            prepareDesktopModel(gltf) { throw IllegalArgumentException("Classpath asset not found: $it") }
         }
         assertTrue("absent.bin" in error.message.orEmpty())
     }
@@ -96,43 +131,53 @@ class DesktopAssetTest {
              "nodes":[{"name":"uri"},{"name":"\"uri\": \"not-a-key.bin\""}]}
         """.trimIndent().encodeToByteArray()
 
-        assertSame(gltf, inlineExternalResources(gltf) { error("nothing to read, asked for '$it'") })
+        assertSame(gltf, prepareDesktopModel(gltf) { error("nothing to read, asked for '$it'") })
     }
 
     @Test
-    fun aGlbAssetIsReturnedAsIs() {
-        // "glTF" magic, then a body that happens to contain a relative "uri".
-        val glb = "glTF".encodeToByteArray() + byteArrayOf(2, 0, 0, 0) +
-            """{"buffers":[{"uri":"never-read.bin"}]}""".encodeToByteArray()
-        val jar = File.createTempFile("sceneview-compose-glb", ".jar")
-        try {
-            JarOutputStream(jar.outputStream()).use { out ->
-                out.putNextEntry(JarEntry("model.glb"))
-                out.write(glb)
-                out.closeEntry()
-            }
-            URLClassLoader(arrayOf(jar.toURI().toURL()), null).use { jarLoader ->
-                assertContentEquals(glb, loadDesktopAsset("model.glb", jarLoader))
-            }
-        } finally {
-            jar.delete()
-        }
+    fun aBundledGlbIsPassedThrough() {
+        val glb = glb("""{"buffers":[{"byteLength":4}],"images":[{"uri":"external.png"}]}""", byteArrayOf(0, 1, 2, 3))
+        assertSame(glb, prepareDesktopModel(glb) { error("Unexpected lookup for $it") })
+    }
+
+    private fun glb(json: String, bin: ByteArray): ByteArray {
+        val bytes = json.encodeToByteArray()
+        val padding = (4 - bytes.size % 4) % 4
+        val size = 20 + bytes.size + padding + 8 + bin.size
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("glTF".encodeToByteArray())
+            putInt(2)
+            putInt(size)
+            putInt(bytes.size + padding)
+            putInt(0x4e4f534a)
+            put(bytes)
+            repeat(padding) { put(0x20.toByte()) }
+            putInt(bin.size)
+            putInt(0x004e4942)
+            put(bin)
+        }.array()
     }
 
     @Test
     fun aUriClimbingOutOfTheAssetsIsRefused() {
         assertFailsWith<IllegalArgumentException> {
-            val jar = File.createTempFile("sceneview-compose-escape", ".jar")
-            try {
-                JarOutputStream(jar.outputStream()).use { out ->
-                    out.putNextEntry(JarEntry("model.gltf"))
-                    out.write("""{"buffers":[{"uri":"../outside.bin"}]}""".encodeToByteArray())
+            loadFromJar("model.gltf", "model.gltf" to """{"buffers":[{"uri":"../outside.bin"}]}""".encodeToByteArray())
+        }
+    }
+
+    private fun loadFromJar(path: String, vararg entries: Pair<String, ByteArray>): ByteArray {
+        val jar = File.createTempFile("sceneview-compose-assets", ".jar")
+        try {
+            JarOutputStream(jar.outputStream()).use { out ->
+                for ((name, bytes) in entries) {
+                    out.putNextEntry(JarEntry(name))
+                    out.write(bytes)
                     out.closeEntry()
                 }
-                URLClassLoader(arrayOf(jar.toURI().toURL()), null).use { loadDesktopAsset("model.gltf", it) }
-            } finally {
-                jar.delete()
             }
+            return URLClassLoader(arrayOf(jar.toURI().toURL()), null).use { loadDesktopAsset(path, it) }
+        } finally {
+            jar.delete()
         }
     }
 }

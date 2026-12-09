@@ -1,26 +1,158 @@
 package io.github.sceneview.compose
 
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ThreadContextElement
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.CookieHandler
+import java.net.CookieManager
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModelDownloadTest {
+
+    @Test
+    fun downloadPermitsRespectTheIoLimitAndTheDesktopCeiling() {
+        assertEquals(4, downloadPermits("4").availablePermits)
+        assertEquals(64, downloadPermits("128").availablePermits)
+        assertEquals(64, downloadPermits(null).availablePermits)
+    }
+
+    @Test
+    fun aThirdDownloadWaitsForAnActiveBodyToFinish() = runBlocking {
+        val permits = downloadPermits("2")
+        val requests = Channel<HttpExchange>(Channel.UNLIMITED)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/model.glb") { exchange ->
+            exchange.sendResponseHeaders(200, 1)
+            requests.trySend(exchange)
+        }
+        server.start()
+        try {
+            withTimeout(5_000) {
+                val downloads = List(3) {
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        fetchDesktopModelBytes("http://127.0.0.1:${server.address.port}/model.glb", permits)
+                    }
+                }
+                val first = requests.receive()
+                val second = requests.receive()
+                assertEquals(0, permits.availablePermits)
+                assertNull(withTimeoutOrNull(250) { requests.receive() }, "a third connection opened at capacity")
+
+                first.use { it.responseBody.write(1) }
+                val third = requests.receive()
+                second.use { it.responseBody.write(1) }
+                third.use { it.responseBody.write(1) }
+                for (download in downloads) assertContentEquals(byteArrayOf(1), download.await())
+                assertEquals(2, permits.availablePermits)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun cancellingAStalledHttpBodyClosesTheConnection() = runBlocking {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val threads = DownloadThreads()
+            val download = async(Dispatchers.IO + threads) {
+                fetchDesktopModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
+            }
+            server.accept().use { socket ->
+                socket.soTimeout = 5_000
+                val request = socket.getInputStream().bufferedReader()
+                while (!request.readLine().isNullOrEmpty()) { /* consume request headers */ }
+                socket.getOutputStream().write(
+                    "HTTP/1.1 200 OK\r\nContent-Length: 10000\r\n\r\nx".encodeToByteArray(),
+                )
+                // Wait for the body read. Cancelling during connect or header parsing would
+                // also close the old JDK connection and give this regression a false pass.
+                withTimeout(5_000) {
+                    while (!threads.isReadingBody()) delay(10)
+                    download.cancelAndJoin()
+                }
+                assertTrue(download.isCancelled)
+                assertEquals(-1, request.read(), "the server should see the client close the socket")
+            }
+        }
+    }
+
+    /** Track the threads running this download across dispatcher switches, including virtual threads. */
+    private class DownloadThreads : AbstractCoroutineContextElement(Key), ThreadContextElement<Boolean> {
+        companion object Key : CoroutineContext.Key<DownloadThreads>
+
+        private val threads = CopyOnWriteArraySet<Thread>()
+
+        override fun updateThreadContext(context: CoroutineContext): Boolean = threads.add(Thread.currentThread())
+
+        override fun restoreThreadContext(context: CoroutineContext, oldState: Boolean) {
+            if (oldState) threads.remove(Thread.currentThread())
+        }
+
+        fun isReadingBody(): Boolean = threads.any { thread ->
+            val stack = thread.stackTrace
+            stack.any { it.methodName == "readModelBytes" } && stack.any { it.methodName == "read" }
+        }
+    }
+
+    @Test
+    fun sendsTheSessionCookieForTheModelUrl() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val url = URI("http://127.0.0.1:${server.address.port}/models/chair.glb")
+        val body = byteArrayOf(1, 2, 3)
+        server.createContext(url.path) { exchange ->
+            exchange.use {
+                if (it.requestHeaders.getFirst("Cookie") == "session=signed-in") {
+                    it.sendResponseHeaders(200, body.size.toLong())
+                    it.responseBody.write(body)
+                } else {
+                    it.sendResponseHeaders(401, -1)
+                }
+            }
+        }
+        val previous = CookieHandler.getDefault()
+        try {
+            server.start()
+            val cookies = CookieManager()
+            cookies.put(url, mapOf("Set-Cookie" to listOf("session=signed-in; Path=/models/")))
+            CookieHandler.setDefault(cookies)
+            assertContentEquals(body, fetchDesktopModelBytes(url.toString()))
+        } finally {
+            CookieHandler.setDefault(previous)
+            server.stop(0)
+        }
+    }
 
     @Test
     fun readsTheWholeStream() = runBlocking {

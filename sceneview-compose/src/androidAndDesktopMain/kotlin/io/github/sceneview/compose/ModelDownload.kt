@@ -1,12 +1,14 @@
 package io.github.sceneview.compose
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -25,8 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Cancellable: a blocking socket read does not see coroutine cancellation by itself, so
  * replacing the model or leaving the viewer used to let the old download run to its end,
  * holding network and up to [MAX_MODEL_BYTES] of heap for a result nobody would read.
- * Cancelling the calling coroutine now disconnects the connection — which unblocks a read
- * in progress — and the loop checks for cancellation before every chunk.
+ * Cancellation interrupts the reader and disconnects the HTTP connection. The loop
+ * also checks for cancellation before every chunk.
  *
  * Shared by the Android and desktop actuals — one implementation, one cap.
  */
@@ -44,33 +46,33 @@ internal suspend fun fetchModelBytes(url: String): ByteArray {
 
     return try {
         closingOnCancellation(close = connection::disconnect) {
-            // Refuse an oversized body before reading a single byte, when the server
-            // announces one. The streaming check in readModelBytes is the real guard
-            // (Content-Length is a hint a hostile server can omit or lie about), but
-            // honouring it costs nothing and turns the common case into an instant,
-            // allocation-free refusal.
-            val announced = connection.contentLengthLong
-            require(announced <= MAX_MODEL_BYTES) {
-                "Model at $url declares $announced bytes, over the ${MAX_MODEL_BYTES shr 20} MB limit"
+            runInterruptible(modelDownloadDispatcher) {
+                val status = connection.responseCode
+                if (status !in 200..299) throw IOException("HTTP $status downloading $url")
+                val announced = connection.contentLengthLong
+                require(announced <= MAX_MODEL_BYTES) {
+                    "Model at $url declares $announced bytes, over the ${MAX_MODEL_BYTES shr 20} MB limit"
+                }
+                connection.inputStream.use { readModelBytes(it, url) }
             }
-
-            connection.inputStream.use { stream -> readModelBytes(stream, url) }
         }
     } finally {
         connection.disconnect()
     }
 }
 
+internal expect val modelDownloadDispatcher: CoroutineDispatcher
+
 /**
  * Reads [stream] to its end under the [MAX_MODEL_BYTES] cap, checking for cancellation
  * before every chunk: a server that keeps sending cannot keep a cancelled download alive
  * for longer than one read.
  */
-internal suspend fun readModelBytes(stream: InputStream, url: String): ByteArray {
+internal fun CoroutineScope.readModelBytes(stream: InputStream, url: String): ByteArray {
     val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
     val out = ByteArrayOutputStream()
     while (true) {
-        currentCoroutineContext().ensureActive()
+        ensureActive()
         val read = stream.read(buffer)
         if (read < 0) break
         require(out.size() + read <= MAX_MODEL_BYTES) {
@@ -89,7 +91,7 @@ internal suspend fun readModelBytes(stream: InputStream, url: String): ByteArray
  * The `IOException` that closing provokes is reported as the cancellation it is, never
  * as a network error. [close] is not called when [block] ends by itself.
  */
-internal suspend fun <T> closingOnCancellation(close: () -> Unit, block: suspend () -> T): T =
+internal suspend fun <T> closingOnCancellation(close: () -> Unit, block: suspend CoroutineScope.() -> T): T =
     coroutineScope {
         val finished = AtomicBoolean(false)
         // Dispatchers.IO, explicitly: the caller's thread is the one blocked in the read,
