@@ -126,10 +126,9 @@ No install, credentials, deployment or live network is needed. Tests inject
 Sketchfab responses, the Cache API and the per-IP limiter. CI runs the same
 command. Android's MockWebServer cancellation/retry/download tests and iOS's
 URLProtocol tests simulate the public proxy and assert no client Authorization
-header. The existing Android PR CI runs the JVM suites; `sketchfab-ios-ci.yml`
-builds the iOS app and runs only the four offline Sketchfab test classes on a
-hosted macOS runner. App builds and app test execution were not run on the
-disk-constrained development Mac.
+header. The Android PR CI runs the JVM suites, and `ios-unit-tests.yml` runs the iOS
+demo's `SceneViewDemoTests`, Sketchfab classes included, on PRs that touch
+`samples/ios-demo/`.
 
 The legacy device-QA scripts outside this directory may still mark their
 key-gated Sketchfab sub-leg as skipped without the removed GitHub secret. The

@@ -34,4 +34,4 @@ jobs:
           node-version: 22
       - name: Test with simulated Sketchfab, Cache API and per-IP limiter
         working-directory: tools/sketchfab-proxy
-        run: node --test
+        run: npm test
