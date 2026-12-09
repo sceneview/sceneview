@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generatePythonSidecar } from "./python-sidecar.js";
+import { generatePythonSidecar, pythonStringLiteral } from "./python-sidecar.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,6 +61,16 @@ describe("generatePythonSidecar", () => {
     it("rejects an empty recordingName", () => {
         expect(() => generatePythonSidecar({ recordingName: "  " })).toThrow(/cannot be empty/i);
     });
+    it("rejects a port that is not an integer instead of writing it as code", () => {
+        for (const port of ["9876\nimport os", 9876.5, Number.NaN]) {
+            expect(() => generatePythonSidecar({ port: port })).toThrow(/Invalid port/);
+        }
+    });
+    it("rejects a shareBaseUrl that could leave the docstring or its literal", () => {
+        for (const shareBaseUrl of ['https://a.dev/"""', "https://a.dev/\\", "https://a.dev/\nx"]) {
+            expect(() => generatePythonSidecar({ shareBaseUrl })).toThrow(/shareBaseUrl cannot contain/);
+        }
+    });
     it("dispatches all 5 event types", () => {
         const src = generatePythonSidecar();
         expect(src).toContain('kind == "camera_pose"');
@@ -68,6 +78,50 @@ describe("generatePythonSidecar", () => {
         expect(src).toContain('kind == "point_cloud"');
         expect(src).toContain('kind == "anchor"');
         expect(src).toContain('kind == "hit_result"');
+    });
+});
+/** Parses a generated script with Python's own parser and reads its constants back. */
+function parseWithPython(source) {
+    const result = spawnSync("python3", [
+        "-c",
+        [
+            "import ast, json, sys",
+            "tree = ast.parse(sys.stdin.read())",
+            "wanted = ('APPLICATION_ID', 'SHARE_BASE_URL', 'PORT')",
+            "print(json.dumps({n.targets[0].id: ast.literal_eval(n.value) for n in tree.body",
+            "    if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', None) in wanted}))",
+        ].join("\n"),
+    ], { input: source, encoding: "utf8" });
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    return JSON.parse(result.stdout);
+}
+describe("recordingName is data, never Python code", () => {
+    const names = [
+        'Salon "Nord"',
+        "back\\slash",
+        "trailing backslash\\",
+        "line one\nline two\r\nline three",
+        `quotes ' " """ and \\" mixed`,
+        '"\nimport os\nos.system("true")\n#',
+        "tab\there \u0000 nul",
+        "Séjour 客厅 \u2028 🛋️",
+        "${not} {a} %s template",
+    ];
+    for (const name of names) {
+        it(`generates a script Python parses for ${JSON.stringify(name)}`, () => {
+            const parsed = parseWithPython(generatePythonSidecar({ recordingName: name }));
+            expect(parsed.APPLICATION_ID).toBe(name);
+            expect(parsed.PORT).toBe(9876);
+            expect(parsed.SHARE_BASE_URL).toBe("https://sceneview.dev/rerun/");
+        });
+    }
+    it("keeps the literal on one ASCII line", () => {
+        const literal = pythonStringLiteral('a"b\\c\nd é 🛋');
+        expect(literal).toBe('"a\\"b\\\\c\\u000ad \\u00e9 \\U0001f6cb"');
+    });
+    it("leaves an ordinary name readable", () => {
+        expect(pythonStringLiteral("robot-lab")).toBe('"robot-lab"');
     });
 });
 describe("local save protocol (sample and generated sidecars)", () => {
