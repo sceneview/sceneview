@@ -295,11 +295,8 @@ codex plugin marketplace add .
 ```
 
 [AGENTS.md](AGENTS.md) carries the rules a delegated Codex session must respect — it
-implements, investigates and critiques, but does not own version control. Maintainers
-delegate through `.claude/scripts/codex-delegate.sh` (`ask` · `review` ·
-`implement --new-worktree`) rather than a raw `codex` invocation, so a delegation always
-lands in its own worktree with the repository conventions attached. Commits, merges and
-releases stay with the lead session.
+implements, investigates and critiques, but does not own version control: commits,
+merges and releases stay with the maintainers.
 
 ---
 

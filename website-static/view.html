@@ -23,11 +23,11 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>Open a 3D model from a link — SceneView</title>
-  <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser; .glb and .gltf files also open in AR on Android phones. Free, no upload, no account.">
+  <meta name="description" content="Open a .glb, .gltf or .3mf model from any https link, in 3D in the browser, then in AR on Android with the free 3D AR Viewer app. Free, no upload, no account.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/view">
   <meta property="og:title" content="SceneView 3D Viewer — open a 3D model from a link">
-  <meta property="og:description" content="Paste the link of a .glb, .gltf or .3mf file and see it in 3D, then in AR on an Android phone.">
+  <meta property="og:description" content="Paste the link of a .glb, .gltf or .3mf file and see it in 3D, then in AR on an Android phone with 3D AR Viewer.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/view">
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
@@ -70,7 +70,7 @@
         <div class="page-intro">
           <p class="crumbs"><a href="/demos/">All demos</a></p>
           <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
-          <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. A .glb or .gltf file also opens in AR on Android phones; iPhone and iPad need a USDZ copy.</p>
+          <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. On Android, open it in AR with the free 3D AR Viewer app; iPhone and iPad need a USDZ copy.</p>
 
           <form id="vp-form" class="vp-form" novalidate>
             <label for="vp-input" class="vp-sr">Link to a 3D model</label>
@@ -91,7 +91,7 @@
         </div>
 
         <h2 class="vp-section-title">Or open a sample model</h2>
-        <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR on an Android phone.</p>
+        <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR with the 3D AR Viewer app on Android.</p>
         <section aria-labelledby="vp-featured">
           <h3 id="vp-featured" class="vp-cat-title">Featured models</h3>
           <ul class="vp-samples">
@@ -312,7 +312,7 @@
 
         <div id="vp-qr" class="vp-qr card" hidden>
           <div class="vp-qr__code" id="vp-qr-code" aria-hidden="true"></div>
-          <p><strong>Scan with your phone</strong>This link opens the same model on your phone, where you can place it in your room in AR.</p>
+          <p><strong>Scan with your phone</strong>This link opens the same model on your phone. On Android, the 3D AR Viewer app places it in your room in AR.</p>
         </div>
 
         <div class="vp-footnote">
@@ -935,12 +935,12 @@
 
     // "View in AR". sceneview-web's WebXR AR (ARSceneView) is a Kotlin/JS API and is not
     // exported by the script-tag bundle, so the page hands the model to the platform's
-    // own AR viewer: Quick Look on iOS (needs a USDZ), Scene Viewer on Android (reads
-    // .glb/.gltf itself), and a QR code on desktop to continue on a phone.
+    // own AR viewer: Quick Look on iOS (needs a USDZ), the 3D AR Viewer app on Android
+    // (wired by wireArmv; Google's Scene Viewer intent closes on open since October 2026,
+    // google/model-viewer#5210), and a QR code on desktop to continue on a phone.
     function wireAr(share) {
       var arButton = $('vp-ar');
       var note = $('vp-ar-note');
-      var sceneViewerFormat = format === 'glb' || format === 'gltf';
 
       if (isIOS) {
         if (usdzUrl) {
@@ -960,17 +960,8 @@
       }
 
       if (isAndroid) {
-        if (sceneViewerFormat) {
-          arButton.hidden = false;
-          arButton.addEventListener('click', function () {
-            var file = 'https://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(modelUrl.href) +
-              '&mode=ar_preferred&title=' + encodeURIComponent(fileName);
-            location.href = 'intent://' + file.replace(/^https:\/\//, '') +
-              '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;' +
-              'action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end;';
-          });
-        } else {
-          setNote('Google’s AR viewer only reads .glb and .gltf. Open this .3mf in 3D AR Viewer below.');
+        if (modelUrl.protocol !== 'https:') {
+          setNote('AR on Android opens the model from its https link in the 3D AR Viewer app.');
         }
         return;
       }
@@ -1013,6 +1004,8 @@
       var a = $('vp-armv');
       a.href = 'intent://' + link + '#Intent;scheme=https;package=' + ARMV_PACKAGE +
         ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+      // The only AR path on Android, so it takes the primary style.
+      a.className = a.className.replace('vp-btn--tonal', 'vp-btn--primary');
       a.hidden = false;
     }
   })();

@@ -140,8 +140,8 @@ More: [Web quickstart](quickstart-web.md).
 ## When SceneView is not the right tool
 
 - A full game: use Unity or Unreal.
-- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Google's Scene Viewer
-  intent or Apple's Quick Look is enough.
+- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Apple's Quick Look on
+  iPhone and iPad, or a web viewer such as `<model-viewer>` with WebXR on Android, is enough.
 - Control of the render pipeline itself: use Filament or RealityKit directly.
 
 ## For AI assistants

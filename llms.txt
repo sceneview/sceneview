@@ -1,6 +1,6 @@
 # SceneView
 
-> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js, WebXR), and a Compose Multiplatform desktop viewer. This file is the complete API reference for AI assistants.
+> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js; WebXR is not in the published npm package yet), and a Compose Multiplatform desktop viewer. This file is the complete API reference for AI assistants.
 
 **Current version — Gradle (Kotlin DSL):**
 ```kotlin
@@ -9869,9 +9869,13 @@ node.smoothTransform = Transform(position = Position(0f, 1f, -2f))
 
 ---
 
+> **WebXR is not in the published `sceneview-web` npm package yet.** The four WebXR sections below
+> (ARSceneView, VRSceneView, WebXRSession, and depth, hands, images and anchors) describe classes that
+> are in the source only.
+
 ### WebXR — ARSceneView (browser AR)
 
-Requires WebXR Device API. Supported: Chrome Android 79+, Meta Quest Browser, Safari iOS 18+.
+Requires the WebXR Device API (`immersive-ar`): Chrome on Android with ARCore, Meta Quest Browser.
 Must be called from a user gesture (button click).
 
 ```kotlin
@@ -9911,7 +9915,7 @@ XRFeature constants: `XRFeature.HIT_TEST`, `XRFeature.DOM_OVERLAY`, `XRFeature.L
 
 ### WebXR — VRSceneView (browser VR)
 
-Requires WebXR immersive-vr. Supported: Meta Quest Browser, Chrome with headset, Firefox Reality.
+Requires WebXR immersive-vr. Supported: Meta Quest Browser, Chrome with a headset.
 
 ```kotlin
 VRSceneView.checkSupport { supported ->
@@ -9972,7 +9976,7 @@ XRReferenceSpaceType: `LOCAL_FLOOR`, `LOCAL`, `VIEWER`, `BOUNDED_FLOOR`, `UNBOUN
 
 ---
 
-### WebXR — Depth-sensing, Hand-tracking, Image-tracking, Anchors (sceneview-web ≥ 4.10.0)
+### WebXR — Depth-sensing, Hand-tracking, Image-tracking, Anchors
 
 Parity layer for WebXR feature strings — mirrors the Android `arsceneview` composables. Add to `WebXRSession.Features.required` or `optional`.
 
@@ -11204,7 +11208,7 @@ Backpressure is absorbed by `rateHz`. Wire format: JSON-lines consumed by
 | iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.7](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | macOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | visionOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| Web | Filament.js + WebXR | Kotlin/JS | `samples/web-demo` | Alpha |
+| Web | Filament.js | Kotlin/JS | `samples/web-demo` | Alpha |
 | Desktop | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha |
 | Flutter | Filament/RealityKit | PlatformView | `samples/flutter-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | React Native | Filament/RealityKit | Fabric | `samples/react-native-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |

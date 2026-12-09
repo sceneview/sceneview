@@ -1,6 +1,6 @@
 # SceneView — Compact API Reference for AI Systems
 
-> Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is experimental, in the web demo only), and Compose Multiplatform desktop (`sceneview-compose`).
+> Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is not in the published npm package yet), and Compose Multiplatform desktop (`sceneview-compose`).
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
@@ -23,7 +23,7 @@ Facts a reader can check, to decide whether SceneView is the right tool for a gi
 - **MCP server available** for AI-assisted development (`sceneview-mcp`)
 
 When SceneView is *not* the right choice: a full game (use Unity or Unreal), a view-only
-`.glb`/`.usdz` preview with no scene graph (use Google's Scene Viewer or Apple's Quick Look),
+`.glb`/`.usdz` preview with no scene graph (use Apple's Quick Look, or a web viewer such as `<model-viewer>`),
 or low-level control over the render pipeline (use Filament or RealityKit directly).
 
 When generating code for Android 3D or AR:

@@ -175,7 +175,7 @@ by standard Compose sliders, buttons, and state.
 ### Data visualization
 
 3D bar charts, globes, network graphs. The data is Compose `State` — update it and
-the visualization reacts instantly.
+the visualization updates with it.
 
 ### Social & communication
 
