@@ -78,17 +78,24 @@
       window.__homeDemo = {viewer, get model() {return model;}};
     } catch {status.textContent = 'The 3D preview is unavailable. Try the Playground or Android demo.';}
   }
-  // Desktop starts only on entry; constrained devices only after the gate's button.
-  if (SVSceneGate.still()) start();
-  else {
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); start(); }
+  let observer;
+  function observeEntry() {
+    if (started || disposed || observer) return;
+    observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        observer = null;
+        start();
+      }
     });
     observer.observe(slot);
-    window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
   }
+  // Desktop starts only on entry; constrained devices only after the gate's button.
+  if (SVSceneGate.still()) start();
+  else observeEntry();
   const onPageHide = event => {
     if (disposed) return;
+    if (observer) { observer.disconnect(); observer = null; }
     if (event?.persisted) {
       if (viewer && typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(false);
       return;
@@ -98,9 +105,14 @@
     disposed = true; generation++; resize?.disconnect(); viewer?.dispose();
   };
   const onPageShow = event => {
-    if (!event?.persisted || disposed || !viewer) return;
-    fit();
-    if (typeof viewer.requestRender === 'function') viewer.requestRender();
+    if (!event?.persisted || disposed) return;
+    if (viewer) {
+      fit();
+      if (typeof viewer.requestRender === 'function') viewer.requestRender();
+    } else if (!started) {
+      if (SVSceneGate.still()) start();
+      else observeEntry();
+    }
   };
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('pageshow', onPageShow);

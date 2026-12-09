@@ -173,16 +173,7 @@
     // Frame time: the gap between drawn frames. The steady figure is read over 5 s once
     // the scene is complete.
     function trackFrames(sv) {
-      var last = 0, gaps = [], steady = null;
-      sv.onFrame(function () {
-        var now = performance.now();
-        if (last) {
-          gaps.push(now - last);
-          if (gaps.length > 120) gaps.shift();
-          if (steady) steady.push(now - last);
-        }
-        last = now;
-      });
+      var last = 0, gaps = [], steady = null, retrySteadyOnFrame = false;
       function pct(a, p) {
         if (!a || !a.length) return null;
         var s = a.slice().sort(function (x, y) { return x - y; });
@@ -196,7 +187,8 @@
         set('l-frame', med.toFixed(1) + ' ms', (1000 / med).toFixed(0) + ' fps, p95 ' + p95.toFixed(1) + ' ms' +
           (lab.frames && lab.frames.fps != null ? ' · steady ' + lab.frames.fps + ' fps' : ''));
       }, 500);
-      return function startSteady() {
+      function startSteady() {
+        retrySteadyOnFrame = false;
         steady = [];
         var t0 = performance.now();
         setTimeout(function () {
@@ -212,14 +204,15 @@
               p95Ms: null
             };
             steady = null;
-            if (typeof document.addEventListener === 'function') {
+            retrySteadyOnFrame = true;
+            if (typeof document.addEventListener === 'function' && document.hidden) {
               var onVisible = function () {
                 if (!document.hidden) {
                   document.removeEventListener('visibilitychange', onVisible);
-                  startSteady();
+                  if (retrySteadyOnFrame) startSteady();
                 }
               };
-              if (document.hidden) document.addEventListener('visibilitychange', onVisible);
+              document.addEventListener('visibilitychange', onVisible);
             }
             return;
           }
@@ -232,7 +225,18 @@
           };
           steady = null;
         }, 5000);
-      };
+      }
+      sv.onFrame(function () {
+        var now = performance.now();
+        if (last) {
+          gaps.push(now - last);
+          if (gaps.length > 120) gaps.shift();
+          if (steady) steady.push(now - last);
+        }
+        last = now;
+        if (retrySteadyOnFrame) startSteady();
+      });
+      return startSteady;
     }
 
     window.addEventListener('DOMContentLoaded', function () { SVSceneGate.run('stage', function () {
