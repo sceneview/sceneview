@@ -291,6 +291,8 @@ jobs:
               - '.github/workflows/ar-emulator.yml'
               - 'gradle/libs.versions.toml'
               - 'arsceneview/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/ar/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/**'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/*A[Rr]*.kt'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/Rerun*.kt'
               - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAsk*.kt'
@@ -306,6 +308,7 @@ jobs:
               - '.claude/scripts/ar-*.sh'
               - '.claude/scripts/ar-*.py'
               - '.claude/scripts/sideload-arcore.sh'
+              - 'tools/test_ar_replay_reporting.py'
             # `web` gates the Gradle Kotlin/JS build of the sceneview-web
             # library, website viewer colour regressions and the desktop-demo
             # compile (#2540) that live in the same job. samples/web-demo is a

@@ -66,6 +66,8 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
+      - name: Test replay summary and verdict reporting
+        run: python3 -m unittest discover -s tools -p 'test_ar_replay_reporting.py' -v
       # Five shards of five or six demos: each boots its own emulator (~3 min)
       # and replays its demos at about one frame a second under `guest`.
       - name: Plan the shards

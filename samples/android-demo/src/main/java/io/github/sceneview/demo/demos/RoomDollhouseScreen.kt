@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
+
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -214,12 +216,12 @@ internal fun RoomDollhouseScreen(
     }
     // Only the AR view needs the camera: the 3D view, the list and the messages never ask.
     val camera = rememberArCameraPermission()
-    LaunchedEffect(state.phase, availability, inRoom, camera.granted) {
+    LaunchedEffect(state.phase, availability, inRoom, camera.granted, arPlaybackDataset) {
         // No camera yet is a permission card, not a camera that failed to start.
         val starting = inRoom && camera.granted
         if (starting && state.phase == PlacementPhase.INITIALIZING && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            state.cameraFailed()
+            state.onCameraStartupTimeout(replaying = arPlaybackDataset != null)
         }
     }
     fun reset() {

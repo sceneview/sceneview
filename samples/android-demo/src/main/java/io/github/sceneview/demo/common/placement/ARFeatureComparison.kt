@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
+
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -105,13 +107,14 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported) {
+    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported, playback) {
         val awaitingFirstFrame = !cameraReady && !cameraFailed
         if (awaitingFirstFrame && control.supported != false && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            startupTimedOut = true
-            cameraFailed = true
-            state.cameraFailed()
+            if (state.onCameraStartupTimeout(replaying = playback != null)) {
+                startupTimedOut = true
+                cameraFailed = true
+            }
         }
     }
     // Depth/semantics acquisition remains configured. These setters safely swap the

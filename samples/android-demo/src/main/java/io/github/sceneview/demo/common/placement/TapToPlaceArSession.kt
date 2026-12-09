@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
+
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
 import io.github.sceneview.demo.telemetry.ArFunnelLog
@@ -460,10 +462,11 @@ fun BoxScope.TapToPlaceStatusOverlays(
     // has no affordance at all unless this one speaks. Leaving INITIALIZING cancels the
     // timer; an ARCore-unsupported device keeps the SDK's own explanation instead.
     val initializing = state.phase == PlacementPhase.INITIALIZING
-    LaunchedEffect(initializing, state.arCoreAvailability) {
+    val replaying = rememberArPlaybackDataset() != null
+    LaunchedEffect(initializing, state.arCoreAvailability, replaying) {
         if (!initializing || state.arCoreAvailability != null) return@LaunchedEffect
         delay(PLACEMENT_STARTUP_STALL_MS)
-        state.controller.cameraFailed()
+        state.controller.onCameraStartupTimeout(replaying = replaying)
         state.phase = state.controller.phase
     }
 
