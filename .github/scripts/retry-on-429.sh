@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Run a command; rerun it only when it failed on an HTTP 429 from a Maven
-# repository, at most RETRY_429_ATTEMPTS runs in all.
+# repository, or when a Gradle plugin could not be resolved before any project
+# task ran, at most RETRY_429_ATTEMPTS runs in all.
+#
+# The plugin case (#5584): twice on 2026-12-09, `org.jetbrains.kotlin.android`
+# 2.4.21 was "not found in any of the following sources" after Gradle's own
+# five network attempts, and a plain rerun minutes later passed. It fails while
+# configuring the build, before compilation or tests, so a rerun cannot hide a
+# red test. A real typo in a plugin version still fails after the last run.
 #
 # Maven Central (repo.maven.apache.org, behind Cloudflare) rate-limits GitHub
 # runners. Gradle 9.9.2 counts 429 as transient, but its own retry did not
@@ -33,14 +40,20 @@ while :; do
   # Gradle's own failure line only: the dependency-resolution diagnostics
   # (setup-gradle) also print `status=429` for their probe, which must not
   # turn an unrelated resolution failure into a rerun.
-  if ! grep -q 'Received status code 429' "$log"; then
+  if grep -q 'Received status code 429' "$log"; then
+    reason="HTTP 429 from a Maven repository"
+  elif grep -q 'could not resolve plugin artifact' "$log" &&
+       [ "$(grep -E '^> Task :' "$log" | grep -cv '^> Task :buildSrc:')" = 0 ]; then
+    # Plugin resolution failed while configuring: no project task has run.
+    reason="a Gradle plugin could not be resolved"
+  else
     exit "$status"
   fi
   if [ "$run" -ge "$attempts" ]; then
-    echo "::error::A Maven repository still answered HTTP 429 after $run runs."
+    echo "::error::Still failing after $run runs: $reason."
     exit "$status"
   fi
-  echo "::warning::HTTP 429 from a Maven repository (run $run/$attempts); rerunning in ${wait_s}s."
+  echo "::warning::$reason (run $run/$attempts); rerunning in ${wait_s}s."
   sleep "$wait_s"
   wait_s=$((wait_s * 2))
   run=$((run + 1))
