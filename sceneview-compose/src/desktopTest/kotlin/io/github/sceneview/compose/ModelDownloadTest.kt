@@ -1,14 +1,20 @@
 package io.github.sceneview.compose
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -21,6 +27,35 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ModelDownloadTest {
+
+    @Test
+    fun cancellingAStalledHttpBodyClosesTheConnection() = runBlocking {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val reader = CompletableDeferred<Thread>()
+            val download = async(Dispatchers.IO) {
+                reader.complete(Thread.currentThread())
+                fetchModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
+            }
+            server.accept().use { socket ->
+                socket.soTimeout = 5_000
+                val request = socket.getInputStream().bufferedReader()
+                while (!request.readLine().isNullOrEmpty()) { /* consume request headers */ }
+                socket.getOutputStream().write(
+                    "HTTP/1.1 200 OK\r\nContent-Length: 10000\r\n\r\nx".encodeToByteArray(),
+                )
+                // Wait for the body read. Cancelling during connect or header parsing would
+                // also close the old JDK connection and give this regression a false pass.
+                val worker = reader.await()
+                withTimeout(5_000) {
+                    while (worker.stackTrace.none { it.methodName == "readModelBytes" }) delay(10)
+                    download.cancelAndJoin()
+                }
+                assertTrue(download.isCancelled)
+                assertEquals(-1, request.read(), "the server should see the client close the socket")
+            }
+        }
+    }
 
     @Test
     fun readsTheWholeStream() = runBlocking {

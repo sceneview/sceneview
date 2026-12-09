@@ -32,7 +32,7 @@ fun ModelScreen() {
     SceneViewer(
         model = ModelSource.Url("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb"),
         modifier = Modifier.fillMaxSize(),
-        onError = { error -> println("Model load failed: ${error.message}") },
+        onError = { error -> println("Model load failed: $error") },
     )
 }
 ```
@@ -40,6 +40,11 @@ fun ModelScreen() {
 The example model is the Khronos Toy Car (CC0). Use your own HTTPS GLB URL. Keep `onError` so a failed load can be distinguished from
 one still loading; replace the log with your app's error UI. Orbit, zoom, lighting,
 environments and model tap detection are part of the viewer subset.
+
+Desktop supports PNG, JPEG and KTX2 textures. For a model using
+`EXT_texture_webp`, include a supported fallback image or re-export its textures
+as PNG or JPEG. If a texture requires WebP, `SceneViewer` reports the texture
+index and supported formats through `onError`.
 
 ## Run the sample
 

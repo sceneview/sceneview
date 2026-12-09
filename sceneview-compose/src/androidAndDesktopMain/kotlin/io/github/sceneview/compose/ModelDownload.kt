@@ -7,11 +7,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -25,8 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Cancellable: a blocking socket read does not see coroutine cancellation by itself, so
  * replacing the model or leaving the viewer used to let the old download run to its end,
  * holding network and up to [MAX_MODEL_BYTES] of heap for a result nobody would read.
- * Cancelling the calling coroutine now disconnects the connection — which unblocks a read
- * in progress — and the loop checks for cancellation before every chunk.
+ * Cancelling the OkHttp call aborts a blocked transport read even after headers arrive.
+ * The loop also checks for cancellation before every chunk.
  *
  * Shared by the Android and desktop actuals — one implementation, one cap.
  */
@@ -36,30 +38,30 @@ internal suspend fun fetchModelBytes(url: String): ByteArray {
         "ModelSource.Url only accepts http and https, got '${uri.scheme}'"
     }
 
-    val connection = (uri.toURL().openConnection() as HttpURLConnection).apply {
-        connectTimeout = CONNECT_TIMEOUT_MS
-        readTimeout = READ_TIMEOUT_MS
-        instanceFollowRedirects = true
-    }
-
-    return try {
-        closingOnCancellation(close = connection::disconnect) {
+    val call = modelHttpClient.newCall(Request.Builder().url(url).build())
+    return closingOnCancellation(close = call::cancel) {
+        call.execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} downloading $url")
             // Refuse an oversized body before reading a single byte, when the server
             // announces one. The streaming check in readModelBytes is the real guard
             // (Content-Length is a hint a hostile server can omit or lie about), but
             // honouring it costs nothing and turns the common case into an instant,
             // allocation-free refusal.
-            val announced = connection.contentLengthLong
+            val announced = response.body.contentLength()
             require(announced <= MAX_MODEL_BYTES) {
                 "Model at $url declares $announced bytes, over the ${MAX_MODEL_BYTES shr 20} MB limit"
             }
 
-            connection.inputStream.use { stream -> readModelBytes(stream, url) }
+            readModelBytes(response.body.byteStream(), url)
         }
-    } finally {
-        connection.disconnect()
     }
 }
+
+private val modelHttpClient = OkHttpClient.Builder()
+    .connectTimeout(CONNECT_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    .readTimeout(READ_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    .followSslRedirects(false)
+    .build()
 
 /**
  * Reads [stream] to its end under the [MAX_MODEL_BYTES] cap, checking for cancellation

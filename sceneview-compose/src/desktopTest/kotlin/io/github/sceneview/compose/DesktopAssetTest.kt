@@ -1,7 +1,14 @@
 package io.github.sceneview.compose
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.URLClassLoader
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Base64
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
@@ -28,6 +35,70 @@ class DesktopAssetTest {
             .toList()
 
     @Test
+    fun metadataUrisNeverTriggerAClasspathLookup() {
+        val gltf = """
+            {"asset":{"version":"2.0"},"extras":{"uri":"catalog/item","images":[{"uri":"icon"}]},
+             "buffers":[{"uri":"data:application/octet-stream;base64,AA==","extras":{"uri":"catalog/buffer"}}],
+             "extensions":{"VENDOR_catalog":{"buffers":[{"uri":"catalog/mesh"}]}}}
+        """.trimIndent().encodeToByteArray()
+        assertSame(gltf, prepareDesktopModel(gltf) { error("unexpected classpath lookup for '$it'") })
+    }
+
+    @Test
+    fun anEmbeddedImageKeepsItsMimeType() {
+        val png = resource("models/multifile/textures/checker.png")
+        val gltf = """
+            {"images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"image/png"},
+                       {"uri":"signature"},{"mimeType":"image/png","uri":"misnamed.jpg"}]}
+        """.trimIndent().encodeToByteArray()
+        val names = mutableListOf<String>()
+        val images = embedded(prepareDesktopModel(gltf) {
+            names += it
+            png
+        })
+        assertEquals(listOf("checker.png", "declared", "signature", "misnamed.jpg"), names)
+        assertEquals(List(4) { "image/png" }, images.map { it.first })
+        images.forEach { assertContentEquals(png, it.second) }
+    }
+
+    @Test
+    fun aWebpTextureRequiresASupportedSourceOnDesktop() {
+        val gltf = """
+            {"asset":{"version":"2.0"},"extensionsUsed":["EXT_texture_webp"],
+             "textures":[{"extensions":{"EXT_texture_webp":{"source":0}}}],
+             "images":[{"uri":"checker.webp"}]}
+        """.trimIndent()
+        val error = assertFailsWith<IllegalArgumentException> {
+            prepareDesktopModel(gltf.encodeToByteArray()) { byteArrayOf() }
+        }
+        assertTrue("WebP" in error.message.orEmpty())
+        assertTrue("PNG" in error.message.orEmpty())
+
+        val bin = byteArrayOf(1, 2, 3, 4)
+        val directWebp = """{"textures":[{"source":0}],"images":[{"mimeType":"image/webp","bufferView":0}]}"""
+        assertFailsWith<IllegalArgumentException> { prepareDesktopModel(glb(directWebp, bin)) }
+
+        val withFallback = """
+            {"extensionsUsed":["EXT_texture_webp"],
+             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}],
+             "images":[{"mimeType":"image/webp","bufferView":0},{"mimeType":"image/png","bufferView":1}]}
+        """.trimIndent()
+        val prepared = prepareDesktopModel(glb(withFallback, bin))
+        val header = ByteBuffer.wrap(prepared).order(ByteOrder.LITTLE_ENDIAN)
+        val jsonLength = header.getInt(12)
+        assertEquals(prepared.size, header.getInt(8))
+        assertEquals(0, jsonLength % 4)
+        val json = Json.parseToJsonElement(prepared.decodeToString(20, 20 + jsonLength)).jsonObject
+        val texture = json.getValue("textures").jsonArray.single().jsonObject
+        assertEquals(1, texture.getValue("source").jsonPrimitive.int)
+        assertFalse("extensions" in texture)
+        assertFalse("extensionsUsed" in json)
+        assertEquals(bin.size, header.getInt(20 + jsonLength))
+        assertEquals(0x004e4942, header.getInt(24 + jsonLength))
+        assertContentEquals(bin, prepared.copyOfRange(28 + jsonLength, prepared.size))
+    }
+
+    @Test
     fun aMultiFileGltfAssetCarriesItsBufferAndItsTexture() {
         val gltf = loadDesktopAsset("models/multifile/triangle.gltf", loader)
 
@@ -40,9 +111,10 @@ class DesktopAssetTest {
         val json = gltf.decodeToString()
         assertFalse("triangle.bin" in json, "the external buffer URI is still there")
         assertFalse("textures/checker.png" in json, "the external texture URI is still there")
-        // Nothing else moved: the name with escaped quotes is intact.
-        assertTrue("\"name\": \"a \\\"quoted\\\" triangle\"" in json)
-        assertTrue("\"byteLength\": 68" in json)
+        val model = Json.parseToJsonElement(json).jsonObject
+        val node = model.getValue("nodes").jsonArray.single().jsonObject
+        assertEquals("a \"quoted\" triangle", node.getValue("name").jsonPrimitive.content)
+        assertEquals(68, model.getValue("buffers").jsonArray.single().jsonObject.getValue("byteLength").jsonPrimitive.int)
     }
 
     /** The packaged case: `.gltf`, `.bin` and texture are entries of an application JAR. */
@@ -83,7 +155,7 @@ class DesktopAssetTest {
     fun aMissingSiblingFailsWithItsPath() {
         val gltf = """{"buffers":[{"uri":"absent.bin"}]}""".encodeToByteArray()
         val error = assertFailsWith<IllegalArgumentException> {
-            inlineExternalResources(gltf) { throw IllegalArgumentException("Classpath asset not found: $it") }
+            prepareDesktopModel(gltf) { throw IllegalArgumentException("Classpath asset not found: $it") }
         }
         assertTrue("absent.bin" in error.message.orEmpty())
     }
@@ -96,14 +168,12 @@ class DesktopAssetTest {
              "nodes":[{"name":"uri"},{"name":"\"uri\": \"not-a-key.bin\""}]}
         """.trimIndent().encodeToByteArray()
 
-        assertSame(gltf, inlineExternalResources(gltf) { error("nothing to read, asked for '$it'") })
+        assertSame(gltf, prepareDesktopModel(gltf) { error("nothing to read, asked for '$it'") })
     }
 
     @Test
     fun aGlbAssetIsReturnedAsIs() {
-        // "glTF" magic, then a body that happens to contain a relative "uri".
-        val glb = "glTF".encodeToByteArray() + byteArrayOf(2, 0, 0, 0) +
-            """{"buffers":[{"uri":"never-read.bin"}]}""".encodeToByteArray()
+        val glb = glb("""{"buffers":[{"uri":"never-read.bin"}]}""", byteArrayOf(0, 1, 2, 3))
         val jar = File.createTempFile("sceneview-compose-glb", ".jar")
         try {
             JarOutputStream(jar.outputStream()).use { out ->
@@ -117,6 +187,24 @@ class DesktopAssetTest {
         } finally {
             jar.delete()
         }
+    }
+
+    private fun glb(json: String, bin: ByteArray): ByteArray {
+        val bytes = json.encodeToByteArray()
+        val padding = (4 - bytes.size % 4) % 4
+        val size = 20 + bytes.size + padding + 8 + bin.size
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("glTF".encodeToByteArray())
+            putInt(2)
+            putInt(size)
+            putInt(bytes.size + padding)
+            putInt(0x4e4f534a)
+            put(bytes)
+            repeat(padding) { put(0x20.toByte()) }
+            putInt(bin.size)
+            putInt(0x004e4942)
+            put(bin)
+        }.array()
     }
 
     @Test

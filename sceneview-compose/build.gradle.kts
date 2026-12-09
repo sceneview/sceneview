@@ -91,17 +91,21 @@ kotlin {
             implementation(kotlin("test"))
         }
 
-        // JVM family only — HttpURLConnection + the shared orbit math. iOS cannot
+        // JVM family only — model downloads and the shared orbit math. iOS cannot
         // see this set. Both androidMain and desktopMain compile it into their target.
         // `create` / `getByName` rather than the `by creating` / `by getting`
         // delegates: Gradle 9.6 deprecated those Kotlin-DSL property delegates.
         val androidAndDesktopMain = create("androidAndDesktopMain") {
             dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.okhttp)
+            }
         }
 
         getByName("desktopMain") {
             dependsOn(androidAndDesktopMain)
             dependencies {
+                implementation(libs.kotlinx.serialization.json)
                 // Renderer only — never `api`. Same guardrail as androidMain.
                 implementation(libs.filament.kmp.compose)
                 implementation(libs.filament.kmp.gltfio)
