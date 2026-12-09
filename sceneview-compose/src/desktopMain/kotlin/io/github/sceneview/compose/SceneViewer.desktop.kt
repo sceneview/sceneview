@@ -37,6 +37,8 @@ import io.github.erkko68.filament.utils.inverse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.util.Base64
 import kotlin.math.sqrt
 import io.github.erkko68.filament.compose.scene.CameraState as FilamentCameraState
 
@@ -267,19 +269,199 @@ private fun ModelSource.loadDescription(): String = when (this) {
 }
 
 private suspend fun loadModelBytes(model: ModelSource): ByteArray = when (model) {
-    is ModelSource.Asset -> withContext(Dispatchers.IO) { DesktopAssets.bytes(model.path) }
+    is ModelSource.Asset -> withContext(Dispatchers.IO) { loadDesktopAsset(model.path) }
     is ModelSource.Bytes -> model.bytes
     is ModelSource.Url -> withContext(Dispatchers.IO) { fetchModelBytes(model.url) }
 }
+
+/**
+ * Reads the classpath asset at [path], with the files it references.
+ *
+ * A GLB is returned as is. A `.gltf` is JSON that names its buffers and textures by
+ * relative URI, and filament-kmp loads a model from one byte array: it has no resolver
+ * for those names and refuses any that is not a `data:` URI. So the siblings are read
+ * here, from the asset's own folder on the classpath, and embedded into the JSON — which
+ * makes [ModelSource.Asset] resolve a multi-file model on desktop as it does on Android.
+ */
+internal fun loadDesktopAsset(
+    path: String,
+    loader: ClassLoader = DesktopAssets.classLoader(),
+): ByteArray {
+    val bytes = DesktopAssets.bytes(path, loader)
+    if (bytes.isGlb()) return bytes
+    val folder = path.removePrefix("/").substringBeforeLast('/', missingDelimiterValue = "")
+    return inlineExternalResources(bytes) { uri ->
+        DesktopAssets.bytes(resolveSibling(folder, uri), loader)
+    }
+}
+
+/**
+ * Replaces every relative `"uri"` of the glTF JSON [gltf] with a base64 `data:` URI of the
+ * bytes [readSibling] returns for it (the URI is passed percent-decoded). `data:` URIs and
+ * URIs with a scheme are left alone. Returns [gltf] itself when there is nothing to embed,
+ * which is also what happens to bytes that are not JSON at all.
+ */
+internal fun inlineExternalResources(
+    gltf: ByteArray,
+    readSibling: (uri: String) -> ByteArray,
+): ByteArray {
+    val json = gltf.decodeToString()
+    val out = StringBuilder()
+    var copied = 0
+    var index = 0
+    while (index < json.length) {
+        val value = nextUriValue(json, index) ?: break
+        index = value.last + 1
+        val uri = unescapeJson(json.substring(value.first, value.last))
+        if (uri.isEmpty() || RESOURCE_URI_SCHEME.containsMatchIn(uri)) continue
+        val encoded = Base64.getEncoder().encodeToString(readSibling(percentDecode(uri)))
+        out.append(json, copied, value.first)
+            .append("data:").append(mimeType(uri)).append(";base64,").append(encoded)
+        copied = value.last
+    }
+    if (copied == 0) return gltf
+    return out.append(json, copied, json.length).toString().encodeToByteArray()
+}
+
+/**
+ * The next string value of a `"uri"` key at or after [from], as the range between its
+ * quotes (`last` is the closing quote), or null when there is none. Walks the JSON string
+ * by string, so a quote or the word `uri` inside another string cannot be mistaken for it.
+ */
+private fun nextUriValue(json: String, from: Int): IntRange? {
+    var index = from
+    while (index < json.length) {
+        if (json[index] != '"') {
+            index++
+            continue
+        }
+        val end = stringEnd(json, index) ?: return null
+        val isUriKey = end - index == URI_KEY.length + 1 && json.startsWith(URI_KEY, index + 1)
+        index = end + 1
+        if (!isUriKey) continue
+        var cursor = skipWhitespace(json, index)
+        if (json.getOrNull(cursor) != ':') continue
+        cursor = skipWhitespace(json, cursor + 1)
+        if (json.getOrNull(cursor) != '"') continue
+        val valueEnd = stringEnd(json, cursor) ?: return null
+        return cursor + 1..valueEnd
+    }
+    return null
+}
+
+/** Index of the quote closing the JSON string opened at [open], or null if unterminated. */
+private fun stringEnd(json: String, open: Int): Int? {
+    var index = open + 1
+    while (index < json.length) {
+        when (json[index]) {
+            '\\' -> index += 2
+            '"' -> return index
+            else -> index++
+        }
+    }
+    return null
+}
+
+private fun skipWhitespace(json: String, from: Int): Int {
+    var index = from
+    while (index < json.length && json[index].isWhitespace()) index++
+    return index
+}
+
+private fun unescapeJson(raw: String): String {
+    if ('\\' !in raw) return raw
+    val out = StringBuilder(raw.length)
+    var index = 0
+    while (index < raw.length) {
+        val char = raw[index++]
+        if (char != '\\' || index >= raw.length) {
+            out.append(char)
+            continue
+        }
+        when (val escaped = raw[index++]) {
+            'n' -> out.append('\n')
+            'r' -> out.append('\r')
+            't' -> out.append('\t')
+            'b' -> out.append('\b')
+            'f' -> out.append('\u000C')
+            'u' -> {
+                val code = raw.substring(index, minOf(index + UNICODE_ESCAPE_DIGITS, raw.length))
+                    .toIntOrNull(HEX_RADIX)
+                if (code != null) out.append(code.toChar())
+                index += UNICODE_ESCAPE_DIGITS
+            }
+            else -> out.append(escaped)
+        }
+    }
+    return out.toString()
+}
+
+/** Decodes `%XX` escapes as UTF-8; a `%` that is not followed by two hex digits is kept. */
+private fun percentDecode(uri: String): String {
+    if ('%' !in uri) return uri
+    val source = uri.encodeToByteArray()
+    val out = ByteArrayOutputStream(source.size)
+    var index = 0
+    while (index < source.size) {
+        val high = if (index + 2 < source.size) hexDigit(source[index + 1]) else -1
+        val low = if (index + 2 < source.size) hexDigit(source[index + 2]) else -1
+        if (source[index] == '%'.code.toByte() && high >= 0 && low >= 0) {
+            out.write(high * HEX_RADIX + low)
+            index += PERCENT_ESCAPE_LENGTH
+        } else {
+            out.write(source[index].toInt())
+            index++
+        }
+    }
+    return out.toByteArray().decodeToString()
+}
+
+private fun hexDigit(byte: Byte): Int = Character.digit(byte.toInt().toChar(), HEX_RADIX)
+
+/**
+ * Classpath path of the file [uri] names from [folder], with `.` and `..` resolved. A
+ * leading `/` starts from the classpath root.
+ */
+private fun resolveSibling(folder: String, uri: String): String {
+    val segments = ArrayList<String>()
+    val full = if (uri.startsWith("/")) uri else "$folder/$uri"
+    for (segment in full.split('/')) {
+        when (segment) {
+            "", "." -> Unit
+            ".." -> {
+                require(segments.isNotEmpty()) {
+                    "glTF resource '$uri' points outside the bundled assets"
+                }
+                segments.removeAt(segments.lastIndex)
+            }
+            else -> segments.add(segment)
+        }
+    }
+    return segments.joinToString("/")
+}
+
+/** gltfio picks its image decoder from this type, so a texture must carry the right one. */
+private fun mimeType(uri: String): String =
+    when (uri.substringAfterLast('.', missingDelimiterValue = "").lowercase()) {
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "ktx2" -> "image/ktx2"
+        "webp" -> "image/webp"
+        else -> "application/octet-stream"
+    }
+
+private fun ByteArray.isGlb(): Boolean =
+    size >= GLB_MAGIC.size && GLB_MAGIC.indices.all { this[it] == GLB_MAGIC[it] }
 
 /**
  * Classpath lookup that is not named [SceneViewer] — a `SceneViewer::class` reference is
  * parsed as an invocation of the composable.
  */
 private object DesktopAssets {
-    fun bytes(path: String): ByteArray {
-        val loader = Thread.currentThread().contextClassLoader
-            ?: DesktopAssets::class.java.classLoader
+    fun classLoader(): ClassLoader =
+        Thread.currentThread().contextClassLoader ?: DesktopAssets::class.java.classLoader
+
+    fun bytes(path: String, loader: ClassLoader = classLoader()): ByteArray {
         val normalized = path.removePrefix("/")
         val stream = loader.getResourceAsStream(normalized)
             ?: loader.getResourceAsStream("/$normalized")
@@ -292,6 +474,18 @@ private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError)
     System.err.println("SceneViewer failed $what${cause?.let { ": $it" } ?: ""}")
     onError?.invoke(SceneViewerError(what, cause))
 }
+
+private const val URI_KEY = "uri"
+private const val HEX_RADIX = 16
+private const val UNICODE_ESCAPE_DIGITS = 4
+private const val PERCENT_ESCAPE_LENGTH = 3
+
+// RFC 3986 scheme: `data:` (already embedded) and `https:` and the like, which are not files
+// next to the asset.
+private val RESOURCE_URI_SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*:")
+
+// "glTF" — the first four bytes of every GLB.
+private val GLB_MAGIC = byteArrayOf(0x67, 0x6C, 0x54, 0x46)
 
 private const val SCROLL_ZOOM = 0.05f
 private const val DEFAULT_IBL_INTENSITY = 30_000f

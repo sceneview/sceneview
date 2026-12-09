@@ -1132,6 +1132,14 @@ jobs:
       - name: Compile desktop demo
         run: ./gradlew :samples:desktop-demo:compileKotlinDesktop --stacktrace
 
+      # sceneview-compose's JVM tests (commonTest + desktopTest): the orbit
+      # maths, the classpath loading of a multi-file glTF and the cancellation
+      # of a model download. Plain JVM tests — no Filament native is loaded.
+      # Until this step no workflow ran them: `desktopTest` was not even
+      # compiled, and commonTest only ran on the iOS simulator leg.
+      - name: sceneview-compose desktop tests
+        run: ./gradlew :sceneview-compose:desktopTest --stacktrace
+
       # BLOCKING since #3085. sceneview-web jsTest covers the pure-JS
       # node/tracker/splat maths (e.g. SplatWebBuffersTest, #2646) that the
       # Karma suite runs without a WebGL context; the browser rendering itself
