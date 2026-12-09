@@ -196,7 +196,7 @@
 
     <!-- About screen -->
     <string name="about_identity_version">Version %1$s</string>
-    <string name="about_identity_tagline">Open-source 3D and AR for Compose, SwiftUI and the Web.</string>
+    <string name="about_identity_tagline">Open-source 3D and AR for Android and the web.</string>
     <string name="about_support_title">Support SceneView</string>
     <string name="about_support_description">Donations help maintain SceneView. They come with no reward, and every feature stays free.</string>
     <string name="about_support_open_collective">Donate on Open Collective</string>
