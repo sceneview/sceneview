@@ -22,6 +22,8 @@ const viewer = await modelViewer("scene-canvas", "https://sceneview.dev/models/p
 
 No bundler? Load the two scripts of the [CDN example](#from-a-cdn).
 
+> **Version note:** `sceneview-web` 4.79.0 on npm does not load under Vite or webpack. The fix (#5543) ships with the next release. Until then, use the [CDN example](#from-a-cdn).
+
 ## JavaScript API
 
 ### From a CDN
