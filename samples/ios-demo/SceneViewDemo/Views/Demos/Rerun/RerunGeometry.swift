@@ -92,6 +92,8 @@ enum RerunGeometry {
     static let anchorRing: Float = 0.16
     static let gridCell: Float = 0.5
     static let gridMajorEvery = 2
+    /// The grid stops this many cells from the origin (500 m): past that it is not a room.
+    static let gridMaxCells = 1_000
     static let axisLength: Float = 0.3
     /// Coloured points read as the room's texture, not as markers: a touch larger.
     static let pointScale: Float = 1.25
@@ -411,8 +413,10 @@ enum RerunGeometry {
     static func buildStage(bounds: (SIMD3<Float>, SIMD3<Float>), y: Float, style: RerunStyle, into out: inout [RerunLayer: RerunMesh]) {
         let (lo, hi) = bounds
         let margin: Float = 1
-        let minX = Int(((lo.x - margin) / gridCell).rounded(.down)), maxX = Int(((hi.x + margin) / gridCell).rounded(.up))
-        let minZ = Int(((lo.z - margin) / gridCell).rounded(.down)), maxZ = Int(((hi.z + margin) / gridCell).rounded(.up))
+        // Saturated and capped: bounds from a file never trap, nor ask for millions of lines.
+        func cell(_ v: Float) -> Int { min(max(RerunBounds.int(v), -gridMaxCells), gridMaxCells) }
+        let minX = cell(((lo.x - margin) / gridCell).rounded(.down)), maxX = max(minX, cell(((hi.x + margin) / gridCell).rounded(.up)))
+        let minZ = cell(((lo.z - margin) / gridCell).rounded(.down)), maxZ = max(minZ, cell(((hi.z + margin) / gridCell).rounded(.up)))
         let up = SIMD3<Float>(0, 1, 0)
         for i in minX...maxX {
             let major = i % gridMajorEvery == 0

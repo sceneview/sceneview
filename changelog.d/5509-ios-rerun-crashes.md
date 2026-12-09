@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **iOS demo: the Rerun replay no longer crashes on a hostile `.rrd` or `.svscan`.** Coordinates are validated once at import (anything past 1,000 km from the origin is ignored and counted), times saturate instead of overflowing, colours clamp before they become integers, and a session already saved with an absurd path length no longer crashes the Rerun landing at every launch.

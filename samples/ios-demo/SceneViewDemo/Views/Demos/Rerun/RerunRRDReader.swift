@@ -440,12 +440,12 @@ extension RerunRRDReader {
             )
         }
 
-        /// Static dense data, with non-finite points omitted. Colours whose count differs from
+        /// Static dense data, with non-finite points and those outside ``RerunBounds`` omitted. Colours whose count differs from
         /// the point count are ignored (every point white), as Android does.
         private func denseCloud() throws -> RerunDenseCloud? {
             guard let positions = densePositions else { return nil }
             let denseColors = self.denseColors.flatMap { $0.count == positions.count ? $0 : nil }
-            let kept = positions.indices.filter { Self.isFinite(positions[$0]) }
+            let kept = positions.indices.filter { RerunBounds.isPlausible(positions[$0]) }
             guard !kept.isEmpty else { return nil }
             let colors: [SIMD3<UInt8>] = kept.map { i in
                 guard let c = denseColors?[i] else { return SIMD3(255, 255, 255) }

@@ -387,7 +387,7 @@ enum RerunUSDZWriter {
     fileprivate static func number(_ value: Float) -> String {
         let scaled = (Double(value.isFinite ? value : 0) * 100_000).rounded()
         if scaled == 0 { return "0" }
-        var magnitude = Int64(abs(scaled))
+        var magnitude = Int64(RerunBounds.int(abs(scaled)))
         let whole = magnitude / 100_000
         magnitude %= 100_000
         var text = scaled < 0 ? "-\(whole)" : "\(whole)"
