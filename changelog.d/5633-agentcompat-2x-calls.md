@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Two more SceneView 2.x calls compile in 4.x ([#5633](https://github.com/sceneview/sceneview/pull/5633)).** `ModelNode.stopAnimation()` with no argument and `createKTX1Environment(iblFileLocation =, skyboxFileLocation =)` are deprecated shims that point to the 4.x spelling. Code that AI assistants write from memory keeps building; 40 such answers from the 2026-12-09 bench are now compiled in CI.

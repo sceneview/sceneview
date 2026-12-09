@@ -126,4 +126,4 @@ fun ModelInstance.setPartVisible(nodeName: String, visible: Boolean) {
 }
 
 @Composable
-private fun ColorPicker(colors: List<Color>, selected: Color, onSelect: (Color) -> Unit) {}
+private fun ColorPicker(colors: List<Color>, selected: Color, onSelect: (Color) -> Unit) = Unit

@@ -119,9 +119,9 @@ fun applyConfig(model: ModelInstance, c: ProductConfig) {
 private fun loadTexture(engine: Engine, path: String): Texture = TODO()
 
 @Composable
-private fun ColorSwatches(onPick: (Color) -> Unit) {}
+private fun ColorSwatches(onPick: (Color) -> Unit) = Unit
 
 @Composable
-private fun FinishPicker(onPick: (String) -> Unit) {}
+private fun FinishPicker(onPick: (String) -> Unit) = Unit
 
 private fun Color.toLinear(): Color = TODO()
