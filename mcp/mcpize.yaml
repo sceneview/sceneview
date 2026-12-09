@@ -1,11 +1,10 @@
 # MCPize manifest — https://mcpize.com
 #
 # This deploys sceneview-mcp on MCPize cloud, exposing the same stdio package
-# already on npm (`npx sceneview-mcp`) over MCPize's hosted MCP endpoint with
-# their built-in per-call billing, marketplace exposure, and 85% revenue share.
+# already on npm (`npx sceneview-mcp`) over MCPize's hosted MCP endpoint.
 #
 # IMPORTANT design notes:
-# - Every credential is OPTIONAL (every tool is free; the two keys below are
+# - Every credential is OPTIONAL (every tool is free; the four keys below are
 #   bring-your-own third-party accounts). Setting them `required: true` would
 #   block 100% of users at install time.
 # - The startCommand uses the hosted stdio entry so MCPize runs the
@@ -15,8 +14,8 @@
 version: 1
 name: sceneview-mcp
 description: >-
-  Cross-platform 3D & AR MCP for Android (Compose + Filament), iOS / macOS /
-  visionOS (SwiftUI + RealityKit), and Web (Filament.js + WebXR). 32 free
+  3D & AR MCP for Android (Compose + Filament + ARCore) and the Web
+  (Filament.js + WebXR). 32 free
   tools: samples, guides, validator, migration, the 3D
   viewer widget, and 3D preview / artifact / scene generation.
 
