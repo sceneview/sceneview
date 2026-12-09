@@ -227,7 +227,7 @@ ARSceneView(
 )
 ```
 
-Or pass `sceneUnderstanding = SceneUnderstanding(occlusion = true)` to enable depth mode and occlusion together. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+`sceneUnderstanding = SceneUnderstanding(occlusion = true)` turns on depth occlusion in the camera stream, but it does not enable ARCore's depth mode: keep the `config.depthMode` line above. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 

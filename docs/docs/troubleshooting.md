@@ -291,7 +291,8 @@ ARSceneView(
 `Camera.setExposure(exposure)`, where `1.0f ≈ ISO 100 ≈ EV 0`), **not** a signed EV-stop bias —
 passing `0f` or a negative value clamps the framebuffer to solid black. `null` (the default) uses
 `ARDefaultCameraNode`'s physical exposure (`f/12, 1/200 s, ISO 200`). For stop-based tuning, pass
-a custom `cameraNode = rememberARCameraNode(engine) { setExposure(aperture, shutterSpeed, iso) }`.
+a custom camera node:
+`cameraNode = rememberARCameraNode(engine) { createARCameraNode(engine).apply { setExposure(aperture, shutterSpeed, iso) } }`.
 
 ---
 

@@ -660,8 +660,8 @@ Update your Gradle / SPM / pubspec / package.json references:
 
 ```kotlin
 // Before
-implementation("io.github.sceneview:sceneview:3.6.4")
-implementation("io.github.sceneview:arsceneview:3.6.4")
+implementation("io.github.sceneview:sceneview:3.6.2")
+implementation("io.github.sceneview:arsceneview:3.6.2")
 
 // After (4.0.0+)
 implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")

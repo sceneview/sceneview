@@ -281,9 +281,9 @@ Upgrading to 2.3.4 is enough for this path; no code change is needed.
 **What 2.3.4 does not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a
 shared engine, wait exactly as in 2.3.3: `rememberEngine()` and the other `remember*` helpers still
 destroy their objects synchronously when the composition leaves. If your ANR reports come from
-Compose screens, the fix is in **4.40.0 and later**: default `rememberEngine()` keeps a shared
-process-wide engine alive across screens (avoiding destruction on close altogether), custom-factory
-engines destroy once queued work finishes without blocking the UI thread, surface detach waits at
+Compose screens, the fix is in **4.40.0 and later**: engines destroy once queued work finishes
+without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens (avoiding destruction on close altogether), surface detach waits at
 most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ---
@@ -453,8 +453,8 @@ restores it on dispose.
 ### 2.8 The `nDestroyEngine` ANR in 4.x
 
 Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed
-(and default `rememberEngine()` keeps a shared process-wide engine alive across screens, while
-custom-factory engines destroy asynchronously), and the surface waits are bounded (see
+(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens), and the surface waits are bounded (see
 section 1.8). Nothing to change in your code.
 
 ---

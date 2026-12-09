@@ -253,17 +253,17 @@
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 665,
-    "version": "3.6.4",
+    "line": 663,
+    "version": "3.6.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:sceneview:3.6.4\")"
+    "context": "implementation(\"io.github.sceneview:sceneview:3.6.2\")"
   },
   {
     "file": "docs/docs/migration.md",
-    "line": 666,
-    "version": "3.6.4",
+    "line": 664,
+    "version": "3.6.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "implementation(\"io.github.sceneview:arsceneview:3.6.4\")"
+    "context": "implementation(\"io.github.sceneview:arsceneview:3.6.2\")"
   },
   {
     "file": "docs/docs/migration.md",
@@ -1313,7 +1313,7 @@
     "line": 284,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "Compose screens, the fix is in **4.40.0 and later**: default `rememberEngine()` keeps a shared"
+    "context": "Compose screens, the fix is in **4.40.0 and later**: engines destroy once queued work finishes"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1699,5 +1699,19 @@
     "version": "4.3.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "## SceneView 4.2.x to 4.3.0 (iOS, end of life) \u2014 silent-stub modes now active"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 285,
+    "version": "4.77.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` keeps a shared"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 456,
+    "version": "4.77.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared"
   }
 ]

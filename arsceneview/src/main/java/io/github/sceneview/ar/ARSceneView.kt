@@ -385,7 +385,8 @@ internal class ChangeGate<T>(initial: T) {
  *                                 Kept so that existing calls compile and existing binaries
  *                                 link. Delete the argument.
  * @param sceneUnderstanding       Optional high-level [SceneUnderstanding] bundle (occlusion,
- *                                 plane visualization, depth mesh) applied on top of session config.
+ *                                 lighting, plane visualization; `physics` is reserved) applied on
+ *                                 top of session config. It does not enable ARCore's depth mode.
  * @param cameraStream             [ARCameraStream] for camera texture rendering and occlusion.
  * @param view                     Filament [View] for this scene. Use [rememberARView] (default),
  *                                 which is tuned so the live camera background round-trips back to
