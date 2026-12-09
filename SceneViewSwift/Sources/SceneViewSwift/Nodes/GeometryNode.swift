@@ -363,9 +363,7 @@ public struct GeometryNode: Sendable {
     /// Returns self with a grounding shadow.
     @discardableResult
     public func withGroundingShadow() -> GeometryNode {
-        if #available(iOS 18.0, visionOS 2.0, *) {
-            entity.components.set(GroundingShadowComponent(castsShadow: true))
-        }
+        entity.components.set(GroundingShadowComponent(castsShadow: true))
         return self
     }
 

@@ -208,8 +208,6 @@ public struct ARSceneView: UIViewRepresentable {
     ///     Mirrors Android's `ARSceneView(cameraExposure: Float?)` parameter, which
     ///     overrides Filament's camera aperture/shutter/ISO when ARCore's auto-exposure
     ///     does not match the Camera2 output on a given device.
-    ///
-    ///     Requires iOS 15.0+. On earlier OS versions the value is stored but has no effect.
     ///   - onTapOnPlane: Called with (worldPosition, arView) when user taps on a plane.
     ///   - onImageDetected: Called with (imageName, anchorNode, arView) when a reference
     ///     image is detected. Add content to the anchor and call
@@ -386,8 +384,8 @@ public struct ARSceneView: UIViewRepresentable {
     /// Filament's camera aperture/shutter/ISO when ARCore's auto-exposure does not match
     /// the Camera2 output on a given device.
     ///
-    /// Implemented via `ARView.renderCallbacks.postProcess` (iOS 15.0+) using a
-    /// `CIColorControls` brightness filter. On earlier OS versions, the call is a no-op.
+    /// Implemented via `ARView.renderCallbacks.postProcess` using a
+    /// `CIColorControls` brightness filter.
     ///
     /// - Parameter ev: Exposure compensation in EV stops. `0.0` = no change, positive
     ///   values brighten, negative values darken.
@@ -1191,7 +1189,6 @@ public struct ARSceneView: UIViewRepresentable {
         func applyExposure(_ ev: Float?, on arView: ARView) -> Bool {
             guard appliedExposure != ev else { return false }
             appliedExposure = ev
-            guard #available(iOS 15.0, *) else { return false }   // stored, silently ignored
             guard let ev else {
                 if ownsPostProcess {
                     arView.renderCallbacks.postProcess = nil
@@ -1490,7 +1487,7 @@ public struct ARSceneView: UIViewRepresentable {
             // Exposure post-process — release the slot only if it holds our
             // closure; another owner's callback is left alone.
             if ownsPostProcess {
-                if #available(iOS 15.0, *) { arView.renderCallbacks.postProcess = nil }
+                arView.renderCallbacks.postProcess = nil
                 ownsPostProcess = false
             }
             appliedExposure = nil

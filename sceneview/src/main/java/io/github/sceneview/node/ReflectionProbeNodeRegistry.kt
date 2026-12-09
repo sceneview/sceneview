@@ -159,9 +159,6 @@ internal class ReflectionProbeRegistry<L : Any>(private val target: Target<L>) {
         resolve(force = current === light, captureCaller = false)
     }
 
-    /** The light the scene would show now. Exposed for tests. */
-    internal fun resolvedLight(): L? = wanted(winner())
-
     internal val probeCount: Int get() = probes.size
 
     // A winning probe without a light means "no IBL in this zone", not "fall back".
