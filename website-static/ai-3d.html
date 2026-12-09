@@ -21,13 +21,13 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>AI-Powered 3D — SceneView</title>
-  <meta name="description" content="See how an AI coding assistant generates interactive 3D content with SceneView. Live demos of AI-powered 3D model generation, procedural geometry, and AR experiences.">
+  <meta name="description" content="See the prompt, the SceneView code an AI assistant writes through the SceneView MCP server, and the model in interactive 3D.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/ai-3d.html">
 
   <!-- Open Graph -->
   <meta property="og:title" content="AI-Powered 3D — SceneView">
-  <meta property="og:description" content="See how an AI coding assistant generates interactive 3D content with SceneView. Live demos of AI-powered 3D model generation, procedural geometry, and AR experiences.">
+  <meta property="og:description" content="See the prompt, the SceneView code an AI assistant writes through the SceneView MCP server, and the model in interactive 3D.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/ai-3d.html">
   <meta property="og:site_name" content="SceneView">
@@ -268,7 +268,7 @@
           <!-- Example 4: AR Product Placement -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/demos-v4/thumb-open-model.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
+              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/canon_eos_rp_v2.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -364,8 +364,7 @@
               </div>
               <div class="ai3d-cta__terminal-body">
                 <div><span class="ai3d-cta__terminal-prompt">$</span> <span class="ai3d-cta__terminal-cmd">npx -y sceneview-mcp</span></div>
-                <div><span class="ai3d-cta__terminal-success">SceneView MCP server started</span></div>
-                <div><span class="ai3d-cta__terminal-cmd">32 tools available</span></div>
+                <div><span class="ai3d-cta__terminal-success">[sceneview-mcp] Every tool is free. No account, no API key, no telemetry you cannot turn off (SCENEVIEW_TELEMETRY=0).</span></div>
               </div>
             </div>
           </div>

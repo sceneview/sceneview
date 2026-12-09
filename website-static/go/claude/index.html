@@ -32,10 +32,10 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>SceneView + Claude — AI-Powered 3D Development</title>
-  <meta name="description" content="Open Claude with SceneView context — build 3D &amp; AR apps with AI assistance.">
+  <meta name="description" content="Open Claude with a SceneView starter prompt — build 3D &amp; AR apps with AI assistance.">
   <meta http-equiv="refresh" content="2;url=https://claude.ai/new?q=I%20want%20to%20build%20a%203D%20app%20with%20SceneView.%20Help%20me%20get%20started%20with%20Jetpack%20Compose.">
   <meta property="og:title" content="SceneView + Claude — AI-Powered 3D Development">
-  <meta property="og:description" content="Open Claude with SceneView context — build 3D &amp; AR apps with AI assistance.">
+  <meta property="og:description" content="Open Claude with a SceneView starter prompt — build 3D &amp; AR apps with AI assistance.">
   <meta property="og:url" content="https://sceneview.dev/go/claude/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
@@ -62,15 +62,14 @@
   <div class="page page-intro compact">
     <div class="icon">&#9889;</div>
     <h1>SceneView + Claude</h1>
-    <p class="desc">Open Claude with SceneView context to build 3D &amp; AR apps with AI assistance</p>
+    <p class="desc">Open Claude with a SceneView starter prompt to build 3D &amp; AR apps with AI assistance</p>
     <a class="cta button btn btn--secondary" href="https://claude.ai/new?q=I%20want%20to%20build%20a%203D%20app%20with%20SceneView.%20Help%20me%20get%20started%20with%20Jetpack%20Compose.">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
       Open Claude
     </a>
     <div class="tip card">
-      <strong>Pro tip:</strong> in Claude Code, connect the SceneView MCP server for full API access:<br>
-      <code>claude mcp add sceneview -- npx -y sceneview-mcp</code><br>
-      In the browser, give Claude <code>https://sceneview.dev/llms.txt</code>. Other clients: <a href="/docs/ai-agents/">setup guide</a>.
+      <strong>Add the SceneView MCP server:</strong> in claude.ai, add <code>https://mcp.sceneview.dev/mcp</code> as a custom connector; in Claude Code, add it with this command (<a href="/docs/ai-agents/#claude-code">setup guide</a>):<br>
+      <code>claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp</code>
     </div>
     <p class="note">Redirecting to Claude...</p>
     <p class="fallback">Not working? <a href="https://claude.ai">Open Claude manually</a> or go <a href="/go/">back</a></p>

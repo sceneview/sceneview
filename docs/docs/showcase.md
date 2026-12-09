@@ -65,8 +65,8 @@ visionOS), Flutter and React Native are end of life at 4.68.0, with no new relea
 ### AI-assisted development
 
 SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable `llms.txt` API
-reference. Whichever assistant you use, it has the current API — no hallucinated
-methods, no outdated patterns.
+reference. An assistant connected to the server can read the current API instead of
+guessing it from older versions.
 
 ---
 

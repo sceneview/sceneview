@@ -21,7 +21,8 @@ test('the five primary pages share one navigation and accurate platform labels',
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
-    assert.doesNotMatch(staticHtml(html), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    // The only fixed star figure allowed is the floor wording; everything else stays dynamic.
+    assert.doesNotMatch(staticHtml(html).replace(/more than 1,300 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
@@ -425,9 +426,38 @@ test('product catalogue copy matches its unique sample cards', () => {
   assert.equal(cards.length, 63);
   assert.equal(new Set(cards.map(match => match[1])).size, cards.length);
   for (const html of [viewer, read('playground.html')]) {
-    assert.match(html, new RegExp(`\\b${cards.length} real products\\b`));
-    assert.doesNotMatch(html, /\b(?:59|61) real products\b/);
+    assert.match(html, new RegExp(`\\b${cards.length} models\\b`));
+    // The count includes samples, museum pieces and a sci-fi drone: never call all of them real products.
+    assert.doesNotMatch(html, /\b\d+ real products\b/);
   }
+  // Catalogue tiles carry no USDZ, so AR is promised on Android only.
+  assert.doesNotMatch(viewer, /in AR on your phone/);
+});
+
+test('public claims stay within what ships and what is measured', () => {
+  const ai3d = read('ai-3d.html'), web = read('web.html'), geometry = read('geometry-demo.html');
+  // The MCP terminal shows the server's real stderr banner, never an invented tool count.
+  assert.doesNotMatch(ai3d, /tools available|MCP server started/);
+  const banner = ai3d.match(/\[sceneview-mcp\] ([^<]+)</)[1];
+  const mcpSource = readFileSync(resolve(__dirname, '../mcp/src/index.ts'), 'utf8').replace(/`\s*\+\s*`/g, '');
+  assert.ok(mcpSource.includes('`[sceneview-mcp] ' + banner + '`'), banner);
+  assert.doesNotMatch(ai3d, /Live demos of AI-powered 3D model generation/);
+  // sceneview-web on npm has no WebXR and no Kotlin/JS artifact on Maven Central.
+  for (const html of [web, home]) assert.doesNotMatch(html, /Kotlin\/JS package|WebXR placement/);
+  assert.doesNotMatch(web, /~210 KB|~50 lines|One Line 3D|Fully supported/);
+  // Geometry is a hand-written WebGL2 sketch: it must not claim SceneView.
+  assert.doesNotMatch(geometry, /Powered by <a href="https:\/\/sceneview\.dev"|SceneView procedural 3D geometry renderer/);
+  assert.match(geometry, /Standalone WebGL2 sketch/);
+  assert.match(read('demos/index.html'), /except Geometry, a standalone WebGL2 sketch/);
+  assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
+  // Home: no AR physics, the allowed star wording, and only two donation buttons.
+  assert.doesNotMatch(home, /ARCore physics|hallucinating/);
+  assert.match(home, /more than 1,300 stars on GitHub/);
+  const fund = home.match(/<div class="fund-actions">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual([...fund.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
+  // Open Collective backers are people only.
+  assert.doesNotMatch(read('sponsors.html'), /people and companies/);
+  assert.match(read('js/sceneview.js'), /@license Apache-2\.0/);
 });
 
 test('SDK telemetry and public website analytics are disclosed separately', () => {

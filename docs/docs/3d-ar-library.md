@@ -9,7 +9,7 @@ Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop ar
 
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
-desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
+desktop, and Filament.js in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
 SceneView is open source on GitHub, over 500 public repositories declare it as a

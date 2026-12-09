@@ -113,7 +113,7 @@ SceneView 2.x had a different Compose API. 2.x code may still compile, with depr
 
 ## Also on the web
 
-SceneView Web renders the same model in the browser with Filament.js and WebXR:
+SceneView Web renders the same model in the browser with Filament.js (WebXR is experimental, in the web demo only):
 [Web quickstart](quickstart-web.md). The SwiftUI package for Apple platforms is
 [end of life](end-of-life.md).
 

@@ -1,6 +1,6 @@
 # SceneView — Compact API Reference for AI Systems
 
-> Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js + WebXR), and Compose Multiplatform desktop (`sceneview-compose`).
+> Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is experimental, in the web demo only), and Compose Multiplatform desktop (`sceneview-compose`).
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 

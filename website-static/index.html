@@ -204,7 +204,7 @@
 </div>
 <ul class="hero-clarity-strip" aria-label="What SceneView does">
 <li><strong>5 lines of Jetpack Compose</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>.</span></li>
-<li><strong>Real-world ARCore physics</strong><span>Automatic grounded DPCF shadows, real-time depth occlusion behind furniture, and 3D room scans.</span></li>
+<li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, depth occlusion behind furniture with one <code>depthMode</code> parameter, and 3D room scans.</span></li>
 <li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence →</a>).</span></li>
 </ul>
 </section>
@@ -313,7 +313,7 @@
 <video class="scan-card__video scan-card__video--dark" muted loop playsinline preload="none" poster="/assets/demos/scan-terrace-dark.webp" width="864" height="1080" aria-labelledby="scan-cap-terrace">
 <source src="/assets/demos/scan-terrace-dark.mp4" type="video/mp4">
 </video>
-<figcaption id="scan-cap-terrace">Garden terrace scanned in under a minute</figcaption>
+<figcaption id="scan-cap-terrace">Garden terrace scanned with the 3D Scan demo</figcaption>
 </figure>
 </div>
 </div>
@@ -351,7 +351,7 @@
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/open/?demo=ar-placement">
-<img class="app-shot" src="/assets/demos-v4/thumb-ar-viewer.webp" width="1200" height="675" loading="lazy" alt="Mobile AR placement preview of a 3D sneaker at real 1:1 scale">
+<img class="app-shot" src="/assets/demos-v4/thumb-ar-viewer.webp" width="1200" height="675" loading="lazy" alt="Illustration of an AR placement target on the floor of a wireframe room">
 <div class="bento-card__body">
 <span class="bento-tag">Android · ARCore</span>
 <h3>AR placement at real size</h3>
@@ -370,7 +370,7 @@
 </a>
 </article>
 <article class="card bento-card">
-<a class="bento-card__link" href="/geometry-demo.html">
+<a class="bento-card__link" href="/docs/nodes/#cubenode">
 <img class="app-shot" src="/assets/demos-v4/thumb-geometry.webp" width="1200" height="675" loading="lazy" alt="Procedural geometric primitives with metallic and glass PBR shaders">
 <div class="bento-card__body">
 <span class="bento-tag">Procedural Meshes &amp; Shaders</span>
@@ -381,7 +381,7 @@
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/open/?demo=view-node">
-<img class="app-shot" src="/assets/demos-v4/thumb-scene-lab.webp" width="1200" height="675" loading="lazy" alt="Interactive ViewNode Jetpack Compose overlay inside a 3D lab scene">
+<img class="app-shot" src="/assets/demos-v4/thumb-scene-lab.webp" width="1200" height="675" loading="lazy" alt="Illustration of a jewel, half wireframe and half rendered in sapphire and metal">
 <div class="bento-card__body">
 <span class="bento-tag">Compose ViewNode · Scene Lab</span>
 <h3>Compose UI inside the 3D scene</h3>
@@ -463,7 +463,7 @@
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Web (WASM)</h3><span class="plat-status plat-status--alpha">Alpha</span></div>
-<p>Google Filament compiled to WebAssembly with WebGL2, WebXR placement, and shared camera orbit controls.</p>
+<p>Google Filament compiled to WebAssembly with WebGL2 and orbit camera controls. WebXR is experimental, in the web demo only.</p>
 <a href="/docs/quickstart-web/">Web quickstart →</a>
 </div>
 <div class="card plat-card">
@@ -473,7 +473,7 @@
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Android TV</h3><span class="plat-status plat-status--alpha">Alpha</span></div>
-<p>Same Compose artifact tuned for D-pad focus navigation and living-room showroom experiences.</p>
+<p>The same Compose artifact runs on Android TV. Your app maps the D-pad to the camera; the TV quickstart shows orbit and zoom.</p>
 <a href="/docs/platforms/">Platform matrix →</a>
 </div>
 <div class="card plat-card">
@@ -492,7 +492,7 @@
 <div>
 <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>AI-Native SDK Docs</span></div>
 <h2 id="ai-title">MCP server for AI coding assistants</h2>
-<p class="lead">SceneView publishes a dedicated Model Context Protocol server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> spec so Antigravity, Gemini, Claude, Cursor, and Codex write the current 4.x API instead of hallucinating old signatures.</p>
+<p class="lead">SceneView publishes a dedicated Model Context Protocol server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> spec so Antigravity, Gemini, Claude, Cursor, and Codex can read the current 4.x API instead of guessing old signatures.</p>
 <div class="actions">
 <a class="btn btn--secondary" href="/docs/ai-agents/">Setup guide per client</a>
 <a class="btn btn--secondary" href="/ai-3d.html">AI + 3D workflow</a>
@@ -538,7 +538,7 @@
 <span id="metrics"></span>
 <div class="section-head">
 <h2 id="used-title">In production · Verified adoption</h2>
-<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview"><span data-github-stars>{{GITHUB_STARS}}</span> stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs, and open-source apps verified to ship SceneView classes (these observations are not endorsements).</p>
+<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,300 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs, and open-source apps verified to ship SceneView classes (these observations are not endorsements).</p>
 </div>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <ul class="verified-logos-wall" aria-label="Additional verified production apps and SDKs">
@@ -591,7 +591,6 @@
 <div class="fund-actions">
 <a class="btn btn--primary" href="https://opencollective.com/sceneview"><svg width="18" height="18" aria-hidden="true"><use href="#i-heart"/></svg> Donate on Open Collective</a>
 <a class="btn btn--secondary" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a>
-<a class="btn btn--secondary" href="/companies.html">Company &amp; paid support</a>
 </div>
 </div>
 </section>
@@ -613,10 +612,10 @@
 <table class="comparison-table comparison-table--full">
 <thead><tr><th scope="col">Capability</th><th scope="col">SceneView</th><th scope="col" data-col="unity">Unity</th><th scope="col" data-col="filament">Filament, direct</th><th scope="col" data-col="three">Three.js</th><th scope="col" data-col="realitykit">RealityKit</th></tr></thead>
 <tbody>
-<tr><th scope="row">Declarative UI</th><td>Jetpack Compose, Compose Multiplatform, Kotlin/JS</td><td data-col="unity">Editor + C# runtime</td><td data-col="filament">Imperative C++ / JNI</td><td data-col="three">Imperative JS</td><td data-col="realitykit">SwiftUI (Apple only)</td></tr>
+<tr><th scope="row">Declarative UI</th><td>Jetpack Compose, Compose Multiplatform</td><td data-col="unity">Editor + C# runtime</td><td data-col="filament">Imperative C++ / JNI</td><td data-col="three">Imperative JS</td><td data-col="realitykit">SwiftUI (Apple only)</td></tr>
 <tr><th scope="row">Integration</th><td>One Gradle dependency or web script tag</td><td data-col="unity">Heavy embedded engine</td><td data-col="filament">Manual loader &amp; surface wiring</td><td data-col="three">One npm package</td><td data-col="realitykit">Part of Apple SDKs</td></tr>
 <tr><th scope="row">Platforms</th><td>Android Stable; Web &amp; Desktop Alpha; Apple/RN/Flutter EOL <span data-eol-text>{{SCENEVIEW_EOL_VERSION}}</span></td><td data-col="unity">Cross-platform</td><td data-col="filament">Android, Apple, desktop, web</td><td data-col="three">Web browser</td><td data-col="realitykit">Apple ecosystem only</td></tr>
-<tr><th scope="row">AR Engine</th><td>ARCore Depth &amp; Planes, WebXR</td><td data-col="unity">AR Foundation</td><td data-col="filament">Bring your own AR session</td><td data-col="three">WebXR</td><td data-col="realitykit">ARKit</td></tr>
+<tr><th scope="row">AR Engine</th><td>ARCore Depth &amp; Planes; WebXR experimental in the web demo</td><td data-col="unity">AR Foundation</td><td data-col="filament">Bring your own AR session</td><td data-col="three">WebXR</td><td data-col="realitykit">ARKit</td></tr>
 <tr><th scope="row">PBR Renderer</th><td>Google Filament</td><td data-col="unity">Unity URP / HDRP</td><td data-col="filament">Google Filament</td><td data-col="three">WebGL / WebGPU</td><td data-col="realitykit">RealityKit</td></tr>
 </tbody>
 </table>

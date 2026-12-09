@@ -52,7 +52,7 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 SceneView Web uses **Filament.js** -- the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
 
 - **Rendering**: Same PBR quality as Android
-- **WebXR**: the Kotlin/JS package provides AR/VR session APIs. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
+- **WebXR**: not in the published `sceneview-web` npm package yet. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
 - **Format**: glTF 2.0 / GLB (same as Android)
 - **Install**: two script tags, Filament.js then the `sceneview-web` browser bundle (both on jsDelivr)
 
@@ -83,7 +83,7 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 
 SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically -- only the input handling differs (D-pad instead of touch).
 
-- **Input**: D-pad controls (orbit, zoom, model cycling)
+- **Input**: D-pad, wired by your app with Compose key events; the TV sample maps it to orbit, zoom and model cycling
 - **UI**: Lean-back 10-foot interface
 - **Install**: Same `sceneview` dependency as mobile
 
