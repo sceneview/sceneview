@@ -49,6 +49,65 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });
 
+test('public pages carry no working notes, dead fallbacks or links that hide their destination', () => {
+  const { readdirSync } = require('node:fs');
+  const pages = (dir) => readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(entry => {
+    const rel = dir ? dir + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) return ['api', 'node_modules', 'js'].includes(rel) ? [] : pages(rel);
+    return entry.name.endsWith('.html') ? [rel] : [];
+  });
+  for (const file of pages('')) {
+    const html = read(file);
+    // Maintainer notes and a link text that says nothing about where it goes.
+    for (const [, note] of html.matchAll(/<!--([\s\S]*?)-->/g)) {
+      assert.doesNotMatch(note, /uncomment once|not yet published|gh api |edit the three together/i, file);
+    }
+    assert.doesNotMatch(html, />\s*Click here\s*</i, file);
+    // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
+    assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
+    // A preload must name a file the page uses.
+    for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
+      assert.ok(html.split(href).length > 2, file + ' preloads ' + href + ' without using it');
+    }
+  }
+  // "Dependency source" links open the build file that declares SceneView, not a repository root.
+  for (const app of JSON.parse(read('assets/data/apps.json')).filter(app => app.evidence === 'Public build dependency')) {
+    assert.match(app.links[0].url, /\/blob\/[^/]+\/.+\.(?:toml|kts)$/, app.name);
+  }
+  // Short links land on what they announce.
+  const goWeb = read('go/web/index.html');
+  assert.doesNotMatch(goWeb, /sceneview\.dev\/preview\//);
+  assert.equal(goWeb.match(/https:\/\/sceneview\.dev\/web-demo\//g).length, 4);
+  assert.doesNotMatch(read('go/codex/index.html'), /href="\/go\/">Pick another assistant/);
+  assert.match(read('ai-3d.html'), /<a href="\/docs\/ai-agents\/" class="ai3d-cta__btn ai3d-cta__btn--white/);
+  // Private vulnerability reporting is enabled on the repository: the link is live, not commented out.
+  assert.match(staticHtml(companies), /href="https:\/\/github\.com\/sceneview\/sceneview\/security\/advisories\/new"/);
+  // Draft text and dead viewer calls on the platforms page.
+  const platforms = read('platforms-showcase.html');
+  assert.doesNotMatch(platforms, /in one paragraph|SVSceneGate|data-scene-src/);
+  assert.match(platforms, /<h1>Maintained and retired platforms<\/h1>/);
+  // web.html: no interface note or implementation aside in the product copy.
+  assert.doesNotMatch(read('web.html'), /Long code lines scroll|separate internal helper/);
+  // The scene lab clears to a color token that exists.
+  const lab = read('scene-lab.html');
+  assert.doesNotMatch(lab, /--lab-stage/);
+  assert.match(read('assets/v2.css'), /--stage:#/);
+  // The embed preview accepts only what sceneview.js renders.
+  assert.doesNotMatch(read('preview/embed.html'), /usdz\)/);
+  // Catalogue tiles keep their full product name, and the viewer titles a catalogue model with it.
+  const view = read('view.html');
+  assert.doesNotMatch(view, /<span> /);
+  assert.match(view, /<span>Ultimate Ears BOOM speaker<small>/);
+  assert.match(view, /var fileName = catalogueLabel\(modelUrl\) \|\| fileNameOf\(modelUrl\);/);
+  // The two-column /shopify/ layout is not overridden by the one-column base rule placed after it.
+  const css = read('assets/v2.css');
+  const base = css.indexOf('body[data-sheet-shopify] :is(.workflow,.faq,.shopify-concierge) { display:grid;');
+  const wide = css.indexOf('body[data-sheet-shopify] .shopify-concierge,body[data-sheet-shopify] .workflow,body[data-sheet-shopify] .faq {');
+  assert.ok(base > 0 && wide > base, 'the one-column base rule must precede the 900px two-column rule');
+  // Bordered intro cards keep an inner padding.
+  assert.doesNotMatch(css, /\.vp-container>\.page-intro\{padding:var\(--space-24\) 0;\}|\.recording-page>\.page-intro\{padding-inline:0;\}/);
+});
+
 test('the demo and reference pages are real pages again, reachable from the current site', () => {
   // #5335 had turned these into redirects; the app, the MCP and shared links still open
   // /open?demo=, /view?url= and /rerun/?url=, and the demos had no equivalent elsewhere.

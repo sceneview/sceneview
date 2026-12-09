@@ -25,7 +25,7 @@
   <script src="/assets/analytics.js"></script>
   <title>SceneView Web Demo</title>
   <meta name="description" content="Try SceneView 3D in your browser — no install required.">
-  <meta http-equiv="refresh" content="1;url=https://sceneview.dev/preview/">
+  <meta http-equiv="refresh" content="1;url=https://sceneview.dev/web-demo/">
   <meta property="og:title" content="SceneView Web Demo">
   <meta property="og:description" content="Try SceneView 3D in your browser — no install required.">
   <meta property="og:url" content="https://sceneview.dev/go/web/">
@@ -55,12 +55,12 @@
     <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 3.6 9 13 13 0 0 1-3.6 9 13 13 0 0 1-3.6-9A13 13 0 0 1 12 3Z"/></svg></div>
     <h1>SceneView web demo</h1>
     <p class="desc">3D in your browser — no install required</p>
-    <a class="cta button btn btn--secondary" href="https://sceneview.dev/preview/">
+    <a class="cta button btn btn--secondary" href="https://sceneview.dev/web-demo/">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
       Open Web Demo
     </a>
     <p class="note">Redirecting...</p>
-    <p class="fallback">Not working? <a href="https://sceneview.dev/preview/">Click here</a> or go <a href="/go/">back</a></p>
+    <p class="fallback">Not working? <a href="https://sceneview.dev/web-demo/">Open the web demo</a> or go <a href="/go/">back</a>.</p>
   </div>
   <script>
     // Attribute the /go/ hub before leaving. `go_redirect` is what turns
@@ -74,7 +74,7 @@
     // setTimeout below bounds it when gtag never loads at all, and the 1s
     // `<meta http-equiv="refresh">` in <head> is the final no-JS fallback. `redirect()`
     // is idempotent, so whichever path wins, the visitor navigates exactly once.
-    var DESTINATION = 'https://sceneview.dev/preview/';
+    var DESTINATION = 'https://sceneview.dev/web-demo/';
     var redirected = false;
     function redirect() {
       if (redirected) return;
