@@ -1,3 +1,3 @@
 <!-- category: Fixed -->
-- **Android spatial audio waits for play.** Preparing a clip or changing its pitch while paused keeps it silent until playback is requested.
-- **Demo app: retrying a gallery model starts a fresh load.** Retry replaces a damaged download, including the buffers of a multi-file model. Models that exceed device limits stay cached. For an unsupported glTF extension, the viewer names it and offers a way back to the gallery.
+- **Android spatial audio applies pitch changes as soon as playback starts.** A pitch change during preparation or while paused takes effect on the next play.
+- **Demo app: Retry downloads the whole gallery model again.** A loading error keeps the cached files until you choose Retry. If the model requires an unsupported glTF extension, the viewer names it and offers Back to gallery.

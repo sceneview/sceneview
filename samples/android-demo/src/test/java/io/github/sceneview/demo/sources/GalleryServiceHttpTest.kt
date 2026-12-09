@@ -260,7 +260,7 @@ class GalleryServiceHttpTest {
             val buffer = File(dir, "nested/buffers/mesh.bin")
             assertEquals(File(dir, "nested/scene/model.gltf"), root)
             assertEquals("x", buffer.readText())
-            source.invalidateDownload(model, root)
+            source.invalidateDownload(model)
             assertTrue("the entire cache entry was removed", !File(dir, "nested").exists())
             assertEquals("keep", neighbour.readText())
 

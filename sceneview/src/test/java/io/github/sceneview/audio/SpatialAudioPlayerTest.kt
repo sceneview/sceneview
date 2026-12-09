@@ -39,8 +39,12 @@ class SpatialAudioPlayerTest {
     @Implements(MediaPlayer::class)
     class SpeedStartingPlayer : ShadowMediaPlayer() {
         val speedChanges = mutableListOf<Float>()
+        var delayPlayingReport = false
         var gainAtSpeedChange = 0f to 0f
             private set
+
+        @Implementation
+        protected override fun isPlaying(): Boolean = !delayPlayingReport && super.isPlaying()
 
         @Implementation
         protected fun getPlaybackParams(): PlaybackParams = PlaybackParams().allowDefaults()
@@ -111,6 +115,29 @@ class SpatialAudioPlayerTest {
         assertFalse(shadowOf(nativePlayer(player)).isReallyPlaying)
         assertFalse(player.isPlayingState.value)
 
+        player.destroy()
+    }
+
+    @Test
+    fun `live pitch updates work while isPlaying still reports false after play`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val mp = nativePlayer(player)
+        val native = shadowOf(mp) as SpeedStartingPlayer
+        shadowOf(Looper.getMainLooper()).idle()
+        native.delayPlayingReport = true
+
+        player.play()
+        assertTrue(native.isReallyPlaying)
+        assertFalse(mp.isPlaying)
+        player.setPitch(1.25f)
+        native.delayPlayingReport = false
+        player.setPitch(1.5f)
+        assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
+
+        native.invokeCompletionListener()
+        player.setPitch(0.75f)
+        assertEquals(State.PLAYBACK_COMPLETED, native.state)
+        assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
         player.destroy()
     }
 

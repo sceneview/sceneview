@@ -24,7 +24,6 @@ import java.io.File
 import java.io.InvalidObjectException
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +34,7 @@ import org.robolectric.annotation.Config
 
 /**
  * A downloaded file the model loader refuses ends on the error card instead of the viewer's
- * spinner, and leaves the cache, so that Retry downloads the model again.
+ * spinner. Retry clears the cache entry before downloading the model again.
  *
  * The Filament scene needs a device, so a stand-in fills the viewer slot of
  * [GalleryModelViewerStages]: it "decodes" the file by reading its text and reports a failure
@@ -53,7 +52,7 @@ class GalleryViewerDecodeFailureTest {
 
     @Test
     fun `an unreadable download ends on Retry, and the retry downloads and renders a valid model`() {
-        val source = CachingSource(File(cache.root, "model.glb"))
+        val source = CachingSource(cache.newFile("model.glb").apply { writeText("corrupt") })
         val neighbour = cache.newFile("neighbour.glb")
         rule.setContent {
             SceneViewDemoTheme {
@@ -75,21 +74,21 @@ class GalleryViewerDecodeFailureTest {
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Couldn't open this model").assertIsDisplayed()
         rule.onNodeWithTag(SPINNER).assertDoesNotExist()
-        assertEquals(1, source.downloads.get())
-        assertFalse("the unreadable file left the cache", source.file.exists())
-        assertTrue("the neighbouring model stays cached", neighbour.exists())
+        assertEquals(0, source.downloads.get())
+        assertEquals("the error card keeps the original bytes", "corrupt", source.file.readText())
 
         rule.onNodeWithText("Retry").performClick()
 
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithTag(SCENE).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Retry").assertDoesNotExist()
         rule.onNodeWithTag(SPINNER).assertDoesNotExist()
-        assertEquals(2, source.downloads.get())
+        assertEquals(1, source.downloads.get())
+        assertTrue("the neighbouring model stays cached", neighbour.exists())
     }
 
     @Test
-    fun `Retry during the error fade loads the retained file in a fresh viewer`() {
-        val source = CachingSource(File(cache.root, "large.glb"), firstPayload = VALID)
+    fun `Retry during the error fade opens the replacement at the same path in a fresh viewer`() {
+        val source = CachingSource(File(cache.root, "large.glb"))
         val loads = AtomicInteger()
         val fail = mutableStateOf(false)
         rule.setContent {
@@ -99,7 +98,6 @@ class GalleryViewerDecodeFailureTest {
                     Text("load $load")
                     LaunchedEffect(load, fail.value) {
                         if (load == 1 && fail.value) {
-                            // A device-limit refusal from awaitModelInstance has no invalid-data cause.
                             onLoadFailed(IllegalArgumentException("texture exceeds GPU limit"))
                         }
                     }
@@ -115,7 +113,7 @@ class GalleryViewerDecodeFailureTest {
         rule.onNodeWithText("load 1").assertExists()
         rule.onNodeWithText("Retry").performClick()
         rule.mainClock.advanceTimeBy(32)
-        // Let the cache hit return on Dispatchers.IO without running out the 300 ms fade.
+        // Let the replacement download finish on Dispatchers.IO during the 300 ms fade.
         rule.waitUntil(TIMEOUT_MS) { source.requests.get() == 2 }
         rule.waitUntil(TIMEOUT_MS) {
             rule.mainClock.advanceTimeByFrame()
@@ -124,13 +122,12 @@ class GalleryViewerDecodeFailureTest {
         assertTrue("the first error is still fading", rule.mainClock.currentTime - fadeStart < 300)
 
         rule.onNodeWithText("load 2").assertExists()
-        assertTrue("a GPU limit keeps the file", source.file.exists())
-        assertEquals("retry used the cached bytes", 1, source.downloads.get())
+        assertEquals("retry fetched new bytes", 2, source.downloads.get())
     }
 
     @Test
     fun `a required extension is explained and Back to gallery dismisses without downloading again`() {
-        val source = CachingSource(File(cache.root, "extension.glb"), firstPayload = VALID)
+        val source = CachingSource(File(cache.root, "extension.glb"))
         var dismissed = false
         rule.setContent {
             SceneViewDemoTheme {
@@ -151,9 +148,9 @@ class GalleryViewerDecodeFailureTest {
 
     /**
      * Serves [file] from its cache when it exists, as every real source does, and otherwise
-     * "downloads" it with the requested payload. A fresh copy is valid.
+     * "downloads" a valid copy.
      */
-    private class CachingSource(val file: File, private val firstPayload: String = "corrupt") : ModelSource {
+    private class CachingSource(val file: File) : ModelSource {
         val downloads = AtomicInteger()
         val requests = AtomicInteger()
 
@@ -165,9 +162,14 @@ class GalleryViewerDecodeFailureTest {
 
         override suspend fun search(query: String, limit: Int) = emptyList<GalleryModel>()
 
+        override fun invalidateDownload(model: GalleryModel) {
+            file.delete()
+        }
+
         override suspend fun download(model: GalleryModel, onProgress: ((Long, Long) -> Unit)?): File {
             if (!file.exists()) {
-                file.writeText(if (downloads.incrementAndGet() == 1) firstPayload else VALID)
+                file.writeText(VALID)
+                downloads.incrementAndGet()
             }
             requests.incrementAndGet()
             return file

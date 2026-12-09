@@ -71,7 +71,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -139,10 +138,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.EOFException
 import java.io.File
-import java.io.FileNotFoundException
-import java.io.InvalidObjectException
 import io.github.sceneview.model.restPoseBoundingBox
 
 /** Downloads the selected model and opens an interactive, full-height viewer. */
@@ -206,32 +202,17 @@ internal fun GalleryModelViewerStages(
     var stage by remember(model.cardKey) {
         mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading(attempt = 0) else Stage.Error(unavailableMessage))
     }
-    // A downloaded file the loader refused used to leave `Stage.Rendering` on its spinner for
-    // good: `rememberModelInstance` answers `null` for a failure as for a load in progress.
-    // The failure now ends on the error card, and an unreadable file leaves the cache first,
-    // so that Retry downloads it again instead of being handed the same bytes.
-    val stageScope = rememberCoroutineScope()
-    val onModelLoadFailed: (Stage.Rendering, Throwable) -> Unit = { rendering, error ->
-        stageScope.launch {
-            if (stage != rendering) return@launch
-            // The class only, as for a failed download.
-            android.util.Log.w("GalleryViewer", "Model load failed: ${error.javaClass.name}")
-            if (error is UnsupportedGltfExtensionException) {
-                stage = Stage.Error(
-                    context.resources.getQuantityString(
-                        R.plurals.gallery_unsupported_extensions, error.extensions.size, error.extensions.joinToString(),
-                    ),
-                )
-                return@launch
-            }
-            if (error.meansUnreadableFile()) {
-                try {
-                    withContext(Dispatchers.IO) { source.invalidateDownload(model, rendering.file) }
-                } catch (denied: SecurityException) {
-                    android.util.Log.w("GalleryViewer", "Cache invalidation failed: ${denied.javaClass.name}")
-                }
-            }
-            if (stage == rendering) stage = Stage.Error(message = "", retryAttempt = rendering.attempt + 1)
+    fun onModelLoadFailed(rendering: Stage.Rendering, error: Throwable) {
+        if (stage != rendering) return
+        android.util.Log.w("GalleryViewer", "Model load failed: ${error.javaClass.name}")
+        stage = if (error is UnsupportedGltfExtensionException) {
+            Stage.Error(
+                context.resources.getQuantityString(
+                    R.plurals.gallery_unsupported_extensions, error.extensions.size, error.extensions.joinToString(),
+                ),
+            )
+        } else {
+            Stage.Error(message = "", retryAttempt = rendering.attempt + 1)
         }
     }
 
@@ -317,6 +298,7 @@ internal fun GalleryModelViewerStages(
                     is Stage.Downloading -> DownloadingContent(
                         model = model,
                         source = source,
+                        attempt = s.attempt,
                         onReady = { file -> if (stage == s) stage = Stage.Rendering(file, s.attempt) },
                         onError = { if (stage == s) stage = Stage.Error(it, retryAttempt = s.attempt + 1) },
                         heroModifier = heroModifier,
@@ -387,11 +369,6 @@ private sealed interface Stage {
     data class Error(val message: String, val retryAttempt: Int? = null) : Stage
 }
 
-/** Evict only for missing, truncated or invalid data reported by the loader. */
-private fun Throwable.meansUnreadableFile(): Boolean = generateSequence(this) { it.cause }.any {
-    it is FileNotFoundException || it is EOFException || it is InvalidObjectException
-}
-
 // ── Downloading ───────────────────────────────────────────────────────────
 
 /**
@@ -410,6 +387,7 @@ private fun Throwable.meansUnreadableFile(): Boolean = generateSequence(this) { 
 private fun DownloadingContent(
     model: GalleryModel,
     source: ModelSource,
+    attempt: Int,
     onReady: (File) -> Unit,
     onError: (String) -> Unit,
     heroModifier: Modifier = Modifier,
@@ -420,7 +398,7 @@ private fun DownloadingContent(
     // (bytesRead, totalBytes) — totalBytes == -1L when server omits Content-Length.
     var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
-    LaunchedEffect(model.cardKey) {
+    LaunchedEffect(model.cardKey, attempt) {
         // Conflated channel: only the latest progress event matters for the UI.
         val progressChannel = Channel<Pair<Long, Long>>(Channel.CONFLATED)
         // Collect on the main coroutine so Compose state is written on the UI thread.
@@ -429,6 +407,7 @@ private fun DownloadingContent(
         }
         val result = withContext(Dispatchers.IO) {
             runCatching {
+                if (attempt > 0) source.invalidateDownload(model)
                 source.download(model) { read, total ->
                     progressChannel.trySend(Pair(read, total))
                 }

@@ -127,14 +127,11 @@ class NetworkModelDownloader @VisibleForTesting internal constructor(
     }
 
     /** [downloadBundle] owns the whole per-asset directory, even when its root is nested. */
-    internal fun invalidateDownload(sourceId: ModelSourceId, assetId: String, file: File) {
+    internal fun invalidateDownload(sourceId: ModelSourceId, assetId: String) {
         val dir = sourceDir(sourceId)
         val name = sanitize(assetId)
-        val bundle = File(dir, name)
-        when {
-            file.startsWith(bundle) -> bundle.deleteRecursively()
-            file == File(dir, "$name.glb") -> file.delete()
-        }
+        File(dir, name).deleteGalleryCacheEntry()
+        File(dir, "$name.glb").deleteGalleryCacheEntry()
     }
 
     // ── Core streaming ────────────────────────────────────────────────────

@@ -88,10 +88,12 @@ interface ModelSource {
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
     ): File
 
-    /** Discard an unreadable download. Sources with multi-file assets remove the whole cache entry. */
-    fun invalidateDownload(model: GalleryModel, file: File) {
-        file.delete()
-    }
+    /** Remove the model's cached files, including partial bundles, before an explicit retry. */
+    fun invalidateDownload(model: GalleryModel)
+}
+
+internal fun File.deleteGalleryCacheEntry() {
+    if (exists() && !deleteRecursively()) throw IOException("Could not clear the gallery cache entry")
 }
 
 /**
