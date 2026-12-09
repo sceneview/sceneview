@@ -386,6 +386,7 @@ jobs:
               - '.github/scripts/test-pages-build-ensure.sh'
               - '.github/scripts/prune-api-versions.sh'
               - '.github/scripts/test-prune-api-versions.sh'
+              - '.github/scripts/site-size-check.sh'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'

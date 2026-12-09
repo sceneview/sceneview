@@ -443,22 +443,29 @@ jobs:
       # the deploy lock. A release that published or pruned API versions in
       # between (release.yml, same lock) would be undone by that snapshot:
       # its new `latest/` overwritten, its removed versions restored (#5587).
-      # Re-read `/api/` now, under the lock; keep the snapshot if that fails.
+      # Re-read `/api/` now, under the lock. If it still cannot be read after
+      # three tries, fail: publishing the snapshot could roll a release back.
       - name: Refresh /api/ from the live site under the deploy lock
         run: |
           set -uo pipefail
-          tmp="$(mktemp -d)"
-          if git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
-                https://github.com/sceneview/sceneview.github.io.git "$tmp" &&
-             git -C "$tmp" sparse-checkout set api &&
-             [ -d "$tmp/api" ]; then
-            rm -rf site/api
-            cp -R "$tmp/api" site/api
-            echo "Refreshed site/api from sceneview.github.io under the deploy lock."
-          else
-            echo "::warning::Could not re-read /api/; deploying the build job's snapshot."
-          fi
-          rm -rf "$tmp"
+          for attempt in 1 2 3; do
+            tmp="$(mktemp -d)"
+            if git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
+                  https://github.com/sceneview/sceneview.github.io.git "$tmp" &&
+               git -C "$tmp" sparse-checkout set api &&
+               [ -d "$tmp/api" ]; then
+              rm -rf site/api
+              cp -R "$tmp/api" site/api
+              rm -rf "$tmp"
+              echo "Refreshed site/api from sceneview.github.io under the deploy lock."
+              exit 0
+            fi
+            rm -rf "$tmp"
+            echo "Attempt $attempt to re-read /api/ failed."
+            [ "$attempt" = 3 ] || sleep 20
+          done
+          echo "::error::Could not re-read /api/ from sceneview.github.io; not deploying a snapshot that may predate a release."
+          exit 1
 
       # Publish the COMPLETE assembled tree (landing page + /docs/ +
       # /web-demo/ + /api/sceneview/) to the user-facing repo. This is the

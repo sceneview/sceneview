@@ -272,18 +272,14 @@ jobs:
       # `Preserve already-published Dokka API docs` step in docs.yml pulls
       # `/api/` straight from the live site. See #1500.
 
-      # Arrange the just-generated Dokka HTML under a versioned tree so the
-      # gh-pages deploy below publishes it to a stable, browseable URL.
-      # Layout written into ./aggregated-dokka/ :
-      #   <version>/sceneview/index.html      ← :sceneview module API
-      #   <version>/arsceneview/index.html    ← :arsceneview module API
-      #   latest/sceneview/index.html         ← copy of the just-tagged version
-      #   latest/arsceneview/index.html
-      # Combined with `destination_dir: api/sceneview` + `keep_files: true`
-      # in the deploy step, this produces:
-      #   sceneview.dev/api/sceneview/<version>/sceneview/
-      #   sceneview.dev/api/sceneview/latest/sceneview/
-      # See #1252.
+      # Arrange the just-generated Dokka HTML as `latest/` (#1252):
+      #   latest/sceneview/index.html         ← :sceneview module API
+      #   latest/arsceneview/index.html       ← :arsceneview module API
+      #   latest/version.txt                  ← the version it documents
+      # The current version exists only as latest/ (a copy under its own
+      # number would double its 67 MB): its versioned folder appears when a
+      # newer release replaces it, see the next step. The site's 404 page
+      # sends /api/sceneview/<version>/ links to latest/ meanwhile (#5586).
       - name: Arrange Dokka HTML for gh-pages
         id: arrange-dokka
         run: |
@@ -301,68 +297,114 @@ jobs:
             echo "::error::Dokka HTML missing — expected $SCENEVIEW_HTML/index.html and $ARSCENEVIEW_HTML/index.html"
             exit 1
           fi
-          for slot in "$VERSION" latest; do
-            mkdir -p "aggregated-dokka/$slot/sceneview" "aggregated-dokka/$slot/arsceneview"
-            cp -r "$SCENEVIEW_HTML/." "aggregated-dokka/$slot/sceneview/"
-            cp -r "$ARSCENEVIEW_HTML/." "aggregated-dokka/$slot/arsceneview/"
-          done
-          echo "Arranged Dokka HTML for v$VERSION (+ latest/) under aggregated-dokka/"
+          mkdir -p aggregated-dokka/latest/sceneview aggregated-dokka/latest/arsceneview
+          cp -r "$SCENEVIEW_HTML/." aggregated-dokka/latest/sceneview/
+          cp -r "$ARSCENEVIEW_HTML/." aggregated-dokka/latest/arsceneview/
+          # Dokka leaves its library-version field empty: this marker tells
+          # the next release which version `latest/` held (#5587).
+          echo "$VERSION" > aggregated-dokka/latest/version.txt
+          echo "Arranged Dokka HTML for v$VERSION as latest/ under aggregated-dokka/"
           find aggregated-dokka -maxdepth 2 -type d | sort
 
-      # Keep only `latest/` and the last API_DOCS_KEEP_MINORS minor versions
-      # under sceneview.dev/api/sceneview/ (#5587). With `keep_files: true`
-      # every release only added a 58 MB Dokka snapshot: 66 of them made the
-      # site 4.46 GB against GitHub Pages' 1 GB limit, and Pages builds began
-      # failing at random. Here the versions already published are copied
-      # next to the new one, pruned, and the deploy below replaces only the
-      # `api/sceneview/` subtree with the result (peaceiris runs
-      # `git rm -r '*'` inside `destination_dir` alone, never the site root).
-      # Links to a removed version are redirected by the site's 404 page
-      # (#5586). If the published tree cannot be read, nothing is pruned and
-      # the deploy keeps the existing files, as before.
+      # Keep `latest/` and the last API_DOCS_KEEP_MINORS minor versions under
+      # sceneview.dev/api/sceneview/ (#5587). With `keep_files: true` every
+      # release used to add two 58-67 MB Dokka copies and never remove one:
+      # 66 of them made the site 4.46 GB against GitHub Pages' 1 GB limit,
+      # and Pages builds failed at random. Now:
+      #   - the version `latest/` held until now (latest/version.txt, or the
+      #     previous tag when the marker is missing) moves to its own folder;
+      #   - the published versions are listed without being downloaded, and
+      #     only the survivors of prune-api-versions.sh are checked out;
+      #   - the deploy below replaces only the `api/sceneview/` subtree with
+      #     the result (peaceiris runs `git rm -r '*'` inside
+      #     `destination_dir` alone, never the site root).
+      # Links to a removed version are redirected by the 404 page (#5586).
+      # If the published tree cannot be read, nothing is pruned and the
+      # deploy keeps the existing files, as before.
       - name: Carry over and prune published API versions
         id: carry-api
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           VERSION: ${{ steps.arrange-dokka.outputs.version }}
-          API_DOCS_KEEP_MINORS: "3"
+          API_DOCS_KEEP_MINORS: "2"
         run: |
           set -euo pipefail
           live="$RUNNER_TEMP/site-api"
+          plan="$RUNNER_TEMP/api-plan"
           skip() {
             echo "::warning::Could not read the published API versions ($1); deploying without pruning."
             echo "carried=false" >> "$GITHUB_OUTPUT"
-            rm -rf "$live"
+            rm -rf "$live" "$plan"
             exit 0
           }
-          # No checkout yet: decide what to keep from the tree listing, so the
-          # versions about to be pruned are never downloaded.
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
           git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch main \
             https://github.com/sceneview/sceneview.github.io.git "$live" || skip "clone"
-          entries="$(git -C "$live" ls-tree --name-only HEAD:api/sceneview)" || skip "no api/sceneview"
-          # Mirror the published entries as empty folders next to the new
-          # version and let the pruning script pick the survivors.
-          plan="$RUNNER_TEMP/api-plan"
+          git -C "$live" rev-parse -q --verify HEAD:api/sceneview >/dev/null || skip "no api/sceneview"
+          # NUL-delimited: plain --name-only quotes unusual names, which would
+          # then match nothing on disk.
+          entries=()
+          while IFS= read -r -d '' name; do entries+=("$name"); done \
+            < <(git -C "$live" ls-tree -z --name-only HEAD:api/sceneview)
+          # Which version does the published latest/ document?
+          previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt 2>/dev/null | tr -d '[:space:]' || true)"
+          if ! [[ "$previous" =~ $semver ]]; then
+            previous="$({ git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY.git" 'v*' |
+                            sed 's#.*refs/tags/v##' | grep -E "$semver" || true; echo "$VERSION"; } |
+                          sort -uV | awk -v v="$VERSION" '$0 == v { print p; exit } { p = $0 }')"
+          fi
+          [[ "$previous" =~ $semver ]] && [ "$previous" != "$VERSION" ] || previous=""
+          echo "latest/ held ${previous:-an unknown version}; it becomes v$VERSION."
+          # Mirror the would-be tree as empty folders and let the pruning
+          # script pick the survivors. A folder named after the version being
+          # released would duplicate latest/: it is dropped.
           mkdir -p "$plan/latest"
-          while IFS= read -r name; do mkdir -p "$plan/$name"; done <<< "$entries"
-          for name in aggregated-dokka/*/; do mkdir -p "$plan/$(basename "$name")"; done
-          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS" "$VERSION"
-          # Check out only the published entries that survive and that this
-          # release does not regenerate (top-level files come with the cone).
-          wanted=()
-          while IFS= read -r name; do
-            [ -e "$plan/$name" ] && [ ! -e "aggregated-dokka/$name" ] && wanted+=("api/sceneview/$name")
-          done <<< "$entries"
-          git -C "$live" sparse-checkout set --cone api/sceneview/latest "${wanted[@]}" || skip "sparse checkout"
+          for name in "${entries[@]}"; do
+            [ "$name" = latest ] || [ "$name" = "$VERSION" ] || mkdir -p "$plan/$name"
+          done
+          [ -z "$previous" ] || mkdir -p "$plan/$previous"
+          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS"
+          # Check out only what survives (top-level files come with the cone).
+          wanted=(api/sceneview/latest)
+          for name in "${entries[@]}"; do
+            if [ "$name" != latest ] && [ -e "$plan/$name" ]; then wanted+=("api/sceneview/$name"); fi
+          done
+          git -C "$live" sparse-checkout set --cone "${wanted[@]}" || skip "sparse checkout"
           git -C "$live" checkout --quiet HEAD || skip "checkout"
-          while IFS= read -r name; do
+          for name in "${entries[@]}"; do
             src="$live/api/sceneview/$name"
-            [ -e "$plan/$name" ] && [ -e "$src" ] && [ ! -e "aggregated-dokka/$name" ] && cp -R "$src" "aggregated-dokka/$name"
-          done <<< "$entries"
+            if [ "$name" != latest ] && [ -e "$plan/$name" ] && [ ! -e "aggregated-dokka/$name" ]; then
+              # A survivor missing from the checkout would be deleted by the
+              # deploy: deploy without pruning instead.
+              [ -e "$src" ] || skip "$name missing from the checkout"
+              cp -R "$src" "aggregated-dokka/$name"
+            fi
+          done
+          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ] &&
+             [ -d "$live/api/sceneview/latest" ]; then
+            cp -R "$live/api/sceneview/latest" "aggregated-dokka/$previous"
+            rm -f "aggregated-dokka/$previous/version.txt"
+            echo "Moved the previous latest/ to $previous/."
+          fi
           rm -rf "$live" "$plan"
-          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS" "$VERSION"
+          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS"
           echo "carried=true" >> "$GITHUB_OUTPUT"
-          du -sh aggregated-dokka
+
+      # Fail before deploying when the published site would pass 950 MB, a
+      # margin under GitHub Pages' 1 GB limit (#5587). Sizes come from the
+      # site's git tree listing; nothing is downloaded.
+      - name: Check the published site stays under 950 MB
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_REPLACED: ${{ steps.carry-api.outputs.carried == 'true' }}
+        run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/site-tree.json"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/git/trees/main?recursive=1" -o "$tree" ||
+            echo '{}' > "$tree"
+          bash .github/scripts/site-size-check.sh "$tree" aggregated-dokka
 
       # Publish the versioned Dokka tree to the marketing-site repo
       # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`

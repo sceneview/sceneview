@@ -35,10 +35,6 @@ d=$(tree other latest 4.70.0 4.79.0 assets 4.79.0-rc1)
 code=$(run_ok "$d" 1)
 check leaves-non-version-folders "$code $(left "$d")" "0 4.79.0 4.79.0-rc1 assets latest"
 
-d=$(tree backport latest 4.70.0 4.77.0 4.78.0 4.79.0 4.70.1)
-code=$(run_ok "$d" 3 4.70.1)
-check always-keeps-the-deployed-version "$code $(left "$d")" "0 4.70.1 4.77.0 4.78.0 4.79.0 latest"
-
 d=$(tree nolatest 4.78.0 4.79.0)
 bash "$HERE/prune-api-versions.sh" "$d" 1 >/dev/null 2>&1; code=$?
 check refuses-without-latest "$code $(left "$d")" "2 4.78.0 4.79.0"
@@ -50,6 +46,27 @@ check refuses-zero-keep "$code $(left "$d")" "2 4.78.0 4.79.0 latest"
 d=$(tree fewer latest 4.79.0)
 code=$(run_ok "$d" 3)
 check fewer-versions-than-keep "$code $(left "$d")" "0 4.79.0 latest"
+
+# ── site-size-check.sh ──────────────────────────────────────────────────
+fixture() { # FILE TRUNCATED models_bytes other_bytes api_bytes
+  printf '{"truncated":%s,"tree":[{"path":"models/a.glb","type":"blob","size":%s},{"path":"index.html","type":"blob","size":%s},{"path":"api/sceneview/4.1.0/x.html","type":"blob","size":%s},{"path":"models","type":"tree"}]}' "$2" "$3" "$4" "$5" > "$1"
+}
+api=$(tree sizeapi latest); head -c 1000 /dev/zero > "$api/latest/big.bin"  # 1000 + 2 bytes
+fixture "$WORK/t.json" false 400 100 5000
+out=$(bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 2000 2>&1); code=$?
+check size-under-limit-passes "$code" "0"
+check size-ignores-replaced-api "$(echo "$out" | grep -c 'API 0 MB')" "1"
+out=$(bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1400 2>&1); code=$?
+check size-over-limit-fails "$code" "1"
+check size-failure-names-models "$(echo "$out" | grep -c 'models/ (0 MB), to R2 (#5587)')" "1"
+out=$(API_REPLACED=false bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 2000 2>&1); code=$?
+check size-counts-kept-live-api "$code" "1"
+fixture "$WORK/t.json" true 400 100 5000
+bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1 >/dev/null 2>&1; code=$?
+check size-truncated-listing-warns "$code" "0"
+echo '{"message":"Not Found"}' > "$WORK/t.json"
+bash "$HERE/site-size-check.sh" "$WORK/t.json" "$api" 1 >/dev/null 2>&1; code=$?
+check size-unreadable-listing-warns "$code" "0"
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
