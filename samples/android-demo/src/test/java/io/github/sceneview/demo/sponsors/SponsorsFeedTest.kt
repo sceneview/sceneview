@@ -77,12 +77,22 @@ class SponsorsFeedTest {
             "https://sceneview.dev/sponsors.html",
             "https://sceneview.dev/sponsors",
             "https://example.org/en/donate?amount=10",
+            "https://github.com/chalk/chalk?sponsor=1",
+            "https://github.com/chalk/chalk?tab=readme&SPONSOR=1",
         ).forEach { url ->
             val feed = requireNotNull(parseSponsorsFeed(
                 """{"version":1,"sponsors":[{"name":"North","tier":"gold","url":"$url"}]}""",
             ))
             assertEquals(url, Sponsor("North", SponsorTier.Gold, null, null), feed.sponsors.single())
         }
+    }
+
+    @Test fun `a GitHub repository without the sponsor parameter stays linked`() {
+        val url = "https://github.com/chalk/chalk?tab=readme"
+        val feed = requireNotNull(parseSponsorsFeed(
+            """{"version":1,"sponsors":[{"name":"North","tier":"gold","url":"$url"}]}""",
+        ))
+        assertEquals(url, feed.sponsors.single().url)
     }
 
     @Test fun `HTTPS logos are accepted regardless of their path`() {

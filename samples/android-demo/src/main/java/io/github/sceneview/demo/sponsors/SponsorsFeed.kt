@@ -115,7 +115,8 @@ private fun URI.isFundingPage(): Boolean {
     val page = segments.joinToString("/").removeSuffix("/index.html")
     return fundingDomains.any { domain == it || domain.endsWith(".$it") } ||
         segments.any { it.substringBefore('.') in donationPaths } ||
-        (domain.removePrefix("www.") == "github.com" && segments.firstOrNull() == "sponsors") ||
+        (domain.removePrefix("www.") == "github.com" &&
+            (segments.firstOrNull() == "sponsors" || rawQuery.orEmpty().split('&').any { it.lowercase() == "sponsor=1" })) ||
         (domain in sceneViewDomains && page in sceneViewFundingPaths)
 }
 
