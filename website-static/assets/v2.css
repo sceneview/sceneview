@@ -978,6 +978,7 @@ body .vp-sample img { background:var(--surface-raised); }
 [data-apps] .app-logo{height:auto;min-height:calc(var(--space-32) * 2);flex-wrap:nowrap;gap:var(--space-16);}
 [data-apps] .app-logo img{flex:0 1 calc(var(--space-16) * 5);min-width:0;width:calc(var(--space-16) * 5);height:var(--space-48);object-fit:contain;object-position:center;}
 [data-apps] .app-logo img[src$="vocable-logo.png"]{filter:none;opacity:1;}
+[data-apps] .app-logo-text{font-weight:800;font-size:1.35rem;letter-spacing:-.01em;color:var(--text);}
 [data-brand="shopify"] .plan-free{border:2px solid var(--primary);padding:var(--space-24);background:var(--page);}
 }
 
@@ -1166,7 +1167,8 @@ body .vp-sample img { background:var(--surface-raised); }
 .sdk-home .production-logos a:hover img,.verified-logos-wall a:hover img{opacity:1;}
 :root[data-theme="light"] .sdk-home .production-logos img,:root[data-theme="light"] .verified-logos-wall img{filter:brightness(0);opacity:.78;}
 :root[data-theme="light"] .sdk-home .production-logos a:hover img,:root[data-theme="light"] .verified-logos-wall a:hover img{opacity:1;}
-.prod-teams-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:16px;}
+.prod-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:16px;}
+.prod-teams-title{margin:var(--space-32) 0 var(--space-16);font-size:1.1rem;}
 .prod-team-card{padding:20px;display:flex;flex-direction:column;gap:8px;}
 .prod-team-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .prod-team-top h3{margin:0;font-size:1.08rem;}
@@ -1263,6 +1265,7 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
 .play-badge img{display:block;width:180px;height:auto;}
 [data-apps].app-grid{padding:var(--space-24) 0;grid-template-columns:repeat(2,minmax(0,1fr));}
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
+.app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
 .playground-poster{position:absolute;inset:0;z-index:1;pointer-events:none;}
 .is-ready .playground-poster{visibility:hidden;}
