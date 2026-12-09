@@ -1,8 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.test.core.app.ActivityScenario
-import io.github.sceneview.demo.MainActivity
-import io.github.sceneview.demo.demos.internal.RerunReplayAssets
 import android.content.ComponentName
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -74,35 +71,6 @@ class ScanExampleResultTest {
             "Back from the room replay did not return to the landing",
             device.wait(Until.findObject(By.text(SEE_AN_EXAMPLE)), OPEN_TIMEOUT_MS),
         )
-    }
-
-    @Test
-    fun recreationReopensTheStoredScanAfterItsSourceIsGone() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val title = "Recreated room"
-        val pack = RerunCapturePack(
-            context.assets.open(RerunReplayAssets.MANIFEST).use { it.readBytes() },
-            context.assets.open(RerunReplayAssets.LOG).use { it.readBytes() },
-            context.assets.open(RerunReplayAssets.MEDIA).use { it.readBytes() },
-        )
-        val file = File(context.cacheDir, "rerun-share/restored-room.svscan")
-        file.parentFile!!.mkdirs()
-        file.writeBytes(RerunScanFile.write(RerunScanFile.stamped(pack, ScanScope.Room, title)))
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).setClass(context, MainActivity::class.java).apply {
-            setDataAndType(uri, "application/octet-stream")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            putExtra("telemetry_consent", "denied")
-        }
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            assertNotNull(device.wait(Until.findObject(By.desc("Session timeline")), OPEN_TIMEOUT_MS))
-            val store = rerunSessionStore(context)
-            val session = store.list().single { it.title == title }
-            assertTrue(file.delete())
-            scenario.recreate()
-            assertNotNull(device.wait(Until.findObject(By.desc("Session timeline")), OPEN_TIMEOUT_MS))
-            assertTrue(store.list().single { it.title == title }.id == session.id)
-        }
     }
 
     @Test

@@ -237,7 +237,7 @@ class RerunSessionStore(val root: File) {
         .mapNotNull { dir -> session(dir.name)?.countingDense(dir) }
         .sortedByDescending { it.createdAt }
 
-    fun session(id: String): RerunStoredSession? =
+    private fun session(id: String): RerunStoredSession? =
         runCatching { RerunStoredSession.parse(File(directoryOf(id), INFO).readText()) }.getOrNull()
             ?.takeIf { it.id == id }
 
@@ -388,9 +388,21 @@ class RerunSessionStore(val root: File) {
     ): RerunStoredSession {
         val hash = sha256Of(bytes)
         return synchronized(IMPORT_LOCK) {
-            importedFrom(hash) ?: importNew(fileName, bytes, readRrd, nowMillis, hash, deliveryId)
+            deliveryId?.let(::sessionForDelivery)?.let { return@synchronized it }
+            val existing = importedFrom(hash)
+                ?: return@synchronized importNew(fileName, bytes, readRrd, nowMillis, hash, deliveryId)
+            if (deliveryId != null) {
+                writeAtomically(File(directoryOf(existing.id), "delivery-$deliveryId"), byteArrayOf())
+            }
+            existing
         }
     }
+
+    /** The original import uses its ticket as its ID. Later deliveries of the same bytes mark that session. */
+    fun sessionForDelivery(ticket: UUID): RerunStoredSession? =
+        session(ticket.toString().uppercase()) ?: root.listFiles().orEmpty().firstNotNullOfOrNull { dir ->
+            if (File(dir, "delivery-$ticket").isFile) session(dir.name) else null
+        }
 
     /** The kept session imported from a file whose SHA-256 is [hash]; `null` when there is none. */
     fun importedFrom(hash: String): RerunStoredSession? = list().firstOrNull { session ->

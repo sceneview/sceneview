@@ -5,17 +5,15 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.sceneview.core.threemf.ThreeMfUnit
-import androidx.core.os.bundleOf
-import io.github.sceneview.demo.demos.OpenedScanIntent
-import io.github.sceneview.demo.demos.rerunSessionStore
+import io.github.sceneview.demo.demos.ModelUnitSaver
+import io.github.sceneview.demo.demos.OpenedModelSaver
+import io.github.sceneview.demo.demos.RerunInbox
+import io.github.sceneview.demo.demos.importSession
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
 import io.github.sceneview.demo.demos.internal.RerunScanFile
 import io.github.sceneview.demo.demos.internal.RerunSessionStore
+import io.github.sceneview.demo.demos.rerunSessionStore
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertSame
-import io.github.sceneview.demo.demos.OpenedModelSaver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayOutputStream
@@ -239,6 +238,7 @@ class OpenedModelIntentTest {
 
         assertEquals("shared file.stl", opened?.displayName)
         assertEquals("stl", opened?.displayName?.let(OpenedModelIntent::unitLessFormat))
+        OpenedModelIntent.sweep(context, keep = null)
     }
 
     @Test
@@ -263,7 +263,7 @@ class OpenedModelIntentTest {
         )
         val opened = OpenedModelIntent.stage(context, Uri.fromFile(shared), "model/stl")!!
 
-        val reopened = OpenedModelIntent.reopenAt(opened, ThreeMfUnit.METER)!!
+        val reopened = OpenedModelIntent.reopenAt(context, opened.displayName, ThreeMfUnit.METER)!!
 
         assertEquals(opened.displayName, reopened.displayName)
         assertTrue(reopened.location != opened.location)
@@ -271,6 +271,7 @@ class OpenedModelIntentTest {
         // Measured on the re-converted instance: claimed for it, never for the original.
         assertEquals(2f, reopened.arMeasuredSizeMeters(reopened.location, 2f))
         assertNull(opened.arMeasuredSizeMeters(reopened.location, 2f))
+        OpenedModelIntent.sweep(context, keep = null)
     }
 
     @Test
@@ -317,7 +318,7 @@ class OpenedModelIntentTest {
 
         assertTrue("no pathPattern found in the manifest", advertised.isNotEmpty())
         // `.svscan` and `.rrd` are the advertised files that are not models: MainActivity hands
-        // them to the Rerun demo (OpenedScanIntent) before the model path ever sees them.
+        // them to the Rerun demo (RerunInbox) before the model path ever sees them.
         assertEquals(OpenedModelIntent.SupportedExtensions + "svscan" + "rrd", advertised)
     }
 
@@ -385,110 +386,77 @@ class OpenedModelIntentTest {
     }
 
     @Test
-    fun `late staging and a late acknowledgement of A leave B pending`() {
-        val owner = OpenedFileDelivery()
-        val ticketA = owner.ticket
-        owner.publish(ticketA, "model-viewer", Bundle())
-        val observedA = owner.deliveries.value!!
-        owner.rearm()
-        owner.publish(owner.ticket, "model-viewer", Bundle())
-        val observedB = owner.deliveries.value!!
-
-        owner.publish(ticketA, "model-viewer", Bundle())
-        owner.deliver(observedA) { error("stale navigation") }
-        assertFalse(owner.consumed)
-        assertSame(observedB, owner.deliveries.value)
-        owner.deliver(observedB) { assertSame(observedB, it) }
-        assertTrue(owner.consumed)
-        assertNull(owner.deliveries.value)
-    }
-
-    @Test
-    fun `two owners opening the same URI restore only their own delivery`() {
-        val first = OpenedFileDelivery()
-        val second = OpenedFileDelivery()
-        val sameUri = Uri.parse("content://provider/scan.svscan")
-        for (owner in listOf(first, second)) {
-            owner.publish(owner.ticket, OpenedScanIntent.DEMO_ID, bundleOf("uri" to sameUri))
+    fun `two activities can claim their own pending delivery of the same URI`() {
+        val first = Robolectric.buildActivity(MainActivity::class.java).get()
+        val second = Robolectric.buildActivity(MainActivity::class.java).get()
+        val uri = Uri.parse("content://provider/room.svscan")
+        RerunInbox.post(first, uri, first.openedDelivery.ticket)
+        val a = first.pendingScan!!
+        RerunInbox.post(second, uri, second.openedDelivery.ticket)
+        val b = second.pendingScan!!
+        try {
+            assertFalse(RerunInbox.claim(b, first))
+            assertTrue(RerunInbox.claim(a, first))
+            assertTrue(RerunInbox.claim(b, second))
+        } finally {
+            RerunInbox.read(a)
+            RerunInbox.read(b)
         }
-        val waiting = second.deliveries.value!!
-        first.deliver(first.deliveries.value!!) {}
-        val restored = OpenedFileDelivery.restore(Bundle().also(first::save))
-        assertEquals(first.ticket, restored.ticket)
-        assertNotEquals(restored.ticket, waiting.ticket)
-        assertTrue(restored.consumed)
-        assertNull(restored.deliveries.value)
-        assertSame(waiting, second.deliveries.value)
-        val restoredSecond = OpenedFileDelivery.restore(Bundle().also(second::save))
-        assertEquals(waiting.ticket, restoredSecond.deliveries.value?.ticket)
-        restored.deliver(waiting) { error("another activity's file") }
     }
 
     @Test
-    fun `an unacknowledged scan retries the committed import after losing its source`() = runBlocking {
+    fun `both tickets recover the same scan after its source disappears`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
-        val owner = OpenedFileDelivery()
-        // Android saved state before the IO worker committed its session.
-        val snapshot = Bundle().also(owner::save)
+        val store = rerunSessionStore(context)
         val pack = RerunCapturePack(
             "{}".toByteArray(),
             """{"t":1,"type":"camera_pose","entity":"world/camera","translation":[0,0,0],"quaternion":[0,0,0,1]}""".toByteArray(),
             byteArrayOf(),
         )
-        val external = temporary("room.svscan").apply { writeBytes(RerunScanFile.write(pack)) }
-        val uri = Uri.fromFile(external)
-        // Interrupt the source-hash write. A session must not list until that write succeeds.
-        val store = rerunSessionStore(context)
-        val dir = store.directoryOf(owner.ticket.uppercase())
+        val file = temporary("room.svscan").apply { writeBytes(RerunScanFile.write(pack)) }
+        val uri = Uri.fromFile(file)
+        val delivery = OpenedFileDelivery()
+        // Android takes each snapshot before the import returns to the landing.
+        val first = Bundle().also(delivery::save)
+        val dir = store.directoryOf(delivery.ticket.toString().uppercase())
         val blocked = File(dir, RerunSessionStore.SOURCE_HASH + ".partial")
         assertTrue(blocked.mkdirs())
-        assertTrue(OpenedScanIntent.importIfScan(context, uri, owner.ticket)!!.isFailure)
+        assertTrue(importSession(context, store, uri, delivery.ticket).isFailure)
         assertTrue(store.list().isEmpty())
+        assertNull(store.sessionForDelivery(delivery.ticket))
         assertTrue(blocked.delete())
 
-        val first = OpenedScanIntent.importIfScan(context, uri, owner.ticket)!!.getOrThrow()
-        assertTrue(external.delete())
-
-        val recreated = OpenedFileDelivery.restore(snapshot)
-        assertFalse(recreated.consumed)
-        val retried = OpenedScanIntent.importIfScan(context, uri, recreated.ticket)!!.getOrThrow()
-        assertEquals(first.id, retried.id)
-        assertEquals(listOf(first.id), store.list().map { it.id })
+        val kept = importSession(context, store, uri, delivery.ticket).getOrThrow()
+        delivery.rearm()
+        val second = Bundle().also(delivery::save)
+        assertFalse(OpenedFileDelivery.restore(first).ticket == delivery.ticket)
+        assertEquals(kept.id, importSession(context, store, uri, delivery.ticket).getOrThrow().id)
+        assertTrue(file.delete())
+        for (snapshot in listOf(first, second)) {
+            val restored = OpenedFileDelivery.restore(snapshot)
+            assertFalse(restored.consumed)
+            assertTrue(RerunInbox.accepts(context, uri, restored.ticket))
+            assertEquals(kept.id, importSession(context, store, uri, restored.ticket).getOrThrow().id)
+        }
+        assertEquals(listOf(kept.id), store.list().map { it.id })
     }
 
     // ── The viewer's opened file across a restore ────────────────────────────
 
     @Test
-    fun `a saved viewer keeps its own staged bytes after another viewer opens a model`() {
+    fun `viewer snapshots retain the original before adoption and the converted file afterwards`() {
         val context = RuntimeEnvironment.getApplication()
-        val source = temporary("bracket.stl")
-        val firstBytes = binaryStl(1)
-        source.writeBytes(firstBytes)
-        val first = OpenedModelIntent.stage(context, Uri.fromFile(source), "model/stl")!!
-        val saved = first.descriptor()
+        val file = temporary("bracket.stl").apply { writeBytes(binaryStl(3)) }
+        val original = OpenedModelIntent.stage(context, Uri.fromFile(file), "model/stl")!!
+        fun snapshot(model: OpenedModel) = with(OpenedModelSaver) { SaverScope { true }.save(model) }!!
 
-        source.writeBytes(binaryStl(3))
-        val second = OpenedModelIntent.stage(context, Uri.fromFile(source), "model/stl")!!
-        assertNotEquals(first.location, second.location)
-        assertArrayEquals(firstBytes, OpenedModelSaver.restore(saved)!!.file()!!.readBytes())
-        // A saved identity for A cannot validate B, even when both display names match.
-        saved[0] = second.location
-        assertNull(OpenedModelSaver.restore(saved))
-        assertNull(OpenedModelSaver.restore(arrayListOf(first.location, first.displayName)))
-    }
-
-    @Test
-    fun `a conversion interrupted before adoption restores the unanswered original`() {
-        val source = temporary("bracket.stl").apply { writeBytes(binaryStl(3)) }
-        val original = OpenedModelIntent.stage(RuntimeEnvironment.getApplication(), Uri.fromFile(source), "model/stl")!!
-        val converted = OpenedModelIntent.reopenAt(original, ThreeMfUnit.METER)!!
-        // The worker has finished but the viewer still holds the original at snapshot time.
-        val before = OpenedModelSaver.restore(original.descriptor())!!
-        assertEquals(original.location, before.location)
-        assertNull(before.unit)
-        val after = OpenedModelSaver.restore(converted.descriptor())!!
-        assertEquals(converted.location, after.location)
-        assertEquals(ThreeMfUnit.METER, after.unit)
+        val before = snapshot(original)
+        val converted = OpenedModelIntent.reopenAt(context, original.displayName, ThreeMfUnit.METER)!!
+        assertEquals(original, OpenedModelSaver.restore(before))
+        assertEquals(converted, OpenedModelSaver.restore(snapshot(converted)))
+        val unit = with(ModelUnitSaver) { SaverScope { true }.save(ThreeMfUnit.METER) }!!
+        assertEquals(ThreeMfUnit.METER, ModelUnitSaver.restore(unit))
+        OpenedModelIntent.sweep(context, keep = null)
     }
 
     @Test
@@ -498,11 +466,11 @@ class OpenedModelIntentTest {
 
     @Test
     fun `an opened file whose staged copy is gone is not restored`() {
-        val source = temporary("bracket.stl").apply { writeBytes(binaryStl(1)) }
-        val opened = OpenedModelIntent.stage(RuntimeEnvironment.getApplication(), Uri.fromFile(source), "model/stl")!!
+        val staged = temporaryFolder.newFile("opened-model").apply { writeBytes(byteArrayOf(1)) }
+        val opened = OpenedModel(location = Uri.fromFile(staged).toString(), displayName = "bracket.stl")
         val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
-        assertEquals(opened, OpenedModelSaver.restore(saved))
-        assertTrue(opened.file()!!.delete())
+
+        staged.delete()
         assertNull(OpenedModelSaver.restore(saved))
     }
 

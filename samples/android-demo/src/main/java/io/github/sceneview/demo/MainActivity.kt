@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Choreographer
-import androidx.core.os.bundleOf
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -38,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -66,9 +64,9 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.demos.RerunInbox
+import io.github.sceneview.demo.demos.RerunInboxDelivery
 import io.github.sceneview.demo.demos.HomeModelViewerState
-import io.github.sceneview.demo.demos.OpenedScanIntent
-import io.github.sceneview.demo.demos.scanImportNotice
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
 import io.github.sceneview.sample.common.update.SharedPreferencesUpdatePromptStore
@@ -125,9 +123,24 @@ class MainActivity : ComponentActivity() {
     private val pendingDemoId = MutableStateFlow<String?>(null)
     val pendingDemoIdFlow: StateFlow<String?> get() = pendingDemoId.asStateFlow()
 
-    private var pendingSource: Pair<Uri, String?>? = null
+    /**
+     * A model file another app asked this one to open through `ACTION_VIEW`, or an `ACTION_SEND`
+     * from a share sheet (#3482).
+     *
+     * Staging copies the bytes into the cache off the main thread, so this arrives *after* the
+     * first composition; the UI observes it and navigates to the Model Viewer when it lands.
+     * Nulled by [consumePendingOpenedModel] once navigated, so a configuration change does not
+     * re-open the same file.
+     */
+    private val pendingOpenedModel = MutableStateFlow<Pair<UUID, OpenedModel>?>(null)
+    val pendingOpenedModelFlow = pendingOpenedModel.asStateFlow()
+
+    /** Whether the file this activity's intent carries has reached the UI already ([OpenedFileDelivery]). */
     internal var openedDelivery = OpenedFileDelivery()
         private set
+    internal var pendingScan by mutableStateOf<RerunInboxDelivery?>(null)
+    private var pendingSource: Pair<Uri, String?>? = null
+    private var recognizedScan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme (Theme.SceneViewDemo.Starting) for
@@ -227,9 +240,7 @@ class MainActivity : ComponentActivity() {
         // copied, swept and navigated to a second time; one whose staging the recreation cut
         // short is staged again.
         openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
-        if (!openedDelivery.consumed && openedDelivery.deliveries.value == null) {
-            stageOpenedModel(intent, savedInstanceState)
-        }
+        if (!openedDelivery.consumed) stageOpenedModel(intent, savedInstanceState)
         // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
         // so screenshot tests get a deterministic frame. Same setting reachable via the
         // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
@@ -287,7 +298,10 @@ class MainActivity : ComponentActivity() {
         // deep link, not the original launcher intent.
         setIntent(intent)
         // A new intent is a new delivery, the same file opened a second time included.
+        RerunInbox.discardPending(this)
         pendingSource = null
+        recognizedScan = false
+        pendingOpenedModel.value = null
         openedDelivery.rearm()
         // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
         if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
@@ -425,21 +439,21 @@ class MainActivity : ComponentActivity() {
         val savedUri = savedState?.getString("pending_file_uri")
         val uri = savedUri?.let(Uri::parse) ?: OpenedModelIntent.modelUri(intent) ?: return
         val mimeType = if (savedUri != null) savedState?.getString("pending_file_type") else intent?.type
+        pendingSource = uri to mimeType
         // Consumed only once the file is with the UI, or known not to be one: an activity
         // recreated while the copy is still running stages it again instead of losing it.
-        pendingSource = uri to mimeType
         val ticket = openedDelivery.ticket
         lifecycleScope.launch {
             // A SceneView scan file (`.svscan`) or a Rerun recording (`.rrd`) is a session, not a
             // model: the Rerun demo opens it, keeps it under "Your sessions" and replays it.
-            val scan = OpenedScanIntent.importIfScan(this@MainActivity, uri, ticket)
+            val isScan = savedState?.getBoolean("pending_file_scan") == true || withContext(Dispatchers.IO) {
+                RerunInbox.accepts(this@MainActivity, uri, restoredTicket = ticket.takeIf { savedState != null })
+            }
             if (ticket != openedDelivery.ticket) return@launch
-            if (scan != null) {
-                val state = scan.fold(
-                    onSuccess = { bundleOf(OPEN_SCAN_ID to it.id) },
-                    onFailure = { bundleOf(OPEN_SCAN_NOTICE to it.scanImportNotice()) },
-                )
-                openedDelivery.publish(ticket, OpenedScanIntent.DEMO_ID, state)
+            if (isScan) {
+                recognizedScan = true
+                RerunInbox.post(this@MainActivity, uri, ticket)
+                pendingDemoId.value = DeepLinkRouter.validate(RerunInbox.DEMO_ID)
                 return@launch
             }
             val opened = withContext(Dispatchers.IO) {
@@ -457,19 +471,23 @@ class MainActivity : ComponentActivity() {
                 openedDelivery.consume(ticket)
                 return@launch
             }
-            openedDelivery.publish(ticket, "model-viewer", bundleOf(OPEN_MODEL to opened.descriptor()))
+            withContext(Dispatchers.IO) {
+                OpenedModelIntent.sweep(this@MainActivity, opened.file())
+            }
+            if (ticket != openedDelivery.ticket) return@launch
+            DemoSettings.openedModelSizeMeters = null
+            pendingOpenedModel.value = ticket to opened
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         openedDelivery.save(outState)
-        if (!openedDelivery.consumed && openedDelivery.deliveries.value == null) {
-            // Android can recreate a singleTop activity with its original launch intent.
-            pendingSource?.let { (uri, type) ->
-                outState.putString("pending_file_uri", uri.toString())
-                outState.putString("pending_file_type", type)
-            }
+        if (!openedDelivery.consumed) pendingSource?.let { (uri, type) ->
+            // Android can restore a singleTop activity with its original launch intent.
+            outState.putString("pending_file_uri", uri.toString())
+            outState.putString("pending_file_type", type)
+            outState.putBoolean("pending_file_scan", recognizedScan)
         }
     }
 
@@ -526,6 +544,12 @@ class MainActivity : ComponentActivity() {
 
     fun consumePendingHome() {
         pendingHome.value = false
+    }
+
+    fun consumePendingOpenedModel(ticket: UUID) {
+        if (pendingOpenedModel.value?.first != ticket) return
+        pendingOpenedModel.value = null
+        openedDelivery.consume(ticket)
     }
 
     fun consumePendingDemo() {
@@ -591,6 +615,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        RerunInbox.discardPending(this)
         super.onDestroy()
         updateManager.destroy()
     }
@@ -606,21 +631,17 @@ class MainActivity : ComponentActivity() {
  * not when it starts, so a staging cut short by the recreation runs again; and [rearm] makes a
  * real `onNewIntent` a new delivery, the same file opened a second time included.
  */
-internal class OpenedFileDelivery(consumed: Boolean = false, ticket: String = UUID.randomUUID().toString()) {
-    private val pending = MutableStateFlow<PendingOpenedFile?>(null)
-    val deliveries = pending.asStateFlow()
-
+internal class OpenedFileDelivery(consumed: Boolean = false, ticket: UUID = UUID.randomUUID()) {
     var consumed: Boolean = consumed
         private set
 
     /** Names the delivery in force: a staging keeps the one it started under. */
-    var ticket: String = ticket
+    var ticket: UUID = ticket
         private set
 
     /** A new intent arrived: its file has not been handed over, whatever the last one's was. */
     fun rearm() {
-        ticket = UUID.randomUUID().toString()
-        pending.value = null
+        ticket = UUID.randomUUID()
         consumed = false
     }
 
@@ -628,29 +649,13 @@ internal class OpenedFileDelivery(consumed: Boolean = false, ticket: String = UU
      * The staging started under [ticket] handed its file over (or found none to hand). A staging
      * a newer intent has overtaken changes nothing: that intent's file is still on its way.
      */
-    fun consume(ticket: String) {
-        if (ticket != this.ticket) return
-        consumed = true
-        pending.value = null
-    }
-
-    fun publish(ticket: String, demoId: String, state: Bundle) {
-        if (ticket == this.ticket && !consumed) pending.value = PendingOpenedFile(ticket, demoId, state)
-    }
-
-    fun deliver(file: PendingOpenedFile, navigate: (PendingOpenedFile) -> Unit) {
-        if (pending.value !== file) return
-        navigate(file)
-        consume(file.ticket)
+    fun consume(ticket: UUID) {
+        if (ticket == this.ticket) consumed = true
     }
 
     fun save(outState: Bundle) {
         outState.putBoolean(KEY_CONSUMED, consumed)
-        outState.putString(KEY_TICKET, ticket)
-        pending.value?.let {
-            outState.putString("pending_file_demo", it.demoId)
-            outState.putBundle(OPEN_FILE_STATE, it.state)
-        }
+        outState.putString(KEY_TICKET, ticket.toString())
     }
 
     companion object {
@@ -661,37 +666,9 @@ internal class OpenedFileDelivery(consumed: Boolean = false, ticket: String = UU
         fun restore(savedInstanceState: Bundle?): OpenedFileDelivery =
             OpenedFileDelivery(
                 consumed = savedInstanceState?.getBoolean(KEY_CONSUMED, false) == true,
-                ticket = savedInstanceState?.getString(KEY_TICKET) ?: UUID.randomUUID().toString(),
-            ).also { delivery ->
-                val demo = savedInstanceState?.getString("pending_file_demo")
-                val state = savedInstanceState?.getBundle(OPEN_FILE_STATE)
-                if (demo != null && state != null) delivery.publish(delivery.ticket, demo, state)
-            }
+                ticket = savedInstanceState?.getString(KEY_TICKET)?.let(UUID::fromString) ?: UUID.randomUUID(),
+            )
     }
-}
-
-internal class PendingOpenedFile(val ticket: String, val demoId: String, val state: Bundle) {
-    fun navigate(controller: NavHostController) {
-        controller.navigate("demo/$demoId") {
-            if (demoId == "model-viewer") popUpTo("demo/model-viewer") { inclusive = true }
-            else popUpTo("list")
-        }
-        checkNotNull(controller.currentBackStackEntry).savedStateHandle[OPEN_FILE_STATE] = state
-    }
-}
-
-internal const val OPEN_FILE_STATE = "opened_file"
-internal const val OPEN_MODEL = "opened_model"
-internal const val OPEN_SCAN_ID = "opened_scan_id"
-internal const val OPEN_SCAN_NOTICE = "opened_scan_notice"
-internal val LocalDemoNavigation = staticCompositionLocalOf<NavHostController?> { null }
-internal val LocalDemoEntry = staticCompositionLocalOf<NavBackStackEntry?> { null }
-
-internal fun NavHostController.openPlacement(location: String, name: String, meters: Float?) {
-    navigate("demo/ar-placement?model=${Uri.encode(location)}")
-    val state = checkNotNull(currentBackStackEntry).savedStateHandle
-    state["placement_name"] = name
-    state["placement_meters"] = meters
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -703,25 +680,36 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // system animator scale, QA mode and inspection mode all answer it. Everything
     // below reads `LocalMotionEnabled` instead of asking again.
     val motionEnabled = rememberMotionEnabled()
+    val requestedRoute = DemoSettings.requestedRoute
+    LaunchedEffect(requestedRoute) {
+        requestedRoute?.let {
+            DemoSettings.requestedRoute = null
+            navController.navigate(it)
+        }
+    }
+
     // Watch for deep-link intents. On a non-null id we either navigate
     // directly (the demo list is the start destination, so navigate adds
     // the demo screen on top — back returns to the list) and immediately
     // consume the pending id so a config change doesn't replay it.
     val pendingId by (activity?.pendingDemoIdFlow?.collectAsState()
         ?: remember { MutableStateFlow<String?>(null) }.collectAsState())
-    // Install the file on its back-stack entry in the same main-thread turn as navigation.
-    // The destination may first compose after the activity has saved its state.
-    if (activity != null) {
-        val delivery = activity.openedDelivery
-        val pendingFile by delivery.deliveries.collectAsState()
-        LaunchedEffect(pendingFile) {
-            pendingFile?.let { file ->
-                delivery.deliver(file) { target ->
-                    Telemetry.nextEntryId = target.demoId to target.demoId
-                    target.navigate(navController)
-                }
-            }
+    // "Open with SceneView" (#3482). Staging is async, so this always arrives after the first
+    // composition — never as a NavHost start destination. The Model Viewer is the target because
+    // it is the app's flagship viewer: framing, lighting, animation and the View-in-AR handoff are
+    // all already there, and an opened file deserves the same screen a bundled one gets.
+    val pendingModel by (activity?.pendingOpenedModelFlow?.collectAsState()
+        ?: remember { MutableStateFlow<Pair<UUID, OpenedModel>?>(null) }.collectAsState())
+    LaunchedEffect(pendingModel) {
+        val (ticket, opened) = pendingModel ?: return@LaunchedEffect
+        if (ticket != activity?.openedDelivery?.ticket) return@LaunchedEffect
+        DemoSettings.openedModel = opened
+        Telemetry.nextEntryId = "model-viewer" to "model-viewer"
+        navController.navigate("demo/model-viewer") {
+            // One viewer on the stack however many files are opened in a row.
+            popUpTo("demo/model-viewer") { inclusive = true }
         }
+        activity?.consumePendingOpenedModel(ticket)
     }
 
     // A push naming a sample this build does not know lands on Home, from any screen.
@@ -755,7 +743,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // The NavHost and the bug-report sheet share one Box. The Play update
     // snackbar is RootScreen's own — its Scaffold places it above the bottom
     // navigation — so it never lands on a demo's dock or AR controls.
-    CompositionLocalProvider(LocalMotionEnabled provides motionEnabled, LocalDemoNavigation provides navController) {
+    CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
     Box(modifier = Modifier.fillMaxSize()) {
         // The layout every shared element of a navigation is measured in: a Home card
         // growing into its demo's screen (container transform, `motion-container`), and
@@ -859,9 +847,10 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id") ?: return@composable
+                DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
                 val onBack: () -> Unit = { navController.popBackStack() }
-                CompositionLocalProvider(LocalNavAnimatedScope provides this, LocalDemoEntry provides backStackEntry) {
+                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

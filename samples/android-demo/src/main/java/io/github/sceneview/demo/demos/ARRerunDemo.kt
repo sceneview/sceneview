@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import android.os.Bundle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -130,6 +129,7 @@ import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.MainActivity
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
@@ -169,10 +169,7 @@ import io.github.sceneview.demo.demos.internal.ReplayGeometry
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
 import io.github.sceneview.demo.demos.internal.RerunExportFormat
 import io.github.sceneview.demo.demos.internal.RerunExportSource
-import io.github.sceneview.demo.LocalDemoEntry
-import io.github.sceneview.demo.OPEN_FILE_STATE
-import io.github.sceneview.demo.OPEN_SCAN_ID
-import io.github.sceneview.demo.OPEN_SCAN_NOTICE
+import io.github.sceneview.demo.demos.internal.RerunImportFailure
 import io.github.sceneview.demo.demos.internal.RerunReplayAssets
 import io.github.sceneview.demo.demos.internal.RerunScanModel
 import io.github.sceneview.demo.demos.internal.RerunSessionSource
@@ -238,6 +235,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
@@ -334,10 +332,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         value = store.landingSessions(landingCache, landingLocale)
     }
     // What the landing says about the last file opened: why it did not open, or that it is opening.
-    val entry = LocalDemoEntry.current
-    val handoff = remember { entry?.savedStateHandle?.get<Bundle>(OPEN_FILE_STATE) }
-    var notice by rememberSaveable { mutableStateOf(handoff?.getString(OPEN_SCAN_NOTICE)) }
-    var openingFile by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var openingFile by remember { mutableStateOf<UUID?>(null) }
 
     // What the replay shows: the sample, or one of your scans — the same view either way.
     var showingScan by remember { mutableStateOf(qaState in PLAN_QA_STATES) }
@@ -357,8 +353,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     // What the scan shows (#4683), kept with it: an object's has no floor plan and no room figures.
     var scanKind by remember { mutableStateOf(ScanScope.Room) }
     // The kept session the replay shows, when it was opened from the list: Place stands that one.
-    var scanId by rememberSaveable { mutableStateOf(handoff?.getString(OPEN_SCAN_ID)) }
-    SideEffect { if (handoff != null) entry?.savedStateHandle?.remove<Bundle>(OPEN_FILE_STATE) }
+    var scanId by remember { mutableStateOf<String?>(null) }
     var exporting by remember {
         mutableStateOf(qaReplay == RerunReplayQaState.ReplayExport || qaState == QA_STATE_MODEL_EXPORT)
     }
@@ -508,7 +503,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         exporting = false
     }
     val toLanding = {
-        scanId = null
         clearScanResult()
         screen = RerunScreen.Landing
     }
@@ -653,23 +647,29 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
     // A file opened here ("Open file") or handed over by another app: kept as a session, then
     // replayed — or, when it is not one this app reads, the landing says why.
-    val importFile = { uri: Uri ->
+    val activity = LocalActivity.current as? MainActivity
+    val importFile = { uri: Uri, delivery: RerunInboxDelivery? ->
         notice = null
-        openingFile = true
+        val ticket = delivery?.ticket ?: UUID.randomUUID()
+        openingFile = ticket
         scope.launch {
-            val result = importSession(context, store, uri)
-            openingFile = false
+            val result = importSession(context, store, uri, delivery?.ticket)
+            if (delivery != null && result.isSuccess) activity?.openedDelivery?.consume(ticket)
+            if (openingFile != ticket) return@launch
+            openingFile = null
+            if (delivery != null && ticket != activity?.openedDelivery?.ticket) return@launch
             sessionsVersion++
             result
                 .onSuccess { openStored(it.id, it.title, it.scope) }
                 .onFailure { failure ->
-                    notice = failure.scanImportNotice()
+                    notice = (failure as? RerunImportFailure)?.let { ScanCopy.importFailure(it, it.message.orEmpty()) }
+                        ?: ScanCopy.OPEN_FAILED
                 }
-        }
+        }.invokeOnCompletion { delivery?.let(RerunInbox::read) }
         Unit
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(importFile)
+        uri?.let { importFile(it, null) }
     }
     // QA's floor plan: the ray-cast room, kept as a scan would be, then opened on its plan.
     if (qaState in PLAN_QA_STATES) {
@@ -735,16 +735,14 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         home = home.next()
         screen = RerunScreen.Live
     }
-    // A restored destination reopens its private session. The source URI may have expired.
-    LaunchedEffect(Unit) {
-        val id = scanId ?: return@LaunchedEffect
-        if (screen != RerunScreen.Landing) return@LaunchedEffect
-        val session = withContext(Dispatchers.IO) { store.session(id) }
-        if (scanId != id || screen != RerunScreen.Landing) return@LaunchedEffect
-        if (session != null) openStored(id, session.title, session.scope) else {
-            scanId = null
-            notice = ScanCopy.OPEN_FAILED
-        }
+    // A file handed to this activity only: another MainActivity still showing 3D Scan behind it
+    // must not import it too (#4680).
+    val inbox = activity?.pendingScan
+    LaunchedEffect(inbox) {
+        val delivery = inbox ?: return@LaunchedEffect
+        if (!RerunInbox.claim(delivery, activity)) return@LaunchedEffect
+        toLanding()
+        importFile(delivery.uri, delivery)
     }
 
     when (screen) {
@@ -753,7 +751,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             state = RerunLandingState(
                 sessions = sessions,
                 notice = notice,
-                openingFile = openingFile || exampleAsked,
+                openingFile = openingFile != null || exampleAsked,
                 savingScan = RerunScanBuilds.saving > 0,
             ),
             actions = RerunLandingActions(

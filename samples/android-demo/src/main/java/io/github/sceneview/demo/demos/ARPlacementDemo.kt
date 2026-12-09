@@ -26,7 +26,6 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoModePill
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.LocalDemoEntry
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
@@ -154,9 +153,10 @@ fun ARPlacementDemo(
     // row is armed instead of the catalogue's first. The handoff arrives having already
     // answered "what are we placing?", so it skips the chooser and opens the camera — which
     // is the same contract, reached from a different door.
-    val entry = LocalDemoEntry.current
-    val requestedModel = entry?.arguments?.getString("model")
-    val requestedDisplayName = entry?.savedStateHandle?.get<String>("placement_name")
+    val requestedModel = remember { DemoSettings.requestedModel.also { DemoSettings.requestedModel = null } }
+    val requestedDisplayName = remember(requestedModel) {
+        DemoSettings.requestedModelDisplayName.also { DemoSettings.requestedModelDisplayName = null }
+    }
     val firstTry = modelHandoff || requestedModel != null
 
     // The handoff must win even when the model it names is not one of the curated six —
@@ -177,8 +177,8 @@ fun ARPlacementDemo(
         resolveRequestedExtraPlacementRow(
             requestedModel = requestedModel,
             requestedDisplayName = requestedDisplayName,
-            openedDisplayName = requestedDisplayName,
-            openedSizeMeters = entry?.savedStateHandle?.get<Float>("placement_meters"),
+            openedDisplayName = DemoSettings.openedModelDisplayName,
+            openedSizeMeters = DemoSettings.openedModelSizeMeters,
         )
     }
     val requestedRow = remember(requestedModel) {

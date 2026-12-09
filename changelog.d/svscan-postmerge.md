@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- Android demo: reopening SceneView after an interruption returns to the scan or model you opened. Separate model files keep their own contents, and View in AR remembers the file name and measured size.
+- Android demo: an interrupted scan import can reopen the saved session even after the shared file expires. If the viewer closes during a unit conversion, it asks again when the original model reopens.
