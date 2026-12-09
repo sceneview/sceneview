@@ -103,7 +103,7 @@ test('only the Fox plays its clip, and only once View in 3D is clicked', async (
   assert.equal(calm.handles.at(-1).options.animation,false);
 });
 // The real scene-gate.js and home-demo.js in one context: every request either script makes is logged.
-async function gatedHome({phone}) {
+async function gatedHome({phone,reducedMotion}) {
   const requests=[],placeholders=[...read('index.html').matchAll(/<script type="text\/plain" data-scene-src="([^"]+)"/g)].map(m=>m[1]);
   let enter;
   const node=(tag,extra={})=>{const n=element({tag,children:[],parentElement:null,matches:()=>false,
@@ -119,7 +119,8 @@ async function gatedHome({phone}) {
     document:{getElementById:id=>nodes[id],createElement:tag=>node(tag),
       querySelectorAll:sel=>sel==='script[data-scene-src]'?placeholders.map(sceneSrc=>({dataset:{sceneSrc}})):[],
       head:{append(script){requests.push(script.src);queueMicrotask(()=>script.onload());}}},
-    matchMedia:()=>({matches:phone}),fetch:url=>{requests.push(url);return Promise.reject(new Error('offline'));},
+    // A narrow screen and reduced motion are separate settings: scene-gate.js asks for either, home-demo.js for the second.
+    matchMedia:query=>({matches:(query.includes('max-width')&&phone)||(query.includes('reduced-motion')&&reducedMotion)}),fetch:url=>{requests.push(url);return Promise.reject(new Error('offline'));},
     SceneView:{create:async(target,options)=>{requests.push(options.iblUrl);return viewer;}},
     IntersectionObserver:class{constructor(cb){enter=cb;}observe(){}disconnect(){}},ResizeObserver:class{observe(){}disconnect(){}}});
   vm.runInContext(read('assets/scene-gate.js'),context);context.SVSceneGate=context.window.SVSceneGate;
@@ -128,15 +129,18 @@ async function gatedHome({phone}) {
     button:()=>slot.children.find(c=>c.tag==='button')};
 }
 test('with the real scene gate, the home requests nothing until View in 3D, then only what it shows', async () => {
-  for (const phone of [false,true]) {
-    const f=await gatedHome({phone});assert.deepEqual(f.requests,[],'page load');
-    await f.enter();assert.deepEqual(f.requests,[],'slot scrolled into view');
+  // The deploy step adds ?v=<commit> to local script URLs (tools/prepare-site.py), and these tests also run on that tree.
+  const unversioned=requests=>requests.map(url=>url.replace(/\?v=[\w.]+$/,''));
+  for (const [phone,reducedMotion] of [[false,false],[true,false],[true,true],[false,true]]) {
+    const label=`${phone?'phone':'desktop'}${reducedMotion?', reduced motion':''}`;
+    const f=await gatedHome({phone,reducedMotion});assert.deepEqual(f.requests,[],`page load, ${label}`);
+    await f.enter();assert.deepEqual(f.requests,[],`slot scrolled into view, ${label}`);
     f.choice.value='Fox';f.choice.listeners.change();await flush();
-    assert.equal(f.poster.src,'/assets/posters/code-Fox.webp');assert.deepEqual(f.requests,[],'chip picked');
-    assert.equal(f.button()?.textContent,'View in 3D');
+    assert.equal(f.poster.src,'/assets/posters/code-Fox.webp');assert.deepEqual(f.requests,[],`chip picked, ${label}`);
+    assert.equal(f.button()?.textContent,'View in 3D',label);
     f.button().listeners.click();await flush();await flush();
-    // A phone here also asks for reduced motion, so its Fox stays still.
-    assert.deepEqual(f.requests,['/js/filament/filament.js','/js/sceneview.js','/environments/neutral_ibl.ktx',`/models/platforms/Fox.glb${phone?'':' (animated)'}`]);
+    // The Fox plays its clip unless the visitor asks for reduced motion, on a phone as on a desktop.
+    assert.deepEqual(unversioned(f.requests),['/js/filament/filament.js','/js/sceneview.js','/environments/neutral_ibl.ktx',`/models/platforms/Fox.glb${reducedMotion?'':' (animated)'}`],label);
   }
 });
 test('home canvas wheel capture leaves native page scrolling available', async () => {
@@ -385,7 +389,8 @@ test('each home model poster is a sharp preview render, not an upscaled thumbnai
   assert.match(demo, /posterFor = name => `\/assets\/posters\/code-\$\{name\}\.webp`/);
   assert.doesNotMatch(demo, /thumbnails/);
   const stage = home.split('id="home-demo"')[1].split('</div>')[0];
-  assert.match(stage, /class="scene-poster" src="\/assets\/posters\/code-perseverance_rover\.webp" width="(\d+)" height="(\d+)"/);
+  const [, posterWidth, posterHeight] = stage.match(/class="scene-poster" src="\/assets\/posters\/code-perseverance_rover\.webp" width="(\d+)" height="(\d+)"/);
+  assert.deepEqual([+posterWidth, +posterHeight], webpSize(path.join(root, 'assets/posters/code-perseverance_rover.webp')));
   for (const name of models) {
     const file = path.join(root, `assets/posters/code-${name}.webp`);
     const [width, height] = webpSize(file);
