@@ -134,7 +134,7 @@ test('copyable code on the site and in the docs only uses APIs and commands that
   if (major === 4 && minor <= 79) for (const source of [read('website-static/web.html'), ...docs]) assert.doesNotMatch(source, /from (?:"|&quot;)sceneview-web/);
   // An MCP command alone connects nothing: the interstitials show the client command.
   assert.match(read('website-static/go/codex/index.html'), /codex mcp add sceneview -- npx -y sceneview-mcp/);
-  assert.match(read('website-static/go/claude/index.html'), /claude mcp add sceneview -- npx -y sceneview-mcp/);
+  assert.match(read('website-static/go/claude/index.html'), /claude mcp add (?:--transport stdio )?sceneview -- npx -y sceneview-mcp/);
   assert.doesNotMatch(read('website-static/go/chatgpt/index.html'), /<code>npx/);
   assert.doesNotMatch(read('website-static/go/mcp/index.html'), /npx<\/span> <span class="str">sceneview-mcp/);
   // Documentation: public types, valid parameters and working commands.
