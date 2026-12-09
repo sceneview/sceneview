@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Resolve release placeholders and GitHub stars before the static site deploys."""
+"""Resolve release placeholders and GitHub stars, and version CSS and JS URLs, before the static site deploys."""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 from urllib.request import Request, urlopen
+
+REPO = Path(__file__).resolve().parents[1]
 
 
 def github_stars():
@@ -32,7 +35,101 @@ def github_stars():
         return ''
 
 
-def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md", versions_toml=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml"):
+# ── CSS and JS versions ──────────────────────────────────────────────────────
+# sceneview.dev's CDN serves CSS and JS with max-age=14400 (4 h). A URL without a version kept
+# a returning visitor on the previous deploy's stylesheet or script under the new HTML: black
+# /preview/ and /embed/ frames, a broken docs search. Every local CSS or JS URL in the deployed
+# pages, stylesheets and scripts therefore ends in ?v=<token>, set here at deploy time.
+# Nothing in the sources needs bumping: a hand-written ?v=5.12 is replaced by the token too.
+#
+# The token is the deployed commit, not a hash of each file. docs.yml rebuilds
+# js/sceneview-web.js and copies js/sceneview.js into /web-demo/ after this script, and builds
+# the docs (docs/hooks/asset_versions.py) in a later step: a hash computed here would be wrong
+# for the rebuilt bundle, while GITHUB_SHA is the same in every step of the job.
+CONTENT_HASHED = re.compile(r'\.[0-9a-f]{8,}\.min\.(?:css|js)$')  # MkDocs Material: bundle.f1e3a3a5.min.js
+TAG = re.compile(r'<(?:script|link)\b[^>]*>', re.I)
+TAG_URL = re.compile(r"""(\s(?:src|href|data-scene-src)\s*=\s*)(?:"([^"]*)"|'([^']*)')""", re.I)
+BLOCK = re.compile(r'(<(script|style)\b([^>]*)>)(.*?)(</\2\s*>)', re.I | re.S)
+SCRIPT_TYPE = re.compile(r"""\stype\s*=\s*["']?([^"'\s>]+)""", re.I)
+CSS_IMPORT = re.compile(r"""(@import\s+(?:url\(\s*)?)(["']?)([^"'()\s;]+)\2""", re.I)
+# A quoted path that starts with /, ./ or ../ and names a .css, .js or .mjs file: what scripts
+# pass to import(), script.src, new URL() or a selector. 'sceneview.js' alone is prose.
+JS_URL = re.compile(r"""(['"`])((?:\.{1,2}/|/(?!/))[^'"`\s<>]*?\.(?:css|m?js)(?:[?#][^'"`\s<>]*)?)\1""", re.I)
+# Third-party or generated scripts, left byte for byte: pinned (js/filament/RUNTIME.json),
+# rebuilt after this script (js/sceneview-web.js) or published as is. None names a site CSS or JS URL.
+NOT_SITE_CODE = ('js/filament/', 'js/sceneview.js', 'js/sceneview-web.js', 'js/widget-fallback.js', 'js/qrcode-vendor.js')
+
+
+def asset_token(environ=None):
+    """The deployed commit (GITHUB_SHA), else the checkout's HEAD, else 'dev'; 12 characters."""
+    environ = os.environ if environ is None else environ
+    raw = environ.get('GITHUB_SHA', '')
+    if not raw:
+        try:
+            raw = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=REPO, capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            raw = ''
+    return re.sub(r'[^0-9A-Za-z]', '', raw)[:12] or 'dev'
+
+
+def versioned(url, token):
+    """`url` with v=<token> if it is a local CSS or JS file; other parameters and #fragment kept."""
+    rest, hash_mark, fragment = url.partition('#')
+    path, _, query = rest.partition('?')
+    if (re.match(r'(?:[a-z][a-z0-9+.-]*:|//)', url, re.I) or not re.search(r'\.(?:css|m?js)$', path, re.I)
+            or CONTENT_HASHED.search(path)):
+        return url
+    params = [p for p in re.split(r'&(?:amp;)?', query) if p and p.split('=', 1)[0] != 'v']
+    return path + '?' + '&'.join(params + ['v=' + token]) + hash_mark + fragment
+
+
+def version_css(text, token):
+    return CSS_IMPORT.sub(lambda m: m[1] + m[2] + versioned(m[3], token) + m[2], text)
+
+
+def version_js(text, token):
+    return JS_URL.sub(lambda m: m[1] + versioned(m[2], token) + m[1], text)
+
+
+def version_html(text, token):
+    """Version <script src>, <link href> and data-scene-src, and the URLs in inline scripts and styles."""
+    def block(m):
+        opening, kind, attributes, body, closing = m.groups()
+        script_type = SCRIPT_TYPE.search(attributes)
+        if kind.lower() == 'style':
+            body = version_css(body, token)
+        elif not script_type or script_type[1].lower() in ('module', 'text/javascript', 'application/javascript'):
+            body = version_js(body, token)
+        return opening + body + closing
+
+    def attribute(m):
+        quote, value = ('"', m[2]) if m[2] is not None else ("'", m[3])
+        return m[1] + quote + versioned(value, token) + quote
+
+    text = BLOCK.sub(block, text)
+    return TAG.sub(lambda m: TAG_URL.sub(attribute, m[0]), text)
+
+
+def version_tree(root, token):
+    """Version every local CSS/JS URL in root's pages, stylesheets and own scripts, in place."""
+    changed = 0
+    for path in sorted(root.rglob('*')):
+        relative = path.relative_to(root).as_posix()
+        kind = path.suffix.lower()
+        # tools/ holds the style checker, which compares URLs as written in the sources.
+        if not path.is_file() or kind not in ('.html', '.css', '.js', '.mjs') or relative.startswith('tools/'):
+            continue
+        if kind in ('.js', '.mjs') and relative.startswith(NOT_SITE_CODE):
+            continue
+        text = path.read_text(encoding='utf-8')
+        new = {'.html': version_html, '.css': version_css}.get(kind, version_js)(text, token)
+        if new != text:
+            path.write_text(new, encoding='utf-8')
+            changed += 1
+    return changed
+
+
+def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md", versions_toml=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml", web_demo=None, asset_version=None):
     matches = re.findall(r'^VERSION_NAME\s*=\s*(\S+)\s*$', properties.read_text(), re.M)
     if len(matches) != 1 or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', matches[0]):
         raise ValueError('Expected one valid VERSION_NAME in gradle.properties')
@@ -58,6 +155,10 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
         path.write_text(text)
     (source / 'version.json').write_text(json.dumps({'version': version}) + '\n')
     print(f'Static website version: {version}')
+    asset_version = asset_version or asset_token()
+    for root in (source, web_demo):
+        if root is not None and root.is_dir():
+            print(f'CSS and JS URLs versioned ?v={asset_version}: {version_tree(root, asset_version)} files in {root}')
 
 
 if __name__ == '__main__':
@@ -66,5 +167,10 @@ if __name__ == '__main__':
     parser.add_argument('--properties', type=Path, default=Path('gradle.properties'))
     parser.add_argument("--deprecation", type=Path, default=Path(__file__).resolve().parents[1] / "DEPRECATION.md")
     parser.add_argument("--versions-toml", type=Path, default=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml")
+    # docs.yml copies samples/web-demo/site to /web-demo/ after this script: the deploy run
+    # (no --source) versions its URLs in place too. A run on another --source leaves it alone.
+    parser.add_argument('--web-demo', type=Path, help='also version this tree (default with no --source: samples/web-demo/site)')
     args = parser.parse_args()
-    prepare(args.source, args.properties, args.deprecation, args.versions_toml)
+    if args.web_demo is None and args.source == Path('website-static'):
+        args.web_demo = Path('samples/web-demo/site')
+    prepare(args.source, args.properties, args.deprecation, args.versions_toml, args.web_demo)

@@ -142,7 +142,8 @@ test('every site SceneView call and viewer method exists in the actual SDK', t =
 test('all main pages retain discovery, analytics and correct production metadata', () => {
   for (const file of pages) {
     const html = read(file), head = html.split('</head>')[0];
-    for (const tag of ['<script src="/assets/analytics.js"></script>', '<link rel="llms" href="/llms.txt"', '<link rel="llms-full" href="/llms-full.txt"', '<meta name="mcp-server" content="npx -y sceneview-mcp">', 'Content-Security-Policy', 'og:site_name', 'og:locale', 'og:url', 'twitter:title', 'twitter:description', 'apple-touch-icon']) assert.ok(head.includes(tag), `${file}: ${tag}`);
+    assert.match(head, /<script src="\/assets\/analytics\.js(?:\?v=[\w.]+)?"><\/script>/, file);
+    for (const tag of ['<link rel="llms" href="/llms.txt"', '<link rel="llms-full" href="/llms-full.txt"', '<meta name="mcp-server" content="npx -y sceneview-mcp">', 'Content-Security-Policy', 'og:site_name', 'og:locale', 'og:url', 'twitter:title', 'twitter:description', 'apple-touch-icon']) assert.ok(head.includes(tag), `${file}: ${tag}`);
     const image = file==='index.html' ? 'assets/home/og-home-circuit.jpg' : 'og-image.png';
     assert.ok(fs.existsSync(path.join(root,image)));
     assert.ok(head.includes(`property="og:image" content="https://sceneview.dev/${image}"`));

@@ -16,6 +16,35 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
   assert.doesNotMatch(css, /--page:\s*#/);
 });
 
+test('deployed pages load every local stylesheet and script with the deploy version (prepare-site)', () => {
+  // The CDN keeps CSS and JS for 4 h: without ?v=, a returning visitor got the new page with the old CSS or JS.
+  const os = require('node:os'), path = require('node:path'), {spawnSync} = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sceneview-asset-versions-'));
+  try {
+    const code = file => fs.statSync(file).isDirectory() || /\.(?:html|css|m?js)$/.test(file);
+    fs.cpSync('website-static', path.join(dir, 'site'), {recursive: true, filter: code});
+    fs.cpSync('samples/web-demo/site', path.join(dir, 'web-demo'), {recursive: true, filter: code});
+    const run = spawnSync('python3', ['tools/prepare-site.py', '--source', path.join(dir, 'site'), '--web-demo', path.join(dir, 'web-demo')],
+      {encoding: 'utf8', env: {...process.env, GITHUB_STARS: '', GITHUB_SHA: 'feedc0ffee12feedc0ffee12'}});
+    assert.equal(run.status, 0, run.stderr);
+    const local = url => !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && /\.(?:css|m?js)$/.test(url.split(/[?#]/)[0]);
+    let count = 0;
+    for (const tree of ['site', 'web-demo']) {
+      for (const file of fs.readdirSync(path.join(dir, tree), {recursive: true}).map(String).filter(f => /\.(?:html|css)$/.test(f))) {
+        const text = fs.readFileSync(path.join(dir, tree, file), 'utf8');
+        const urls = file.endsWith('.css')
+          ? [...text.matchAll(/@import\s+(?:url\()?\s*['"]?([^'")\s;]+)/g)].map(m => m[1])
+          : [...text.matchAll(/<(?:script|link)\b[^>]*>/gi)].flatMap(tag => [...tag[0].matchAll(/\s(?:src|href|data-scene-src)=["']([^"']+)/g)].map(m => m[1]));
+        for (const url of urls.filter(local)) {
+          count++;
+          assert.equal(new URL(url, 'https://sceneview.dev/').searchParams.get('v'), 'feedc0ffee12', `${tree}/${file}: ${url}`);
+        }
+      }
+    }
+    assert.ok(count > 200, `only ${count} stylesheet and script URLs checked`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
   for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
