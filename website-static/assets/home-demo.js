@@ -87,5 +87,21 @@
     observer.observe(slot);
     window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
   }
-  window.addEventListener('pagehide', () => {disposed = true; generation++; resize?.disconnect(); viewer?.dispose();}, {once: true});
+  const onPageHide = event => {
+    if (disposed) return;
+    if (event?.persisted) {
+      if (viewer && typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(false);
+      return;
+    }
+    window.removeEventListener?.('pagehide', onPageHide);
+    window.removeEventListener?.('pageshow', onPageShow);
+    disposed = true; generation++; resize?.disconnect(); viewer?.dispose();
+  };
+  const onPageShow = event => {
+    if (!event?.persisted || disposed || !viewer) return;
+    fit();
+    if (typeof viewer.requestRender === 'function') viewer.requestRender();
+  };
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 })();

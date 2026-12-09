@@ -458,8 +458,15 @@
       label.className = isError ? 'err' : '';
     }
 
+    let activeViewer = null;
+    let activeBlobUrl = null;
+    let loadGeneration = 0;
+
     /** Fetch → sniff → convert → render, for a URL or a dropped file. */
     async function viewModel(url, label, prefetched) {
+      const generation = ++loadGeneration;
+      const inputBlobUrl = typeof url === 'string' && url.startsWith('blob:') ? url : null;
+      let viewableUrl = null;
       document.getElementById('content-loading').hidden = true;
       show('content-viewer');
       document.getElementById('viewer-title').textContent = label || '3D model';
@@ -473,27 +480,46 @@
           if (!response.ok) throw new Error('HTTP ' + response.status);
           buffer = await response.arrayBuffer();
         }
-        const viewableUrl = await toViewableUrl(buffer, url);
+        viewableUrl = await toViewableUrl(buffer, url);
         const converted = viewableUrl !== url;
+        if (inputBlobUrl && converted) URL.revokeObjectURL(inputBlobUrl);
 
         viewerStatus('Starting the 3D renderer…', false);
         await loadViewerScripts();
+        if (generation !== loadGeneration) {
+          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+            URL.revokeObjectURL(viewableUrl);
+          }
+          return;
+        }
         try {
-          await SceneView.modelViewer('viewer-canvas', viewableUrl, {
-            autoRotate: true,
-            // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
-            // canvas matches the stage frame around it in both themes.
-            backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
-          });
+          if (!activeViewer) {
+            activeViewer = await SceneView.create('viewer-canvas', {
+              autoRotate: true,
+              // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
+              // canvas matches the stage frame around it in both themes.
+              backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
+            });
+          }
+          await activeViewer.loadModel(viewableUrl);
         } catch (renderError) {
           console.error('open: the renderer refused the model', renderError);
           throw viewerError('render', String(renderError && renderError.message));
         }
+        if (activeBlobUrl && activeBlobUrl !== viewableUrl) {
+          URL.revokeObjectURL(activeBlobUrl);
+        }
+        activeBlobUrl = viewableUrl.startsWith('blob:') ? viewableUrl : null;
 
         viewerStatus(null);
         document.getElementById('viewer-source').textContent =
           converted ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
       } catch (e) {
+        if (viewableUrl && viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
+          URL.revokeObjectURL(viewableUrl);
+        } else if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) {
+          URL.revokeObjectURL(inputBlobUrl);
+        }
         console.error('open: could not display the model', e);
         viewerStatus(VIEWER_ERRORS[e && e.code] || VIEWER_ERRORS.fetch, true);
       }
