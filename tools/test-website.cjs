@@ -28,7 +28,7 @@ test('the five primary pages share one navigation and accurate platform labels',
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
   assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g) || []).length, 1);
   assert.match(home, /Android <b>Stable/);
-  assert.match(home, /Web \+ Desktop <b>Alpha/);
+  assert.match(home, /Android TV, web and desktop <b>Alpha/);
 });
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
@@ -521,7 +521,7 @@ test('public claims stay within what ships and what is measured', () => {
 
 test('SDK telemetry and public website analytics are disclosed separately', () => {
   assert.match(companies, /Zero SDK telemetry/);
-  assert.match(companies, /libraries send nothing[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
+  assert.match(companies, /SDK libraries collect nothing; the web package fetches its default lighting from sceneview\.dev[\s\S]*?href="#data"[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 

@@ -13,17 +13,17 @@
   <meta name="robots" content="noindex">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
   <meta property="og:title" content="Open in SceneView Demo">
-  <meta property="og:description" content="Open this 3D model or demo in the SceneView Demo app on Android or iOS — or view it right here in your browser.">
+  <meta property="og:description" content="Open this 3D model or demo in the SceneView Demo app on Android, or view it right here in your browser.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SceneView">
   <meta property="og:locale" content="en_US">
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
+  <meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Open in SceneView Demo">
-  <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android or iOS — or view it right here in your browser.">
+  <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android, or view it right here in your browser.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
@@ -134,11 +134,6 @@
     // deferred deep-linking — first-time installers also land on the
     // matching demo. For now, returning users hit the scheme directly.
     const PLAY_PACKAGE_ID = 'io.github.sceneview.demo';
-    // App Store track id — "SceneView" by Thomas Gorisse, US App Store,
-    // bundle io.github.sceneview.demo (matches Android applicationId).
-    // First published 2026-04-09. The id is stable for the lifetime of
-    // the app, safe to commit. Cf. project_demo_apps_publication.md.
-    const APP_STORE_URL = 'https://apps.apple.com/us/app/sceneview/id6761329763';
 
     // Allowed demo ids + their human-readable titles — keep in sync with
     // `samples/android-demo/.../DemoRegistry.kt`. We don't fetch this at
@@ -146,65 +141,67 @@
     // stale entry is "the user sees the demo list on cold start" which is
     // the safe fallback. The title is what the panel + share-sheet shows;
     // the auto-derived fallback (id.split('-')) gets cases like
-    // "ar-cloud-anchor" wrong (→ "AR Cloud Anchor" vs the app's "Cloud
-    // Anchors"), so we just hardcode the truth.
+    // "ar-cloud-anchor" wrong (→ "AR Cloud Anchor" vs the app's "Shared
+    // anchors"), so we just hardcode the truth. Each title is the English
+    // title of the card the app opens (aliases resolve through
+    // DeepLinkRouter.DEMO_ID_ALIASES); tools/test-site-consistency.cjs checks it.
     const DEMO_TITLES = {
       'spatial-answer': 'Spatial answer',
       'model-viewer': 'Model Viewer',
-      'geometry': 'Geometry Primitives',
+      'geometry': 'Built-in shapes',
       'animation': 'Animation',
-      'multi-model': 'Multi Model',
+      'multi-model': 'Model Viewer',
       'lighting': 'Lighting',
-      'dynamic-sky': 'Dynamic Sky',
-      'fog': 'Fog',
-      'environment': 'Environment Gallery',
-      'text': 'Text Labels',
-      'lines-paths': 'Lines & Paths',
-      'image': 'Image',
-      'billboard': 'Billboard',
-      'video': 'Video',
-      'camera-controls': 'Camera Controls',
-      'gesture-editing': 'Gesture Editing',
-      'collision': 'Collision',
-      'view-node': 'ViewNode',
-      'physics': 'Physics',
+      'dynamic-sky': 'Lighting',
+      'fog': 'Lighting',
+      'environment': 'Lighting',
+      'text': 'Panels & media',
+      'lines-paths': 'Lines & curves',
+      'image': 'Panels & media',
+      'billboard': 'Panels & media',
+      'video': 'Panels & media',
+      'camera-controls': 'Camera & object controls',
+      'gesture-editing': 'Camera & object controls',
+      'collision': 'Select objects',
+      'view-node': 'Select objects',
+      'physics': 'Rolling balls',
       'materials': 'Materials',
       'cosmos': 'Cosmos',
-      'post-processing': 'Post Processing',
-      'custom-mesh': 'Custom Mesh',
-      'shape': 'Shape',
-      'reflection-probes': 'Reflection Probes',
+      'post-processing': 'Lighting',
+      'custom-mesh': 'Custom geometry',
+      'shape': 'Custom geometry',
+      'reflection-probes': 'Lighting',
       // Samples step 0 — retired ids keep their link and name the card that absorbed
       // them (the app resolves them through DeepLinkRouter.DEMO_ID_ALIASES).
-      'secondary-camera': 'Camera & Gestures',
-      'debug-overlay': 'Debug Overlay',
-      'ar-placement': 'Tap to Place',
-      'ar-image': 'Image Detection',
-      'ar-face': 'Face Tracking',
-      'ar-cloud-anchor': 'Cloud Anchors',
+      'secondary-camera': 'Camera & object controls',
+      'debug-overlay': 'Performance test',
+      'ar-placement': 'Place a model',
+      'ar-image': 'Bring a picture to life',
+      'ar-face': 'Face effects',
+      'ar-cloud-anchor': 'Shared anchors',
       // AR catalogue clean-up, wave 1 — three AR cards retired; the app resolves each
       // old id through DeepLinkRouter.DEMO_ID_ALIASES to the sample that carries it.
-      'ar-scene-mesh': 'Geospatial Anchors',
-      'ar-depth-collider': 'Rolling Balls',
+      'ar-scene-mesh': 'Location anchors',
+      'ar-depth-collider': 'Rolling balls',
       'ar-fog': 'Lighting',
       // No card any more, but still routable: Point & Ask's on-device fallback.
-      'ar-ml-object-label': 'ML Kit Object Labels',
+      'ar-ml-object-label': 'Object labels',
       // #3463 then samples step 0 — the Streetscape mode of the Geospatial Anchors
       // card; the app resolves the old id through DeepLinkRouter.DEMO_ID_ALIASES and
       // pre-selects that mode via ALIAS_INITIAL_TAB.
-      'ar-streetscape': 'Geospatial Anchors',
+      'ar-streetscape': 'Location anchors',
       // Samples step 0 — the Free pose mode of `ar-placement`.
-      'ar-pose': 'Tap to Place',
-      'ar-rerun': 'Rerun Debug',
+      'ar-pose': 'Place a model',
+      'ar-rerun': '3D Scan',
       // Samples step 0 — the Session MP4 mode of `ar-rerun`.
-      'ar-record-playback': 'Rerun Debug',
-      'ar-depth-occlusion': 'Depth Occlusion',
+      'ar-record-playback': '3D Scan',
+      'ar-depth-occlusion': 'Objects hide objects',
       // #3405 — folded into `ar-placement`; the app resolves the old id through
       // DeepLinkRouter.DEMO_ID_ALIASES, so the link still opens the right screen.
-      'ar-instant-placement': 'Tap to Place',
-      'ar-terrain': 'Terrain Anchors',
-      'ar-rooftop': 'Rooftop Anchors',
-      'ar-image-stabilization': 'Image Stabilization (EIS)',
+      'ar-instant-placement': 'Place a model',
+      'ar-terrain': 'Location anchors',
+      'ar-rooftop': 'Location anchors',
+      'ar-image-stabilization': 'Camera stabilization',
     };
     const ALLOWED_DEMOS = new Set(Object.keys(DEMO_TITLES));
 

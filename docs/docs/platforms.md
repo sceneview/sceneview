@@ -20,6 +20,7 @@ SceneView uses **native renderers per platform** for the best performance and to
 | **Web** | Filament.js (WASM) | Kotlin/JS | `sceneview-web` | Alpha |
 | **Desktop** | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `sceneview-compose` | Alpha (JDK 21+) |
 | **Android TV** | Filament | Compose TV | `sceneview` | Alpha |
+| **Android XR** | Filament + ARCore for Jetpack XR | Jetpack Compose | `arsceneview` (`io.github.sceneview.ar.xr`) | Preview, opt-in: [hand and face tracking](android-xr.md), outside the supported platforms |
 | **Compose Multiplatform** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (Android and Desktop viewer) |
 | **iOS, macOS, visionOS, Flutter, React Native** | RealityKit / Filament | SwiftUI, Flutter, React Native | — | [End of life](end-of-life.md): 4.68.0 is the last release |
 
