@@ -151,7 +151,7 @@ class MaterialLoaderAsyncFailureTest {
 
     /** The native material build: a handle, or zero — which Filament's Java side throws on. */
     @Implements(Material::class)
-    @Suppress("UnusedParameter") // Robolectric shadows mirror native signatures
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     class Materials {
         companion object {
             @JvmStatic
