@@ -159,7 +159,7 @@ ARSceneView(
 - `materialLoader.create*`
 - anything that touches `Engine`, `Scene`, `View`, `Renderer`, or a `*Node`
 
-Violating this rule can cause native crashes in `libfilament.so`.
+Violating this rule can cause native crashes (often in `libfilament-jni.so`).
 
 ### Safe patterns
 

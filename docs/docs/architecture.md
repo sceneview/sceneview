@@ -17,7 +17,7 @@ SceneView renders with **Filament** on every maintained platform: Filament on An
 
 ## The layer cake
 
-SceneView is organised in layers: your app, the SceneView composables, the `SceneNodeManager`
+SceneView is organized in layers: your app, the SceneView composables, the `SceneNodeManager`
 bridge and the Filament renderer, with ARCore alongside Filament for AR and `sceneview-core`
 underneath for shared math, collision and geometry.
 
@@ -137,7 +137,7 @@ maintains an idempotent `managedNodes` set to prevent double-add/remove.
 !!! danger "Main thread only"
     **All Filament JNI calls must execute on the main (UI) thread.** Calling
     `modelLoader.createModel*`, `materialLoader.*`, or any Filament API from a background
-    coroutine can cause a native crash in `libfilament.so`.
+    coroutine can cause a native crash (often in `libfilament-jni.so`).
 
 ### How the threading works in practice
 

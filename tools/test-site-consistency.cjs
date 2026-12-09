@@ -47,7 +47,7 @@ test('docs pages agree with each other, with the code and with the site', () => 
   const stale = [
     /CodeLab/,                                    // "Codelab", as in the nav and the index
     /native renderers? per platform|uses its native renderer/i, // every maintained target renders with Filament
-    /SIGABRT|SIGSEGV/,                            // no source names a signal; say "native crash in libfilament.so"
+    /SIGABRT|SIGSEGV/,                            // no source names a signal; say "native crash (often in libfilament-jni.so)"
     /At least one light is required/i,            // SceneView adds a main light, a fill light and an IBL by default
     /Swift's `ARPlacementPhase`|all three platforms/, // the iOS package is end of life
     /thomas\.gorisse@gmail\.com/,                 // privacy.html's contact is hello@sceneview.dev
