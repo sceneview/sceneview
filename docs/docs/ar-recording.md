@@ -1,16 +1,16 @@
 ---
 title: AR Recording & Playback — SceneView Android
-description: "Record an entire ARCore session to an MP4 and replay it deterministically with SceneView. Debug AR code at the desk, share repros with teammates, build CI fixtures."
+description: "Record an ARCore session to an MP4 and replay it with SceneView. Debug AR code at the desk, share repros with teammates, build CI fixtures."
 ---
 
 # AR Recording & Playback
 
-Capture an entire ARCore session to an MP4 — camera frames, IMU, planes, depth, anchors, light estimation — and replay it 1:1 from your desk. SceneView wraps this with `ARRecorder` for recording and a `playbackDataset` parameter on `ARSceneView` for replay.
+Record an ARCore session to an MP4 (the camera video and sensor data such as the IMU) and replay it from your desk. Planes, anchors and light estimation are not stored: ARCore computes them again during playback. SceneView wraps this with `ARRecorder` for recording and a `playbackDataset` parameter on `ARSceneView` for replay.
 
-The replayed session re-runs deterministically: hit-tests return the same results, planes appear at the same moment, anchors track at the same poses.
+ARCore replays the recording in real time and runs tracking on it again, so the number of planes, when they are detected and the anchor poses can differ slightly from the live session and from one replay to the next.
 
 !!! tip "Why this matters"
-    Record an outdoor session once and iterate against it without leaving your desk. Share the MP4 with a teammate to reproduce a bug exactly. Bundle a recording as a CI fixture and assert against the expected planes/anchors.
+    Record an outdoor session once and iterate against it without leaving your desk. Share the MP4 with a teammate to reproduce a bug. Bundle a recording as a CI fixture and assert with tolerances (a range of plane counts, pose deltas) rather than exact planes and anchors.
 
 ---
 
@@ -89,7 +89,7 @@ fun ARReplay(file: File) {
 }
 ```
 
-ARCore replays at the original capture rate. The session looks identical to live: planes appear, anchors lock, depth occlusion works, gestures still hit-test correctly. The playback parameter is a plain `java.io.File` — no FileProvider, no scoped-storage gymnastics.
+ARCore replays at the original capture rate. The session behaves like a live one, within the differences above: planes appear, anchors lock, depth occlusion works, gestures still hit-test. The playback parameter is a plain `java.io.File` — no FileProvider, no scoped-storage gymnastics.
 
 !!! warning "`key()` is mandatory"
     Switching live ↔ playback requires a full `ARSceneView` recreation. Wrap the composable in `key(playbackDataset) { ARSceneView(...) }` so Compose discards and rebuilds the session. Mutating the parameter after first composition is silently ignored — the value is snapshotted at session creation.

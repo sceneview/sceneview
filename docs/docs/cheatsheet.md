@@ -241,7 +241,7 @@ ARSceneView(
     // fillLightNode = null,     // v4.3.0+: pass null to disable the dual-light AR baseline
     cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
-    // playbackDataset = file,      // v4.0.8+: deterministic replay from a recorded MP4 (File)
+    // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
     onSessionUpdated = { session, frame -> },
     onSessionFailure = { failure ->     // v4.11+: typed exhaustive when
@@ -296,7 +296,7 @@ ARSceneView(
   scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
   UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor
-  streams) for deterministic **replay** through `playbackDataset` — a debugging tool, not a video.
+  streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 
 ```kotlin
 val recorder = rememberSceneRecorder()                  // io.github.sceneview.capture
