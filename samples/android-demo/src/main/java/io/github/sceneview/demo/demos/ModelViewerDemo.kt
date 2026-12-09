@@ -60,6 +60,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.toMutableStateList
@@ -127,6 +129,7 @@ import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
 import io.github.sceneview.demo.ui.viewer.ViewerScene
 import io.github.sceneview.demo.ui.viewer.ModelUnitSheet
+import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.OpenedModelIntent
 import io.github.sceneview.core.threemf.ModelUnitGuess
 import io.github.sceneview.core.threemf.ThreeMfUnit
@@ -693,20 +696,23 @@ private fun SingleModelSection(
     val openedModel = remember {
         if (homeState != null) null else DemoSettings.openedModel.also { DemoSettings.openedModel = null }
     }
-    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedModel?.location) }
     // The opened file while it is the model on stage. `openedModel` is the one-shot handoff and
     // never changes; this drops to null once a pick from the sheet or a Surprise roll has put its
     // replacement on stage, so the title, the source chip and the AR handoff follow the model
     // actually shown.
-    var openedFile by remember { mutableStateOf(openedModel) }
+    // Saved with the navigation entry, with the unit it was read at below: the activity no longer
+    // stages its intent's file again when it is recreated, so a restored viewer — on screen, or
+    // under the AR screen it handed the file to — has to find its file and that answer itself.
+    var openedFile by rememberSaveable(stateSaver = OpenedModelSaver) { mutableStateOf(openedModel) }
+    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedFile?.location) }
     // Set by a pick while the opened file is shown: the instance that was on stage at that moment.
     var openedFileLeavingInstance by remember { mutableStateOf<LeavingStage?>(null) }
     // Scale question for a unit-less file (#3543). STL / OBJ / PLY record no unit, so the loader
     // reads them in millimetres; `loadedUnit` is the reading currently on screen, and taking the
     // offer re-converts the same staged bytes at the other one.
-    var loadedUnit by remember { mutableStateOf(ThreeMfUnit.Default) }
+    var loadedUnit by rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
     var unitSheetOpen by remember { mutableStateOf(false) }
-    var unitAnswered by remember { mutableStateOf(openedModel == null) }
+    var unitAnswered by rememberSaveable { mutableStateOf(openedModel == null) }
     SideEffect {
         homeState?.streamedFileUrl = streamedFileUrl
     }
@@ -2745,3 +2751,23 @@ internal const val VIEWER_FOCAL_LENGTH_MM = 40.0
 /** Whether the newly composed instance should restore the saved tab orbit. */
 internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapshotModelKey: Any?): Boolean =
     modelKey != null && !restored && modelKey == snapshotModelKey
+
+/**
+ * The opened file on stage, kept with the viewer's navigation entry: where its staged copy is and
+ * the name it came with. Restored only while that copy is still in the cache — a cache cleared
+ * behind a killed process brings the bundled model back, not a viewer that cannot load.
+ */
+internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
+    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName) } },
+    restore = { saved ->
+        saved.takeIf { it.size == 2 }
+            ?.let { OpenedModel(location = it[0], displayName = it[1]) }
+            ?.takeIf { it.file()?.isFile == true }
+    },
+)
+
+/** The unit an opened STL, OBJ or PLY is read at, kept with the viewer's navigation entry. */
+internal val ModelUnitSaver: Saver<ThreeMfUnit, String> = Saver(
+    save = { it.id },
+    restore = { id -> ThreeMfUnit.entries.firstOrNull { it.id == id } ?: ThreeMfUnit.Default },
+)

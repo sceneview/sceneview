@@ -41,8 +41,38 @@ object RerunExampleAssets {
     const val MEDIA = "$DIR/example-media.bin"
 }
 
-/** Where one photo sits in the media archive: [length] bytes from [offset]. */
-data class MediaSpan(val offset: Int, val length: Int)
+/**
+ * Where one photo sits in the media archive: [length] bytes from [offset].
+ *
+ * A manifest is a file anyone can hand the app, so a span is checked against the archive it is
+ * read from before any copy or decode — here, in one place, and never as `offset + length`,
+ * which wraps to a negative `Int` for two large bounds and slips under an `> archive.size` test.
+ */
+data class MediaSpan(val offset: Int, val length: Int) {
+    /** Whether the whole span lies inside an archive of [size] bytes. */
+    fun fitsIn(size: Int): Boolean = offset in 0..size && length > 0 && length <= size - offset
+
+    /** The span's bytes copied out of [archive]; `null` when it does not lie inside it. */
+    fun bytesIn(archive: ByteArray): ByteArray? =
+        if (fitsIn(archive.size)) archive.copyOfRange(offset, offset + length) else null
+
+    /**
+     * What [decoder] makes of the span — handed [archive], [offset] and [length], as a native
+     * decoder takes them. A span that does not lie inside [archive] is `null` and [decoder] is
+     * never called: `BitmapFactory` forwards the range to native code.
+     */
+    inline fun <T> decodeIn(archive: ByteArray, decoder: (archive: ByteArray, offset: Int, length: Int) -> T?): T? =
+        if (fitsIn(archive.size)) decoder(archive, offset, length) else null
+
+    companion object {
+        /**
+         * The span a manifest entry declares; `null` for a negative offset, an empty length, or an
+         * end past what an archive — a `ByteArray` — can hold at all.
+         */
+        fun of(offset: Int, length: Int): MediaSpan? =
+            if (offset < 0 || length <= 0 || offset.toLong() + length > Int.MAX_VALUE) null else MediaSpan(offset, length)
+    }
+}
 
 /**
  * The camera's lens as frustum proportions: the half-extents of the image plane at one metre.
@@ -167,7 +197,7 @@ class ReplayManifest(
                 val path = (obj["path"] as? JsonPrimitive)?.content ?: return@mapNotNull null
                 val offset = (obj["offset"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
                 val length = (obj["length"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-                if (offset < 0 || length <= 0) null else path to MediaSpan(offset, length)
+                MediaSpan.of(offset, length)?.let { path to it }
             }.toMap()
             val built = root["built"] as? JsonObject
             return ReplayManifest(

@@ -131,6 +131,12 @@ class MainActivity : ComponentActivity() {
     private val pendingOpenedModel = MutableStateFlow<OpenedModel?>(null)
     val pendingOpenedModelFlow: StateFlow<OpenedModel?> get() = pendingOpenedModel.asStateFlow()
 
+    /** Whether the file this activity's intent carries has reached the UI already ([OpenedFileDelivery]). */
+    private var openedDelivery = OpenedFileDelivery()
+
+    /** The [OpenedFileDelivery.ticket] of the staging that published [pendingOpenedModel]. */
+    private var pendingOpenedTicket = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme (Theme.SceneViewDemo.Starting) for
         // the app theme before the window is built (#3899).
@@ -225,7 +231,11 @@ class MainActivity : ComponentActivity() {
         // Recents hands back the same intent, which must not log `push_opened` or navigate again.
         if (savedInstanceState == null && !launchedFromHistory(intent)) handleEntry(intent)
         // "Open with SceneView": a supported model file handed over by another app (#3482).
-        stageOpenedModel(intent)
+        // A recreated activity gets the same intent back: a file already handed to the UI is not
+        // copied, swept and navigated to a second time; one whose staging the recreation cut
+        // short is staged again.
+        openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
+        if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
         // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
         // so screenshot tests get a deterministic frame. Same setting reachable via the
         // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
@@ -282,6 +292,8 @@ class MainActivity : ComponentActivity() {
         // Replace the activity intent so subsequent re-creations see the new
         // deep link, not the original launcher intent.
         setIntent(intent)
+        // A new intent is a new delivery, the same file opened a second time included.
+        openedDelivery.rearm()
         // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
         if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
         // The demo on screen may take it in place (Ask in AR's next question): no navigation
@@ -417,6 +429,9 @@ class MainActivity : ComponentActivity() {
     private fun stageOpenedModel(intent: Intent?) {
         val uri = OpenedModelIntent.modelUri(intent) ?: return
         val mimeType = intent?.type
+        // Consumed only once the file is with the UI, or known not to be one: an activity
+        // recreated while the copy is still running stages it again instead of losing it.
+        val ticket = openedDelivery.ticket
         lifecycleScope.launch {
             // A SceneView scan file (`.svscan`) or a Rerun recording (`.rrd`) is a session, not a
             // model: the Rerun demo opens it, keeps it under "Your sessions" and replays it.
@@ -426,6 +441,7 @@ class MainActivity : ComponentActivity() {
             if (isScan) {
                 io.github.sceneview.demo.demos.RerunInbox.post(this@MainActivity, uri)
                 pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+                openedDelivery.consume(ticket)
                 return@launch
             }
             val opened = withContext(Dispatchers.IO) {
@@ -439,14 +455,33 @@ class MainActivity : ComponentActivity() {
                     getString(R.string.open_model_failed),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
+                openedDelivery.consume(ticket)
                 return@launch
             }
             withContext(Dispatchers.IO) {
                 OpenedModelIntent.sweep(this@MainActivity, opened.file())
             }
             DemoSettings.openedModelSizeMeters = null
+            pendingOpenedTicket = ticket
             pendingOpenedModel.value = opened
         }
+    }
+
+    /**
+     * A scan file posted to the 3D Scan of the activity this one replaces, and not read yet: the
+     * inbox hands a file to one activity only, so it is posted again, to this one. Nothing is
+     * read or copied here.
+     */
+    private fun redeliverUnreadScan(intent: Intent?) {
+        val uri = OpenedModelIntent.modelUri(intent) ?: return
+        if (DemoSettings.rerunInbox?.uri != uri) return
+        io.github.sceneview.demo.demos.RerunInbox.post(this, uri)
+        pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        openedDelivery.save(outState)
     }
 
     private fun launchedFromHistory(intent: Intent?): Boolean =
@@ -506,6 +541,7 @@ class MainActivity : ComponentActivity() {
 
     fun consumePendingOpenedModel() {
         pendingOpenedModel.value = null
+        openedDelivery.consume(pendingOpenedTicket)
     }
 
     fun consumePendingDemo() {
@@ -573,6 +609,51 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         updateManager.destroy()
+    }
+}
+
+/**
+ * Whether the file an activity's intent carries — "Open with SceneView", a model or a scan — has
+ * been handed to the UI. A recreated activity is given the same intent again, and staging it a
+ * second time copied the file again, swept the cache, forgot the size measured for AR and
+ * navigated back to the viewer over whatever was on screen.
+ *
+ * [consumed] travels in the activity's saved state. It is set when the hand-over is complete,
+ * not when it starts, so a staging cut short by the recreation runs again; and [rearm] makes a
+ * real `onNewIntent` a new delivery, the same file opened a second time included.
+ */
+internal class OpenedFileDelivery(consumed: Boolean = false) {
+    var consumed: Boolean = consumed
+        private set
+
+    /** Names the delivery in force: a staging keeps the one it started under. */
+    var ticket: Int = 0
+        private set
+
+    /** A new intent arrived: its file has not been handed over, whatever the last one's was. */
+    fun rearm() {
+        ticket++
+        consumed = false
+    }
+
+    /**
+     * The staging started under [ticket] handed its file over (or found none to hand). A staging
+     * a newer intent has overtaken changes nothing: that intent's file is still on its way.
+     */
+    fun consume(ticket: Int) {
+        if (ticket == this.ticket) consumed = true
+    }
+
+    fun save(outState: Bundle) {
+        outState.putBoolean(KEY_CONSUMED, consumed)
+    }
+
+    companion object {
+        private const val KEY_CONSUMED = "opened_file_delivery_consumed"
+
+        /** The delivery as [savedInstanceState] left it; not consumed on a first creation. */
+        fun restore(savedInstanceState: Bundle?): OpenedFileDelivery =
+            OpenedFileDelivery(consumed = savedInstanceState?.getBoolean(KEY_CONSUMED, false) == true)
     }
 }
 
