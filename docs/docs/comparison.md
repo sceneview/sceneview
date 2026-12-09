@@ -84,7 +84,7 @@ An honest comparison for developers evaluating 3D and AR options.
     }
     ```
 
-    Activity + XML layout · imperative node tree built in callbacks · `.sfb` assets (1.15 and earlier; 1.16 switched to glTF)
+    Activity + XML layout · imperative node tree built in callbacks · `.sfb` assets (1.15 and earlier, and 1.17.1; only the open-source 1.16 reads glTF)
 
 === "Raw ARCore"
 
@@ -120,7 +120,7 @@ An honest comparison for developers evaluating 3D and AR options.
 | Declarative nodes | **Yes** | No (imperative) | No API | No (C#) |
 | Auto lifecycle | **Yes** | Manual | Manual | Unity-managed |
 | PBR rendering | **Filament** | Filament 1.7 (2020) | DIY | Unity renderer |
-| glTF/GLB | **Yes** | glTF since 1.16 (.sfb before) | DIY | Yes |
+| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |
 | Physics | **Built-in** | No | No | Built-in |
 | Post-processing | **Bloom, DOF, SSAO** | No | DIY | Yes |
 | Dynamic sky | **Yes** | No | No | Yes (HDRP) |
@@ -149,7 +149,8 @@ An honest comparison for developers evaluating 3D and AR options.
     gives you ARCore + Filament rendering, wrapped in Compose composables.
 
 !!! question "Sceneform worked fine for us"
-    Google archived Sceneform in 2020, after 1.16 replaced `.sfb` with glTF. No Compose support.
+    Google archived Sceneform in 2020. Only its open-source 1.16 release reads glTF: 1.15 and
+    earlier read `.sfb`, and 1.17.1 is identical to 1.15. No Compose support.
     No new ARCore features (geospatial, streetscape, depth).
     [Sceneform Maintained](https://github.com/sceneview/sceneform-android) supports 16 KB page
     sizes since its November 2026 release, but it keeps the View-based API.
@@ -170,7 +171,7 @@ An honest comparison for developers evaluating 3D and AR options.
 | `ModelRenderable.builder()` | `rememberModelInstance(modelLoader, path)` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = a) { ... }` |
 | `TransformableNode` | `ModelNode(…, isEditable = true)` |
-| `.sfb` model format (1.15 and earlier) | `.glb` / `.gltf` (standard glTF) |
+| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |
 | `onResume` / `onPause` / `onDestroy` | Automatic (Compose lifecycle) |
 | `node.setParent(null); node.destroy()` | Remove from composition |
 

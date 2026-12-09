@@ -67,8 +67,9 @@ test('docs pages agree with each other, with the code and with the site', () => 
   // The quickstart's "entire app" passes every loader it creates.
   const quickstartApp = read('docs/docs/quickstart.md').match(/class MainActivity[\s\S]*?```/)[0];
   if (/val environmentLoader =/.test(quickstartApp)) assert.match(quickstartApp, /environmentLoader = environmentLoader/);
-  // Google's Sceneform renders with Filament and reads glTF since 1.16 (google-ar/sceneform-android-sdk README).
-  assert.doesNotMatch(read('docs/docs/comparison.md'), /custom renderer|\.sfb \(deprecated\)|`\.sfb` format (?:is )?deprecated/);
+  // Google's Sceneform renders with Filament; only the open-source 1.16 reads glTF, 1.17.1 is identical to 1.15
+  // (google-ar/sceneform-android-sdk README).
+  assert.doesNotMatch(read('docs/docs/comparison.md'), /custom renderer|\.sfb \(deprecated\)|`\.sfb` format (?:is )?deprecated|glTF since 1\.16|after 1\.16 replaced/);
   // One name per advanced guide: the sidebar and the codelabs index use the same label.
   const index = read('docs/docs/codelabs/index.md');
   for (const [, label, file] of mkdocs.matchAll(/^\s*- ([^:\n]+): codelabs\/(guide-[\w-]+\.md)$/gm)) {
