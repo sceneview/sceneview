@@ -43,7 +43,9 @@ environments and model tap detection are part of the viewer subset.
 
 Desktop supports PNG, JPEG and KTX2 textures. For a model using
 `EXT_texture_webp`, include a supported fallback image or re-export its textures
-as PNG or JPEG. If a texture requires WebP, `SceneViewer` reports the texture
+as PNG or JPEG. A bundled `.gltf` or `.glb` can reference the fallback by a
+path relative to the model in the JAR. For `ModelSource.Bytes` and `ModelSource.Url`,
+embed the fallback in the model. If a texture requires WebP, `SceneViewer` reports the texture
 index and supported formats through `onError`.
 
 ## Run the sample

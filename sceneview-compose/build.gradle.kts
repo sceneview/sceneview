@@ -97,9 +97,6 @@ kotlin {
         // delegates: Gradle 9.6 deprecated those Kotlin-DSL property delegates.
         val androidAndDesktopMain = create("androidAndDesktopMain") {
             dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.okhttp)
-            }
         }
 
         getByName("desktopMain") {

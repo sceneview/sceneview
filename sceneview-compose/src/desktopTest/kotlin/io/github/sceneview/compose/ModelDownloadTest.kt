@@ -1,5 +1,6 @@
 package io.github.sceneview.compose
 
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -13,8 +14,12 @@ import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.CookieHandler
+import java.net.CookieManager
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.URI
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,7 +38,7 @@ class ModelDownloadTest {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 5_000
             val reader = CompletableDeferred<Thread>()
-            val download = async(Dispatchers.IO) {
+            val download = async(modelDownloadDispatcher) {
                 reader.complete(Thread.currentThread())
                 fetchModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
             }
@@ -54,6 +59,34 @@ class ModelDownloadTest {
                 assertTrue(download.isCancelled)
                 assertEquals(-1, request.read(), "the server should see the client close the socket")
             }
+        }
+    }
+
+    @Test
+    fun sendsTheSessionCookieForTheModelUrl() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val url = URI("http://127.0.0.1:${server.address.port}/models/chair.glb")
+        val body = byteArrayOf(1, 2, 3)
+        server.createContext(url.path) { exchange ->
+            exchange.use {
+                if (it.requestHeaders.getFirst("Cookie") == "session=signed-in") {
+                    it.sendResponseHeaders(200, body.size.toLong())
+                    it.responseBody.write(body)
+                } else {
+                    it.sendResponseHeaders(401, -1)
+                }
+            }
+        }
+        val previous = CookieHandler.getDefault()
+        try {
+            server.start()
+            val cookies = CookieManager()
+            cookies.put(url, mapOf("Set-Cookie" to listOf("session=signed-in; Path=/models/")))
+            CookieHandler.setDefault(cookies)
+            assertContentEquals(body, fetchModelBytes(url.toString()))
+        } finally {
+            CookieHandler.setDefault(previous)
+            server.stop(0)
         }
     }
 

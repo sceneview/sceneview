@@ -2,6 +2,7 @@ package io.github.sceneview.compose
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -35,7 +36,7 @@ internal fun prepareDesktopModel(bytes: ByteArray, readSibling: ((String) -> Byt
     val jsonLength = header.getInt(12)
     if (jsonLength !in 0..(bytes.size - GLB_JSON_OFFSET)) return bytes
     val end = GLB_JSON_OFFSET + jsonLength
-    val json = prepareGltfJson(bytes.decodeToString(GLB_JSON_OFFSET, end), null) ?: return bytes
+    val json = prepareGltfJson(bytes.decodeToString(GLB_JSON_OFFSET, end), readSibling) ?: return bytes
 
     // Selecting a fallback only changes JSON. Preserve every following chunk and its offsets
     // within the BIN payload, and space-pad the JSON chunk to its four-byte boundary.
@@ -61,15 +62,12 @@ private fun prepareGltfJson(json: String, readSibling: ((String) -> ByteArray)?)
     ) return null
     val original = Json.parseToJsonElement(json) as? JsonObject ?: return null
     val model = original.toMutableMap()
-    if (readSibling != null) {
-        for (key in listOf("buffers", "images")) {
-            val entries = original[key] as? JsonArray ?: continue
-            model[key] = JsonArray(entries.map { embed(it.jsonObject, key == "images", readSibling) })
-        }
+    prepareDesktopTextures(model, readSibling)
+    val buffers = model["buffers"] as? JsonArray
+    if (readSibling != null && buffers != null) {
+        model["buffers"] = JsonArray(buffers.map { embed(it.jsonObject, isImage = false, readSibling) })
     }
-
-    val prepared = selectDesktopTextures(JsonObject(model))
-    return if (prepared == original) null else prepared.toString().encodeToByteArray()
+    return if (model == original) null else JsonObject(model).toString().encodeToByteArray()
 }
 
 private fun embed(resource: JsonObject, isImage: Boolean, readSibling: (String) -> ByteArray): JsonObject {
@@ -86,16 +84,16 @@ private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun imageType(path: String, data: ByteArray): String =
-    when (path.substringAfterLast('.', "").lowercase()) {
-        "png" -> "image/png"
-        "jpg", "jpeg" -> "image/jpeg"
-        "ktx2" -> "image/ktx2"
-        "webp" -> "image/webp"
-        else -> when {
-            data.matches(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
-            data.matches(0, 0xff, 0xd8, 0xff) -> "image/jpeg"
-            data.matches(0, 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/ktx2"
-            data.matches(0, 0x52, 0x49, 0x46, 0x46) && data.matches(8, 0x57, 0x45, 0x42, 0x50) -> "image/webp"
+    when {
+        data.matches(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
+        data.matches(0, 0xff, 0xd8, 0xff) -> "image/jpeg"
+        data.matches(0, 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/ktx2"
+        data.matches(0, 0x52, 0x49, 0x46, 0x46) && data.matches(8, 0x57, 0x45, 0x42, 0x50) -> "image/webp"
+        else -> when (path.substringAfterLast('.', "").lowercase()) {
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "ktx2" -> "image/ktx2"
+            "webp" -> "image/webp"
             else -> BINARY_MIME
         }
     }
@@ -103,34 +101,143 @@ private fun imageType(path: String, data: ByteArray): String =
 private fun ByteArray.matches(offset: Int, vararg signature: Int): Boolean =
     size >= offset + signature.size && signature.indices.all { this[offset + it] == signature[it].toByte() }
 
-private fun selectDesktopTextures(model: JsonObject): JsonObject {
-    val textures = model["textures"] as? JsonArray ?: return model
-    val images = model["images"] as? JsonArray ?: return model
-    val selected = textures.mapIndexed { index, element ->
+private fun prepareDesktopTextures(
+    model: MutableMap<String, JsonElement>,
+    readSibling: ((String) -> ByteArray)?,
+) {
+    val images = model["images"] as? JsonArray ?: return
+    val textures = model["textures"] as? JsonArray
+    val discarded = mutableSetOf<Int>()
+    val firstTextureByImage = mutableMapOf<Int, Int>()
+    val selected = textures?.mapIndexed { index, element ->
         val texture = element.jsonObject
         val extensions = texture["extensions"] as? JsonObject
-        val webp = extensions?.get(WEBP_EXTENSION)
-        val basis = extensions?.get("KHR_texture_basisu") as? JsonObject
-        val source = ((basis ?: texture)["source"] as? JsonPrimitive)?.intOrNull
-        val image = source?.let { images.getOrNull(it) as? JsonObject }
-        if ((webp != null && image == null) || image?.isWebp() == true) {
-            throw IllegalArgumentException("Desktop texture $index requires WebP. Export the texture as PNG, JPEG or KTX2.")
-        }
+        val webp = extensions?.get(WEBP_EXTENSION) as? JsonObject
+        val basis = extensions?.get(BASIS_EXTENSION) as? JsonObject
+        val source = (basis ?: texture).index("source")
+        if (source != null) firstTextureByImage.putIfAbsent(source, index)
+        if (basis != null) texture.index("source")?.let(discarded::add)
         if (webp == null) return@mapIndexed texture
+        if (source == null || source !in images.indices) unsupportedWebp(index)
+        webp.index("source")?.let(discarded::add)
         // gltfio prefers EXT_texture_webp even when the texture has a core fallback.
         val remaining = extensions - WEBP_EXTENSION
         if (remaining.isEmpty()) JsonObject(texture - "extensions")
         else JsonObject(texture + ("extensions" to JsonObject(remaining)))
     }
-    if (selected == textures) return model
-    val result = model.toMutableMap()
-    result["textures"] = JsonArray(selected)
-    for (key in listOf("extensionsUsed", "extensionsRequired")) {
-        val extensions = model[key] as? JsonArray ?: continue
-        val remaining = extensions.filter { it != JsonPrimitive(WEBP_EXTENSION) }
-        if (remaining.isEmpty()) result.remove(key) else result[key] = JsonArray(remaining)
+    // An alternative for one texture can still be selected by another.
+    discarded.removeAll(firstTextureByImage.keys)
+    model["images"] = JsonArray(images.mapIndexed { index, element ->
+        val texture = firstTextureByImage[index]
+        if (index in discarded) return@mapIndexed element
+        val image = element.jsonObject
+        val prepared = if (readSibling == null) image else embed(image, isImage = true, readSibling)
+        if (texture != null && prepared.isWebp()) unsupportedWebp(texture)
+        prepared
+    })
+    if (selected != null && selected != textures) {
+        model["textures"] = JsonArray(selected)
+        for (key in listOf("extensionsUsed", "extensionsRequired")) {
+            val extensions = model[key] as? JsonArray ?: continue
+            val remaining = extensions.filter { it != JsonPrimitive(WEBP_EXTENSION) }
+            if (remaining.isEmpty()) model.remove(key) else model[key] = JsonArray(remaining)
+        }
     }
-    return JsonObject(result)
+    if (discarded.isNotEmpty()) discardExternalImageBuffers(model, discarded)
+}
+
+private fun unsupportedWebp(index: Int): Nothing =
+    throw IllegalArgumentException("Desktop texture $index requires WebP. Export the texture as PNG, JPEG or KTX2.")
+
+// gltfio opens every declared buffer, even if its only image was an optional alternative.
+// Remove those external buffers together with their views and images. A buffer shared
+// with geometry or another image must still be resolved in full.
+private fun discardExternalImageBuffers(model: MutableMap<String, JsonElement>, discarded: Set<Int>) {
+    val images = model["images"] as JsonArray
+    val views = model["bufferViews"] as? JsonArray ?: return
+    val buffers = model["buffers"] as? JsonArray ?: return
+    val unusedViews = discarded.mapNotNullTo(mutableSetOf()) { images.getOrNull(it)?.jsonObject?.index("bufferView") }
+    val unusedBuffers = unusedViews.mapNotNullTo(mutableSetOf()) { views.getOrNull(it)?.jsonObject?.index("buffer") }
+    unusedBuffers.removeAll { buffers.getOrNull(it)?.jsonObject?.string("uri") == null }
+    if (unusedBuffers.isEmpty()) return
+
+    // Extension payloads can use other names for buffer, view or image indices. Compact
+    // only tables whose references we can account for.
+    val extensions = model["extensionsUsed"] as? JsonArray
+    if (extensions.orEmpty().any { !usesCoreResourceIndices((it as JsonPrimitive).content) }) return
+    for ((index, image) in images.withIndex()) {
+        if (index !in discarded) image.jsonObject.index("bufferView")?.let(unusedViews::remove)
+    }
+    val accessors = model["accessors"] as? JsonArray
+    accessors?.mapBufferViews { index ->
+        unusedViews.remove(index)
+        index
+    }
+    for ((index, view) in views.withIndex()) {
+        if (index !in unusedViews) view.jsonObject.index("buffer")?.let(unusedBuffers::remove)
+    }
+    if (unusedBuffers.isEmpty()) return
+
+    fun compact(key: String, keep: (Int, JsonObject) -> JsonObject?): Map<Int, Int> {
+        val entries = mutableListOf<JsonObject>()
+        val indices = mutableMapOf<Int, Int>()
+        for ((index, element) in (model.getValue(key) as JsonArray).withIndex()) {
+            val retained = keep(index, element.jsonObject) ?: continue
+            indices[index] = entries.size
+            entries += retained
+        }
+        if (entries.isEmpty()) model.remove(key) else model[key] = JsonArray(entries)
+        return indices
+    }
+    val bufferMap = compact("buffers") { index, buffer -> buffer.takeUnless { index in unusedBuffers } }
+    val viewMap = compact("bufferViews") { _, view ->
+        view.takeIf { it.index("buffer") in bufferMap }?.remapIndex("buffer", bufferMap)
+    }
+    val imageMap = compact("images") { _, image ->
+        val view = image.index("bufferView")
+        image.takeIf { view == null || view in viewMap }?.remapIndex("bufferView", viewMap)
+    }
+    if (accessors != null) model["accessors"] = accessors.mapBufferViews(viewMap::getValue)
+    val textures = model.getValue("textures") as JsonArray
+    var requiresBasis = false
+    model["textures"] = JsonArray(textures.map { element ->
+        val texture = element.jsonObject.remapIndex("source", imageMap)
+        val extensions = texture["extensions"] as? JsonObject ?: return@map texture
+        val basis = extensions[BASIS_EXTENSION] as? JsonObject ?: return@map texture
+        if ("source" !in texture) requiresBasis = true
+        val updated = JsonObject(extensions + (BASIS_EXTENSION to basis.remapIndex("source", imageMap)))
+        JsonObject(texture + ("extensions" to updated))
+    })
+    if (requiresBasis) {
+        val required = (model["extensionsRequired"] as? JsonArray).orEmpty()
+        model["extensionsRequired"] = JsonArray((required + JsonPrimitive(BASIS_EXTENSION)).distinct())
+    }
+}
+
+// These extensions use texture, material, accessor or node indices. None adds a
+// buffer/image reference outside the core tables and KHR_texture_basisu.source.
+private fun usesCoreResourceIndices(extension: String): Boolean =
+    extension == BASIS_EXTENSION || extension.startsWith("KHR_materials_") ||
+        extension in setOf("KHR_texture_transform", "KHR_mesh_quantization", "KHR_lights_punctual", "EXT_mesh_gpu_instancing")
+
+private fun JsonObject.index(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+private fun JsonObject.remapIndex(key: String, indices: Map<Int, Int>): JsonObject {
+    val old = index(key) ?: return this
+    val updated = indices[old] ?: return JsonObject(this - key)
+    return if (updated == old) this else JsonObject(this + (key to JsonPrimitive(updated)))
+}
+
+private fun JsonElement.mapBufferViews(map: (Int) -> Int): JsonElement = when (this) {
+    is JsonArray -> JsonArray(this.map { it.mapBufferViews(map) })
+    is JsonObject -> JsonObject(mapValues { (key, value) ->
+        when (key) {
+            "bufferView" -> (value as? JsonPrimitive)?.intOrNull?.let { JsonPrimitive(map(it)) } ?: value
+            "extras", "extensions" -> value
+            else -> value.mapBufferViews(map)
+        }
+    })
+    else -> this
 }
 
 private fun JsonObject.isWebp(): Boolean {
@@ -206,6 +313,7 @@ private const val HEX_RADIX = 16
 private const val PERCENT_ESCAPE_LENGTH = 3
 private const val BINARY_MIME = "application/octet-stream"
 private const val WEBP_EXTENSION = "EXT_texture_webp"
+private const val BASIS_EXTENSION = "KHR_texture_basisu"
 private const val GLB_JSON_OFFSET = 20
 private const val GLB_JSON_CHUNK = 0x4e4f534a
 
