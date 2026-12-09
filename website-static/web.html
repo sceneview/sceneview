@@ -20,14 +20,14 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>SceneView Web — One Line 3D for the Web</title>
+  <title>SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js</title>
   <meta name="description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="keywords" content="SceneView Web, 3D web, JavaScript 3D, Filament.js, WASM 3D, glTF viewer, GLB viewer, lightweight 3D, model viewer, web 3D library">
   <meta name="author" content="SceneView">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/web.html">
 
-  <meta property="og:title" content="SceneView Web — One Line 3D for the Web">
+  <meta property="og:title" content="SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js">
   <meta property="og:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/web.html">
@@ -35,7 +35,7 @@
   <meta property="og:locale" content="en_US">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SceneView Web — One Line 3D for the Web">
+  <meta name="twitter:title" content="SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js">
   <meta name="twitter:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 
@@ -186,12 +186,6 @@
         </thead>
         <tbody>
           <tr>
-            <td data-label="Feature">Library size</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">~210 KB (Browser bundle)</td>
-            <td class="web-compare__dim" data-label="Three.js">~600 KB</td>
-            <td class="web-compare__dim" data-label="model-viewer">~200 KB</td>
-          </tr>
-          <tr>
             <td data-label="Feature">Rendering engine</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Filament (WASM)</td>
             <td class="web-compare__dim" data-label="Three.js">Custom WebGL</td>
@@ -205,9 +199,9 @@
           </tr>
           <tr>
             <td data-label="Feature">Setup complexity</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">1 function call</td>
-            <td class="web-compare__dim" data-label="Three.js">~50 lines boilerplate</td>
-            <td class="web-compare__dim" data-label="model-viewer">1 HTML tag</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">2 script tags + 1 function call</td>
+            <td class="web-compare__dim" data-label="Three.js">Scene, camera, renderer and loader setup</td>
+            <td class="web-compare__dim" data-label="model-viewer">1 script tag + 1 HTML tag</td>
           </tr>
           <tr>
             <td data-label="Feature">glTF / GLB</td>
@@ -225,11 +219,11 @@
             <td data-label="Feature">Programmatic API</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Full JS API</td>
             <td class="web-compare__dim" data-label="Three.js">Full JS API</td>
-            <td class="web-compare__dim" data-label="model-viewer">Limited (attributes)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Attributes and JS API</td>
           </tr>
           <tr>
             <td data-label="Feature">WebXR AR/VR</td>
-            <td class="web-compare__dim" data-label="SceneView Web">Kotlin/JS package only</td>
+            <td class="web-compare__dim" data-label="SceneView Web">Not in the npm package; experimental in the web demo</td>
             <td class="web-compare__dim" data-label="Three.js">Yes</td>
             <td class="web-compare__dim" data-label="model-viewer">AR only</td>
           </tr>
@@ -261,8 +255,8 @@
 
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
-            Written in Kotlin, compiled to JavaScript. Share types, models, and logic
-            with your Android codebase. The browser bundle is published on npm and jsDelivr.
+            Written in Kotlin and compiled to JavaScript. The browser bundle is published
+            on npm and jsDelivr, with TypeScript declarations.
           </p>
         </div>
 
@@ -277,10 +271,9 @@
 
         <div class="web-feature-card reveal app-card card">
 
-          <h3 class="web-feature-card__title">WebXR in the Kotlin/JS package</h3>
+          <h3 class="web-feature-card__title">WebXR (experimental)</h3>
           <p class="web-feature-card__text">
-            The Kotlin/JS package includes WebXR session APIs. The full web demo offers experimental Enter AR / Enter VR controls when supported by the browser and device; this embedded viewer provides orbit and zoom.
-            Immersive 3D experiences directly in the browser with compatible devices.
+            The sceneview-web npm package does not expose WebXR yet. The full web demo offers experimental Enter AR / Enter VR controls when supported by the browser and device; this embedded viewer provides orbit and zoom.
           </p>
         </div>
 
@@ -288,8 +281,8 @@
 
           <h3 class="web-feature-card__title">Browser bundle</h3>
           <p class="web-feature-card__text">
-            The sceneview-web.js bundle is ~210 KB minified, Browser bundle.
-            Filament WASM loads on demand.
+            sceneview-web.js is about 280 KB minified (92 KB gzip, measured in December 2026). It runs on the Filament.js runtime,
+            which fetches its 3.3 MB WebAssembly binary when the first viewer starts.
           </p>
         </div>
 
@@ -344,7 +337,7 @@
       <div class="web-compat__header">
         <h2 class="web-compat__title">Browser compatibility</h2>
         <p class="web-compat__subtitle lead">
-          SceneView Web requires WebGL2 and WebAssembly support.
+          SceneView Web requires WebGL2 and WebAssembly support. CI runs the web tests in headless Chrome only.
         </p>
       </div>
 
@@ -352,25 +345,25 @@
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Chrome</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Firefox</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--partial badge">Not tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Edge</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--partial badge">Not tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Safari</div>
-          <div class="web-compat-card__status web-compat-card__status--partial badge">WebGL2 (15.2+)</div>
+          <div class="web-compat-card__status web-compat-card__status--partial badge">WebGL2 (15.2+), not tested in CI</div>
         </div>
       </div>
     </div>

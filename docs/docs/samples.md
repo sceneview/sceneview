@@ -53,7 +53,7 @@ Browser 3D viewer with:
 - Filament.js WASM rendering (same engine as Android)
 - Models tab: source-agnostic multi-source catalog — curated SceneView samples, Icosa Gallery and
   Poly Haven (keyless CC catalogs, rendered in-app).
-- WebXR session APIs in the Kotlin/JS package; the demo offers experimental Enter AR / Enter VR controls only on supported browsers and devices
+- Experimental Enter AR / Enter VR controls (WebXR) on supported browsers and devices; the published `sceneview-web` npm package does not expose WebXR yet
 - Orbit camera, auto-resize
 
 A plain static site (HTML and JavaScript), not a Gradle module. Open it at
