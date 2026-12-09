@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(file, 'utf8');
+// CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
+require('./test-sponsors-slot.cjs');
 
 test('documentation cannot instantiate the GitHub stats widget or copy stale chrome', () => {
   const source = read('docs/overrides/partials/source.html');
