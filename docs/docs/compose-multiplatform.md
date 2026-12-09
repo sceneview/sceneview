@@ -41,12 +41,17 @@ The example model is the Khronos Toy Car (CC0). Use your own HTTPS GLB URL. Keep
 one still loading; replace the log with your app's error UI. Orbit, zoom, lighting,
 environments and model tap detection are part of the viewer subset.
 
-Desktop supports PNG, JPEG and KTX2 textures. For a model using
-`EXT_texture_webp`, include a supported fallback image or re-export its textures
-as PNG or JPEG. A bundled `.gltf` or `.glb` can reference the fallback by a
-path relative to the model in the JAR. For `ModelSource.Bytes` and `ModelSource.Url`,
-embed the fallback in the model. If a texture requires WebP, `SceneViewer` reports the texture
-index and supported formats through `onError`.
+On desktop, package a multi-file `.gltf` with its buffers and images alongside it
+in the JAR. The viewer resolves relative URIs in `buffers` and `images` and
+preserves metadata URIs. For an external image, it uses the declared `mimeType`,
+then the file signature, then the filename extension. A PNG named `.webp`
+therefore loads as PNG when the model omits `mimeType`.
+
+Use self-contained models for GLB, `ModelSource.Bytes` and `ModelSource.Url`.
+The viewer passes a texture with a primary PNG or JPEG source to Filament as
+declared. Filament can log `Missing texture provider for image/webp` for an
+optional WebP image. If a material references a texture whose only source is
+WebP, the cause passed to `onError` names the texture index and suggests PNG or JPEG.
 
 ## Run the sample
 

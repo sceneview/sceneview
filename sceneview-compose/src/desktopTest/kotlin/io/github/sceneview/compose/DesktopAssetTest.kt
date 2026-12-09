@@ -1,10 +1,5 @@
 package io.github.sceneview.compose
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.ByteBuffer
@@ -38,157 +33,93 @@ class DesktopAssetTest {
     fun metadataUrisNeverTriggerAClasspathLookup() {
         val gltf = """
             {"asset":{"version":"2.0"},"extras":{"uri":"catalog/item","images":[{"uri":"icon"}]},
-             "buffers":[{"uri":"data:application/octet-stream;base64,AA==","extras":{"uri":"catalog/buffer"}}],
+             "buffers":[{"uri":"mesh.bin","extras":{"uri":"catalog/buffer"}}],
              "extensions":{"VENDOR_catalog":{"buffers":[{"uri":"catalog/mesh"}]}}}
-        """.trimIndent().encodeToByteArray()
-        assertSame(gltf, prepareDesktopModel(gltf) { error("unexpected classpath lookup for '$it'") })
+        """.trimIndent()
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { path ->
+            assertEquals("mesh.bin", path)
+            byteArrayOf(0)
+        }
+        assertEquals(gltf.replace("mesh.bin", "data:application/octet-stream;base64,AA=="), prepared.decodeToString())
     }
 
     @Test
     fun anEmbeddedImageKeepsItsMimeType() {
         val png = resource("models/multifile/textures/checker.png")
         val gltf = """
-            {"textures":[{"source":3}],
+            {"materials":[{"normalTexture":{"index":0}}],"textures":[{"source":3}],
              "images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"image/jpeg"},
-                       {"uri":"signature"},{"uri":"misnamed.webp"}]}
+                       {"uri":"signature"},{"uri":"misnamed.webp"},{"uri":"unknown.JPG"}]}
         """.trimIndent().encodeToByteArray()
         val names = mutableListOf<String>()
         val images = embedded(prepareDesktopModel(gltf) {
             names += it
-            png
+            if (it == "unknown.JPG") byteArrayOf(0) else png
         })
-        assertEquals(listOf("checker.png", "declared", "signature", "misnamed.webp"), names)
-        assertEquals(listOf("image/png", "image/jpeg", "image/png", "image/png"), images.map { it.first })
-        images.forEach { assertContentEquals(png, it.second) }
+        assertEquals(listOf("checker.png", "declared", "signature", "misnamed.webp", "unknown.JPG"), names)
+        assertEquals(listOf("image/png", "image/jpeg", "image/png", "image/png", "image/jpeg"), images.map { it.first })
+        assertContentEquals(png, images[3].second)
     }
 
     @Test
-    fun aDiscardedImageIsReadOnlyIfAnotherTextureUsesIt() {
-        val png = resource("models/multifile/textures/checker.png")
-        val gltf = """
-            {"extensionsUsed":["EXT_texture_webp"],
-             "images":[{"uri":"missing.webp"},{"uri":"fallback.png"},{"uri":"shared.webp"}],
-             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}},
-                         {"source":1,"extensions":{"EXT_texture_webp":{"source":2}}},{"source":2}]}
+    fun onlyTexturesReferencedByMaterialsRequireWebpSupport() {
+        fun model(texture: Int) = """
+            {"images":[{"uri":"data:image/png;base64,AA=="},{"uri":"data:image/webp;base64,AA=="}],
+             "textures":[{"source":0},{"extensions":{"EXT_texture_webp":{"source":1}}}],
+             "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":$texture}},
+                           "extras":{"normalTexture":{"index":1}}}]}
         """.trimIndent().encodeToByteArray()
-        val reads = mutableListOf<String>()
-        val prepared = prepareDesktopModel(gltf) { path ->
-            reads += path
-            check(path in listOf("fallback.png", "shared.webp")) { "Unexpected lookup for $path" }
-            png
+        val unused = model(0)
+        assertSame(unused, prepareDesktopModel(unused))
+        val error = assertFailsWith<IllegalArgumentException> { prepareDesktopModel(model(1)) }
+        assertTrue("texture 1 requires WebP" in error.message.orEmpty())
+        assertTrue("PNG or JPEG" in error.message.orEmpty())
+    }
+
+    @Test
+    fun referencedCoreWebpImagesAreReportedForGltfAndGlb() {
+        val material = """{"extensions":{"KHR_materials_clearcoat":{"clearcoatTexture":{"index":0}}}}"""
+        val gltf = """{"materials":[$material],"textures":[{"source":0}],"images":[{"uri":"data:image/webp;base64,AA=="}]}"""
+        val json = """{"materials":[$material],"textures":[{"source":0}],"images":[{"bufferView":0,"mimeType":"image/webp"}]}"""
+        for (model in listOf(gltf.encodeToByteArray(), glb(json, byteArrayOf(0, 1, 2, 3)))) {
+            val error = assertFailsWith<IllegalArgumentException> { prepareDesktopModel(model) }
+            assertTrue("texture 0 requires WebP" in error.message.orEmpty())
         }
-        assertEquals(listOf("fallback.png", "shared.webp"), reads)
-        assertEquals(listOf("image/png", "image/png"), embedded(prepared).map { it.first })
-        val textures = Json.parseToJsonElement(prepared.decodeToString()).jsonObject.getValue("textures").jsonArray
-        assertEquals(listOf(1, 1, 2), textures.map { it.jsonObject.getValue("source").jsonPrimitive.int })
-        assertTrue(textures.all { "extensions" !in it.jsonObject })
     }
 
     @Test
-    fun aBasisTextureResolvesOnlyItsKtx2Source() {
+    fun aWebpSignatureTakesPrecedenceOverTheFilename() {
         val gltf = """
-            {"extensionsUsed":["EXT_texture_webp","KHR_texture_basisu"],
-             "extensionsRequired":["EXT_texture_webp"],
-             "buffers":[{"uri":"fallback.bin","byteLength":4}],"bufferViews":[{"buffer":0,"byteLength":4}],
-             "images":[{"uri":"optional.webp"},{"mimeType":"image/png","bufferView":0},{"uri":"selected.ktx2"}],
-             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0},"KHR_texture_basisu":{"source":2}}}]}
+            {"materials":[{"emissiveTexture":{"index":0}}],"textures":[{"source":0}],"images":[{"uri":"image.jpg"}]}
         """.trimIndent().encodeToByteArray()
-        val prepared = prepareDesktopModel(gltf) { path ->
-            assertEquals("selected.ktx2", path)
-            byteArrayOf(1, 2, 3)
+        val error = assertFailsWith<IllegalArgumentException> {
+            prepareDesktopModel(gltf) { "RIFF0000WEBP".encodeToByteArray() }
         }
-        assertEquals("image/ktx2", embedded(prepared).single().first)
-        val json = Json.parseToJsonElement(prepared.decodeToString()).jsonObject
-        val required = json.getValue("extensionsRequired").jsonArray.single()
-        assertEquals("KHR_texture_basisu", required.jsonPrimitive.content)
-        val texture = json.getValue("textures").jsonArray.single().jsonObject
-        assertFalse("source" in texture)
-        val extensions = texture.getValue("extensions").jsonObject
-        assertEquals(setOf("KHR_texture_basisu"), extensions.keys)
-        assertEquals(1, extensions.getValue("KHR_texture_basisu").jsonObject.getValue("source").jsonPrimitive.int)
+        assertTrue("texture 0 requires WebP" in error.message.orEmpty())
     }
 
     @Test
-    fun aBufferPrivateToTheWebpAlternativeCanBeOmitted() {
-        val gltf = """
-            {"extensionsUsed":["EXT_texture_webp"],"buffers":[{"uri":"optional.bin"},{"uri":"mesh.bin"}],
-             "bufferViews":[{"buffer":0,"byteLength":4},{"buffer":1,"byteLength":4}],
-             "accessors":[{"bufferView":1,"extras":{"bufferView":1}}],
-             "images":[{"bufferView":0,"mimeType":"image/webp"},{"uri":"checker.png"}],
-             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}]}
-        """.trimIndent().encodeToByteArray()
-        val png = resource("models/multifile/textures/checker.png")
-        val reads = mutableListOf<String>()
-        val prepared = prepareDesktopModel(gltf) { path ->
-            reads += path
-            when (path) {
-                "checker.png" -> png
-                "mesh.bin" -> byteArrayOf(1, 2, 3, 4)
-                else -> error("Unexpected lookup for $path")
+    fun texturesWithACoreImageArePassedThrough() {
+        for (type in listOf("png", "jpeg")) {
+            val json = """
+                {"extensionsUsed":["EXT_texture_webp"], "materials":[{"normalTexture":{"index":0}}],
+                 "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}],
+                 "images":[{"uri":"data:image/webp;base64,AA=="},{"uri":"data:image/$type;base64,AA=="}]}
+            """.trimIndent()
+            for (model in listOf(json.encodeToByteArray(), glb(json, byteArrayOf(0, 1, 2, 3)))) {
+                assertSame(model, prepareDesktopModel(model) { error("Unexpected lookup for $it") })
             }
         }
-        assertEquals(listOf("checker.png", "mesh.bin"), reads)
-        val json = Json.parseToJsonElement(prepared.decodeToString()).jsonObject
-        assertEquals(1, json.getValue("buffers").jsonArray.size)
-        assertEquals(1, json.getValue("images").jsonArray.size)
-        assertEquals(0, json.getValue("textures").jsonArray.single().jsonObject.getValue("source").jsonPrimitive.int)
-        assertEquals(0, json.getValue("bufferViews").jsonArray.single().jsonObject.getValue("buffer").jsonPrimitive.int)
-        val accessor = json.getValue("accessors").jsonArray.single().jsonObject
-        assertEquals(0, accessor.getValue("bufferView").jsonPrimitive.int)
-        assertEquals(1, accessor.getValue("extras").jsonObject.getValue("bufferView").jsonPrimitive.int)
     }
 
     @Test
-    fun aSparseAccessorKeepsTheBufferItSharesWithADiscardedImage() {
-        val gltf = """
-            {"buffers":[{"uri":"shared.bin"}],"bufferViews":[{"buffer":0,"byteLength":4}],
-             "accessors":[{"sparse":{"indices":{"bufferView":0}}}],
-             "images":[{"bufferView":0,"mimeType":"image/webp"},{"uri":"data:image/png;base64,AA=="}],
-             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}]}
+    fun aTextureWithAnotherExtensionSourceIsPassedThrough() {
+        val model = """
+            {"materials":[{"normalTexture":{"index":0}}],
+             "textures":[{"extensions":{"EXT_texture_webp":{"source":0},"KHR_texture_basisu":{"source":1}}}],
+             "images":[{"bufferView":0,"mimeType":"image/webp"},{"bufferView":1,"mimeType":"image/ktx2"}]}
         """.trimIndent().encodeToByteArray()
-        val bin = byteArrayOf(1, 2, 3, 4)
-        val prepared = prepareDesktopModel(gltf) { path ->
-            assertEquals("shared.bin", path)
-            bin
-        }
-        assertContentEquals(bin, embedded(prepared).single { it.first == "application/octet-stream" }.second)
-    }
-
-    @Test
-    fun aWebpTextureRequiresASupportedSourceOnDesktop() {
-        val gltf = """
-            {"asset":{"version":"2.0"},"extensionsUsed":["EXT_texture_webp"],
-             "textures":[{"extensions":{"EXT_texture_webp":{"source":0}}}],
-             "images":[{"uri":"checker.webp"}]}
-        """.trimIndent()
-        val error = assertFailsWith<IllegalArgumentException> {
-            prepareDesktopModel(gltf.encodeToByteArray()) { error("WebP-only texture was read") }
-        }
-        assertTrue("WebP" in error.message.orEmpty())
-        assertTrue("PNG" in error.message.orEmpty())
-
-        val bin = byteArrayOf(1, 2, 3, 4)
-        val directWebp = """{"textures":[{"source":0}],"images":[{"mimeType":"image/webp","bufferView":0}]}"""
-        assertFailsWith<IllegalArgumentException> { prepareDesktopModel(glb(directWebp, bin)) }
-
-        val withFallback = """
-            {"extensionsUsed":["EXT_texture_webp"],
-             "textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}],
-             "images":[{"mimeType":"image/webp","bufferView":0},{"mimeType":"image/png","bufferView":1}]}
-        """.trimIndent()
-        val prepared = prepareDesktopModel(glb(withFallback, bin))
-        val header = ByteBuffer.wrap(prepared).order(ByteOrder.LITTLE_ENDIAN)
-        val jsonLength = header.getInt(12)
-        assertEquals(prepared.size, header.getInt(8))
-        assertEquals(0, jsonLength % 4)
-        val json = Json.parseToJsonElement(prepared.decodeToString(20, 20 + jsonLength)).jsonObject
-        val texture = json.getValue("textures").jsonArray.single().jsonObject
-        assertEquals(1, texture.getValue("source").jsonPrimitive.int)
-        assertFalse("extensions" in texture)
-        assertFalse("extensionsUsed" in json)
-        assertEquals(bin.size, header.getInt(20 + jsonLength))
-        assertEquals(0x004e4942, header.getInt(24 + jsonLength))
-        assertContentEquals(bin, prepared.copyOfRange(28 + jsonLength, prepared.size))
+        assertSame(model, prepareDesktopModel(model))
     }
 
     @Test
@@ -204,10 +135,8 @@ class DesktopAssetTest {
         val json = gltf.decodeToString()
         assertFalse("triangle.bin" in json, "the external buffer URI is still there")
         assertFalse("textures/checker.png" in json, "the external texture URI is still there")
-        val model = Json.parseToJsonElement(json).jsonObject
-        val node = model.getValue("nodes").jsonArray.single().jsonObject
-        assertEquals("a \"quoted\" triangle", node.getValue("name").jsonPrimitive.content)
-        assertEquals(68, model.getValue("buffers").jsonArray.single().jsonObject.getValue("byteLength").jsonPrimitive.int)
+        assertTrue("\"name\": \"a \\\"quoted\\\" triangle\"" in json)
+        assertTrue("\"byteLength\": 68" in json)
     }
 
     /** The packaged case: `.gltf`, `.bin` and texture are entries of an application JAR. */
@@ -253,36 +182,9 @@ class DesktopAssetTest {
     }
 
     @Test
-    fun aGlbWithOnlyABinChunkNeedsNoRewrite() {
-        val glb = glb("""{"buffers":[{"byteLength":4}]}""", byteArrayOf(0, 1, 2, 3))
+    fun aBundledGlbIsPassedThrough() {
+        val glb = glb("""{"buffers":[{"byteLength":4}],"images":[{"uri":"external.png"}]}""", byteArrayOf(0, 1, 2, 3))
         assertSame(glb, prepareDesktopModel(glb) { error("Unexpected lookup for $it") })
-    }
-
-    @Test
-    fun onlyABundledGlbResolvesItsExternalFallback() {
-        val png = resource("models/multifile/textures/checker.png")
-        val bin = byteArrayOf(0, 1, 2, 3)
-        val glb = glb(
-            """{"asset":{"version":"2.0"},"buffers":[{"byteLength":4}],
-                "extensionsUsed":["EXT_texture_webp"],"textures":[{"source":1,"extensions":{"EXT_texture_webp":{"source":0}}}],
-                "images":[{"uri":"optional.webp"},{"uri":"textures/base%20color.png"}]}""",
-            bin,
-        )
-        val bundled = loadFromJar("models/chair.glb", "models/chair.glb" to glb, "models/textures/base color.png" to png)
-        val jsonLength = ByteBuffer.wrap(bundled).order(ByteOrder.LITTLE_ENDIAN).getInt(12)
-        val json = bundled.copyOfRange(20, 20 + jsonLength)
-        val (mime, data) = embedded(json).single()
-        assertEquals("image/png", mime)
-        assertContentEquals(png, data)
-        assertFalse("EXT_texture_webp" in json.decodeToString())
-        assertContentEquals(bin, bundled.copyOfRange(28 + jsonLength, bundled.size))
-
-        // Bytes and Url pass only the model payload, with no sibling resolver.
-        val standalone = prepareDesktopModel(glb)
-        val length = ByteBuffer.wrap(standalone).order(ByteOrder.LITTLE_ENDIAN).getInt(12)
-        val standaloneJson = Json.parseToJsonElement(standalone.decodeToString(20, 20 + length)).jsonObject
-        val fallback = standaloneJson.getValue("images").jsonArray[1].jsonObject
-        assertEquals("textures/base%20color.png", fallback.getValue("uri").jsonPrimitive.content)
     }
 
     private fun glb(json: String, bin: ByteArray): ByteArray {

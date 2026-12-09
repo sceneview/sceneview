@@ -31,8 +31,7 @@ public sealed interface ModelSource {
      *
      * A multi-file model works: a `.gltf` finds the `.bin` and textures it references
      * by relative URI next to itself, in the same asset location — on desktop, on the
-     * classpath, so they load from the application JAR like the `.gltf` does. Desktop
-     * resolves relative resources in a bundled `.glb` the same way.
+     * classpath, so they load from the application JAR like the `.gltf` does.
      *
      * The path must be **relative and scheme-less**, and that is checked here for the
      * same reason [Url]'s http/https rule is: a bundled-file type whose string can name
@@ -58,8 +57,10 @@ public sealed interface ModelSource {
     /**
      * Model bytes already in memory — a downloaded file, or a CMP resource.
      *
-     * A glTF or GLB must be **self-contained**, with its buffers and selected textures
-     * embedded. Use [Asset] to resolve sibling files in a bundled multi-file model.
+     * Must be **self-contained**: a GLB, or a glTF with embedded buffers and textures.
+     * Bytes carry no location, so a `.gltf` referencing an external `.bin` or texture
+     * has nothing to resolve those against and will load incomplete. Use [Asset] for
+     * multi-file models — it is the only source that resolves sibling resources.
      */
     public data class Bytes(val bytes: ByteArray) : ModelSource {
 
@@ -75,8 +76,10 @@ public sealed interface ModelSource {
      * The download happens off the main thread; the viewport renders the environment
      * until it completes. No caching is performed — wrap it yourself if you need one.
      *
-     * The viewer fetches one file. As with [Bytes], a glTF or GLB must include all
-     * buffers and textures needed to render it.
+     * Must be **self-contained**, exactly like [Bytes]: this fetches one file and hands
+     * the bytes to the loader, so a `.gltf` referencing an external `.bin` or texture
+     * loads incomplete — and silently, since nothing surfaces the missing resource. Use
+     * a GLB.
      *
      * Only `http` and `https` are accepted, and that is checked **here** rather than in
      * each platform's downloader: this type's contract says http/https, so an app that
