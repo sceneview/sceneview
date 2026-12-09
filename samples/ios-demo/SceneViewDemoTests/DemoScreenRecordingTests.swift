@@ -5,15 +5,15 @@ import XCTest
 
 @MainActor
 final class DemoScreenRecordingTests: XCTestCase {
-    private func waitUntil(_ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(5)
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertTrue(condition(), "The recording lifecycle did not settle")
     }
 
-    func testALateStartStopsAfterTheLastScreenDisappears() async throws {
+    func testAStartCompletingAfterTheGracePeriodStopsImmediately() async throws {
         let recorder = DelayedScreenRecorder()
         let recording = DemoScreenRecording(recorder: recorder)
         recording.screenAppeared()
@@ -26,7 +26,8 @@ final class DemoScreenRecordingTests: XCTestCase {
         XCTAssertTrue(recording.isBusy)
         XCTAssertEqual(recorder.stopCount, 0)
         recorder.completeStart()
-        await waitUntil { !recording.isBusy }
+        // Do not allow another 500 ms grace period after startup finishes.
+        await waitUntil(timeout: 0.25) { !recording.isBusy }
 
         XCTAssertFalse(recorder.isRecording)
         XCTAssertFalse(recording.isRecording)
@@ -34,7 +35,7 @@ final class DemoScreenRecordingTests: XCTestCase {
         XCTAssertEqual(recording.lastClip, recorder.outputURL)
     }
 
-    func testAStartCompletingBeforeTheDelayedCheckStopsImmediately() async {
+    func testAStartCompletingBeforeTheDeadlineWaitsForThePendingStop() async {
         let recorder = DelayedScreenRecorder()
         let recording = DemoScreenRecording(recorder: recorder)
         recording.screenAppeared()
@@ -45,9 +46,41 @@ final class DemoScreenRecordingTests: XCTestCase {
         recorder.completeStart()
         await waitUntil { !recording.isBusy }
 
+        XCTAssertTrue(recorder.isRecording)
+        XCTAssertTrue(recording.isRecording)
+        XCTAssertEqual(recorder.stopCount, 0)
+        await waitUntil { recorder.stopCount == 1 && !recording.isBusy }
+
         XCTAssertFalse(recorder.isRecording)
         XCTAssertFalse(recording.isRecording)
         XCTAssertEqual(recorder.stopCount, 1)
+    }
+
+    func testAModeSwitchPreservesAStartCompletingDuringTheGracePeriod() async throws {
+        let recorder = DelayedScreenRecorder()
+        let recording = DemoScreenRecording(recorder: recorder)
+        recording.screenAppeared()
+        recording.toggle()
+        await waitUntil { recorder.isStarting }
+
+        recording.screenDisappeared()
+        let disappearedAt = ContinuousClock().now
+        try await Task.sleep(until: disappearedAt.advanced(by: .milliseconds(50)), clock: .continuous)
+        recorder.completeStart()
+        await waitUntil { !recording.isBusy }
+        XCTAssertTrue(recording.isRecording)
+        XCTAssertEqual(recorder.stopCount, 0)
+
+        try await Task.sleep(until: disappearedAt.advanced(by: .milliseconds(100)), clock: .continuous)
+        recording.screenAppeared()
+        try await Task.sleep(until: disappearedAt.advanced(by: .milliseconds(650)), clock: .continuous)
+
+        XCTAssertTrue(recorder.isRecording)
+        XCTAssertTrue(recording.isRecording)
+        XCTAssertEqual(recorder.stopCount, 0)
+        recording.toggle()
+        await waitUntil { !recording.isBusy }
+        XCTAssertFalse(recorder.isRecording)
     }
 
     func testAModeSwitchCancelsThePendingStopDuringStart() async throws {

@@ -48,6 +48,7 @@ final class DemoScreenRecording: ObservableObject {
     #endif
     private var visibleScreens = 0
     private var stopRequested = false
+    private var stopDeadline: ContinuousClock.Instant?
 
     var isAvailable: Bool {
         #if os(iOS)
@@ -71,8 +72,10 @@ final class DemoScreenRecording: ObservableObject {
                 do {
                     try await recorder.startRecording()
                     isRecording = recorder.isRecording
-                    // Leaving during ReplayKit's asynchronous start must not lose the stop.
-                    if isRecording, stopRequested || visibleScreens == 0 {
+                    // The delayed stop owns the remaining mode-switch grace period.
+                    // If it already elapsed during startup, stop here instead.
+                    let gracePeriodExpired = stopDeadline.map { ContinuousClock().now >= $0 } ?? true
+                    if isRecording, stopRequested || visibleScreens == 0, gracePeriodExpired {
                         await stop()
                     }
                 } catch {
@@ -103,6 +106,7 @@ final class DemoScreenRecording: ObservableObject {
     func screenAppeared() {
         visibleScreens += 1
         stopRequested = false
+        stopDeadline = nil
     }
 
     /// A recording belongs to the demos: leaving the last one stops it, after a
@@ -111,9 +115,12 @@ final class DemoScreenRecording: ObservableObject {
         visibleScreens = max(0, visibleScreens - 1)
         guard visibleScreens == 0 else { return }
         stopRequested = true
+        let deadline = ContinuousClock().now.advanced(by: .milliseconds(500))
+        stopDeadline = deadline
         Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard stopRequested, visibleScreens == 0, isRecording, !isBusy else { return }
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            guard stopDeadline == deadline, stopRequested, visibleScreens == 0,
+                  isRecording, !isBusy else { return }
             isBusy = true
             defer { isBusy = false }
             await stop()
