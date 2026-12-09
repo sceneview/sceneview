@@ -620,13 +620,9 @@ jobs:
           NODE_AUTH_TOKEN: ""
         run: |
           VERSION="${{ steps.check-web.outputs.version }}"
-          # The tarball's import contract, checked on the bundle built above
-          # before anything is published: `npm test` stages the package with
-          # npm/assemble-package.sh, packs it, installs the tarball in an empty
-          # project and asserts `import { createViewer } from "sceneview-web"`
-          # is a function. The bundle's own module exports are Kotlin classes,
-          # not the declared API, so `main` used to resolve to `undefined`.
-          (cd sceneview-web && npm test)
+          # Check named imports and create a viewer from the packed package in
+          # Chrome with both Vite and webpack before publishing.
+          (cd sceneview-web && npm ci --ignore-scripts --no-audit --no-fund && npm test)
           # npm/assemble-package.sh is the single source of truth for the
           # package contents (bundle, index.js entry, hand-written .d.ts — see
           # #946 —, README, LICENSE + NOTICE, generated package.json). The

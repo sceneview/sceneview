@@ -2,14 +2,14 @@
 // `npm install sceneview-web` or from the CDN, as opposed to what the Kotlin
 // sources compile to (jsTest) or what the bundle renders (web-bundle-smoke).
 //
-// Run with `npm test` from `sceneview-web/`, after
-// `./gradlew :sceneview-web:jsBrowserProductionWebpack`. CI runs it in the
-// `Build web targets` job, release.yml right before `npm publish`.
+// Run with `npm ci --ignore-scripts && npm test` from `sceneview-web/`, with Chrome and
+// the output of `:sceneview-web:jsBrowserProductionWebpack` available.
 //
 // SCENEVIEW_WEB_BUNDLE_DIR overrides where the webpack bundle is read from.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -57,34 +57,30 @@ test("the npm entry exports exactly the values sceneview-web.d.ts declares", () 
   assert.deepEqual([...entryExportNames()].sort(), [...dtsValueExports()].sort());
 });
 
-test("the README CDN example loads the pinned Filament before the bundle", () => {
-  const readme = read("README.md");
-  const scripts = [...readme.matchAll(/<script src="(https:\/\/[^"]+)"><\/script>/g)].map(
-    (m) => m[1]
-  );
-  const bundles = scripts.filter((url) => /\/npm\/sceneview-web@[^/]+\/sceneview-web\.js$/.test(url));
-  assert.ok(bundles.length > 0, "README must keep a CDN <script> example for sceneview-web.js");
+test("each README script example loads the pinned Filament before its SceneView bundle", () => {
+  const blocks = [...read("README.md").matchAll(/^```html[^\S\n]*\n([\s\S]*?)^```\s*$/gm)];
   const pinned = `https://cdn.jsdelivr.net/npm/filament@${filamentPin()}/filament.js`;
-  for (const bundle of bundles) {
-    // The bundle reads the global `Filament` as soon as a viewer is created
-    // (webpack external), so the script that defines it comes right before.
-    // filament.js fetches filament.wasm next to its own URL: same folder,
-    // same version as the bundle was compiled against.
-    assert.equal(scripts[scripts.indexOf(bundle) - 1], pinned, `before ${bundle}`);
+  let hasCdnExample = false;
+  for (const [, html] of blocks) {
+    const scripts = [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*(["'])(.*?)\1/gi)].map((m) => m[2]);
+    for (const [index, url] of scripts.entries()) {
+      if (url.includes("/npm/filament@")) assert.equal(url, pinned);
+      if (/(?:^|\/)sceneview-web\.js(?:[?#].*)?$/.test(url)) {
+        assert.equal(scripts[index - 1], pinned, `missing pinned Filament before ${url} in its HTML block`);
+        if (url.startsWith("https://cdn.jsdelivr.net/npm/sceneview-web@")) hasCdnExample = true;
+      }
+    }
   }
-  // No Filament <script> anywhere in the README at another version.
-  for (const url of scripts.filter((u) => /\/npm\/filament@/.test(u))) {
-    assert.equal(url, pinned);
-  }
+  assert.ok(hasCdnExample, "README must keep a CDN example for sceneview-web.js");
 });
 
-test("the packed tarball installs and its named exports are real", (t) => {
+test("the packed tarball works in consumer projects", async (t) => {
   assert.ok(
     fs.existsSync(path.join(bundleDir, "sceneview-web.js")),
     `no bundle in ${bundleDir} — run ./gradlew :sceneview-web:jsBrowserProductionWebpack first`
   );
 
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "sceneview-web-pack-"));
+  const work = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "sceneview-web-pack-"));
   t.after(() => fs.rmSync(work, { recursive: true, force: true }));
   const run = (cmd, args, cwd) =>
     execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
@@ -111,7 +107,12 @@ test("the packed tarball installs and its named exports are real", (t) => {
     path.join(consumer, "package.json"),
     JSON.stringify({ name: "consumer", version: "1.0.0", private: true })
   );
-  run("npm", ["install", "--no-audit", "--no-fund", "--silent", path.join(work, tarball)], consumer);
+  run("npm", [
+    "install", "--install-strategy=nested", "--ignore-scripts", "--no-audit", "--no-fund", "--silent", path.join(work, tarball),
+  ], consumer);
+  const filamentDir = path.join(consumer, "node_modules/sceneview-web/node_modules/filament");
+  assert.ok(fs.existsSync(path.join(filamentDir, "filament.wasm")));
+  assert.ok(!fs.existsSync(path.join(consumer, "node_modules/filament")));
 
   // 3. `import { createViewer } from "sceneview-web"` — a function, not `undefined`.
   const expected = mainKtApiKeys();
@@ -142,4 +143,73 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
   );
   const cjs = JSON.parse(run("node", ["cjs.cjs"], consumer).trim().split("\n").pop());
   assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
+
+  // Exercise the named import from a consumer served under a non-root base.
+  const { build, createServer, preview } = await import("vite");
+  const { chromium } = await import("playwright-core");
+  const config = { root: consumer, configFile: false, base: "/shop/", logLevel: "warn" };
+  const html = '<!doctype html><title>Viewer</title><canvas id="viewer" width="64" height="64"></canvas>';
+  fs.writeFileSync(path.join(consumer, "app.js"), `
+import { createViewer } from "sceneview-web";
+createViewer("viewer").then(viewer => {
+  viewer.stopRendering();
+  window.viewerResult = "ready";
+}).catch(error => { window.viewerResult = String(error); });
+`);
+  const listenOptions = { host: "127.0.0.1", port: 0 };
+  async function checkViewer(t, server) {
+    t.after(() => server.close());
+    const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
+    t.after(() => browser.close());
+    const url = server.resolvedUrls.local[0];
+    async function openViewer(t, route, setup) {
+      const page = await browser.newPage();
+      t.after(() => page.close());
+      if (setup) await page.addInitScript(setup);
+      // The viewer also fetches its default environment in the background.
+      await page.route("**/*", req => req.request().url().startsWith(url) ? req.continue() : req.abort());
+      page.on("pageerror", error => t.diagnostic(error.message));
+      await page.goto(new URL(route, url).href);
+      const result = await page.waitForFunction(() => window.viewerResult, null, { timeout: 30_000 });
+      assert.equal(await result.jsonValue(), "ready");
+      return page;
+    }
+    await t.test("the npm viewer runs without a Filament global", async t => {
+      const page = await openViewer(t, "");
+      assert.equal(await page.evaluate(() => "Filament" in window), false);
+    });
+    await t.test("a direct nested visit preserves the host's Filament factory", async t => {
+      const page = await openViewer(t, "products/item", {
+        content: fs.readFileSync(path.join(filamentDir, "filament.js"), "utf8") +
+          "\nwindow.existingFilament = window.Filament = Filament;",
+      });
+      assert.ok(await page.evaluate(() => window.Filament === window.existingFilament && !window.Filament.initialized));
+    });
+  }
+
+  fs.writeFileSync(path.join(consumer, "index.html"), html + '<script type="module" src="/app.js"></script>');
+  await t.test("Vite dev serves the nested Filament WASM after prebundling", async (t) => {
+    const server = await createServer({ ...config, server: listenOptions });
+    await server.listen();
+    await checkViewer(t, server);
+  });
+
+  await t.test("Vite builds the packed npm entry for browsers", async (t) => {
+    const outDir = path.join(consumer, "dist-vite");
+    await build({ ...config, build: { outDir } });
+    await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
+  });
+
+  await t.test("webpack 5 keeps the npm viewer's runtime when the app externalizes filament", async (t) => {
+    const outDir = path.join(consumer, "dist-webpack");
+    const scripts = path.join(outDir, "js");
+    const webpackTools = createRequire(path.join(moduleDir, "../build/js/package.json"));
+    fs.writeFileSync(path.join(consumer, "webpack.config.cjs"), 'module.exports = { externals: { filament: "Filament" } };');
+    execFileSync(process.execPath, [
+      webpackTools.resolve("webpack-cli/bin/cli.js"),
+      "--mode=production", "--entry", "./app.js", "--output-path", scripts, "--output-filename", "bundle.js",
+    ], { cwd: consumer, stdio: "inherit" });
+    fs.writeFileSync(path.join(outDir, "index.html"), html + '<script src="/shop/js/bundle.js"></script>');
+    await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
+  });
 });
