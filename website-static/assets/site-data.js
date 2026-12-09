@@ -67,8 +67,13 @@
         const logos = document.createElement('div'); logos.className = 'app-logo';
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
-          const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
-          logos.append(image);
+          if (item.logo) {
+            const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
+            logos.append(image);
+          } else {
+            const name = document.createElement('span'); name.className = 'app-logo-text'; name.textContent = item.name;
+            logos.append(name);
+          }
           const link = document.createElement('a'); link.href = item.url;
           link.textContent = app.evidence.startsWith('Google Play') ? `${item.name} on Google Play` : `${item.name} dependency source`;
           destinations.append(link);

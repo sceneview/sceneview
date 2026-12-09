@@ -66,6 +66,29 @@
     ]
   },
   {
+    "name": "Wikiloc",
+    "evidence": "Google Play build",
+    "links": [
+      {
+        "name": "Wikiloc",
+        "url": "https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid",
+        "check": "Wikiloc 3.65.7, checked in November 2026: 924 io.github.sceneview classes in the Play build; confirmed by the Wikiloc team"
+      }
+    ]
+  },
+  {
+    "name": "Safie Viewer",
+    "evidence": "Google Play build",
+    "links": [
+      {
+        "name": "Safie Viewer",
+        "url": "https://play.google.com/store/apps/details?id=com.safie.safieviewer",
+        "logo": "/assets/brand/used-in/safie-logo-white.svg",
+        "check": "Safie Viewer 4.42.1, checked on 18 Nov 2026: SceneView 4.x classes in the Play build; the team presented it in a public talk (Mobile Dev Japan #3)"
+      }
+    ]
+  },
+  {
     "name": "Bitkey",
     "evidence": "Public build dependency",
     "links": [
@@ -84,6 +107,17 @@
         "name": "Vocable",
         "url": "https://github.com/willowtreeapps/vocable-android",
         "logo": "/assets/brand/used-in/vocable-logo.png"
+      }
+    ]
+  },
+  {
+    "name": "Meshtastic",
+    "evidence": "Public build dependency",
+    "links": [
+      {
+        "name": "Meshtastic",
+        "url": "https://github.com/meshtastic/Meshtastic-Android/blob/main/feature/node/build.gradle.kts",
+        "logo": "/assets/brand/used-in/meshtastic-typelogo.svg"
       }
     ]
   },

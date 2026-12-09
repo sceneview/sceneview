@@ -32,7 +32,7 @@ test('the five primary pages share one navigation and accurate platform labels',
 
 test('all adoption pages read one evidence catalogue and retain a source fallback', () => {
   const apps = JSON.parse(read('assets/data/apps.json'));
-  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Bitkey','Vocable','GeneXus Augmented Reality','TruVideo camera SDK']);
+  assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
   for (const file of ['index.html','companies.html']) {
@@ -42,6 +42,9 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.match(read('index.html'), /class="production-logos"/);
   assert.equal((read('index.html').match(/class="production-logos">([\s\S]*?)<\/div>/)[1].match(/<img /g) || []).length, 4);
   assert.match(read('production.html'), /not endorsements/);
+  // Every store entry says which build was checked, when, and what was found.
+  for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
+  assert.ok(apps.every(app => !('record' in app)));
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
 });
 

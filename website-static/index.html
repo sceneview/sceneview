@@ -535,7 +535,7 @@
 <template id="mcp-opencode"><p class="mcp-label">OpenCode (<code>opencode.json</code>)</p><div class="mcp-cmd"><code>{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}'>Copy</button></div></template>
 </section>
 
-<!-- 9 · IN PRODUCTION — Verified Adoption Wall (14 logos + 3 confirmed production team cards) -->
+<!-- 9 · IN PRODUCTION — verified adoption wall + teams that confirmed their use -->
 <section class="section" id="in-production" aria-labelledby="used-title">
 <span id="metrics"></span>
 <div class="section-head">
@@ -553,29 +553,24 @@
 <li><a href="https://github.com/meshtastic/Meshtastic-Android" aria-label="Meshtastic on GitHub"><img src="/assets/brand/used-in/meshtastic-typelogo.svg" alt="Meshtastic" loading="lazy"></a></li>
 <li><a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" aria-label="GeneXus on Maven Central"><img src="/assets/brand/used-in/genexus-logo-white.svg" alt="GeneXus" loading="lazy"></a></li>
 <li><a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" aria-label="TruVideo on Maven Central"><img src="/assets/brand/used-in/truvideo-logo-white.svg" alt="TruVideo" loading="lazy"></a></li>
-<li><a href="https://github.com/nianticspatial/nsdk-samples-kotlin" aria-label="Niantic Spatial SDK samples"><img src="/assets/brand/used-in/niantic-spatial-logo.svg" alt="Niantic Spatial" loading="lazy"></a></li>
 </ul>
+<h3 class="prod-teams-title">Confirmed by their teams</h3>
 <div class="prod-teams-grid">
 <article class="card prod-team-card">
 <div class="prod-team-top"><h3><a href="https://www.wikiloc.com/">Wikiloc</a></h3><span class="plat-status plat-status--stable">Android</span></div>
 <p class="prod-team-app">Wikiloc — Trails of the World</p>
-<p>Outdoor navigation and 3D terrain trail visualization shipped to hikers and explorers worldwide.</p>
-<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Google Play</a><a class="showcase-pill" href="https://www.wikiloc.com/">Website</a></div>
+<p>SceneView ships in the Wikiloc Android app: 924 SceneView classes in the Play build, confirmed by the Wikiloc team.</p>
+<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Google Play</a></div>
 </article>
 <article class="card prod-team-card">
-<div class="prod-team-top"><h3><a href="https://www.forty.co.il/">Forty</a></h3><span class="plat-status plat-status--stable">Android · iOS</span></div>
+<div class="prod-team-top"><h3><a href="https://www.forty.co.il/">Forty</a></h3><span class="plat-status plat-status--stable">Android</span></div>
 <p class="prod-team-app">Pregnancy &amp; Cycle Tracker</p>
-<p>Interactive 3D anatomical development views inside a consumer health app on both mobile stores.</p>
-<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Google Play</a><a class="showcase-pill" href="https://apps.apple.com/il/app/pregnancy-tracker-forty/id1341872033">App Store</a></div>
-</article>
-<article class="card prod-team-card">
-<div class="prod-team-top"><h3>Lascade</h3><span class="plat-status plat-status--stable">Android</span></div>
-<p class="prod-team-app">AR Measure Tape: SmartRuler</p>
-<p>Real-world AR distance and surface measurement built directly on SceneView and ARCore.</p>
-<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.lascade.measure">Google Play</a></div>
+<p>The Forty Android app shows a 3D model of the baby during pregnancy with SceneView, as confirmed by the Forty team.</p>
+<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Google Play</a></div>
 </article>
 </div>
-<p class="note"><a href="/production.html">How these dependencies were checked (DEX binaries, POMs, public builds) →</a></p>
+<p class="note">Niantic Spatial builds its official Android SDK samples on SceneView (<a href="https://github.com/nianticspatial/nsdk-samples-kotlin">nsdk-samples-kotlin</a>).</p>
+<p class="note"><a href="/production.html">Which build of each app was checked, when, and what was found →</a></p>
 </section>
 
 <!-- 10 · ANDROID DEMO & FUND SCENEVIEW -->
