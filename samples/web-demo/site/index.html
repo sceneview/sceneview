@@ -34,8 +34,9 @@
 
     <!-- Filament.js WASM engine — self-hosted (never an external CDN, see issue #1586).
          filament.js resolves filament.wasm relative to its own directory. The engine and the
-         viewer load from the site root, the URLs every other page uses, so a visitor coming
-         from the home page or the Playground does not download them a second time. -->
+         viewer load from the site root, the URLs the home page and the Web page use, so a
+         visitor coming from them does not download them a second time (the Playground shares
+         the engine; it still loads the viewer as /js/sceneview.js?v=4.79.0). -->
     <script src="/js/filament/filament.js"></script>
     <!-- SceneView.js — website-static/js/sceneview.js (see README). -->
     <script src="/js/sceneview.js"></script>
@@ -1405,6 +1406,9 @@
 
       // The name of the model on screen, for the caption.
       var currentModelName = null;
+      // True while the Animation tab frames a clip's whole path (see setupAnimation);
+      // any other model load frames its own rest pose and clears it.
+      var framedOnClip = false;
 
       /** Name and credit on the 3D view. `credit` may be empty. */
       function setCaption(name, credit) {
@@ -1417,6 +1421,7 @@
 
       function loadModel(url, name, credit) {
         if (!sceneViewInstance) return;
+        framedOnClip = false;
         showChip('Loading ' + (name || 'model') + '...');
         var frontYaw = curatedFrontYaw(url);
         var entry = curatedEntry(url);
@@ -2119,7 +2124,6 @@
       function setupAnimation() {
         var modelSelect = document.getElementById('anim-model-select');
         var status = document.getElementById('anim-status');
-        var framedOnClip = false;
 
         document.getElementById('anim-play').addEventListener('click', function() {
           if (!sceneViewInstance) return;

@@ -87,8 +87,9 @@ Repeat the copy after editing the viewer.
   `setEnvironmentSH()`, etc.).
 - Engine: the page loads `/js/filament/filament.js` (which fetches
   `/js/filament/filament.wasm` next to it) and `/js/sceneview.js` from the site
-  root: the URLs the home page, the Playground and the other viewers use, so the
-  browser cache carries the 2 MB engine from one page to the next. The demo
+  root: the URLs the home page and the Web page use, so the browser cache carries
+  the 2 MB engine from one page to the next. The Playground and the other viewers
+  share the engine URL but still load the viewer as `/js/sceneview.js?v=4.79.0`. The demo
   never depends on a third-party CDN for its engine (issue #1586). Locally and
   in the Playwright server, `site/` is the root: `site/js/filament/` holds a
   byte-identical copy of `website-static/js/filament/`, and `site/js/sceneview.js`

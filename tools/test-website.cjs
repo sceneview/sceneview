@@ -1142,7 +1142,8 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
   assert.ok(entry, 'the dragon entry carries its animation bounds');
   const box = {min: JSON.parse(entry[1]), max: JSON.parse(entry[2])};
   for (const k of ['min', 'max']) box[k].forEach((v, i) => assert.ok(Math.abs(v - baked[k][i]) < 1e-3, `${k}[${i}]`));
-  const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'));
+  const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'))
+    + html.slice(html.indexOf('      function loadModel(url, name, credit) {'), html.indexOf('      // ---- Credits (#3214)'));
   const events = {}, calls = [];
   const elements = {
     'anim-model-select': {value: 'animated_dragon.glb', selectedIndex: 0, options: [{text: 'Animated dragon'}]},
@@ -1150,13 +1151,14 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
     'anim-play': {addEventListener: (t, cb) => { events.play = cb; }}, 'anim-stop': {addEventListener: (t, cb) => { events.stop = cb; }},
   };
   const viewer = {
-    loadModel: async url => { calls.push(['loadModel', url]); },
+    loadModel: async url => { calls.push(['loadModel', url]); }, setAutoRotate() {},
     playAnimation: () => calls.push(['playAnimation']), stopAnimation: () => calls.push(['stopAnimation']),
     getCameraOrbit: () => ({angle: 0.8, height: 2.9, radius: 15.8, target: [0, 0.4, -1], fov: 30}),
     setCameraOrbit: orbit => calls.push(['setCameraOrbit', orbit]), frameModel: () => calls.push(['frameModel']),
   };
   const context = {document: {getElementById: id => elements[id]}, sceneViewInstance: viewer, MODEL_BASE: 'models/',
     canvas: {clientWidth: 1090, clientHeight: 800}, setCaption() {}, currentModelName: '', console, Math,
+    framedOnClip: false, showChip() {}, hideChip() {}, curatedFrontYaw() {}, autoRotate: true, setTimeout,
     curatedEntry: url => url === 'models/animated_dragon.glb' ? {name: 'Animated dragon', author: 'a', license: 'l', animationBounds: box} : {name: 'Butterfly', author: 'a', license: 'l'}};
   runInNewContext(code + '\nsetupAnimation();', context);
   events.play(); await new Promise(setImmediate);
@@ -1177,4 +1179,12 @@ test('/web-demo/ Animation tab frames the dragon on its whole flight, then the r
   assert.ok(!calls.some(c => c[0] === 'setCameraOrbit'));
   events.stop();
   assert.ok(!calls.some(c => c[0] === 'frameModel'));
+  // A model loaded from another tab after the dragon frames its own rest pose: Stop leaves it alone.
+  elements['anim-model-select'].value = 'animated_dragon.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(calls.some(c => c[0] === 'setCameraOrbit'));
+  calls.length = 0;
+  await context.loadModel('models/kitchenaid_stand_mixer.glb', 'KitchenAid stand mixer');
+  events.stop();
+  assert.deepEqual(calls.map(c => c[0]), ['loadModel', 'stopAnimation']);
 });

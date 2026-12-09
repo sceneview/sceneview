@@ -5,8 +5,8 @@
   const permissions = new WeakMap();
   let scripts, active, queue = Promise.resolve(), catalogue = 0, claimed = false;
   const targetFor = target => typeof target === 'string' ? document.getElementById(target) : target;
-  // A scene below the fold downloads nothing until it is on screen and the page has
-  // stopped scrolling: no engine, model or lighting with the page, and the engine's
+  // A slot marked data-scene-in-view downloads nothing until it is on screen and the page
+  // has stopped scrolling: no engine, model or lighting with the page, and the engine's
   // start-up never lands in the middle of a scroll. Once live, the viewer pauses itself
   // off-screen.
   function visible(target) {
@@ -76,8 +76,10 @@
     }
     const needsGesture = catalogue++ > 0 || slot.hasAttribute('data-scene-manual');
     await wait(target, needsGesture);
-    if (!needsGesture) {
+    if (!needsGesture && slot.hasAttribute('data-scene-in-view')) {
+      slot.classList.add('scene-waiting');
       await visible(slot);
+      slot.classList.remove('scene-waiting');
       // A scene opened by hand while this one waited out of view keeps the stage.
       if (claimed) await wait(target, true);
     }
