@@ -1,5 +1,6 @@
 package io.github.sceneview.loaders
 
+import android.net.Uri
 import android.os.Looper
 import android.util.Log
 import com.google.android.filament.Engine
@@ -34,6 +35,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import java.io.InvalidObjectException
 import java.nio.Buffer
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
@@ -476,6 +478,23 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
+    fun `a second heap failure retains its cause for await and still returns null for loadModel`() {
+        val uri = Uri.parse("content://models/large.glb")
+        val reads = AtomicInteger()
+        shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStreamSupplier(uri) {
+            reads.incrementAndGet()
+            throw OutOfMemoryError("test allocation")
+        }
+
+        val failure = awaitFailure { loader.awaitModelInstance(uri.toString()) }
+        assertTrue("direct await keeps its exception contract", failure is IllegalArgumentException)
+        assertTrue("the exhausted heap is distinguishable from bad bytes", failure?.cause is OutOfMemoryError)
+        assertEquals(2, reads.get())
+        assertNull(awaitFailure { assertNull(loader.loadModel(uri.toString())) })
+        assertEquals(4, reads.get())
+    }
+
+    @Test
     fun `awaitModelInstance relays the refusal of an accessor at a negative offset to its caller`() {
         val failure = awaitFailure { loader.awaitModelInstance(negativeOffsetGlbUri()) }
 
@@ -492,6 +511,7 @@ class ModelLoaderResourceFailureTest {
 
         assertTrue("Expected GltfLimitException, got $failure", failure is GltfLimitException)
         assertTrue(failure!!.message!!.contains("shorter than the 4 it declares"))
+        assertTrue("a truncated buffer implicates the cached data", failure.cause is InvalidObjectException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals("gltfio must never begin reading past the buffer", emptyList<Long>(), begunAssets.toList())
     }

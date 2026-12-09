@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InvalidObjectException
 import java.nio.Buffer
 import java.nio.ByteBuffer
 
@@ -539,13 +540,13 @@ class ModelLoader(
      * [UnsupportedGltfExtensionException] there instead.
      *
      * A glTF Filament's release build would crash on (see [GltfLimits]) is refused, logged, and
-     * handed to [onRefused]: by default nothing more, the result being `null`, while
+     * handed to [onFailure]: by default nothing more, the result being `null`, while
      * [awaitModelInstance] throws the [GltfLimitException] there instead (a model already created
      * for it is destroyed first).
      *
      * A file that is none of [supportedFormats] ([UnsupportedModelFormat]), or that a mesh
      * converter cannot parse (`StlParseException` and its siblings), is logged and handed to
-     * [onUnreadable] the same way: `null` by default, thrown by [awaitModelInstance].
+     * [onFailure] the same way: `null` by default, thrown by [awaitModelInstance].
      *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
@@ -557,14 +558,13 @@ class ModelLoader(
         onProgress: ((ModelLoadProgress) -> Unit)? = null,
         onDestroyedMeanwhile: () -> Unit = { Log.w(TAG, "$fileLocation was destroyed while it loaded") },
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
-        onRefused: (GltfLimitException) -> Unit = {},
-        onUnreadable: (RuntimeException) -> Unit = {},
+        onFailure: ((RuntimeException) -> Unit)? = null,
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
         loadModelThenTracked(
             fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onRefused, onUnreadable, unit, onLoadBegun,
+            onUnsupported, onFailure, unit, onLoadBegun,
         )
     }
 
@@ -576,16 +576,17 @@ class ModelLoader(
         onProgress: ((ModelLoadProgress) -> Unit)?,
         onDestroyedMeanwhile: () -> Unit,
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
-        onRefused: (GltfLimitException) -> Unit,
-        onUnreadable: (RuntimeException) -> Unit,
+        onFailure: ((RuntimeException) -> Unit)?,
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
-        val buffer = readModelFile(
-            fileLocation,
-            onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
-        ) ?: run {
+        val buffer = afterAbandonedLoadsOnOutOfMemory(fileLocation, "read", onFailure) {
+            FileLoader.loadFileBuffer(
+                context, fileLocation,
+                onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
+            )
+        } ?: run {
             Log.w(TAG, "Could not read $fileLocation")
             return null
         }
@@ -600,7 +601,7 @@ class ModelLoader(
         val (source, gltf) = try {
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
-            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare") {
+            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onFailure) {
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     val prepared = buffer.toFilamentModelSource(fileLocation, unit, onUnsupported, ownsSource = true)
@@ -614,14 +615,13 @@ class ModelLoader(
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
             if (!unreadable.isUnreadableModel()) throw unreadable
             Log.w(TAG, "Could not load $fileLocation: ${unreadable.message}")
-            onUnreadable(unreadable)
+            onFailure?.invoke(unreadable)
             return null
         }
-        val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
-        if (violations.isNotEmpty()) {
-            val refusal = GltfLimitException(violations)
+        val refusal = withContext(Dispatchers.Default) { gltf.refusal(maxTextureSize) }
+        if (refusal != null) {
             Log.w(TAG, "Could not load $fileLocation: ${refusal.message}")
-            onRefused(refusal)
+            onFailure?.invoke(refusal)
             return null
         }
         // Registering into `models` happens *inside* the create block, in the same
@@ -636,9 +636,11 @@ class ModelLoader(
             create(source.buffer).also { recordingProvider.ownership.claim(it) }?.also { models += it }
         } ?: run {
             if (lifecycle.canCreate) {
-                Log.w(TAG, "Could not parse $fileLocation")
+                val message = "Could not parse $fileLocation"
+                Log.w(TAG, message)
+                onFailure?.invoke(IllegalArgumentException(message, InvalidObjectException(message)))
             } else {
-                Log.w(TAG, "Not loading $fileLocation: this ModelLoader or its Engine was destroyed")
+                onDestroyedMeanwhile()
             }
             return null
         }
@@ -688,12 +690,11 @@ class ModelLoader(
                     // The converted bytes (a PNG for an external WebP image), as gltfio gets them.
                     val loaded = resources.toMap()
                     // A buffer shorter than it says, or a texture too large: measured once read.
-                    val unloadable = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize, loaded::get) }
-                    if (unloadable.isNotEmpty()) {
-                        val refusal = GltfLimitException(unloadable)
+                    val resourceRefusal = withContext(Dispatchers.Default) { gltf.refusal(maxTextureSize, loaded::get) }
+                    if (resourceRefusal != null) {
                         // Thrown by awaitModelInstance's hook: destroyOnFailure destroys the model.
-                        onRefused(refusal)
-                        throw UnloadableModelException("Could not load $fileLocation: ${refusal.message}")
+                        onFailure?.invoke(resourceRefusal)
+                        throw UnloadableModelException("Could not load $fileLocation: ${resourceRefusal.message}")
                     }
                 }
                 withContext(Dispatchers.Main) {
@@ -729,28 +730,22 @@ class ModelLoader(
             }
         } catch (failure: UnloadableModelException) {
             Log.w(TAG, "${failure.message}; the model was destroyed")
+            onFailure?.invoke(IllegalArgumentException(failure.message, failure))
             null
         }
     }
 
     /**
-     * Reads [fileLocation] for [loadModelThen], with the recovery of [afterAbandonedLoadsOnOutOfMemory].
-     */
-    private suspend fun readModelFile(fileLocation: String, onRead: ((Float) -> Unit)?): Buffer? =
-        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read") {
-            FileLoader.loadFileBuffer(context, fileLocation, onRead)
-        }
-
-    /**
      * Runs [step], one of the large allocations of a load ([what]: reading the file, or copying
      * it). When the Java heap has no room for it, as on a 16 MiB Android 8 heap while the previous
      * screen's abandoned load still holds its own copy (#5271), it waits for the abandoned loads
-     * to end, then runs [step] once more. A second failure is logged and the load fails (`null`):
-     * the model does not show, and the app keeps running. [step] must be safe to run twice.
+     * to end, then runs [step] once more. A second failure is logged and passed to [onFailure].
+     * Nullable loaders then return `null`. [step] must be safe to run twice.
      */
     private suspend fun <T : Any> afterAbandonedLoadsOnOutOfMemory(
         fileLocation: String,
         what: String,
+        onFailure: ((RuntimeException) -> Unit)?,
         step: suspend () -> T?,
     ): T? {
         try {
@@ -780,12 +775,13 @@ class ModelLoader(
                 "Could not load $fileLocation: not enough Java heap to $what it (limit " +
                     "${Runtime.getRuntime().maxMemory() shr 20} MiB, ${outOfMemory.message})",
             )
+            onFailure?.invoke(ModelHeapException(fileLocation, outOfMemory))
             null
         }
     }
 
-    /** A load that cannot go on (a buffer missing, a texture too large); [loadModelThen] destroys its model. */
-    private class UnloadableModelException(message: String) : Exception(message)
+    /** A required resource could not be decoded. */
+    private class UnloadableModelException(message: String) : InvalidObjectException(message)
 
     /**
      * Reads one external resource of [fileLocation], or `null` when it cannot be read; either way
@@ -988,6 +984,8 @@ class ModelLoader(
      * @throws IllegalArgumentException when the file cannot be read or parsed (the reason is
      * logged), or one of its external buffers is missing; or when the glTF is one Filament's
      * release build would crash on (see [createModel]): the message then names each reason.
+     * Invalid glTF data carries an [InvalidObjectException] cause. Exceeding renderer limits alone
+     * has no such cause. A heap allocation that still fails after retry carries its [OutOfMemoryError].
      * @throws IllegalStateException if the model was destroyed meanwhile ([clear], [destroy]).
      *
      * Cancelling the call destroys the model, unless it had already returned.
@@ -1038,11 +1036,8 @@ class ModelLoader(
                         onDestroyedMeanwhile = { throw IllegalStateException("$fileLocation was destroyed while it loaded") },
                         // The only load that throws it: the others keep their `null`-and-log contract.
                         onUnsupported = { throw it },
-                        // Same for a glTF Filament's release build would crash on: the caller gets
-                        // its reasons, not a generic "reason logged".
-                        onRefused = { throw it },
-                        // And for a file in no supported format, or one its converter cannot parse.
-                        onUnreadable = { throw it },
+                        // Preserve the reason for a refusal, unreadable data or a failed allocation.
+                        onFailure = { throw it },
                         unit = unit,
                         onLoadBegun = { model -> releasedInstance(model).also { loaded = it } },
                     )
@@ -1700,9 +1695,9 @@ class ModelLoader(
         // file itself was, before the asset was created). Never on a model the resolver destroyed:
         // the check above already left.
         val unloadable = if (missing.isEmpty() && resolved.isNotEmpty()) {
-            gltf.violations(maxTextureSize, resolved::get)
+            gltf.refusal(maxTextureSize, resolved::get)
         } else {
-            emptyList()
+            null
         }
         val failure = when {
             missing.isNotEmpty() -> {
@@ -1714,7 +1709,7 @@ class ModelLoader(
             }
             // A buffer shorter than it says, or a texture too large for the GPU, would crash the app
             // inside asyncBeginLoad.
-            unloadable.isNotEmpty() -> GltfLimitException(unloadable)
+            unloadable != null -> unloadable
             // A freshly created asset is refused only when its meshopt-compressed buffers fail to
             // decode (its resources were never loaded before), and before gltfio queues any texture.
             !asyncLoad.begin(model) -> IllegalArgumentException(
@@ -2122,3 +2117,7 @@ private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
 private fun RuntimeException.isUnreadableModel(): Boolean =
     this is UnsupportedModelFormat || this is StlParseException || this is ObjParseException ||
         this is PlyParseException || this is ThreeMfParseException
+
+/** A failed allocation after the loader retried. Direct await callers can still catch IllegalArgumentException. */
+internal class ModelHeapException(fileLocation: String, val exhaustion: OutOfMemoryError) :
+    IllegalArgumentException("Not enough memory to load $fileLocation", exhaustion)

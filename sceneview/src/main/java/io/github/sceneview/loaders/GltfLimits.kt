@@ -4,6 +4,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.InvalidObjectException
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -13,8 +14,12 @@ import java.nio.ByteOrder
  *
  * An [IllegalArgumentException], like every other model [ModelLoader] cannot load.
  */
-internal class GltfLimitException(val violations: List<String>) : IllegalArgumentException(
+internal class GltfLimitException(
+    val violations: List<String>,
+    invalidData: String? = null,
+) : IllegalArgumentException(
     "Filament cannot load this glTF model: ${violations.joinToString("; ")}",
+    invalidData?.let(::InvalidObjectException),
 )
 
 /**
@@ -159,30 +164,34 @@ internal object GltfLimits {
          * @param resource the external resource a relative URI names, when it was loaded already:
          * its length is checked against its buffer's, and its images are measured.
          */
+        fun violations(maxTextureSize: Int, resource: (uri: String) -> Buffer? = { null }): List<String> =
+            refusal(maxTextureSize, resource)?.violations.orEmpty()
+
         @Suppress("TooGenericExceptionCaught")
-        fun violations(maxTextureSize: Int, resource: (uri: String) -> Buffer? = { null }): List<String> {
-            if (unreadable != null) return listOf(unreadable)
-            val json = json ?: return emptyList()
-            // A value no rule foresaw must not escape as an exception the caller does not expect.
+        fun refusal(maxTextureSize: Int, resource: (uri: String) -> Buffer? = { null }): GltfLimitException? {
+            if (unreadable != null) return GltfLimitException(listOf(unreadable))
+            val json = json ?: return null
             return try {
                 val gltf = Gltf(json, glb, bin, resource)
-                val violations = mutableListOf<String>()
-                gltf.checkBuffers(violations)
-                gltf.checkAccessors(violations)
-                gltf.checkPrimitives(violations)
-                gltf.checkSkins(violations)
-                gltf.checkAnimations(violations)
-                if (maxTextureSize > 0) gltf.checkTextures(maxTextureSize, violations)
-                violations
+                val invalid = mutableListOf<String>()
+                val limits = mutableListOf<String>()
+                gltf.checkBuffers(invalid, limits)
+                gltf.checkAccessors(invalid)
+                gltf.checkPrimitives(invalid)
+                gltf.checkSkins(limits)
+                gltf.checkAnimations(invalid, limits)
+                if (maxTextureSize > 0) gltf.checkTextures(maxTextureSize, limits)
+                if (invalid.isEmpty() && limits.isEmpty()) return null
+                GltfLimitException(invalid + limits, invalidData = invalid.firstOrNull())
             } catch (e: RuntimeException) {
-                listOf("malformed glTF: ${e.message ?: e.javaClass.simpleName}")
+                val reason = "malformed glTF: ${e.message ?: e.javaClass.simpleName}"
+                GltfLimitException(listOf(reason), invalidData = reason)
             }
         }
 
         /** Throws a [GltfLimitException] when there is any [violation][violations]. */
         fun check(maxTextureSize: Int, resource: (uri: String) -> Buffer? = { null }) {
-            val violations = violations(maxTextureSize, resource)
-            if (violations.isNotEmpty()) throw GltfLimitException(violations)
+            refusal(maxTextureSize, resource)?.let { throw it }
         }
 
         /**
@@ -290,7 +299,7 @@ internal object GltfLimits {
          * Each buffer `cgltf_load_buffers` would leave without data, each buffer shorter than it
          * declares when its bytes are at hand, and each buffer view against its buffer.
          */
-        fun checkBuffers(violations: MutableList<String>) {
+        fun checkBuffers(violations: MutableList<String>, limits: MutableList<String>) {
             val viewed = mutableSetOf<Int>()
             bufferViews.forEachObject { _, view -> viewed += view.optInt("buffer", -1) }
             buffers.forEachObject { index, buffer ->
@@ -302,16 +311,16 @@ internal object GltfLimits {
                     uri == null -> checkUnnamedBuffer(index, buffer, declared, index in viewed, violations)
                     uri.startsWith("data:") -> checkDataBuffer(index, uri, declared, violations)
                     // cgltf loads no buffer at all past one it refuses, and it refuses these.
-                    "://" in uri -> violations += "buffer $index has an absolute URI, which cgltf does not load"
+                    "://" in uri -> limits += "buffer $index has an absolute URI, which cgltf does not load"
                     uri.isEmpty() -> if (index in viewed && declared > 0) {
                         violations += "buffer $index has an empty uri, which names no resource"
                     }
                     GltfBufferUris.isUnfeedable(uri) -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to a name no resource can be fed under: " +
+                        limits += "buffer $index ($uri) decodes to a name no resource can be fed under: " +
                             "cgltf leaves it without data"
                     }
                     uri in ambiguouslyDecoded -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to ${GltfBufferUris.cgltfKey(uri)}, as another " +
+                        limits += "buffer $index ($uri) decodes to ${GltfBufferUris.cgltfKey(uri)}, as another " +
                             "buffer uri does: cgltf leaves it without data"
                     }
                     else -> {
@@ -537,7 +546,7 @@ internal object GltfLimits {
          * Not the output count of a sampler: the `Animator` checks it in release builds too, and
          * only leaves the animations off when it is wrong.
          */
-        fun checkAnimations(violations: MutableList<String>) {
+        fun checkAnimations(violations: MutableList<String>, limits: MutableList<String>) {
             val animated = sortedSetOf<Int>()
             json.optJSONArray("animations").forEachObject { animationIndex, animation ->
                 // The Animator builds every sampler, used by a channel or not.
@@ -560,7 +569,7 @@ internal object GltfLimits {
                 val primitive = meshes?.optJSONObject(index)?.optJSONArray("primitives")?.optJSONObject(0) ?: continue
                 val targets = primitive.optJSONArray("targets")?.length() ?: 0
                 if (targets > MAX_MORPH_TARGETS) {
-                    violations += "mesh $index animates $targets morph targets, more than the " +
+                    limits += "mesh $index animates $targets morph targets, more than the " +
                         "$MAX_MORPH_TARGETS Filament can weigh"
                 }
             }

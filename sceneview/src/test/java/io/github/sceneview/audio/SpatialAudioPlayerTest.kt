@@ -2,6 +2,7 @@ package io.github.sceneview.audio
 
 import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import io.github.sceneview.math.Position
@@ -16,9 +17,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowMediaPlayer.MediaInfo
+import org.robolectric.shadows.ShadowMediaPlayer.State
 
 /**
  * [SpatialAudioPlayer] against Robolectric's `MediaPlayer` shadow: what the native player is
@@ -27,7 +32,28 @@ import org.robolectric.shadows.ShadowMediaPlayer.MediaInfo
  */
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
+@Config(sdk = [34], shadows = [SpatialAudioPlayerTest.SpeedStartingPlayer::class])
 class SpatialAudioPlayerTest {
+
+    /** Robolectric's stock shadow does not implement the implicit start in setPlaybackParams. */
+    @Implements(MediaPlayer::class)
+    class SpeedStartingPlayer : ShadowMediaPlayer() {
+        val speedChanges = mutableListOf<Float>()
+        var gainAtSpeedChange = 0f to 0f
+            private set
+
+        @Implementation
+        protected fun getPlaybackParams(): PlaybackParams = PlaybackParams().allowDefaults()
+
+        @Implementation
+        protected fun setPlaybackParams(params: PlaybackParams) {
+            gainAtSpeedChange = leftVolume to rightVolume
+            speedChanges += params.speed
+            if (params.speed != 0f && state in setOf(State.PREPARED, State.PAUSED, State.PLAYBACK_COMPLETED)) {
+                start()
+            }
+        }
+    }
 
     @Before
     fun setUp() {
@@ -53,7 +79,10 @@ class SpatialAudioPlayerTest {
         // What `SpatialAudioNode` does with `autoPlay = true`.
         SpatialAudioEngine.register(player)
         player.play()
-        val native = shadowOf(nativePlayer(player))
+        val mp = nativePlayer(player)
+        val native = shadowOf(mp) as SpeedStartingPlayer
+        // Distinguish the prepare-time gain refresh from the earlier registration update.
+        mp.setVolume(0f, 0f)
         assertFalse("start() waits for onPrepared", native.isReallyPlaying)
 
         // onPrepared fires; nothing publishes a listener pose afterwards.
@@ -64,6 +93,8 @@ class SpatialAudioPlayerTest {
         val gain = 0.8f * AudioFalloff.gainFor(falloff, distance3(sourcePosition, listener))
         val (panLeft, panRight) = panLR(sourcePosition, listener, right)
         assertTrue("the source is audible", gain * panRight > 0.1f)
+        assertEquals(gain * panLeft, native.gainAtSpeedChange.first, 1e-4f)
+        assertEquals(gain * panRight, native.gainAtSpeedChange.second, 1e-4f)
         assertEquals(gain * panLeft, native.leftVolume, 1e-4f)
         assertEquals(gain * panRight, native.rightVolume, 1e-4f)
 
@@ -80,6 +111,30 @@ class SpatialAudioPlayerTest {
         assertFalse(shadowOf(nativePlayer(player)).isReallyPlaying)
         assertFalse(player.isPlayingState.value)
 
+        player.destroy()
+    }
+
+    @Test
+    fun `a cancelled or paused clip applies its latest speed only when played again`() {
+        val player = player(AudioFalloff.Inverse(), volume = 0.8f)
+        val native = shadowOf(nativePlayer(player)) as SpeedStartingPlayer
+        player.play()
+        player.setPitch(1.25f)
+        player.stop()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(native.speedChanges.isEmpty())
+        assertFalse(native.isReallyPlaying)
+
+        player.play()
+        player.setPitch(1.5f)
+        player.pause()
+        player.setPitch(0.75f)
+        assertEquals(listOf(1.25f, 1.5f), native.speedChanges)
+        assertFalse(native.isReallyPlaying)
+
+        player.play()
+        assertEquals(listOf(1.25f, 1.5f, 0.75f), native.speedChanges)
+        assertTrue(native.isReallyPlaying)
         player.destroy()
     }
 

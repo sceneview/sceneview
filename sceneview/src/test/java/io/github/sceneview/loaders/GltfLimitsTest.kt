@@ -67,9 +67,11 @@ class GltfLimitsTest {
                 """"buffers":[{"byteLength":${small.size + huge.size}}]""",
         )
 
+        val refusal = requireNotNull(GltfLimits.parse(glb(json, small + huge)).refusal(MAX))
+        assertEquals(null, refusal.cause)
         assertEquals(
             listOf("image 1 (albedo) is 8192x4096, larger than the 4096x4096 textures this GPU supports"),
-            GltfLimits.violations(glb(json, small + huge), MAX),
+            refusal.violations,
         )
     }
 

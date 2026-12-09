@@ -126,6 +126,17 @@ class NetworkModelDownloader @VisibleForTesting internal constructor(
         rootFile
     }
 
+    /** [downloadBundle] owns the whole per-asset directory, even when its root is nested. */
+    internal fun invalidateDownload(sourceId: ModelSourceId, assetId: String, file: File) {
+        val dir = sourceDir(sourceId)
+        val name = sanitize(assetId)
+        val bundle = File(dir, name)
+        when {
+            file.startsWith(bundle) -> bundle.deleteRecursively()
+            file == File(dir, "$name.glb") -> file.delete()
+        }
+    }
+
     // ── Core streaming ────────────────────────────────────────────────────
 
     @Suppress("NestedBlockDepth") // use{} + temp-file try/catch + streaming loop is inherently nested

@@ -81,6 +81,9 @@ class IcosaGalleryService @VisibleForTesting internal constructor(
             getAssets(url)
         }
 
+    override fun invalidateDownload(model: GalleryModel, file: File) =
+        downloader.invalidateDownload(id, model.id, file)
+
     override suspend fun download(
         model: GalleryModel,
         onProgress: ((Long, Long) -> Unit)?,

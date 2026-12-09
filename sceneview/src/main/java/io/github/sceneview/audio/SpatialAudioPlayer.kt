@@ -112,7 +112,6 @@ internal class SpatialAudioPlayer
     private fun onPrepared() {
         if (destroyed) return
         applyLoop()
-        applyPitch()
         // Spatial gain against the engine's last listener pose, applied before `start()` so
         // the clip never bleeds through at full volume. It used to be forced to (0, 0) here,
         // which overwrote the gain `SpatialAudioEngine.register` had already pushed: the
@@ -131,7 +130,11 @@ internal class SpatialAudioPlayer
             return
         }
         runCatching {
-            if (!mp.isPlaying) mp.start()
+            if (!mp.isPlaying) {
+                // A nonzero playback speed can itself start a prepared or paused MediaPlayer.
+                applyPitch()
+                if (!mp.isPlaying) mp.start()
+            }
             isPlayingState.value = mp.isPlaying
         }.onFailure {
             Log.w(TAG, "play() failed: ${it.message}")
@@ -145,7 +148,7 @@ internal class SpatialAudioPlayer
         if (!prepareGate.isPrepared) return
         runCatching {
             mediaPlayer?.takeIf { it.isPlaying }?.pause()
-            isPlayingState.value = mediaPlayer?.isPlaying ?: false
+            isPlayingState.value = false
         }
     }
 
@@ -186,7 +189,10 @@ internal class SpatialAudioPlayer
     fun setPitch(value: Float) {
         if (pitch == value) return
         pitch = value
-        applyPitch()
+        if (!destroyed && isPlayingState.value) {
+            // The clip may have ended since play() published isPlayingState.
+            runCatching { if (mediaPlayer?.isPlaying == true) applyPitch() }
+        }
     }
 
     @MainThread

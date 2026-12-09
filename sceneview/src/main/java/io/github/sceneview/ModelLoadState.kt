@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import io.github.sceneview.loaders.ModelHeapException
 import io.github.sceneview.loaders.ModelLoadProgress
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
@@ -103,6 +104,8 @@ fun rememberModelLoadState(
                 )
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (error: ModelHeapException) {
+                ModelLoadState.Failed(error.exhaustion)
             } catch (error: Exception) {
                 ModelLoadState.Failed(error)
             } catch (error: OutOfMemoryError) {

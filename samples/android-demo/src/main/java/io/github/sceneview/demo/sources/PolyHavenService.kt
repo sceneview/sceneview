@@ -95,6 +95,9 @@ class PolyHavenService @VisibleForTesting internal constructor(
                 .map { it.value.toGalleryModel(it.key, cdnBaseUrl) }
         }
 
+    override fun invalidateDownload(model: GalleryModel, file: File) =
+        downloader.invalidateDownload(id, model.id, file)
+
     override suspend fun download(
         model: GalleryModel,
         onProgress: ((Long, Long) -> Unit)?,
