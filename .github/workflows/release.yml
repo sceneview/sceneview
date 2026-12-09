@@ -329,18 +329,37 @@ jobs:
         run: |
           set -euo pipefail
           live="$RUNNER_TEMP/site-api"
-          if ! git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
-                https://github.com/sceneview/sceneview.github.io.git "$live" ||
-             ! git -C "$live" sparse-checkout set api/sceneview ||
-             [ ! -d "$live/api/sceneview" ]; then
-            echo "::warning::Could not read the published API versions; deploying without pruning."
+          skip() {
+            echo "::warning::Could not read the published API versions ($1); deploying without pruning."
             echo "carried=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$live"
             exit 0
-          fi
-          for d in "$live"/api/sceneview/*/; do
-            name="$(basename "$d")"
-            [ -e "aggregated-dokka/$name" ] || cp -R "$d" "aggregated-dokka/$name"
-          done
+          }
+          # No checkout yet: decide what to keep from the tree listing, so the
+          # versions about to be pruned are never downloaded.
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch main \
+            https://github.com/sceneview/sceneview.github.io.git "$live" || skip "clone"
+          entries="$(git -C "$live" ls-tree --name-only HEAD:api/sceneview)" || skip "no api/sceneview"
+          # Mirror the published entries as empty folders next to the new
+          # version and let the pruning script pick the survivors.
+          plan="$RUNNER_TEMP/api-plan"
+          mkdir -p "$plan/latest"
+          while IFS= read -r name; do mkdir -p "$plan/$name"; done <<< "$entries"
+          for name in aggregated-dokka/*/; do mkdir -p "$plan/$(basename "$name")"; done
+          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS" "$VERSION"
+          # Check out only the published entries that survive and that this
+          # release does not regenerate (top-level files come with the cone).
+          wanted=()
+          while IFS= read -r name; do
+            [ -e "$plan/$name" ] && [ ! -e "aggregated-dokka/$name" ] && wanted+=("api/sceneview/$name")
+          done <<< "$entries"
+          git -C "$live" sparse-checkout set --cone api/sceneview/latest "${wanted[@]}" || skip "sparse checkout"
+          git -C "$live" checkout --quiet HEAD || skip "checkout"
+          while IFS= read -r name; do
+            src="$live/api/sceneview/$name"
+            [ -e "$plan/$name" ] && [ -e "$src" ] && [ ! -e "aggregated-dokka/$name" ] && cp -R "$src" "aggregated-dokka/$name"
+          done <<< "$entries"
+          rm -rf "$live" "$plan"
           bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS" "$VERSION"
           echo "carried=true" >> "$GITHUB_OUTPUT"
           du -sh aggregated-dokka

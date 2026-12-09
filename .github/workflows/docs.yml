@@ -439,6 +439,27 @@ jobs:
           name: sceneview-site
           path: site
 
+      # The build job copied `/api/` from the live site before this job took
+      # the deploy lock. A release that published or pruned API versions in
+      # between (release.yml, same lock) would be undone by that snapshot:
+      # its new `latest/` overwritten, its removed versions restored (#5587).
+      # Re-read `/api/` now, under the lock; keep the snapshot if that fails.
+      - name: Refresh /api/ from the live site under the deploy lock
+        run: |
+          set -uo pipefail
+          tmp="$(mktemp -d)"
+          if git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
+                https://github.com/sceneview/sceneview.github.io.git "$tmp" &&
+             git -C "$tmp" sparse-checkout set api &&
+             [ -d "$tmp/api" ]; then
+            rm -rf site/api
+            cp -R "$tmp/api" site/api
+            echo "Refreshed site/api from sceneview.github.io under the deploy lock."
+          else
+            echo "::warning::Could not re-read /api/; deploying the build job's snapshot."
+          fi
+          rm -rf "$tmp"
+
       # Publish the COMPLETE assembled tree (landing page + /docs/ +
       # /web-demo/ + /api/sceneview/) to the user-facing repo. This is the
       # only deploy that reaches https://sceneview.github.io.
