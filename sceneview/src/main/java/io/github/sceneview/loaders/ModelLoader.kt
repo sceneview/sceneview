@@ -582,10 +582,12 @@ class ModelLoader(
         onLoadBegun: (Model) -> R,
     ): R? {
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
-        val buffer = readModelFile(
-            fileLocation,
-            onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
-        ) ?: run {
+        val onRead = onProgress?.let { report ->
+            { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) }
+        }
+        val buffer = afterAbandonedLoadsOnOutOfMemory(fileLocation, "read", onUnreadable) {
+            FileLoader.loadFileBuffer(context, fileLocation, onRead)
+        } ?: run {
             Log.w(TAG, "Could not read $fileLocation")
             return null
         }
@@ -600,7 +602,7 @@ class ModelLoader(
         val (source, gltf) = try {
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
-            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare") {
+            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onUnreadable) {
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     val prepared = buffer.toFilamentModelSource(fileLocation, unit, onUnsupported, ownsSource = true)
@@ -734,23 +736,16 @@ class ModelLoader(
     }
 
     /**
-     * Reads [fileLocation] for [loadModelThen], with the recovery of [afterAbandonedLoadsOnOutOfMemory].
-     */
-    private suspend fun readModelFile(fileLocation: String, onRead: ((Float) -> Unit)?): Buffer? =
-        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read") {
-            FileLoader.loadFileBuffer(context, fileLocation, onRead)
-        }
-
-    /**
      * Runs [step], one of the large allocations of a load ([what]: reading the file, or copying
      * it). When the Java heap has no room for it, as on a 16 MiB Android 8 heap while the previous
      * screen's abandoned load still holds its own copy (#5271), it waits for the abandoned loads
-     * to end, then runs [step] once more. A second failure is logged and the load fails (`null`):
-     * the model does not show, and the app keeps running. [step] must be safe to run twice.
+     * to end, then runs [step] once more. A second failure is logged and sent to [onUnreadable]
+     * before returning `null`. [step] must be safe to run twice.
      */
     private suspend fun <T : Any> afterAbandonedLoadsOnOutOfMemory(
         fileLocation: String,
         what: String,
+        onUnreadable: (RuntimeException) -> Unit,
         step: suspend () -> T?,
     ): T? {
         try {
@@ -775,11 +770,10 @@ class ModelLoader(
             step()
         } catch (outOfMemory: OutOfMemoryError) {
             currentCoroutineContext().ensureActive()
-            Log.e(
-                TAG,
-                "Could not load $fileLocation: not enough Java heap to $what it (limit " +
-                    "${Runtime.getRuntime().maxMemory() shr 20} MiB, ${outOfMemory.message})",
-            )
+            val message = "Could not load $fileLocation: not enough Java heap to $what it (limit " +
+                "${Runtime.getRuntime().maxMemory() shr 20} MiB, ${outOfMemory.message})"
+            Log.e(TAG, message)
+            onUnreadable(IllegalArgumentException(message, outOfMemory))
             null
         }
     }
@@ -988,6 +982,7 @@ class ModelLoader(
      * @throws IllegalArgumentException when the file cannot be read or parsed (the reason is
      * logged), or one of its external buffers is missing; or when the glTF is one Filament's
      * release build would crash on (see [createModel]): the message then names each reason.
+     * If reading or preparing the file runs out of heap twice, the cause is the final [OutOfMemoryError].
      * @throws IllegalStateException if the model was destroyed meanwhile ([clear], [destroy]).
      *
      * Cancelling the call destroys the model, unless it had already returned.

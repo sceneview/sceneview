@@ -4,6 +4,9 @@ import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.compose.runtime.MutableState
@@ -53,6 +56,7 @@ internal class SpatialAudioPlayer
     private var loop: Boolean = initialLoop
     private var baseVolume: Float = initialVolume
     private var pitch: Float = initialPitch
+    private var pitchPending = false
     var sourcePosition: Position = Position(x = 0f)
         set(value) {
             field = value
@@ -66,6 +70,10 @@ internal class SpatialAudioPlayer
     val isPlayingState: MutableState<Boolean> = mutableStateOf(false)
 
     private var destroyed = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var startedBefore = false
+    private var replayCheckUntil = 0L
+    private val checkReplay = Runnable { checkReplayAfterCompletion() }
 
     /**
      * Deferred-play state machine (#3427) — see [PreparePlayGate]. Every call that reaches
@@ -89,11 +97,22 @@ internal class SpatialAudioPlayer
             )
             afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             setOnPreparedListener { onPrepared(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // Playback starting advances the media clock even if the earlier completion
+                // arrived before isPlaying reflected the new run.
+                setOnMediaTimeDiscontinuityListener { mp, _ -> reconcileReplay(mp) }
+            }
             setOnCompletionListener { mp ->
-                // A previous run's completion can arrive after start() has replayed the clip.
-                // Refresh the displayed state. Native pause() remains valid in Started and
-                // PlaybackCompleted, even when isPlaying lags behind the most recent start().
-                if (prepareGate.playRequested) isPlayingState.value = mp.isPlaying
+                if (prepareGate.playRequested) {
+                    isPlayingState.value = mp.isPlaying
+                    if (isPlayingState.value) {
+                        replayCheckUntil = 0L
+                        if (pitchPending) applyPitch()
+                    } else if (replayCheckUntil > SystemClock.uptimeMillis()) {
+                        handler.removeCallbacks(checkReplay)
+                        handler.postDelayed(checkReplay, REPLAY_CHECK_MS)
+                    }
+                }
             }
             setOnErrorListener { _, what, extra ->
                 clearPlayRequest()
@@ -137,9 +156,13 @@ internal class SpatialAudioPlayer
 
     private fun startPlayback(mp: MediaPlayer) {
         runCatching {
+            handler.removeCallbacks(checkReplay)
+            // A repeated start can race the previous run's completion.
+            replayCheckUntil = if (startedBefore) SystemClock.uptimeMillis() + REPLAY_SETTLE_MS else 0L
             if (!isPlayingState.value) applyPitch()
             // start() is idempotent while playing and replays a natively completed clip.
             mp.start()
+            startedBefore = true
             isPlayingState.value = true
         }.onFailure {
             clearPlayRequest()
@@ -164,8 +187,26 @@ internal class SpatialAudioPlayer
     }
 
     private fun clearPlayRequest() {
+        handler.removeCallbacks(checkReplay)
+        replayCheckUntil = 0L
         prepareGate.cancelPlay()
         isPlayingState.value = false
+    }
+
+    private fun reconcileReplay(mp: MediaPlayer) {
+        if (prepareGate.isPrepared && prepareGate.playRequested && !isPlayingState.value && mp.isPlaying) {
+            replayCheckUntil = 0L
+            isPlayingState.value = true
+            if (pitchPending) applyPitch()
+        }
+    }
+
+    private fun checkReplayAfterCompletion() {
+        val mp = mediaPlayer ?: return
+        reconcileReplay(mp)
+        if (!isPlayingState.value && SystemClock.uptimeMillis() < replayCheckUntil) {
+            handler.postDelayed(checkReplay, REPLAY_CHECK_MS)
+        }
     }
 
     @MainThread
@@ -189,6 +230,7 @@ internal class SpatialAudioPlayer
     fun setPitch(value: Float) {
         if (pitch == value) return
         pitch = value
+        pitchPending = true
         if (!prepareGate.isPrepared || !prepareGate.playRequested) return
         // A late completion may have sampled isPlaying before the replay became audible.
         if (isPlayingState.value || mediaPlayer?.isPlaying == true) {
@@ -218,6 +260,7 @@ internal class SpatialAudioPlayer
             params.speed = clampedPitch
             params.pitch = clampedPitch
             mp.playbackParams = params
+            pitchPending = false
         }
     }
 
@@ -261,6 +304,10 @@ internal class SpatialAudioPlayer
 
     internal companion object {
         const val TAG = "SpatialAudio"
+        private const val REPLAY_CHECK_MS = 32L
+        // A genuine completion sends no further event on API 24–27. Bound the checks for
+        // these local asset clips so a completed player can go idle.
+        private const val REPLAY_SETTLE_MS = 2_000L
     }
 }
 

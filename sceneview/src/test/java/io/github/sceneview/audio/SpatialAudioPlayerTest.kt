@@ -2,6 +2,7 @@ package io.github.sceneview.audio
 
 import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
+import android.media.MediaTimestamp
 import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
@@ -44,11 +45,17 @@ class SpatialAudioPlayerTest {
         val speedsAtStart = mutableListOf<Float?>()
         var reportedPlaying: Boolean? = null
         var beforeNextStart: (() -> Unit)? = null
+        var clockListener: MediaPlayer.OnMediaTimeDiscontinuityListener? = null
         var gainAtSpeedChange = 0f to 0f
             private set
 
         @Implementation
         protected override fun isPlaying(): Boolean = reportedPlaying ?: super.isPlaying()
+
+        @Implementation(minSdk = 28)
+        protected fun setOnMediaTimeDiscontinuityListener(listener: MediaPlayer.OnMediaTimeDiscontinuityListener) {
+            clockListener = listener
+        }
 
         @Implementation
         protected override fun start() {
@@ -235,14 +242,43 @@ class SpatialAudioPlayerTest {
     }
 
     @Test
-    fun `a live pitch change reaches a replay that was still starting at completion delivery`() {
+    fun `a replay restores its state and pending pitch after a late completion without another play or pitch change`() {
         val player = player(AudioFalloff.Inverse(), volume = 1f)
         val native = replayAsPreviousClipEnds(player, reportedPlayingOnDelivery = false)
+        val main = shadowOf(Looper.getMainLooper())
 
-        native.reportedPlaying = null
         player.setPitch(1.25f)
+        main.idleFor(Duration.ofMillis(120))
+        assertEquals(listOf(1f), native.speedChanges)
+        native.reportedPlaying = null
+        main.idleFor(Duration.ofMillis(80))
         assertTrue(player.isPlayingState.value)
-        assertEquals(1.25f, native.speedChanges.last(), 0f)
+        assertEquals(listOf(1f, 1.25f), native.speedChanges)
+
+        // The native clock can also announce playback after the startup checks have ended.
+        player.setLoop(true)
+        native.beforeNextStart = { queueNativeCompletion(nativePlayer(player)) }
+        player.play()
+        native.reportedPlaying = false
+        main.idle()
+        player.setPitch(1.5f)
+        main.idleFor(Duration.ofSeconds(3))
+        native.reportedPlaying = null
+        assertTrue(native.isReallyPlaying)
+        requireNotNull(native.clockListener).onMediaTimeDiscontinuity(
+            nativePlayer(player), MediaTimestamp(0L, System.nanoTime(), 1f),
+        )
+        assertTrue(player.isPlayingState.value)
+        assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
+
+        player.setLoop(false)
+        queueNativeCompletion(nativePlayer(player))
+        main.idle()
+        player.setPitch(0.75f)
+        main.idleFor(Duration.ofMillis(100))
+        assertFalse(player.isPlayingState.value)
+        assertFalse(native.isReallyPlaying)
+        assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
         player.destroy()
     }
 
