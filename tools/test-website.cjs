@@ -68,6 +68,8 @@ test('public pages carry no working notes, dead fallbacks or links that hide the
       assert.doesNotMatch(note, /uncomment once|not yet published|gh api |edit the three together/i, file);
     }
     assert.doesNotMatch(html, />\s*Click here\s*</i, file);
+    // A footer that links the 3D API reference links the AR one next to it.
+    if (html.includes('href="/api/sceneview/latest/sceneview/">API reference</a>')) assert.match(html, /href="\/api\/sceneview\/latest\/arsceneview\/">AR API reference</, file);
     // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
     assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
     // A preload must name a file the page uses.
