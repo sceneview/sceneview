@@ -127,6 +127,7 @@
       </div>
 
       <div class="code-block web-hero__code"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
@@ -312,8 +313,10 @@
         <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
       </div>
 
-<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import "sceneview-web";
-const sceneview = window.sceneview;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import { modelViewer } from "sceneview-web";
+const viewer = await modelViewer("scene-canvas", "model.glb");</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
