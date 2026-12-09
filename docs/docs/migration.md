@@ -402,8 +402,7 @@ a "no gestures" mode by disabling the modifier entirely, you can now use
 Pre-v4.11.0, `CloudAnchorNode.host(session, ttlDays, onCompleted)` returned `Unit`
 and stored the in-flight future privately — apps had no way to cancel a pending
 host request when the UI scope was leaving. The network round-trip ran to
-completion regardless, accruing a Google Cloud billing event whether or not the
-caller was still listening.
+completion regardless, whether or not the caller was still listening.
 
 v4.11.0 surfaces the underlying ARCore [`HostCloudAnchorFuture`](https://developers.google.com/ar/reference/java/com/google/ar/core/HostCloudAnchorFuture)
 as the return value so callers can cancel via `future.cancel()` — typically from
@@ -411,14 +410,12 @@ as the return value so callers can cancel via `future.cancel()` — typically fr
 `CloudAnchorNode.resolve(...)`, `TerrainAnchorNode.resolve(...)`, and
 `RooftopAnchorNode.resolve(...)`.
 
-**Billing rationale.** Each pending host/resolve future is **one Google Cloud
-ARCore API request**. Without explicit cancellation, the request runs to
-completion (a few seconds, sometimes longer for cross-continent resolves) and
-the billing event lands on your Google Cloud project even after the user has
-navigated away from the screen that started it. For apps that surface a "Place
-anchor" CTA inside a navigable hierarchy (Compose / Fragment / Activity stack)
-this is a measurable cost on canceled user flows — see
-[Google's ARCore Cloud Anchors documentation](https://developers.google.com/ar/develop/cloud-anchors).
+**Why cancel.** Each pending host/resolve future is **one ARCore API request**.
+Without explicit cancellation, the request runs to completion (a few seconds,
+sometimes longer for cross-continent resolves) even after the user has
+navigated away from the screen that started it. Host and resolve requests are
+subject to the ARCore API quotas — see
+[Google's Cloud Anchors developer guide](https://developers.google.com/ar/develop/java/cloud-anchors/developer-guide#api_quotas_for_host_and_resolve_requests).
 Cancellation does **not** invoke the `onCompleted` callback (matches ARCore
 semantics), so observers stay clean.
 
@@ -434,7 +431,7 @@ DisposableEffect(anchorNode) {
     onDispose { /* nothing to cancel — the future was internal */ }
 }
 
-// v4.11.0 — capture the future, cancel on dispose to free the billing event
+// v4.11.0 — capture the future, cancel on dispose to stop the pending request
 DisposableEffect(anchorNode) {
     val future = anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
     onDispose { future.cancel() }
@@ -624,7 +621,7 @@ fun MyARScreen() {
 }
 ```
 
-And on iOS:
+And on iOS (end of life):
 
 ```swift
 import SceneViewSwift
@@ -643,7 +640,7 @@ struct MyARView: View {
 
 No breaking changes — this is a new `io.github.sceneview.ar.rerun` package on Android and a new `SceneViewSwift.RerunBridge` type on iOS. Nothing existing was touched.
 
-### 2. New: `ARSceneView.onFrame` hook on iOS
+### 2. New: `ARSceneView.onFrame` hook (iOS, end of life)
 
 `SceneViewSwift.ARSceneView` gained a new `onFrame(_ handler:)` modifier mirroring Android's `onSessionUpdated` callback. Fires from the existing `ARSessionDelegate.session(_:didUpdate:)` without adding a second delegate. Used by the Rerun bridge, but useful for any per-frame custom logic (pose streaming, custom tracking analytics, etc.).
 
@@ -656,7 +653,8 @@ ARSceneView()
 
 ### 3. Version bump — just the number
 
-Update your Gradle / SPM / pubspec / package.json references:
+Update your Gradle references. SceneViewSwift, `flutter_sceneview` and `@sceneview-sdk/react-native`
+are end of life: see [End of life](end-of-life.md).
 
 ```kotlin
 // Before
@@ -812,7 +810,7 @@ SceneView {
 }
 ```
 
-### 7. Swift: Declarative `SceneView` with `@NodeBuilder`
+### 7. Swift: Declarative `SceneView` with `@NodeBuilder` (iOS, end of life)
 
 SwiftUI `SceneView` now supports a declarative builder matching Android's `SceneView { }`:
 
@@ -832,7 +830,7 @@ SceneView {
 }
 ```
 
-### 8. Swift: `NodeGesture` automatic cleanup
+### 8. Swift: `NodeGesture` automatic cleanup (iOS, end of life)
 
 `NodeGesture` now tracks entities with weak references and automatically purges stale handlers.
 Entity fluent extensions are available for cleaner syntax:
@@ -960,8 +958,8 @@ implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 The `childNodes` parameter is gone (`Scene(childNodes = …)` remains as a deprecated 2.x shim). Declare nodes directly inside the `SceneView { }` trailing lambda.
 
 ```kotlin
-// Before — nodes passed as a list
-SceneView(
+// Before (2.x) — Scene, nodes passed as a list
+Scene(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
@@ -1026,10 +1024,10 @@ declared inside that lambda are automatically parented to the enclosing node.
 ### 4. `ARSceneView` — AR nodes move into the content block
 
 ```kotlin
-// Before
+// Before (2.x) — ARScene, nodes passed as a list
 var anchor: Anchor? = null
 
-ARSceneView(
+ARScene(
     modifier = Modifier.fillMaxSize(),
     childNodes = rememberNodes { /* populated imperatively in onSessionUpdated */ },
     onSessionUpdated = { session, frame ->

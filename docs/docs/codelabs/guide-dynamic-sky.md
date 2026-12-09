@@ -82,7 +82,13 @@ val view = rememberView(engine)
 var fogEnabled by remember { mutableStateOf(true) }
 var fogDensity by remember { mutableFloatStateOf(0.05f) }
 
-SceneView(engine = engine, modelLoader = modelLoader, view = view) {
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    view = view,
+    mainLightNode = null,
+    fillLightNode = null
+) {
     DynamicSkyNode(timeOfDay = timeOfDay)
 
     FogNode(
@@ -116,7 +122,13 @@ The real power is combining both. As the sun sets, increase fog density for a mo
 // Light haze all day, thickening over the two hours before sunset (16 → 18): 0.02 → 0.12
 val fogDensity = 0.02f + (timeOfDay - 16f).coerceIn(0f, 2f) * 0.05f
 
-SceneView(engine = engine, modelLoader = modelLoader, view = view) {
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    view = view,
+    mainLightNode = null,
+    fillLightNode = null
+) {
     DynamicSkyNode(timeOfDay = timeOfDay, turbidity = 3f)
     FogNode(view = view, density = fogDensity, color = Color(0xFFEED8AA))
 }

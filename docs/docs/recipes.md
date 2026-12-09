@@ -165,7 +165,7 @@ loads the new model when the path changes.
 ```kotlin
 private val models = listOf(
     "models/toy_car.glb" to 1.0f,
-    "models/Fox.glb" to 0.012f,
+    "models/Fox.glb" to 1.0f,
 )
 
 @Composable
@@ -174,7 +174,7 @@ fun ModelSwitcherScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val (path, scale) = models[selectedIndex]
+    val (path, fitSize) = models[selectedIndex]
     val instance = rememberModelInstance(modelLoader, path)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -184,7 +184,7 @@ fun ModelSwitcherScreen() {
             modelLoader = modelLoader
         ) {
             instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = scale)
+                ModelNode(modelInstance = it, scaleToUnits = fitSize)
             }
         }
 
@@ -269,16 +269,17 @@ SceneView(...) {
 }
 ```
 
-### Rotate a model continuously
+### Orbit the camera around a model (turntable)
 
 Use Compose's `rememberInfiniteTransition` with SceneView's `animateRotation`
-extension (`import io.github.sceneview.animation.Transition.animateRotation`), then
-apply the rotation via `onAnimationFrame` with `cameraManipulator = null` so the
-default manipulator does not overwrite the scripted camera.
+extension (`import io.github.sceneview.animation.Transition.animateRotation`) to spin a
+pivot node that carries the camera, then apply the rotation via `onAnimationFrame` with
+`cameraManipulator = null` so the default manipulator does not overwrite the scripted camera.
+The model stays still and the camera circles it, so the lighting on the model does not turn.
 
 ```kotlin
 @Composable
-fun SpinningModelScreen() {
+fun TurntableScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
 
@@ -490,7 +491,7 @@ SceneView(
             CameraGestureDetector.DefaultCameraManipulator(
                 eyePosition = Position(0f, 1f, 3f),
                 targetPosition = Position(0f, 0f, 0f),
-                pinchZoomSpeed = 0.5f
+                pinchZoomSpeed = 1f / 30f     // default 1/60; higher zooms faster
             ).apply {
                 minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
                 maxZoomDistanceFactor = 2f    // no farther than twice the starting distance
@@ -689,7 +690,10 @@ var timeOfDay by remember { mutableFloatStateOf(14f) } // 0-24
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
-    modelLoader = modelLoader
+    modelLoader = modelLoader,
+    // DynamicSkyNode provides the sun; drop the default lights
+    mainLightNode = null,
+    fillLightNode = null
 ) {
     DynamicSkyNode(
         timeOfDay = timeOfDay,   // 0=midnight, 6=sunrise, 12=noon, 18=sunset
@@ -1049,6 +1053,7 @@ fun ProductListScreen(products: List<Product>) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(250.dp),
+                        surfaceType = SurfaceType.TextureSurface,
                         engine = engine,
                         modelLoader = modelLoader,
                         cameraManipulator = rememberCameraManipulator(

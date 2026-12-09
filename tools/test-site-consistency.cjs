@@ -249,6 +249,27 @@ test('copyable code on the site and in the docs only uses APIs and commands that
   assert.doesNotMatch(read('docs/docs/troubleshooting.md'), /--texture-compress png/);
   assert.doesNotMatch(read('docs/docs/performance.md'), /Enable \*\*Draco|Draco compressed,/);
   assert.doesNotMatch(read('website-static/embed/README.md'), /^\| `(?:ar|poster)`|ar=true|1a1a2e/m);
+  const docPages = fs.readdirSync('docs/docs', {recursive: true}).filter(file => file.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(file));
+  for (const file of docPages) {
+    const source = read(`docs/docs/${file}`);
+    // 4.x SceneView / ARSceneView have no childNodes parameter: 2.x "Before" code calls Scene / ARScene.
+    // The call may be indented (inside a function): its arguments end at the ")" aligned with it.
+    for (const [, , args] of source.matchAll(/^([ \t]*)(?:AR)?SceneView\(\n((?:\1[ \t]+.*\n|\n)*?)\1\)/gm)) assert.doesNotMatch(args, /^[ \t]+childNodes\s*=/m, file);
+    // DynamicSkyNode adds its own sun: the default main and fill lights would keep the scene lit at night.
+    for (const [block] of source.matchAll(/^```[^\n]*\n[\s\S]*?^```/gm)) {
+      if (/DynamicSkyNode\(/.test(block) && /SceneView\(/.test(block)) assert.match(block, /mainLightNode = null[\s\S]*fillLightNode = null/, file);
+    }
+    // onFrame observes presented frames; motion goes to onAnimationFrame, not onFrame + Continuous().
+    assert.doesNotMatch(source, /Continuous\(\),\s*\n\s*onFrame =|`onFrame` → `FrameRatePolicy\.Continuous\(\)`/, file);
+  }
+  const recipes = read('docs/docs/recipes.md');
+  const scrollable = recipes.slice(recipes.indexOf('### 3D viewer in a scrollable list'), recipes.indexOf('### Split screen'));
+  assert.match(scrollable, /^\s+surfaceType = SurfaceType\.TextureSurface,$/m);
+  // scaleToUnits is the size of the fitting cube in meters, not a scale factor: the model switcher's 0.012f made a
+  // 1.2 cm model. Small sizes stay valid elsewhere (a 5 cm AR object), so the guard covers this recipe only.
+  const switcherStart = recipes.indexOf('### Switch between models dynamically');
+  assert.notEqual(switcherStart, -1);
+  assert.doesNotMatch(recipes.slice(switcherStart, recipes.indexOf('\n## ', switcherStart)), /\.glb" to 0\.0\d|scaleToUnits\s*=\s*0\.0\d/);
 });
 
 test('documentation claims match their evidence', () => {
@@ -279,6 +300,7 @@ test('documentation claims match their evidence', () => {
     /FAST: read a cached value/,                                 // getUpdatedPlanes() queries ARCore on every call
     /30[–-]60 times per second|thousands of garbage objects per second/, // the frame loop runs at the display rate
     /For overdraw, use \*\*Developer options > Debug GPU overdraw|Quick debug overlay/, // HWUI tools do not see the Filament surface
+    /billing event|measurable cost on cancel/i,                  // Google's Cloud Anchors guide lists request quotas, not a per-request charge
   ];
   const hits = [];
   for (const file of files) {
@@ -319,9 +341,9 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
     // Notes about moved guides, regression warnings, test files, audit dates and internal planning stay in the repository.
     assert.doesNotMatch(source, /The former [\w ]+ guide|This replaces the|there is no separate|Reverting this|Tested in `|\(checked \d{4}-\d{2}-\d{2}|blob\/main\/DESIGN\.md|Filament's built-in frame statistics|investor pitch|billion-dollar/i, file);
     // A period or semicolon left behind by a removed reference: "the switch ." or a line that starts with ".".
-    // The two upgrading-from-2-3.md lines are pinned verbatim by tools/docs-version-exceptions.json: fix them with it.
-    const pinned = source.replace("matching `matc` ; 2.3.2 moved to 1.68.2\n.\n", '').replace('Fuel 3.0.0-alpha04\n. The property', '');
-    assert.doesNotMatch(pinned, /[A-Za-z`)] [.;](?: |$)|^\s*\.(?: [A-Z]|$)/m, file);
+    assert.doesNotMatch(source, /[A-Za-z`)] [.;](?: |$)|^\s*\.(?: [A-Z]|$)/m, file);
+    // A line that starts with ": " is a definition list for MkDocs (def_list): the paragraph renders as <dt>/<dd>.
+    assert.doesNotMatch(source, /^ {0,3}: /m, file);
   }
   // "The retained Apple API cheatsheet" is the frozen copy at the last Apple release, linked from End of life.
   const frozen = 'https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md';
