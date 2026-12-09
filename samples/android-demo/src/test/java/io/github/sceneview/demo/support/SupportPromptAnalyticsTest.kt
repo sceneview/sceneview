@@ -24,7 +24,7 @@ class SupportPromptAnalyticsTest {
     @Test
     fun `every result keeps its support event name and value`() {
         assertEquals(
-            listOf("store", "open_collective", "not_now", "never", "dismissed"),
+            listOf("store", "open_collective", "github_sponsors", "not_now", "never", "dismissed"),
             SupportResult.entries.map {
                 val event = AnalyticsEvent.SupportPromptResult(it)
                 assertEquals("support_prompt_result", event.name)
@@ -53,7 +53,6 @@ class SupportPromptAnalyticsTest {
             session.shown()
             when (result) {
                 SupportResult.Store -> session.storeOpened().also { session.close() }
-                SupportResult.OpenCollective -> session.openCollective()
                 SupportResult.Dismissed -> session.close()
                 else -> session.close(result)
             }
@@ -101,7 +100,7 @@ class SupportPromptAnalyticsTest {
         val events = mutableListOf<AnalyticsEvent>()
         val session = SupportPromptAnalyticsSession(SupportPromptSource.Home, events::add)
         session.storeOpened()
-        session.openCollective()
+        session.close(SupportResult.OpenCollective)
         session.close()
         assertEquals(emptyList<AnalyticsEvent>(), events)
     }
@@ -140,17 +139,21 @@ class SupportPromptAnalyticsTest {
     }
 
     @Test
-    fun `Open Collective is one result with its source from every entry`() {
+    fun `each external link is one result with its source from every entry`() {
         SupportPromptSource.entries.forEach { source ->
-            val events = mutableListOf<AnalyticsEvent>()
-            val session = SupportPromptAnalyticsSession(source, events::add)
-            session.shown()
-            session.storeOpened()
-            session.openCollective()
-            session.openCollective()
-            session.close()
-            val result = events.filterIsInstance<AnalyticsEvent.SupportPromptResult>().single()
-            assertEquals(mapOf("result" to "open_collective", "entry_source" to source.entrySource), result.params())
+            for ((link, value) in mapOf(
+                DonationChannel.OpenCollective to "open_collective",
+                DonationChannel.GitHubSponsors to "github_sponsors",
+            )) {
+                val events = mutableListOf<AnalyticsEvent>()
+                val session = SupportPromptAnalyticsSession(source, events::add)
+                session.shown()
+                session.storeOpened()
+                session.close(link.result)
+                session.close()
+                val result = events.filterIsInstance<AnalyticsEvent.SupportPromptResult>().single()
+                assertEquals(mapOf("result" to value, "entry_source" to source.entrySource), result.params())
+            }
         }
     }
 }

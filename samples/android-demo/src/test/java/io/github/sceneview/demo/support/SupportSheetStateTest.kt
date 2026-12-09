@@ -14,7 +14,7 @@ class SupportSheetStateTest {
     @Test
     fun `preselects tiny in tier order regardless of Play response order`() {
         val state = supportSheetState(SupportBilling.Availability.Ready, prices, null)
-        assertEquals(SupportSheetAction.Tip, state.action)
+        assertEquals(SupportSheetAction.Donate, state.action)
         assertEquals(SupportTier.entries, state.offers.map { it.tier })
         assertEquals(SupportTier.Tiny, state.selected?.tier)
         assertEquals(prices[SupportTier.Tiny.productId], state.selected?.price)
@@ -41,14 +41,14 @@ class SupportSheetStateTest {
     }
 
     @Test
-    fun `unavailable or no usable product details offers only Open Collective`() {
+    fun `unavailable or missing Play prices hide the amount selector`() {
         listOf(
             supportSheetState(SupportBilling.Availability.Unavailable, prices, SupportBilling.Outcome.Failed),
             supportSheetState(SupportBilling.Availability.Ready, emptyMap(), null),
             supportSheetState(SupportBilling.Availability.Ready, mapOf("support_tiny" to null), null),
             supportSheetState(SupportBilling.Availability.Ready, mapOf("support_tiny" to " "), null),
         ).forEach { state ->
-            assertEquals(SupportSheetAction.OpenCollective, state.action)
+            assertEquals(SupportSheetAction.PlayUnavailable, state.action)
             assertTrue(state.offers.isEmpty())
             assertNull(state.selected)
         }
@@ -79,7 +79,7 @@ class SupportSheetStateTest {
         val retry = supportSheetState(
             SupportBilling.Availability.Ready, prices, SupportBilling.Outcome.Failed, SupportTier.Medium,
         )
-        assertEquals(SupportSheetAction.Tip, retry.action)
+        assertEquals(SupportSheetAction.Donate, retry.action)
         assertEquals(SupportTier.Medium, retry.selected?.tier)
     }
 

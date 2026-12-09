@@ -78,7 +78,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 enum class SupportSheetMode { About, Prompt, Home, Menu }
 
 /**
- * "Support SceneView": select an amount, then tip through Google Play's purchase sheet.
+ * Select an amount to donate through Google Play, or open one of the project's donation pages.
  * Opened from Home, its menu or About, and — as [SupportSheetMode.Prompt] — by
  * [SupportPrompt] after a moment of value, where it adds "Not now" / "Don't ask again".
  *
@@ -127,11 +127,9 @@ fun SupportSheet(
             onTierClick = { tier ->
                 context.findActivity()?.let { SupportBilling.buy(it, tier, analytics) }
             },
-            onOpenCollectiveClick = {
-                analytics.openCollective()
-                SupportBilling.clearOutcome()
-                onDismiss()
-                openOpenCollective(context)
+            onExternalDonationClick = { channel ->
+                dismiss(channel.result)
+                openDonationLink(context, channel.url)
             },
             onNotNow = { dismiss(SupportResult.NotNow) },
             onOptOut = {
@@ -147,14 +145,14 @@ fun SupportSheet(
 
 /** Body of [SupportSheet], shared with previews; the selected amount survives recreation. */
 @Composable
-fun SupportSheetContent(
+internal fun SupportSheetContent(
     mode: SupportSheetMode,
     availability: SupportBilling.Availability,
     prices: Map<String, String?>,
     inFlight: String?,
     outcome: SupportBilling.Outcome?,
     onTierClick: (SupportTier) -> Unit,
-    onOpenCollectiveClick: () -> Unit,
+    onExternalDonationClick: (DonationChannel) -> Unit,
     onNotNow: () -> Unit,
     onOptOut: () -> Unit,
     onDone: () -> Unit,
@@ -193,7 +191,7 @@ fun SupportSheetContent(
                     failed = outcome == SupportBilling.Outcome.Failed,
                     onSelectTier = { selectedTier = it },
                     onTierClick = onTierClick,
-                    onOpenCollectiveClick = onOpenCollectiveClick,
+                    onExternalDonationClick = onExternalDonationClick,
                     onNotNow = onNotNow,
                     onOptOut = onOptOut,
                 )
@@ -211,7 +209,7 @@ private fun SupportAsk(
     failed: Boolean,
     onSelectTier: (SupportTier) -> Unit,
     onTierClick: (SupportTier) -> Unit,
-    onOpenCollectiveClick: () -> Unit,
+    onExternalDonationClick: (DonationChannel) -> Unit,
     onNotNow: () -> Unit,
     onOptOut: () -> Unit,
 ) {
@@ -221,15 +219,22 @@ private fun SupportAsk(
             title = stringResource(supportHeadline(mode, if (arPlacement) SupportMoment.ArPlacement else SupportMoment.Sample)),
             body = stringResource(R.string.support_sheet_body),
         )
+        Text(
+            stringResource(R.string.support_sheet_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         when (state.action) {
-            SupportSheetAction.Tip -> {
+            SupportSheetAction.Donate -> {
                 state.selected?.let { selected ->
                     Button(
                         onClick = { onTierClick(selected.tier) },
                         enabled = inFlight == null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
                     ) {
-                        Text(stringResource(R.string.support_tip, selected.price))
+                        Text(stringResource(R.string.support_donate, selected.price), textAlign = TextAlign.Center)
                     }
                 }
                 Row(
@@ -258,21 +263,29 @@ private fun SupportAsk(
                     )
                 }
                 Text(
-                    stringResource(R.string.support_sheet_note),
+                    stringResource(R.string.support_play_one_time),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            SupportSheetAction.OpenCollective -> Button(
-                onClick = onOpenCollectiveClick,
-                modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
-            ) {
-                Text(stringResource(R.string.about_support_open_collective), textAlign = TextAlign.Center)
+            SupportSheetAction.PlayUnavailable -> Text(
+                stringResource(R.string.support_play_unavailable),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+            SupportSheetAction.Loading -> {
+                LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(
+                    stringResource(R.string.support_play_loading),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
-            else -> LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            SupportSheetAction.Thanks, SupportSheetAction.Pending -> Unit
         }
+        ExternalDonationLinks(onClick = onExternalDonationClick)
         if (mode == SupportSheetMode.Prompt) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -407,20 +420,18 @@ private fun com.android.billingclient.api.ProductDetails.formattedPrice(): Strin
 private fun Context.findActivity(): Activity? =
     generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
-private fun openOpenCollective(context: Context) {
-    logOutboundLink(SUPPORT_OPEN_COLLECTIVE_URL)
+private fun openDonationLink(context: Context, url: String) {
+    logOutboundLink(url)
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_OPEN_COLLECTIVE_URL)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }.onFailure {
         Toast.makeText(
             context,
-            context.getString(R.string.about_no_browser, SUPPORT_OPEN_COLLECTIVE_URL),
+            context.getString(R.string.about_no_browser, url),
             Toast.LENGTH_LONG,
         ).show()
     }
 }
-
-const val SUPPORT_OPEN_COLLECTIVE_URL = "https://opencollective.com/sceneview"
 
 private val PreviewPrices = mapOf(
     SupportTier.Tiny.productId to "$0.99",
@@ -443,7 +454,7 @@ private fun SupportPromptPreview() {
                 inFlight = null,
                 outcome = null,
                 onTierClick = {},
-                onOpenCollectiveClick = {},
+                onExternalDonationClick = {},
                 onNotNow = {},
                 onOptOut = {},
                 onDone = {},

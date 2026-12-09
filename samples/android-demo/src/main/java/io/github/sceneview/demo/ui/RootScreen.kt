@@ -78,7 +78,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.SeekableTransitionState
@@ -109,6 +108,8 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
+import io.github.sceneview.demo.support.DonationChannel
+import io.github.sceneview.demo.support.ExternalDonationLinks
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
@@ -732,7 +733,9 @@ internal fun AboutTabContent(
             onClick = onWhatsNewClick,
             modifier = Modifier.testTag("about-whats-new"),
         )
-        AboutSupportCard(onSupportInApp = onSupportClick)
+        AboutSupportCard { channel ->
+            if (channel == DonationChannel.GooglePlay) onSupportClick() else openLink(channel.url)
+        }
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)
@@ -881,17 +884,9 @@ private fun AboutIdentity() {
     }
 }
 
-/**
- * The one emphasised surface on the screen (#3565).
- *
- * One button, into the Support sheet: three amounts, one tap each into Google Play, the
- * fastest way to give from a phone. Google Play's policy keeps external donation links away
- * from an in-app purchase, so Open Collective appears only inside the sheet, and only when
- * Play can't take the gift. No urgency copy and nothing about revenue: the card states what
- * funding buys and stops.
- */
+/** The support card opens the donation sheet for Play and the project's pages for web donations. */
 @Composable
-private fun AboutSupportCard(onSupportInApp: () -> Unit) {
+private fun AboutSupportCard(onChannelClick: (DonationChannel) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
@@ -927,19 +922,18 @@ private fun AboutSupportCard(onSupportInApp: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = onSupportInApp,
+                onClick = { onChannelClick(DonationChannel.GooglePlay) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
             ) {
                 Text(
-                    text = stringResource(R.string.about_support_in_app),
+                    text = stringResource(DonationChannel.GooglePlay.label),
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            ExternalDonationLinks(onClick = onChannelClick)
         }
     }
 }

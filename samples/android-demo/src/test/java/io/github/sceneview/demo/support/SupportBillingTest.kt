@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 /** Real billing callbacks and consumption, with only the Play service replaced. */
@@ -122,6 +123,14 @@ class SupportBillingTest {
         assertEquals(null, SupportBilling.outcome)
     }
 
+    @Test
+    fun donationConfirmedAfterClosingTheSheetShowsAThankYouToast() {
+        SupportBilling.sheetVisible = false
+        SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(purchase()))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Thank you for your donation!", ShadowToast.getTextOfLatestToast())
+    }
+
     private fun purchase(pending: Boolean = false) = Purchase(
         """{"productId":"support_tiny","purchaseToken":"test-token","purchaseState":${if (pending) 4 else 0}}""",
         "test-signature",
@@ -167,8 +176,8 @@ class ShadowSupportBillingClient {
     fun queryProductDetailsAsync(params: QueryProductDetailsParams, listener: ProductDetailsResponseListener) {
         val product = ProductDetails::class.java.getDeclaredConstructor(String::class.java).apply { isAccessible = true }
             .newInstance(
-                """{"productId":"support_tiny","type":"inapp","title":"Small thanks","name":"Small thanks",
-                    "description":"Support SceneView","oneTimePurchaseOfferDetails":{
+                """{"productId":"support_tiny","type":"inapp","title":"Tiny donation","name":"Tiny donation",
+                    "description":"A one-time donation to SceneView","oneTimePurchaseOfferDetails":{
                     "formattedPrice":"$0.99","priceAmountMicros":990000,"priceCurrencyCode":"USD"}}""",
             )
         listener.onProductDetailsResponse(

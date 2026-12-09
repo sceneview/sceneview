@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -100,35 +101,41 @@ class SupportSheetTest {
                             inFlight = null,
                             outcome = null,
                             onTierClick = launches::add,
-                            onOpenCollectiveClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                            onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
                         )
                     }
                 }
             }
         }
-        rule.onNodeWithText("Tip $0.99").assertIsDisplayed()
-        rule.onNodeWithText("Small thanks").assertIsSelected()
-        listOf("Small thanks", "Thanks", "Big thanks", "Huge thanks", "Don't ask again", "Not now").forEach { text ->
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed()
+        rule.onNodeWithText("Tiny donation").assertIsSelected()
+        val labels = listOf(
+            "Donate $0.99 via Google Play", "Tiny donation", "Small donation", "Medium donation", "Large donation",
+            "Donate on Open Collective", "Donate on GitHub Sponsors", "Don't ask again", "Not now",
+        )
+        for (text in labels) {
             val layouts = mutableListOf<TextLayoutResult>()
-            rule.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+            rule.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertTrue("$text has a layout", layouts.isNotEmpty())
             assertSupportTextFits(text, layouts.single(), fontScale)
         }
+        rule.onNodeWithText("Everything you just tried is open source.").performScrollTo()
         capture("ready-${if (dark) "dark" else "light"}-$fontScale")
-        rule.onNodeWithText("Huge thanks").performClick().assertIsSelected()
-        rule.onNodeWithText("Small thanks").assertIsNotSelected()
+        rule.onNodeWithText("Large donation").performClick().assertIsSelected()
+        rule.onNodeWithText("Tiny donation").assertIsNotSelected()
         assertTrue("Selecting another tier does not launch Play", launches.isEmpty())
-        rule.onNodeWithText("Tip $24.99").performClick()
+        rule.onNodeWithText("Donate $24.99 via Google Play").performClick()
         assertEquals(listOf(SupportTier.Large), launches)
-        rule.onNodeWithText("Small thanks").performClick()
-        rule.onNodeWithText("Tip $0.99").performClick()
+        rule.onNodeWithText("Tiny donation").performClick()
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
         assertEquals(listOf(SupportTier.Large, SupportTier.Tiny), launches)
     }
 
     @Test
     fun missingTinyUsesSmallAndKeepsTheLocalizedPrice() {
         var launched: SupportTier? = null
+        val links = mutableListOf<DonationChannel>()
         rule.setContent {
             SceneViewDemoTheme {
                 Surface {
@@ -138,27 +145,30 @@ class SupportSheetTest {
                         prices = mapOf("support_small" to "R$ 4,99"),
                         inFlight = null, outcome = null,
                         onTierClick = { launched = it },
-                        onOpenCollectiveClick = { error("No external payment link alongside Play") },
+                        onExternalDonationClick = links::add,
                         onNotNow = {}, onOptOut = {}, onDone = {},
                     )
                 }
             }
         }
-        rule.onNodeWithText("Small thanks").assertDoesNotExist()
-        rule.onNodeWithText("Big thanks").assertDoesNotExist()
-        rule.onNodeWithText("Huge thanks").assertDoesNotExist()
-        rule.onNodeWithText("Thanks").assertIsSelected()
+        rule.onNodeWithText("Tiny donation").assertDoesNotExist()
+        rule.onNodeWithText("Medium donation").assertDoesNotExist()
+        rule.onNodeWithText("Large donation").assertDoesNotExist()
+        rule.onNodeWithText("Small donation").assertIsSelected()
         rule.onNodeWithText("Not now").assertDoesNotExist()
         rule.onNodeWithText("Don't ask again").assertDoesNotExist()
-        rule.onNodeWithText("Tip R$ 4,99").performClick()
+        rule.onNodeWithText("Donate R$ 4,99 via Google Play").performClick()
         assertEquals(SupportTier.Small, launched)
         rule.onNodeWithText("Building an app with SceneView? Sponsor as a team →").assertDoesNotExist()
-        rule.onNodeWithText("Donate on Open Collective").assertDoesNotExist()
+        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors), links)
     }
 
     @Test
-    fun unavailableShowsOnlyOpenCollectiveAndReminderExits() {
-        var links = 0
+    fun externalLinksStayAvailableWhilePlayConnectsAndWhenItIsUnavailable() {
+        val availability = mutableStateOf(SupportBilling.Availability.Connecting)
+        val links = mutableListOf<DonationChannel>()
         var notNow = 0
         var never = 0
         rule.setContent {
@@ -166,25 +176,33 @@ class SupportSheetTest {
                 Surface {
                     SupportSheetContent(
                         mode = SupportSheetMode.Prompt,
-                        availability = SupportBilling.Availability.Unavailable,
+                        availability = availability.value,
                         prices = prices,
                         inFlight = null,
                         outcome = SupportBilling.Outcome.Failed,
                         onTierClick = { error("No Play action when unavailable") },
-                        onOpenCollectiveClick = { links++ },
+                        onExternalDonationClick = links::add,
                         onNotNow = { notNow++ }, onOptOut = { never++ }, onDone = {},
                     )
                 }
             }
         }
-        rule.onNodeWithText("Small thanks").assertDoesNotExist()
-        rule.onNodeWithText("Google Play couldn't complete the payment. Please try again.").assertDoesNotExist()
-        rule.onNodeWithText("One-time payment through Google Play.", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Loading Google Play donation amounts…").assertIsDisplayed()
+        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed()
+        rule.runOnIdle { availability.value = SupportBilling.Availability.Unavailable }
+        rule.onNodeWithText("Tiny donation").assertDoesNotExist()
+        rule.onNodeWithText("Google Play couldn't complete your donation. Please try again.").assertDoesNotExist()
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertIsDisplayed()
+        rule.onNodeWithText("Donations come with no reward. Every feature stays free.").assertIsDisplayed()
         capture("unavailable")
-        rule.onNodeWithText("Donate on Open Collective").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Not now").performClick()
-        rule.onNodeWithText("Don't ask again").performClick()
-        assertEquals(listOf(1, 1, 1), listOf(links, notNow, never))
+        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithText("Not now").performScrollTo().performClick()
+        rule.onNodeWithText("Don't ask again").performScrollTo().performClick()
+        assertEquals(listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors), links)
+        assertEquals(1, notNow)
+        assertEquals(1, never)
     }
 
     @Test
@@ -199,17 +217,17 @@ class SupportSheetTest {
                         availability = SupportBilling.Availability.Ready,
                         prices = prices, inFlight = null, outcome = outcome.value,
                         onTierClick = { outcome.value = SupportBilling.Outcome.Thanks },
-                        onOpenCollectiveClick = {}, onNotNow = {}, onOptOut = {}, onDone = { done++ },
+                        onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = { done++ },
                     )
                 }
             }
         }
-        rule.onNodeWithText("Keep SceneView shipping.").assertIsDisplayed()
-        rule.onNodeWithText("Tip $0.99").performClick()
-        rule.onNodeWithText("Thank you! You're part of the next release.").assertIsDisplayed()
-        rule.onNodeWithText("Tip $0.99").assertDoesNotExist()
+        rule.onNodeWithText("Donate to SceneView").assertIsDisplayed()
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertDoesNotExist()
         rule.mainClock.advanceTimeBy(30_000)
-        rule.onNodeWithText("Thank you! You're part of the next release.").assertIsDisplayed()
+        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
         assertEquals(0, done)
         capture("thanks")
         rule.onNodeWithText("Done").performClick()
@@ -228,15 +246,15 @@ class SupportSheetTest {
                     availability = SupportBilling.Availability.Ready,
                     prices = prices, inFlight = null, outcome = null,
                     onTierClick = { launched = it },
-                    onOpenCollectiveClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                    onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
                 )
             }
         }
-        rule.onNodeWithText("Huge thanks").performClick().assertIsSelected()
+        rule.onNodeWithText("Large donation").performClick().assertIsSelected()
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithText("Huge thanks").assertIsSelected()
-        rule.onNodeWithText("Small thanks").assertIsNotSelected()
-        rule.onNodeWithText("Tip $24.99").performClick()
+        rule.onNodeWithText("Large donation").assertIsSelected()
+        rule.onNodeWithText("Tiny donation").assertIsNotSelected()
+        rule.onNodeWithText("Donate $24.99 via Google Play").performClick()
         assertEquals(SupportTier.Large, launched)
     }
 
@@ -254,13 +272,13 @@ class SupportSheetTest {
                             mode = SupportSheetMode.Prompt,
                             availability = SupportBilling.Availability.Ready,
                             prices = longPrices, inFlight = null, outcome = null,
-                            onTierClick = {}, onOpenCollectiveClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                            onTierClick = {}, onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
                         )
                     }
                 }
             }
         }
-        val heights = listOf("Small thanks", "Thanks", "Big thanks", "Huge thanks").map {
+        val heights = listOf("Tiny donation", "Small donation", "Medium donation", "Large donation").map {
             val bounds = rule.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot()
             bounds.bottom - bounds.top
         }
@@ -284,7 +302,7 @@ class SupportSheetTest {
         rule.runOnIdle {
             SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ERROR), null)
         }
-        rule.onNodeWithText("Thank you! You're part of the next release.").assertIsDisplayed()
+        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
         assertEquals(0, dismissed.value)
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithText("Done").assertDoesNotExist()
@@ -327,9 +345,9 @@ class SupportSheetTest {
                 )
             }
         }
-        rule.onNodeWithText("Tip $0.99").assertIsDisplayed()
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed()
         rule.runOnIdle { SupportBilling.forceOutcome(SupportBilling.Outcome.Thanks) }
-        rule.onNodeWithText("Thank you! You're part of the next release.").assertIsDisplayed()
+        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
         return dismissed
     }
 
@@ -345,13 +363,11 @@ class SupportSheetTest {
                 SceneViewDemoTheme { SupportSheet(mode = SupportSheetMode.Home, onDismiss = {}) }
             }
         }
-        rule.onNodeWithText("Donate on Open Collective").performClick()
-        assertEquals(
-            ApplicationProvider.getApplicationContext<Context>().getString(
-                R.string.about_no_browser, SUPPORT_OPEN_COLLECTIVE_URL,
-            ),
-            ShadowToast.getTextOfLatestToast(),
-        )
+        for (channel in listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors)) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            rule.onNodeWithText(context.getString(channel.label)).performScrollTo().performClick()
+            assertEquals(context.getString(R.string.about_no_browser, channel.url), ShadowToast.getTextOfLatestToast())
+        }
     }
 
     private fun capture(name: String) {

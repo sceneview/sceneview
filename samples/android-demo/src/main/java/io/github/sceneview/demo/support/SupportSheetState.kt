@@ -5,7 +5,7 @@ import io.github.sceneview.demo.R
 /** The actions the sheet can actually offer, using only products returned by Play. */
 internal data class SupportOffer(val tier: SupportTier, val price: String)
 
-internal enum class SupportSheetAction { Loading, Tip, OpenCollective, Thanks, Pending }
+internal enum class SupportSheetAction { Loading, Donate, PlayUnavailable, Thanks, Pending }
 
 internal data class SupportSheetState(
     val action: SupportSheetAction,
@@ -24,15 +24,15 @@ internal fun supportSheetState(
         SupportBilling.Outcome.Pending -> SupportSheetAction.Pending
         else -> when (availability) {
             SupportBilling.Availability.Connecting -> SupportSheetAction.Loading
-            SupportBilling.Availability.Unavailable -> SupportSheetAction.OpenCollective
-            SupportBilling.Availability.Ready -> SupportSheetAction.Tip
+            SupportBilling.Availability.Unavailable -> SupportSheetAction.PlayUnavailable
+            SupportBilling.Availability.Ready -> SupportSheetAction.Donate
         }
     }
-    if (action != SupportSheetAction.Tip) return SupportSheetState(action)
+    if (action != SupportSheetAction.Donate) return SupportSheetState(action)
     val offers = SupportTier.entries.mapNotNull { tier ->
         prices[tier.productId]?.takeIf { it.isNotBlank() }?.let { SupportOffer(tier, it) }
     }
-    if (offers.isEmpty()) return SupportSheetState(SupportSheetAction.OpenCollective)
+    if (offers.isEmpty()) return SupportSheetState(SupportSheetAction.PlayUnavailable)
     return SupportSheetState(
         action = action,
         offers = offers,
