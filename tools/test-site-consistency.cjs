@@ -47,8 +47,8 @@ test('deployed pages load every local stylesheet and script with the deploy vers
 
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
-  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
-  assert.doesNotMatch(html, /scene-lab|rerun\/|Made with SceneView|All demos/);
+  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/showcase.html','/view.html','/web-demo/','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
+  assert.doesNotMatch(html, /playground\.html|geometry-demo\.html|scene-lab|rerun\/|Made with SceneView|All demos/);
 });
 
 test('mobile navigation toggles its accessible expanded state', () => {
@@ -505,20 +505,16 @@ test('demo cards show captures of what they open, never generated illustrations'
   }
   const demos = read('website-static/demos/index.html');
   const thumb = href => (demos.match(new RegExp(`<a href="${href}"><img[^>]*src="([^"]+)"`)) || [])[1];
-  assert.equal(thumb('/playground.html'), '/assets/demos/capture-playground.webp');
   assert.equal(thumb('/web-demo/'), '/assets/demos/capture-web-demo.webp');
   assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
-  assert.equal(thumb('/geometry-demo.html'), '/assets/demos/capture-geometry-demo.webp');
   assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
-  // Scene Lab's card is the still the lab itself shows before its scene loads: a capture of its own render.
-  assert.equal(thumb('/scene-lab.html'), '/assets/demos/scene-lab-dark.webp');
-  assert.match(demos, /src="\/assets\/demos\/scene-lab-dark\.webp"[^>]*alt="The Scene loading lab's stage, rendered by SceneView Web: a running shoe, headphones, sunglasses and a speaker"/);
+  assert.doesNotMatch(demos, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   // The AR session viewer's sample recording has no honest still yet: text only.
   assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
   const showcase = read('website-static/showcase.html');
   assert.match(showcase, /src="\/assets\/demos\/web-demo-open-light\.webp"[^>]*alt="The SceneView web demo as it opens/);
   assert.match(showcase, /src="\/assets\/demos\/web-demo-open-dark\.webp"/);
-  assert.match(showcase, /href="\/geometry-demo\.html"[\s\S]{0,120}src="\/assets\/demos\/capture-geometry-demo\.webp"/);
+  assert.doesNotMatch(showcase, /href="\/geometry-demo\.html"/);
   assert.match(read('website-static/geometry-demo.html'), /class="geometry-poster" src="\/assets\/demos\/geometry-demo-poster\.webp"/);
   // The live canvas is transparent on the stage colour; a transparent poster matches it in both themes.
   const poster = fs.readFileSync('website-static/assets/demos/geometry-demo-poster.webp');

@@ -401,12 +401,11 @@ test('hero parallax animates on pointer move, pauses offscreen/hidden, and clean
   f.events.pagehide({persisted:false});assert.equal(f.raf.size,0);
   assert.equal(f.hero.listeners.pointermove,undefined);
 });
-test('demo catalogue balances six interactive entries in its primary grid', () => {
+test('demo catalogue balances three core entries in its primary grid', () => {
   const demos=read('demos/index.html');
   const main=demos.split('<div class="app-grid demo-grid">')[1].split('</div></section>')[0];
-  assert.equal((main.match(/<article\b/g)||[]).length,6);
-  for(const name of ['playground','web-demo','open-model','geometry-demo','showcase']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
-  // Scene Lab's card shows the still the lab itself opens on, a capture of its own render.
-  assert.ok(demos.includes('/assets/demos/scene-lab-dark.webp'),'scene-lab');
+  assert.equal((main.match(/<article\b/g)||[]).length,3);
+  for(const name of ['web-demo','open-model','showcase']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
+  for(const pruned of ['/playground.html','/geometry-demo.html','/scene-lab.html']) assert.ok(!demos.includes(pruned),pruned);
   assert.doesNotMatch(demos,/demos-v4\/thumb-/);
 });

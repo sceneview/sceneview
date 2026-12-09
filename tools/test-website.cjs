@@ -151,12 +151,13 @@ test('the demo and reference pages are real pages again, reachable from the curr
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
   }
-  // Every main page's footer links the demos, so none of them is an orphan.
+  // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
     const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
-    for (const href of ['/playground.html', '/view.html', '/geometry-demo.html', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
+    for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
       assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
+    assert.doesNotMatch(footer, /href="\/(?:playground|geometry-demo)\.html"/, file);
   }
   // The viewers read the link they were opened with.
   assert.match(read('view.html'), /searchParams|URLSearchParams/);
@@ -487,11 +488,12 @@ test('sponsor API failures retain the static fallback without stale terms or fac
   assert.doesNotMatch(fallback, /\$\d|images\.opencollective\.com/);
 });
 
-test('one Demos entry leads to a real index of every demo, and company pages are in every footer', () => {
+test('one Demos entry leads to a focused index of core demos, and company pages are in every footer', () => {
   const index = read('demos/index.html');
   assert.doesNotMatch(index, /http-equiv="refresh"/);
-  for (const href of ['/playground.html', '/web-demo/', '/view.html', '/geometry-demo.html', '/showcase.html', '/rerun/', '/scene-lab.html'])
+  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/'])
     assert.ok(index.includes('href="' + href + '"'), 'demos index ' + href);
+  assert.doesNotMatch(index, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   for (const file of ['playground.html', 'view.html', 'showcase.html', 'geometry-demo.html', 'scene-lab.html', 'rerun/index.html']) {
     assert.match(read(file), /<a href="\/demos\/">All demos<\/a>/, file);
     assert.match(read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1], /href="\/demos\/" aria-current="page"/, file);
@@ -527,10 +529,6 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   const size = file => { const b = readFileSync(resolve(root, file)); return b.toString('ascii', 12, 16) === 'VP8 ' ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : null; };
   assert.match(read('assets/spatial.js'), /lightPosters = \{phoenix:'\/assets\/posters\/phoenix-web-light\.webp'\}/);
   assert.deepEqual(size('assets/posters/phoenix-web-light.webp'), size('assets/posters/phoenix-web.webp'));
-  // The demos card shows and names the scene the page opens on.
-  const card = read('demos/index.html').match(/<a href="\/playground\.html"><img([^>]*)>/)[1];
-  assert.match(card, /src="\/assets\/demos\/capture-playground\.webp" width="1200" height="675"/);
-  assert.match(card, /alt="The animated phoenix flying in the Playground, its default scene"/);
 });
 
 test('product catalogue copy matches its unique sample cards', () => {
@@ -561,7 +559,6 @@ test('public claims stay within what ships and what is measured', () => {
   // Geometry is a hand-written WebGL2 sketch: it must not claim SceneView.
   assert.doesNotMatch(geometry, /Powered by <a href="https:\/\/sceneview\.dev"|SceneView procedural 3D geometry renderer/);
   assert.match(geometry, /Standalone WebGL2 sketch/);
-  assert.match(read('demos/index.html'), /except Geometry, a standalone WebGL2 sketch/);
   assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
   // Home: no AR physics, the allowed star wording, and only two donation buttons.
   assert.doesNotMatch(home, /ARCore physics|hallucinating/);
