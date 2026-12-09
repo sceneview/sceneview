@@ -389,7 +389,7 @@
     "line": 3,
     "version": "4.68.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "description: \"Maintained: Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
+    "context": "description: \"Maintained: Android (Compose, Stable), Android TV, web and Compose Multiplatform desktop (Alpha). SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available.\""
   },
   {
     "file": "docs/docs/platforms.md",

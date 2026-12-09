@@ -58,6 +58,16 @@ test('docs pages agree with each other, with the code and with the site', () => 
   const mkdocs = read('docs/mkdocs.yml');
   assert.match(mkdocs, /API \(3D — sceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/sceneview\//);
   assert.match(mkdocs, /API \(AR — arsceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/arsceneview\//);
+  // The docs home links both generated references, not the 3D module alone.
+  assert.match(read('docs/docs/index.md'), /api\/sceneview\/latest\/arsceneview\//);
+  // CONTRIBUTING.md (published as /docs/contributing/) names the AGP the build really uses.
+  const agp = read('gradle/libs.versions.toml').match(/^agp = "([^"]+)"/m)[1];
+  assert.equal(read('CONTRIBUTING.md').match(/the build uses AGP ([\d.]+)/)[1], agp);
+  // The quickstart's "entire app" passes every loader it creates.
+  const quickstartApp = read('docs/docs/quickstart.md').match(/class MainActivity[\s\S]*?```/)[0];
+  if (/val environmentLoader =/.test(quickstartApp)) assert.match(quickstartApp, /environmentLoader = environmentLoader/);
+  // Google's Sceneform renders with Filament and reads glTF since 1.16 (google-ar/sceneform-android-sdk README).
+  assert.doesNotMatch(read('docs/docs/comparison.md'), /custom renderer|\.sfb \(deprecated\)|`\.sfb` format (?:is )?deprecated/);
   // One name per advanced guide: the sidebar and the codelabs index use the same label.
   const index = read('docs/docs/codelabs/index.md');
   for (const [, label, file] of mkdocs.matchAll(/^\s*- ([^:\n]+): codelabs\/(guide-[\w-]+\.md)$/gm)) {
@@ -286,10 +296,14 @@ test('documentation claims match their evidence', () => {
     for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
   }
   assert.deepEqual(hits, []);
+  // The root llms.txt (served as /llms.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
+  assert.doesNotMatch(read('llms.txt'), /coming soon|Cold start\*\*: ~|\+3\.2MB|~25MB empty|Bloom ~1ms|adds ~0\.5ms|iOS via SwiftUI|archived Sceneform in 2021|Platform matrix: \*\*iOS\*\* —/i);
+  assert.doesNotMatch(read('docs/docs/llms-full.txt'), /\*\*45 demos\*\*|six catalogue sections/);
   // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
   assert.doesNotMatch(read('docs/docs/nodes.md').split('\n').slice(0, 10).join('\n'), /complete reference|every node (?:composable|type)/i);
   assert.doesNotMatch(read('docs/docs/cheatsheet.md'), /Complete API reference/);
-  assert.doesNotMatch(read('docs/docs/manifest.json'), /Complete API reference/);
+  // The orphan web manifest and JSON-LD file (no page linked them; JSON-LD comes from docs/overrides/main.html) stay deleted.
+  for (const file of ['docs/docs/manifest.json', 'docs/docs/structured-data.json', 'docs/docs/assets/javascripts/structured-data-loader.js']) assert.ok(!fs.existsSync(file), file);
   assert.doesNotMatch(read('website-static/showcase.html'), /space probe/);
   for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
 });

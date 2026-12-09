@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
-                modelLoader = modelLoader
+                modelLoader = modelLoader,
+                environmentLoader = environmentLoader
             ) {
                 rememberModelInstance(modelLoader, "models/toy_car.glb")
                     ?.let { instance ->
