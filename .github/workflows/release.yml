@@ -622,7 +622,7 @@ jobs:
           VERSION="${{ steps.check-web.outputs.version }}"
           # Check named imports and create a viewer from the packed package in
           # Chrome with both Vite and webpack before publishing.
-          (cd sceneview-web && npm install --ignore-scripts --no-package-lock --no-audit --no-fund && npm test)
+          (cd sceneview-web && npm ci --ignore-scripts --no-audit --no-fund && npm test)
           # npm/assemble-package.sh is the single source of truth for the
           # package contents (bundle, index.js entry, hand-written .d.ts — see
           # #946 —, README, LICENSE + NOTICE, generated package.json). The

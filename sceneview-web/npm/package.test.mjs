@@ -2,7 +2,7 @@
 // `npm install sceneview-web` or from the CDN, as opposed to what the Kotlin
 // sources compile to (jsTest) or what the bundle renders (web-bundle-smoke).
 //
-// Run with `npm install && npm test` from `sceneview-web/`, with Chrome and
+// Run with `npm ci --ignore-scripts && npm test` from `sceneview-web/`, with Chrome and
 // the output of `:sceneview-web:jsBrowserProductionWebpack` available.
 //
 // SCENEVIEW_WEB_BUNDLE_DIR overrides where the webpack bundle is read from.
@@ -107,7 +107,7 @@ test("the packed tarball works in consumer projects", async (t) => {
     path.join(consumer, "package.json"),
     JSON.stringify({ name: "consumer", version: "1.0.0", private: true })
   );
-  run("npm", ["install", "--no-audit", "--no-fund", "--silent", path.join(work, tarball)], consumer);
+  run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--silent", path.join(work, tarball)], consumer);
 
   // 3. `import { createViewer } from "sceneview-web"` — a function, not `undefined`.
   const expected = mainKtApiKeys();
@@ -140,11 +140,10 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
   assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
 
   // Both production builds start at the installed package's named import.
-  // The consumer provides only a canvas and the matching WASM file.
+  // The consumer provides the canvas. Each bundler emits the dependency's WASM.
   const { build, preview } = await import("vite");
   const { chromium } = await import("playwright-core");
   const config = { root: consumer, configFile: false, base: "/shop/", logLevel: "warn" };
-  const wasm = path.join(consumer, "node_modules/filament/filament.wasm");
   const html = '<!doctype html><title>Viewer</title><canvas id="viewer" width="64" height="64"></canvas>';
   fs.writeFileSync(path.join(consumer, "app.js"), `
 import { createViewer } from "sceneview-web";
@@ -153,28 +152,38 @@ createViewer("viewer").then(viewer => {
   window.viewerResult = "ready";
 }).catch(error => { window.viewerResult = String(error); });
 `);
-  function checkViewer(t, outDir) {
-    return t.test("createViewer resolves in Chrome without a Filament script tag", async (t) => {
-      const server = await preview({ ...config, build: { outDir }, preview: { host: "127.0.0.1", port: 0 } });
-      t.after(() => server.close());
-      const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
-      t.after(() => browser.close());
+  async function checkViewer(t, outDir) {
+    const server = await preview({ ...config, build: { outDir }, preview: { host: "127.0.0.1", port: 0 } });
+    t.after(() => server.close());
+    const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
+    t.after(() => browser.close());
+    const url = server.resolvedUrls.local[0];
+    async function openViewer(t, route, setup) {
       const page = await browser.newPage();
-      const url = server.resolvedUrls.local[0];
-      // The viewer fetches its default environment in the background. Only
-      // the application and its WASM should be needed to create the viewer.
-      await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+      t.after(() => page.close());
+      if (setup) await page.addInitScript(setup);
+      // The viewer also fetches its default environment in the background.
+      await page.route("**/*", req => req.request().url().startsWith(url) ? req.continue() : req.abort());
       page.on("pageerror", error => t.diagnostic(error.message));
-      await page.goto(url);
+      await page.goto(new URL(route, url).href);
       const result = await page.waitForFunction(() => window.viewerResult, null, { timeout: 30_000 });
       assert.equal(await result.jsonValue(), "ready");
+      return page;
+    }
+    await t.test("the npm viewer runs without a Filament global", async t => {
+      const page = await openViewer(t, "");
+      assert.equal(await page.evaluate(() => "Filament" in window), false);
+    });
+    await t.test("a direct nested visit preserves an existing Filament", async t => {
+      const page = await openViewer(t, "products/item", () => {
+        window.existingFilament = window.Filament = Object.freeze({ isReady: true });
+      });
+      assert.ok(await page.evaluate(() => window.Filament === window.existingFilament));
     });
   }
 
   await t.test("Vite builds the packed npm entry for browsers", async (t) => {
     const outDir = path.join(consumer, "dist-vite");
-    fs.mkdirSync(path.join(consumer, "public"));
-    fs.copyFileSync(wasm, path.join(consumer, "public/filament.wasm"));
     fs.writeFileSync(path.join(consumer, "index.html"), html + '<script type="module" src="./app.js"></script>');
     await build({ ...config, build: { outDir } });
     await checkViewer(t, outDir);
@@ -188,8 +197,7 @@ createViewer("viewer").then(viewer => {
       webpackTools.resolve("webpack-cli/bin/cli.js"),
       "--mode=production", "--entry", "./app.js", "--output-path", scripts, "--output-filename", "bundle.js",
     ], { cwd: consumer, stdio: "inherit" });
-    fs.copyFileSync(wasm, path.join(scripts, "filament.wasm"));
-    fs.writeFileSync(path.join(outDir, "index.html"), html + '<script src="./js/bundle.js"></script>');
+    fs.writeFileSync(path.join(outDir, "index.html"), html + '<script src="/shop/js/bundle.js"></script>');
     await checkViewer(t, outDir);
   });
 });

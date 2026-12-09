@@ -55,6 +55,12 @@ cp "$MODULE_DIR/npm/index.js" "$OUT_DIR/index.js"
 # Keep the adapter in the same scope as the live Filament binding. The CDN
 # continues to use the original classic script, where that binding is global.
 cat "$FILAMENT_DIR/filament.js" "$MODULE_DIR/npm/filament-browser-footer.js" > "$OUT_DIR/filament-browser.js"
+cp "$MODULE_DIR/npm/filament-wasm-url.mjs" "$OUT_DIR/"
+{
+  cat "$BUNDLE_DIR/sceneview-web.js"
+  echo
+  cat "$MODULE_DIR/npm/sceneview-browser-footer.js"
+} > "$OUT_DIR/sceneview-web-browser.js"
 # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit a `.d.ts`
 # from `@JsExport` by default and the API surface is small enough that a
 # hand-maintained file is cheaper than wiring dtsGenerator. See #946.
@@ -72,7 +78,11 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
     description: "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
     // `index.js` re-exports the API by name for `import` / `require`.
     main: "index.js",
-    browser: { filament: "./filament-browser.js", fs: false, path: false, crypto: false },
+    browser: {
+      "./sceneview-web.js": "./sceneview-web-browser.js",
+      filament: "./filament-browser.js",
+      fs: false, path: false, crypto: false,
+    },
     types: "sceneview-web.d.ts",
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.
     jsdelivr: "sceneview-web.js",

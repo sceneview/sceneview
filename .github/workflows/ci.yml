@@ -1196,7 +1196,7 @@ jobs:
       - name: Test the packed npm viewer with Vite and webpack
         working-directory: sceneview-web
         run: |
-          npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm test
 
   # ── Flutter plugin + demo build ─────────────────────────────────────────
