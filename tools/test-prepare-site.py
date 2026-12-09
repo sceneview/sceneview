@@ -131,6 +131,29 @@ class AssetVersionTests(unittest.TestCase):
                 self.assertEqual(site.versioned(url, TOKEN), expected or url)
                 self.assertEqual(site.versioned(site.versioned(url, TOKEN), TOKEN), expected or url)
 
+    def test_vendored_scripts_are_left_byte_for_byte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            loader = "import('/assets/x.js'); var css = '/assets/y.css';"
+            for name in (*site.NOT_SITE_CODE, 'assets/own.js'):
+                path = root / (name + 'engine.js' if name.endswith('/') else name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(loader, encoding='utf-8')
+            site.version_tree(root, TOKEN)
+            for name in site.NOT_SITE_CODE:
+                with self.subTest(name=name):
+                    path = root / (name + 'engine.js' if name.endswith('/') else name)
+                    self.assertEqual(path.read_text(encoding='utf-8'), loader)
+            self.assertIn('/assets/x.js?v=' + TOKEN, (root / 'assets/own.js').read_text(encoding='utf-8'))
+
+    def test_theme_check_matches_any_deploy(self):
+        # A page cached from the previous deploy can run next to a fresh script.js: its theme.js check
+        # must not carry the new token.
+        script = (REPO / 'website-static/script.js').read_text(encoding='utf-8')
+        self.assertNotIn('script[src="/assets/theme.js"]', script)
+        line = next(l for l in script.splitlines() if 'document.scripts' in l and 'theme' in l)
+        self.assertEqual(site.version_js(line, TOKEN), line)
+
     def test_pages_styles_and_inline_scripts(self):
         page = ('<script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.12">'
                 "<link rel='modulepreload' href='/assets/m.mjs'><link rel=\"preload\" as=\"image\" href=\"/assets/h.webp\">"
@@ -193,12 +216,13 @@ class AssetVersionTests(unittest.TestCase):
             self.assertRegex((demo / 'index.html').read_text(), r'<script src="/?js/sceneview\.js\?v=0123456789ab"></script>')
             for path, before in untouched.items():
                 self.assertEqual(path.read_bytes(), before, path)
-            # script.js leaves the theme to theme.js when a page loads it: its selector must still match.
-            selector = re.search(r'script\[src="([^"]+)"\]', (root / 'script.js').read_text())[1]
+            # script.js leaves the theme to theme.js when a page loads it: its check must still match.
+            theme = re.compile(re.search(r'return /(.+?)/\.test\(', (root / 'script.js').read_text())[1])
             for page in root.rglob('*.html'):
                 html = page.read_text()
                 if 'src="script.js' in html and '/assets/theme.js' in html:
-                    self.assertIn(f'src="{selector}"', html, page.name)
+                    srcs = re.findall(r'<script src="([^"]*theme\.js[^"]*)"', html)
+                    self.assertTrue(any(theme.search(src) for src in srcs), page.name)
             self.assertEqual(site.version_tree(root, TOKEN) + site.version_tree(demo, TOKEN), 0)
 
     def test_deploy_run_also_versions_the_web_demo_it_copies_later(self):
