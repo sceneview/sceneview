@@ -9,12 +9,11 @@ download model files directly from Sketchfab's temporary signed CDN URLs.
 Run these steps in order. No deployment, secret upload or live Sketchfab call
 was performed while implementing this change.
 
-1. **Create a new Sketchfab API token** under Settings → Password & API → API
-   Token. Keep it private; do not put it in GitHub, an app build, a shell command
-   argument or this repository. Check whether generating a token immediately
-   replaces the old token: if Sketchfab only permits one active token, rotation
-   will interrupt Explore in installed versions at this first step. Coordinate
-   that interruption with the release; do not assume overlapping tokens work.
+1. **Copy the current Sketchfab API token** from Settings → Password & API.
+   **Do not regenerate it.** The account has a single token, so regenerating
+   revokes the old one at once and breaks Explore in the published apps. The
+   token is moved first and rotated last (step 6). Keep it private: never put
+   it in GitHub, an app build, a shell command argument or this repository.
 
 2. **Store the token once in the account's Secrets Store** under the name
    `SKETCHFAB_API_KEY` (scope `workers`). `wrangler.toml` binds it, so no
@@ -63,12 +62,11 @@ was performed while implementing this change.
    updated apps. iOS is end of life, so use the explicitly requested final
    maintenance release rather than restoring automatic iOS publishing.
 
-6. **Revoke the old Sketchfab token** once the new versions are available.
-   Installed old versions contain the old token: revoking it disables their
-   Explore search/feeds and new model resolutions until users update. Previously
-   downloaded/bundled assets remain usable. Keeping it active leaves an already
-   extractable credential valid. If step 1 already invalidated it, confirm that
-   it is revoked rather than rotating the new Worker token again.
+6. **Rotate the token** once both updated apps are live. Regenerate it on
+   Sketchfab, which revokes the copy older builds carry, then store the new
+   value under the same Secrets Store name and redeploy (steps 2 to 4). Older
+   installed versions then lose Explore search, feeds and new model
+   resolutions until users update; models already downloaded stay usable.
 
 7. **Delete the GitHub Actions secret `SKETCHFAB_API_KEY`**. The store, APK,
    internal deployment and device-QA workflows no longer use it. Remove any
