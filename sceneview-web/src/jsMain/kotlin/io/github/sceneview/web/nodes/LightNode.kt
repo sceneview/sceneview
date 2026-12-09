@@ -19,10 +19,8 @@ import io.github.sceneview.web.bindings.float3
  * light entity under this node's pivot — so moving/rotating the node moves the
  * light, exactly like Android `LightNode` owning its light entity.
  *
- * **Ownership (slice-2b semantics):** the light component + entity are owned by
- * the `SceneView` light tracker, not by this node — [destroy] frees the node's
- * own pivot entity but NOT the light (freed by `SceneView.destroy()`, which
- * destroys the light component before the entity, the #1700 order).
+ * [destroy] frees this node's pivot. The `SceneView` light tracker owns the
+ * light entity and releases its components during `SceneView.destroy()`.
  *
  * The runtime mutators ([intensity] / [color] / [direction] / [position]) push
  * straight through the Filament `LightManager` *instance* bindings

@@ -102,6 +102,7 @@ open class Node internal constructor(
     private var _position: Position = Position()
     private var _quaternion: Quaternion = Quaternion()
     private var _scale: Scale = Scale(1.0f)
+    private var _childNodes = setOf<Node>()
 
     init {
         // Align the Filament-side matrix with the Kotlin state from birth, so
@@ -306,11 +307,9 @@ open class Node internal constructor(
             // catchable exception. Symmetric to the [applyLocalTransform] guard.
             if (!isDestroyed) {
                 backend.setParent((value as Node?)?.backend)
-                onInvalidate?.invoke()
+                invalidateWorldTransform()
             }
         }
-
-    private var _childNodes = setOf<SceneNode>()
 
     final override val childNodes: Set<SceneNode> get() = _childNodes
 
@@ -409,7 +408,18 @@ open class Node internal constructor(
     /** Wires [onInvalidate] on this whole subtree. */
     internal fun propagateInvalidate(hook: () -> Unit) {
         onInvalidate = hook
-        _childNodes.forEach { (it as? Node)?.propagateInvalidate(hook) }
+        _childNodes.forEach { it.propagateInvalidate(hook) }
+    }
+
+    private fun invalidateWorldTransform() {
+        val hook = onInvalidate
+        if (hook != null) {
+            hook()
+        } else {
+            // An unregistered pivot can still move a visible subtree. Follow its current
+            // children so reparenting also transfers which ancestor can wake the renderer.
+            _childNodes.forEach { it.invalidateWorldTransform() }
+        }
     }
 
     private val parentNode: Node? get() = parent as Node?
@@ -437,6 +447,6 @@ open class Node internal constructor(
     private fun applyLocalTransform() {
         if (isDestroyed) return
         backend.setLocalTransform(Transform(_position, _quaternion, _scale))
-        onInvalidate?.invoke()
+        invalidateWorldTransform()
     }
 }

@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 const moduleDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => fs.readFileSync(path.join(moduleDir, relative), "utf8");
@@ -72,6 +73,23 @@ test("each README script example loads the pinned Filament before its SceneView 
     }
   }
   assert.ok(hasCdnExample, "README must keep a CDN example for sceneview-web.js");
+});
+
+test("the web 3MF byte example handles conversion errors after successful detection", async () => {
+  const examples = [...read("../llms.txt").matchAll(/^```js\n([\s\S]*?)^```/gm)];
+  const example = examples.find(([, code]) => code.includes("sceneview.threeMfToGlb(buffer)"));
+  assert.ok(example, "expected the 3MF byte conversion example in llms.txt");
+  const sizeError = new Error("model part exceeds the web conversion limit");
+  const errors = [];
+  await runInNewContext(`(async () => {\n${example[1]}\n})()`, {
+    file: new Blob([]),
+    sceneview: {
+      isThreeMf: () => true,
+      threeMfToGlb() { throw sizeError; },
+    },
+    console: { error: (...args) => errors.push(...args) },
+  });
+  assert.ok(errors.includes(sizeError), "the example reports the original conversion error");
 });
 
 test("the packed tarball works in consumer projects", async (t) => {

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
 
@@ -46,6 +46,46 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       'run `bash .claude/scripts/web-bundle-smoke.sh` (builds ' +
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
+
+  for (const helper of ['modelViewer', 'modelViewerAutoRotate'] as const) {
+    test(`${helper} rejects an oversized 3MF and releases its engine`, async ({ page }) => {
+      const bytes = readFileSync(join(__dirname, '../site/models/two-colour-cube.3mf'));
+      // Only the declared size changes. Detection succeeds without inflating a large fixture.
+      const record = bytes.lastIndexOf('3D/3dmodel.model') - 46;
+      expect(bytes.readUInt32LE(record)).toBe(0x02014b50);
+      bytes.writeUInt32LE(128 * 1024 * 1024 + 1, record + 24);
+
+      const pageErrors: string[] = [];
+      page.on('pageerror', error => pageErrors.push(error.message));
+      await page.route('**/factory.html', route => route.fulfill({
+        contentType: 'text/html',
+        body: '<canvas id="canvas"></canvas><script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
+      }));
+      await page.route('**/oversized.3mf', async route => {
+        // The helper has created its engine by the time the model request arrives.
+        await page.evaluate(() => {
+          const engine = (window as any).Filament.Engine;
+          const destroy = engine.destroy;
+          (window as any).enginesReleased = 0;
+          engine.destroy = function (instance: unknown) {
+            destroy.call(engine, instance);
+            (window as any).enginesReleased++;
+          };
+        });
+        await route.fulfill({ contentType: 'application/octet-stream', body: bytes });
+      });
+
+      await page.goto('/kotlin-bundle/factory.html');
+      const opened = page.evaluate(async method => {
+        const api = (window as any).sceneview;
+        if (method === 'modelViewer') await api.modelViewer('canvas', 'oversized.3mf');
+        else await api.modelViewerAutoRotate('canvas', 'oversized.3mf', false);
+      }, helper);
+      await expect(opened).rejects.toThrow(/134217728-byte limit/);
+      expect(await page.evaluate(() => (window as any).enginesReleased)).toBe(1);
+      expect(pageErrors).toEqual([]);
+    });
+  }
 
   test('loadModel() takes a .3mf URL, converts it, and renders it', async ({ page }) => {
     const pageErrors: string[] = [];
