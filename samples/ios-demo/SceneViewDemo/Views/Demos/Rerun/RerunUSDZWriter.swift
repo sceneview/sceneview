@@ -387,7 +387,10 @@ enum RerunUSDZWriter {
     fileprivate static func number(_ value: Float) -> String {
         let scaled = (Double(value.isFinite ? value : 0) * 100_000).rounded()
         if scaled == 0 { return "0" }
-        var magnitude = Int64(RerunBounds.int(abs(scaled)))
+        guard var magnitude = Int64(exactly: abs(scaled)) else {
+            // Swift's finite Float description is a locale-independent round-trip number.
+            return String(value)
+        }
         let whole = magnitude / 100_000
         magnitude %= 100_000
         var text = scaled < 0 ? "-\(whole)" : "\(whole)"
@@ -605,51 +608,90 @@ enum Archive {
         return out
     }
 
-    /// The files of a stored zip (a USDZ), in archive order. `model` names it in errors.
-    static func read(_ zip: Data, model: String) throws -> [(path: String, data: Data)] {
-        let bytes = [UInt8](zip)
-        func u16(_ at: Int) throws -> Int {
-            guard at >= 0, at + 2 <= bytes.count else { throw Failure.malformedModel(model) }
-            return Int(bytes[at]) | Int(bytes[at + 1]) << 8
-        }
-        func u32(_ at: Int) throws -> Int {
-            let low = try u16(at)
-            let high = try u16(at + 2)
-            return low | high << 16
-        }
+    struct Descriptor {
+        var offset: Int
+        var path: String
+        var range: Range<Int>
+    }
 
-        // End of central directory: the last 0x06054b50 within the trailing 64 KiB.
-        var end = -1
-        var i = bytes.count - 22
-        while i >= max(0, bytes.count - 22 - 65_535) {
-            if bytes[i] == 0x50, bytes[i + 1] == 0x4B, bytes[i + 2] == 0x05, bytes[i + 3] == 0x06 { end = i; break }
-            i -= 1
+    /// Generic USDZ reads retain every resource. Scan reads retain exactly their three files.
+    /// All descriptors are validated before the first payload is copied.
+    static func read(_ zip: Data, model: String, retaining paths: Set<String>? = nil,
+                     maxTotalBytes: Int = 256 * 1_024 * 1_024) throws -> [(path: String, data: Data)] {
+        try descriptors(zip, model: model, retaining: paths, maxTotalBytes: maxTotalBytes).map {
+            (path: $0.path, data: zip.subdata(in: (zip.startIndex + $0.range.lowerBound)..<(zip.startIndex + $0.range.upperBound)))
         }
-        guard end >= 0 else { throw Failure.malformedModel(model) }
-        let count = try u16(end + 10)
-        var cursor = try u32(end + 16)
-        var found: [(offset: Int, path: String, data: Data)] = []
-        for _ in 0..<count {
-            guard try u32(cursor) == 0x0201_4B50 else { throw Failure.malformedModel(model) }
-            let method = try u16(cursor + 10)
-            let size = try u32(cursor + 20)
-            let nameLength = try u16(cursor + 28)
-            let extraLength = try u16(cursor + 30)
-            let commentLength = try u16(cursor + 32)
-            let local = try u32(cursor + 42)
-            guard cursor + 46 + nameLength <= bytes.count else { throw Failure.malformedModel(model) }
-            let path = String(decoding: bytes[(cursor + 46)..<(cursor + 46 + nameLength)], as: UTF8.self)
-            cursor += 46 + nameLength + extraLength + commentLength
-            if path.hasSuffix("/") { continue }
-            guard method == 0 else { throw Failure.compressedModelEntry(model: model, path: path) }
-            guard try u32(local) == 0x0403_4B50 else { throw Failure.malformedModel(model) }
-            let localName = try u16(local + 26)
-            let localExtra = try u16(local + 28)
-            let start = local + 30 + localName + localExtra
-            guard start + size <= bytes.count else { throw Failure.malformedModel(model) }
-            found.append((offset: local, path: path, data: Data(bytes[start..<(start + size)])))
+    }
+
+    /// Returns only retained entries, after checking every data range, including ignored ones.
+    static func descriptors(_ zip: Data, model: String, retaining paths: Set<String>? = nil,
+                            maxTotalBytes: Int = 256 * 1_024 * 1_024) throws -> [Descriptor] {
+        try zip.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            func u16(_ at: Int) throws -> Int {
+                guard at >= 0, at <= bytes.count - 2 else { throw Failure.malformedModel(model) }
+                return Int(bytes[at]) | Int(bytes[at + 1]) << 8
+            }
+            func u32(_ at: Int) throws -> Int {
+                let low = try u16(at)
+                let high = try u16(at + 2)
+                return low | high << 16
+            }
+
+            // End of central directory: the last signature within the trailing 64 KiB.
+            var end = -1
+            var i = bytes.count - 22
+            while i >= max(0, bytes.count - 22 - 65_535) {
+                if bytes[i] == 0x50, bytes[i + 1] == 0x4B, bytes[i + 2] == 0x05, bytes[i + 3] == 0x06 { end = i; break }
+                i -= 1
+            }
+            guard end >= 0, maxTotalBytes >= 0 else { throw Failure.malformedModel(model) }
+            let count = try u16(end + 10)
+            let centralStart = try u32(end + 16)
+            let centralSize = try u32(end + 12)
+            guard centralStart <= end, centralSize <= end - centralStart else { throw Failure.malformedModel(model) }
+            let centralEnd = centralStart + centralSize
+            var cursor = centralStart
+            var found: [Descriptor] = []
+            for _ in 0..<count {
+                guard cursor <= centralEnd - 46, try u32(cursor) == 0x0201_4B50 else { throw Failure.malformedModel(model) }
+                let method = try u16(cursor + 10)
+                let size = try u32(cursor + 20)
+                let nameLength = try u16(cursor + 28)
+                let extraLength = try u16(cursor + 30)
+                let commentLength = try u16(cursor + 32)
+                let local = try u32(cursor + 42)
+                let next = cursor + 46 + nameLength + extraLength + commentLength
+                guard next <= centralEnd else { throw Failure.malformedModel(model) }
+                let path = String(decoding: bytes[(cursor + 46)..<(cursor + 46 + nameLength)], as: UTF8.self)
+                cursor = next
+                if path.hasSuffix("/") { continue }
+                guard method == 0 else { throw Failure.compressedModelEntry(model: model, path: path) }
+                guard local <= centralStart - 30, try u32(local) == 0x0403_4B50 else { throw Failure.malformedModel(model) }
+                let localName = try u16(local + 26)
+                let localExtra = try u16(local + 28)
+                let start = local + 30 + localName + localExtra
+                guard start <= centralStart, size <= centralStart - start else { throw Failure.malformedModel(model) }
+                found.append(Descriptor(offset: local, path: path, range: start..<(start + size)))
+            }
+            // Repeated descriptors and partially overlapping payloads both amplify copies.
+            var previousEnd = 0
+            for entry in found.filter({ !$0.range.isEmpty }).sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+                guard entry.range.lowerBound >= previousEnd else { throw Failure.malformedModel(model) }
+                previousEnd = entry.range.upperBound
+            }
+            let retained = found.filter { paths?.contains($0.path) ?? true }
+            if let paths {
+                for path in paths where retained.filter({ $0.path == path }).count != 1 {
+                    throw Failure.malformedModel(model)
+                }
+            }
+            var total = 0
+            for entry in retained {
+                guard entry.range.count <= maxTotalBytes - total else { throw Failure.malformedModel(model) }
+                total += entry.range.count
+            }
+            return retained.sorted { $0.offset < $1.offset }
         }
-        return found.sorted { $0.offset < $1.offset }.map { (path: $0.path, data: $0.data) }
     }
 }
 

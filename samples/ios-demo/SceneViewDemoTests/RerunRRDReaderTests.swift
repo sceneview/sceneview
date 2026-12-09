@@ -28,6 +28,92 @@ final class RerunRRDReaderTests: XCTestCase {
         return (recording.title, pack)
     }
 
+    // MARK: - Allocation budgets
+
+    private func nullField(_ name: String, metadata: [String: String] = [:]) -> RerunFlatBuffer.Node {
+        .table([
+            0: .node(.string(name)),
+            2: .uint8(1), // Arrow Null: no value buffer, however many rows it claims.
+            6: .node(.vector(metadata.sorted { $0.key < $1.key }.map { key, value in
+                .table([0: .node(.string(key)), 1: .node(.string(value))])
+            })),
+        ])
+    }
+
+    private func nullIPC(rows: Int, otherTimeline: Bool = false) -> Data {
+        let metadata = otherTimeline ? ["rerun:kind": "index", "rerun:index_name": "other"] : [:]
+        let schema = RerunFlatBuffer.Node.table([
+            1: .node(.vector([nullField("unused", metadata: metadata)])),
+            2: .node(.vector([.table([
+                0: .node(.string("rerun:entity_path")), 1: .node(.string("/world/camera")),
+            ])])),
+        ])
+        var node = Data()
+        RerunArrowIPC.appendLittleEndian(Int64(rows), to: &node)
+        RerunArrowIPC.appendLittleEndian(Int64(rows), to: &node)
+        let batch = RerunFlatBuffer.Node.table([
+            0: .int64(Int64(rows)),
+            1: .node(.structs(count: 1, alignment: 8, bytes: node)),
+            2: .node(.structs(count: 0, alignment: 8, bytes: Data())),
+        ])
+        var ipc = Data()
+        let messages: [(UInt8, RerunFlatBuffer.Node)] = [(1, schema), (3, batch)]
+        for (kind, header) in messages {
+            var message = Data(RerunFlatBuffer.serialize(.table([
+                0: .int16(4), 1: .uint8(kind), 2: .node(header), 3: .int64(0),
+            ])))
+            while message.count % 8 != 0 { message.append(0) }
+            RerunArrowIPC.appendLittleEndian(UInt32.max, to: &ipc)
+            RerunArrowIPC.appendLittleEndian(Int32(message.count), to: &ipc)
+            ipc.append(message)
+        }
+        return ipc
+    }
+
+    func testNullRowsRespectAnExplicitBudgetWithoutRequiringBodyBytes() throws {
+        let limits = RerunRRDReader.ArrowLimits(maxRowsPerBatch: 3, maxFieldsPerSchema: 1)
+        let chunks = try RerunRRDReader.ArrowStream.chunks(in: .init(nullIPC(rows: 3)), limits: limits)
+        XCTAssertEqual(chunks.count, 1)
+        XCTAssertEqual(chunks.first?.rowCount, 3)
+        XCTAssertThrowsError(try RerunRRDReader.ArrowStream.chunks(in: .init(nullIPC(rows: 4)), limits: limits)) {
+            XCTAssertEqual($0 as? RerunRRDReader.Failure, .malformed("Arrow row budget exceeded"))
+        }
+        // Metadata is tiny even when a Null array advertises billions of rows.
+        let giant = nullIPC(rows: Int(Int32.max))
+        XCTAssertLessThan(giant.count, 2_048)
+        XCTAssertThrowsError(try RerunRRDReader.ArrowStream.chunks(in: .init(giant))) {
+            XCTAssertEqual($0 as? RerunRRDReader.Failure, .malformed("Arrow row budget exceeded"))
+        }
+    }
+
+    func testAnotherTimelineStoresNoPerRowTimestamps() throws {
+        let limits = RerunRRDReader.ArrowLimits(maxRowsPerBatch: 3, maxFieldsPerSchema: 1)
+        let chunk = try XCTUnwrap(RerunRRDReader.ArrowStream.chunks(
+            in: .init(nullIPC(rows: 3, otherTimeline: true)), limits: limits
+        ).first)
+        // This enum case carries no array, independently of the batch's row count.
+        guard case .otherTimeline = chunk.times else { return XCTFail("Expected constant timeline state") }
+        XCTAssertEqual(chunk.rowCount, 3)
+    }
+
+    func testFieldBudgetIsSharedAcrossRootsAndDescendants() throws {
+        func root(_ name: String) -> RerunFlatBuffer.Node {
+            .table([0: .node(.string(name)), 2: .uint8(13),
+                    5: .node(.vector([nullField("a"), nullField("b")]))])
+        }
+        let bytes = Data(RerunFlatBuffer.serialize(.table([1: .node(.vector([root("one"), root("two")]))])))
+        let flat = RerunRRDReader.FlatBuffer(bytes: .init(bytes))
+        let table = try flat.root()
+        let exact = try RerunRRDReader.Schema(flat, table: table,
+                                            limits: .init(maxRowsPerBatch: 3, maxFieldsPerSchema: 6))
+        XCTAssertEqual(exact.fields.count, 2)
+        XCTAssertEqual(exact.fields.map { $0.children.count }, [2, 2])
+        XCTAssertThrowsError(try RerunRRDReader.Schema(flat, table: table,
+                                                     limits: .init(maxRowsPerBatch: 3, maxFieldsPerSchema: 5))) {
+            XCTAssertEqual($0 as? RerunRRDReader.Failure, .malformed("Arrow schema field budget exceeded"))
+        }
+    }
+
     // MARK: - Android-compatible static dense cloud
 
     private func denseStream(_ chunks: [RerunChunk]) -> Data {

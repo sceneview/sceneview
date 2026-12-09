@@ -364,33 +364,45 @@ final class RerunTraceTests: XCTestCase {
     }
 
     /// `Int64.min` then `Int64.max`: their difference overflowed `nanos - originNanos!`.
-    func testTimesAtBothEndsOfInt64SaturateInsteadOfOverflowing() throws {
+    func testTimesAtBothEndsOfInt64KeepTheFullUnsignedDifference() throws {
         let pack = try hostilePack(log: """
         {"t":-9223372036854775808,"type":"camera_pose","translation":[0,0,0],"quaternion":[0,0,0,1]}
         {"t":9223372036854775807,"type":"camera_pose","translation":[1,0,0],"quaternion":[0,0,0,1]}
         {"t":0,"type":"camera_pose","translation":[2,0,0],"quaternion":[0,0,0,1]}
         """)
         XCTAssertEqual(pack.trace.poseCount, 2)
-        XCTAssertEqual(pack.trace.duration, Float(Double(Int64.max) / 1e9))
+        XCTAssertEqual(pack.trace.duration, Float(Double(UInt64.max) / 1e9))
         XCTAssertFalse(RerunFormat.clock(pack.trace.duration).isEmpty)
 
         // And the other way round: a time before the origin reads as the origin.
         let trace = RerunTrace()
         XCTAssertEqual(trace.secondsOf(.max), 0)
         XCTAssertEqual(trace.secondsOf(.min), 0)
+        let nearby = RerunTrace()
+        XCTAssertEqual(nearby.secondsOf(Int64.max - 1_000), 0)
+        XCTAssertEqual(nearby.secondsOf(Int64.max - 500), 0.0000005, accuracy: 1e-12)
     }
 
     /// `1e39` is `inf` as a `Float` and `1e19` is past `Int.max`: `Int(v)` trapped on both
-    /// before the clamp. Channels now clamp as floats.
+    /// before the clamp. Nonfinite colours are absent; finite channels saturate.
     func testColourChannelsPastTheIntRangeClamp() throws {
-        XCTAssertEqual(RerunLog.packRGB([.infinity, 1e19, .nan]), 0xFFFF_FF00)
-        XCTAssertEqual(RerunLog.packRGB([-.infinity, 127.9, 300]), 0xFF00_7FFF)
+        XCTAssertEqual(RerunLog.packRGB([.infinity, 1e19, .nan]), 0)
+        XCTAssertEqual(RerunLog.packRGB([-.infinity, 127.9, 300]), 0)
+        XCTAssertEqual(RerunLog.packRGB([1e19, 127.9, 300]), 0xFFFF_7FFF)
+        XCTAssertEqual(RerunLog.packRGB([-1, 20, 30]), 0)
         let line = #"{"t":0,"type":"point_cloud","positions":[[1,2,3]],"colors":[[1e39,1e19,12]]}"#
         guard case let .points(_, positions, _, colors)? = RerunLog.parseLine(line) else {
             return XCTFail("The point cloud must parse")
         }
         XCTAssertEqual(positions, [SIMD3(1, 2, 3)])
-        XCTAssertEqual(colors, [0xFFFF_FF0C])
+        XCTAssertEqual(colors, [0])
+        let trace = RerunTrace.of(RerunLog.parse(Data(line.utf8)))
+        XCTAssertEqual(trace.mapPointCount, 1)
+        XCTAssertFalse(trace.hasPointColors)
+        XCTAssertNil(trace.frameAt(0).mapPointColors)
+
+        let finite = line.replacingOccurrences(of: "1e39", with: "300")
+        XCTAssertEqual(try hostilePack(log: finite).trace.pointColors, [0xFFFF_FF0C])
     }
 
     /// A point at 1e30 m trapped in `voxelKey` when it came from a `.svscan` (only the `.rrd`
@@ -420,12 +432,15 @@ final class RerunTraceTests: XCTestCase {
         XCTAssertEqual(ignored, 3)
 
         // Behind the import, the conversions themselves no longer trap.
-        _ = RerunTrace.voxelKey(SIMD3(1e30, -1e30, .nan))
+        XCTAssertNil(RerunTrace.voxelKey(SIMD3(1e30, 0, 0)))
+        XCTAssertNil(RerunTrace.voxelKey(SIMD3(0, -1e30, 0)))
+        XCTAssertNil(RerunTrace.voxelKey(SIMD3(0, 0, .nan)))
         _ = RerunCaptureRecorder.voxelKey(SIMD3(.infinity, -1e30, .nan), size: 0.03)
         XCTAssertEqual(RerunTrace.voxelKey(SIMD3(0.04, -0.01, 0)), (1 << 42) | (0x1FFFFF << 21))
         let trace = RerunTrace()
-        trace.addPoints(0, positions: [SIMD3(1e30, 0, 0)])
-        XCTAssertEqual(trace.mapPointCount, 0)
+        trace.addPoints(0, positions: [SIMD3(1e30, 0, 0), SIMD3(1, 2, 3)])
+        XCTAssertEqual(trace.points, [SIMD3(1, 2, 3)])
+        XCTAssertEqual(trace.observations, [[0]])
         XCTAssertEqual(RerunBounds.int(Float.greatestFiniteMagnitude), .max)
         XCTAssertEqual(RerunBounds.int(-Double.infinity), .min)
         XCTAssertEqual(RerunBounds.int(Double.nan), 0)
@@ -446,6 +461,71 @@ final class RerunTraceTests: XCTestCase {
         let far = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         RerunGeometry.buildStage(bounds: (-far, far), y: 0, style: RerunStyle(metresPerPixel: 0.002), into: &out)
         XCTAssertFalse(out.isEmpty)
+        XCTAssertLessThanOrEqual(gridRibbons(out), 802)
+    }
+
+    private func gridRibbons(_ out: [RerunLayer: RerunMesh]) -> Int {
+        [RerunLayer.gridMinor, .gridMajor].reduce(0) { $0 + (out[$1]?.indices.count ?? 0) / 6 }
+    }
+
+    func testStageGridCapsAnExtentJustBeyondTheWindow() {
+        var out: [RerunLayer: RerunMesh] = [:]
+        RerunGeometry.buildStage(bounds: (SIMD3(-101, 0, -101), SIMD3(101, 0, 101)), y: 0,
+                                 style: RerunStyle(metresPerPixel: 0.002), into: &out)
+        XCTAssertEqual(gridRibbons(out), 802)
+        XCTAssertEqual([RerunLayer.gridMinor, .gridMajor].reduce(0) { $0 + (out[$1]?.positions.count ?? 0) }, 802 * 4)
+    }
+
+    func testStageGridFollowsASmallTranslatedScene() {
+        var out: [RerunLayer: RerunMesh] = [:]
+        RerunGeometry.buildStage(bounds: (SIMD3(9_999, 0, -10_001), SIMD3(10_001, 0, -9_999)), y: 0,
+                                 style: RerunStyle(metresPerPixel: 0.002), into: &out)
+        XCTAssertEqual(gridRibbons(out), 18)
+        let vertices = [RerunLayer.gridMinor, .gridMajor].flatMap { out[$0]?.positions ?? [] }
+        XCTAssertTrue(vertices.allSatisfy { abs($0.x - 10_000) < 3 && abs($0.z + 10_000) < 3 })
+    }
+
+    func testStageGridRejectsNonfiniteBounds() {
+        for value in [Float.nan, .infinity, -.infinity] {
+            var out: [RerunLayer: RerunMesh] = [:]
+            RerunGeometry.buildStage(bounds: (SIMD3(value, 0, 0), SIMD3(1, 1, 1)), y: 0,
+                                     style: RerunStyle(metresPerPixel: 0.002), into: &out)
+            XCTAssertEqual(gridRibbons(out), 0)
+            XCTAssertTrue(out.isEmpty)
+        }
+    }
+
+    func testStageGridNeverConvertsAnAbsoluteCellBeyondInt64() {
+        var out: [RerunLayer: RerunMesh] = [:]
+        RerunGeometry.buildStage(bounds: (SIMD3(1e20, 0, -1), SIMD3(1e20, 0, 1)), y: 0,
+                                 style: RerunStyle(metresPerPixel: 0.002), into: &out)
+        XCTAssertGreaterThan(gridRibbons(out), 0)
+        XCTAssertLessThanOrEqual(gridRibbons(out), 802)
+        let vertices = [RerunLayer.gridMinor, .gridMajor].flatMap { out[$0]?.positions ?? [] }
+        XCTAssertTrue(vertices.allSatisfy { $0.x == Float(1e20) && $0.z.isFinite })
+    }
+
+    func testInvalidManifestIntrinsicsExportWithoutALens() throws {
+        let cases = [
+            #"{"width":1e30,"height":640,"fx":400,"fy":400,"cx":240,"cy":320}"#,
+            #"{"width":480,"height":640,"fx":1e39,"fy":400,"cx":240,"cy":320}"#,
+            #"{"width":480.5,"height":640,"fx":400,"fy":400,"cx":240,"cy":320}"#,
+            #"{"width":480,"height":640,"fx":0,"fy":400,"cx":240,"cy":320}"#,
+        ]
+        for intrinsics in cases {
+            let manifest = Data(("{\"intrinsics\":" + intrinsics + "}").utf8)
+            let pack = try RerunPack.load(manifest: manifest,
+                                         log: Data(#"{"t":0,"type":"point_cloud","positions":[[0,0,0]]}"#.utf8),
+                                         media: Data(), title: "Invalid lens")
+            XCTAssertNil(pack.manifest.intrinsics)
+            XCTAssertEqual(pack.manifest.lens, .default)
+            let scene = RerunExportAdapter.scene(for: pack)
+            XCTAssertNil(scene.lens)
+            for format in RerunExportFormat.allCases {
+                let bytes = try RerunExportAdapter.data(format, scene: scene, glbModels: [:], usdzModels: [:])
+                XCTAssertFalse(bytes.isEmpty, format.rawValue)
+            }
+        }
     }
 
     /// The same indices Android's `filmstripFrames` picks.
