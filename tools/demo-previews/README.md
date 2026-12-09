@@ -369,16 +369,17 @@ draw no alpha.
 
 ### Scene cards
 
-The sheet's "Scenes" row holds one card, the Park, in two files: the sheet shows the one this
-build will load (`SketchfabConfig.apiKey`), so the card is what the scene opens on (#4039).
+The sheet's "Scenes" row offers Park in every build through the public Sketchfab proxy,
+using `model_picker_park_streamed.webp`. No client token is needed. The files below record
+the historical captures; the bundled image remains a fallback reference.
 
 - `model_picker_park.webp`: the bundled fallback models only (Quaternius Ranger, sheen chair,
-  lantern, shiba), what a **keyless** build loads. Emulator capture (Pixel_7a, 1280×2856) of
+  lantern, shiba), what an offline or failed stream loads. Emulator capture (Pixel_7a, 1280×2856) of
   `--es demo multi-model --ez qa_mode true` (orbit and animations frozen) after `pm clear` with
-  Wi-Fi and data off, so a keyed build falls back too. Full-width 5:4 window x 0–1280,
+  Wi-Fi and data off, forcing the bundled fallback. Full-width 5:4 window x 0–1280,
   y 955–1979 (the Ranger's hood to the shiba), resized to 600×480 and encoded as WebP q85
   (#4586).
-- `model_picker_park_streamed.webp`: a **keyed** debug build, so the four streamed `park`
+- `model_picker_park_streamed.webp`: the historical online debug capture of the four streamed `park`
   registry models. Same capture online, window x 0–1080, y 880–1744, same resize and encoding.
   The image shows CC-BY 4.0 models, credited where the app credits them, under "Park
   (Multi-model)" in the Credits sheet: "Oak Trees" by bumstrum, "Simple Park Bench" by Planetrix23,

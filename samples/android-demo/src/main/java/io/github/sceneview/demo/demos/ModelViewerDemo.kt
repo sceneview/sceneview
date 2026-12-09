@@ -546,9 +546,8 @@ internal enum class ModelViewerMode(val label: String, val analyticsMode: String
     Multi("Multi-Model", "multi_model");
 
     companion object {
-        /** Keep launch-tab indices stable; a keyless Park request falls back to Single. */
-        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ModelViewerMode> =
-            if (apiKey == null) listOf(Single) else entries
+        /** Keep launch-tab indices stable. All scenes are available through the proxy. */
+        fun available(): List<ModelViewerMode> = entries
     }
 }
 
@@ -2332,7 +2331,7 @@ private fun MultiModelSection(
     // — [AssetSourceProbe] owns that rule and explains why. The evidence that earned it
     // came from THIS section: on the QA emulator (2026-07-28, key configured) all four
     // slots staged out of `cache/sketchfab/fallback/`, the download endpoint answering
-    // 429, and this section's first cut read `SketchfabConfig.apiKey == null` and
+    // 429, and this section's first cut inferred the origin from key configuration and
     // labelled that exact scene "Streamed (cached)" (#2933).
     //
     // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
@@ -2348,7 +2347,7 @@ private fun MultiModelSection(
     } else {
         AssetSourceProbe.ofAll(
             resolvedFiles = files,
-            hasApiKey = SketchfabConfig.apiKey != null,
+            hasApiKey = SketchfabConfig.isAvailable,
             loaded = allLoaded,
         )
     }

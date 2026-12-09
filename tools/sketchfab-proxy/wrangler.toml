@@ -1,0 +1,14 @@
+name = "sketchfab-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+preview_urls = false
+
+# SKETCHFAB_API_KEY is a Worker secret. Never put its value in this file.
+[[ratelimits]]
+name = "SKETCHFAB_RATE_LIMITER"
+namespace_id = "735502"
+simple = { limit = 60, period = 60 }
+
+[observability]
+enabled = false

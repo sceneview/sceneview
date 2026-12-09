@@ -232,21 +232,6 @@ jobs:
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
         run: bash .claude/scripts/verify-arcore-key.sh
 
-      # Runs on every release path — tag pushes AND `workflow_dispatch` —
-      # see #1909, #2095. The empty/blank `SKETCHFAB_API_KEY` secret silently
-      # broke the Explore tab's carousels + search for every Play Store user
-      # since v4.11.x. This guard fails the build before the AAB ships so the
-      # same regression is loud at CI time, not silent on phones.
-      # `workflow_dispatch` interim builds also reach the Play Store (at least
-      # the `internal` track, and `production` when the track input asks for
-      # it), so they must be guarded too — the earlier tag-only gate let a
-      # broken key through any manually dispatched release.
-      - name: Verify Sketchfab API key wiring (#1909, #2095)
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
-        run: bash .claude/scripts/verify-sketchfab-key.sh
-
       # Firebase (Analytics, Crashlytics, Messaging) for the demo app only. The
       # secret is the base64 of a google-services.json carrying both clients
       # (io.github.sceneview.demo and .demo.qa); it is decoded next to the module
@@ -276,10 +261,6 @@ jobs:
           # Required for Streetscape Geometry / Geospatial / Cloud Anchors demos.
           # See samples/android-demo/build.gradle manifestPlaceholders.
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
-          # Optional. When unset, the Explore tab's Sketchfab gallery silently
-          # falls back to bundled featured models. See
-          # samples/android-demo/.../sketchfab/ for the BuildConfig wiring.
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
         run: |
           build_aab() {
             ./gradlew :samples:android-demo:bundleRelease \

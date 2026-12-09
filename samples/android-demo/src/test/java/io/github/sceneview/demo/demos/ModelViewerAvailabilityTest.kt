@@ -8,7 +8,6 @@ import io.github.sceneview.demo.ui.viewer.ViewerScene
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelViewerAvailabilityTest {
@@ -18,49 +17,43 @@ class ModelViewerAvailabilityTest {
     }
 
     @Test
-    fun `a keyless picker offers no scenes`() {
-        assertTrue(ViewerScene.available(apiKey = null).isEmpty())
-        assertEquals(listOf(ModelViewerMode.Single), ModelViewerMode.available(apiKey = null))
-    }
-
-    @Test
-    fun `a keyed picker offers the Park with its streamed capture`() {
-        assertEquals(listOf(ViewerScene.Park), ViewerScene.available(apiKey = "test-key"))
+    fun `the proxy picker offers Park without a client key`() {
+        assertEquals(listOf(ViewerScene.Park), ViewerScene.available())
         assertEquals(R.drawable.model_picker_park_streamed, ViewerScene.Park.preview)
-        assertEquals(ModelViewerMode.entries, ModelViewerMode.available(apiKey = "test-key"))
+        assertEquals(ModelViewerMode.entries, ModelViewerMode.available())
     }
 
     @Test
-    fun `keyless legacy Park and explicit tab launches open a single model and consume the tab`() {
+    fun `legacy Park and explicit tab launches open Multi and consume the tab`() {
         // Both URI routing and the demo extra use resolveInitialTab before entering the viewer.
         for ((id, tab) in listOf("multi-model" to null, "model-viewer" to "1", "multi-model" to "1")) {
             DemoSettings.initialTab = DeepLinkRouter.resolveInitialTab(id, tab)
             assertEquals(1, DemoSettings.initialTab)
             assertEquals(
-                ModelViewerMode.Single,
-                initialDemoMode(ModelViewerMode.available(apiKey = null), ModelViewerMode.Single),
+                ModelViewerMode.Multi,
+                initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single),
             )
             assertNull("a later catalogue launch must not inherit the Park tab", DemoSettings.initialTab)
         }
     }
 
     @Test
-    fun `a keyed legacy Park launch still opens Multi`() {
+    fun `a legacy Park launch opens Multi without a client key`() {
         DemoSettings.initialTab = DeepLinkRouter.resolveInitialTab("multi-model", null)
         assertEquals(
             ModelViewerMode.Multi,
-            initialDemoMode(ModelViewerMode.available(apiKey = "test-key"), ModelViewerMode.Single),
+            initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single),
         )
         assertNull(DemoSettings.initialTab)
     }
 
     @Test
-    fun `keyless catalogue launches and invalid tabs open a single model`() {
-        for (tab in listOf(null, 0, 1, 2, -1)) {
+    fun `catalogue launches and invalid tabs open a single model`() {
+        for (tab in listOf(null, 0, 2, -1)) {
             DemoSettings.initialTab = tab
             assertEquals(
                 ModelViewerMode.Single,
-                initialDemoMode(ModelViewerMode.available(apiKey = null), ModelViewerMode.Single),
+                initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single),
             )
             assertNull(DemoSettings.initialTab)
         }
