@@ -1,8 +1,5 @@
 package io.github.sceneview.sample.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -68,13 +65,3 @@ object DemoCategoryAccent {
     internal fun darkKeys(): Set<String> = dark.keys
 }
 
-/**
- * Accent for [category], resolved against the current system colour scheme.
- *
- * Use this from a composable that has no `dark` flag of its own; pass
- * `DemoCategoryAccent[category, dark]` where the screen already threads one.
- */
-@Composable
-@ReadOnlyComposable
-fun demoCategoryAccent(category: String): Color =
-    DemoCategoryAccent[category, isSystemInDarkTheme()]
