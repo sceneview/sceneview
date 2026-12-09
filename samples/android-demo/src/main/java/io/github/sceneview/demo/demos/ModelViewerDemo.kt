@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -738,6 +739,7 @@ private fun SingleModelSection(
     }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val arSupported by produceState<Boolean?>(initialValue = homeState?.arSupported, context) {
         var availability = ArCoreApk.getInstance().checkAvailability(context)
         repeat(20) {
@@ -921,7 +923,7 @@ private fun SingleModelSection(
                 humanizeAnimationClipName(
                     animator.getAnimationName(it),
                     it,
-                    fallback = context.getString(R.string.viewer_animation_clip_fallback, it + 1),
+                    fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
                 )
             }
             homeState?.animationNames = animationNames
