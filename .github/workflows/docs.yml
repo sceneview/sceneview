@@ -56,6 +56,8 @@ on:
       - 'CONTRIBUTING.md'
       - 'marketing/codelabs/**'
       - 'samples/web-demo/site/**'
+      - 'sceneview-web/**'
+      - 'gradle/libs.versions.toml'
       - '.github/workflows/requirements/docs*.txt'
       - '.github/workflows/docs.yml'
   release:
@@ -91,7 +93,7 @@ jobs:
       (startsWith(github.event.release.tag_name, 'v') &&
        !startsWith(github.event.release.tag_name, 'v2.'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -120,6 +122,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/prepare-site.py
+
+      # Rebuild `website-static/js/sceneview-web.js` from source on every site
+      # deploy so the hosted /open/ & /view.html 3MF converter and CDN/MCP
+      # consumers never silently serve a stale checked-in bundle.
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Build sceneview-web browser bundle
+        run: ./gradlew :sceneview-web:copyToWebsite --no-daemon --stacktrace
 
       # ── 1. Copy static website (marketing site — root) ─────────────────
       - name: Assemble site root from static HTML
