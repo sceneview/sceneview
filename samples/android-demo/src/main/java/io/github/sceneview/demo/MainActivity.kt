@@ -63,6 +63,7 @@ import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.sponsors.SponsorsScreen
+import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
@@ -662,6 +663,7 @@ internal class OpenedFileDelivery(consumed: Boolean = false) {
 @Composable
 fun SceneViewDemoApp(activity: MainActivity? = null) {
     val navController = rememberNavController()
+    val sponsorsFeed = rememberSponsorsFeed()
     val homeSceneState = remember { HomeModelViewerState() }
     // One read, at the root, of "is this device/session allowed to animate" — the
     // system animator scale, QA mode and inspection mode all answer it. Everything
@@ -814,6 +816,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     RootScreen(
+                        sponsorsFeed = sponsorsFeed,
                         homeSceneState = homeSceneState,
                         sceneActive = transition.targetState == EnterExitState.Visible,
                         onDemoClick = { id ->
@@ -826,7 +829,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
             }
             composable("sponsors") {
-                SponsorsScreen(onBack = { navController.popBackStack() })
+                val feed by sponsorsFeed.collectAsState()
+                SponsorsScreen(feed = feed, onBack = { navController.popBackStack() })
             }
             composable(
                 route = "demo/{id}?model={model}&answer={answer}",

@@ -1,2 +1,2 @@
 <!-- category: Added -->
-- **Android demo adds a Sponsors screen.** Open Sponsors from About to see SceneView’s Gold and Silver sponsors or become a sponsor on Open Collective. The last downloaded list stays available offline.
+- **Android demo credits Gold and Silver sponsors in About.** The Sponsors entry appears when at least one sponsor is listed. It shows their names, logos and website links, with Gold first. The last downloaded list stays available offline.

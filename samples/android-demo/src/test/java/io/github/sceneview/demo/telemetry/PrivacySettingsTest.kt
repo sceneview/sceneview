@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.AboutTabContent
 import org.junit.Assert.assertEquals
@@ -64,7 +65,14 @@ class PrivacySettingsTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
-                    Surface { AboutTabContent(onSupportClick = {}, onSponsorsClick = {}, onWhatsNewClick = {}) }
+                    Surface {
+                        AboutTabContent(
+                            sponsorsFeed = SponsorsFeed(),
+                            onSupportClick = {},
+                            onSponsorsClick = {},
+                            onWhatsNewClick = {},
+                        )
+                    }
                 }
             }
         }

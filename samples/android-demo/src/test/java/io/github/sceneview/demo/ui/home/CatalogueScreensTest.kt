@@ -32,7 +32,9 @@ import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.sceneview.demo.isArDemo
+import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
@@ -71,17 +73,19 @@ class CatalogueScreensTest {
         var team by mutableStateOf(false)
         var whatsNewOpens = 0
         val demos = ALL_DEMOS.filterNot { it.isArDemo }
+        val sponsorsFeed = MutableStateFlow(SponsorsFeed())
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         when (screen) {
-                            Screen.Scene -> RootScreen(onDemoClick = {}, onSponsorsClick = {})
+                            Screen.Scene -> RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = sponsorsFeed)
                             Screen.Home -> HomeScreen(
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
                             )
                             Screen.About -> AboutTabContent(
+                                sponsorsFeed = sponsorsFeed.value,
                                 onSupportClick = {},
                                 onSponsorsClick = {},
                                 onWhatsNewClick = { whatsNewOpens++ },

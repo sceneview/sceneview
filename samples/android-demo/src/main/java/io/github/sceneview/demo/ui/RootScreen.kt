@@ -110,10 +110,13 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
+import io.github.sceneview.demo.sponsors.SponsorsFeed
+import io.github.sceneview.demo.sponsors.shouldShowSponsorsEntry
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
@@ -155,9 +158,10 @@ import io.github.sceneview.sample.common.update.UpdatePromptController
  * Demo routes remain owned by the NavHost, including deep links and notifications.
  */
 @Composable
-fun RootScreen(
+internal fun RootScreen(
     onDemoClick: (String) -> Unit,
     onSponsorsClick: () -> Unit,
+    sponsorsFeed: StateFlow<SponsorsFeed>,
     updatePrompt: UpdatePromptController? = null,
     homeSceneState: HomeModelViewerState = remember { HomeModelViewerState() },
     sceneActive: Boolean = true,
@@ -560,6 +564,7 @@ fun RootScreen(
                     onSessionActiveChange = { arSessionActive = it },
                 )
                 RootTab.About -> AboutTabContent(
+                    sponsorsFeed = sponsorsFeed.collectAsState().value,
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
                     onSponsorsClick = onSponsorsClick,
@@ -669,6 +674,7 @@ internal fun Context.openAboutLink(url: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AboutTabContent(
+    sponsorsFeed: SponsorsFeed,
     onSupportClick: () -> Unit,
     onSponsorsClick: () -> Unit,
     onWhatsNewClick: () -> Unit,
@@ -734,12 +740,15 @@ internal fun AboutTabContent(
             modifier = Modifier.testTag("about-whats-new"),
         )
         AboutSupportCard(onSupportInApp = onSupportClick)
-        AboutActionRow(
-            icon = Icons.Outlined.Groups,
-            title = stringResource(R.string.sponsors_title),
-            external = false,
-            onClick = onSponsorsClick,
-        )
+        // The Play build sells donations in-app. Show this entry only to credit existing sponsors.
+        if (shouldShowSponsorsEntry(sponsorsFeed)) {
+            AboutActionRow(
+                icon = Icons.Outlined.Groups,
+                title = stringResource(R.string.sponsors_title),
+                external = false,
+                onClick = onSponsorsClick,
+            )
+        }
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)

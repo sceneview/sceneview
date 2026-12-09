@@ -7,8 +7,6 @@ import java.io.StringReader
 import java.net.URI
 import java.net.URISyntaxException
 
-private const val DEFAULT_SPONSOR_URL = "https://opencollective.com/sceneview/contribute"
-
 internal enum class SponsorTier { Gold, Silver }
 
 internal data class Sponsor(
@@ -20,25 +18,25 @@ internal data class Sponsor(
 
 internal data class SponsorsFeed(
     val sponsors: List<Sponsor> = emptyList(),
-    val becomeSponsorUrl: String = DEFAULT_SPONSOR_URL,
 )
+
+// The parser keeps only named Gold and Silver sponsors.
+internal fun shouldShowSponsorsEntry(feed: SponsorsFeed): Boolean = feed.sponsors.isNotEmpty()
 
 /** A null result keeps the previous feed. A valid empty list replaces it. */
 internal fun parseSponsorsFeed(body: String): SponsorsFeed? = try {
     JsonReader(StringReader(body)).use { reader ->
         var version: String? = null
         var sponsors: List<Sponsor>? = null
-        var becomeSponsorUrl = DEFAULT_SPONSOR_URL
         reader.readFields { field ->
             when (field) {
                 "version" -> version = reader.readString(JsonToken.NUMBER)
-                "becomeSponsorUrl" -> becomeSponsorUrl = httpsUrl(reader.readString()) ?: DEFAULT_SPONSOR_URL
                 "sponsors" -> sponsors = reader.readSponsors()
                 else -> reader.skipValue()
             }
         }
         if (reader.peek() != JsonToken.END_DOCUMENT || version != "1") return@use null
-        sponsors?.let { SponsorsFeed(it, becomeSponsorUrl) }
+        sponsors?.let(::SponsorsFeed)
     }
 } catch (_: IOException) {
     null
@@ -75,8 +73,8 @@ private fun JsonReader.readSponsor(): Sponsor? {
                 "silver" -> SponsorTier.Silver
                 else -> null
             }
-            "logo" -> logo = httpsUrl(readString())
-            "url" -> url = httpsUrl(readString())
+            "logo" -> logo = httpsUri(readString())?.toString()
+            "url" -> url = httpsUri(readString())?.takeUnless { it.isFundingPage() }?.toString()
             else -> skipValue()
         }
     }
@@ -99,11 +97,24 @@ private fun JsonReader.readString(token: JsonToken = JsonToken.STRING): String? 
     return null
 }
 
-private fun httpsUrl(raw: String?): String? = raw?.takeIf { value ->
-    try {
-        val uri = URI(value)
-        uri.scheme.equals("https", ignoreCase = true) && uri.host != null
-    } catch (_: URISyntaxException) {
-        false
-    }
+private fun httpsUri(raw: String?): URI? = try {
+    raw?.let(::URI)?.takeIf { it.scheme.equals("https", ignoreCase = true) && it.host != null }
+} catch (_: URISyntaxException) {
+    null
 }
+
+// The curated url field is for a sponsor's website. Drop known fundraising destinations
+// if they are accidentally published there. Its name and logo can still be displayed.
+private fun URI.isFundingPage(): Boolean {
+    val domain = host.lowercase().trimEnd('.')
+    val segments = path.lowercase().split('/').filter { it.isNotEmpty() }
+    return fundingDomains.any { domain == it || domain.endsWith(".$it") } ||
+        segments.any { it.substringBefore('.') in donationPaths } ||
+        (domain.removePrefix("www.") == "github.com" && segments.firstOrNull() == "sponsors") ||
+        (domain in sceneViewDomains && segments in sceneViewFundingPaths)
+}
+
+private val fundingDomains = setOf("opencollective.com", "ko-fi.com", "buymeacoffee.com", "paypal.me")
+private val donationPaths = setOf("donate", "donation", "donations")
+private val sceneViewDomains = setOf("sceneview.dev", "www.sceneview.dev", "sceneview.github.io")
+private val sceneViewFundingPaths = setOf(listOf("sponsors"), listOf("sponsors.html"), listOf("go", "sponsor"))

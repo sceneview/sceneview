@@ -2,7 +2,6 @@ package io.github.sceneview.demo.sponsors
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,8 +22,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -42,13 +37,11 @@ import io.github.sceneview.demo.ui.ScrollAwareTopBar
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import io.github.sceneview.demo.ui.openAboutLink
 
+/** Donations in the Play build use in-app billing. Only sponsor websites may be opened here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SponsorsScreen(onBack: () -> Unit) {
+internal fun SponsorsScreen(feed: SponsorsFeed, onBack: () -> Unit) {
     val context = LocalContext.current
-    val feed by produceState<SponsorsFeed?>(null, context) {
-        SponsorsRepository(context.cacheDir).load().collect { value = it }
-    }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -64,42 +57,25 @@ internal fun SponsorsScreen(onBack: () -> Unit) {
             )
         },
     ) { insets ->
-        val current = feed
-        if (current == null) {
-            Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(insets),
-                contentPadding = PaddingValues(SceneViewTokens.Space.md),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            ) {
-                if (current.sponsors.isEmpty()) {
-                    item {
-                        Text(stringResource(R.string.sponsors_empty), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                current.sponsors.groupBy { it.tier }.forEach { (tier, sponsors) ->
-                    item {
-                        val title = when (tier) {
-                            SponsorTier.Gold -> R.string.sponsors_gold
-                            SponsorTier.Silver -> R.string.sponsors_silver
-                        }
-                        Text(
-                            text = stringResource(title),
-                            modifier = Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    items(sponsors) { sponsor -> SponsorRow(sponsor, onOpenLink = context::openAboutLink) }
-                }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(insets),
+            contentPadding = PaddingValues(SceneViewTokens.Space.md),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            feed.sponsors.groupBy { it.tier }.forEach { (tier, sponsors) ->
                 item {
-                    Button(onClick = { context.openAboutLink(current.becomeSponsorUrl) }) {
-                        Text(stringResource(R.string.sponsors_join))
+                    val title = when (tier) {
+                        SponsorTier.Gold -> R.string.sponsors_gold
+                        SponsorTier.Silver -> R.string.sponsors_silver
                     }
+                    Text(
+                        text = stringResource(title),
+                        modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
+                items(sponsors) { sponsor -> SponsorRow(sponsor, onOpenLink = context::openAboutLink) }
             }
         }
     }

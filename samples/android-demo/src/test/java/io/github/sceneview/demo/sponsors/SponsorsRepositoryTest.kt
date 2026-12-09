@@ -22,7 +22,7 @@ class SponsorsRepositoryTest {
     private val cached = requireNotNull(parseSponsorsFeed(published))
     private val empty = """{"version":1,"sponsors":[]}"""
 
-    private suspend fun load(url: String) = SponsorsRepository(folder.root, url).load().toList()
+    private suspend fun load(url: String) = SponsorsRepository({ folder.root }, url).load().toList()
 
     @Test fun `a fresh disk cache survives reopening and a valid empty refresh removes sponsors`() = runBlocking {
         MockWebServer().use { server ->
@@ -62,7 +62,7 @@ class SponsorsRepositoryTest {
         assertEquals(listOf(cached), load(offlineUrl))
     }
 
-    @Test fun `a first visit without a valid response shows the empty state`() = runBlocking {
+    @Test fun `a first visit without a valid response yields an empty feed`() = runBlocking {
         val offlineUrl = MockWebServer().use { server ->
             server.start()
             val url = server.url("/sponsors.json").toString()

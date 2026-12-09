@@ -3,6 +3,4 @@
     <string name="sponsors_title">Sponsors</string>
     <string name="sponsors_gold">Gold</string>
     <string name="sponsors_silver">Silver</string>
-    <string name="sponsors_empty">SceneView has no Silver or Gold sponsor yet.</string>
-    <string name="sponsors_join">Become a sponsor</string>
 </resources>

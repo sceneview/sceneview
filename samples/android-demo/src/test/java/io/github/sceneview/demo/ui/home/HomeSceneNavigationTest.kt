@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,9 +24,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.sponsors.SponsorsScreen
+import io.github.sceneview.demo.sponsors.parseSponsorsFeed
+import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.RootScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -49,23 +55,27 @@ class HomeSceneNavigationTest {
         }
     }
 
-    private fun setUp() {
+    private fun setUp(feed: StateFlow<SponsorsFeed>? = null) {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
                     back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
                     val nav = rememberNavController()
+                    val sponsorsFeed = feed ?: rememberSponsorsFeed()
                     val state = remember { HomeModelViewerState() }
                     NavHost(nav, startDestination = "list") {
                         composable("list") {
                             RootScreen(
+                                sponsorsFeed = sponsorsFeed,
                                 homeSceneState = state,
                                 sceneActive = false,
                                 onDemoClick = { nav.navigate("demo/$it") },
                                 onSponsorsClick = { nav.navigate("sponsors") },
                             )
                         }
-                        composable("sponsors") { SponsorsScreen(onBack = { nav.popBackStack() }) }
+                        composable("sponsors") {
+                            SponsorsScreen(feed = sponsorsFeed.collectAsState().value, onBack = { nav.popBackStack() })
+                        }
                         composable("demo/{id}") { entry ->
                             Column {
                                 Text("Opened ${entry.arguments?.getString("id")}")
@@ -78,20 +88,49 @@ class HomeSceneNavigationTest {
         }
     }
 
-    @Test fun `About opens the empty Sponsors screen and Back returns to its entry`() {
+    @Test fun `About opens cached sponsors and Back returns to the entry`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        File(context.cacheDir, "sponsors-v1.json").writeText("""{"version":1,"sponsors":[]}""")
+        val website = "https://example.org/north"
+        File(context.cacheDir, "sponsors-v1.json").writeText(
+            """{"version":1,"sponsors":[{"name":"North","tier":"gold","url":"$website"}]}""",
+        )
         setUp()
         rule.onNodeWithText("About").performClick()
-        rule.onNodeWithText("Sponsors").performScrollTo().performClick()
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("Become a sponsor").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("Sponsors").fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("SceneView has no Silver or Gold sponsor yet.").assertIsDisplayed()
-        rule.onNodeWithText("Become a sponsor").assertIsDisplayed().performClick()
-        assertEquals("https://opencollective.com/sceneview/contribute", shadowOf(context).nextStartedActivity.dataString)
+        rule.onNodeWithText("Sponsors").performScrollTo().performClick()
+        rule.onNodeWithText("Gold").assertIsDisplayed()
+        rule.onNodeWithText("Become a sponsor").assertDoesNotExist()
+        rule.onNodeWithText("North").assertIsDisplayed().performClick()
+        assertEquals(website, shadowOf(context).nextStartedActivity.dataString)
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithText("Sponsors").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `an empty feed hides the entry and an empty refresh clears an open screen`() {
+        val feed = MutableStateFlow(SponsorsFeed())
+        setUp(feed)
+        rule.onNodeWithText("About").performClick()
+        rule.onNodeWithTag("about-whats-new").assertExists()
+        rule.onNodeWithText("Sponsors").assertDoesNotExist()
+
+        rule.runOnIdle {
+            feed.value = requireNotNull(parseSponsorsFeed(
+                """{"version":1,"sponsors":[{"name":"South","tier":"silver"}]}""",
+            ))
+        }
+        rule.onNodeWithText("Sponsors").performScrollTo().performClick()
+        rule.onNodeWithText("Silver").assertIsDisplayed()
+        rule.onNodeWithText("South").assertIsDisplayed()
+        rule.runOnIdle { feed.value = SponsorsFeed() }
+        rule.onNodeWithText("South").assertDoesNotExist()
+        rule.onNodeWithText("Silver").assertDoesNotExist()
+        rule.onNodeWithText("Become a sponsor").assertDoesNotExist()
+        rule.onNodeWithText("SceneView has no Silver or Gold sponsor yet.").assertDoesNotExist()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithTag("about-whats-new").assertExists()
+        rule.onNodeWithText("Sponsors").assertDoesNotExist()
     }
 
     @Test fun `Samples opens the catalogue and system Back returns to the scene with tabs`() {

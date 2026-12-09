@@ -1,12 +1,19 @@
 package io.github.sceneview.demo.sponsors
 
 import android.util.AtomicFile
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.writeText
 import io.github.sceneview.demo.sources.readBoundedBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
@@ -16,15 +23,25 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** About and Sponsors share a refresh while either destination is visible. */
+@Composable
+internal fun rememberSponsorsFeed(): StateFlow<SponsorsFeed> {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    return remember(context, scope) {
+        SponsorsRepository(cacheDir = { context.cacheDir }).load()
+            .stateIn(scope, SharingStarted.WhileSubscribed(), SponsorsFeed())
+    }
+}
+
 internal class SponsorsRepository(
-    cacheDir: File,
+    private val cacheDir: () -> File,
     private val feedUrl: String = "https://sceneview.dev/assets/data/sponsors.json",
 ) {
-    private val file = AtomicFile(File(cacheDir, "sponsors-v1.json"))
-
     /** Serve the last good response immediately, including while refreshing an expired copy. */
     fun load(): Flow<SponsorsFeed> = flow {
         refreshLock.withLock {
+            val file = AtomicFile(File(cacheDir(), "sponsors-v1.json"))
             val cached = try {
                 file.openRead().use { input ->
                     if (input.channel.size() in 1..MAX_FEED_BYTES) {
