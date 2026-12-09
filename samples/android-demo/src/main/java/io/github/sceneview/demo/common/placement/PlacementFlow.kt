@@ -70,9 +70,20 @@ enum class PlacementBackAction {
     LEAVE_DEMO,
 }
 
-/** Pure back-ladder rung. See [PlacementBackAction]. */
-fun placementBackAction(phase: PlacementFlowPhase): PlacementBackAction = when (phase) {
-    PlacementFlowPhase.PLACING -> PlacementBackAction.RETURN_TO_CHOOSER
+/**
+ * Pure back-ladder rung. See [PlacementBackAction].
+ *
+ * [handoff] is true when the camera was opened by another screen's "View in AR" (or "Open
+ * with SceneView") with the model already chosen. The user never saw the chooser on that
+ * path, so Back returns to the screen they came from — the viewer — rather than to a
+ * chooser they never opened (#5572).
+ */
+fun placementBackAction(
+    phase: PlacementFlowPhase,
+    handoff: Boolean = false,
+): PlacementBackAction = when (phase) {
+    PlacementFlowPhase.PLACING ->
+        if (handoff) PlacementBackAction.LEAVE_DEMO else PlacementBackAction.RETURN_TO_CHOOSER
     PlacementFlowPhase.CHOOSING -> PlacementBackAction.LEAVE_DEMO
 }
 
