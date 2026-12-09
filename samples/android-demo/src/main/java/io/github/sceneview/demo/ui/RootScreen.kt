@@ -880,11 +880,6 @@ private fun AboutIdentity() {
     }
 }
 
-/**
- * Google Play policy keeps external donation links away from in-app purchases. About opens the
- * Play donation sheet. Only that sheet offers Open Collective and GitHub Sponsors, when Play
- * cannot take a donation and there is no outstanding purchase outcome.
- */
 @Composable
 private fun AboutSupportCard(onSupportClick: () -> Unit) {
     Surface(
@@ -929,7 +924,7 @@ private fun AboutSupportCard(onSupportClick: () -> Unit) {
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
             ) {
                 Text(
-                    text = stringResource(R.string.about_support_in_app),
+                    text = stringResource(R.string.support_sheet_title),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

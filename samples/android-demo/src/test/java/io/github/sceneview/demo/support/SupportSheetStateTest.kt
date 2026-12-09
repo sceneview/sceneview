@@ -84,7 +84,7 @@ class SupportSheetStateTest {
     }
 
     @Test
-    fun `both unsupported billing responses use the fallback`() {
+    fun `both unsupported billing responses mark Play unavailable`() {
         assertTrue(supportBillingUnavailable(BillingResponseCode.BILLING_UNAVAILABLE))
         assertTrue(supportBillingUnavailable(BillingResponseCode.FEATURE_NOT_SUPPORTED))
         assertFalse(supportBillingUnavailable(BillingResponseCode.ERROR))

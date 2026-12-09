@@ -31,9 +31,6 @@ internal class SupportPromptAnalyticsSession(
         storeOpened = true
     }
 
-    /** A successfully opened donation page keeps the entry source of this sheet. */
-    fun externalDonationOpened(channel: DonationChannel) = close(channel.result)
-
     /** An explicit answer wins over an earlier visit to the Play sheet. */
     fun close(result: SupportResult? = null) {
         if (!shown || closed) return

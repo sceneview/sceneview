@@ -173,10 +173,13 @@ class MainActivity : ComponentActivity() {
             TeamCard.resetForQa()
         }
         if (savedInstanceState == null) TeamCard.onSessionStart()
-        SupportBilling.connect(this)
+        val donationBilling = (application as DemoApplication).donationBilling
+        donationBilling?.connect(this)
         // `--es support_qa prompt|ready|unavailable|thanks|pending` (debug builds only): show the interstitial
-        // now, optionally in its after-purchase state, so captures need no real purchase.
-        if (BuildConfig.DEBUG && savedInstanceState == null) applySupportQa(intent?.getStringExtra("support_qa"))
+        // now. Play installs can preview the purchase states without making a donation.
+        if (BuildConfig.DEBUG && savedInstanceState == null) {
+            applySupportQa(intent?.getStringExtra("support_qa"), donationBilling)
+        }
         // Debug builds only: pinches and double taps played from `adb shell am broadcast` (QaGestures).
         QaGestures.install(this)
         // Usage statistics + push (demo app only). A no-op in a build without a Firebase config,
@@ -1098,14 +1101,14 @@ fun PlaceholderDemo(id: String, onBack: () -> Unit) {
 }
 
 /** Debug QA ingress for the Support sheet — see the `support_qa` extra in [MainActivity.onCreate]. */
-private fun applySupportQa(value: String?) {
-    SupportBilling.qaPrices = null
-    SupportBilling.qaUnavailable = false
-    SupportBilling.clearOutcome()
+private fun applySupportQa(value: String?, billing: SupportBilling?) {
+    billing?.qaPrices = null
+    billing?.qaUnavailable = false
+    billing?.clearOutcome()
     when (value) {
         "prompt" -> SupportPrompt.forceShow()
         "ready" -> {
-            SupportBilling.qaPrices = mapOf(
+            billing?.qaPrices = mapOf(
                 "support_tiny" to "$0.99",
                 "support_small" to "$2.99",
                 "support_medium" to "$9.99",
@@ -1114,16 +1117,16 @@ private fun applySupportQa(value: String?) {
             SupportPrompt.forceShow()
         }
         "unavailable" -> {
-            SupportBilling.qaUnavailable = true
+            billing?.qaUnavailable = true
             SupportPrompt.forceShow()
         }
         "thanks" -> {
             SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Thanks)
+            billing?.forceOutcome(SupportBilling.Outcome.Thanks)
         }
         "pending" -> {
             SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Pending)
+            billing?.forceOutcome(SupportBilling.Outcome.Pending)
         }
     }
 }

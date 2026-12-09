@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.ui.home
 
 import android.graphics.Bitmap
-import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -18,7 +17,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -40,13 +39,11 @@ import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
 import io.github.sceneview.demo.ui.ArLauncherScreen
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -56,7 +53,7 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-notnight-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CatalogueScreensTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val rule = createComposeRule()
 
     @Before fun initialiseWorkManager() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -69,27 +66,10 @@ class CatalogueScreensTest {
     @Test @Config(qualifiers = "w411dp-h891dp-night-xhdpi")
     fun dark() = checkScreens(true)
 
-    @Test
-    fun aboutOpensThePlayDonationSheetWithoutExternalDonationLinks() {
-        var playSheetOpens = 0
-        rule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                SceneViewDemoTheme {
-                    AboutTabContent(onSupportClick = { playSheetOpens++ }, onWhatsNewClick = {})
-                }
-            }
-        }
-        val activity = shadowOf(rule.activity)
-        rule.onNodeWithText("Donate on Open Collective").assertDoesNotExist()
-        rule.onNodeWithText("Donate on GitHub Sponsors").assertDoesNotExist()
-        rule.onNodeWithText("Donate via Google Play").performScrollTo().assertIsDisplayed().performClick()
-        assertEquals(1, playSheetOpens)
-        assertNull(activity.nextStartedActivity)
-    }
-
     private fun checkScreens(dark: Boolean) {
         var screen by mutableStateOf(Screen.Scene)
         var team by mutableStateOf(false)
+        var sheetOpens = 0
         var whatsNewOpens = 0
         val demos = ALL_DEMOS.filterNot { it.isArDemo }
         rule.setContent {
@@ -102,7 +82,7 @@ class CatalogueScreensTest {
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
                             )
-                            Screen.About -> AboutTabContent(onSupportClick = {}, onWhatsNewClick = { whatsNewOpens++ })
+                            Screen.About -> AboutTabContent(onSupportClick = { sheetOpens++ }, onWhatsNewClick = { whatsNewOpens++ })
                             Screen.Ar -> ArLauncherScreen(
                                 availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                                 cameraGranted = true,
@@ -147,6 +127,8 @@ class CatalogueScreensTest {
         rule.onNodeWithTag("about-whats-new").assertIsDisplayed().performClick()
         assertEquals(1, whatsNewOpens)
         capture("about", dark)
+        rule.onNodeWithText("Donate to SceneView").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, sheetOpens)
         // Decode the visible AR pictures before capture, so the render is not a loading frame.
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
         runBlocking {

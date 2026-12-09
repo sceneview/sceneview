@@ -15,9 +15,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -35,7 +34,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
+import io.github.sceneview.demo.DemoApplication
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.DemoAnalytics
@@ -48,20 +49,24 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 
-/** The sheet and its body: local prices, saved selection, fallback, exits and a persistent thank-you. */
+/** The sheet and its body: install sources, local prices, saved selection, exits and a persistent thank-you. */
 @RunWith(RobolectricTestRunner::class)
 @Config(
     sdk = [34], qualifiers = "w360dp-h800dp-notnight-xhdpi",
@@ -115,7 +120,7 @@ class SupportSheetTest {
                             inFlight = null,
                             outcome = null,
                             onTierClick = launches::add,
-                            onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                            onNotNow = {}, onOptOut = {}, onDone = {},
                         )
                     }
                 }
@@ -159,7 +164,6 @@ class SupportSheetTest {
                         prices = mapOf("support_small" to "R$ 4,99"),
                         inFlight = null, outcome = null,
                         onTierClick = { launched = it },
-                        onExternalDonationClick = {},
                         onNotNow = {}, onOptOut = {}, onDone = {},
                     )
                 }
@@ -178,185 +182,41 @@ class SupportSheetTest {
     }
 
     @Test
-    fun externalLinksAppearOnlyOncePlayIsUnavailable() {
-        val availability = mutableStateOf(SupportBilling.Availability.Connecting)
-        val links = mutableListOf<DonationChannel>()
+    fun playInstallKeepsExternalLinksHiddenWhenBillingBecomesUnavailable() {
+        setInstaller("com.android.vending")
         var notNow = 0
         var never = 0
         rule.setContent {
             SceneViewDemoTheme {
-                Surface {
-                    SupportSheetContent(
-                        mode = SupportSheetMode.Prompt,
-                        availability = availability.value,
-                        prices = prices,
-                        inFlight = null,
-                        outcome = null,
-                        onTierClick = {},
-                        onExternalDonationClick = links::add,
-                        onNotNow = { notNow++ }, onOptOut = { never++ }, onDone = {},
-                    )
-                }
+                SupportSheet(mode = SupportSheetMode.Prompt, onDismiss = { notNow++ }, onOptOut = { never++ })
             }
         }
-        rule.onNodeWithText("Loading Google Play donation amounts…").assertIsDisplayed()
         assertNoExternalDonationLinks()
-        rule.runOnIdle { availability.value = SupportBilling.Availability.Unavailable }
+        ShadowSupportBillingClient.launchCode = BillingResponseCode.BILLING_UNAVAILABLE
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        rule.onNodeWithText("Donations through Google Play are unavailable right now.").assertIsDisplayed()
         rule.onNodeWithText("Tiny donation").assertDoesNotExist()
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertIsDisplayed()
-        rule.onNodeWithText("Donating in the app unlocks nothing. Every feature stays free.").assertIsDisplayed()
-        capture("unavailable")
-        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed().performClick()
-        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed().performClick()
+        assertNoExternalDonationLinks()
+        capture("unavailable", rule.onNode(isDialog()))
         rule.onNodeWithText("Not now").performScrollTo().performClick()
         rule.onNodeWithText("Don't ask again").performScrollTo().performClick()
-        assertEquals(listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors), links)
         assertEquals(1, notNow)
         assertEquals(1, never)
-        rule.runOnIdle { availability.value = SupportBilling.Availability.Ready }
-        rule.onNodeWithText("Donate $0.99 via Google Play").assertExists()
-        assertNoExternalDonationLinks()
     }
 
     @Test
-    fun failedPlayDonationNeverOffersAnotherPaymentChannel() {
-        showAboutSheet()
-        ShadowSupportBillingClient.launchCode = BillingResponseCode.ERROR
-        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
-        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
-        ShadowSupportBillingClient.launchCode = BillingResponseCode.BILLING_UNAVAILABLE
-        ShadowSupportBillingClient.ownedCode = BillingResponseCode.SERVICE_DISCONNECTED
-        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
-        assertNoExternalDonationLinks()
+    @Config(sdk = [28])
+    fun legacyPlayInstallerIsReadOncePerProcess() {
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        app.packageManager.setInstallerPackageName(app.packageName, "com.android.vending")
+        assertSame(SupportBilling, app.donationBilling)
+        app.packageManager.setInstallerPackageName(app.packageName, null)
+        assertSame(SupportBilling, app.donationBilling)
     }
 
-    @Test
-    fun readyWithoutAPriceUsesTheSameFallbackAndPurchaseHistoryAsUnavailablePlay() {
-        val marked = mutableStateOf(false)
-        val checkout = mutableStateOf<String?>(null)
-        val reconciling = mutableStateOf(false)
-        rule.setContent {
-            SceneViewDemoTheme {
-                SupportSheetContent(
-                    mode = SupportSheetMode.About,
-                    availability = SupportBilling.Availability.Ready,
-                    prices = mapOf(SupportTier.Tiny.productId to " "),
-                    inFlight = checkout.value, outcome = null, isReconciling = reconciling.value,
-                    needsReconciliation = marked.value,
-                    onTierClick = {}, onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
-                )
-            }
-        }
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
-        rule.onNodeWithText("Donate on Open Collective").assertExists()
-        rule.onNodeWithText("Donate on GitHub Sponsors").assertExists()
-        rule.runOnIdle { checkout.value = SupportTier.Tiny.productId }
-        assertNoExternalDonationLinks()
-        rule.runOnIdle {
-            checkout.value = null
-            reconciling.value = true
-        }
-        assertNoExternalDonationLinks()
-        rule.runOnIdle {
-            reconciling.value = false
-            marked.value = true
-        }
-        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
-        assertNoExternalDonationLinks()
-    }
-
-    @Test
-    fun disconnectAfterCheckoutClosesLeavesPurchaseHistoryOnReopening() {
-        val visible = showAboutSheet()
-        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
-        rule.onNode(isDialog()).performTouchInput { click(Offset(1f, 1f)) }
-        rule.runOnIdle {
-            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.SERVICE_DISCONNECTED), null)
-            ShadowSupportBillingClient.connectionCode = BillingResponseCode.BILLING_UNAVAILABLE
-            visible.value = true
-        }
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
-        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
-        assertNoExternalDonationLinks()
-    }
-
-    @Test
-    fun aConsumptionWarningCannotEnableCheckoutWhileAnotherTokenIsPending() {
-        showAboutSheet()
-        rule.runOnIdle {
-            ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
-            ShadowSupportBillingClient.owned = listOf(supportPurchase(), supportPurchase(pending = true, token = "pending"))
-            SupportBilling.connect(ApplicationProvider.getApplicationContext())
-        }
-        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
-        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsNotEnabled()
-        rule.onNodeWithText("Tiny donation").assertIsNotEnabled()
-        assertNoExternalDonationLinks()
-    }
-
-    @Test fun delayedOwnedPurchaseAtLaunchKeepsLinksHidden() = checkDelayedRecovery(atLaunch = true)
-
-    @Test fun delayedOwnedPurchaseInCallbackKeepsLinksHidden() = checkDelayedRecovery(atLaunch = false)
-
-    private fun checkDelayedRecovery(atLaunch: Boolean) {
-        showAboutSheet()
-        lateinit var finishOwnedQuery: () -> Unit
-        lateinit var finishConsumption: () -> Unit
-        ShadowSupportBillingClient.detailsCode = BillingResponseCode.ERROR
-        ShadowSupportBillingClient.owned = listOf(supportPurchase())
-        ShadowSupportBillingClient.deliverOwned = { finishOwnedQuery = it }
-        ShadowSupportBillingClient.deliverConsumption = { finishConsumption = it }
-        if (atLaunch) ShadowSupportBillingClient.launchCode = BillingResponseCode.ITEM_ALREADY_OWNED
-        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
-        if (!atLaunch) rule.runOnIdle {
-            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.ITEM_ALREADY_OWNED), null)
-        }
-
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
-        assertNoExternalDonationLinks()
-        rule.runOnIdle { finishOwnedQuery() }
-        assertNoExternalDonationLinks()
-        rule.runOnIdle { finishConsumption() }
-        rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
-        assertNoExternalDonationLinks()
-    }
-
-    @Test
-    fun reopeningAboutKeepsThePurchaseWarningUntilPlayConfirmsNothingIsOwned() {
-        val visible = showAboutSheet()
-        ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
-        rule.runOnIdle {
-            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.OK), mutableListOf(supportPurchase()))
-        }
-        val warning = rule.onNodeWithText("Check your Google Play purchase history", substring = true)
-        warning.assertExists()
-        rule.onNode(isDialog()).performTouchInput { click(Offset(1f, 1f)) }
-        warning.assertDoesNotExist()
-
-        ShadowSupportBillingClient.detailsCode = BillingResponseCode.ERROR
-        ShadowSupportBillingClient.ownedCode = BillingResponseCode.SERVICE_UNAVAILABLE
-        rule.runOnIdle { visible.value = true }
-        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
-        warning.assertExists()
-        assertNoExternalDonationLinks()
-
-        ShadowSupportBillingClient.ownedCode = BillingResponseCode.OK
-        rule.runOnIdle { SupportBilling.connect(ApplicationProvider.getApplicationContext()) }
-        warning.assertDoesNotExist()
-        rule.onNodeWithText("Donate on Open Collective").assertExists()
-        rule.onNodeWithText("Donate on GitHub Sponsors").assertExists()
-    }
-
-    private fun showAboutSheet(): MutableState<Boolean> {
-        val visible = mutableStateOf(true)
-        rule.setContent {
-            SceneViewDemoTheme {
-                if (visible.value) SupportSheet(mode = SupportSheetMode.About, onDismiss = { visible.value = false })
-            }
-        }
-        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed().assertIsEnabled()
-        return visible
+    private fun setInstaller(installer: String?) {
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        shadowOf(app.packageManager).setInstallSourceInfo(app.packageName, null, null, null, installer, null, 0)
     }
 
     private fun assertNoExternalDonationLinks() {
@@ -376,7 +236,7 @@ class SupportSheetTest {
                         availability = SupportBilling.Availability.Ready,
                         prices = prices, inFlight = null, outcome = outcome.value,
                         onTierClick = { outcome.value = SupportBilling.Outcome.Thanks },
-                        onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = { done++ },
+                        onNotNow = {}, onOptOut = {}, onDone = { done++ },
                     )
                 }
             }
@@ -406,7 +266,7 @@ class SupportSheetTest {
                     availability = SupportBilling.Availability.Ready,
                     prices = prices, inFlight = null, outcome = null,
                     onTierClick = { launched = it },
-                    onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                    onNotNow = {}, onOptOut = {}, onDone = {},
                 )
             }
         }
@@ -432,7 +292,7 @@ class SupportSheetTest {
                             mode = SupportSheetMode.Prompt,
                             availability = SupportBilling.Availability.Ready,
                             prices = longPrices, inFlight = null, outcome = null,
-                            onTierClick = {}, onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                            onTierClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
                         )
                     }
                 }
@@ -467,7 +327,7 @@ class SupportSheetTest {
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithText("Done").assertDoesNotExist()
         assertEquals(1, dismissed.value)
-        assertEquals(SupportBilling.Outcome.Failed, SupportBilling.outcome)
+        assertNull(SupportBilling.outcome)
     }
 
     @Test
@@ -494,6 +354,7 @@ class SupportSheetTest {
     }
 
     private fun showThanksSheet(): MutableState<Int> {
+        setInstaller("com.android.vending")
         val dismissed = mutableStateOf(0)
         val visible = mutableStateOf(true)
         SupportBilling.qaPrices = prices
@@ -512,8 +373,7 @@ class SupportSheetTest {
     }
 
     @Test
-    fun unavailableWithoutBrowserShowsTheUrlAndKeepsTheSheetOpen() {
-        SupportBilling.qaUnavailable = true
+    fun externalInstallWithoutBrowserShowsTheUrlAndKeepsTheSheetOpen() {
         var dismissals = 0
         rule.setContent {
             val baseContext = LocalContext.current
@@ -533,43 +393,42 @@ class SupportSheetTest {
         }
     }
 
-    @Test fun openCollectiveOpensBeforeDismissal() =
-        checkExternalLaunch("Donate on Open Collective", "https://opencollective.com/sceneview", SupportResult.OpenCollective)
+    @Test fun gitHubInstallShowsBothLinksAndOpensOpenCollective() =
+        checkExternalLaunch(
+            "com.github.android", "Donate on Open Collective", "https://opencollective.com/sceneview", SupportResult.OpenCollective,
+        )
 
-    @Test fun gitHubSponsorsOpensBeforeDismissal() =
-        checkExternalLaunch("Donate on GitHub Sponsors", "https://github.com/sponsors/sceneview", SupportResult.GitHubSponsors)
+    @Test fun unknownInstallerShowsBothLinksAndOpensGitHubSponsors() =
+        checkExternalLaunch(
+            null, "Donate on GitHub Sponsors", "https://github.com/sponsors/sceneview", SupportResult.GitHubSponsors,
+        )
 
-    private fun checkExternalLaunch(label: String, url: String, result: SupportResult) {
-        SupportBilling.qaUnavailable = true
+    private fun checkExternalLaunch(installer: String?, label: String, url: String, result: SupportResult) {
+        setInstaller(installer)
+        ReflectionHelpers.setField(SupportBilling, "client", null)
         val visible = mutableStateOf(true)
-        val actions = mutableListOf<String>()
         rule.setContent {
-            val baseContext = LocalContext.current
-            val context = object : ContextWrapper(baseContext) {
-                override fun startActivity(intent: Intent) {
-                    actions += "${intent.action} ${intent.dataString}"
-                }
-            }
-            CompositionLocalProvider(LocalContext provides context) {
-                SceneViewDemoTheme {
-                    if (visible.value) SupportSheet(mode = SupportSheetMode.Menu, onDismiss = {
-                        actions += "dismiss"
-                        visible.value = false
-                    })
-                }
+            SceneViewDemoTheme {
+                if (visible.value) SupportSheet(mode = SupportSheetMode.Menu, onDismiss = { visible.value = false })
             }
         }
+        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Google Play", substring = true).assertDoesNotExist()
+        assertNull(ReflectionHelpers.getField<BillingClient?>(SupportBilling, "client"))
         rule.onNodeWithText(label).performScrollTo().performClick()
         rule.onNodeWithText(label).assertDoesNotExist()
-        assertEquals(listOf("${Intent.ACTION_VIEW} $url", "dismiss"), actions)
+        val intent = shadowOf(ApplicationProvider.getApplicationContext<DemoApplication>()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(url, intent.dataString)
         assertEquals(
             listOf(AnalyticsEvent.SupportPromptResult(result, SupportPromptSource.Menu)),
             SupportSheetTelemetryShadow.results,
         )
     }
 
-    private fun capture(name: String) {
-        val image = rule.onRoot().captureToImage().asAndroidBitmap()
+    private fun capture(name: String, node: SemanticsNodeInteraction = rule.onRoot()) {
+        val image = node.captureToImage().asAndroidBitmap()
         val file = File("build/support-sheet-renders/$name.png")
         requireNotNull(file.parentFile).mkdirs()
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
