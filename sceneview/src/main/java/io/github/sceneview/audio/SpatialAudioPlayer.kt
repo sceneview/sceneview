@@ -4,6 +4,8 @@ import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.compose.runtime.MutableState
@@ -66,6 +68,8 @@ internal class SpatialAudioPlayer
     val isPlayingState: MutableState<Boolean> = mutableStateOf(false)
 
     private var destroyed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var playGeneration = 0L
 
     /**
      * Deferred-play state machine (#3427) — see [PreparePlayGate]. Every call that reaches
@@ -88,8 +92,7 @@ internal class SpatialAudioPlayer
                     .build()
             )
             afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            setOnPreparedListener { onPrepared() }
-            setOnCompletionListener { clearPlayRequest() }
+            setOnPreparedListener { onPrepared(it) }
             setOnErrorListener { _, what, extra ->
                 clearPlayRequest()
                 Log.w(TAG, "MediaPlayer error for ${source.assetPath}: what=$what extra=$extra")
@@ -111,7 +114,7 @@ internal class SpatialAudioPlayer
     }.getOrNull()
 
     /** Runs on the main thread once the async `prepareAsync()` above completes. */
-    private fun onPrepared() {
+    private fun onPrepared(mp: MediaPlayer) {
         if (destroyed) return
         applyLoop()
         // Spatial gain against the engine's last listener pose, applied before `start()` so
@@ -120,24 +123,31 @@ internal class SpatialAudioPlayer
         // source then stayed silent until something else refreshed it, i.e. for good when
         // no new listener pose was published.
         refreshFromLastListener()
-        if (prepareGate.markPrepared()) play()
+        if (prepareGate.markPrepared()) startPlayback(mp, applyDeferredPitch = true)
     }
 
     @MainThread
     fun play() {
         if (destroyed) return
         val mp = mediaPlayer ?: return
-        if (!prepareGate.requestPlay()) {
-            // Preparing is still in flight — start() as soon as onPrepared fires instead.
-            return
+        val newRequest = !prepareGate.playRequested
+        if (prepareGate.requestPlay()) startPlayback(mp, applyDeferredPitch = newRequest)
+    }
+
+    private fun startPlayback(mp: MediaPlayer, applyDeferredPitch: Boolean) {
+        val generation = ++playGeneration
+        // Android looks up the listener at delivery. Install this generation's listener after
+        // completions already on the main queue and before start() can post a new one.
+        mainHandler.post {
+            mp.setOnCompletionListener {
+                if (generation == playGeneration) clearPlayRequest()
+            }
         }
         runCatching {
-            if (!mp.isPlaying) {
-                // A nonzero playback speed can itself start a prepared or paused MediaPlayer.
-                applyPitch()
-                if (!mp.isPlaying) mp.start()
-            }
-            isPlayingState.value = mp.isPlaying
+            if (applyDeferredPitch) applyPitch()
+            // start() is idempotent while playing and replays a natively completed clip.
+            mp.start()
+            isPlayingState.value = true
         }.onFailure {
             clearPlayRequest()
             Log.w(TAG, "play() failed: ${it.message}")
@@ -247,12 +257,9 @@ internal class SpatialAudioPlayer
         if (destroyed) return
         destroyed = true
         SpatialAudioEngine.unregister(this)
-        runCatching {
-            mediaPlayer?.apply {
-                if (isPlaying) stop()
-                release()
-            }
-        }
+        mainHandler.removeCallbacksAndMessages(null)
+        clearPlayRequest()
+        runCatching { mediaPlayer?.release() }
     }
 
     internal companion object {

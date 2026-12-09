@@ -3,6 +3,7 @@ package io.github.sceneview.audio
 import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import android.media.PlaybackParams
+import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import io.github.sceneview.math.Position
@@ -39,12 +40,19 @@ class SpatialAudioPlayerTest {
     @Implements(MediaPlayer::class)
     class SpeedStartingPlayer : ShadowMediaPlayer() {
         val speedChanges = mutableListOf<Float>()
-        var delayPlayingReport = false
+        val speedsAtStart = mutableListOf<Float?>()
+        var reportedPlaying: Boolean? = null
         var gainAtSpeedChange = 0f to 0f
             private set
 
         @Implementation
-        protected override fun isPlaying(): Boolean = !delayPlayingReport && super.isPlaying()
+        protected override fun isPlaying(): Boolean = reportedPlaying ?: super.isPlaying()
+
+        @Implementation
+        protected override fun start() {
+            speedsAtStart += speedChanges.lastOrNull()
+            super.start()
+        }
 
         @Implementation
         protected fun getPlaybackParams(): PlaybackParams = PlaybackParams().allowDefaults()
@@ -54,7 +62,7 @@ class SpatialAudioPlayerTest {
             gainAtSpeedChange = leftVolume to rightVolume
             speedChanges += params.speed
             if (params.speed != 0f && state in setOf(State.PREPARED, State.PAUSED, State.PLAYBACK_COMPLETED)) {
-                start()
+                super.start()
             }
         }
     }
@@ -124,20 +132,71 @@ class SpatialAudioPlayerTest {
         val mp = nativePlayer(player)
         val native = shadowOf(mp) as SpeedStartingPlayer
         shadowOf(Looper.getMainLooper()).idle()
-        native.delayPlayingReport = true
+        native.reportedPlaying = false
 
         player.play()
         assertTrue(native.isReallyPlaying)
         assertFalse(mp.isPlaying)
+        assertTrue(player.isPlayingState.value)
         player.setPitch(1.25f)
-        native.delayPlayingReport = false
+        native.reportedPlaying = null
         player.setPitch(1.5f)
         assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
 
-        native.invokeCompletionListener()
+        // A second play during the same clip still accepts its eventual completion.
+        player.play()
+        Handler(Looper.getMainLooper()).post { native.invokeCompletionListener() }
+        shadowOf(Looper.getMainLooper()).idle()
         player.setPitch(0.75f)
+        assertFalse(player.isPlayingState.value)
         assertEquals(State.PLAYBACK_COMPLETED, native.state)
         assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
+        player.destroy()
+    }
+
+    @Test
+    fun `resume applies the deferred pitch then starts even while isPlaying still reports true`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val mp = nativePlayer(player)
+        val native = shadowOf(mp) as SpeedStartingPlayer
+        shadowOf(Looper.getMainLooper()).idle()
+        player.play()
+        player.pause()
+        native.reportedPlaying = true
+        assertTrue(mp.isPlaying)
+        player.setPitch(0.75f)
+        assertFalse(native.isReallyPlaying)
+
+        player.play()
+        assertEquals(listOf(1f, 0.75f), native.speedsAtStart)
+        assertTrue(native.isReallyPlaying)
+        assertTrue(player.isPlayingState.value)
+        player.destroy()
+    }
+
+    @Test
+    fun `a completion already queued when play replays the clip cannot cancel the replay`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val mp = nativePlayer(player)
+        val native = shadowOf(mp) as SpeedStartingPlayer
+        val main = Looper.getMainLooper()
+        player.play()
+        shadowOf(main).idle()
+
+        // Finish on the native side. Android looks up the listener when it delivers the
+        // event on the main looper, even if another play() ran in the meantime.
+        native.doStop()
+        native.state = State.PLAYBACK_COMPLETED
+        Handler(main).post { native.onCompletionListener.onCompletion(mp) }
+        player.play()
+        assertTrue(native.isReallyPlaying)
+        shadowOf(main).idle()
+        assertTrue(player.isPlayingState.value)
+
+        player.stop()
+        assertEquals(State.PAUSED, native.state)
+        assertFalse(native.isReallyPlaying)
+        assertFalse(player.isPlayingState.value)
         player.destroy()
     }
 

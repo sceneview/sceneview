@@ -212,7 +212,10 @@ internal fun GalleryModelViewerStages(
                 ),
             )
         } else {
-            Stage.Error(message = "", retryAttempt = rendering.attempt + 1)
+            Stage.Error(
+                message = "",
+                retry = Stage.Downloading(rendering.attempt + 1, invalidateDownload = true),
+            )
         }
     }
 
@@ -298,9 +301,8 @@ internal fun GalleryModelViewerStages(
                     is Stage.Downloading -> DownloadingContent(
                         model = model,
                         source = source,
-                        attempt = s.attempt,
-                        onReady = { file -> if (stage == s) stage = Stage.Rendering(file, s.attempt) },
-                        onError = { if (stage == s) stage = Stage.Error(it, retryAttempt = s.attempt + 1) },
+                        download = s,
+                        onResult = { if (stage == s) stage = it },
                         heroModifier = heroModifier,
                     )
                     is Stage.Rendering -> viewer(
@@ -313,11 +315,11 @@ internal fun GalleryModelViewerStages(
                     is Stage.Error -> ErrorContent(
                         message = s.message,
                         onAction = {
-                            if (s.retryAttempt == null) onDismiss()
-                            else if (stage == s) stage = Stage.Downloading(s.retryAttempt)
+                            if (s.retry == null) onDismiss()
+                            else if (stage == s) stage = s.retry
                         },
                         actionLabel = stringResource(
-                            if (s.retryAttempt == null) R.string.gallery_back else R.string.demo_loading_retry,
+                            if (s.retry == null) R.string.gallery_back else R.string.demo_loading_retry,
                         ),
                     )
                 }
@@ -362,11 +364,11 @@ internal fun GalleryModelViewerStages(
 
 private sealed interface Stage {
     // AnimatedContent can still hold the previous load at this path during its error fade.
-    data class Downloading(val attempt: Int) : Stage
+    data class Downloading(val attempt: Int, val invalidateDownload: Boolean = false) : Stage
     data class Rendering(val file: File, val attempt: Int) : Stage
 
     /** [message] is the line under the card's title; blank when the title says it all. */
-    data class Error(val message: String, val retryAttempt: Int? = null) : Stage
+    data class Error(val message: String, val retry: Downloading? = null) : Stage
 }
 
 // ── Downloading ───────────────────────────────────────────────────────────
@@ -387,9 +389,8 @@ private sealed interface Stage {
 private fun DownloadingContent(
     model: GalleryModel,
     source: ModelSource,
-    attempt: Int,
-    onReady: (File) -> Unit,
-    onError: (String) -> Unit,
+    download: Stage.Downloading,
+    onResult: (Stage) -> Unit,
     heroModifier: Modifier = Modifier,
 ) {
     // Capture outside the coroutine so stringResource() is called on the composition thread.
@@ -398,31 +399,33 @@ private fun DownloadingContent(
     // (bytesRead, totalBytes) — totalBytes == -1L when server omits Content-Length.
     var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
-    LaunchedEffect(model.cardKey, attempt) {
+    LaunchedEffect(model.cardKey, download) {
         // Conflated channel: only the latest progress event matters for the UI.
         val progressChannel = Channel<Pair<Long, Long>>(Channel.CONFLATED)
         // Collect on the main coroutine so Compose state is written on the UI thread.
         val collector = launch {
             for (p in progressChannel) { downloadProgress = p }
         }
-        val result = withContext(Dispatchers.IO) {
+        val nextStage = withContext(Dispatchers.IO) {
+            var needsInvalidation = download.invalidateDownload
             runCatching {
-                if (attempt > 0) source.invalidateDownload(model)
-                source.download(model) { read, total ->
+                if (needsInvalidation) {
+                    source.invalidateDownload(model)
+                    needsInvalidation = false
+                }
+                val file = source.download(model) { read, total ->
                     progressChannel.trySend(Pair(read, total))
                 }
+                Stage.Rendering(file, download.attempt)
+            }.getOrElse {
+                // The class only: a message may carry a signed CDN URL.
+                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
+                Stage.Error(downloadFailedMsg, retry = Stage.Downloading(download.attempt + 1, needsInvalidation))
             }
         }
         progressChannel.close()
         collector.join()
-        result.fold(
-            onSuccess = onReady,
-            onFailure = {
-                // The class only: a message may carry a signed CDN URL.
-                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
-                onError(downloadFailedMsg)
-            },
-        )
+        onResult(nextStage)
     }
 
     val infinite = rememberInfiniteTransition(label = "thumb-zoom")

@@ -88,7 +88,7 @@ interface ModelSource {
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
     ): File
 
-    /** Remove the model's cached files, including partial bundles, before an explicit retry. */
+    /** Remove the model's cached files when retrying a download the viewer could not decode. */
     fun invalidateDownload(model: GalleryModel)
 }
 

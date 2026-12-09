@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui.explore
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -14,8 +15,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.sources.FeedKind
 import io.github.sceneview.demo.sources.GalleryModel
+import io.github.sceneview.demo.sources.IcosaGalleryService
 import io.github.sceneview.demo.sources.ModelSource
 import io.github.sceneview.demo.sources.ModelSourceId
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -23,6 +26,10 @@ import io.github.sceneview.loaders.UnsupportedGltfExtensionException
 import java.io.File
 import java.io.InvalidObjectException
 import java.util.concurrent.atomic.AtomicInteger
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,6 +56,63 @@ class GalleryViewerDecodeFailureTest {
 
     @get:Rule
     val cache = TemporaryFolder()
+
+    @Test
+    fun `Retry after a transport failure reuses the completed Icosa buffer`() {
+        assertBundleRetry(firstRoot = MockResponse.Builder().code(503).build(), expectedBufferRequests = 1)
+    }
+
+    @Test
+    fun `Retry after the viewer rejects the root downloads the entire Icosa bundle again`() {
+        assertBundleRetry(firstRoot = MockResponse.Builder().body("corrupt").build(), expectedBufferRequests = 2)
+    }
+
+    private fun assertBundleRetry(firstRoot: MockResponse, expectedBufferRequests: Int) {
+        MockWebServer().use { server ->
+            server.start()
+            val rootRequests = AtomicInteger()
+            val bufferRequests = AtomicInteger()
+            val model = GalleryModel(sourceId = ModelSourceId.ICOSA, id = cache.root.name, name = "Bundle")
+            val detail = """
+                {"formats":[{"formatType":"GLTF2","root":{"url":"${server.url("/model.gltf")}"},
+                 "resources":[{"relativePath":"mesh.bin","url":"${server.url("/mesh.bin")}"}]}]}
+            """.trimIndent()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
+                    "/v1/assets/${model.id}" -> MockResponse.Builder().body(detail).build()
+                    "/mesh.bin" -> MockResponse.Builder().body("mesh-${bufferRequests.incrementAndGet()}").build()
+                    "/model.gltf" -> if (rootRequests.incrementAndGet() == 1) {
+                        firstRoot
+                    } else {
+                        MockResponse.Builder().body(VALID).build()
+                    }
+                    else -> MockResponse.Builder().code(404).build()
+                }
+            }
+            val source = IcosaGalleryService(
+                ApplicationProvider.getApplicationContext<Context>(), baseUrl = server.url("/v1/").toString(),
+            )
+            rule.setContent {
+                SceneViewDemoTheme {
+                    GalleryModelViewerStages(model, source, onDismiss = {}) { file, _, _, _, onLoadFailed ->
+                        if (remember(file) { file.readText() == VALID }) {
+                            Text(remember(file) { File(file.parentFile, "mesh.bin").readText() })
+                        } else {
+                            LaunchedEffect(file) { onLoadFailed(InvalidObjectException("invalid glTF")) }
+                        }
+                    }
+                }
+            }
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, bufferRequests.get())
+            rule.onNodeWithText("Retry").performClick()
+            rule.waitUntil(TIMEOUT_MS) {
+                rule.onAllNodesWithText("mesh-$expectedBufferRequests").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(2, rootRequests.get())
+            assertEquals(expectedBufferRequests, bufferRequests.get())
+        }
+    }
 
     @Test
     fun `an unreadable download ends on Retry, and the retry downloads and renders a valid model`() {
