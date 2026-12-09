@@ -16,6 +16,12 @@ def on_page_read_source(page, config, **kwargs):
     if not version:
         raise ValueError("VERSION_NAME missing from gradle.properties")
     content = page.file.content_string.replace("{{ sceneview_version }}", version.group(1))
+    # The sceneview-web browser bundle needs the Filament.js runtime it was built against.
+    toml = (Path(__file__).resolve().parents[2] / "gradle" / "libs.versions.toml").read_text(encoding="utf-8")
+    filament_web = re.search(r'^filamentWeb\s*=\s*"([^"]+)"', toml, re.MULTILINE)
+    if not filament_web:
+        raise ValueError("filamentWeb missing from gradle/libs.versions.toml")
+    content = content.replace("{{ filament_web_version }}", filament_web.group(1))
     if page.file.src_uri == "contributing.md":
         content = re.sub(r"\]\(([^ )]+)\)", lambda m: m[0] if re.match(r"(?:[a-z][\w+.-]*:|/|#)", m[1]) else f"](https://github.com/sceneview/sceneview/blob/main/{m[1]})", content)
     return content

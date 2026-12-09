@@ -242,12 +242,10 @@
 <div role="tabpanel" id="cp-web" aria-labelledby="ct-web" hidden>
 <pre tabindex="0"><code id="home-web-code">&lt;!-- Web, Filament on WebAssembly --&gt;
 &lt;canvas id="viewer"&gt;&lt;/canvas&gt;
-&lt;script src="…/filament.js"&gt;&lt;/script&gt;
-&lt;script src="…/sceneview.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  SceneView.create(document.getElementById("viewer"), {
-    iblUrl: "/environments/neutral_ibl.ktx"
-  }).then(v =&gt; v.addModel("models/perseverance_rover.glb"));
+  sceneview.modelViewer("viewer", "https://sceneview.dev/models/platforms/perseverance_rover.glb");
 &lt;/script&gt;</code></pre>
 </div>
 <div class="sdk-controls">

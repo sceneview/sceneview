@@ -136,7 +136,7 @@
 const viewer = await sceneview.createViewer("canvas");
 await viewer.loadModel("https://sceneview.dev/web-demo/models/animated_dragon.glb");
 viewer.setAutoRotate(true);
-window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });</code></pre></div>
+window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });</code></pre></div>
 <div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab" hidden>
 <div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-kotlin">import io.github.sceneview.SceneView

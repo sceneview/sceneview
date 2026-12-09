@@ -44,7 +44,7 @@ ${converted ? '// Export this file as GLB, then replace converted-model.glb with
 await viewer.loadModel(${converted ? '"converted-model.glb"' : source});
 viewer.setAutoRotate(${!paused});${orbit ? `\nviewer.setCameraTarget(${orbit.target.map(round).join(', ')});
 viewer.setCameraOrbit(${round(orbit.angle ?? 0.55)}, ${round(Math.acos(height / distance))}, ${round(distance)});` : ''}
-window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
+window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
 
   }
   const poster = stage.querySelector('.scene-poster');

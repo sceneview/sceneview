@@ -292,7 +292,7 @@ ModelNode(
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    apply: ModelNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -344,7 +344,7 @@ LightNode(
     position: Position = Position(0f),
     color: Color? = null,
     apply: LightManager.Builder.() -> Unit = {},
-    nodeApply: LightNodeImpl.() -> Unit = {},
+    nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -544,7 +544,7 @@ CubeNode(
     position: Position = Position(0f),
     rotation: Rotation = Rotation(0f),
     scale: Scale = Scale(1f),
-    apply: CubeNodeImpl.() -> Unit = {},
+    apply: io.github.sceneview.node.CubeNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
@@ -1293,7 +1293,7 @@ ModelNode(
     modelInstance = ship,
     animationName = "Idle",        // declarative: plays and loops one named animation
     apply = {
-        // Direct access to ModelNodeImpl members
+        // Direct access to io.github.sceneview.node.ModelNode members
         isShadowReceiver = true
         isShadowCaster = true
         // `animator` (Filament gltfio Animator) and playAnimation(...) are also available here

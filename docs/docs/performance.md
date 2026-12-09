@@ -199,9 +199,9 @@ Smaller files mean faster loading and less memory pressure:
 **Optimization checklist:**
 
 - [x] Use **GLB** (binary glTF) instead of glTF + separate .bin/.png files
-- [x] Enable **Draco geometry compression** for mesh data
+- [x] Compress geometry with **Draco or meshopt**, not both: `gltfpack` writes meshopt and cannot read Draco-compressed input
 - [x] Strip unused animations, blend shapes, and extra UV sets
-- [x] Run `gltfpack` as a final optimization pass
+- [x] Run `gltfpack` on the uncompressed GLB as a final optimization pass
 
 ```bash
 # Example: optimize a model with gltfpack
@@ -629,7 +629,7 @@ Use this checklist before shipping:
 - [ ] **Profile first** — measured with Android Studio Profiler, not guessing
 - [ ] **Models** — all models under 100K triangles (per model), total scene under 200K
 - [ ] **Textures** — KTX2 compressed, max 2048x2048, mipmaps enabled
-- [ ] **File size** — GLB format, Draco compressed, under 10MB for interactive models
+- [ ] **File size** — GLB format, geometry compressed (Draco or meshopt), under 10MB for interactive models
 - [ ] **Draw calls** — under 100 per frame, static geometry merged
 - [ ] **Lights** — 1 directional + IBL, max 2-3 additional point/spot lights
 - [ ] **Shadows** — limited to 1-2 shadow-casting lights

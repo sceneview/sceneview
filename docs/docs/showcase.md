@@ -52,7 +52,7 @@ IO-to-main-thread transition automatically. You never think about it.
 
 ### Gesture handling built in
 
-`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move when `isPositionEditable = true`).
+`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move with `apply = { isPositionEditable = true }`).
 The camera orbits on drag, zooms on pinch and pans with two fingers by default, with no code.
 Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its settings, or `null` to turn it off.
 
