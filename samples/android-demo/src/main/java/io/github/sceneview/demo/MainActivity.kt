@@ -47,8 +47,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import io.github.sceneview.demo.common.ArDemoPermissionGate
 import io.github.sceneview.demo.common.ProvideStatusBarIcons
 import io.github.sceneview.demo.fragments.GeneratedDemos
-import io.github.sceneview.demo.support.SupportBilling
+import io.github.sceneview.demo.support.LocalSupportPreview
+import io.github.sceneview.demo.support.PlayDonationState
 import io.github.sceneview.demo.support.SupportPrompt
+import io.github.sceneview.demo.support.liveBilling
+import io.github.sceneview.demo.support.supportPreview
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -139,6 +142,8 @@ class MainActivity : ComponentActivity() {
     /** The [OpenedFileDelivery.ticket] of the staging that published [pendingOpenedModel]. */
     private var pendingOpenedTicket = 0
 
+    private var donationPreview by mutableStateOf<PlayDonationState?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme (Theme.SceneViewDemo.Starting) for
         // the app theme before the window is built (#3899).
@@ -175,10 +180,7 @@ class MainActivity : ComponentActivity() {
             TeamCard.resetForQa()
         }
         if (savedInstanceState == null) TeamCard.onSessionStart()
-        SupportBilling.connect(this)
-        // `--es support_qa prompt|ready|unavailable|thanks|pending` (debug builds only): show the interstitial
-        // now, optionally in its after-purchase state, so captures need no real purchase.
-        if (BuildConfig.DEBUG && savedInstanceState == null) applySupportQa(intent?.getStringExtra("support_qa"))
+        configureDonations(intent, showQaPrompt = savedInstanceState == null)
         // Debug builds only: pinches and double taps played from `adb shell am broadcast` (QaGestures).
         QaGestures.install(this)
         // Usage statistics + push (demo app only). A no-op in a build without a Firebase config,
@@ -281,7 +283,10 @@ class MainActivity : ComponentActivity() {
                 ProvideStatusBarIcons {
                     // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
                     // Null, so no effect at all, for a normal launch.
-                    CompositionLocalProvider(LocalARSessionProbe provides DemoSettings.arSessionProbe) {
+                    CompositionLocalProvider(
+                        LocalARSessionProbe provides DemoSettings.arSessionProbe,
+                        LocalSupportPreview provides donationPreview,
+                    ) {
                         SceneViewDemoApp(activity = this)
                     }
                 }
@@ -294,6 +299,9 @@ class MainActivity : ComponentActivity() {
         // Replace the activity intent so subsequent re-creations see the new
         // deep link, not the original launcher intent.
         setIntent(intent)
+        if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {
+            configureDonations(intent, showQaPrompt = true)
+        }
         // A new intent is a new delivery, the same file opened a second time included.
         openedDelivery.rearm()
         // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
@@ -322,6 +330,16 @@ class MainActivity : ComponentActivity() {
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
         applyLaunch(intent)
+    }
+
+    /** A debug launch can show a fixed Play sheet on any install, including after recreation. */
+    private fun configureDonations(intent: Intent?, showQaPrompt: Boolean) {
+        val qa = if (BuildConfig.DEBUG) intent?.getStringExtra("support_qa") else null
+        val preview = supportPreview(qa)
+        if (donationPreview != null && preview == null) SupportPrompt.dismiss()
+        donationPreview = preview
+        (application as DemoApplication).donationMode.liveBilling(preview)?.connect(this)
+        if (showQaPrompt && (qa == "prompt" || preview != null)) SupportPrompt.forceShow()
     }
 
     /**
@@ -1106,37 +1124,6 @@ fun PlaceholderDemo(id: String, onBack: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-/** Debug QA ingress for the Support sheet — see the `support_qa` extra in [MainActivity.onCreate]. */
-private fun applySupportQa(value: String?) {
-    SupportBilling.qaPrices = null
-    SupportBilling.qaUnavailable = false
-    SupportBilling.clearOutcome()
-    when (value) {
-        "prompt" -> SupportPrompt.forceShow()
-        "ready" -> {
-            SupportBilling.qaPrices = mapOf(
-                "support_tiny" to "$0.99",
-                "support_small" to "$2.99",
-                "support_medium" to "$9.99",
-                "support_large" to "$24.99",
-            )
-            SupportPrompt.forceShow()
-        }
-        "unavailable" -> {
-            SupportBilling.qaUnavailable = true
-            SupportPrompt.forceShow()
-        }
-        "thanks" -> {
-            SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Thanks)
-        }
-        "pending" -> {
-            SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Pending)
         }
     }
 }

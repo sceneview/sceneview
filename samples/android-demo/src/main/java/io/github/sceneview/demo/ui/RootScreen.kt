@@ -79,7 +79,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.SeekableTransitionState
@@ -112,10 +111,10 @@ import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
 import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.sponsors.shouldShowSponsorsEntry
+import io.github.sceneview.demo.support.AutomaticSupportPrompt
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
@@ -328,19 +327,7 @@ internal fun RootScreen(
     val canAskForSupport = selectedTab != RootTab.ArView && !arSessionActive &&
         !whatsNewSinceSheet.isShown && supportEntry == null && !SessionAsks.teamCardShown &&
         !SessionAsks.pushPromptShown
-    LaunchedEffect(canAskForSupport, SupportPrompt.valueMoment, SupportPrompt.isShown) {
-        if (!canAskForSupport || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
-        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
-        SupportPrompt.maybeShow(canShow = true)
-    }
-    if (SupportPrompt.isShown && canAskForSupport) {
-        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
-        SupportSheet(
-            mode = SupportSheetMode.Prompt,
-            onDismiss = SupportPrompt::dismiss,
-            onOptOut = SupportPrompt::optOut,
-        )
-    }
+    AutomaticSupportPrompt(canShow = canAskForSupport)
 
     // Fade-through specs, hoisted: `transitionSpec` is not a composable scope, so it
     // cannot ask `LocalMotionEnabled` itself.
@@ -740,7 +727,7 @@ internal fun AboutTabContent(
             onClick = onWhatsNewClick,
             modifier = Modifier.testTag("about-whats-new"),
         )
-        AboutSupportCard(onSupportInApp = onSupportClick)
+        AboutSupportCard(onSupportClick)
         // The Play build sells donations in-app. Show this entry only to credit existing sponsors.
         if (shouldShowSponsorsEntry(sponsorsFeed)) {
             AboutActionRow(
@@ -898,17 +885,8 @@ private fun AboutIdentity() {
     }
 }
 
-/**
- * The one emphasised surface on the screen (#3565).
- *
- * One button, into the Support sheet: three amounts, one tap each into Google Play, the
- * fastest way to give from a phone. Google Play's policy keeps external donation links away
- * from an in-app purchase, so Open Collective appears only inside the sheet, and only when
- * Play can't take the gift. No urgency copy and nothing about revenue: the card states what
- * funding buys and stops.
- */
 @Composable
-private fun AboutSupportCard(onSupportInApp: () -> Unit) {
+private fun AboutSupportCard(onSupportClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
@@ -944,17 +922,15 @@ private fun AboutSupportCard(onSupportInApp: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = onSupportInApp,
+                onClick = onSupportClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
             ) {
                 Text(
-                    text = stringResource(R.string.about_support_in_app),
+                    text = stringResource(R.string.support_sheet_title),
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1167,6 +1143,3 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         )
     }
 }
-
-/** How long the tab host settles before the Support interstitial may rise. */
-private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L
