@@ -152,6 +152,7 @@ final class ExploreFeedsModel {
         force: Bool = false,
         selection: () -> ExploreFeedRequestKey
     ) async {
+        guard !Task.isCancelled else { return }
         // The `.task(id:)` re-runs on source/animated change; skip a redundant
         // reload when we already have feeds and this isn't a manual refresh.
         if !force && !feedsByKind.isEmpty { return }
