@@ -286,7 +286,7 @@ export function createViewerFull(
 ): Promise<SceneViewer>;
 
 /** Resolves after the initial model and its resources load.
- * On initial model load failure the promise rejects with the original error.
+ * On initial model load failure the promise rejects with the same error as `viewer.loadModel(url)`.
  * Its `viewer: SceneViewer` can retry with `loadModel(url)` or be released with `dispose()`.
  * Viewer initialization errors have no `viewer` property. */
 export function modelViewer(canvasId: string, modelUrl: string): Promise<SceneViewer>;

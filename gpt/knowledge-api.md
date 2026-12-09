@@ -6382,7 +6382,7 @@ controller.dispose()
 ### JavaScript API (window.sceneview — from script-tag usage)
 
 Both model helpers resolve after the initial model and its resources load. If the model fails to
-load, they reject with the original error. The caller owns `error.viewer` and can call
+load, they reject with the same error as `viewer.loadModel(url)`. The caller owns `error.viewer` and can call
 `loadModel(url)` on it to retry, or `dispose()` when finished. Initialization errors have no viewer.
 
 ```js
