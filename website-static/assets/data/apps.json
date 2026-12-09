@@ -78,12 +78,12 @@
   },
   {
     "name": "Forty",
-    "evidence": "Confirmed by its team",
+    "evidence": "Confirmed by its developer",
     "links": [
       {
         "name": "Forty",
         "url": "https://play.google.com/store/apps/details?id=com.forty.eliran.forum",
-        "check": "Forty (Pregnancy & Cycle Tracker): confirmed by the Forty team in November 2026, the Android app shows a 3D model of the baby with SceneView; the Play build itself was not inspected"
+        "check": "Forty (Pregnancy & Cycle Tracker): the Forty team confirmed in November 2026 that the Android app uses SceneView for its 3D model of the baby"
       }
     ]
   },
