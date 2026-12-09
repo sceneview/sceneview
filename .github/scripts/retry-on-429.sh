@@ -40,6 +40,12 @@ while :; do
   # Gradle's own failure line only: the dependency-resolution diagnostics
   # (setup-gradle) also print `status=429` for their probe, which must not
   # turn an unrelated resolution failure into a rerun.
+  # An independent failure next to the network one (a compiler error from a
+  # parallel worker, or several failures) is returned as it is: a rerun could
+  # turn it green.
+  if grep -qE '^e: |Compilation error|FAILURE: Build completed with [0-9]+ failures' "$log"; then
+    exit "$status"
+  fi
   if grep -q 'Received status code 429' "$log"; then
     reason="HTTP 429 from a Maven repository"
   elif grep -q 'could not resolve plugin artifact' "$log" &&

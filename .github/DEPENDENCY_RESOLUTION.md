@@ -96,7 +96,9 @@ before any project task ran (`could not resolve plugin artifact`, no
 `> Task :` line outside `:buildSrc:`). That plugin failure happens while
 configuring, so a rerun cannot hide a compilation or test failure (#5584:
 `org.jetbrains.kotlin.android` 2.4.21, twice on 2026-12-09, both green on a
-plain rerun). Any other output is returned at once. A sustained Google/Central/portal
+plain rerun). Any other output is returned at once, and so is a run whose log
+also shows an independent failure (a Kotlin `e:` line, `Compilation error`, or
+`Build completed with N failures`). A sustained Google/Central/portal
 outage, missing version, broken proxy, or exhausted retry budget can still fail CI.
 Robolectric's runtime SDK downloads use their own resolver; the existing separate
 Robolectric caches remain necessary.

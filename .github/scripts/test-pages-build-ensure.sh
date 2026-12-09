@@ -133,6 +133,7 @@ PLUGIN_MISS='echo "> Task :buildSrc:jar"; echo "Plugin [id: '"'"'org.jetbrains.k
 retry_case plugin-miss-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; '"$PLUGIN_MISS"'; exit 1'
 retry_case plugin-miss-always 1 3 'echo x >> "$RUNS"; '"$PLUGIN_MISS"'; exit 1'
 retry_case plugin-miss-after-a-task-not-retried 1 1 'echo x >> "$RUNS"; echo "> Task :sceneview:compileDebugKotlin FAILED"; '"$PLUGIN_MISS"'; exit 1'
+retry_case 429-with-compiler-error-not-retried 1 1 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; echo "e: file:///x/A.kt:3:1 Unresolved reference: foo"; echo "> Received status code 429 from server: Too Many Requests"; echo "FAILURE: Build completed with 2 failures."; exit 1'
 LOGF="$WORK/last.log"
 RETRY_429_LOG="$LOGF" retry_case log-keeps-last-run 0 2 'echo x >> "$RUNS"; n=$(wc -l < "$RUNS" | tr -d " "); echo "run $n"; [ "$n" -ge 2 ] && exit 0; echo "Received status code 429"; exit 1'
 if [ "$(cat "$LOGF")" = "run 2" ]; then pass=$((pass + 1)); echo "ok   retry log holds only the last run"
