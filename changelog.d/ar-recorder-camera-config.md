@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Android: recording resolution changes pause the ARCore session before switching camera configurations.** Recording resumes an active session before starting, skips equivalent configurations, and restores the original configuration while paused after stopping or a failed start. Already paused sessions remain paused. Callers must close acquired camera images before starting or stopping a recording that changes resolution.

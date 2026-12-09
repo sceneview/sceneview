@@ -23,6 +23,8 @@ import com.google.ar.core.RecordingConfig
 import com.google.ar.core.Session
 import com.google.ar.core.Track
 import com.google.ar.core.exceptions.RecordingFailedException
+import com.google.ar.core.exceptions.SessionNotPausedException
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.isClosedSession
 import io.github.sceneview.ar.arcore.readUnlessClosed
 import java.io.File
@@ -70,10 +72,13 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * ### Threading
  *
- * `attach`, `start` and `stop` may be called from any thread — the underlying [AtomicReference]
- * makes the session pointer safe to publish across the render thread (where `onSessionUpdated`
- * runs) and the UI thread (where the buttons live). The actual ARCore calls are synchronous;
- * they're cheap (no blocking I/O), so calling from a UI handler is fine.
+ * The [AtomicReference] safely publishes the session pointer, but callers must serialize
+ * `start` and `stop` with session lifecycle changes and frame processing. A resolution change
+ * synchronously pauses the camera and resumes it only if it was running. Before `start` or
+ * `stop` changes the camera config, close all images acquired from the session (including
+ * `Frame.acquireCameraImage()`); ARCore cannot resume with an old image still open. The
+ * recorder does not own those images and cannot release them on the caller's behalf. Call
+ * after image-processing `use` blocks have completed, rather than from inside one.
  *
  * @see com.google.ar.core.Session.startRecording
  * @see com.google.ar.core.Session.stopRecording
@@ -131,7 +136,7 @@ public class ARRecorder {
      * The session's camera config captured immediately before [start] swapped in a
      * higher-resolution one for `recordingResolution`. `null` when no swap happened — [stop]
      * only restores the config if this is non-null, so a [start] without `recordingResolution`
-     * (or one where no matching config was found) leaves the session untouched on [stop].
+     * (or one where no config was found or the existing config matched) leaves it untouched.
      */
     private val previousCameraConfig = AtomicReference<CameraConfig?>(null)
 
@@ -381,9 +386,9 @@ public class ARRecorder {
      *                           whose pixel count is closest to the request. `null` (default)
      *                           leaves the session's existing camera config untouched. See #1065.
      *
-     * Returns `true` if recording started, `false` if no session is attached, the session is
-     * in playback mode, or ARCore refused the start. On failure, [state] is set to
-     * [State.ERROR] and [errorMessage] holds the reason.
+     * Returns `true` if recording started, `false` if no session is attached, a recording is
+     * already active, the session is in playback mode, or ARCore refused the start. On failure,
+     * [state] is set to [State.ERROR] and [errorMessage] holds the reason.
      */
     public fun start(
         file: File,
@@ -426,6 +431,14 @@ public class ARRecorder {
         recordingRotation: Int?,
         recordingResolution: Size?,
     ): Boolean {
+        // Pausing to change resolution would auto-stop an existing recording. Reject a
+        // duplicate start before touching the camera, retaining its original restore config.
+        if (_state == State.RECORDING || _state == State.IO_ERROR || previousCameraConfig.get() != null) {
+            _errorMessage = "Cannot start: already recording or awaiting camera config restoration — " +
+                "call stop() first"
+            _state = State.ERROR
+            return false
+        }
         // Recording is only allowed when the session is NOT in playback mode. PlaybackStatus
         // values: NONE (no playback dataset bound — recordable), OK / FINISHED / IO_ERROR
         // (playback active or terminated — never recordable).
@@ -439,19 +452,18 @@ public class ARRecorder {
             // ARCore writes the CPU image stream into the MP4 — its default is the
             // lowest-resolution config the device exposes (often 640×480 on Pixels, #1065).
             // When the caller asked for a specific resolution, swap in the closest-matching
-            // BACK-facing 30 FPS camera config BEFORE startRecording(). ARCore mandates the
-            // camera config be applied while the session is configured (which it is here —
-            // the session has been created and configured by ARSceneView); applying it just
-            // before startRecording() is the valid window.
+            // BACK-facing 30 FPS camera config BEFORE startRecording(). The setter requires
+            // a PAUSED session, even when it has already been configured by ARSceneView.
             recordingResolution?.let { requested ->
                 selectCameraConfig(session, requested)?.let { newConfig ->
-                    // Remember the config in effect BEFORE the swap so stop() can restore it —
-                    // otherwise the higher-res CPU image stream (and its perf cost) silently
-                    // persists for the rest of the AR session (#1358). Captured via runCatching
-                    // because Session.getCameraConfig is JNI-backed and must never abort the
-                    // recording; on failure we just skip the restore.
-                    previousCameraConfig.set(runCatching { session.cameraConfig }.getOrNull())
-                    session.cameraConfig = newConfig
+                    val prior = session.cameraConfig
+                    if (!sameCameraConfig(prior, newConfig)) {
+                        changeCameraConfig(session, newConfig) {
+                            // Save only after the setter succeeds, but before resume: a
+                            // failed resume must also roll back this successful swap.
+                            previousCameraConfig.set(prior)
+                        }
+                    }
                 }
             }
             val config = RecordingConfig(session)
@@ -543,18 +555,42 @@ public class ARRecorder {
     /**
      * Restore the camera config captured by [start] before it swapped in a higher-resolution
      * one for `recordingResolution`. No-op when no swap happened (the [AtomicReference] holds
-     * `null`). The swapped-out config is cleared so a subsequent recording without
+     * `null`). After a successful restore the saved config is cleared so a recording without
      * `recordingResolution` does not erroneously restore a stale config.
      *
-     * Wrapped in `runCatching` because [Session.setCameraConfig] is JNI-backed; a failure to
+     * Wrapped in `try` because [Session.setCameraConfig] is JNI-backed; a failure to
      * restore must not surface as a recording error — the recording has already stopped.
      */
     private fun restoreCameraConfig(session: Session) {
-        previousCameraConfig.getAndSet(null)?.let { prior ->
-            runCatching { session.cameraConfig = prior }
-                .onFailure { logWarning("restoring camera config failed: ${it.message}") }
+        previousCameraConfig.get()?.let { prior ->
+            try {
+                if (!sameCameraConfig(session.cameraConfig, prior)) {
+                    changeCameraConfig(session, prior) {}
+                }
+                previousCameraConfig.compareAndSet(prior, null)
+            } catch (e: Exception) {
+                logWarning("restoring camera config failed: ${e.message}")
+            }
         }
     }
+
+    private fun changeCameraConfig(session: Session, config: CameraConfig, onChanged: () -> Unit) {
+        changeRecordingCameraConfig(
+            isResumed = (session as? ARSession)?.isResumed,
+            pause = session::pause,
+            resume = session::resume,
+            setCameraConfig = { session.cameraConfig = config },
+            onChanged = onChanged,
+        )
+    }
+
+    // ARCore returns distinct Java wrappers for the same native config. Image size alone
+    // is insufficient: camera, GPU stream, frame rate and sensor modes must also match.
+    private fun sameCameraConfig(a: CameraConfig, b: CameraConfig): Boolean = a === b ||
+        (a.imageSize == b.imageSize && a.cameraId == b.cameraId &&
+            a.textureSize == b.textureSize && a.fpsRange == b.fpsRange &&
+            a.facingDirection == b.facingDirection && a.depthSensorUsage == b.depthSensorUsage &&
+            a.stereoCameraUsage == b.stereoCameraUsage)
 
     /** Reset the recorder to [State.IDLE], clearing any previous error. */
     public fun clearError() {
@@ -755,6 +791,37 @@ public class ARRecorder {
             src.copyTo(dest, overwrite = true)
             return Uri.fromFile(dest)
         }
+    }
+}
+
+/**
+ * Applies a camera config while paused, then restores the session's running state.
+ * [isResumed] is null for a plain ARCore Session, which has no lifecycle getter. In that case
+ * the setter's documented precondition failure tells us whether a pause/resume is needed;
+ * a rejected setter does not change the config. Known-paused sessions are never resumed.
+ * Callers must release acquired camera images before entering this operation.
+ */
+internal fun changeRecordingCameraConfig(
+    isResumed: Boolean?,
+    pause: () -> Unit,
+    resume: () -> Unit,
+    setCameraConfig: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    var resumeAfter = isResumed == true
+    if (resumeAfter) pause()
+    try {
+        try {
+            setCameraConfig()
+        } catch (e: SessionNotPausedException) {
+            if (isResumed != null) throw e
+            pause()
+            resumeAfter = true
+            setCameraConfig()
+        }
+        onChanged()
+    } finally {
+        if (resumeAfter) resume()
     }
 }
 
