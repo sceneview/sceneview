@@ -393,6 +393,8 @@ open class Node internal constructor(
         childNodes.toList().forEach { it.destroy() }
         parent = null
         backend.destroy()
+        onInvalidate?.invoke()
+        onInvalidate = null
     }
 
     // --- Internals --------------------------------------------------------------

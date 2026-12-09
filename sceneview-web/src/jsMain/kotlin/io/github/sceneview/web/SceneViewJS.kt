@@ -71,7 +71,8 @@ class SceneViewJS {
     }
 
     /**
-     * Load a glTF/GLB model from a URL.
+     * Load a glTF, GLB or 3MF model from a URL. For 3MF, the web loader accepts an
+     * uncompressed model part of up to 128 MiB, regardless of the downloaded archive size.
      * Returns a Promise that resolves with the URL when loaded, or rejects on
      * fetch/parse/resource failure, replacement or viewer disposal.
      */
@@ -166,6 +167,12 @@ class SceneViewJS {
     @JsName("startRendering")
     fun startRendering() {
         _sceneView?.startRendering()
+    }
+
+    /** Request a repaint on the next render-loop tick. Repeated requests coalesce. */
+    @JsName("requestRender")
+    fun requestRender() {
+        _sceneView?.requestRender()
     }
 
     /**

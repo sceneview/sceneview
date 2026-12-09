@@ -107,9 +107,9 @@ export interface NodeHandle {
  * doesn't surface in the JS runtime.
  */
 export interface SceneViewer {
-  /** Load a glTF / GLB model from a URL. Resolves with the URL when
-   *  the model has finished decoding. Rejects if the viewer is
-   *  uninitialised or the network fetch fails. */
+  /** Load a glTF, GLB or 3MF model from a URL. Resolves with the URL after loading.
+   *  Rejects if loading fails, including when a 3MF model part exceeds 128 MiB
+   *  after decompression, regardless of the downloaded archive size. */
   loadModel(url: string): Promise<string>;
 
   /** Apply environment-map lighting (IBL only). `iblUrl` points at a
@@ -146,6 +146,9 @@ export interface SceneViewer {
 
   /** Begin the render loop. Idempotent. */
   startRendering(): void;
+
+  /** Request a repaint on the next render-loop tick. Repeated requests coalesce. */
+  requestRender(): void;
 
   /** Stop the render loop. Idempotent. */
   stopRendering(): void;
@@ -298,13 +301,14 @@ export function modelViewerAutoRotate(
  *
  * Never throws: anything that is not a 3MF — a GLB, a plain ZIP, a truncated file — is `false`.
  * A payload without the ZIP magic costs a 4-byte comparison.
+ * Detection can succeed for a model part that exceeds the web conversion limit.
  */
 export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
 
 /**
  * Converts a **3MF** to a self-contained GLB: metres, Y-up, flat-shaded, one material per 3MF
- * colour. Throws when `bytes` is not a readable 3MF — call {@link isThreeMf} first to branch
- * without an exception.
+ * colour. Throws for an unreadable 3MF or a model part larger than 128 MiB after
+ * decompression, regardless of the downloaded archive size.
  *
  * You rarely need this: {@link modelViewer} and `SceneViewer.loadModel` already accept a `.3mf`
  * URL. Reach for it when the page holds the *bytes* — a dropped file, a fetch it made itself —

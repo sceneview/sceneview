@@ -7,6 +7,8 @@ import org.w3c.dom.Worker
 import org.w3c.dom.url.URL
 import org.w3c.files.Blob
 
+private const val LOCAL_SORT_BUDGET_MS = 8.0
+
 private const val WORKER_SOURCE = """
 var createSort = $DEPTH_SORT_FACTORY;
 var sort;
@@ -66,12 +68,15 @@ internal class SplatOrderWorker(
         val sort = checkNotNull(localSort)
         sort.begin(camera.x, camera.y, camera.z, output)
         fun advance() {
-            if (sort.step()) {
-                timer = null
-                completed(output)
-            } else {
-                timer = window.setTimeout(::advance, 0)
-            }
+            val deadline = window.performance.now() + LOCAL_SORT_BUDGET_MS
+            do {
+                if (sort.step()) {
+                    timer = null
+                    completed(output)
+                    return
+                }
+            } while (window.performance.now() < deadline)
+            timer = window.setTimeout(::advance, 0)
         }
         timer = window.setTimeout(::advance, 0)
     }
@@ -89,7 +94,7 @@ internal class SplatOrderWorker(
                 useLocalSort()
                 // An asynchronous worker failure may have taken ownership of the buffer.
                 if (pixels == null) pixels = Uint8Array(byteLength)
-                wanted?.let { start(it) }
+                if (sorting != null) wanted?.let { start(it) }
             }
         }
         val init: dynamic = js("({})")
@@ -107,11 +112,17 @@ internal class SplatOrderWorker(
 
     private fun completed(output: Uint8Array) {
         if (disposed) return
+        val finished = sorting ?: return
         pixels = output
-        val finished = sorting
-        sorting = null
-        val latest = wanted ?: return
-        if (finished == latest) upload(output) else start(latest)
+        // Only one sort can finish at a time. Keep it active through upload so even a
+        // request from the callback coalesces before the buffer goes back to the worker.
+        try {
+            upload(output)
+        } finally {
+            sorting = null
+            val latest = wanted
+            if (!disposed && latest != null && latest != finished) start(latest)
+        }
     }
 
     fun dispose() {

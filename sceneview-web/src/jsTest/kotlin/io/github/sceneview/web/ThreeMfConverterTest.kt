@@ -46,6 +46,9 @@ class ThreeMfConverterTest {
         val sizeField = bytes.length - 22 - "3D/3dmodel.model".length - 46 + 24
         val declared = 128 * 1024 * 1024 + 1
         for (i in 0..3) bytes[sizeField + i] = (declared ushr (8 * i)).toByte()
+        assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
+        val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
+        assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
         val error = assertFailsWith<ThreeMfParseException> { ThreeMfConverter.convert(bytes.buffer) }
         assertContains(error.message.orEmpty(), "134217728-byte limit")
     }

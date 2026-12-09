@@ -99,6 +99,7 @@ fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Bool
  *
  * Accepts an `ArrayBuffer` or any `ArrayBufferView` (`Uint8Array`, the `Int8Array` a
  * `File.arrayBuffer()` gives you once viewed, …). Returns `false` for anything else, never throws.
+ * Detection only checks for the model part. [jsThreeMfToGlb] also checks its uncompressed size.
  */
 fun jsIsThreeMf(bytes: dynamic): Boolean =
     asArrayBuffer(bytes)?.let { ThreeMfConverter.isThreeMf(it) } ?: false
@@ -107,9 +108,9 @@ fun jsIsThreeMf(bytes: dynamic): Boolean =
  * Converts a 3MF to a self-contained GLB — metres, Y-up, flat-shaded, one material per 3MF colour
  * — and returns it as a `Uint8Array` (#3482).
  *
- * Accepts an `ArrayBuffer` or any `ArrayBufferView`. **Throws** when [bytes] is not a readable 3MF,
- * so a caller can tell "not a 3MF" from "a broken 3MF"; use [jsIsThreeMf] first to branch without
- * an exception.
+ * Accepts an `ArrayBuffer` or any `ArrayBufferView`. Throws for an unreadable 3MF or a model
+ * part larger than 128 MiB after decompression, regardless of the downloaded archive size.
+ * [jsIsThreeMf] can still identify a package that exceeds this web conversion limit.
  */
 fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
     val buffer = asArrayBuffer(bytes)

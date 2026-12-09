@@ -99,14 +99,12 @@ class SceneView internal constructor(
     private val renderLoopRef: (Double) -> Unit = ::renderLoop
 
     /**
-     * Mark the scene dirty so the render loop submits at least one more GPU
-     * frame (plus a short settle tail). Call from any mutation that changes what
-     * the next frame should look like but does not itself move the camera or run
-     * an animation — a new light, a background-color change, a resize, or a
-     * freshly loaded/streamed asset. Cheap and idempotent, so callers never
-     * debounce. Delegates to [RenderGate.requestRender].
+     * Request a repaint on the next tick of the running render loop. Call this after
+     * changing Filament state directly, for example after `camera.setExposure(...)`
+     * or a change to [view]. Repeated requests before the next tick coalesce.
+     * If rendering is stopped, the request takes effect on [startRendering].
      */
-    internal fun requestRender() {
+    fun requestRender() {
         renderGate.requestRender()
     }
 
@@ -115,7 +113,7 @@ class SceneView internal constructor(
     private var assetKeySeq = 0
 
     private val models = mutableListOf<LoadedModel>()
-    /** Flat assets with completed resource uploads, eligible for the shared centering pivot. */
+    /** Flat assets whose resource uploads have completed and whose bounds are readable. */
     private val flatModels = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
     // Includes initial fetch/transcode work, before an asset or resource job exists.
@@ -251,6 +249,7 @@ class SceneView internal constructor(
     private class LoadedModel(
         val asset: FilamentAsset,
         val animator: Animator?,
+        val nodeOwned: Boolean,
         var animationTime: Double = 0.0,
         /**
          * When `true` (the Android `ModelNode` default) the render loop plays
@@ -297,7 +296,7 @@ class SceneView internal constructor(
         /**
          * `true` once this asset's root entity has been re-parented under the
          * shared [contentRoot] pivot (#2024 slice 3 / P4 root-node centering) —
-         * done once per model, the first frame the centering pass touches it.
+         * done as soon as both the asset and the pivot exist.
          * After that the model no longer carries a per-asset `baseTransform`
          * offset: the single `contentRoot` node translation centres the whole
          * union, exactly like the iOS `contentRoot` Entity. Nodes created
@@ -305,12 +304,27 @@ class SceneView internal constructor(
          * root under a pivot, so those are excluded from the flat-content
          * centering pass.
          */
-        var adoptedByContentRoot: Boolean = false
+        private var adoptedByContentRoot: Boolean = false
+
+        fun adoptFlatRoot(pivot: Node) {
+            if (nodeOwned || adoptedByContentRoot) return
+            try {
+                pivot.adoptChildEntity(asset.getRoot())
+                adoptedByContentRoot = true
+            } catch (e: Throwable) {
+                console.error("SceneView: failed to adopt a model under the content root", e)
+            }
+        }
     }
 
-    private fun markModelLoaded(model: LoadedModel, nodeOwned: Boolean) {
+    private fun registerModel(model: LoadedModel) {
+        models.add(model)
+        contentRoot?.let(model::adoptFlatRoot)
+    }
+
+    private fun markModelLoaded(model: LoadedModel) {
         model.loaded = true
-        if (!nodeOwned) {
+        if (!model.nodeOwned) {
             flatModels.add(model)
             autoCenterGate.reset()
         }
@@ -598,6 +612,8 @@ class SceneView internal constructor(
 
     /**
      * Load a glTF/GLB — or a **3MF** (`.3mf`) — model from a URL and add it to the scene.
+     * On the web, a 3MF model part may occupy up to 128 MiB after decompression,
+     * regardless of the downloaded archive size.
      *
      * This performs the full loading pipeline:
      * 1. Fetch the .glb/.gltf/.3mf file as an ArrayBuffer
@@ -764,9 +780,10 @@ class SceneView internal constructor(
                 requestRender()
 
                 val loadedModel = LoadedModel(
-                    asset, assetAnimatorOrNull(asset), autoAnimate = autoAnimate, scale = scale,
+                    asset, assetAnimatorOrNull(asset), nodeOwned = modelNode != null,
+                    autoAnimate = autoAnimate, scale = scale,
                 )
-                models.add(loadedModel)
+                registerModel(loadedModel)
 
                 // Load external resources (textures, buffers) referenced by the glTF.
                 // This is REQUIRED for models to render with correct materials.
@@ -779,7 +796,7 @@ class SceneView internal constructor(
                             // has run. A removed model must never touch its asset.
                             if (!loadedModel.superseded) {
                                 asset.releaseSourceData()
-                                markModelLoaded(loadedModel, nodeOwned = modelNode != null)
+                                markModelLoaded(loadedModel)
                                 console.log("SceneView: Model loaded from $url (${entities.size} entities)")
                                 if (settleLoad()) onLoaded?.invoke(asset)
                             } else {
@@ -1195,8 +1212,8 @@ class SceneView internal constructor(
                 val entities = asset.getEntities()
                 scene.addEntities(entities)
 
-                val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset))
-                models.add(loadedModel)
+                val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset), nodeOwned)
+                registerModel(loadedModel)
                 // Finalize the asset — loadResources uploads vertex/index buffers to GPU.
                 // Even for self-contained GLBs (no external resources), this step is required.
                 val job = createModelResourceLoad(
@@ -1206,7 +1223,7 @@ class SceneView internal constructor(
                         try {
                             if (!loadedModel.superseded) {
                                 asset.releaseSourceData()
-                                markModelLoaded(loadedModel, nodeOwned = nodeOwned)
+                                markModelLoaded(loadedModel)
                             }
                         } finally {
                             settleGeometry()
@@ -1454,14 +1471,9 @@ class SceneView internal constructor(
             contentRoot = it
             addNode(it)
         }
-        for (model in flatModels) {
-            if (model.adoptedByContentRoot) continue
-            try {
-                root.adoptChildEntity(model.asset.getRoot())
-                model.adoptedByContentRoot = true
-            } catch (e: Throwable) {
-                console.error("SceneView: failed to adopt a model under the content root", e)
-            }
+        // Include roots that entered the scene before this pivot existed and are still streaming.
+        for (model in models) {
+            model.adoptFlatRoot(root)
         }
         // The offset is the translation that centres the union on the origin;
         // set it directly as the pivot's position (the pivot starts at origin,
