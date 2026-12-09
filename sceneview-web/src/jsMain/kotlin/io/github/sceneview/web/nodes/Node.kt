@@ -306,6 +306,7 @@ open class Node internal constructor(
             // catchable exception. Symmetric to the [applyLocalTransform] guard.
             if (!isDestroyed) {
                 backend.setParent((value as Node?)?.backend)
+                onInvalidate?.invoke()
             }
         }
 
@@ -374,10 +375,6 @@ open class Node internal constructor(
         _quaternion = result.state.quaternion
         _scale = result.state.scale
         applyLocalTransform()
-        // Keep the on-demand render gate (#2332) alive for the whole
-        // animation — without this an idle scene would render one frame and
-        // freeze mid-interpolation.
-        onInvalidate?.invoke()
         if (result.arrived) smoothTransform = null
     }
 
@@ -396,21 +393,21 @@ open class Node internal constructor(
         childNodes.toList().forEach { it.destroy() }
         parent = null
         backend.destroy()
+        onInvalidate?.invoke()
+        onInvalidate = null
     }
 
     // --- Internals --------------------------------------------------------------
 
     /**
-     * Repaint hook — wired by `SceneView.addNode` (and inherited from the
-     * parent on attach), cleared by `SceneView.removeNode`, so per-frame
-     * animation ([smoothTransform], `SplatNode` re-sorts) keeps the
-     * on-demand render gate (#2332) alive. `null` while the node is not part
-     * of a `SceneView`'s graph.
+     * Wired by `SceneView.addNode` and inherited from the parent on attach.
+     * Kept until [destroy] because Filament content can stay visible after
+     * graph removal. The callback retains only the scene's render gate.
      */
     internal var onInvalidate: (() -> Unit)? = null
 
-    /** Wires (or, with `null`, clears) [onInvalidate] on this whole subtree. */
-    internal fun propagateInvalidate(hook: (() -> Unit)?) {
+    /** Wires [onInvalidate] on this whole subtree. */
+    internal fun propagateInvalidate(hook: () -> Unit) {
         onInvalidate = hook
         _childNodes.forEach { (it as? Node)?.propagateInvalidate(hook) }
     }
@@ -440,5 +437,6 @@ open class Node internal constructor(
     private fun applyLocalTransform() {
         if (isDestroyed) return
         backend.setLocalTransform(Transform(_position, _quaternion, _scale))
+        onInvalidate?.invoke()
     }
 }

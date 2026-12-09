@@ -400,10 +400,14 @@ class NodeTest {
     fun destroyDetachesFromLivingParent() {
         val parent = node("parent")
         val child = node("child")
+        var repaints = 0
+        parent.onInvalidate = { repaints++ }
         parent.addChildNode(child)
+        val beforeDestroy = repaints
 
         child.destroy()
 
+        assertEquals(beforeDestroy + 1, repaints, "direct destruction invalidates the owning scene")
         assertTrue(parent.childNodes.isEmpty(), "destroyed child left the parent")
         assertNull(child.parent)
         assertTrue(child.isDestroyed)

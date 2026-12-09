@@ -96,14 +96,17 @@ internal object Inflate {
 
     /**
      * Decompress a **raw** DEFLATE stream (RFC 1951, no gzip or zlib wrapper) starting at [start]
-     * in [input]. [sizeHint] is the expected uncompressed size when the container knows it — a ZIP
-     * central directory does — and is only an allocation hint: it is clamped against a sane
-     * expansion ratio and never trusted as a length.
-     *
-     * Used by the ZIP reader behind the 3MF loader, where every entry is a raw DEFLATE member.
+     * in [input]. The ZIP directory bounds both the compressed member and its output.
      */
-    fun raw(input: ByteArray, start: Int, sizeHint: Int = 0): ByteArray =
-        Inflater(input, start).inflate(sizeHint)
+    fun raw(input: ByteArray, start: Int, end: Int, maxOutput: Int): ByteArray =
+        Inflater(input, start, end = end, maxOutput = maxOutput).inflate(sizeHint = maxOutput)
+
+    /** Called only when a write would exceed the current allocation. */
+    internal fun nextCapacity(capacity: Int, written: Int, extra: Int, maxOutput: Int): Int {
+        val needed = written.toLong() + extra
+        if (needed > maxOutput) splatError("DEFLATE: output exceeds the $maxOutput-byte limit")
+        return maxOf(needed, capacity * 2L).coerceAtMost(maxOutput.toLong()).toInt()
+    }
 
     private fun skipZeroTerminated(data: ByteArray, start: Int): Int {
         var p = start
@@ -143,9 +146,10 @@ private class Huffman(lengths: IntArray, count: Int) {
 /** Decodes a single DEFLATE stream from [input] starting at [start] (LSB-first bit order). */
 private class Inflater(
     private val input: ByteArray,
-    start: Int,
-    /** Decoding stops once this many bytes exist (see [Inflate.gunzipHead]). */
-    private val stopAfter: Int = Int.MAX_VALUE,
+    private val start: Int,
+    private val end: Int = input.size,
+    /** Prefix length for [Inflate.gunzipHead], or null to decode through the final block. */
+    private val stopAfter: Int? = null,
     /** The output may never grow past this many bytes (see [Inflate.gunzip]). */
     private val maxOutput: Int = Int.MAX_VALUE,
 ) {
@@ -154,7 +158,7 @@ private class Inflater(
     private var bitBuffer = 0
     private var bitCount = 0
 
-    private var out = ByteArray(INITIAL_CAPACITY)
+    private var out = ByteArray(0)
     private var outLen = 0
 
     fun inflate(sizeHint: Int): ByteArray {
@@ -163,12 +167,11 @@ private class Inflater(
         // force that allocation up-front (memory-amplification DoS). DEFLATE
         // rarely exceeds ~1000x on real data; past the clamp, `ensureCapacity`
         // grows organically and the ISIZE check still validates at the end.
-        val clamped = minOf(sizeHint.toLong(), input.size.toLong() * MAX_EXPANSION_RATIO, maxOutput.toLong())
-        if (clamped in 1..MAX_SIZE_HINT.toLong()) {
-            out = ByteArray(maxOf(clamped.toInt(), INITIAL_CAPACITY))
-        }
+        val clamped = minOf(sizeHint.toLong(), (end - start).toLong() * MAX_EXPANSION_RATIO, maxOutput.toLong())
+        val hint = if (clamped in 1..MAX_SIZE_HINT.toLong()) clamped.toInt() else 0
+        out = ByteArray(maxOf(hint, INITIAL_CAPACITY).coerceAtMost(maxOutput))
         var lastBlock = false
-        while (!lastBlock && outLen < stopAfter) {
+        while (!lastBlock && (stopAfter == null || outLen < stopAfter)) {
             lastBlock = readBit() == 1
             when (val type = readBits(2)) {
                 BLOCK_STORED -> inflateStored()
@@ -186,7 +189,7 @@ private class Inflater(
 
     private fun readBit(): Int {
         if (bitCount == 0) {
-            if (bytePos >= input.size) splatError("DEFLATE: unexpected end of input")
+            if (bytePos >= end) splatError("DEFLATE: unexpected end of input")
             bitBuffer = input[bytePos++].toInt() and 0xFF
             bitCount = 8
         }
@@ -218,28 +221,22 @@ private class Inflater(
     }
 
     private fun ensureCapacity(extra: Int) {
-        // `outLen <= maxOutput` always holds, so the subtraction cannot overflow.
-        if (extra > maxOutput - outLen) splatError("DEFLATE: output exceeds the $maxOutput-byte limit")
-        val needed = outLen + extra
-        if (needed > out.size) {
-            var newSize = out.size
-            while (newSize < needed) newSize = if (newSize > maxOutput / 2) maxOutput else newSize shl 1
-            out = out.copyOf(newSize)
-        }
+        if (extra <= out.size - outLen) return
+        out = out.copyOf(Inflate.nextCapacity(out.size, outLen, extra, maxOutput))
     }
 
     private fun inflateStored() {
         // Stored blocks are byte-aligned: discard the remainder of the current partial byte.
         bitBuffer = 0
         bitCount = 0
-        if (bytePos + 4 > input.size) splatError("DEFLATE stored: truncated length")
+        if (end - bytePos < 4) splatError("DEFLATE stored: truncated length")
         val len = readLe16(input, bytePos)
         val nlen = readLe16(input, bytePos + 2)
         bytePos += 4
         if (len != (nlen.inv() and 0xFFFF)) splatError("DEFLATE stored: LEN/NLEN mismatch")
-        if (bytePos + len > input.size) {
+        if (len > end - bytePos) {
             // Keep what is there for [head]; a complete decode still fails.
-            val available = maxOf(0, input.size - bytePos)
+            val available = end - bytePos
             ensureCapacity(available)
             input.copyInto(out, outLen, bytePos, bytePos + available)
             outLen += available
@@ -289,7 +286,7 @@ private class Inflater(
     }
 
     private fun inflateBlock(litLen: Huffman, dist: Huffman) {
-        while (outLen < stopAfter) {
+        while (stopAfter == null || outLen < stopAfter) {
             val sym = decode(litLen)
             when {
                 sym == END_OF_BLOCK -> return

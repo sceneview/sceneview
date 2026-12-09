@@ -82,25 +82,32 @@ class LightNode internal constructor(
         get() = _intensity
         set(value) {
             _intensity = value
-            if (!isDestroyed) controller?.setIntensity(value)
+            updateLight { setIntensity(value) }
         }
 
     /** Linear RGB colour (each channel typically `0.0..1.0`). */
     fun color(r: Double, g: Double, b: Double) {
         _colorR = r; _colorG = g; _colorB = b
-        if (!isDestroyed) controller?.setColor(r, g, b)
+        updateLight { setColor(r, g, b) }
     }
 
     /** Direction the light points, for `DIRECTIONAL` / `SPOT` lights. */
     fun direction(x: Double, y: Double, z: Double) {
         _directionX = x; _directionY = y; _directionZ = z
-        if (!isDestroyed) controller?.setDirection(x, y, z)
+        updateLight { setDirection(x, y, z) }
     }
 
     /** Light position, for `POINT` / `SPOT` lights. */
     fun position(x: Double, y: Double, z: Double) {
         _positionX = x; _positionY = y; _positionZ = z
-        if (!isDestroyed) controller?.setPosition(x, y, z)
+        updateLight { setPosition(x, y, z) }
+    }
+
+    private inline fun updateLight(change: LightController.() -> Unit) {
+        if (isDestroyed) return
+        val light = controller ?: return
+        light.change()
+        onInvalidate?.invoke()
     }
 
     /**

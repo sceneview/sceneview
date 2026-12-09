@@ -9603,6 +9603,7 @@ sceneView.enableCameraControls(
 sceneView.fitToModels(margin: Double = 1.0)  // auto-fit camera to bounding box; margin = iOS-style multiplier, 0.2…10
 sceneView.resize(width: Int, height: Int)
 sceneView.startRendering()
+sceneView.requestRender()                    // repaint on the next tick of the running render loop
 sceneView.stopRendering()
 sceneView.destroy()                          // release all GPU resources
 
@@ -9622,6 +9623,13 @@ sceneView.cameraController: OrbitCameraController?
 // `.gltf` (reported with a console error). Partial-alpha texels round-trip with rounding error,
 // because a canvas 2D context stores premultiplied colour.
 sceneView.autoResize: Boolean = true
+```
+
+After changing a raw Filament handle, request a repaint so a settled scene shows the change.
+
+```kotlin
+sceneView.camera.setExposure(8.0, 1.0 / 125.0, 100.0)
+sceneView.requestRender()
 ```
 
 ---
@@ -9751,6 +9759,7 @@ sv.fitToModels()                   // frame every loaded model
 sv.fitToModels(0.9)                // optional margin — multiplier on the fit distance (1 = default, <1 tighter, >1 more air; clamped 0.2…10)
                                    // centred, margin kept through auto-centring, any size from 2 cm to a building (#3880)
 sv.startRendering()
+sv.requestRender()                 // → void, repaint on the next tick of the running render loop
 sv.stopRendering()
 sv.resize(width, height)
 sv.dispose()

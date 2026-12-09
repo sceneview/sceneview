@@ -1,6 +1,7 @@
 package io.github.sceneview.web
 
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.web.nodes.GeometryConfig
 import kotlinx.browser.window
 import kotlin.js.Promise
 import kotlin.test.AfterTest
@@ -16,6 +17,11 @@ class WebLifecycleTest {
 
     private fun fixture() = WebLifecycleFixture().also { activeFixture = it }
 
+    private fun singleSplat() = SplatCloud(
+        1, floatArrayOf(0f, 0f, 0f), floatArrayOf(1f, 1f, 1f),
+        floatArrayOf(0f, 0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(1f),
+    )
+
     @AfterTest
     fun restoreGlobalsEvenIfAnAssertionFailedBeforeTheAsyncCleanup() {
         activeFixture?.restore()
@@ -28,11 +34,7 @@ class WebLifecycleTest {
         try {
             val parent = f.viewer.addNode()
             val child = f.sceneView.addCubeNode(parent = parent.node)
-            val splat = f.sceneView.addSplatNode(
-                SplatCloud(1, floatArrayOf(0f, 0f, 0f), floatArrayOf(1f, 1f, 1f),
-                    floatArrayOf(0f, 0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(1f)),
-                parent = child,
-            )
+            val splat = f.sceneView.addSplatNode(singleSplat(), parent = child)
             assertEquals(2, f.visibleCount(), "cube mesh and splat batch registered")
             parent.destroy()
             parent.destroy()
@@ -51,6 +53,180 @@ class WebLifecycleTest {
             f.restore()
             activeFixture = null
         }
+    }
+
+    @Test
+    fun staticCubeStopsSubmittingGpuFramesAndMovingItWakesTheRenderer(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        val cube = f.sceneView.addCubeNode()
+        return cleanup(f, lifecycleTick().then {
+            f.withRenderLoop { tick ->
+                assertEquals(1, f.visibleCount())
+                repeat(RenderGate.SETTLE_FRAMES + 1) { tick() }
+                val settled = f.submittedFrames
+                assertEquals(RenderGate.SETTLE_FRAMES, settled)
+                repeat(5) { tick() }
+                assertEquals(settled, f.submittedFrames)
+                cube.position = io.github.sceneview.math.Position(1f, 0f, 0f)
+                tick()
+                assertEquals(settled + 1, f.submittedFrames)
+                repeat(RenderGate.SETTLE_FRAMES + 5) { tick() }
+                assertEquals(settled + RenderGate.SETTLE_FRAMES, f.submittedFrames)
+            }
+        })
+    }
+
+    @Test
+    fun movingAVisibleCubeAfterGraphRemovalWakesTheRenderer(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        val cube = f.sceneView.addCubeNode()
+        return cleanup(f, lifecycleTick().then {
+            f.sceneView.removeNode(cube)
+            try {
+                assertTrue(f.sceneView.sceneGraph.rootNodes.isEmpty())
+                assertEquals(1, f.visibleCount())
+                f.withRenderLoop { tick ->
+                    repeat(RenderGate.SETTLE_FRAMES) { tick() }
+                    val settled = f.submittedFrames
+                    tick()
+                    assertEquals(settled, f.submittedFrames)
+                    cube.position = io.github.sceneview.math.Position(2f, 0f, 0f)
+                    tick()
+                    assertEquals(2.0, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+                    assertEquals(settled + 1, f.submittedFrames)
+                }
+            } finally {
+                cube.destroy()
+            }
+        })
+    }
+
+    @Test
+    fun destroyingASplatDirectlyRepaintsTheRemainingCube(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        f.sceneView.addCubeNode()
+        val splat = f.sceneView.addSplatNode(singleSplat())
+        splat.cameraPositionProvider = null // Isolate the repaint caused by destruction.
+        return cleanup(f, lifecycleTick().then {
+            f.withRenderLoop { tick ->
+                repeat(RenderGate.SETTLE_FRAMES) { tick() }
+                val settled = f.submittedFrames
+                tick()
+                assertEquals(settled, f.submittedFrames)
+                assertEquals(2, f.visibleCount())
+                splat.destroy()
+                tick()
+                assertEquals(1, f.visibleCount())
+                assertEquals(settled + 1, f.submittedFrames)
+            }
+        })
+    }
+
+    @Test
+    fun requestRenderRepaintsDirectFilamentChangesAndSettlesAgain() {
+        val f = fixture()
+        var exposure = 0.0
+        f.sceneView.camera.asDynamic().setExposure = { aperture: Double, _: Double, _: Double -> exposure = aperture }
+        f.withRenderLoop { tick ->
+            repeat(RenderGate.SETTLE_FRAMES) { tick() }
+            val settled = f.submittedFrames
+            f.sceneView.camera.setExposure(8.0, 0.01, 100.0)
+            tick()
+            assertEquals(8.0, exposure)
+            assertEquals(settled, f.submittedFrames)
+            f.sceneView.requestRender()
+            tick()
+            assertEquals(settled + 1, f.submittedFrames)
+            repeat(RenderGate.SETTLE_FRAMES + 1) { tick() }
+            assertEquals(settled + RenderGate.SETTLE_FRAMES, f.submittedFrames)
+            f.viewer.requestRender()
+            tick()
+            assertEquals(settled + RenderGate.SETTLE_FRAMES + 1, f.submittedFrames)
+        }
+    }
+
+    @Test
+    fun streamingFlatRootsShareThePivotBeforeTheirBoundsAreReadable(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        lateinit var secondLoad: Promise<String>
+        return cleanup(f, f.viewer.loadModel("https://example.test/first.glb").then {
+            f.native.assets[0].bounds = js("({min: [4,-1,-1], max: [6,1,1]})")
+            f.native.progress = 0
+            f.sceneView.addGeometry(GeometryConfig()) // Already streaming when the pivot is created.
+            f.withRenderLoop { tick -> tick() }
+            val pivot = f.native.assets[0].getRoot().parent
+            assertEquals(-5.0, pivot.translationX.unsafeCast<Double>())
+            val geometry = f.native.assets[1]
+            assertTrue(geometry.getRoot().parent === pivot)
+            assertEquals(0, geometry.boundsReads.unsafeCast<Int>())
+            secondLoad = f.viewer.loadModel("https://example.test/second.glb")
+            lifecycleTick()
+        }.then {
+            val second = f.native.assets[2]
+            // No frame or resource completion has run since the second asset entered the scene.
+            assertTrue(second.getRoot().parent === f.native.assets[0].getRoot().parent)
+            assertEquals(0, second.boundsReads.unsafeCast<Int>())
+            f.native.progress = 1
+            secondLoad
+        }.then {
+            f.withRenderLoop { tick -> tick() }
+            assertTrue(f.native.assets[2].boundsReads.unsafeCast<Int>() > 0)
+            assertEquals(-2.5, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+        })
+    }
+
+    @Test
+    fun disablingAutoCenterAfterTheFirstModelKeepsTheNextFlatRootInPlace(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        return cleanup(f, f.viewer.loadModel("https://example.test/first.glb").then {
+            f.native.assets[0].bounds = js("({min: [4,-1,-1], max: [6,1,1]})")
+            f.withRenderLoop { tick -> tick() }
+            assertEquals(-5.0, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+            f.viewer.setAutoCenterContent(false)
+            f.viewer.loadModel("https://example.test/second.glb")
+        }.then {
+            val second = f.native.assets[1].getRoot()
+            f.withRenderLoop { tick ->
+                tick()
+                assertNull(second.parent, "the second asset must keep its authored placement")
+                f.viewer.setAutoCenterContent(true)
+                tick()
+                assertTrue(second.parent === f.native.assets[0].getRoot().parent)
+            }
+        })
+    }
+
+    @Test
+    fun reEnablingAutoCenterAdoptsAStreamingFlatRootBeforeReadingItsBounds(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        return cleanup(f, f.viewer.loadModel("https://example.test/first.glb").then {
+            f.native.assets[0].bounds = js("({min: [4,-1,-1], max: [6,1,1]})")
+            f.withRenderLoop { tick -> tick() } // The stable second frame latches auto-centering.
+            f.viewer.setAutoCenterContent(false)
+            f.native.progress = 0
+            f.sceneView.loadModel("https://example.test/second.glb")
+            lifecycleTick()
+        }.then {
+            val pivot = f.native.assets[0].getRoot().parent
+            val second = f.native.assets[1]
+            assertEquals(-5.0, pivot.translationX.unsafeCast<Double>())
+            assertNull(second.getRoot().parent)
+            f.withRenderLoop { tick ->
+                f.viewer.setAutoCenterContent(true)
+                assertTrue(second.getRoot().parent === pivot)
+                tick()
+                assertEquals(0, second.boundsReads.unsafeCast<Int>())
+            }
+        })
     }
 
     @Test

@@ -187,7 +187,10 @@ fun SceneView.addSplatNode(
     io.github.sceneview.web.splat.SplatWebBuffers.requireSupportedCount(splatCloud.count)
     val node = SplatNode(engine, newEntity(), splatCloud)
     // Repaint is wired by addNode below (Node.propagateInvalidate, #2024 P5b).
-    node.onDetach = { entities -> scene.removeEntities(entities) }
+    node.onDetach = { entities ->
+        scene.removeEntities(entities)
+        requestRender() // Batches can outlive the node's membership in the scene graph.
+    }
     node.cameraPositionProvider = {
         // Camera world position straight from Filament (a JS number[] float3).
         val p: dynamic = camera.getPosition()

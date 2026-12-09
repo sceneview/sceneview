@@ -23,7 +23,8 @@ internal class WebLifecycleFixture {
                 hasComponent: function(e) { return transforms.has(e); },
                 create: function(e) { transforms.add(e); },
                 getInstance: function(e) { return e; },
-                setTransform: function() {}, setParent: function() {},
+                setTransform: function(e, matrix) { e.translationX = matrix[12]; },
+                setParent: function(e, parent) { e.parent = parent; },
                 destroy: function(e) { transforms.delete(e); }
             };
             var rm = { hasComponent: function() { return true; },
@@ -37,7 +38,8 @@ internal class WebLifecycleFixture {
                         getEntities: function() { if (!alive) throw Error('dead entities'); return [mesh]; },
                         getResourceUris: function() { return []; },
                         getInstance: function() { throw Error('no animation'); },
-                        getBoundingBox: function() { return {min: [-1,-1,-1], max: [1,1,1]}; },
+                        bounds: {min: [-1,-1,-1], max: [1,1,1]}, boundsReads: 0,
+                        getBoundingBox: function() { this.boundsReads++; return this.bounds; },
                         releaseSourceData: function() { if (!alive) throw Error('dead source'); },
                         free: function() { if (!alive) throw Error('double free'); alive = false; }
                     };
@@ -46,7 +48,13 @@ internal class WebLifecycleFixture {
                 },
                 destroyAsset: function(a) { a.free(); f.freed.push('asset'); }, delete: function() {}
             };
+            f.submittedFrames = 0;
+            f.renderer = {
+                beginFrame: function() { return true; }, renderView: function() {},
+                endFrame: function() { f.submittedFrames++; }
+            };
             f.engine = {
+                execute: function() {},
                 getTransformManager: function() { return tm; },
                 getRenderableManager: function() { return rm; },
                 getLightManager: function() { return rm; },
@@ -115,7 +123,7 @@ internal class WebLifecycleFixture {
         canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>(),
         engine = native.engine.unsafeCast<Engine>(),
         scene = native.scene.unsafeCast<Scene>(),
-        renderer = js("({})").unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
+        renderer = native.renderer.unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
         view = js("({})").unsafeCast<io.github.sceneview.web.bindings.View>(),
         camera = js("({})").unsafeCast<io.github.sceneview.web.bindings.Camera>(),
         swapChain = js("({})").unsafeCast<io.github.sceneview.web.bindings.SwapChain>(),
@@ -148,6 +156,32 @@ internal class WebLifecycleFixture {
     }
 
     fun visibleCount(): Int = native.visible.size.unsafeCast<Int>()
+    val submittedFrames: Int get() = native.submittedFrames.unsafeCast<Int>()
+
+    fun withRenderLoop(block: (tick: () -> Unit) -> Unit) {
+        val browser = window.asDynamic()
+        val originalRaf = browser.requestAnimationFrame
+        val originalCancel = browser.cancelAnimationFrame
+        var nextFrame: ((Double) -> Unit)? = null
+        var time = 0.0
+        browser.requestAnimationFrame = { callback: (Double) -> Unit ->
+            nextFrame = callback
+            1
+        }
+        browser.cancelAnimationFrame = { _: Int -> Unit }
+        try {
+            sceneView.startRendering()
+            block {
+                time += 16.0
+                checkNotNull(nextFrame)(time)
+            }
+        } finally {
+            sceneView.stopRendering()
+            browser.requestAnimationFrame = originalRaf
+            browser.cancelAnimationFrame = originalCancel
+        }
+    }
+
     fun freed(kind: String): Int {
         val values = native.freed.unsafeCast<Array<String>>()
         return values.count { it == kind }

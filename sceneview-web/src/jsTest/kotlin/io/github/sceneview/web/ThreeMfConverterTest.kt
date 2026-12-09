@@ -1,12 +1,15 @@
 package io.github.sceneview.web
 
+import io.github.sceneview.core.threemf.ThreeMfParseException
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -34,6 +37,20 @@ class ThreeMfConverterTest {
             "A 3MF must come out as a GLB — Filament.js reads nothing else here.",
         )
         assertTrue(glb.byteLength > 1000, "The converted GLB carries the cube's geometry.")
+    }
+
+    @Test
+    fun rejectsAnOversizedModelPartBeforePassingBytesToFilament() {
+        val bytes = Uint8Array(cubeThreeMf())
+        // Last central directory record in the fixture, ZIP32 uncompressed size field.
+        val sizeField = bytes.length - 22 - "3D/3dmodel.model".length - 46 + 24
+        val declared = 128 * 1024 * 1024 + 1
+        for (i in 0..3) bytes[sizeField + i] = (declared ushr (8 * i)).toByte()
+        assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
+        val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
+        assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
+        val error = assertFailsWith<ThreeMfParseException> { ThreeMfConverter.convert(bytes.buffer) }
+        assertContains(error.message.orEmpty(), "134217728-byte limit")
     }
 
     @Test
