@@ -181,8 +181,15 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="SceneView(&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
-<pre tabindex="0"><code><span class="f">SceneView</span>(
+<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">val</span> engine = <span class="f">rememberEngine</span>()
+<span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
+<span class="k">val</span> environmentLoader = <span class="f">rememberEnvironmentLoader</span>(engine)
+
+<span class="f">SceneView</span>(
+    engine = engine,
+    modelLoader = modelLoader,
+    environmentLoader = environmentLoader,
     environment = <span class="f">rememberEnvironment</span>(environmentLoader) {
         environmentLoader.<span class="f">createHDREnvironment</span>(<span class="s">"sky_2k.hdr"</span>)
             ?: <span class="f">createEnvironment</span>(environmentLoader)
@@ -198,7 +205,7 @@
 <div id="hero-panel-circuit" class="hero-stage-viewport">
 <img class="hero-stage-cube-img" src="/assets/home/hero-circuit-1920.webp" srcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" sizes="(max-width: 900px) 100vw, 640px" width="1920" height="1080" alt="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
 <div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>Night Circuit · rendered by SceneView Web</span></div>
-<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/models/platforms/NightCircuit.glb">Open in 3D ↗</a>
+<a class="hero-sound-btn hero-inspect-btn" href="/open/?url=/models/platforms/NightCircuit.glb&amp;title=Night%20Circuit">Open in 3D ↗</a>
 </div>
 </div>
 </div>
@@ -326,7 +333,7 @@
 <span id="explore"></span>
 <div class="section-head">
 <h2 id="build-title">What you can build &amp; explore</h2>
-<p class="lead">From instant WebAssembly viewers and AR placement to 60,000-star procedural galaxies and Jetpack Compose UI rendered inside 3D space.</p>
+<p class="lead">From WebAssembly viewers and AR placement to 60,000-star procedural galaxies and Jetpack Compose UI rendered inside 3D space.</p>
 </div>
 <div class="bento-grid">
 <article class="card bento-card">
@@ -361,11 +368,11 @@
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/view.html">
-<img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" loading="lazy" alt="Sculpted carbon-fiber 3D model transitioning from cyan wireframe mesh to PBR shading inside a spatial bounding box">
+<img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" loading="lazy" alt="Illustration of a carbon-fiber chair turning from a cyan wireframe to shaded inside a bounding box">
 <div class="bento-card__body">
 <span class="bento-tag">glTF · GLB · 3MF</span>
 <h3>Open any 3D model URL</h3>
-<p>Drop a local file or paste any public GLB, glTF, or 3MF URL for immediate Filament inspection.</p>
+<p>Drop a local file or paste any public GLB, glTF, or 3MF URL to inspect it with Filament.</p>
 </div>
 </a>
 </article>
@@ -441,12 +448,12 @@
 <p>Try 3D Scan, a 60,000-star Cosmos, Contact Shadows, Objects hide objects and Compose ViewNode directly on Android.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Google Play</a>
-<a class="showcase-pill" href="/showcase.html">All showcases</a>
+<a class="showcase-pill" href="/showcase.html">More demos</a>
 </div>
 </div>
 </article>
 </div>
-<p class="note"><a href="/showcase.html">Browse full showcase &amp; community apps →</a></p>
+<p class="note"><a href="/showcase.html">More demos and sample apps →</a></p>
 </section>
 
 <!-- 7 · PLATFORM SUPPORT — Clear status across maintained & legacy targets -->
@@ -538,7 +545,7 @@
 <span id="metrics"></span>
 <div class="section-head">
 <h2 id="used-title">In production · Verified adoption</h2>
-<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,300 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs, and open-source apps verified to ship SceneView classes (these observations are not endorsements).</p>
+<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,300 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs and open-source apps verified to ship SceneView classes, and one public conference talk (these observations are not endorsements).</p>
 </div>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <ul class="verified-logos-wall" aria-label="Additional verified production apps and SDKs">
@@ -647,7 +654,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
