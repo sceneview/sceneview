@@ -91,7 +91,7 @@
         </div>
 
         <h2 class="vp-section-title">Or open a sample model</h2>
-        <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR on an Android phone.</p>
+        <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR with the 3D AR Viewer app on Android.</p>
         <section aria-labelledby="vp-featured">
           <h3 id="vp-featured" class="vp-cat-title">Featured models</h3>
           <ul class="vp-samples">
@@ -312,7 +312,7 @@
 
         <div id="vp-qr" class="vp-qr card" hidden>
           <div class="vp-qr__code" id="vp-qr-code" aria-hidden="true"></div>
-          <p><strong>Scan with your phone</strong>This link opens the same model on your phone, where you can place it in your room in AR.</p>
+          <p><strong>Scan with your phone</strong>This link opens the same model on your phone. On Android, the 3D AR Viewer app places it in your room in AR.</p>
         </div>
 
         <div class="vp-footnote">
@@ -1004,6 +1004,8 @@
       var a = $('vp-armv');
       a.href = 'intent://' + link + '#Intent;scheme=https;package=' + ARMV_PACKAGE +
         ';S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+      // The only AR path on Android, so it takes the primary style.
+      a.className = a.className.replace('vp-btn--tonal', 'vp-btn--primary');
       a.hidden = false;
     }
   })();

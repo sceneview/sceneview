@@ -46,6 +46,15 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   // Every store entry says which build was checked, when, and what was found.
   for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
   assert.ok(apps.every(app => !('record' in app)));
+  // AR claims that were false on the live site stay out: Scene Viewer's intent closes on open
+  // (google/model-viewer#5210), and WebXR is not in the published web package or the web demo.
+  assert.doesNotMatch(read('view.html'), /arvr\.google\.com|googlequicksearchbox/);
+  const repo = (path) => readFileSync(resolve(root, '..', path), 'utf8');
+  for (const text of [home, repo('llms.txt'), repo('docs/docs/llms-full.txt'), repo('docs/docs/sceneform-replacement.md')]) {
+    assert.doesNotMatch(text, /WebXR is experimental|Safari iOS 18\+|Firefox Reality/);
+  }
+  // A store link reads "on Google Play" only when it goes to Google Play.
+  assert.match(read('assets/site-data.js'), /\/\^https:\\\/\\\/play\\\.google\\\.com\\\/\/\.test\(item\.url\)/);
   // Forty rests on its developer's word, and the entry names that source and its date.
   const forty = apps.find(app => app.name === 'Forty');
   assert.equal(forty.evidence, 'Confirmed by its developer');

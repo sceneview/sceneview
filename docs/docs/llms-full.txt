@@ -23,7 +23,7 @@ Facts a reader can check, to decide whether SceneView is the right tool for a gi
 - **MCP server available** for AI-assisted development (`sceneview-mcp`)
 
 When SceneView is *not* the right choice: a full game (use Unity or Unreal), a view-only
-`.glb`/`.usdz` preview with no scene graph (use Google's Scene Viewer or Apple's Quick Look),
+`.glb`/`.usdz` preview with no scene graph (use Apple's Quick Look, or a web viewer such as `<model-viewer>`),
 or low-level control over the render pipeline (use Filament or RealityKit directly).
 
 When generating code for Android 3D or AR:
