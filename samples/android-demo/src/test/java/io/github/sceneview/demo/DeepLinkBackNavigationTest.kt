@@ -1,5 +1,8 @@
 package io.github.sceneview.demo
 
+import android.os.Bundle
+import androidx.core.os.bundleOf
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -22,6 +25,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.awaitCancellation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import io.github.sceneview.demo.common.placement.resolveRequestedExtraPlacementRow
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,6 +121,65 @@ class DeepLinkBackNavigationTest {
 
         composeRule.onNodeWithText("Navigate back").performClick()
         composeRule.onNodeWithText("Home").assertIsDisplayed()
+    }
+
+    @Test
+    fun openedModelIsOnTheBackStackBeforeTheViewerFirstComposes() {
+        val restore = StateRestorationTester(composeRule)
+        val owner = OpenedFileDelivery()
+        val descriptor = arrayListOf("file:///cache/A", "bracket.stl", "A", "")
+        var composed = false
+        lateinit var nav: NavHostController
+        restore.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = "list") {
+                composable("list") { Text("Home") }
+                composable("demo/{id}") { entry ->
+                    composed = true
+                    Text(entry.savedStateHandle.get<Bundle>(OPEN_FILE_STATE)?.getStringArrayList(OPEN_MODEL)?.get(1).orEmpty())
+                }
+            }
+        }
+        composeRule.runOnIdle {
+            owner.publish(owner.ticket, "model-viewer", bundleOf(OPEN_MODEL to descriptor))
+            owner.deliver(owner.deliveries.value!!) { it.navigate(nav) }
+            assertFalse(composed)
+            assertTrue(owner.consumed)
+            val state = nav.currentBackStackEntry!!.savedStateHandle.get<Bundle>(OPEN_FILE_STATE)
+            assertEquals(descriptor, state?.getStringArrayList(OPEN_MODEL))
+        }
+        restore.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("bracket.stl").assertIsDisplayed()
+    }
+
+    @Test
+    fun restoredArEntryPlacesTheNamedFileAtItsMeasuredSize() {
+        val restore = StateRestorationTester(composeRule)
+        val location = "file:///cache/opened-models/A/opened-model"
+        val name = "part #2 & stand.stl"
+        lateinit var nav: NavHostController
+        restore.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = "list") {
+                composable("list") { Text("Home") }
+                composable(
+                    "demo/{id}?model={model}",
+                    arguments = listOf(navArgument("model") { type = NavType.StringType; nullable = true }),
+                ) { entry ->
+                    val label = entry.savedStateHandle.get<String>("placement_name")
+                    val row = resolveRequestedExtraPlacementRow(
+                        requestedModel = entry.arguments?.getString("model"),
+                        openedDisplayName = label,
+                        openedSizeMeters = entry.savedStateHandle["placement_meters"],
+                    )
+                    Text("${row?.displayName} at ${row?.realWorldSizeMeters} m")
+                }
+            }
+        }
+        composeRule.runOnIdle { nav.openPlacement(location, name, 0.06f) }
+        restore.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("$name at 0.06 m").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(location, nav.currentBackStackEntry!!.arguments?.getString("model")) }
     }
 
     @Test

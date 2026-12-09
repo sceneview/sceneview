@@ -13,6 +13,8 @@ import io.github.sceneview.core.threemf.ThreeMfLoader
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.feedback.UserChosenNames
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * A model file another app handed to this one — "Open with SceneView" (#3482).
@@ -25,9 +27,30 @@ import java.io.File
  *   *their* file and the screen should say so.
  */
 @Immutable
-data class OpenedModel(val location: String, val displayName: String) {
+data class OpenedModel(
+    val location: String,
+    val displayName: String,
+    /** Null until the viewer adopts a conversion or the user explicitly keeps the default. */
+    val unit: ThreeMfUnit? = null,
+) {
     /** The staged copy on disk, for cache housekeeping. */
     fun file(): File? = Uri.parse(location).path?.let(::File)
+
+    internal fun descriptor(): ArrayList<String> =
+        arrayListOf(location, displayName, file()?.parentFile?.name.orEmpty(), unit?.id.orEmpty())
+
+    companion object {
+        internal fun restore(descriptor: List<String>?): OpenedModel? {
+            if (descriptor?.size != 4) return null
+            val unit = ThreeMfUnit.entries.firstOrNull { it.id == descriptor[3] }
+            val opened = OpenedModel(descriptor[0], descriptor[1], unit)
+            val file = opened.file() ?: return null
+            // Each delivery owns an immutable directory. Older saved paths in the shared
+            // opened-models root could already belong to a different file.
+            val dir = file.parentFile ?: return null
+            return opened.takeIf { dir.name == descriptor[2] && dir.parentFile?.name == "opened-models" && file.isFile }
+        }
+    }
 
     /**
      * The real-world size "View in AR" may claim for this file: the longest side the viewer
@@ -126,19 +149,25 @@ object OpenedModelIntent {
         // The user's own file name: masked in any bug report this process files (#4526).
         UserChosenNames.remember(declaredName)
         val declaredType = mimeType ?: runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        val target = File(openedModelsDir(context), STAGED_FILE_NAME)
+        val root = File(context.cacheDir, "opened-models")
+        val dir = File(root, UUID.randomUUID().toString())
+        if (!dir.mkdirs()) return null
+        // Other activities (including saved viewers) can still own recent deliveries.
+        val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
+        root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
+        val target = File(dir, STAGED_FILE_NAME)
         val copied = runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
-            } ?: return null
-        }.isSuccess
-        if (!copied || target.length() == 0L) {
-            target.delete()
+            }
+        }.getOrNull()
+        if (copied == null || copied == 0L) {
+            dir.deleteRecursively()
             return null
         }
         val format = detectFormat(target)
         if (format == null && !looksLikeModel(declaredName, declaredType)) {
-            target.delete()
+            dir.deleteRecursively()
             return null
         }
         val name = when {
@@ -212,20 +241,6 @@ object OpenedModelIntent {
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
         size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
-    /**
-     * Delete previously-opened files, keeping only [keep]. Called on every open so the cache holds
-     * the file the user is looking at and nothing else — an opened model can be tens of megabytes
-     * and there is no session in which yesterday's file is wanted.
-     */
-    fun sweep(context: Context, keep: File?) {
-        openedModelsDir(context).listFiles()?.forEach { file ->
-            if (file.absolutePath != keep?.absolutePath) file.delete()
-        }
-    }
-
-    private fun openedModelsDir(context: Context): File =
-        File(context.cacheDir, "opened-models").apply { mkdirs() }
-
     internal fun displayName(context: Context, uri: Uri): String? = when (uri.scheme) {
         ContentResolver.SCHEME_CONTENT -> runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -247,11 +262,6 @@ object OpenedModelIntent {
     }
 
     /**
-     * One staged file, always under the same name. The user's own file name is kept in
-     * [OpenedModel.displayName] for the title; using it on disk would mean sanitising untrusted
-     * text into a path, and there is never more than one opened model to hold.
-     */
-    /**
      * Re-convert the staged STL / OBJ / PLY at [unit] and return where the result landed, or `null`
      * when the file is not one of those formats or cannot be read (#3543).
      *
@@ -263,21 +273,22 @@ object OpenedModelIntent {
      *
      * Blocking I/O and a full parse — call it off the main thread.
      */
-    fun reopenAt(context: Context, displayName: String, unit: ThreeMfUnit): OpenedModel? {
-        val source = File(openedModelsDir(context), STAGED_FILE_NAME).takeIf { it.isFile } ?: return null
+    fun reopenAt(opened: OpenedModel, unit: ThreeMfUnit): OpenedModel? {
+        val dir = opened.file()?.parentFile ?: return null
+        val source = File(dir, STAGED_FILE_NAME).takeIf { it.isFile } ?: return null
         val bytes = runCatching { source.readBytes() }.getOrNull() ?: return null
         val glb = runCatching {
-            when (unitLessFormat(displayName)) {
+            when (unitLessFormat(opened.displayName)) {
                 "stl" -> StlLoader.toGlb(bytes, unit)
                 "obj" -> ObjLoader.toGlb(bytes, unit)
                 "ply" -> PlyLoader.toGlb(bytes, unit)
                 else -> return null
             }
         }.getOrNull() ?: return null
-        val target = File(openedModelsDir(context), "$STAGED_FILE_NAME-${unit.id}.glb")
         return runCatching {
+            val target = File.createTempFile("opened-${unit.id}-", ".glb", dir)
             target.writeBytes(glb)
-            OpenedModel(location = Uri.fromFile(target).toString(), displayName = displayName)
+            OpenedModel(location = Uri.fromFile(target).toString(), displayName = opened.displayName, unit = unit)
         }.getOrNull()
     }
 

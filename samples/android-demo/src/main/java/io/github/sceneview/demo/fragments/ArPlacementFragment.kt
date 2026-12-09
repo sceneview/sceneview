@@ -10,6 +10,7 @@ import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoMode
 import io.github.sceneview.demo.DemoModeHost
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.LocalDemoEntry
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.PlaceModeMemory
@@ -60,7 +61,7 @@ object ArPlacementFragment : DemoFragment {
         // Free pose is opened by its deep link only: decided once, before the host consumes
         // the launch tab.
         // Preserve the entry path when a Settings mode switch disposes the floor screen.
-        val modelHandoff = rememberSaveable { DemoSettings.requestedModel != null }
+        val modelHandoff = LocalDemoEntry.current?.arguments?.getString("model") != null
         val freePose = rememberSaveable { !modelHandoff && isFreePoseLaunch(DemoSettings.initialTab) }
         if (freePose) {
             SideEffect { DemoSettings.initialTab = null }

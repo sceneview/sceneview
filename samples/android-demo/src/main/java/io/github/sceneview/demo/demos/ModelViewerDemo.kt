@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import android.os.Bundle
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -129,6 +130,11 @@ import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
 import io.github.sceneview.demo.ui.viewer.ViewerScene
 import io.github.sceneview.demo.ui.viewer.ModelUnitSheet
+import io.github.sceneview.demo.LocalDemoEntry
+import io.github.sceneview.demo.OPEN_FILE_STATE
+import io.github.sceneview.demo.LocalDemoNavigation
+import io.github.sceneview.demo.openPlacement
+import io.github.sceneview.demo.OPEN_MODEL
 import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.OpenedModelIntent
 import io.github.sceneview.core.threemf.ModelUnitGuess
@@ -693,14 +699,18 @@ private fun SingleModelSection(
     // location exactly like an http one), so an opened file arrives on the flagship viewer with
     // its framing, lighting, animation bar and View-in-AR handoff already working — rather than
     // on a second, poorer screen written to say the same thing.
+    val navigation = LocalDemoNavigation.current
+    val entry = LocalDemoEntry.current
     val openedModel = remember {
-        if (homeState != null) null else DemoSettings.openedModel.also { DemoSettings.openedModel = null }
+        if (homeState != null) null else OpenedModel.restore(
+            entry?.savedStateHandle?.get<Bundle>(OPEN_FILE_STATE)?.getStringArrayList(OPEN_MODEL),
+        )
     }
     // The opened file while it is the model on stage. `openedModel` is the one-shot handoff and
     // never changes; this drops to null once a pick from the sheet or a Surprise roll has put its
     // replacement on stage, so the title, the source chip and the AR handoff follow the model
     // actually shown.
-    // Saved with the navigation entry, with the unit it was read at below: the activity no longer
+    // Saved with the navigation entry, including the unit it was read at: the activity no longer
     // stages its intent's file again when it is recreated, so a restored viewer — on screen, or
     // under the AR screen it handed the file to — has to find its file and that answer itself.
     var openedFile by rememberSaveable(stateSaver = OpenedModelSaver) { mutableStateOf(openedModel) }
@@ -710,10 +720,14 @@ private fun SingleModelSection(
     // Scale question for a unit-less file (#3543). STL / OBJ / PLY record no unit, so the loader
     // reads them in millimetres; `loadedUnit` is the reading currently on screen, and taking the
     // offer re-converts the same staged bytes at the other one.
-    var loadedUnit by rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
+    val loadedUnit = openedFile?.unit ?: ThreeMfUnit.Default
     var unitSheetOpen by remember { mutableStateOf(false) }
-    var unitAnswered by rememberSaveable { mutableStateOf(openedModel == null) }
+    val keepUnit = {
+        unitSheetOpen = false
+        openedFile = openedFile?.copy(unit = loadedUnit)
+    }
     SideEffect {
+        if (openedModel != null) entry?.savedStateHandle?.remove<Bundle>(OPEN_FILE_STATE)
         homeState?.streamedFileUrl = streamedFileUrl
     }
 
@@ -1151,7 +1165,7 @@ private fun SingleModelSection(
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
     // Never in `qaMode`: a screenshot run must show the model, not a sheet over it.
-    val askAboutUnit = unitSuggestion != null && !unitAnswered && !DemoSettings.qaMode
+    val askAboutUnit = unitSuggestion != null && openedFile?.unit == null && !DemoSettings.qaMode
     LaunchedEffect(askAboutUnit, modelPresented) {
         if (askAboutUnit && modelPresented) unitSheetOpen = true
     }
@@ -1202,7 +1216,7 @@ private fun SingleModelSection(
         when {
             anySheetOpen || unitSheetOpen -> {
                 animationBarOpen = false; modelSheetOpen = false; environmentSheetOpen = false
-                if (unitSheetOpen) { unitSheetOpen = false; unitAnswered = true }
+                if (unitSheetOpen) keepUnit()
             }
             modelSwapped -> {
                 onSelectModel(BUNDLED_VIEWER_MODELS.first())
@@ -1396,22 +1410,16 @@ private fun SingleModelSection(
             // print must arrive in the room as 60 mm, not as the catalogue's default 30 cm.
             // The size is claimed only for the very file AR is handed: `bounds` measure the
             // instance on stage, and a mismatch would place one file at another's size.
-            DemoSettings.openedModelSizeMeters = openedFile?.arMeasuredSizeMeters(
+            val sizeMeters = openedFile?.arMeasuredSizeMeters(
                 presentedLocation = streamedModel?.location,
                 // `Aabb.extents` is already the FULL size (halfExtent * 2), so the longest
                 // dimension is the object's real length — no second doubling.
                 longestSideMeters = bounds?.extents?.let { maxOf(it.x, it.y, it.z) },
             )
-            // The staged file is called `opened-model` on disk, so AR cannot recover the user's
-            // file name from the location it is handed. Carry it across explicitly.
-            DemoSettings.openedModelDisplayName = openedFile?.displayName
             // #3493 — whatever the viewer is showing must be what AR opens on, never a picker.
             // `selectedModel.assetPath` covers every bundled row, including ones the AR
             // placement catalogue itself doesn't curate (the Phoenix Bird, cf. #2023) — its name
-            // has to ride along too, for AR to label a row the catalogue has no entry for. Set
-            // unconditionally: a match against the curated catalogue uses ITS OWN name instead,
-            // and this value is consumed once then cleared.
-            DemoSettings.requestedModelDisplayName = openedFile?.displayName ?: selectedModel.displayName
+            // travels with it so the AR entry can label a row outside its catalogue.
             // An HD entry goes to AR as the HD file once it is the model on screen.
             // AR always gets the bundled stand-in, HD entries included: HD in AR waits for a
             // real-device proof (same decision on iOS).
@@ -1419,7 +1427,7 @@ private fun SingleModelSection(
             if (homeState != null) {
                 io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
             }
-            DemoSettings.requestedRoute = "demo/ar-placement?model=$model"
+            navigation?.openPlacement(model, openedFile?.displayName ?: selectedModel.displayName, sizeMeters)
             // A Museum & Space scan has no bundled stand-in to take to AR (HD in AR waits for a
             // real-device proof), so the action is off rather than opening another model.
             // It is also off while a pick is still loading behind the previous model (#4171):
@@ -1981,15 +1989,17 @@ private fun SingleModelSection(
             loadedUnit = loadedUnit,
             onOpenAt = { unit ->
                 unitSheetOpen = false
-                unitAnswered = true
-                val name = openedFile?.displayName ?: return@ModelUnitSheet
+                val original = openedFile ?: return@ModelUnitSheet
                 scope.launch {
                     val reopened = withContext(Dispatchers.IO) {
-                        OpenedModelIntent.reopenAt(context, name, unit)
+                        OpenedModelIntent.reopenAt(original, unit)
                     }
                     // Still the opened file on stage, not one a pick is already replacing.
-                    if (reopened != null && openedFile?.displayName == name && openedFileLeavingInstance == null) {
-                        loadedUnit = unit
+                    if (openedFile == original && openedFileLeavingInstance == null) {
+                        if (reopened == null) {
+                            unitSheetOpen = true
+                            return@launch
+                        }
                         streamedFileUrl = reopened.location
                         // The re-converted file IS the opened file from now on: View in AR must
                         // take this one, not the staged original the loader reads in millimetres,
@@ -2002,7 +2012,7 @@ private fun SingleModelSection(
                     }
                 }
             },
-            onDismiss = { unitSheetOpen = false; unitAnswered = true },
+            onDismiss = keepUnit,
         )
     }
     if (environmentSheetOpen) EnvironmentSheet(
@@ -2758,16 +2768,6 @@ internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapsho
  * behind a killed process brings the bundled model back, not a viewer that cannot load.
  */
 internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
-    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName) } },
-    restore = { saved ->
-        saved.takeIf { it.size == 2 }
-            ?.let { OpenedModel(location = it[0], displayName = it[1]) }
-            ?.takeIf { it.file()?.isFile == true }
-    },
-)
-
-/** The unit an opened STL, OBJ or PLY is read at, kept with the viewer's navigation entry. */
-internal val ModelUnitSaver: Saver<ThreeMfUnit, String> = Saver(
-    save = { it.id },
-    restore = { id -> ThreeMfUnit.entries.firstOrNull { it.id == id } ?: ThreeMfUnit.Default },
+    save = { it?.descriptor() },
+    restore = { OpenedModel.restore(it) },
 )

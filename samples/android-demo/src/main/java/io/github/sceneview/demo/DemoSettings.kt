@@ -24,9 +24,6 @@ import androidx.compose.runtime.setValue
  * ```
  */
 object DemoSettings {
-    /** Optional bundled asset/slug handed from Model Viewer to AR Placement. */
-    var requestedModel: String? by mutableStateOf(null)
-
     /** Optional encoded answer from the current spatial-answer navigation entry. */
     var requestedAnswer: String? by mutableStateOf(null)
 
@@ -39,47 +36,6 @@ object DemoSettings {
      */
     var inPlaceIntentHandler: ((android.content.Intent) -> Boolean)? = null
 
-    /** One-shot in-app route request used by demos that cannot own a NavController. */
-    var requestedRoute: String? by mutableStateOf(null)
-
-    /**
-     * A model file another app handed to this one — "Open with SceneView" (#3482), staged into the
-     * cache by [OpenedModelIntent]. Consumed once by the Model Viewer, which shows it instead of
-     * the bundled hero, then nulled so a configuration change does not re-open it.
-     */
-    var openedModel: OpenedModel? by mutableStateOf(null)
-
-    /**
-     * The opened model's real-world size in metres — its longest dimension, measured from the
-     * loaded model by the viewer and handed to AR placement.
-     *
-     * It matters most for the format this whole path exists for: a 3MF carries true manufacturing
-     * size, so a 60 mm print placed in a room must be 60 mm, not the catalogue's default 30 cm.
-     * `null` when nothing has been measured yet.
-     */
-    var openedModelSizeMeters: Float? by mutableStateOf(null)
-
-    /**
-     * The opened model's own file name, for the AR placement row's label.
-     *
-     * AR receives the file as a `file://` location, and the staged copy is deliberately named
-     * `opened-model` on disk (a display name comes from whichever app shared the file, so putting
-     * it on a path would mean sanitising untrusted text). The basename is therefore *not* the
-     * user's file name, and a picker row reading "opened-model" tells them nothing about the file
-     * they just opened. `null` when nothing has been opened.
-     */
-    var openedModelDisplayName: String? by mutableStateOf(null)
-
-    /**
-     * Display name for the model named by [requestedModel], when that model is neither a
-     * curated [io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS] row (whose
-     * own name wins) nor an opened file (which uses [openedModelDisplayName]) — e.g. the Model
-     * Viewer's Damaged Helmet, deliberately left out of the placement catalogue (#2023) but
-     * still a model the "View in AR" handoff must be able to name (#3493). `null` when the
-     * handoff has nothing extra to say, in which case the receiving screen derives a label from
-     * the asset path itself.
-     */
-    var requestedModelDisplayName: String? by mutableStateOf(null)
     /**
      * `true` = deterministic mode (no auto-orbit, no idle camera drift, no implicit
      * motion). `false` = full "wow" showcase mode. Default `false`.
@@ -138,13 +94,6 @@ object DemoSettings {
      * at once.
      */
     var qaDemoState: String? by mutableStateOf(null)
-
-    /**
-     * A SceneView scan file (`.svscan`) handed over by another app ("Open with" / Share), for the
-     * Rerun demo to read into "Your sessions" and replay. Addressed to the one activity the
-     * intent reached, which clears it once read ([io.github.sceneview.demo.demos.RerunInbox]).
-     */
-    var rerunInbox: io.github.sceneview.demo.demos.RerunInboxDelivery? by mutableStateOf(null)
 
     /**
      * Optional camera-to-model distance, in metres, the 3D demos should frame the model at
