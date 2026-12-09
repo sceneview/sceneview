@@ -724,11 +724,14 @@ test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concie
   for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
   }
-  // The app is in review: the hero, the plans and the billing answer say it cannot be installed or bought yet.
+  // The app is not listed yet: the hero, the plans and the billing answer say it cannot be installed or bought.
+  // Same wording as 3d.sceneview.dev ("isn’t on the Shopify App Store yet"). A paused or resubmitted review is
+  // not "in review", so the page says neither; it changes, with the listing link, on approval day.
   const visible = shopify.replace(/<script[\s\S]*?<\/script>/g, '');
-  assert.match(visible, /<strong>In review:<\/strong> SceneView 3D is in review for the Shopify App Store and cannot be installed yet/);
-  assert.match(visible, /<strong>In review:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
-  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D is in review for the Shopify App Store, so nothing can be bought yet\./);
+  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> SceneView 3D cannot be installed today/);
+  assert.match(visible, /<strong>Not on the Shopify App Store yet:<\/strong> these are the plans of the version submitted to the Shopify App Store\. Nothing can be installed or bought until it is listed\./);
+  assert.match(visible, /How does billing work\?<\/summary><p>SceneView 3D isn’t on the Shopify App Store yet, so nothing can be bought today\./);
+  assert.doesNotMatch(visible, /\bin review\b/i);
   assert.doesNotMatch(visible, /\b(Install now|Start (your )?free trial|Subscribe now|Add app)\b/i);
 });
 
