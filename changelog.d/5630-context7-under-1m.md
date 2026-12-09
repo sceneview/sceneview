@@ -1,2 +1,2 @@
 <!-- category: Changed -->
-- **Context7 indexes less noise ([#PR](https://github.com/sceneview/sceneview/pull/PR)).** The root `llms.txt` (a duplicate of the docs, about 165k tokens), the contributor guide and the demo's store and test notes are excluded, so the library stays under Context7's 1M-token automatic refresh limit and agents get the 4.x docs, not an October snapshot.
+- **Context7 indexes less noise ([#5630](https://github.com/sceneview/sceneview/pull/5630)).** The contributor guide, the web demo page, the coverage report and the demo's store and test notes are excluded from Context7, so its index of SceneView stays well under the 1M-token automatic refresh limit.

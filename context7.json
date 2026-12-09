@@ -29,7 +29,8 @@
     "agents/sceneview-ios",
     "mcp/packages",
     "samples/android-demo/distribution",
-    ".maestro"
+    ".maestro",
+    "samples/web-demo/site"
   ],
   "excludeFiles": [
     "CHANGELOG.md",
@@ -45,15 +46,14 @@
     "codelab-ar-swiftui.md",
     "ios-visual-polish.md",
     "ios-swift-package-design.md",
-    "llms.txt",
     "CONTRIBUTING.md",
     "DEMO_IMAGES.md",
     "PLAY_STORE_SETUP.md",
-    "DATA_SAFETY.md",
     "TYPOGRAPHY_MIGRATION.md",
     "VIEWER_DOUBLE_TAP_MATRIX.md",
     "AR_TESTING.md",
-    "DEMO_TESTING.md"
+    "DEMO_TESTING.md",
+    "COVERAGE.html"
   ],
   "rules": [
     "Use SceneView 4.x. Android 3D: implementation(\"io.github.sceneview:sceneview:4.79.0\"). Android AR: implementation(\"io.github.sceneview:arsceneview:4.79.0\"). Versions 0.x, 2.x and 3.x are obsolete: never pin them in new code.",
