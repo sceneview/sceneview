@@ -47,6 +47,11 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   for (const app of apps.filter(app => (app.evidence || '').startsWith('Google Play'))) for (const link of app.links) assert.match(link.check || '', /checked (on|in) .*20\d\d/, link.name);
   assert.ok(apps.every(app => !('record' in app)));
   assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
+  // Safie rests on a public talk only: no Google Play build is claimed until one is checked.
+  const safie = apps.find(app => app.name === 'Safie Viewer');
+  assert.equal(safie.evidence, 'Public conference talk');
+  assert.doesNotMatch(JSON.stringify(safie), /play\.google\.com|Play build/);
+  assert.match(read('assets/site-data.js'), /startsWith\('Public conference'\) \? `\$\{item\.name\} conference talk`/);
 });
 
 test('public pages carry no working notes, dead fallbacks or links that hide their destination', () => {
@@ -522,7 +527,7 @@ test('public claims stay within what ships and what is measured', () => {
 
 test('SDK telemetry and public website analytics are disclosed separately', () => {
   assert.match(companies, /Zero SDK telemetry/);
-  assert.match(companies, /SDK libraries collect nothing; the web package fetches its default lighting from sceneview\.dev[\s\S]*?href="#data"[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
+  assert.match(companies, /SDK libraries collect nothing; the web package fetches its default lighting from the SceneView website \(its GitHub Pages address or sceneview\.dev, depending on the release\)[\s\S]*?href="#data"[\s\S]*?cookie-free, ad-free Google Analytics 4 page counts[\s\S]*?DNT\/GPC[\s\S]*?class="text-link" href="\/privacy\.html"/);
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 
@@ -751,9 +756,14 @@ test('/shopify/ only promises what its targets do', () => {
   assert.doesNotMatch(shopify, /SceneView Shopify 3D|SceneView for Shopify/);
   assert.doesNotMatch(shopify.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1], /"Person"/);
   assert.doesNotMatch(shopify, /<!--[\s\S]*?-->/);
-  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in seconds|wrapping up|review completes/i);
+  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in minutes|in seconds|wrapping up|review completes/i);
+  // /open/ shows the ?title= the QR carries, as text, before the file name.
+  assert.match(read('open/index.html'), /viewModel\(modelUrl, titleParam \|\| lastPathSegment\(modelUrl\)\)/);
+  assert.match(shopify, /href="https:\/\/sceneview\.dev\/open\/\?url=[^"]+&amp;title=Aiden%20Armchair"/);
   assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
   assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+  // Link labels say what the destination gives, not a bare domain.
+  assert.doesNotMatch(shopify, />\s*Open 3d\.sceneview\.dev\s*</);
 });
 
 test('published notes carry no local machine paths', () => {
@@ -816,6 +826,8 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   assert.equal(observed, 1);
   assert.equal(dims.textContent, '93 × 77 × 80 cm (W × H × D)');
   assert.match(arLink.getAttribute('href'), /rivet_aiden_armchair_homepage_meshopt\.glb/);
+  // The phone page titles the product, not the raw file name.
+  assert.match(arLink.getAttribute('href'), /&title=Aiden%20Armchair$/);
   pills[1].events.click();
   assert.equal(dims.textContent, '219 × 79 × 102 cm (W × H × D)');
   assert.equal(pills[1].getAttribute('aria-pressed'), 'true');

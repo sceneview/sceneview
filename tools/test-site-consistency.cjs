@@ -16,7 +16,7 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
 
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
-  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
+  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
   assert.doesNotMatch(html, /scene-lab|rerun\/|Made with SceneView|All demos/);
 });
 

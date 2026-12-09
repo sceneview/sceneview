@@ -1249,6 +1249,8 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
  .fund-card{padding:24px;}
 }
 @media(max-width:520px){
+ .hero-install-panel{align-items:flex-start;}
+ .hero-install-panel code{white-space:normal;overflow-wrap:anywhere;}
 }
 /* Credits horizontal compact cards over .app-card base. */
 body[data-sheet-credits] .credits-grid{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:var(--space-16);align-items:stretch;}

@@ -78,13 +78,13 @@
   },
   {
     "name": "Safie Viewer",
-    "evidence": "Google Play build",
+    "evidence": "Public conference talk",
     "links": [
       {
         "name": "Safie Viewer",
-        "url": "https://play.google.com/store/apps/details?id=com.safie.safieviewer",
+        "url": "https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview",
         "logo": "/assets/brand/used-in/safie-logo-white.svg",
-        "check": "Safie Viewer 4.42.1, checked on 18 Nov 2026: SceneView 4.x classes in the Play build; the team presented it in a public talk (Mobile Dev Japan #3)"
+        "check": "Mobile Dev Japan #3, Tokyo: a public talk on how SceneView was implemented in Safie Viewer for Android"
       }
     ]
   },

@@ -13,7 +13,7 @@ spec.loader.exec_module(site)
 
 class BuildDataTests(unittest.TestCase):
     def test_explicit_counts_and_invalid_values(self):
-        for raw, expected in [('1301', '1.3k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
+        for raw, expected in [('1301', '1.3k'), ('1310', '1.3k'), ('1397', '1.4k'), ('999', '999'), ('2000', '2k'), ('0', ''), ('', ''), ('<script>', ''), ('-3', '')]:
             with self.subTest(raw=raw), patch.dict(os.environ, {'GITHUB_STARS': raw}, clear=True), patch.object(site, 'urlopen') as api:
                 self.assertEqual(site.github_stars(), expected)
                 api.assert_not_called()

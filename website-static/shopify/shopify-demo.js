@@ -84,7 +84,7 @@
   let observer;
 
   function arUrlFor(entry) {
-    return `https://sceneview.dev/open/?url=${encodeURIComponent(`https://sceneview.dev/models/platforms/${entry.file}`)}`;
+    return `https://sceneview.dev/open/?url=${encodeURIComponent(`https://sceneview.dev/models/platforms/${entry.file}`)}&title=${encodeURIComponent(entry.label)}`;
   }
 
   function updateQrAndMeta(entry) {
