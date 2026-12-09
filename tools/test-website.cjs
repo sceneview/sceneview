@@ -391,7 +391,7 @@ for (const registered of [true, false]) {
 
 test('home defers rendering dependencies to its single gated scene', () => {
   assert.doesNotMatch(home, /<script\b[^>]*\ssrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
-  assert.match(home, /data-scene-src="\/js\/filament\/filament.js"/);
+  assert.match(home, /data-scene-src="\/js\/filament\/filament.js(?:\?v=[\w.]+)?"/);
   assert.doesNotMatch(read('assets/v2.js'), /world\.js|SceneView\.create/);
 });
 
@@ -433,8 +433,8 @@ test('both site generations share static chrome and every home poster fits the b
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
-  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css'\)/);
-  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css(?:\?v=[\w.]+)?'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css(?:\?v=[\w.]+)?'\)/);
   assert.doesNotMatch(read('assets/v2.css'), /url\(['"]?[^)]*\/tokens\.css/);
 
 });
@@ -936,8 +936,8 @@ test('view.html gates model download behind SVSceneGate.wait before fetching und
 test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
   const shopify = read('shopify/index.html');
   assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
-  assert.match(shopify, /<script src="\/assets\/scene-gate\.js" defer><\/script>/);
-  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js" defer><\/script>/);
+  assert.match(shopify, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?" defer><\/script>/);
+  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
   for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
@@ -1118,14 +1118,15 @@ test('home scan videos keep preload="none" and one source each in the markup', (
 const webDemo = () => readFileSync(resolve(__dirname, '../samples/web-demo/site/index.html'), 'utf8');
 test('/web-demo/ loads the engine, viewer and lighting from the URLs every other page uses', () => {
   const html = webDemo();
-  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
+  // Paths without the ?v= the deploy adds to every page alike (tools/prepare-site.py).
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].split('?')[0]);
   assert.ok(scripts.includes('/js/filament/filament.js'), scripts.join());
   assert.ok(scripts.includes('/js/sceneview.js'), scripts.join());
   assert.ok(!scripts.some(src => /^(?:\.\/)?js\/(?:filament|sceneview)/.test(src)), scripts.join());
   // The viewer's default IBL is /environments/neutral_ibl.ktx: no page-relative copy.
   assert.doesNotMatch(html, /iblUrl:\s*'(?!\/)/);
-  assert.match(read('index.html'), /data-scene-src="\/js\/filament\/filament\.js"/);
-  assert.match(read('index.html'), /data-scene-src="\/js\/sceneview\.js"/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/filament\/filament\.js(?:\?v=\w+)?"/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/sceneview\.js(?:\?v=\w+)?"/);
   // The copy local runs and the Playwright server use is the same engine, byte for byte.
   for (const file of ['filament.js', 'filament.wasm']) {
     assert.ok(readFileSync(resolve(__dirname, '../samples/web-demo/site/js/filament', file))

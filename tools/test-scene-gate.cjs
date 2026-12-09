@@ -133,9 +133,10 @@ test('web.html: the live demo goes through the gate that waits for the canvas to
   assert.deepEqual(pagesIn('website-static').filter(file => readFileSync(file, 'utf8').includes('data-scene-in-view')), ['website-static/web.html']);
   // Nothing loads while it waits, so the loading status gives way to the still.
   assert.match(readFileSync('website-static/assets/scene-gate.css', 'utf8'), /^\.scene-waiting>#demoLoading\{display:none\}$/m);
-  // The engine URLs the home page and the web demo use, so the browser cache carries them.
-  assert.match(html, /data-scene-src="\/js\/filament\/filament\.js"/);
-  assert.match(html, /data-scene-src="\/js\/sceneview\.js"/);
+  // The engine URLs the home page and the web demo use, so the browser cache carries them
+  // (the deploy gives them all the same ?v=, tools/prepare-site.py).
+  assert.match(html, /data-scene-src="\/js\/filament\/filament\.js(?:\?v=\w+)?"/);
+  assert.match(html, /data-scene-src="\/js\/sceneview\.js(?:\?v=\w+)?"/);
 });
 
 // A stronger contract than checking global names: page event attributes may only

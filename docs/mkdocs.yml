@@ -149,6 +149,8 @@ extra:
 
 hooks:
   - hooks/markdown_pages.py
+  # ?v=<deployed commit> on extra.css and the site's CSS/JS, as tools/prepare-site.py does for the site.
+  - hooks/asset_versions.py
 
 exclude_docs: |
   internal/
