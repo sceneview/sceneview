@@ -12,6 +12,7 @@ npm install sceneview-web
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
 <script src="sceneview-web.js"></script>
 ```
 
@@ -31,20 +32,51 @@ SceneView.create(
 
 ## JavaScript API
 
-For browser usage without Kotlin, load the `sceneview-web.js` bundle and use the
-global `sceneview` object it registers on `window`:
+### From a CDN
+
+Filament.js is not inside the bundle: load it first, at the version the bundle was built
+against (`1.52.3`). `filament.js` fetches `filament.wasm` from its own folder, so the CDN
+URL below is all it needs. The bundle then registers the global `sceneview` object on
+`window`. A complete page:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.79.0/sceneview-web.js"></script>
-<script>
-  sceneview.modelViewer("scene-canvas", "model.glb").then((viewer) => {
-    viewer.setBackgroundColor(0.05, 0.05, 0.08, 1);
-  });
-</script>
+<!DOCTYPE html>
+<html>
+  <body>
+    <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.79.0/sceneview-web.js"></script>
+    <script>
+      sceneview
+        .modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb")
+        .then((viewer) => {
+          viewer.setBackgroundColor(0.05, 0.05, 0.08, 1);
+        });
+    </script>
+  </body>
+</html>
 ```
 
-> TypeScript declarations ship with the package (`sceneview-web.d.ts`) — the
-> `sceneview` global is typed automatically when you `import "sceneview-web"`.
+Without the Filament script, the first `createViewer` / `modelViewer` call fails on a
+missing `Filament` global.
+
+### From npm, with a bundler
+
+```js
+import { modelViewer } from "sceneview-web";
+
+const viewer = await modelViewer("scene-canvas", "model.glb");
+```
+
+The package depends on `filament` at the matching version, so there is no script tag to
+add. Filament still downloads `filament.wasm` at runtime: copy
+`node_modules/filament/filament.wasm` next to your built script (a classic `<script>`
+bundle looks in its own folder) or next to the page (an ES-module bundle resolves it
+against the page URL).
+The import also sets the `sceneview` global, the same object the CDN bundle registers.
+
+> TypeScript declarations ship with the package (`sceneview-web.d.ts`): the named imports
+> and the `sceneview` global are both typed.
 
 ### Factory functions (`sceneview.*`)
 

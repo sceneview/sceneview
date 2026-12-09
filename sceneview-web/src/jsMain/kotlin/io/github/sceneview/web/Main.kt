@@ -13,10 +13,12 @@ import kotlin.js.Promise
  * Entry point for the SceneView Web library.
  *
  * Registers the SceneView API on `window.sceneview` so it can be used
- * from plain JavaScript after loading via `<script>` tag.
+ * from plain JavaScript after loading via `<script>` tag. Filament.js is not
+ * bundled: its script must come first.
  *
  * Usage:
  * ```html
+ * <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
  * <script src="sceneview-web.js"></script>
  * <script>
  *   sceneview.createViewer("canvas").then(sv => sv.loadModel("model.glb"));
@@ -46,7 +48,10 @@ fun main() {
     // plain JS callsites match the Kotlin / Swift APIs 1:1.
     api["haptic"] = io.github.sceneview.web.haptic.SceneViewHaptic()
 
-    js("window")["sceneview"] = api
+    // `globalThis`, not `window`: in a page they are the same object, but the npm entry
+    // point (`npm/index.js`) also loads this bundle where there is no `window` — Node, a
+    // bundler's server-side pass — and re-exports this registry as named exports.
+    js("globalThis")["sceneview"] = api
 
     console.log("SceneView Web v$SCENEVIEW_VERSION loaded")
 }

@@ -620,36 +620,20 @@ jobs:
           NODE_AUTH_TOKEN: ""
         run: |
           VERSION="${{ steps.check-web.outputs.version }}"
-          BUILD_DIR="sceneview-web/build/kotlin-webpack/js/productionExecutable"
-          # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit
-          # a `.d.ts` from `@JsExport` by default and the API surface is small
-          # enough that a hand-maintained file is cheaper than wiring
-          # dtsGenerator. See #946.
-          cp sceneview-web/sceneview-web.d.ts "$BUILD_DIR/sceneview-web.d.ts"
-          # Apache-2.0 §4(a)/(d): the tarball must carry the license and the NOTICE.
-          cp LICENSE NOTICE "$BUILD_DIR/"
-          cat > "$BUILD_DIR/package.json" << EOF
-          {
-            "name": "sceneview-web",
-            "version": "$VERSION",
-            "description": "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
-            "main": "sceneview-web.js",
-            "types": "sceneview-web.d.ts",
-            "keywords": ["3d", "webgl", "filament", "sceneview", "gltf", "wasm"],
-            "homepage": "https://github.com/sceneview/sceneview",
-            "repository": {
-              "type": "git",
-              "url": "https://github.com/sceneview/sceneview.git",
-              "directory": "sceneview-web"
-            },
-            "funding": [
-              { "type": "opencollective", "url": "https://opencollective.com/sceneview" },
-              { "type": "github", "url": "https://github.com/sponsors/sceneview" }
-            ],
-            "license": "Apache-2.0"
-          }
-          EOF
-          cd "$BUILD_DIR"
+          # The tarball's import contract, checked on the bundle built above
+          # before anything is published: `npm test` stages the package with
+          # npm/assemble-package.sh, packs it, installs the tarball in an empty
+          # project and asserts `import { createViewer } from "sceneview-web"`
+          # is a function. The bundle's own module exports are Kotlin classes,
+          # not the declared API, so `main` used to resolve to `undefined`.
+          (cd sceneview-web && npm test)
+          # npm/assemble-package.sh is the single source of truth for the
+          # package contents (bundle, index.js entry, hand-written .d.ts — see
+          # #946 —, README, LICENSE + NOTICE, generated package.json). The
+          # same script feeds the test above and the web leg of ci.yml.
+          PACKAGE_DIR="$RUNNER_TEMP/sceneview-web-package"
+          bash sceneview-web/npm/assemble-package.sh "$VERSION" "$PACKAGE_DIR"
+          cd "$PACKAGE_DIR"
           npm publish --access public
 
       # Post-publish registry verification (#3021).

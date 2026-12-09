@@ -1191,6 +1191,18 @@ jobs:
           path: samples/web-demo/test-results/
           if-no-files-found: ignore
 
+      # The PUBLISHED package, not the bundle: the smoke test above loads
+      # `sceneview-web.js` through a <script> tag, which says nothing about
+      # `npm install sceneview-web`. This stages the package with the script
+      # release.yml publishes from (npm/assemble-package.sh), packs it,
+      # installs the tarball in an empty project and asserts that
+      # `import { createViewer } from "sceneview-web"` is a function — it was
+      # `undefined`, the declared exports living only on `window.sceneview`.
+      # Reuses the production bundle the smoke test just built. BLOCKING.
+      - name: npm package import test (packed tarball)
+        working-directory: sceneview-web
+        run: npm test
+
   # ── Flutter plugin + demo build ─────────────────────────────────────────
   # Protects the Kotlin 2.0 Compose Compiler plugin wiring in
   # flutter/sceneview_flutter/android/build.gradle. Without this job, a
