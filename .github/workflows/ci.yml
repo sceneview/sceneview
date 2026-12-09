@@ -159,7 +159,7 @@ jobs:
       app-store-scripts: ${{ steps.filter.outputs.app-store-scripts }}
       agent-rules-versions: ${{ steps.filter.outputs.agent-rules-versions }}
       play-store-scripts: ${{ steps.filter.outputs.play-store-scripts }}
-      # pages-build-ensure.sh and retry-on-429.sh — gates `ci-retry-scripts`.
+      # Dependency policy and retry scripts — gates `ci-retry-scripts`.
       ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
       website-coherence: ${{ steps.filter.outputs.website-coherence }}
@@ -374,6 +374,9 @@ jobs:
             # offline suite (stubbed curl/date/sleep, no network, no secrets).
             ci-retry-scripts:
               - '.github/workflows/ci.yml'
+              - '.github/actions/setup-gradle/**'
+              - 'settings.gradle'
+              - '.github/scripts/test_gradle_dependency_policy.py'
               - '.github/scripts/pages-build-ensure.sh'
               - '.github/scripts/retry-on-429.sh'
               - '.github/scripts/test-pages-build-ensure.sh'
@@ -626,8 +629,8 @@ jobs:
       - name: Run the offline App Store script tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
 
-  # Offline tests for the Pages-build check (docs.yml, release.yml) and the
-  # Maven Central 429 rerun (Unit tests, Flutter plugin tests).
+  # Offline tests for repository routing, CI network settings, the Pages-build
+  # check and the Maven Central 429 rerun. No Gradle invocation.
   ci-retry-scripts:
     name: CI retry scripts tests
     needs: changes
@@ -637,10 +640,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          # Cone mode also checks out root files, including settings.gradle.
+          sparse-checkout: |
+            .github/scripts
+            .github/actions/setup-gradle
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
+
+      - name: Check repository routing and CI network settings without Gradle
+        run: python3 .github/scripts/test_gradle_dependency_policy.py
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:

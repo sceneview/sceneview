@@ -1,18 +1,40 @@
 pluginManagement {
+    // Share the routing policy with dependencyResolutionManagement below.
+    // These Google Maven namespaces include plugin markers and transitives.
+    // Do NOT route all com.google.* here: Filament, Guava, Gson and Protobuf
+    // are published on Maven Central, not Google Maven.
+    def googleMavenGroups = [
+        'androidx(\\..*)?',
+        'com\\.android(\\..*)?',
+        'com\\.google\\.(ar|firebase|gms|mediapipe|mlkit)(\\..*)?',
+        'com\\.google\\.android\\.(apps\\.common\\.testing\\.accessibility\\.framework|datatransport|gms|material|odml|play)(\\..*)?',
+        'com\\.google\\.ai\\.edge(\\..*)?',
+        'com\\.google\\.(testing|test)\\.platform(\\..*)?'
+    ]
+    settings.ext.googleMavenGroups = googleMavenGroups
+
     repositories {
-        // Google Maven first, filtered to the groups it hosts (#5328): Gradle asks
-        // each repository in order, so with Maven Central first every Android
-        // plugin marker was requested there before Google, and a 429 from Central
-        // failed the build even though Google had the artifact.
+        // Symmetric filters make Google groups exclusive without pluginManagement
+        // exclusiveContent's ban on plugins adding buildscript repositories.
         google {
             content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
+                googleMavenGroups.each { includeGroupByRegex(it) }
             }
         }
-        mavenCentral()
-        gradlePluginPortal()
+        mavenCentral {
+            content {
+                googleMavenGroups.each { excludeGroupByRegex(it) }
+                // Route both the foojay marker and its implementation directly
+                // to the portal; a Central 429 must not block their lookup.
+                excludeGroup('org.gradle.toolchains.foojay-resolver-convention')
+                excludeModule('org.gradle.toolchains', 'foojay-resolver')
+            }
+        }
+        gradlePluginPortal {
+            content {
+                googleMavenGroups.each { excludeGroupByRegex(it) }
+            }
+        }
     }
 }
 
@@ -30,15 +52,12 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         mavenLocal()
-        // Same order and filter as pluginManagement (#5328). The nightly of
-        // 2026-12-07 failed on `androidx.test.ext:junit:1.3.0`: Gradle asked
-        // Maven Central first, got a 429, and never reached Google Maven, which
-        // hosts every androidx artifact. Groups outside the filter never query Google.
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
+        // Unlike an include-only content filter (#5328), this also excludes
+        // these groups from Central and mavenLocal, even after a Google miss.
+        exclusiveContent {
+            forRepository { google() }
+            filter {
+                settings.ext.googleMavenGroups.each { includeGroupByRegex(it) }
             }
         }
         mavenCentral()
