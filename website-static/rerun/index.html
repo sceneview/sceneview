@@ -260,8 +260,8 @@
 
             <div class="panel card">
 
-              <h2 class="panel-title">Drop a <code>.rrd</code> file</h2><p><a class="btn btn--secondary" href="/rerun/?url=/assets/demos/example.rrd&amp;m=/assets/demos/example.json">Open the sample recording</a></p>
-              <p class="panel-body">The sample is a real garden scan from the 3D Scan demo on a Pixel 9: 66 seconds of camera path, 152 photos, the detected planes and every second point of its depth cloud (5.8&nbsp;MB).</p>
+              <h2 class="panel-title">Drop a <code>.rrd</code> file</h2><p><a class="btn btn--secondary" href="/rerun/?url=/assets/demos/garden-scan.rrd&amp;m=/assets/demos/garden-scan.json">Open the sample recording</a></p>
+              <p class="panel-body">The sample is a real garden scan from the 3D Scan demo on a Pixel 9: 66 seconds of camera path, 152 photos, the detected planes and every second point of its depth cloud (5.7&nbsp;MB).</p>
               <p class="panel-body">Or paste an https link to one. Its host has to let other websites read the file (CORS).</p>
 
               <label class="dropzone" id="dropzone">
@@ -422,9 +422,9 @@
     async function checkReachable(url) {
       if (url.startsWith('blob:')) return; // a file picked on this device
       const host = new URL(url).host;
-      // A file on this site, like the sample, is only asked whether it is there (HEAD): the host
-      // answers a range with the whole file, so reading its first bytes downloaded the recording
-      // here and then a second time in the viewer. Another host keeps the GET and the header
+      // A file on this site, like the sample, is only asked whether it is there (HEAD): a GET
+      // cancelled after its first four bytes had already brought a small recording whole, and
+      // the viewer then downloaded it a second time. Another host keeps the GET and the header
       // check, as a link signed for GET can refuse a HEAD.
       const sameSite = new URL(url).origin === location.origin;
       let blockedByPolicy = false;
