@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Demo app: Donate to SceneView via Google Play, Open Collective or GitHub Sponsors.** The donation sheet and About card explain that donations come with no reward and every feature stays free.
+- **Android demo donations.** About opens the Google Play donation sheet. The sheet labels each one-time donation amount and explains that every app feature stays free. If Play is unavailable, the sheet offers Open Collective and GitHub Sponsors. A failed Play donation keeps both links hidden.

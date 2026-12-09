@@ -198,7 +198,7 @@
     <string name="about_identity_version">Version %1$s</string>
     <string name="about_identity_tagline">Open-source 3D and AR for Android and the web.</string>
     <string name="about_support_title">Support SceneView</string>
-    <string name="about_support_description">Donations help maintain SceneView. They come with no reward, and every feature stays free.</string>
+    <string name="about_support_description">Donations help maintain SceneView. Every feature in the app stays free.</string>
     <string name="about_support_open_collective">Donate on Open Collective</string>
     <string name="about_support_github_sponsors">Donate on GitHub Sponsors</string>
     <string name="about_support_in_app">Donate via Google Play</string>
@@ -210,7 +210,7 @@
     <string name="support_sheet_title_ar">You just placed that in AR with SceneView.</string>
     <string name="support_sheet_title_sample">Everything you just tried is open source.</string>
     <string name="support_sheet_body">Your donation helps pay for test phones and build machines.</string>
-    <string name="support_sheet_note">Donations come with no reward. Every feature stays free.</string>
+    <string name="support_sheet_note">Donating in the app unlocks nothing. Every feature stays free.</string>
     <string name="support_donate">Donate %1$s via Google Play</string>
     <string name="support_play_one_time">One-time donation through Google Play</string>
     <string name="support_play_loading">Loading Google Play donation amounts…</string>
@@ -221,7 +221,7 @@
     <string name="support_tier_large">Large donation</string>
     <string name="support_prompt_not_now">Not now</string>
     <string name="support_prompt_never">Don\'t ask again</string>
-    <string name="support_failed">Google Play couldn\'t complete your donation. Please try again.</string>
+    <string name="support_failed">We couldn\'t confirm your donation. Check your Google Play purchase history before trying again.</string>
     <string name="support_thanks_title">Thank you for your donation!</string>
     <string name="support_thanks_toast">@string/support_thanks_title</string>
     <string name="support_thanks_body">Your donation helps maintain the SDK, documentation and samples.</string>

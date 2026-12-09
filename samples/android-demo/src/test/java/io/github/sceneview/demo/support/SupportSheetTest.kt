@@ -35,6 +35,12 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.telemetry.AnalyticsEvent
+import io.github.sceneview.demo.telemetry.DemoAnalytics
+import io.github.sceneview.demo.telemetry.NoOpDemoAnalytics
+import io.github.sceneview.demo.telemetry.SupportPromptSource
+import io.github.sceneview.demo.telemetry.SupportResult
+import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import java.io.File
 import org.junit.After
@@ -48,6 +54,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 
@@ -55,13 +63,17 @@ import org.robolectric.shadows.ShadowToast
 @RunWith(RobolectricTestRunner::class)
 @Config(
     sdk = [34], qualifiers = "w360dp-h800dp-notnight-xhdpi",
-    shadows = [ShadowSupportBillingClient::class],
+    shadows = [ShadowSupportBillingClient::class, SupportSheetTelemetryShadow::class],
 )
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SupportSheetTest {
     @get:Rule val rule = createComposeRule()
 
-    @Before fun resetBilling() = resetSupportBillingForTest()
+    @Before
+    fun resetSheet() {
+        resetSupportBillingForTest()
+        SupportSheetTelemetryShadow.results.clear()
+    }
 
     @After
     fun clearBilling() {
@@ -109,9 +121,10 @@ class SupportSheetTest {
         }
         rule.onNodeWithText("Donate $0.99 via Google Play").assertIsDisplayed()
         rule.onNodeWithText("Tiny donation").assertIsSelected()
+        assertNoExternalDonationLinks()
         val labels = listOf(
             "Donate $0.99 via Google Play", "Tiny donation", "Small donation", "Medium donation", "Large donation",
-            "Donate on Open Collective", "Donate on GitHub Sponsors", "Don't ask again", "Not now",
+            "Don't ask again", "Not now",
         )
         for (text in labels) {
             val layouts = mutableListOf<TextLayoutResult>()
@@ -135,7 +148,6 @@ class SupportSheetTest {
     @Test
     fun missingTinyUsesSmallAndKeepsTheLocalizedPrice() {
         var launched: SupportTier? = null
-        val links = mutableListOf<DonationChannel>()
         rule.setContent {
             SceneViewDemoTheme {
                 Surface {
@@ -145,7 +157,7 @@ class SupportSheetTest {
                         prices = mapOf("support_small" to "R$ 4,99"),
                         inFlight = null, outcome = null,
                         onTierClick = { launched = it },
-                        onExternalDonationClick = links::add,
+                        onExternalDonationClick = {},
                         onNotNow = {}, onOptOut = {}, onDone = {},
                     )
                 }
@@ -160,13 +172,11 @@ class SupportSheetTest {
         rule.onNodeWithText("Donate R$ 4,99 via Google Play").performClick()
         assertEquals(SupportTier.Small, launched)
         rule.onNodeWithText("Building an app with SceneView? Sponsor as a team →").assertDoesNotExist()
-        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed().performClick()
-        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed().performClick()
-        assertEquals(listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors), links)
+        assertNoExternalDonationLinks()
     }
 
     @Test
-    fun externalLinksStayAvailableWhilePlayConnectsAndWhenItIsUnavailable() {
+    fun externalLinksAppearOnlyOncePlayIsUnavailable() {
         val availability = mutableStateOf(SupportBilling.Availability.Connecting)
         val links = mutableListOf<DonationChannel>()
         var notNow = 0
@@ -179,8 +189,8 @@ class SupportSheetTest {
                         availability = availability.value,
                         prices = prices,
                         inFlight = null,
-                        outcome = SupportBilling.Outcome.Failed,
-                        onTierClick = { error("No Play action when unavailable") },
+                        outcome = null,
+                        onTierClick = {},
                         onExternalDonationClick = links::add,
                         onNotNow = { notNow++ }, onOptOut = { never++ }, onDone = {},
                     )
@@ -188,13 +198,11 @@ class SupportSheetTest {
             }
         }
         rule.onNodeWithText("Loading Google Play donation amounts…").assertIsDisplayed()
-        rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed()
+        assertNoExternalDonationLinks()
         rule.runOnIdle { availability.value = SupportBilling.Availability.Unavailable }
         rule.onNodeWithText("Tiny donation").assertDoesNotExist()
-        rule.onNodeWithText("Google Play couldn't complete your donation. Please try again.").assertDoesNotExist()
         rule.onNodeWithText("Google Play donations are currently unavailable.").assertIsDisplayed()
-        rule.onNodeWithText("Donations come with no reward. Every feature stays free.").assertIsDisplayed()
+        rule.onNodeWithText("Donating in the app unlocks nothing. Every feature stays free.").assertIsDisplayed()
         capture("unavailable")
         rule.onNodeWithText("Donate on Open Collective").performScrollTo().assertIsDisplayed().performClick()
         rule.onNodeWithText("Donate on GitHub Sponsors").performScrollTo().assertIsDisplayed().performClick()
@@ -203,6 +211,47 @@ class SupportSheetTest {
         assertEquals(listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors), links)
         assertEquals(1, notNow)
         assertEquals(1, never)
+        rule.runOnIdle { availability.value = SupportBilling.Availability.Ready }
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertExists()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test
+    fun failedPlayDonationNeverOffersAnotherPaymentChannel() {
+        val availability = mutableStateOf(SupportBilling.Availability.Ready)
+        val outcome = mutableStateOf<SupportBilling.Outcome?>(null)
+        rule.setContent {
+            SceneViewDemoTheme {
+                SupportSheetContent(
+                    mode = SupportSheetMode.About, availability = availability.value, prices = prices,
+                    inFlight = null, outcome = outcome.value,
+                    onTierClick = {
+                        if (outcome.value == SupportBilling.Outcome.Failed) {
+                            outcome.value = null
+                            availability.value = SupportBilling.Availability.Unavailable
+                        } else {
+                            outcome.value = SupportBilling.Outcome.Failed
+                        }
+                    },
+                    onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        for (play in SupportBilling.Availability.entries) {
+            rule.runOnIdle { availability.value = play }
+            rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
+            assertNoExternalDonationLinks()
+        }
+        rule.runOnIdle { availability.value = SupportBilling.Availability.Ready }
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        assertNoExternalDonationLinks()
+    }
+
+    private fun assertNoExternalDonationLinks() {
+        rule.onNodeWithText("Donate on Open Collective").assertDoesNotExist()
+        rule.onNodeWithText("Donate on GitHub Sponsors").assertDoesNotExist()
     }
 
     @Test
@@ -225,6 +274,7 @@ class SupportSheetTest {
         rule.onNodeWithText("Donate to SceneView").assertIsDisplayed()
         rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
         rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
+        assertNoExternalDonationLinks()
         rule.onNodeWithText("Donate $0.99 via Google Play").assertDoesNotExist()
         rule.mainClock.advanceTimeBy(30_000)
         rule.onNodeWithText("Thank you for your donation!").assertIsDisplayed()
@@ -352,22 +402,60 @@ class SupportSheetTest {
     }
 
     @Test
-    fun unavailableWithoutBrowserShowsTheExistingMessage() {
+    fun unavailableWithoutBrowserShowsTheUrlAndKeepsTheSheetOpen() {
         SupportBilling.qaUnavailable = true
+        var dismissals = 0
         rule.setContent {
             val baseContext = LocalContext.current
             val context = object : ContextWrapper(baseContext) {
                 override fun startActivity(intent: Intent) { throw ActivityNotFoundException("No browser") }
             }
             CompositionLocalProvider(LocalContext provides context) {
-                SceneViewDemoTheme { SupportSheet(mode = SupportSheetMode.Home, onDismiss = {}) }
+                SceneViewDemoTheme { SupportSheet(mode = SupportSheetMode.Home, onDismiss = { dismissals++ }) }
             }
         }
-        for (channel in listOf(DonationChannel.OpenCollective, DonationChannel.GitHubSponsors)) {
-            val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        for (channel in DonationChannel.entries) {
             rule.onNodeWithText(context.getString(channel.label)).performScrollTo().performClick()
             assertEquals(context.getString(R.string.about_no_browser, channel.url), ShadowToast.getTextOfLatestToast())
+            assertEquals(0, dismissals)
+            assertTrue(SupportSheetTelemetryShadow.results.isEmpty())
         }
+    }
+
+    @Test fun openCollectiveOpensBeforeDismissal() =
+        checkExternalLaunch("Donate on Open Collective", "https://opencollective.com/sceneview", SupportResult.OpenCollective)
+
+    @Test fun gitHubSponsorsOpensBeforeDismissal() =
+        checkExternalLaunch("Donate on GitHub Sponsors", "https://github.com/sponsors/sceneview", SupportResult.GitHubSponsors)
+
+    private fun checkExternalLaunch(label: String, url: String, result: SupportResult) {
+        SupportBilling.qaUnavailable = true
+        val visible = mutableStateOf(true)
+        val actions = mutableListOf<String>()
+        rule.setContent {
+            val baseContext = LocalContext.current
+            val context = object : ContextWrapper(baseContext) {
+                override fun startActivity(intent: Intent) {
+                    actions += "${intent.action} ${intent.dataString}"
+                }
+            }
+            CompositionLocalProvider(LocalContext provides context) {
+                SceneViewDemoTheme {
+                    if (visible.value) SupportSheet(mode = SupportSheetMode.Menu, onDismiss = {
+                        actions += "dismiss"
+                        visible.value = false
+                    })
+                }
+            }
+        }
+        rule.onNodeWithText(label).performScrollTo().performClick()
+        rule.onNodeWithText(label).assertDoesNotExist()
+        assertEquals(listOf("${Intent.ACTION_VIEW} $url", "dismiss"), actions)
+        assertEquals(
+            listOf(AnalyticsEvent.SupportPromptResult(result, SupportPromptSource.Menu)),
+            SupportSheetTelemetryShadow.results,
+        )
     }
 
     private fun capture(name: String) {
@@ -375,6 +463,21 @@ class SupportSheetTest {
         val file = File("build/support-sheet-renders/$name.png")
         requireNotNull(file.parentFile).mkdirs()
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Observe support results at the telemetry boundary while exercising the real sheet session. */
+@Implements(Telemetry::class, isInAndroidSdk = false)
+class SupportSheetTelemetryShadow {
+    @Implementation fun getAnalytics(): DemoAnalytics = recorder
+
+    companion object {
+        val results = mutableListOf<AnalyticsEvent.SupportPromptResult>()
+        private val recorder = object : DemoAnalytics by NoOpDemoAnalytics {
+            override fun log(event: AnalyticsEvent) {
+                if (event is AnalyticsEvent.SupportPromptResult) results += event
+            }
+        }
     }
 }
 

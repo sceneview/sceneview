@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.ui.home
 
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
@@ -36,14 +35,12 @@ import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import kotlinx.coroutines.runBlocking
 import io.github.sceneview.demo.isArDemo
-import io.github.sceneview.demo.support.DonationChannel
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
 import io.github.sceneview.demo.ui.ArLauncherScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
 import org.junit.Test
@@ -53,7 +50,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import java.net.URI
 
 /** Phone renders of every migrated screen; no Filament engine, camera or device is started. */
 @RunWith(RobolectricTestRunner::class)
@@ -74,16 +70,7 @@ class CatalogueScreensTest {
     fun dark() = checkScreens(true)
 
     @Test
-    fun aboutOffersThePlayPurchaseAndBothExternalDonationPages() {
-        val published = mapOf(
-            DonationChannel.GooglePlay to "https://play.google.com/store/apps/details?id=io.github.sceneview.demo",
-            DonationChannel.OpenCollective to "https://opencollective.com/sceneview",
-            DonationChannel.GitHubSponsors to "https://github.com/sponsors/sceneview",
-        )
-        for ((channel, url) in published) {
-            assertEquals(url, URI(channel.url).parseServerAuthority().toASCIIString())
-        }
-
+    fun aboutOpensThePlayDonationSheetWithoutExternalDonationLinks() {
         var playSheetOpens = 0
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
@@ -93,20 +80,11 @@ class CatalogueScreensTest {
             }
         }
         val activity = shadowOf(rule.activity)
+        rule.onNodeWithText("Donate on Open Collective").assertDoesNotExist()
+        rule.onNodeWithText("Donate on GitHub Sponsors").assertDoesNotExist()
         rule.onNodeWithText("Donate via Google Play").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, playSheetOpens)
         assertNull(activity.nextStartedActivity)
-
-        for ((label, channel) in listOf(
-            "Donate on Open Collective" to DonationChannel.OpenCollective,
-            "Donate on GitHub Sponsors" to DonationChannel.GitHubSponsors,
-        )) {
-            rule.onNodeWithText(label).performScrollTo().assertIsDisplayed().performClick()
-            val intent = requireNotNull(activity.nextStartedActivity)
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertEquals(published.getValue(channel), intent.dataString)
-        }
-        assertEquals(1, playSheetOpens)
     }
 
     private fun checkScreens(dark: Boolean) {

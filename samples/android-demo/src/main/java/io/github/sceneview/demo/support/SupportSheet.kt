@@ -49,6 +49,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +79,8 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 enum class SupportSheetMode { About, Prompt, Home, Menu }
 
 /**
- * Select an amount to donate through Google Play, or open one of the project's donation pages.
+ * Select an amount to donate through Google Play. When Play is unavailable, the sheet can
+ * open one of the project's donation pages.
  * Opened from Home, its menu or About, and — as [SupportSheetMode.Prompt] — by
  * [SupportPrompt] after a moment of value, where it adds "Not now" / "Don't ask again".
  *
@@ -128,8 +130,11 @@ fun SupportSheet(
                 context.findActivity()?.let { SupportBilling.buy(it, tier, analytics) }
             },
             onExternalDonationClick = { channel ->
-                dismiss(channel.result)
-                openDonationLink(context, channel.url)
+                if (openDonationLink(context, channel.url)) {
+                    analytics.externalDonationOpened(channel)
+                    SupportBilling.clearOutcome()
+                    onDismiss()
+                }
             },
             onNotNow = { dismiss(SupportResult.NotNow) },
             onOptOut = {
@@ -160,6 +165,10 @@ internal fun SupportSheetContent(
 ) {
     val navigationBars = WindowInsets.navigationBars.asPaddingValues()
     var selectedTier by rememberSaveable { mutableStateOf<SupportTier?>(null) }
+    // Play clears the outcome on retry. A later outage cannot resolve the earlier donation.
+    val failed = outcome == SupportBilling.Outcome.Failed
+    var previouslyFailed by rememberSaveable { mutableStateOf(failed) }
+    if (failed && !previouslyFailed) SideEffect { previouslyFailed = true }
     val state = supportSheetState(availability, prices, outcome, selectedTier)
     Column(
         modifier = Modifier
@@ -169,8 +178,10 @@ internal fun SupportSheetContent(
             // The last row clears the gesture pill and a 3-button bar alike.
             .padding(bottom = navigationBars.calculateBottomPadding() + SceneViewTokens.Space.md),
     ) {
-        AnimatedContent(targetState = state, contentKey = { it.action }, label = "support-sheet") { shown ->
-            when (shown.action) {
+        // Animate the outcome screens. Switch payment methods immediately so they never overlap.
+        val outcomeScreen = state.action.takeIf { it == SupportSheetAction.Thanks || it == SupportSheetAction.Pending }
+        AnimatedContent(targetState = outcomeScreen, label = "support-sheet") { shown ->
+            when (shown) {
                 SupportSheetAction.Thanks -> SupportOutcome(
                     icon = Icons.Filled.Favorite,
                     title = stringResource(R.string.support_thanks_title),
@@ -185,10 +196,10 @@ internal fun SupportSheetContent(
                 )
                 else -> SupportAsk(
                     mode = mode,
-                    state = shown,
+                    state = state,
                     arPlacement = arPlacement,
                     inFlight = inFlight,
-                    failed = outcome == SupportBilling.Outcome.Failed,
+                    failed = failed || previouslyFailed,
                     onSelectTier = { selectedTier = it },
                     onTierClick = onTierClick,
                     onExternalDonationClick = onExternalDonationClick,
@@ -254,14 +265,6 @@ private fun SupportAsk(
                 if (inFlight != null) {
                     LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
-                if (failed) {
-                    Text(
-                        stringResource(R.string.support_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
                 Text(
                     stringResource(R.string.support_play_one_time),
                     style = MaterialTheme.typography.bodySmall,
@@ -270,11 +273,16 @@ private fun SupportAsk(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            SupportSheetAction.PlayUnavailable -> Text(
-                stringResource(R.string.support_play_unavailable),
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
+            SupportSheetAction.PlayUnavailable -> {
+                Text(
+                    stringResource(R.string.support_play_unavailable),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                if (!failed && inFlight == null) {
+                    ExternalDonationLinks(onClick = onExternalDonationClick)
+                }
+            }
             SupportSheetAction.Loading -> {
                 LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text(
@@ -285,7 +293,14 @@ private fun SupportAsk(
             }
             SupportSheetAction.Thanks, SupportSheetAction.Pending -> Unit
         }
-        ExternalDonationLinks(onClick = onExternalDonationClick)
+        if (failed && inFlight == null) {
+            Text(
+                stringResource(R.string.support_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         if (mode == SupportSheetMode.Prompt) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -420,18 +435,18 @@ private fun com.android.billingclient.api.ProductDetails.formattedPrice(): Strin
 private fun Context.findActivity(): Activity? =
     generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
-private fun openDonationLink(context: Context, url: String) {
-    logOutboundLink(url)
+private fun openDonationLink(context: Context, url: String): Boolean =
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }.onSuccess {
+        logOutboundLink(url)
     }.onFailure {
         Toast.makeText(
             context,
             context.getString(R.string.about_no_browser, url),
             Toast.LENGTH_LONG,
         ).show()
-    }
-}
+    }.isSuccess
 
 private val PreviewPrices = mapOf(
     SupportTier.Tiny.productId to "$0.99",

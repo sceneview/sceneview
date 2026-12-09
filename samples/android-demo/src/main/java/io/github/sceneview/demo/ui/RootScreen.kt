@@ -108,8 +108,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
-import io.github.sceneview.demo.support.DonationChannel
-import io.github.sceneview.demo.support.ExternalDonationLinks
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
@@ -733,9 +731,7 @@ internal fun AboutTabContent(
             onClick = onWhatsNewClick,
             modifier = Modifier.testTag("about-whats-new"),
         )
-        AboutSupportCard { channel ->
-            if (channel == DonationChannel.GooglePlay) onSupportClick() else openLink(channel.url)
-        }
+        AboutSupportCard(onSupportClick)
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)
@@ -884,9 +880,13 @@ private fun AboutIdentity() {
     }
 }
 
-/** The support card opens the donation sheet for Play and the project's pages for web donations. */
+/**
+ * Google Play policy keeps external donation links away from in-app purchases. About opens the
+ * Play donation sheet. Only that sheet offers Open Collective and GitHub Sponsors, when Play
+ * cannot take a donation and there is no outstanding purchase outcome.
+ */
 @Composable
-private fun AboutSupportCard(onChannelClick: (DonationChannel) -> Unit) {
+private fun AboutSupportCard(onSupportClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
@@ -922,18 +922,17 @@ private fun AboutSupportCard(onChannelClick: (DonationChannel) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = { onChannelClick(DonationChannel.GooglePlay) },
+                onClick = onSupportClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
             ) {
                 Text(
-                    text = stringResource(DonationChannel.GooglePlay.label),
+                    text = stringResource(R.string.about_support_in_app),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            ExternalDonationLinks(onClick = onChannelClick)
         }
     }
 }

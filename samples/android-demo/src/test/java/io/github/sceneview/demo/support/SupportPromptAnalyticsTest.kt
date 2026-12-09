@@ -149,7 +149,7 @@ class SupportPromptAnalyticsTest {
                 val session = SupportPromptAnalyticsSession(source, events::add)
                 session.shown()
                 session.storeOpened()
-                session.close(link.result)
+                session.externalDonationOpened(link)
                 session.close()
                 val result = events.filterIsInstance<AnalyticsEvent.SupportPromptResult>().single()
                 assertEquals(mapOf("result" to value, "entry_source" to source.entrySource), result.params())
