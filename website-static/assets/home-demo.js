@@ -1,4 +1,5 @@
-/* Flagship SceneView models (Mars Rover, Astronaut, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas. */
+/* Sample models (Mars Rover, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas.
+   The preview loads them with their animations off, so every model here reads right at rest. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -13,7 +14,6 @@
   const status = document.getElementById('home-scene-status');
   const models = {
     perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
-    AnimatedAstronaut: {poster: 'AnimatedAstronaut', label: 'Astronaut (Rigged)'},
     triceratops_skeleton: {poster: 'triceratops_skeleton', label: 'Triceratops Skeleton'},
     mech_drone: {poster: 'mech_drone', label: 'Mech Drone'},
     dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},

@@ -64,20 +64,30 @@ async function homeFixture({constrained=false}={}) {
   };
   vm.runInNewContext(read('assets/home-demo.js'),{
     document:{getElementById:id=>nodes[id]},window:{addEventListener:(name,cb)=>events[name]=cb},
-    SVSceneGate:{still:()=>constrained,wait:()=>constrained?new Promise(r=>consent=r):Promise.resolve(),load:async()=>loads++},
+    SVSceneGate:{still:()=>constrained,wait:(target,force)=>constrained||force?new Promise(r=>consent=r):Promise.resolve(),load:async()=>loads++},
     SceneView:{create:async()=>{engine++;return viewer;}},
     IntersectionObserver:class{constructor(cb){enter=cb;}observe(){}disconnect(){}}, ResizeObserver:class{observe(){}disconnect(){}}
   });
   await flush();return {canvas,poster,slot,choice,slider,code,output,status,transforms,removed,handles,events,viewer,
     enter:async()=>{enter([{isIntersecting:true}]);await flush();},consent:async()=>{consent();await flush();},get loads(){return loads;},get engine(){return engine;}};
 }
-test('desktop scene waits for intersection; mobile scene waits for an explicit gesture', async () => {
-  const desktop=await homeFixture();assert.equal(desktop.loads,0);await desktop.enter();assert.equal(desktop.engine,1);
+test('the home scene loads nothing before View in 3D, on desktop as on a phone', async () => {
+  // Desktop: scrolling to the slot only puts up the button; the engine and the model wait for the click.
+  const desktop=await homeFixture();assert.equal(desktop.loads,0);await desktop.enter();
+  assert.equal(desktop.loads,0);assert.equal(desktop.engine,0);assert.equal(desktop.handles.length,0);
+  await desktop.consent();assert.equal(desktop.loads,1);assert.equal(desktop.engine,1);assert.equal(desktop.handles.length,1);
   const mobile=await homeFixture({constrained:true});assert.equal(mobile.loads,0);assert.equal(mobile.engine,0);await mobile.consent();assert.equal(mobile.engine,1);
+});
+test('a chip picked before View in 3D swaps the poster and downloads nothing', async () => {
+  const f=await homeFixture();await f.enter();
+  f.choice.value='triceratops_skeleton';f.choice.listeners.change();await flush();
+  assert.match(f.poster.src,/thumbnails\/triceratops_skeleton\.webp$/);assert.match(f.code.textContent,/models\/triceratops_skeleton.glb/);
+  assert.equal(f.loads,0);assert.equal(f.engine,0);assert.equal(f.handles.length,0);
+  await f.consent();assert.deepEqual(f.handles.map(h=>h.url),['/models/platforms/triceratops_skeleton.glb']);
 });
 test('home canvas wheel capture leaves native page scrolling available', async () => {
   const f = await homeFixture();
-  await f.enter();
+  await f.enter(); await f.consent();
   assert.equal(f.slot.listenerOptions.wheel.capture, true);
   assert.equal(f.slot.listenerOptions.wheel.passive, true);
   let stopped = false, prevented = false, canvasCalls = 0;
@@ -90,11 +100,11 @@ test('home canvas wheel capture leaves native page scrolling available', async (
   assert.equal(prevented, false);
 });
 test('model and scale changes update actual transforms and copyable Compose code; disposal removes the viewer', async () => {
-  const f=await homeFixture();await f.enter();
+  const f=await homeFixture();await f.enter();await f.consent();
   assert.equal(f.transforms.at(-1).scale,.25);
   f.slider.value='1.4';f.slider.listeners.input();assert.equal(f.transforms.at(-1).scale,.35);assert.match(f.code.textContent,/scaleToUnits = 1.4f/);
-  f.choice.value='AnimatedAstronaut';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/models\/AnimatedAstronaut.glb/);
-  assert.match(f.handles.at(-1).url,/AnimatedAstronaut.glb$/);assert.equal(f.removed.length,1);assert.match(f.poster.src,/AnimatedAstronaut.webp$/);
+  f.choice.value='mech_drone';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/models\/mech_drone.glb/);
+  assert.match(f.handles.at(-1).url,/mech_drone.glb$/);assert.equal(f.removed.length,1);assert.match(f.poster.src,/mech_drone.webp$/);
   f.events.pagehide();assert.equal(f.viewer.disposed,true);
 });
 test('SDK controls change orbit for mouse drag and a horizontal touch gesture', () => {
@@ -267,6 +277,10 @@ test('home media and main-page static content satisfy the visitor contract', () 
   // (tools/scenes/circuit/poster.sh). No generated film, no CSS filter posing as a lighting preset.
   assert.match(hero, /hero-circuit-1920\.webp/);
   assert.match(hero, /rendered by SceneView Web/);
+  // The still has no 3D link: /open/ framed NightCircuit.glb on its set, a sky dome over a grey
+  // plane with the car lost at the origin, not the scene the still comes from.
+  assert.doesNotMatch(hero, /NightCircuit|href="\/open\/\?url=/);
+  assert.doesNotMatch(home, /NightCircuit\.glb/);
   assert.doesNotMatch(home, /dragon-hero\.mp4|dragon-showcase\.mp4|logo-da-boucle\.mp4|data-hero-relight|data-mood=|WIREFRAME/);
   assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
   for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));
@@ -282,6 +296,20 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
 
+test('home model chips, picker and preview offer the same models, and no rigged model frozen in its bind pose', () => {
+  const home = read('index.html'), demo = read('assets/home-demo.js');
+  const chips = [...home.matchAll(/data-model-chip="([^"]+)"/g)].map(m => m[1]);
+  const picker = home.split('id="home-model"')[1].split('</select>')[0];
+  const options = [...picker.matchAll(/<option value="([^"]+)"/g)].map(m => m[1]);
+  const models = [...demo.split('const models = {')[1].split('};')[0].matchAll(/^\s+(\w+): \{/gm)].map(m => m[1]);
+  assert.ok(chips.length >= 4, chips.join());
+  assert.deepEqual(options, chips); assert.deepEqual(models, chips);
+  // The preview loads with animation off: the Astronaut (19 MB) showed its rig's T-pose.
+  assert.match(demo, /addModel\([^)]*\{animation: false\}\)/);
+  assert.ok(!chips.includes('AnimatedAstronaut'));
+  assert.doesNotMatch(home + demo, /AnimatedAstronaut|Astronaut \(Rigged\)/);
+});
+
 test('showcase pages exclude retired seating models', () => {
   // credits.html is generated from assets/catalog.json and lists every hosted file: it is a
   // licence record, not a showcase, so it is checked by generate-credits.py --check instead.
@@ -290,7 +318,7 @@ test('showcase pages exclude retired seating models', () => {
   }
   const home = read('index.html');
   assert.match(home, /models\/perseverance_rover\.glb/);
-  for (const name of ['perseverance_rover', 'AnimatedAstronaut', 'triceratops_skeleton']) {
+  for (const name of ['perseverance_rover', 'triceratops_skeleton']) {
     assert.ok(home.includes(`value="${name}"`));
   }
   const featured = read('view.html').split('id="vp-featured"')[1].split('</section>')[0];

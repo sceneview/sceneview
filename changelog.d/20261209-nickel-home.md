@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Home: no frozen astronaut, no 3D link to an empty set.** The "The code is the scene" picker drops the rigged Astronaut, a 20 MB download the preview showed stuck in its T-pose, and keeps five models that read right at rest. The Night Circuit still in the hero loses its "Open in 3D" link, which opened the bare circuit set in the model viewer, a sky dome over a grey plane with the car out of sight, instead of the scene the still is rendered from.
