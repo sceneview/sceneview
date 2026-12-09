@@ -168,7 +168,8 @@ class PublicContentTests(unittest.TestCase):
                                        r'|visual revert|placeholder items|rebase[- ]rescue|Codex (?:CLI|delegat|prompt)|GA4|version bumper'
                                        r'|Dependabot|submission packet|scan replay bench|_API_KEY\b[^.\n]*\bsecret|merge grader|agent jobs'
                                        r'|content gate|PR-review gate|self-hosted\b[^.\n]*\brunner|/issue-batch|\bpre-push\b|\bmutants?\b'
-                                       r'|\bfork (?:PRs?|pull requests?)\b|\bQA pass\b|\[skip ci\]|\bThe gateway\b')
+                                       r'|\bfork (?:PRs?|pull requests?)\b|\bQA pass\b|\[skip ci\]|\bThe gateway\b'
+                                       r'|\.(?:cursor|windsurf)rules\b|copilot-instructions|automation-map|agent harness')
         # Notes whose first sentence reads as public but whose text is about the maintainers' automation.
         for sentence in ('Claude now starts some work without being asked.', 'A dispatched review used to review the wrong code entirely.',
                          'The weekly community-metrics PR no longer carries `[skip ci]` in its commit subject.',
@@ -181,6 +182,7 @@ class PublicContentTests(unittest.TestCase):
         self.assertIsNone(h('- The weekly community-metrics PR no longer carries `[skip ci]` in its commit subject. `CI Gate` is required.'))
         self.assertIsNone(h('- **The event-driven agent jobs now carry daily budgets.** Details.'))
         self.assertIsNone(h('- **Fork pull requests no longer route to the self-hosted macOS runner.** Details.'))
+        self.assertIsNone(h('- **`.cursorrules` and `.github/copilot-instructions.md` handed Copilot a stale coordinate.** Details.'))
         # A library change keeps its highlight when its detail only says how it was checked.
         self.assertEqual(h('- **HitResultNode defaults to plane-only.** Caught by the device-QA pass; `ARScene.kt` updated.'),
                          'HitResultNode defaults to plane-only.')
