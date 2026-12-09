@@ -360,6 +360,43 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tail -300 || true
 
+      # The `tail -300` above drops the first failures of a full run, so the
+      # log said "1 failure" without naming it (#5510). Read the names and
+      # messages from the result bundle instead. Still non-blocking: each one
+      # becomes a warning annotation and a line of the job summary.
+      - name: List failing UI tests
+        if: always()
+        working-directory: samples/ios-demo
+        run: |
+          set -uo pipefail
+          [ -d TestResults.xcresult ] || exit 0
+          xcrun xcresulttool get test-results tests --path TestResults.xcresult > test-results.json \
+            || { echo "::warning::xcresulttool get test-results failed"; exit 0; }
+          python3 - test-results.json <<'PY'
+          import json, os, sys
+          tree = json.load(open(sys.argv[1]))
+          failed = []
+          def walk(node):
+              if node.get("nodeType") == "Test Case" and node.get("result") == "Failed":
+                  messages = [c.get("name", "") for c in node.get("children", [])
+                              if c.get("nodeType") == "Failure Message"]
+                  failed.append((node.get("name", "?"), messages))
+              for child in node.get("children", []):
+                  walk(child)
+          for root in tree.get("testNodes", []):
+              walk(root)
+          lines = [f"Failing iOS UI tests: {len(failed)}"]
+          for name, messages in failed:
+              detail = " | ".join(messages) or "no failure message"
+              print(f"::warning title=iOS UI test failed::{name}: {detail}")
+              lines.append(f"- `{name}`: {detail}")
+          print("\n".join(lines))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a") as out:
+                  out.write("\n".join(lines) + "\n")
+          PY
+
       - name: Extract screenshot PNGs from xcresult
         if: always()
         working-directory: samples/ios-demo
