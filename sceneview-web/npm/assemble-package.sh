@@ -52,14 +52,15 @@ if [[ -f "$BUNDLE_DIR/sceneview-web.js.map" ]]; then
 fi
 # The entry point that really exports the declared API (see npm/index.js).
 cp "$MODULE_DIR/npm/index.js" "$OUT_DIR/index.js"
-# Keep the adapter in the same scope as the live Filament binding. The CDN
-# continues to use the original classic script, where that binding is global.
-cat "$FILAMENT_DIR/filament.js" "$MODULE_DIR/npm/filament-browser-footer.js" > "$OUT_DIR/filament-browser.js"
+# The browser UMD has one CommonJS dependency. Supply it from the same
+# scope in which Kotlin reads the live Filament binding after init.
 cp "$MODULE_DIR/npm/filament-wasm-url.mjs" "$OUT_DIR/"
 {
+  cat "$FILAMENT_DIR/filament.js" "$MODULE_DIR/npm/filament-browser-footer.js"
+  echo '(function (require) {'
   cat "$BUNDLE_DIR/sceneview-web.js"
   echo
-  cat "$MODULE_DIR/npm/sceneview-browser-footer.js"
+  echo '})(requireFilament);'
 } > "$OUT_DIR/sceneview-web-browser.js"
 # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit a `.d.ts`
 # from `@JsExport` by default and the API surface is small enough that a
@@ -80,8 +81,15 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
     main: "index.js",
     browser: {
       "./sceneview-web.js": "./sceneview-web-browser.js",
-      filament: "./filament-browser.js",
       fs: false, path: false, crypto: false,
+    },
+    imports: {
+      // Vite resolves the explicit asset import from this package even when
+      // esbuild moves the surrounding code into its dependency cache.
+      "#filament.wasm": {
+        webpack: "./filament-wasm-url.mjs",
+        default: "filament/filament.wasm?url",
+      },
     },
     types: "sceneview-web.d.ts",
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.

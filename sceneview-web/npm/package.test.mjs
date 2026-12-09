@@ -107,7 +107,12 @@ test("the packed tarball works in consumer projects", async (t) => {
     path.join(consumer, "package.json"),
     JSON.stringify({ name: "consumer", version: "1.0.0", private: true })
   );
-  run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--silent", path.join(work, tarball)], consumer);
+  run("npm", [
+    "install", "--install-strategy=nested", "--ignore-scripts", "--no-audit", "--no-fund", "--silent", path.join(work, tarball),
+  ], consumer);
+  const filamentDir = path.join(consumer, "node_modules/sceneview-web/node_modules/filament");
+  assert.ok(fs.existsSync(path.join(filamentDir, "filament.wasm")));
+  assert.ok(!fs.existsSync(path.join(consumer, "node_modules/filament")));
 
   // 3. `import { createViewer } from "sceneview-web"` — a function, not `undefined`.
   const expected = mainKtApiKeys();
@@ -139,9 +144,8 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
   const cjs = JSON.parse(run("node", ["cjs.cjs"], consumer).trim().split("\n").pop());
   assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
 
-  // Both production builds start at the installed package's named import.
-  // The consumer provides the canvas. Each bundler emits the dependency's WASM.
-  const { build, preview } = await import("vite");
+  // Exercise the named import from a consumer served under a non-root base.
+  const { build, createServer, preview } = await import("vite");
   const { chromium } = await import("playwright-core");
   const config = { root: consumer, configFile: false, base: "/shop/", logLevel: "warn" };
   const html = '<!doctype html><title>Viewer</title><canvas id="viewer" width="64" height="64"></canvas>';
@@ -152,8 +156,8 @@ createViewer("viewer").then(viewer => {
   window.viewerResult = "ready";
 }).catch(error => { window.viewerResult = String(error); });
 `);
-  async function checkViewer(t, outDir) {
-    const server = await preview({ ...config, build: { outDir }, preview: { host: "127.0.0.1", port: 0 } });
+  const listenOptions = { host: "127.0.0.1", port: 0 };
+  async function checkViewer(t, server) {
     t.after(() => server.close());
     const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
     t.after(() => browser.close());
@@ -174,30 +178,38 @@ createViewer("viewer").then(viewer => {
       const page = await openViewer(t, "");
       assert.equal(await page.evaluate(() => "Filament" in window), false);
     });
-    await t.test("a direct nested visit preserves an existing Filament", async t => {
-      const page = await openViewer(t, "products/item", () => {
-        window.existingFilament = window.Filament = Object.freeze({ isReady: true });
+    await t.test("a direct nested visit preserves the host's Filament factory", async t => {
+      const page = await openViewer(t, "products/item", {
+        content: fs.readFileSync(path.join(filamentDir, "filament.js"), "utf8") +
+          "\nwindow.existingFilament = window.Filament = Filament;",
       });
-      assert.ok(await page.evaluate(() => window.Filament === window.existingFilament));
+      assert.ok(await page.evaluate(() => window.Filament === window.existingFilament && !window.Filament.initialized));
     });
   }
 
-  await t.test("Vite builds the packed npm entry for browsers", async (t) => {
-    const outDir = path.join(consumer, "dist-vite");
-    fs.writeFileSync(path.join(consumer, "index.html"), html + '<script type="module" src="./app.js"></script>');
-    await build({ ...config, build: { outDir } });
-    await checkViewer(t, outDir);
+  fs.writeFileSync(path.join(consumer, "index.html"), html + '<script type="module" src="/app.js"></script>');
+  await t.test("Vite dev serves the nested Filament WASM after prebundling", async (t) => {
+    const server = await createServer({ ...config, server: listenOptions });
+    await server.listen();
+    await checkViewer(t, server);
   });
 
-  await t.test("webpack 5 builds the packed npm entry for browsers", async (t) => {
+  await t.test("Vite builds the packed npm entry for browsers", async (t) => {
+    const outDir = path.join(consumer, "dist-vite");
+    await build({ ...config, build: { outDir } });
+    await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
+  });
+
+  await t.test("webpack 5 keeps the npm viewer's runtime when the app externalizes filament", async (t) => {
     const outDir = path.join(consumer, "dist-webpack");
     const scripts = path.join(outDir, "js");
     const webpackTools = createRequire(path.join(moduleDir, "../build/js/package.json"));
+    fs.writeFileSync(path.join(consumer, "webpack.config.cjs"), 'module.exports = { externals: { filament: "Filament" } };');
     execFileSync(process.execPath, [
       webpackTools.resolve("webpack-cli/bin/cli.js"),
       "--mode=production", "--entry", "./app.js", "--output-path", scripts, "--output-filename", "bundle.js",
     ], { cwd: consumer, stdio: "inherit" });
     fs.writeFileSync(path.join(outDir, "index.html"), html + '<script src="/shop/js/bundle.js"></script>');
-    await checkViewer(t, outDir);
+    await checkViewer(t, await preview({ ...config, build: { outDir }, preview: listenOptions }));
   });
 });

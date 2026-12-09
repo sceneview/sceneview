@@ -74,9 +74,11 @@ Vite and webpack 5 emit the matching `filament.wasm` from the installed
 Vite's `base` to `"/shop/"`. A direct visit to `/shop/products/item` then
 loads the same WASM asset as a visit to `/shop/`.
 
-The first viewer call initializes a Filament runtime scoped to the npm bundle.
-An existing viewer on the page keeps its own `Filament` runtime. The npm
-import also registers its API on `globalThis.sceneview`.
+The npm viewer initializes its own pinned Filament runtime, including when a
+webpack app uses `externals: { filament: "Filament" }` for its other imports.
+To have SceneView use a CDN-provided runtime, load the two scripts in the
+[CDN example](#from-a-cdn). The npm import also registers its API on
+`globalThis.sceneview`.
 
 > TypeScript declarations ship with the package (`sceneview-web.d.ts`): the named imports
 > and the `sceneview` global are both typed.
