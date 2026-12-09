@@ -453,3 +453,170 @@ test('website GA4 denies cookie storage before measurement and respects browser 
     assert.equal(optedOut.window.dataLayer, undefined);
   }
 });
+
+test('MkDocs analytics partial honours DNT/GPC while retaining feedback and instant nav', () => {
+  const partial = readFileSync(resolve('docs/overrides/partials/integrations/analytics/google.html'), 'utf8');
+  assert.match(partial, /<script src="\/assets\/analytics\.js"><\/script>/);
+  assert.doesNotMatch(partial, /googletagmanager\.com\/gtag\/js/);
+  assert.match(readFileSync(resolve('docs/mkdocs.yml'), 'utf8'), /feedback:\s*\n\s*title: Was this page helpful\?/);
+  const inline = partial.match(/<script id="__analytics">([\s\S]*?)<\/script>/)[1]
+    .replace('{{ config.extra.analytics.property }}', 'G-HX1JWGSMTH');
+  function docsFixture(signals = {}) {
+    const appended = [], domListeners = {}, notes = {'1':{hidden:true},'0':{hidden:true}}, feedbackBtns = [0,1].map(i => {
+      const b = {attributes:{'data-md-value':String(i)}, listeners:{}, addEventListener(t, cb){this.listeners[t]=cb;}, getAttribute(k){return this.attributes[k];}};
+      return b;
+    });
+    const feedbackForm = {hidden:true, firstElementChild:{disabled:false}, querySelectorAll:()=>feedbackBtns, querySelector:s=>notes[s.match(/'(\d)'/)[1]]};
+    const searchQuery = {value:'anchor', listeners:{}, addEventListener(t, cb){this.listeners[t]=cb;}};
+    const doc = {
+      head:{appendChild:n=>appended.push(n)}, createElement:()=>({}),
+      addEventListener:(t, cb)=>{domListeners[t]=cb;}, querySelectorAll:()=>[],
+      location:{pathname:'/docs/nodes/'}, forms:{feedback:feedbackForm, search:{query:searchQuery}}
+    };
+    const win = {location:{pathname:'/docs/', origin:'https://sceneview.dev'}};
+    let docSub, locSub;
+    runInNewContext(read('assets/analytics.js'), {window:win, document:doc, navigator:signals, location:win.location, URL, Date, setTimeout, clearTimeout});
+    runInNewContext(inline + '\n__md_analytics();', {
+      window:win, document:doc,
+      document$:{subscribe:cb=>{docSub=cb;}},
+      location$:{subscribe:cb=>{locSub=cb;}}
+    });
+    domListeners.DOMContentLoaded();
+    docSub();
+    assert.equal(feedbackForm.hidden, false);
+    feedbackBtns[0].listeners.click.call(feedbackBtns[0], {preventDefault(){}});
+    assert.equal(feedbackForm.firstElementChild.disabled, true);
+    assert.equal(notes['0'].hidden, false);
+    searchQuery.listeners.blur.call(searchQuery);
+    locSub({pathname:'/docs/nodes/', origin:'https://sceneview.dev', search:'?q=secret'});
+    return {win, appended};
+  }
+  const optedOut = docsFixture({doNotTrack:'1'});
+  assert.equal(optedOut.appended.length, 0);
+  assert.equal(optedOut.win.dataLayer, undefined);
+  const active = docsFixture();
+  assert.equal(active.appended.length, 1);
+  const calls = active.win.dataLayer.map(a => Array.from(a));
+  assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'feedback' && c[2].data === '0'));
+  assert.ok(calls.some(c => c[0] === 'event' && c[1] === 'search' && c[2].search_term === 'anchor'));
+  assert.ok(calls.some(c => c[0] === 'config' && c[2]?.page_path === '/docs/nodes/' && c[2]?.page_location === 'https://sceneview.dev/docs/nodes/'));
+});
+
+test('/open/ initializes route without TDZ, shares one viewer across drops and guards stale rejections', async () => {
+  const html = read('open/index.html');
+  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
+  const elements = new Map();
+  const getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
+  const winEvents = {}, created = [], loaded = [], revoked = [];
+  let blobN = 0, resolveCreate;
+  const viewer = {async loadModel(u){loaded.push(u); if (u.includes('bad')) throw new Error('broken');}};
+  const scope = {
+    location:{search:'?url=https%3A%2F%2Fexample.com%2Ffirst.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Ffirst.glb', hash:'', replace(){}},
+    navigator:{userAgent:'Desktop', platform:'MacIntel', maxTouchPoints:0},
+    URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL:u=>revoked.push(u)}),
+    Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
+    setTimeout, clearTimeout, atob, btoa,
+    window:{addEventListener(t, cb){winEvents[t]=cb;}},
+    document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:()=>({onload:null, onerror:null})},
+    SVSceneGate:{async wait(){}},
+    SceneView:{create(id, opts){created.push([id, opts]); return new Promise(r => {resolveCreate = r;});}},
+    fetch:async u => ({ok:true, arrayBuffer:async () => new Uint8Array([0x67,0x6c,0x54,0x46]).buffer})
+  };
+  scope.window.SVSceneGate = scope.SVSceneGate;
+  scope.window.SceneView = scope.SceneView;
+  // Execute the module script with static import replaced by a no-op stub: no TDZ throw on ?url=.
+  const runnable = script.replace("await import('../js/qrcode-min.js')", "Promise.resolve({renderQrSvg:()=>''})");
+  // Load viewer scripts immediately in stub.
+  scope.document.createElement = () => { const el = {}; queueMicrotask(() => el.onload?.()); return el; };
+  runInNewContext(`(async () => {\n${runnable}\n})()`, scope);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1);
+  // Overlapping drop B while create() is still pending shares the single create() call.
+  let resolveBufA, resolveBufB;
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'bad.glb', arrayBuffer:()=>new Promise(r=>{resolveBufA=r;})}]}});
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'good.glb', arrayBuffer:()=>new Promise(r=>{resolveBufB=r;})}]}});
+  resolveCreate(viewer);
+  resolveBufB(new Uint8Array([0x67,0x6c,0x54,0x46]).buffer);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  resolveBufA(new Uint8Array([0x67,0x6c,0x54,0x46]).buffer);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1, 'overlapping drops must reuse single SceneView.create');
+  assert.deepEqual(loaded, ['blob:1']);
+  assert.equal(getEl('viewer-status').hidden, true, 'superseded drop A must not show an error over B');
+  // Second subsequent drop reuses activeViewer and revokes blob:1.
+  winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'next.glb', arrayBuffer:async()=>new Uint8Array([0x67,0x6c,0x54,0x46]).buffer}]}});
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created.length, 1);
+  assert.deepEqual(loaded, ['blob:1', 'blob:2']);
+  assert.ok(revoked.includes('blob:1'));
+});
+
+test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
+  const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
+  const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
+  const slot = Object.assign(el(), {querySelector:s => s === 'canvas' ? canvas : el()});
+  const winEvents = {};
+  let observed = 0, disconnected = 0, created = 0, observerCb;
+  class IO { constructor(cb){observerCb=cb;} observe(){observed++;} disconnect(){disconnected++;} }
+  const scope = {
+    document:{getElementById:id => id === 'home-demo' ? slot : el()},
+    window:{addEventListener(t, cb){winEvents[t]=cb;}},
+    IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
+    SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+  };
+  runInNewContext(read('assets/home-demo.js'), scope);
+  assert.equal(observed, 1);
+  winEvents.pagehide({persisted:true});
+  assert.equal(disconnected, 1);
+  winEvents.pageshow({persisted:true});
+  assert.equal(observed, 2);
+  observerCb([{isIntersecting:true}]);
+  await new Promise(setImmediate); await new Promise(setImmediate);
+  assert.equal(created, 1);
+});
+
+test('scene-lab retries steady frame sampling after an empty window without throwing', () => {
+  const html = read('scene-lab.html');
+  const trackSrc = html.slice(html.indexOf('function trackFrames(sv)'), html.indexOf("window.addEventListener('DOMContentLoaded'"));
+  let timeoutCb;
+  const ctx = {
+    performance:{now:()=>100}, setInterval:()=>{}, setTimeout:cb=>{timeoutCb=cb;},
+    document:{hidden:false, addEventListener(){}, removeEventListener(){}},
+    lab:{}, set:()=>{}, frameCb:null
+  };
+  runInNewContext(trackSrc + '\nvar startSteady = trackFrames({ onFrame: cb => { frameCb = cb; } }); startSteady();', ctx);
+  assert.doesNotThrow(() => timeoutCb());
+  assert.deepEqual({...ctx.lab.frames}, {windowMs:0, frames:0, fps:null, medianMs:null, p95Ms:null});
+  // Next drawn frame on a visible tab re-arms the 5s steady window.
+  ctx.frameCb();
+  ctx.frameCb();
+  timeoutCb();
+  assert.equal(ctx.lab.frames.frames, 1);
+});
+
+test('view.html gates model download behind SVSceneGate.wait before fetching under Save-Data', async () => {
+  const html = read('view.html');
+  const script = html.match(/<!-- 3D viewer by link[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  const fetches = [];
+  let activate;
+  const el = () => ({hidden:false, textContent:'', value:'', classList:{add(){}, remove(){}}, setAttribute(){}, removeAttribute(){}, addEventListener(){}, querySelectorAll:()=>[], appendChild(){}});
+  const elements = new Map();
+  const getEl = id => { if (!elements.has(id)) elements.set(id, el()); return elements.get(id); };
+  const scope = {
+    location:{search:'?url=https%3A%2F%2Fexample.com%2Fsofa.glb', origin:'https://sceneview.dev', hostname:'sceneview.dev', pathname:'/view.html', href:'https://sceneview.dev/view.html?url=https%3A%2F%2Fexample.com%2Fsofa.glb'},
+    navigator:{userAgent:'Mozilla/5.0 (Linux; Android 14)', maxTouchPoints:5, connection:{saveData:true}},
+    document:{documentElement:{getAttribute:()=>'dark'}, getElementById:getEl, querySelectorAll:()=>[], createElement:()=>el(), title:''},
+    SVSceneGate:{wait:()=>new Promise(r => {activate = r;})},
+    fetch:url => { fetches.push(url); return new Promise(()=>{}); },
+    URL, URLSearchParams, Promise, Error, Uint8Array, DataView, TextDecoder, TextEncoder, Blob:class{}, console:{warn(){}, error(){}},
+    setTimeout, clearTimeout, matchMedia:()=>({matches:false}), getComputedStyle:()=>({getPropertyValue:()=>'#f2f4f7'})
+  };
+  runInNewContext(script, scope);
+  await new Promise(setImmediate);
+  assert.deepEqual(fetches, [], 'model must not be fetched before activation');
+  activate();
+  await new Promise(setImmediate);
+  assert.deepEqual(fetches, ['https://example.com/sofa.glb']);
+});

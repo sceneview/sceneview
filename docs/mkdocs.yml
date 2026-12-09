@@ -110,12 +110,28 @@ nav:
 
 # ONE `extra:` mapping — never two. YAML is last-key-wins: this file used to declare
 # `extra:` twice, so the second mapping silently replaced the first. Add new keys HERE.
-# Analytics is loaded exclusively through `overrides/main.html` -> `/assets/analytics.js`
-# so Do Not Track and Global Privacy Control are honoured across `/docs/*` too.
+# Material's analytics integration template is overridden by
+# `overrides/partials/integrations/analytics/google.html` to load `/assets/analytics.js`
+# so Do Not Track and Global Privacy Control block GA4 while keeping feedback & instant nav.
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
   # docs had no way back to sceneview.dev but the browser's back button.
   homepage: https://sceneview.dev/
+  analytics:
+    provider: google
+    # GA4 Property: SceneView Website | Stream ID: 14357002837
+    property: G-HX1JWGSMTH
+    feedback:
+      title: Was this page helpful?
+      ratings:
+        - icon: material/emoticon-happy-outline
+          name: This page was helpful
+          data: 1
+          note: Thanks for your feedback!
+        - icon: material/emoticon-sad-outline
+          name: This page could be improved
+          data: 0
+          note: Thanks, we'll work on improving this page.
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/sceneview/sceneview
