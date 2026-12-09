@@ -23,12 +23,13 @@ does not change them; it says how each promise is kept.
 
 1. Check on Open Collective or GitHub Sponsors that the contribution cleared and which tier it is
    on. Gold has three places in total, across both platforms.
-2. Ask for the logo (SVG preferred) and the link to use. Commit the logo under
-   `website-static/assets/sponsors/`. The docs sidebar shows only logos served by sceneview.dev.
+2. Ask for the logo and the link to use. Commit the logo under `website-static/assets/sponsors/`
+   as PNG or WebP (JPEG works too), about twice its display size: the Android demo cannot decode
+   SVG, and the docs sidebar shows only logos served by sceneview.dev.
 3. Add the sponsor to `sponsors.json` and set `updated` to the day's date:
 
    ```json
-   {"name": "Example Inc.", "tier": "gold", "url": "https://example.com", "logo": "https://sceneview.dev/assets/sponsors/example.svg"}
+   {"name": "Example Inc.", "tier": "gold", "url": "https://example.com", "logo": "https://sceneview.dev/assets/sponsors/example.png"}
    ```
 
    `tools/test-site-consistency.cjs` and `tools/test-sponsors-slot.cjs` check the format.

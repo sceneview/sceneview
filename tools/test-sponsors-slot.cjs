@@ -41,6 +41,8 @@ test('sponsors.json keeps its schema and lists only real sponsors with self-host
     // A logo is a file committed to the site: nothing invented, no third-party request from the docs.
     const logo = new URL(entry.logo);
     assert.equal(logo.origin, 'https://sceneview.dev', `${entry.name}: logo served by sceneview.dev`);
+    // A raster file: the Android demo's Sponsors screen cannot decode SVG and would show the name alone.
+    assert.match(logo.pathname, /\.(?:png|webp|jpe?g)$/i, `${entry.name}: logo is PNG, WebP or JPEG`);
     assert.ok(logo.pathname.startsWith('/assets/') && fs.existsSync(join('website-static', decodeURIComponent(logo.pathname))), `${entry.name}: ${entry.logo} is committed`);
   }
 });
@@ -102,8 +104,8 @@ const json = data => () => Promise.resolve({ok: true, json: () => Promise.resolv
 
 test('the sidebar slot shows Gold logos only', async () => {
   const {list} = await renderSlot(json({version: 1, sponsors: [
-    {name: 'Silver Co', tier: 'silver', url: 'https://silver.example', logo: 'https://sceneview.dev/assets/sponsors/silver.svg'},
-    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'},
+    {name: 'Silver Co', tier: 'silver', url: 'https://silver.example', logo: 'https://sceneview.dev/assets/sponsors/silver.png'},
+    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.png'},
   ]}));
   assert.deepEqual(list.children.map(item => item.dataset.tier), ['gold']);
   assert.equal(list.children[0].children[0].children[0].alt, 'Gold Co');
@@ -125,14 +127,14 @@ test('the slot keeps its empty state when the list is empty or unreachable', asy
     assert.deepEqual(requests, ['/assets/data/sponsors.json']);
     assert.equal(list, undefined);
   }
-  const offsite = await renderSlot(json({version: 1, sponsors: [{name: 'A', tier: 'gold', url: 'https://a.example', logo: 'https://sceneview.dev/a.svg'}]}), {'data-sponsors-src': 'https://example.com/sponsors.json'});
+  const offsite = await renderSlot(json({version: 1, sponsors: [{name: 'A', tier: 'gold', url: 'https://a.example', logo: 'https://sceneview.dev/a.png'}]}), {'data-sponsors-src': 'https://example.com/sponsors.json'});
   assert.deepEqual(offsite.requests, []);
 });
 
 test('a slot with several tiers lists them in order, with safe links and self-hosted logos only', async () => {
   const {list} = await renderSlot(json({version: 1, sponsors: [
     {name: 'Silver Co', tier: 'silver', url: 'javascript:alert(1)', logo: 'https://tracker.example/pixel.png'},
-    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'},
+    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.png'},
   ]}), {'data-sponsors-tiers': 'gold silver'});
   assert.equal(list.tag, 'ul');
   assert.deepEqual(list.children.map(item => item.dataset.tier), ['gold', 'silver']);
@@ -141,7 +143,7 @@ test('a slot with several tiers lists them in order, with safe links and self-ho
   assert.equal(gold.href, 'https://gold.example/');
   assert.match(gold.rel, /\bsponsored\b/);
   assert.equal(gold.children[0].tag, 'img');
-  assert.equal(gold.children[0].src, 'https://sceneview.dev/assets/sponsors/gold.svg');
+  assert.equal(gold.children[0].src, 'https://sceneview.dev/assets/sponsors/gold.png');
   assert.equal(gold.children[0].alt, 'Gold Co');
   assert.equal(silver.tag, 'span');
   assert.equal(silver.href, undefined);
