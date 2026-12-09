@@ -280,7 +280,8 @@ class DeviceLock:
 
 class Device:
     def __init__(self, adb, serial):
-        self.prefix = [adb, "-s", serial]
+        # No serial: adb picks the only connected device, as it does without -s.
+        self.prefix = [adb, "-s", serial] if serial else [adb]
 
     def call(self, *args, **kwargs):
         return command(self.prefix + list(args), **kwargs)
@@ -824,7 +825,7 @@ def arguments(argv=None):
         parser.add_argument("--" + name)
     parser.add_argument("--corpus", default=str(ROOT / "samples/android-demo/ar-corpus/pixel9-thomas/ar-recordings"))
     parser.add_argument("--walks", default="reference", help="Default: reference A–E. Use all, or comma-separated IDs (optional .mp4) / reference letters")
-    parser.add_argument("--serial", default="09291JEC223501")
+    parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
     parser.add_argument("--out", default=str(Path.home() / "sceneview-bench" / datetime.now().strftime("%Y-%m-%d-%H%M")))
     parser.add_argument("--measure-only", action="store_true",
                         help="Live phase without screenrecord, uiautomator or SurfaceFlinger dumps: cadence from ScanBench alone")

@@ -369,7 +369,7 @@ describe("analyze_project — HTTP transport never reads the host's disk", () =>
       expect(result.isError).toBe(true);
       const text = result.content.map((c) => c.text).join("\n");
       expect(text).toContain("analyze_project");
-      expect(text).toContain("not available on this remote server");
+      expect(text).toContain("not served by this remote endpoint");
       expect(text).toContain("npx sceneview-mcp");
       // Nothing of the host leaks: no absolute path, no report.
       expect(text).not.toContain(process.cwd());
