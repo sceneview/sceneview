@@ -27,14 +27,14 @@ body { background:var(--page); color:var(--text); }
   .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
     border-bottom:1px solid var(--hairline); }
 }
-/* Sponsors slot at the foot of the sidebar (overrides/partials/sponsors.html), in the nav's own quiet colors. */
-.sv-sponsors { margin:.6rem .6rem 0; padding:.6rem 0 .8rem; border-top:.05rem solid var(--md-default-fg-color--lightest); color:var(--md-default-fg-color--light); }
-.sv-sponsors__title { display:block; margin-bottom:.4rem; font-weight:700; }
-.sv-sponsors a { color:inherit; }
-.sv-sponsors a:is(:hover,:focus-visible) { color:var(--md-accent-fg-color); }
+/* Sponsors slot at the foot of the sidebar (overrides/partials/sponsors.html), styled with SceneView surfaces. */
+.sv-sponsors { margin:var(--space-16) var(--space-12) var(--space-12); padding:var(--space-12); border:1px solid var(--hairline); border-radius:var(--radius-card); background:var(--surface); color:var(--text-dim); }
+.sv-sponsors__title { display:block; margin-bottom:var(--space-8); font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text); }
+.sv-sponsors a { color:var(--text-dim); text-decoration:none; }
+.sv-sponsors a:is(:hover,:focus-visible) { color:var(--primary-ink); text-decoration:underline; }
 .sv-sponsors__list { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:0; padding:0; list-style:none; }
 .sv-sponsors__list img { display:block; width:auto; max-width:100%; height:auto; max-height:2rem; }
-@media (max-width:76.234375em) { .sv-sponsors { flex-shrink:0; margin:0; padding:.6rem .8rem; } }
+@media (max-width:76.234375em) { .sv-sponsors { flex-shrink:0; margin:var(--space-8) var(--space-12); padding:var(--space-12); } }
 .md-typeset h1 { color:var(--text); font-weight:600; }
 .md-typeset .md-button { border-radius:var(--radius-full); }
 .md-typeset pre { font-variant-ligatures:none; }

@@ -443,10 +443,22 @@
       }
     }
 
+    function humanizeModelName(raw) {
+      const clean = String(raw || '')
+        .replace(/\.(?:glb|gltf|3mf|usdz)$/i, '')
+        .replace(/(?:_homepage)?_(?:meshopt|draco|compressed)$/i, '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return clean ? clean.replace(/\b[a-z]/g, c => c.toUpperCase()) : '';
+    }
+
     function lastPathSegment(url) {
       try {
         const path = new URL(url, location.href).pathname;
-        return decodeURIComponent(path.substring(path.lastIndexOf('/') + 1)) || url;
+        const raw = decodeURIComponent(path.substring(path.lastIndexOf('/') + 1));
+        return humanizeModelName(raw) || raw || url;
       } catch (e) {
         return url;
       }
