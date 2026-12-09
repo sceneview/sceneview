@@ -45,6 +45,73 @@ test('entry pages offer model input and platform choices', () => {
   assert.doesNotMatch(go+ai, /assets\/support.js/);
 });
 
+test('pages agree on platform maturity, product names and what each link leads to', () => {
+  // One maturity line (README "Runs on", docs/platforms.md): Android Stable; Android TV,
+  // web and desktop Alpha; Android XR an opt-in preview; Apple, Flutter, React Native EOL.
+  const home = read('website-static/index.html');
+  assert.doesNotMatch(home, /Web &amp; Desktop|Web \+ Desktop|plat-status--planned">Planned|Roadmap notes|detailed engine comparison/);
+  assert.match(home, /<h3>Android XR<\/h3><span class="plat-status[^"]*">Preview<\/span>[\s\S]*?href="\/docs\/android-xr\/"/);
+  const companies = read('website-static/companies.html');
+  assert.match(companies, /data-label="Platform">Android XR<\/td>/);
+  assert.doesNotMatch(companies, /badge">end of life<|Android and iOS libraries/);
+  assert.match(read('docs/docs/platforms.md'), /\| \*\*Android XR\*\* \|[^\n]*Preview, opt-in/);
+  for (const file of ['website-static/go/ios/index.html', 'website-static/showcase.html', 'website-static/open/index.html', 'website-static/embed/index.html', 'website-static/preview/index.html']) {
+    assert.doesNotMatch(read(file), /Android is Stable; web and desktop|Android TV, Web and Desktop|every maintained platform|for every platform|content="SceneView for iOS"|app on Android or iOS/, file);
+  }
+  // Hero Web tab: the published npm bundle after Filament.js, and the visible line is what Copy copies.
+  const webTab = home.match(/id="hp-web"[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(webTab, /cdn\.jsdelivr\.net\/gh\//);
+  assert.match(webTab, /<code[^>]*>[^<]*filament@\{\{FILAMENT_WEB_VERSION\}\}\/filament\.js[^<]*sceneview-web@\{\{SCENEVIEW_VERSION\}\}\/sceneview-web\.js/);
+  // Names a reader finds in the app, on Google Play and in the setup guide.
+  assert.doesNotMatch(read('website-static/view.html'), /3D AR Model Viewer/);
+  const privacy = read('website-static/privacy.html');
+  assert.doesNotMatch(privacy, /Report a bug|bug-report sheet|SceneView demo app/);
+  assert.match(privacy, /&ldquo;Send feedback&rdquo; sheet/);
+  for (const file of ['website-static/open/index.html', 'website-static/rerun/index.html']) assert.doesNotMatch(read(file), /APP_STORE_URL/, file);
+  const options = [...home.matchAll(/<option value="[^"]+"[^>]*>([^<]+)/g)].map(m => m[1].replace(/&amp;/g, '&'));
+  const named = read('website-static/ai-3d.html').match(/href="\/#ai-setup">([^<]+)<\/a>/)[1].replace(/&nbsp;/g, ' ').split(', ');
+  for (const client of named) assert.ok(options.some(option => option.includes(client)), `${client} has no setup on the home page`);
+  // Promises match the page they lead to.
+  const production = read('website-static/production.html');
+  assert.doesNotMatch(production, /custom features|Work with the maintainers/);
+  assert.match(production, /href="\/teams.html"><b>Paid support<\/b>/);
+  const funding = JSON.parse(read('website-static/funding.json'));
+  assert.equal(funding.entity.email, 'hello@sceneview.dev');
+  assert.doesNotMatch(JSON.stringify(funding.funding.plans), /listed nowhere/);
+  const go = read('website-static/go/index.html');
+  assert.doesNotMatch(go, /Download for your platform/);
+  for (const short of ['chatgpt', 'claude', 'codex']) assert.match(go, new RegExp(`href="/go/${short}/"`), short);
+  for (const file of ['website-static/404.html', 'website-static/ai-3d.html']) assert.doesNotMatch(read(file), /Back to Home/, file);
+  assert.doesNotMatch(read('website-static/credits.html').split('BEGIN GENERATED CREDITS')[0], /licence|catalogue/);
+  assert.doesNotMatch(read('website-static/use-cases.html'), /samples\/ios-demo|The iPhone demo/);
+});
+
+test('/open/ names each demo as the Android app titles the card it opens', () => {
+  const app = 'samples/android-demo/src/main';
+  const strings = {};
+  for (const file of fs.readdirSync(`${app}/res/values`).filter(name => name.endsWith('.xml'))) {
+    for (const [, key, value] of read(`${app}/res/values/${file}`).matchAll(/<string\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g)) {
+      strings[key] = value.trim().replace(/\\'/g, "'").replace(/&amp;/g, '&');
+    }
+  }
+  const live = {};
+  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return walk(path);
+    if (!entry.name.endsWith('.kt')) return;
+    for (const [, body] of read(path).matchAll(/DemoEntry\(([\s\S]*?)\)/g)) {
+      const id = body.match(/\bid\s*=\s*"([^"]+)"/), res = body.match(/titleRes\s*=\s*R\.string\.(\w+)/);
+      if (id && res) live[id[1]] = strings[res[1]];
+    }
+  });
+  walk(`${app}/java`);
+  const router = read(`${app}/java/io/github/sceneview/demo/DeepLinkRouter.kt`);
+  const aliases = Object.fromEntries([...router.split('val DEMO_ID_ALIASES')[1].split(')\n')[0].matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  assert.ok(Object.keys(live).length > 20 && Object.keys(titles).length > 20);
+  for (const [id, title] of Object.entries(titles)) assert.equal(title, live[aliases[id] || id], id);
+});
+
 
 test('documentation buttons toggle the Material drawer and focus search', () => {
   let click, focused = false;

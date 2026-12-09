@@ -168,15 +168,15 @@
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
-<code data-version-text>&lt;script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{SCENEVIEW_VERSION}}/website-static/js/sceneview.js"&gt;&lt;/script&gt;</code>
-<button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{SCENEVIEW_VERSION}}/website-static/js/filament/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v{{SCENEVIEW_VERSION}}/website-static/js/sceneview.js"&gt;&lt;/script&gt;'>Copy</button>
+<code data-version-text>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt; &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code>
+<button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-desktop" aria-labelledby="ht-desktop" hidden>
 <code data-version-text>implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")</code>
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 </div>
-<p class="hero-proof-line">Android <b>Stable</b> · Web &amp; Desktop <b>Alpha</b> · Apache 2.0 · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo ↗</a></p>
+<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo ↗</a></p>
 </div>
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
@@ -292,7 +292,7 @@
 <a class="btn btn--primary" href="/open/?demo=ar-rerun">Open 3D Scan demo</a>
 <a class="btn btn--secondary" href="/use-cases.html">Explore scan use cases</a>
 </div>
-<p class="note">Captured on a Pixel 9 with the SceneView demo app and rendered in real time. Needs ARCore Depth.</p>
+<p class="note">Captured on a Pixel 9 with the SceneView Demo app and rendered in real time. Needs ARCore Depth.</p>
 </div>
 <div class="scan-media" data-scan>
 <button class="scan-pause-btn" type="button" aria-pressed="false">⏸ Pause scans</button>
@@ -453,7 +453,7 @@
 <section class="section" id="platforms" aria-labelledby="platforms-title">
 <div class="section-head">
 <h2 id="platforms-title">Platform support</h2>
-<p class="lead">One declarative scene graph built on Google Filament. Android is Stable for production; Web and Compose Multiplatform Desktop are actively developed in Alpha.</p>
+<p class="lead">One declarative scene graph built on Google Filament. Android is Stable; Android TV, web and Compose Multiplatform desktop are Alpha; Android XR support is an opt-in preview.</p>
 </div>
 <div class="plat-grid">
 <div class="card plat-card">
@@ -477,9 +477,9 @@
 <a href="/docs/platforms/">Platform matrix →</a>
 </div>
 <div class="card plat-card">
-<div class="plat-card__head"><h3>Android XR</h3><span class="plat-status plat-status--planned">Planned</span></div>
-<p>Upcoming Jetpack XR SceneCore integration bringing declarative spatial panels and models to headsets.</p>
-<a href="/docs/platforms/">Roadmap notes →</a>
+<div class="plat-card__head"><h3>Android XR</h3><span class="plat-status plat-status--planned">Preview</span></div>
+<p>Opt-in hand and face tracking in <code>io.github.sceneview.ar.xr</code>, built on ARCore for Jetpack XR. Spatial panels are not shipped.</p>
+<a href="/docs/android-xr/">Android XR setup →</a>
 </div>
 </div>
 <p class="note plat-eol-note">Legacy bindings — <b>Apple</b> (SwiftUI / RealityKit USDZ), <b>Flutter</b>, and <b>React Native</b> — reached end of life at release <code data-eol-text>{{SCENEVIEW_EOL_VERSION}}</code> (<a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>).</p>
@@ -614,7 +614,7 @@
 <tbody>
 <tr><th scope="row">Declarative UI</th><td>Jetpack Compose, Compose Multiplatform</td><td data-col="unity">Editor + C# runtime</td><td data-col="filament">Imperative C++ / JNI</td><td data-col="three">Imperative JS</td><td data-col="realitykit">SwiftUI (Apple only)</td></tr>
 <tr><th scope="row">Integration</th><td>One Gradle dependency or web script tag</td><td data-col="unity">Heavy embedded engine</td><td data-col="filament">Manual loader &amp; surface wiring</td><td data-col="three">One npm package</td><td data-col="realitykit">Part of Apple SDKs</td></tr>
-<tr><th scope="row">Platforms</th><td>Android Stable; Web &amp; Desktop Alpha; Apple/RN/Flutter EOL <span data-eol-text>{{SCENEVIEW_EOL_VERSION}}</span></td><td data-col="unity">Cross-platform</td><td data-col="filament">Android, Apple, desktop, web</td><td data-col="three">Web browser</td><td data-col="realitykit">Apple ecosystem only</td></tr>
+<tr><th scope="row">Platforms</th><td>Android Stable; Android TV, web and desktop Alpha; Apple/RN/Flutter EOL <span data-eol-text>{{SCENEVIEW_EOL_VERSION}}</span></td><td data-col="unity">Cross-platform</td><td data-col="filament">Android, Apple, desktop, web</td><td data-col="three">Web browser</td><td data-col="realitykit">Apple ecosystem only</td></tr>
 <tr><th scope="row">AR Engine</th><td>ARCore Depth &amp; Planes; WebXR experimental in the web demo</td><td data-col="unity">AR Foundation</td><td data-col="filament">Bring your own AR session</td><td data-col="three">WebXR</td><td data-col="realitykit">ARKit</td></tr>
 <tr><th scope="row">PBR Renderer</th><td>Google Filament</td><td data-col="unity">Unity URP / HDRP</td><td data-col="filament">Google Filament</td><td data-col="three">WebGL / WebGPU</td><td data-col="realitykit">RealityKit</td></tr>
 </tbody>
@@ -627,7 +627,7 @@
 <details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> file, so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
 <details><summary>What is SceneView’s license?</summary><p>Apache 2.0. The sample 3D models keep their own licenses, listed on the <a href="/credits.html">credits page</a>.</p></details>
 </div>
-<p><a href="/docs/comparison/">Read the detailed engine comparison →</a></p>
+<p><a href="/docs/comparison/">Compare with Unity, Sceneform and raw ARCore →</a></p>
 </section>
 
 <!-- 12 · INSTALL & FINAL CTA -->
@@ -639,7 +639,7 @@
   "io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}"
 )</code></pre>
 </div>
-<p class="note">Android <b>Stable</b> · Android TV, Web + Desktop <b>Alpha</b> · Apache 2.0</p>
+<p class="note">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0</p>
 <div class="actions"><a class="btn btn--primary" href="/docs/quickstart/">Android quickstart</a><a class="btn btn--secondary" href="/playground.html">Playground</a><a class="btn btn--secondary" href="/web-demo/">Web demo</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
 </section>
 </main>
