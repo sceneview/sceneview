@@ -78,7 +78,7 @@
   },
   {
     "file": "docs/docs/architecture.md",
-    "line": 228,
+    "line": 220,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "says yes \u2014 which is the pre-4.38.0 behavior verbatim."
