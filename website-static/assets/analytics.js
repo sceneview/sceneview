@@ -88,13 +88,9 @@
     allow_google_signals: false,
     allow_ad_personalization_signals: false
   };
-  // The AR session page takes the recording's link in its own address
-  // (`/rerun/?url=<link>`), and that link can be a signed one. On that page only, report
-  // the address without its query string and its fragment, so the link stays in the
-  // browser. Every other page reports its address as before.
-  if (window.location.pathname.indexOf('/rerun/') === 0) {
-    config.page_location = window.location.origin + window.location.pathname;
-  }
+  // Strip query strings and fragments across every page so viewer `?url=` model links
+  // (which may carry temporary signatures) or API tokens never leak into analytics hits.
+  config.page_location = window.location.origin + window.location.pathname;
 
   gtag('js', new Date());
   gtag('config', MEASUREMENT_ID, config);
