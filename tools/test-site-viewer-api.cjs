@@ -158,14 +158,20 @@ test('all main pages retain discovery, analytics and correct production metadata
 
 test('Playground relight controls reference existing KTX1 cubemaps', () => {
   // The home moves its car between four real places; the playground keeps its studio set.
-  const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','studio','circuit','daylight']};
+  const expected = {'index.html': ['rooftop','seafront','garden','studio'], 'playground.html': ['neutral','dark-studio','circuit','light-studio']};
+  // A studio preset stands the model before the wall color of the SDK studio theme that ships the same KTX.
+  const walls = Object.fromEntries([...sdkSource.matchAll(/horizon: '(#[\da-fA-F]{6})'[^}]*?environment: '([^']+)'/g)].map(m=>[m[2],m[1]]));
+  assert.equal(Object.keys(walls).length, 2);
   for (const file of ['playground.html']) {
-    const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>/g)].map(m=>attrs(m[1]));
+    const presets = [...read(file).matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
     assert.deepEqual(presets.map(p=>p['data-environment']), expected[file]);
+    // One word each, so the four pills still share one row at 390 px.
+    assert.deepEqual(presets.map(p=>p.label), ['Neutral','Dark','Circuit','Light']);
     for (const preset of presets) {
       assert.equal(preset.type, 'button');
       assert.equal(preset['aria-pressed'], preset['data-environment']===expected[file][0] ? 'true' : 'false');
       assert.equal(fs.readFileSync(path.join(root,preset['data-ibl'])).subarray(0,12).toString('hex'), 'ab4b5458203131bb0d0a1a0a');
+      assert.equal(preset['data-backdrop'], walls[preset['data-ibl']], preset.label);
     }
   }
 });
@@ -229,15 +235,16 @@ function element(dataset={}) {
     async emit(type,event={}){await this.listeners[type]?.(event);},
   };
 }
-async function fixture() {
+const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
+async function fixture({intersection, theme} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
-  const credit=Object.assign(element(),{textContent:'Dragon · LasquetiSpice · CC BY 4.0',href:'https://sketchfab.com/dragon'});
+  const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
   const motion=element(),reset=element(),retry=element(),relightStatus=element();
-  const presets=['neutral','studio','circuit','daylight'].map((name,i)=>Object.assign(element({environment:name,ibl:['/environments/neutral_ibl.ktx','/environments/studio_showroom_dark_ibl.ktx','/environments/circuit_ibl.ktx','/environments/studio_showroom_light_ibl.ktx'][i]}),{textContent:name}));
+  const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
-  const choice=Object.assign(element(),{options:domOptions,value:'dragon',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
+  const choice=Object.assign(element(),{options:domOptions,value:'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
   Object.defineProperty(choice,'selectedOptions',{get(){return this.options.filter(o=>o.value===this.value);}});
   const clip=Object.assign(element(),{options:[],replaceChildren(){this.options=[];},add(option){this.options.push(option);}});
   const classes=new Set();
@@ -246,10 +253,10 @@ async function fixture() {
     querySelector(selector){return {'canvas':canvas,'.scene-poster':poster,'.stage-status':status,'.scene-error':error,'[data-action="motion"]':motion,'[data-action="reset"]':reset,'[data-action="retry"]':retry,'[data-model-credit]':credit,'.relight-status':relightStatus}[selector];},
     querySelectorAll(){return presets;},
   });
-  const calls=[],envRequests=[],pageEvents={};
+  const calls=[],envRequests=[],pageEvents={},fetches=[],revoked=[],failing=new Set();
   let modelFailure=false;
   const viewer=Object.create(sdk.Viewer.prototype);
-  for (const method of ['setPixelRatio','setCameraOrbit','setOrbitLimits','setAutoRotate','stopAnimation','playAnimation','requestRender','dispose']) viewer[method]=(...args)=>{calls.push([method,...args]);return viewer;};
+  for (const method of ['setPixelRatio','setCameraOrbit','setOrbitLimits','setAutoRotate','stopAnimation','playAnimation','requestRender','setBackgroundColor','dispose']) viewer[method]=(...args)=>{calls.push([method,...args]);return viewer;};
   viewer._assetBox=()=>({min:[-1,-1,-1],max:[1,1,1]});
   viewer._animator={getAnimationCount:()=>1,getAnimationName:()=> 'Flying'};
   viewer.loadModel=async url=>{calls.push(['loadModel',url]);if(modelFailure)throw new Error('HTTP 404');return viewer;};
@@ -257,13 +264,18 @@ async function fixture() {
   viewer.loadEnvironment=(...args)=>{calls.push(['loadEnvironment',...args]);return new Promise((resolve,reject)=>envRequests.push({resolve,reject}));};
   const win={addEventListener(type,callback){pageEvents[type]=callback;}};
   let resize, observed;
-  const scope={window:win,document:{querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
-    fetch:async()=>({ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]})}),navigator:{},console:{error(){}},
-    SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>url}};
+  // Blob URLs name the file they hold, so the test can read which bytes went where.
+  class PageURL extends URL { static createObjectURL(blob){return `blob:${blob.source}`;} static revokeObjectURL(url){revoked.push(url);} }
+  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+    fetch:async url=>{fetches.push(url);return failing.has(url) ? {ok:false,status:503} : {ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]}),blob:async()=>({source:url})};},navigator:{},console:{error(){}},
+    SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>{calls.push(['prepare',url]);return url;}}};
+  if (intersection) scope.IntersectionObserver=class{constructor(callback){intersection.callback=callback;} observe(target){intersection.target=target;} disconnect(){intersection.disconnected=true;}};
   runInNewContext(read('assets/hero-fit.js'),scope);scope.SVHeroFit=win.SVHeroFit;
-  await runInNewContext(read('assets/spatial.js'),scope);
-  return {stage,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,failModel(){modelFailure=true;}};
+  const started=runInNewContext(read('assets/spatial.js'),scope);
+  if (!intersection) await started;
+  return {stage,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,fetches,revoked,started,failFetch(url){failing.add(url);},heal(url){failing.delete(url);},failModel(){modelFailure=true;}};
 }
+const settle=async()=>{for(let i=0;i<10;i++) await new Promise(setImmediate);};
 
 test('resize refits the observed canvas at its real size, including a tall mobile row',async()=>{
   const f=await fixture();
@@ -272,10 +284,15 @@ test('resize refits the observed canvas at its real size, including a tall mobil
     f.canvas.clientWidth=width; f.canvas.clientHeight=height; f.resize();
     const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
     const expected=f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},width/height);
-    // The playground frames the dragon at 0.74x of the envelope fit (#5405).
-    assert.equal(orbit.radius,expected.radius*0.74);
+    // The playground frames every animated pose: the envelope fit itself, never a closer crop.
+    assert.equal(orbit.radius,expected.radius);
     assert.deepEqual(orbit.target,expected.target);
   }
+  // The dragon too: a 0.74x crop sent its wings out of the frame.
+  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  assert.ok(f.fetches.includes('/assets/dragon-bounds.json'));
+  const orbit=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
+  assert.equal(orbit.radius,f.win.SVHeroFit.fit({min:[-3,0,-3],max:[3,5,3]},342/440).radius);
 });
 
 test('a temporarily hidden canvas defers camera fit until its width returns', async () => {
@@ -332,22 +349,121 @@ test('page creates the real API with supported options and reaches loaded after 
   assert.equal(create.transparent,true);assert.equal(create.fov,32);assert.equal(create.renderMode,'onDemand');
   assert.equal(f.stage.dataset.loaded,'true');
   assert.equal(f.stage.dataset.relightLoaded,'neutral');
-  assert.equal(f.choice.value,'dragon');
+  // The page opens on the 1.6 MB phoenix, framed on its baked envelope, never the 8 MB dragon.
+  assert.equal(f.choice.value,'phoenix');
+  assert.deepEqual(f.calls.filter(c=>c[0]==='loadModel').map(c=>c[1]),['https://sceneview.dev/web-demo/models/phoenix_bird.glb']);
+  assert.ok(f.fetches.includes('/assets/phoenix-bounds.json'));
+  assert.ok(!f.fetches.some(url=>/dragon/.test(url)));
+  assert.equal(f.credit.hidden,false);assert.match(f.credit.textContent,/NORBERTO-3D/);
+  // The first lighting is the neutral KTX the page already holds, so a return to Neutral costs nothing.
+  assert.equal(create.iblUrl,'blob:/environments/neutral_ibl.ktx');
+  // The model downloads alongside the renderer, before it exists.
+  assert.ok(f.calls.findIndex(c=>c[0]==='prepare')<f.calls.findIndex(c=>c[0]==='create'));
   assert.ok(f.calls.findIndex(c=>c[0]==='loadModel')<f.calls.findIndex(c=>c[0]==='whenReady'));
   f.pageEvents.pagehide();assert.equal(f.calls.at(-1)[0],'dispose');
+  await settle();
+  assert.ok(f.revoked.includes('blob:/environments/neutral_ibl.ktx'));
+});
+
+test('nothing 3D downloads before the scene scrolls into view', async () => {
+  const intersection={};
+  const f=await fixture({intersection});
+  await settle();
+  assert.equal(intersection.target,f.stage);
+  assert.deepEqual(f.fetches,[]);
+  assert.ok(!f.calls.some(c=>['prepare','create','loadModel'].includes(c[0])));
+  intersection.callback([{isIntersecting:false}]);
+  await settle();
+  assert.deepEqual(f.fetches,[]);
+  intersection.callback([{isIntersecting:true}]);
+  await f.started;
+  assert.equal(intersection.disconnected,true);
+  assert.ok(f.calls.some(c=>c[0]==='create'));
+  assert.equal(f.stage.dataset.loaded,'true');
 });
 
 test('preset clicks call real environment API; latest wins and failures retain the active preset',async()=>{
   const f=await fixture();
-  const studio=f.presets[1].emit('click'),circuit=f.presets[2].emit('click');
-  assert.deepEqual(f.calls.filter(c=>c[0]==='loadEnvironment').map(c=>c.slice(1)),[['/environments/studio_showroom_dark_ibl.ktx',46000],['/environments/circuit_ibl.ktx',46000]]);
+  const backdrop=()=>f.calls.filter(c=>c[0]==='setBackgroundColor').at(-1)?.slice(1);
+  const studio=f.presets[1].emit('click');await settle();
+  const circuit=f.presets[2].emit('click');await settle();
+  assert.deepEqual(f.calls.filter(c=>c[0]==='loadEnvironment').map(c=>c.slice(1)),[['blob:/environments/studio_showroom_dark_ibl.ktx',46000],['blob:/environments/circuit_ibl.ktx',46000]]);
   f.envRequests[1].resolve();await circuit;
   f.envRequests[0].resolve();await studio;
   assert.equal(f.stage.dataset.environment,'circuit');
   assert.equal(f.presets[2].attributes['aria-pressed'],'true');
   assert.equal(f.presets[1].attributes['aria-pressed'],'false');
-  const daylight=f.presets[3].emit('click');f.envRequests[2].reject(new Error('HTTP 404'));await daylight;
-  assert.equal(f.stage.dataset.environment,'circuit');assert.match(f.relightStatus.textContent,/could not load/);
+  // Circuit has no wall: the canvas stays transparent; the stale studio click painted nothing.
+  assert.deepEqual(f.calls.filter(c=>c[0]==='setBackgroundColor').map(c=>c.slice(1)),[[0,0,0,0]]);
+  const light=f.presets[3].emit('click');await settle();f.envRequests[2].resolve();await light;
+  assert.equal(f.stage.dataset.environment,'light-studio');
+  assert.deepEqual(backdrop(),[0xE7/255,0xEA/255,0xEF/255,1]);
+  // Going back to presets already seen reuses their bytes, and a click overtaken before
+  // its bytes arrive never reaches the renderer.
+  const skipped=f.presets[1].emit('click'),neutral=f.presets[0].emit('click');await settle();
+  assert.equal(f.calls.filter(c=>c[0]==='loadEnvironment').at(-1)[1],'blob:/environments/neutral_ibl.ktx');
+  assert.equal(f.envRequests.length,4);
+  f.envRequests[3].resolve();await neutral;await skipped;
+  assert.equal(f.stage.dataset.environment,'neutral');
+  assert.deepEqual(backdrop(),[0,0,0,0]);
+  const ktx=f.fetches.filter(url=>url.endsWith('.ktx'));
+  assert.deepEqual(ktx,['/environments/neutral_ibl.ktx','/environments/studio_showroom_dark_ibl.ktx','/environments/circuit_ibl.ktx','/environments/studio_showroom_light_ibl.ktx']);
+  const dark=f.presets[1].emit('click');await settle();f.envRequests[4].reject(new Error('HTTP 404'));await dark;
+  assert.equal(f.stage.dataset.environment,'neutral');assert.match(f.relightStatus.textContent,/could not load/);
+});
+
+test('the poster studio follows the site theme before the scene answers', async () => {
+  // The phoenix poster has a dark studio baked in; the light site shows its light twin.
+  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/phoenix-web-light.webp');
+  const dark=await fixture({theme:'dark'});
+  assert.equal(dark.poster.src,'/assets/posters/phoenix-web.webp');
+  dark.choice.value='dragon';await dark.choice.emit('change');
+  assert.equal(dark.poster.src,'/assets/posters/dragon-web-dark.webp');
+  const light=await fixture({theme:'light'});
+  light.choice.value='dragon';await light.choice.emit('change');
+  assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');
+});
+
+test('a failed animation envelope is not cached and the next load fetches it again', async () => {
+  const f=await fixture();
+  f.failFetch('/assets/dragon-bounds.json');
+  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  assert.equal(f.stage.dataset.loaded,undefined);
+  assert.equal(f.detail.textContent,'The animation envelope could not load.');
+  f.heal('/assets/dragon-bounds.json');
+  await f.win.__spatial.load('/web-demo/models/animated_dragon.glb');
+  assert.equal(f.stage.dataset.loaded,'true');
+  assert.equal(f.fetches.filter(url=>url==='/assets/dragon-bounds.json').length,2);
+});
+
+test('a model downloaded early but replaced before the renderer is ready is released', async () => {
+  const intersection={};
+  const f=await fixture({intersection});
+  await settle();
+  intersection.callback([{isIntersecting:true}]);
+  // Bounded: a page that never prefetches must fail here, not spin forever.
+  for (let i=0; i<1000 && !f.calls.some(c=>c[0]==='prepare'); i++) await Promise.resolve();
+  assert.ok(f.calls.some(c=>c[0]==='prepare'));
+  assert.ok(!f.calls.some(c=>c[0]==='create'));
+  f.choice.value='canon';await f.choice.emit('change');
+  await f.started;
+  const phoenix='https://sceneview.dev/web-demo/models/phoenix_bird.glb';
+  assert.ok(f.revoked.includes(phoenix));
+  assert.deepEqual(f.calls.filter(c=>c[0]==='loadModel').map(c=>c[1]),['https://sceneview.dev/web-demo/models/canon_eos_rp_v2.glb']);
+  assert.equal(f.choice.value,'canon');
+});
+
+test('a failed lighting download is not cached and the next click tries again', async () => {
+  const f=await fixture();
+  f.failFetch('/environments/circuit_ibl.ktx');
+  await f.presets[2].emit('click');
+  assert.match(f.relightStatus.textContent,/could not load/);
+  assert.equal(f.stage.dataset.environment,'neutral');
+  assert.ok(!f.calls.some(c=>c[0]==='loadEnvironment'));
+  f.heal('/environments/circuit_ibl.ktx');
+  const retry=f.presets[2].emit('click');await settle();f.envRequests[0].resolve();await retry;
+  assert.equal(f.stage.dataset.environment,'circuit');
+  assert.equal(f.fetches.filter(url=>url==='/environments/circuit_ibl.ktx').length,2);
 });
 
 test('single gallery selector and shared model URLs update selection, code and attribution',async()=>{
@@ -372,10 +488,10 @@ test('single gallery selector and shared model URLs update selection, code and a
 test('search filters one selector while preserving the visible scene and custom selection', async()=>{
   const f=await fixture();
   await f.search.emit('input',{target:{value:'camera'}});
-  assert.ok(f.choice.options.some(option=>option.value==='dragon'));
-  assert.equal(f.choice.value,'dragon');
+  assert.ok(f.choice.options.some(option=>option.value==='phoenix'));
+  assert.equal(f.choice.value,'phoenix');
   assert.ok(f.choice.options.length < 7);
-  assert.match(f.sceneCode.textContent,/animated_dragon.glb/);
+  assert.match(f.sceneCode.textContent,/phoenix_bird.glb/);
   await f.win.__spatial.load('/web-demo/models/canon_eos_rp_v2.glb');
   assert.equal(f.choice.value,'canon');
   assert.match(f.sceneCode.textContent,/canon_eos_rp_v2.glb/);

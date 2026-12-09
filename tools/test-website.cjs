@@ -13,6 +13,13 @@ const source = read('assets/site.js');
 const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+// The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
+const rule = (css, selector) => {
+  const at = css.indexOf(selector + '{');
+  assert.ok(at >= 0, `missing rule ${selector}`);
+  const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
+  return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
+};
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
   const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
@@ -500,6 +507,32 @@ test('one Demos entry leads to a real index of every demo, and company pages are
 });
 
 
+test('the playground code tabs reuse the site pill tabs and its poster shows the model it opens on', () => {
+  const playground = read('playground.html'), css = read('assets/v2.css');
+  const tablist = playground.match(/<div class="([^"]*)" role="tablist" aria-label="Code language">([\s\S]*?)<\/div>/);
+  // The bare .code-tablist fell through to chrome.css: 17 px text on a flat blue block.
+  assert.equal(tablist[1], 'code-tabs-inline');
+  const tabs = [...tablist[2].matchAll(/<button([^>]*)>/g)].map(m => m[1]);
+  assert.equal(tabs.length, 2);
+  for (const tab of tabs) assert.match(tab, /type="button" class="code-tab-btn"[^>]*role="tab"/);
+  assert.match(css, /\n\.code-tabs-inline\{display:flex;[^}]*\}\n\.code-tab-btn\{[^}]*\}\n\.code-tab-btn\[aria-selected="true"\]\{/);
+  assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
+  // The page opens on the phoenix; its poster, credit and canvas label say so.
+  assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);
+  assert.match(playground, /class="scene-poster playground-poster" src="\/assets\/posters\/phoenix-web\.webp"/);
+  assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
+  assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
+  assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
+  // Its dark-studio poster has a light twin of the same size, rendered by the page in the light theme.
+  const size = file => { const b = readFileSync(resolve(root, file)); return b.toString('ascii', 12, 16) === 'VP8 ' ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : null; };
+  assert.match(read('assets/spatial.js'), /lightPosters = \{phoenix:'\/assets\/posters\/phoenix-web-light\.webp'\}/);
+  assert.deepEqual(size('assets/posters/phoenix-web-light.webp'), size('assets/posters/phoenix-web.webp'));
+  // The demos card shows and names the scene the page opens on.
+  const card = read('demos/index.html').match(/<a href="\/playground\.html"><img([^>]*)>/)[1];
+  assert.match(card, /src="\/assets\/demos\/capture-playground\.webp" width="1200" height="675"/);
+  assert.match(card, /alt="The animated phoenix flying in the Playground, its default scene"/);
+});
+
 test('product catalogue copy matches its unique sample cards', () => {
   const viewer = read('view.html');
   const cards = [...viewer.matchAll(/<[^>]*class="[^"]*\bvp-sample\b[^"]*"[^>]*data-sample="([^"]+)"/g)];
@@ -728,6 +761,109 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
   assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
 });
 
+test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
+  // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
+  // took the whole frame and pushed the canvas a frame's height down, out of sight.
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
+    const poster = rule(read(sheet), `${frame}>.scene-poster`);
+    assert.equal(poster.position, 'absolute', sheet);
+    assert.equal(poster.inset, '0', sheet);
+    assert.equal(poster['object-fit'], 'scale-down', `${sheet}: the 256 px poster is never enlarged`);
+  }
+  // The button rule sits next to `.scene-activate` in v2.css: in the page sheets an earlier layer loses to it.
+  const v2 = read('assets/v2.css');
+  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate';
+  assert.deepEqual(rule(v2, button), {position:'absolute', top:'50%', left:'50%', transform:'translate(-50%,-50%)', margin:'0'});
+  assert.ok(v2.indexOf(button) > v2.indexOf('.scene-activate{position:relative;'), 'the frame rule follows the base button rule');
+  // The preview canvas lives in a frame of its own size, the first screen under the header.
+  const preview = read('preview/index.html');
+  assert.match(preview, /<div class="viewer-frame"><canvas id="viewer"><\/canvas><\/div>/);
+  const frame = rule(read('assets/pages/preview.css'), '.viewer-frame');
+  assert.equal(frame.position, 'relative');
+  assert.match(frame.height, /^calc\(100svh - /);
+  // The no-model help is hidden unless the script finds no model.
+  assert.equal(rule(read('assets/pages/preview.css'), '.empty').display, 'none');
+  assert.match(preview, /\} else \{\s*viewerContainer\.hidden = true;\s*empty\.classList\.add\('is-flex-visible'\);/);
+  assert.match(read('assets/chrome.css'), /\.is-flex-visible\{display:flex!important\}/);
+});
+
+// Runs the inline script of /embed/ with a small DOM double: what it hands to scene-gate.js, what it
+// sets on the page, and what the visitor reads when the model fails.
+async function runEmbed(search, viewer = { whenReady: async () => {}, dispose() {} }) {
+  const script = [...read('embed/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
+  const element = () => {
+    const classes = new Set();
+    return { hidden: false, div: { textContent: '' }, classList: { add: c => classes.add(c), contains: c => classes.has(c) },
+      querySelector() { return this.div; } };
+  };
+  const els = { loading: element(), error: element(), footer: element(), viewer: element() };
+  const run = { props: {}, dataset: {}, replaced: null, calls: [], els };
+  const location = new URL('https://sceneview.dev/embed/' + search);
+  runInNewContext(script, {
+    URL, URLSearchParams, location,
+    window: { location, addEventListener() {} },
+    history: { state: null, replaceState(state, title, url) { run.replaced = String(url); } },
+    document: { getElementById: id => els[id], body: { style: { setProperty(k, v) { run.props[k] = v; } } },
+      documentElement: { dataset: run.dataset } },
+    SVSceneGate: { modelViewer(id, url, options) { run.calls.push(JSON.parse(JSON.stringify({ id, url, options }))); return Promise.resolve(viewer); } },
+  });
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  return run;
+}
+
+test('/embed/ ?bg= colors the page, the waiting frame, the loading panel and the 3D, on /embed/ only', async () => {
+  const red = await runEmbed('?model=m.glb&bg=ff0000');
+  assert.deepEqual(red.calls, [{ id: 'viewer', url: 'm.glb', options: { autoRotate: true, backgroundColor: [1, 0, 0, 1] } }]);
+  assert.deepEqual(red.props, { '--embed-background': '#ff0000' });
+  // Text stays readable: a light color takes the light theme through ?theme=, which theme.js re-reads.
+  assert.equal(red.dataset.theme, 'light');
+  assert.equal(new URL(red.replaced).searchParams.get('theme'), 'light');
+  const short = await runEmbed('?model=m.glb&bg=%23123&autorotate=false');
+  assert.deepEqual(short.calls[0].options, { autoRotate: false, backgroundColor: [0x11 / 255, 0x22 / 255, 0x33 / 255, 1] });
+  assert.deepEqual(short.props, { '--embed-background': '#112233' });
+  assert.equal(short.dataset.theme, 'dark');
+  // An explicit ?theme= wins, and anything but a hex color is ignored rather than injected into CSS.
+  const themed = await runEmbed('?model=m.glb&bg=fff&theme=dark');
+  assert.equal(themed.replaced, null);
+  assert.equal(themed.dataset.theme, undefined);
+  const junk = await runEmbed('?model=m.glb&bg=red;color:blue');
+  assert.deepEqual(junk.props, {});
+  assert.deepEqual(junk.calls[0].options, { autoRotate: true });
+  assert.equal(junk.replaced, null);
+
+  // scene-gate.css paints every .scene-pending frame and poster with --page: /embed/ overrides it in its own sheet.
+  const embed = read('assets/pages/embed.css');
+  const color = 'var(--embed-background,var(--page))';
+  assert.equal(rule(embed, '#viewer-container')['background-color'], color, 'the frame, waiting or live');
+  assert.equal(rule(embed, '.loading-overlay').background, color, 'the loading panel');
+  assert.equal(rule(embed, '#viewer-container>.scene-poster').background, 'none', 'the poster shows the frame color');
+  assert.doesNotMatch(read('assets/scene-gate.css'), /embed-background/, 'scene-gate.css serves every page');
+  assert.match(read('embed/README.md'), /\| `bg` .*3D/);
+});
+
+test('/embed/ and /preview/: a failed model says so once, small iframes keep their footer and their text', async () => {
+  const failed = await runEmbed('?model=missing.glb', null);
+  assert.ok(failed.els.error.classList.contains('visible'), 'the page explains the failure');
+  assert.ok(failed.els.loading.classList.contains('hidden'));
+  assert.match(failed.els.error.div.textContent, /could not load/);
+  const embed = read('assets/pages/embed.css');
+  // scene-gate.js's notice and sceneview.js's "3D preview unavailable" overlay would repeat it.
+  assert.equal(rule(embed, '#viewer-container>:is(.scene-error,.sceneview-fallback)').display, 'none!important');
+  assert.equal(rule(embed, '#viewer-container:has(>.error-message.visible)>:is(.scene-poster,.loading-overlay)').display, 'none');
+  // /preview/ keeps scene-gate.js's notice, over the whole frame, and drops the overlay under it.
+  const preview = read('assets/pages/preview.css');
+  assert.equal(rule(preview, '.viewer-frame>.sceneview-fallback').display, 'none!important');
+  assert.equal(rule(preview, '.viewer-frame>.scene-error').inset, '0');
+  // In a 160×100 iframe the footer wrapped to 73 px; in a 300×150 one the help ran under the footer.
+  const footer = rule(embed, '.footer');
+  assert.equal(footer['white-space'], 'nowrap');
+  assert.equal(footer['text-overflow'], 'ellipsis');
+  const error = rule(embed, '.error-message');
+  assert.equal(error.overflow, 'auto');
+  assert.equal(error.padding, 'var(--space-12)');
+  assert.equal(rule(embed, '.error-message div').margin, 'auto', 'the top of the text stays reachable when it scrolls');
+});
+
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
   const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
   const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
@@ -920,4 +1056,144 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   assert.equal(observed, 2);
   observerCb([{ isIntersecting: true }]);
   await new Promise(setImmediate); await new Promise(setImmediate);
+});
+
+// Home 3D Scan videos: a file is requested only by play() on a card that stays on screen.
+function scanHome() {
+  const timers = [], observers = [], calls = [];
+  const card = name => {
+    const node = {name, videos: []};
+    for (const theme of ['light', 'dark']) node.videos.push({
+      theme, card: node, classList: {contains: c => c === `scan-card__video--${theme}`},
+      closest: () => node, play() {calls.push(`play ${name}-${theme}`); return Promise.resolve();}, pause() {calls.push(`pause ${name}-${theme}`);},
+    });
+    return node;
+  };
+  const cards = [card('kitchen'), card('terrace')];
+  const wrap = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === 'video' ? cards.flatMap(c => c.videos) : selector === '.scan-card' ? cards : [],
+  };
+  const html = {dataset: {theme: 'dark'}};
+  const document = {documentElement: html, querySelector: s => s === '[data-scan]' ? wrap : null, querySelectorAll: () => [], getElementById: () => null};
+  class IntersectionObserver {constructor(cb) {this.cb = cb; this.nodes = []; observers.push(this);} observe(n) {this.nodes.push(n);} disconnect() {}}
+  class MutationObserver {constructor(cb) {this.cb = cb;} observe() {} disconnect() {}}
+  const window = {addEventListener() {}, IntersectionObserver};
+  runInNewContext(read('assets/home-interactive.js'), {
+    window, document, IntersectionObserver, MutationObserver, matchMedia: () => ({matches: false}),
+    setTimeout: (fn, ms) => {timers.push({fn, ms}); return timers.length;}, clearTimeout: id => {if (timers[id - 1]) timers[id - 1].fn = null;},
+    fetch: async () => ({ok: false}), navigator: {}, console,
+  });
+  const scan = observers.find(o => o.nodes.includes(cards[0]));
+  const show = (c, isIntersecting) => scan.cb([{target: c, isIntersecting}]);
+  const flush = () => timers.splice(0).forEach(t => t.fn && t.fn());
+  return {cards, calls, show, flush, html, observers: scan.nodes};
+}
+test('home scan videos: nothing plays (so nothing downloads) until a card stays on screen, then only that card in the visible theme', () => {
+  const f = scanHome();
+  assert.deepEqual(f.observers.map(c => c.name), ['kitchen', 'terrace']);
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+  // Flown past during a fast scroll: the card left before the dwell ended.
+  f.show(f.cards[0], true); f.show(f.cards[0], false); f.flush();
+  assert.ok(!f.calls.some(c => c.startsWith('play')), f.calls.join());
+  // Seen: the kitchen's dark video plays; the terrace below it stays untouched.
+  f.show(f.cards[0], true); f.flush();
+  assert.deepEqual(f.calls.filter(c => c.startsWith('play')), ['play kitchen-dark']);
+  // Scrolled away: it pauses.
+  f.calls.length = 0; f.show(f.cards[0], false);
+  assert.ok(f.calls.includes('pause kitchen-dark'));
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+});
+test('home scan videos keep preload="none" and one source each in the markup', () => {
+  const home = read('index.html');
+  const media = home.slice(home.indexOf('data-scan'), home.indexOf('<!-- 5 ·'));
+  const videos = media.match(/<video\b[^>]*>/g);
+  assert.equal(videos.length, 4);
+  for (const tag of videos) assert.match(tag, /preload="none"/);
+  assert.equal((media.match(/<source\b/g) || []).length, 4);
+  assert.doesNotMatch(media, /\bautoplay\b/);
+});
+
+// /web-demo/ is built from samples/web-demo/site (docs.yml copies it to /web-demo/).
+const webDemo = () => readFileSync(resolve(__dirname, '../samples/web-demo/site/index.html'), 'utf8');
+test('/web-demo/ loads the engine, viewer and lighting from the URLs every other page uses', () => {
+  const html = webDemo();
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(scripts.includes('/js/filament/filament.js'), scripts.join());
+  assert.ok(scripts.includes('/js/sceneview.js'), scripts.join());
+  assert.ok(!scripts.some(src => /^(?:\.\/)?js\/(?:filament|sceneview)/.test(src)), scripts.join());
+  // The viewer's default IBL is /environments/neutral_ibl.ktx: no page-relative copy.
+  assert.doesNotMatch(html, /iblUrl:\s*'(?!\/)/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/filament\/filament\.js"/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/sceneview\.js"/);
+  // The copy local runs and the Playwright server use is the same engine, byte for byte.
+  for (const file of ['filament.js', 'filament.wasm']) {
+    assert.ok(readFileSync(resolve(__dirname, '../samples/web-demo/site/js/filament', file))
+      .equals(readFileSync(resolve(root, 'js/filament', file))), file);
+  }
+});
+test('/web-demo/ Animation tab frames the dragon on its whole flight, then the rest pose again', async () => {
+  const html = webDemo();
+  const {createHash} = require('node:crypto');
+  const baked = JSON.parse(read('assets/dragon-bounds.json'));
+  const glb = readFileSync(resolve(__dirname, '../samples/web-demo/site/models/animated_dragon.glb'));
+  assert.equal(createHash('sha256').update(glb).digest('hex'), baked.sha256, 'dragon-bounds.json is baked from this GLB');
+  const entry = html.match(/file: 'animated_dragon\.glb'[^}]*,\s*animationBounds: \{ min: (\[[^\]]+\]), max: (\[[^\]]+\]) \} \}/);
+  assert.ok(entry, 'the dragon entry carries its animation bounds');
+  const box = {min: JSON.parse(entry[1]), max: JSON.parse(entry[2])};
+  for (const k of ['min', 'max']) box[k].forEach((v, i) => assert.ok(Math.abs(v - baked[k][i]) < 1e-3, `${k}[${i}]`));
+  const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'))
+    + html.slice(html.indexOf('      function loadModel(url, name, credit) {'), html.indexOf('      // ---- Credits (#3214)'))
+    + html.slice(html.indexOf('      function applyStudio() {'), html.indexOf('      function setStudioOn('));
+  const events = {}, calls = [];
+  const elements = {
+    'anim-model-select': {value: 'animated_dragon.glb', selectedIndex: 0, options: [{text: 'Animated dragon'}]},
+    'anim-status': {}, 'anim-loop': {checked: true},
+    'anim-play': {addEventListener: (t, cb) => { events.play = cb; }}, 'anim-stop': {addEventListener: (t, cb) => { events.stop = cb; }},
+  };
+  const viewer = {
+    loadModel: async url => { calls.push(['loadModel', url]); }, setAutoRotate() {},
+    playAnimation: () => calls.push(['playAnimation']), stopAnimation: () => calls.push(['stopAnimation']),
+    getCameraOrbit: () => ({angle: 0.8, height: 2.9, radius: 15.8, target: [0, 0.4, -1], fov: 30}),
+    setCameraOrbit: orbit => calls.push(['setCameraOrbit', orbit]), frameModel: () => calls.push(['frameModel']),
+    setStudio: theme => calls.push(['setStudio', theme]),
+  };
+  const context = {document: {getElementById: id => elements[id]}, sceneViewInstance: viewer, MODEL_BASE: 'models/',
+    canvas: {clientWidth: 1090, clientHeight: 800}, setCaption() {}, currentModelName: '', console, Math,
+    framedOnClip: null, showChip() {}, hideChip() {}, curatedFrontYaw() {}, autoRotate: true, setTimeout,
+    studioOn: true, studioSuspended: false, currentTheme: () => 'light',
+    curatedEntry: url => url === 'models/animated_dragon.glb' ? {name: 'Animated dragon', author: 'a', license: 'l', animationBounds: box} : {name: 'Butterfly', author: 'a', license: 'l'}};
+  runInNewContext(code + '\nsetupAnimation();', context);
+  events.play(); await new Promise(setImmediate);
+  const orbit = calls.find(c => c[0] === 'setCameraOrbit')?.[1];
+  assert.ok(orbit, calls.map(c => c[0]).join());
+  const centre = [0, 1, 2].map(i => (box.min[i] + box.max[i]) / 2);
+  orbit.target.forEach((v, i) => assert.ok(Math.abs(v - centre[i]) < 1e-9));
+  assert.equal(orbit.height, centre[1]);
+  // From the nearest point of the swept cylinder, the whole height is inside the 30° view.
+  const sweep = Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2;
+  const halfHeight = (box.max[1] - box.min[1]) / 2;
+  assert.ok(halfHeight / (orbit.radius - sweep) <= Math.tan(15 * Math.PI / 180) + 1e-9, String(orbit.radius));
+  // The Studio switch frames the rest pose again: the flight keeps its framing.
+  calls.length = 0; context.studioOn = false; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio', 'setCameraOrbit']);
+  assert.deepEqual(calls[1][1], orbit);
+  events.stop();
+  assert.deepEqual(calls.slice(-2).map(c => c[0]), ['stopAnimation', 'frameModel']);
+  calls.length = 0; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio']);
+  // A clip that stays in place (the butterfly) keeps the viewer's own framing.
+  calls.length = 0; elements['anim-model-select'].value = 'animated_butterfly.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(!calls.some(c => c[0] === 'setCameraOrbit'));
+  events.stop();
+  assert.ok(!calls.some(c => c[0] === 'frameModel'));
+  // A model loaded from another tab after the dragon frames its own rest pose: Stop leaves it alone.
+  elements['anim-model-select'].value = 'animated_dragon.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(calls.some(c => c[0] === 'setCameraOrbit'));
+  calls.length = 0;
+  await context.loadModel('models/kitchenaid_stand_mixer.glb', 'KitchenAid stand mixer');
+  events.stop();
+  assert.deepEqual(calls.map(c => c[0]), ['loadModel', 'stopAnimation']);
 });

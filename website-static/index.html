@@ -107,7 +107,7 @@
 </script>
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/home/hero-circuit-1920.webp" imagesrcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" imagesizes="(max-width: 900px) 100vw, 640px" as="image" fetchpriority="high">
-<link rel="stylesheet" href="/assets/v2.css?v=5.13">
+<link rel="stylesheet" href="/assets/v2.css?v=5.14">
 
 <script src="/assets/v2.js?v=5.7" defer></script>
 
@@ -115,8 +115,8 @@
 <script src="/assets/scene-gate.js?v=5.7"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
-<script src="/assets/home-demo.js?v=5.7" defer></script>
-<script src="/assets/home-interactive.js?v=5.11" defer></script>
+<script src="/assets/home-demo.js?v=5.8" defer></script>
+<script src="/assets/home-interactive.js?v=5.12" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body class="sdk-home">
 <a class="skip" href="#main">Skip to content</a>
@@ -148,12 +148,12 @@
 </div>
 <div class="hero-v5-grid">
 <div class="hero-v5-copy">
-<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source 3D &amp; AR SDK · Android · Web · Desktop</span></div>
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source Android 3D &amp; AR SDK · Jetpack Compose + Filament</span></div>
 <h1 id="hero-title">Declarative 3D &amp; AR,<br>written like UI.</h1>
-<p class="hero-v5-lead">An open-source Kotlin &amp; WebGL2 SDK: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose, place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion, and scan whole rooms — zero game engine required.</p>
+<p class="hero-v5-lead">An open-source Kotlin &amp; Filament SDK for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose, place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion, and scan whole rooms — zero game engine required.</p>
 <div class="actions hero-v5-actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
-<a class="btn btn--secondary" href="/web-demo/">Try Web Demo</a>
+<a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo</a>
 <a class="btn btn--secondary" data-github href="https://github.com/sceneview/sceneview"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg>GitHub <span data-github-stars>{{GITHUB_STARS}}</span></a>
 </div>
 <div class="hero-install-dock" data-hero-install>
@@ -176,7 +176,7 @@
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 </div>
-<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo ↗</a></p>
+<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha) →</a></p>
 </div>
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
@@ -220,7 +220,7 @@
 <section class="section" id="code" aria-labelledby="code-title">
 <div class="section-head">
 <h2 id="code-title">The code is the scene</h2>
-<p class="lead">Choose a flagship model and adjust <code>scaleToUnits</code>. Your Android Compose code and the live Filament WebGL2 preview update together. Drag the scene to orbit.</p>
+<p class="lead">Choose a sample model and adjust <code>scaleToUnits</code>. Your Android Jetpack Compose snippet updates live — click <strong>View in 3D</strong> only if you want to load the optional Filament WebGL2 preview.</p>
 </div>
 <div class="sdk-demo-layout">
 <div class="code-block" data-code-tabs>
@@ -282,10 +282,10 @@
 <button type="button" class="model-chip" data-model-chip="dji_mavic_3_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/dji_mavic_3_v2.webp" width="24" height="24" alt="" loading="lazy">Drone</button>
 <button type="button" class="model-chip" data-model-chip="moto_helmet_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/moto_helmet_v2.webp" width="24" height="24" alt="" loading="lazy">Helmet</button>
 </div>
-<p class="note" id="home-scene-status" role="status">Browser preview · Filament.js. Model files belong in your Android assets/models folder.</p>
+<p class="note" id="home-scene-status" role="status">Optional browser preview (Filament.js) loads only when you click View in 3D. Model files belong in your Android assets/models folder.</p>
 </div>
 </div>
-<div class="actions"><a class="btn btn--secondary" href="/playground.html">Continue in the Playground</a><a class="btn btn--secondary" href="/docs/quickstart/">Compose quickstart</a></div>
+<div class="actions"><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a><a class="btn btn--secondary" href="/docs/quickstart/">Compose quickstart</a></div>
 </section>
 
 <!-- 4 · 3D ROOM SCAN — Real Pixel 9 on-device ARCore depth scans (dark + light videos) -->
@@ -296,7 +296,7 @@
 <h2 id="scan-title">Scan a whole room with your phone</h2>
 <p class="lead">The 3D Scan demo fuses ARCore depth into a colored 3D mesh as you walk around. Cut the room open as a dollhouse, measure walls, and place objects at 1:1 scale — completely on-device with no cloud upload.</p>
 <div class="actions">
-<a class="btn btn--primary" href="/open/?demo=ar-rerun">Open 3D Scan demo</a>
+<a class="btn btn--primary" href="/open/?demo=ar-rerun">Open 3D Scan on Android</a>
 <a class="btn btn--secondary" href="/use-cases.html">Explore scan use cases</a>
 </div>
 <p class="note">Captured on a Pixel 9 with the SceneView Demo app and rendered in real time. Needs ARCore Depth.</p>
@@ -327,77 +327,77 @@
 </div>
 </section>
 
-<!-- 5 · WHAT YOU CAN BUILD & EXPLORE IN THE BROWSER — Rich Bento Capabilities & Live Web Tools -->
+<!-- 5 · WHAT YOU CAN BUILD ON ANDROID — Real Android AR & Compose capabilities first -->
 <section class="section" id="build" aria-labelledby="build-title">
 <span id="features"></span>
 <span id="explore"></span>
 <div class="section-head">
-<h2 id="build-title">What you can build &amp; explore</h2>
-<p class="lead">From WebAssembly viewers and AR placement to 60,000-star procedural galaxies and Jetpack Compose UI rendered inside 3D space.</p>
+<h2 id="build-title">What you can build</h2>
+<p class="lead">Native Android 3D and AR composables powered by Google Filament and ARCore — plus an optional browser model inspector.</p>
 </div>
 <div class="bento-grid">
 <article class="card bento-card">
-<a class="bento-card__link" href="/web-demo/">
-<img class="app-shot" src="/assets/demos-v4/thumb-web-demo.webp" width="1200" height="670" loading="lazy" alt="Mars Perseverance Rover rendered in 3D by SceneView Web Filament WASM">
-<div class="bento-card__body">
-<span class="bento-tag">Browser · Filament WASM</span>
-<h3>Web Demo &amp; Material Viewer</h3>
-<p>Inspect studio IBL lighting, PBR roughness/metallic presets, and GLB animations right in the browser.</p>
-</div>
-</a>
-</article>
-<article class="card bento-card">
 <a class="bento-card__link" href="/open/?demo=cosmos">
-<img class="app-shot" src="/assets/home/cosmos-galaxy.webp" width="1200" height="675" loading="lazy" alt="A 60,000-star spiral galaxy generated procedurally in Kotlin with SceneView">
+<img class="app-shot" src="/assets/demos/android-cosmos.webp" width="800" height="450" loading="lazy" alt="The spiral galaxy of the Cosmos demo, captured in the SceneView demo app on Android">
 <div class="bento-card__body">
-<span class="bento-tag">Procedural · Zero Mesh</span>
-<h3>60,000-star galaxy in code</h3>
-<p>The Cosmos demo generates tens of thousands of point-cloud stars purely in Kotlin with no mesh asset.</p>
+<span class="bento-tag">Android app · Procedural</span>
+<h3>Cosmos: a 60,000-star galaxy in code</h3>
+<p>The Cosmos demo builds its galaxy in Kotlin, with no mesh asset. It opens in the SceneView demo app on an Android phone.</p>
 </div>
 </a>
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/open/?demo=ar-placement">
-<img class="app-shot" src="/assets/demos-v4/thumb-ar-viewer.webp" width="1200" height="675" loading="lazy" alt="Illustration of an AR placement target on the floor of a wireframe room">
+<img class="app-shot" src="/assets/demos/android-place-a-model.webp" width="800" height="450" loading="lazy" alt="A pair of sneakers placed on a wooden floor in the Place a model demo, captured in the SceneView demo app on Android">
 <div class="bento-card__body">
-<span class="bento-tag">Android · ARCore</span>
-<h3>AR placement at real size</h3>
-<p>Plane detection, depth occlusion, anchors, and light estimation written declaratively as composables.</p>
+<span class="bento-tag">Android app · ARCore</span>
+<h3>Place a model in AR at real size</h3>
+<p>Pick a model, then set it on the floor or mount it on a wall. It opens in the SceneView demo app on an Android phone.</p>
+</div>
+</a>
+</article>
+<article class="card bento-card">
+<a class="bento-card__link" href="/open/?demo=geometry">
+<img class="app-shot" src="/assets/demos/android-built-in-shapes.webp" width="800" height="450" loading="lazy" alt="Cube, sphere, cylinder, cone, torus, capsule and plane nodes rendered by SceneView in the Built-in shapes demo on Android">
+<div class="bento-card__body">
+<span class="bento-tag">Android app · Procedural shapes</span>
+<h3>Built-in shapes with PBR materials</h3>
+<p>Cube, sphere, cylinder, cone, torus, capsule and plane, restyled live with metallic and roughness. It opens in the SceneView demo app on an Android phone.</p>
+</div>
+</a>
+</article>
+<article class="card bento-card">
+<a class="bento-card__link" href="/open/?demo=two-d-in-three-d">
+<img class="app-shot" src="/assets/demos/android-panels-media.webp" width="800" height="450" loading="lazy" alt="A rocket with a live Compose color picker beside it in the Panels &amp; media demo, captured in the SceneView demo app on Android">
+<div class="bento-card__body">
+<span class="bento-tag">Android app · Compose ViewNode</span>
+<h3>Panels &amp; media: Compose UI in 3D</h3>
+<p>Live Jetpack Compose panels, text, images and video on nodes of a 3D scene. It opens in the SceneView demo app on an Android phone.</p>
 </div>
 </a>
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/view.html">
-<img class="app-shot" src="/assets/demos-v4/thumb-open-model.webp" width="1200" height="675" loading="lazy" alt="Illustration of a carbon-fiber chair turning from a cyan wireframe to shaded inside a bounding box">
+<img class="app-shot" src="/assets/demos/capture-open-model.webp" width="1200" height="675" loading="lazy" alt="The Tesla Model 3 sample model opened in 3D from the Open a model page">
 <div class="bento-card__body">
 <span class="bento-tag">glTF · GLB · 3MF</span>
 <h3>Open any 3D model URL</h3>
-<p>Drop a local file or paste any public GLB, glTF, or 3MF URL to inspect it with Filament.</p>
+<p>Paste the link to a public GLB, glTF or 3MF file, or pick a sample model, and inspect it in 3D with Filament.</p>
 </div>
 </a>
 </article>
 <article class="card bento-card">
-<a class="bento-card__link" href="/docs/nodes/#cubenode">
-<img class="app-shot" src="/assets/demos-v4/thumb-geometry.webp" width="1200" height="675" loading="lazy" alt="Procedural geometric primitives with metallic and glass PBR shaders">
+<a class="bento-card__link" href="/web-demo/">
+<img class="app-shot" src="/assets/demos/capture-web-demo.webp" width="1200" height="750" loading="lazy" alt="The web demo as it opens: its Models catalog and a KitchenAid stand mixer in the photo studio">
 <div class="bento-card__body">
-<span class="bento-tag">Procedural Meshes &amp; Shaders</span>
-<h3>Geometry &amp; PBR Materials</h3>
-<p>Build cubes, spheres, cylinders, and custom triangle buffers directly in Kotlin with Material instances.</p>
-</div>
-</a>
-</article>
-<article class="card bento-card">
-<a class="bento-card__link" href="/open/?demo=view-node">
-<img class="app-shot" src="/assets/demos-v4/thumb-scene-lab.webp" width="1200" height="675" loading="lazy" alt="Illustration of a jewel, half wireframe and half rendered in sapphire and metal">
-<div class="bento-card__body">
-<span class="bento-tag">Compose ViewNode · Scene Lab</span>
-<h3>Compose UI inside the 3D scene</h3>
-<p>Render interactive Jetpack Compose surfaces, callouts, and spatial controls directly on a 3D node.</p>
+<span class="bento-tag">Browser · Alpha · Filament WASM</span>
+<h3>Web demo</h3>
+<p>Optional browser sample: models, geometry, lights, animation, environments and physics powered by Filament.js.</p>
 </div>
 </a>
 </article>
 </div>
-<div class="actions"><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="/playground.html">Live Playground</a></div>
+<div class="actions"><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
 </section>
 
 <!-- 6 · BUILT WITH SCENEVIEW — Real flagship apps & products shipped with SceneView -->

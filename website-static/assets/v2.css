@@ -686,7 +686,10 @@ p .text-link{font:inherit;}
 .scene-activate:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
 /* /open/: the opt-in button sits on the frame, over the status panel, not below the canvas. */
 body #viewer-stage.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:2;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-activate{margin:0 auto;}
 body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding-bottom:var(--space-12);}
+/* /embed/ and /preview/: the same, centered on the 3D frame (here, not in their page sheets, which sit in an earlier layer). */
+:is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;}
 .scene-slot{height:auto;min-height:0;display:flex;flex-direction:column;}
 .scene-slot>.scene-poster{height:auto;min-height:0;aspect-ratio:4/3;object-fit:contain;}
 .scene-slot.scene-pending{min-height:0;aspect-ratio:auto;}
@@ -702,9 +705,9 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .web-demo__canvas-wrap>canvas{width:100%;height:100%;}
 .web-hero__code{width:100%;max-width:100%;}
 .web-hero__code code{display:block;width:max-content;min-width:100%;padding-right:var(--space-24);}
-/* Crop the rendered ground silhouette so the frame owns the sky colour. */
+/* The poster is a transparent capture of the live canvas (about 3:1 on desktop), shown whole on the same stage colour in both themes. */
 .geometry-poster-frame{width:100%;aspect-ratio:3/1;overflow:hidden;}
-.geometry-poster-frame>.geometry-poster{width:100%;height:100%;object-fit:cover;transform:scale(2);}
+.geometry-poster-frame>.geometry-poster{width:100%;height:100%;object-fit:cover;}
 .geometry-live>.geometry-poster-frame{display:none;}
 .stage.scene-pending>img.poster{aspect-ratio:2/1;object-fit:cover;object-position:center bottom;}
 .platform-card__viewer:has(.scene-pending){aspect-ratio:auto;}
@@ -1297,6 +1300,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
 .app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
+.playground-code .code-tabs-inline{margin-bottom:var(--space-12);}
 .playground-poster{position:absolute;inset:0;z-index:1;pointer-events:none;}
 .is-ready .playground-poster{visibility:hidden;}
 @media(max-width:820px){
@@ -1311,7 +1315,9 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 
 @layer components {
 .sdk-demo-stage.scene-slot,.sdk-demo-stage.scene-slot.scene-live{aspect-ratio:5/4;}
-.sdk-demo-stage.scene-slot.scene-pending{aspect-ratio:auto;}
+.sdk-demo-stage.scene-slot.scene-pending{aspect-ratio:auto;justify-content:center;gap:var(--space-16);padding:var(--space-24) var(--space-16);}
+.sdk-demo-stage.scene-slot.scene-pending>canvas{display:none;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{height:auto;aspect-ratio:16/10;}
 .lab-stage .scene-error{z-index:2;}
 }
 
