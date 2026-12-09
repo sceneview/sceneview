@@ -8,6 +8,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReplayCameraStartupTest {
+    @Test fun lostPlacementIsNotAStartupTimeoutAndDoesNotPlaceAgain() {
+        // The PEOPLE capture says RECOVERY_FAILED. That requires an earlier successful
+        // commit, unlike the zero-placement CAMERA_ERROR reproduced by the first test below.
+        for (replaying in listOf(false, true)) {
+            val state = AutoPlacementState()
+            state.selectModel()
+            state.requestPlacement()
+            state.onFrame(FrameInput(1_000L, false, false))
+            assertEquals(FrameEffect.PLACE, state.onFrame(FrameInput(3_000L, true, true)))
+            state.onFrame(FrameInput(4_000L, true, true, false))
+            assertFalse(state.onCameraStartupTimeout(replaying))
+            assertEquals(PlacementPhase.RECOVERING, state.phase)
+            repeat(334) { frame ->
+                assertEquals(FrameEffect.NONE, state.onFrame(FrameInput(14_000L + frame * 250L, true, true, false)))
+            }
+            assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
+            assertEquals(1, state.placementsCreated)
+            assertTrue(state.hasPlacement)
+            assertFalse(state.wantsSurface)
+        }
+    }
+
     @Test fun liveTimeoutReproducesFramesAndPlanesWithoutAnyAnchor() {
         val state = AutoPlacementState()
         state.requestPlacement()

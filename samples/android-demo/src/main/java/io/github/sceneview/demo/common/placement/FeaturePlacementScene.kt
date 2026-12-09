@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ internal fun FeaturePlacementScene(
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val sessionState = remember(state) { FeaturePlacementSessionState<AutoPlacementResult, Plane>() }
+    val replayTrace = remember(playbackDataset) {
+        playbackDataset?.let { FeaturePlacementReplayTrace() }
+    }
     var placement by sessionState::placement
     var planes by sessionState::planes
     val ready by rememberUpdatedState(assetReady)
@@ -60,12 +64,14 @@ internal fun FeaturePlacementScene(
     LaunchedEffect(state, state.hasPlacement) {
         // Feature sessions own their anchors too: Reset must work while AR frames are paused.
         if (!state.hasPlacement) {
+            if (placement != null) replayTrace?.event("detach: reset effect")
             placement?.anchor?.detach()
             placement = null
         }
     }
     DisposableEffect(state) {
         onDispose {
+            replayTrace?.event("detach: scene disposed, hasPlacement=${state.hasPlacement}")
             sessionState.placement?.anchor?.detach()
             state.dismiss()
         }
@@ -81,11 +87,16 @@ internal fun FeaturePlacementScene(
         sessionConfiguration = sessionConfiguration,
         onSessionCreated = onSessionCreated,
         onSessionResumed = { session ->
+            replayTrace?.event("session resumed")
             state.cameraResumed()
             onSessionResumed(session)
         },
-        onSessionFailed = { state.cameraFailed(); onSessionFailed(it) },
+        onSessionFailed = {
+            replayTrace?.event("session failed: ${it.javaClass.simpleName}")
+            state.cameraFailed(); onSessionFailed(it)
+        },
         onSessionFailure = { failure ->
+            replayTrace?.event("session failure: $failure")
             if (sessionState.onFailure(failure)) state.resetPlacement(SystemClock.uptimeMillis())
             onSessionFailure(failure)
         },
@@ -101,6 +112,7 @@ internal fun FeaturePlacementScene(
         onSessionUpdated = { session, frame ->
             onSessionUpdated(session, frame)
             if (!state.hasPlacement && placement != null) {
+                replayTrace?.event("detach: frame reset")
                 placement?.anchor?.detach()
                 placement = null
             }
@@ -113,16 +125,47 @@ internal fun FeaturePlacementScene(
             val effect = state.onFrame(
                 FrameInput(SystemClock.uptimeMillis(), frame.camera.trackingState == TrackingState.TRACKING,
                     candidate != null, placement?.anchor?.trackingState?.let { it == TrackingState.TRACKING }),
-                commit = { candidate?.createAnchor()?.let { placement = it; true } ?: false },
+                commit = { candidate?.createAnchor()?.let {
+                    replayTrace?.event("anchor created: ${it.anchor.trackingState}")
+                    placement = it
+                    true
+                } ?: false },
             )
+            replayTrace?.frame(state, ready, frame.camera.trackingState, placement?.anchor?.trackingState)
             if (effect == FrameEffect.PLACE) placement?.let(onPlaced)
         },
     ) {
         // Reset may replace an anchor in a single frame; recreate the whole node subtree
         // so remembered model nodes attach to the new pivot, as in AutoPlacementScene.
-        key(placement) { content(placement) }
+        key(placement) {
+            if (replayTrace != null) {
+                DisposableEffect(placement) {
+                    replayTrace.event("content mounted: anchor=${placement?.anchor?.trackingState}")
+                    onDispose { replayTrace.event("content disposed") }
+                }
+            }
+            content(placement)
+        }
         if (catchesGroundShadows(groundShadows, state.phase)) {
             planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
+        }
+    }
+}
+
+/** Replay-only transition evidence; anchor tracking is not Compose state, so sample each frame. */
+private class FeaturePlacementReplayTrace {
+    private var frames = 0
+    private var previous: String? = null
+
+    fun event(message: String) { Log.i("ReplayPlacement", "frame=$frames $message") }
+
+    fun frame(state: AutoPlacementState, ready: Boolean, camera: TrackingState, anchor: TrackingState?) {
+        frames++
+        val snapshot = "phase=${state.phase} assetReady=$ready requested=${state.placementRequested} " +
+            "hasPlacement=${state.hasPlacement} created=${state.placementsCreated} camera=$camera anchor=$anchor"
+        if (snapshot != previous) {
+            event(snapshot)
+            previous = snapshot
         }
     }
 }
