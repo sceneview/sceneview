@@ -133,30 +133,60 @@ final class SceneRecorderTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
     }
 
+    func testARecordingWithoutFramesRemovesItsStagingDirectoryAndSidecars() async throws {
+        let destination = file("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: destination)
+        let writer = try VideoFileWriter(url: destination, size: VideoSize(width: 320, height: 240),
+                                         settings: VideoSettings(), overlay: nil)
+        let staging = writer.temporaryURL.deletingLastPathComponent()
+        XCTAssertNotEqual(staging.standardizedFileURL, directory.standardizedFileURL)
+        // Also cover sidecars left behind by AVAssetWriter versions that do not clean them.
+        let sidecar = URL(fileURLWithPath: writer.temporaryURL.path + ".sb-regression")
+        try Data("writer sidecar".utf8).write(to: sidecar)
+
+        let duration = await writer.finish()
+
+        XCTAssertNil(duration)
+        XCTAssertNil(writer.failure)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        XCTAssertEqual(try Data(contentsOf: destination), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
     func testAFailedPublicationPreservesThePreviousFile() async throws {
         let destination = file("previous.mp4")
         let previous = Data("previous capture".utf8)
         try previous.write(to: destination)
         let frames = Counter()
+        let publications = Counter()
         let writer = try VideoFileWriter(url: destination, size: VideoSize(width: 320, height: 240),
                                          settings: VideoSettings(),
-                                         overlay: CaptureOverlay { _, size in frames.increment(size) })
+                                         overlay: CaptureOverlay { _, size in frames.increment(size) },
+                                         publish: { temporary, destination in
+            publications.increment(.zero)
+            // Remove the exact MP4 after finalization, immediately before the real rename.
+            // Removing a guessed sibling earlier can select an AVAssetWriter .sb-* file,
+            // and the encoder can recreate files while finishing.
+            XCTAssertGreaterThan(try Data(contentsOf: temporary).count, previous.count)
+            XCTAssertEqual(try Data(contentsOf: destination), previous)
+            try FileManager.default.removeItem(at: temporary)
+            try VideoFileWriter.publishAtomically(temporary, destination)
+        })
+        let staging = writer.temporaryURL.deletingLastPathComponent()
         let source = SyntheticSource(width: 320, height: 240)
         source.startStreaming(into: writer)
         await waitUntil { frames.count >= 3 }
         XCTAssertGreaterThanOrEqual(frames.count, 3)
         source.stopStreaming()
-        // Simulate the temporary output becoming unavailable before publication.
-        let siblings = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent != destination.lastPathComponent }
-        XCTAssertEqual(siblings.count, 1)
-        let temporary = try XCTUnwrap(siblings.first)
-        try FileManager.default.removeItem(at: temporary)
-
         let duration = await writer.finish()
 
+        XCTAssertEqual(publications.count, 1, "the failure must happen at publication, after encoding")
         XCTAssertNil(duration)
-        XCTAssertNotNil(writer.failure)
+        let error = try XCTUnwrap(writer.failure as NSError?)
+        XCTAssertEqual(error.domain, NSPOSIXErrorDomain)
+        XCTAssertEqual(error.code, Int(POSIXError.Code.ENOENT.rawValue))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
         XCTAssertEqual(try Data(contentsOf: destination), previous)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
     }

@@ -21,8 +21,8 @@ protocol VideoFrameSink: AnyObject, Sendable {
 ///
 /// Timestamps are host time (`CACurrentMediaTime()`), the clock microphone sample buffers
 /// carry too, so both tracks line up. The session starts at the first frame; a recording
-/// that never got one is cancelled. Encoding uses a sibling temporary file; the destination
-/// is replaced atomically only after the MP4 has been finalized successfully.
+/// that never got one is cancelled. Encoding uses a temporary directory on the destination's
+/// volume; the destination is replaced atomically only after successful MP4 finalization.
 final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     let url: URL
     let size: VideoSize
@@ -38,7 +38,10 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     private let frameInterval: CFTimeInterval
     private let maxDuration: CFTimeInterval?
     private let writer: AVAssetWriter
-    private let temporaryURL: URL
+    /// Encoder output inside the private staging directory.
+    let temporaryURL: URL
+    private let temporaryDirectory: URL
+    private let publish: @Sendable (URL, URL) throws -> Void
     private var publicationError: Error?
     private let videoInput: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
@@ -62,10 +65,12 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     /// up buffers.
     private static let maxInFlight = 3
 
-    init(url: URL, size: VideoSize, settings: VideoSettings, overlay: CaptureOverlay?) throws {
+    init(url: URL, size: VideoSize, settings: VideoSettings, overlay: CaptureOverlay?,
+         publish: @escaping @Sendable (URL, URL) throws -> Void = VideoFileWriter.publishAtomically) throws {
         self.url = url
         self.size = size
         self.overlay = overlay
+        self.publish = publish
         hasOverlay = overlay != nil
         frameInterval = 1.0 / Double(settings.frameRate)
         maxDuration = settings.maxDuration
@@ -77,12 +82,17 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
             throw SceneRecorderError.writeFailed("The MP4 destination must be a file URL, not a directory: \(url.path)")
         }
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let temporaryURL = url.deletingLastPathComponent()
-            .appendingPathComponent(".sceneview-\(UUID().uuidString).mp4")
+        // Keep AVAssetWriter's output and .sb-* sidecars together, away from saved captures.
+        // Foundation chooses the destination's volume so publication can still use rename.
+        let temporaryDirectory = try fileManager.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true
+        )
+        self.temporaryDirectory = temporaryDirectory
+        let temporaryURL = temporaryDirectory.appendingPathComponent("recording.mp4")
         self.temporaryURL = temporaryURL
         var started = false
         defer {
-            if !started { try? fileManager.removeItem(at: temporaryURL) }
+            if !started { try? fileManager.removeItem(at: temporaryDirectory) }
         }
 
         writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
@@ -219,9 +229,9 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
     // MARK: Finish
 
     /// Finalizes and publishes the file. Returns its duration in seconds, or `nil` on
-    /// failure/no frames. Only the temporary file is removed on failure.
+    /// failure/no frames. The staging directory, including writer sidecars, is always removed.
     func finish() async -> TimeInterval? {
-        defer { try? FileManager.default.removeItem(at: temporaryURL) }
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
         lock.lock()
         accepting = false
         lock.unlock()
@@ -251,7 +261,17 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
         guard let ending else { return nil }
         await writer.finishWriting()
         guard writer.status == .completed else { return nil }
-        // A same-directory rename atomically replaces a file, but cannot replace a directory
+        do {
+            try publish(temporaryURL, url)
+        } catch {
+            publicationError = error
+            return nil
+        }
+        return (ending.end - ending.start).seconds
+    }
+
+    static func publishAtomically(_ temporaryURL: URL, _ url: URL) throws {
+        // A same-volume rename atomically replaces a file, but cannot replace a directory
         // with a file (even if a directory appeared after the initial destination check).
         let errorCode = temporaryURL.withUnsafeFileSystemRepresentation { source in
             url.withUnsafeFileSystemRepresentation { destination in
@@ -260,10 +280,8 @@ final class VideoFileWriter: VideoFrameSink, @unchecked Sendable {
             }
         }
         guard errorCode == 0 else {
-            publicationError = NSError(domain: NSPOSIXErrorDomain, code: Int(errorCode))
-            return nil
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errorCode))
         }
-        return (ending.end - ending.start).seconds
     }
 
     /// Why the writer failed, if it did.
