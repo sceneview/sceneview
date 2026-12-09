@@ -998,14 +998,14 @@
     "line": 134,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
+    "context": "matching `matc`; 2.3.2 moved to 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 134,
     "version": "1.68.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "matching `matc` ; 2.3.2 moved to 1.68.2"
+    "context": "matching `matc`; 2.3.2 moved to 1.68.2."
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1142,24 +1142,24 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "2.3.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 177,
+    "line": 176,
     "version": "3.0.0-alpha04",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04"
+    "context": "2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1205,10 +1205,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 214,
+    "line": 212,
     "version": "2.3.2",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created"
+    "context": "resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created: the"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1359,10 +1359,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 425,
+    "line": 424,
     "version": "4.38.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "See [SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)"
+    "context": "[SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1544,7 +1544,7 @@
     "line": 474,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | Animation driven from `onFrame` \u2192 `FrameRatePolicy.Continuous()` | 2.5 |"
+    "context": "| 2.3.4 | Animation driven from `onFrame` \u2192 `onAnimationFrame` | 2.5 |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
