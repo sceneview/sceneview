@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
 import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 
 /** What the user lets the app know of where the device is. */
 enum class LocationAccess {
@@ -23,7 +25,7 @@ enum class LocationAccess {
 
 /**
  * The location request of the two Geospatial screens (anchors, Streetscape), and what its answer
- * means. Pure: no Android call, so it is checked on the JVM.
+ * means.
  */
 object GeospatialLocationPermission {
     /**
@@ -41,12 +43,20 @@ object GeospatialLocationPermission {
         else -> LocationAccess.Denied
     }
 
-    /**
-     * The access a `RequestMultiplePermissions` [result] grants. A permission missing from it —
-     * a request cancelled before the user answered comes back empty — is not granted.
-     */
-    fun answer(result: Map<String, Boolean>): LocationAccess = access(
-        fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true,
-        coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true,
-    )
+    fun readAccess(context: Context): LocationAccess {
+        fun granted(permission: String) =
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+        return access(
+            fine = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+            coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+        )
+    }
+
+    /** An interrupted request can omit grants. Read the current pair if either is missing. */
+    fun answer(result: Map<String, Boolean>, readAccess: () -> LocationAccess): LocationAccess {
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] ?: return readAccess()
+        val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] ?: return readAccess()
+        return access(fine, coarse)
+    }
 }

@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -38,7 +36,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.google.ar.core.Config
 import com.google.ar.core.Earth
 import com.google.ar.core.Frame
@@ -702,7 +701,7 @@ private fun configureStreetscapeGeometry(
  * still lives at that mode's own call site — the gate hoists nothing.
  */
 @Composable
-private fun GeospatialPermissionGate(
+internal fun GeospatialPermissionGate(
     title: String,
     deniedReason: String,
     approximateReason: String,
@@ -711,35 +710,27 @@ private fun GeospatialPermissionGate(
 ) {
     val context = LocalContext.current
 
-    var fineLocationGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        )
+    fun readAccess() = GeospatialLocationPermission.readAccess(context)
+    var access by remember { mutableStateOf(readAccess()) }
+    var requestPending by remember { mutableStateOf(!access.opensScene) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        access = readAccess()
     }
-    var permissionsResolved by remember { mutableStateOf(fineLocationGranted) }
-    var permissionDeniedMessage by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         // Only the precise location opens the scene. "Approximate" is an answer too: it gets
         // its own message, and the same Retry / Open Settings pair as a refusal.
-        val access = GeospatialLocationPermission.answer(result)
-        fineLocationGranted = access.opensScene
-        permissionDeniedMessage = when (access) {
-            LocationAccess.Precise -> null
-            LocationAccess.ApproximateOnly -> approximateReason
-            LocationAccess.Denied -> deniedReason
-        }
-        permissionsResolved = true
+        access = GeospatialLocationPermission.answer(result, ::readAccess)
+        requestPending = false
     }
 
     // Approximate and precise in one request: asked alone, the precise location is ignored
     // on some releases of Android 12.
     LaunchedEffect(Unit) {
-        if (!fineLocationGranted) {
+        if (!access.opensScene) {
             permissionLauncher.launch(GeospatialLocationPermission.REQUEST)
         }
     }
@@ -748,7 +739,12 @@ private fun GeospatialPermissionGate(
     // *not* composed in this branch, which keeps it from racing our own permission
     // request. QA finding 2026-05-11: the gate used to show only the error text, so the
     // user was stuck with no way out except Back.
-    if (!permissionsResolved || !fineLocationGranted) {
+    if (!access.opensScene) {
+        val permissionDeniedMessage = when {
+            requestPending -> null
+            access == LocationAccess.ApproximateOnly -> approximateReason
+            else -> deniedReason
+        }
         DemoScaffold(title = title, onBack = onBack) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(
@@ -779,8 +775,7 @@ private fun GeospatialPermissionGate(
                                 // when the user hits "Don't allow" but changes their mind
                                 // without going to Settings — Android re-prompts up to
                                 // twice before silent denial.
-                                permissionDeniedMessage = null
-                                permissionsResolved = false
+                                requestPending = true
                                 permissionLauncher.launch(GeospatialLocationPermission.REQUEST)
                             }) { Text(stringResource(R.string.demo_ar_scene_mesh_retry)) }
                             Button(onClick = {
