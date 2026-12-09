@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
@@ -156,6 +157,7 @@ import io.github.sceneview.sample.common.update.UpdatePromptController
 @Composable
 fun RootScreen(
     onDemoClick: (String) -> Unit,
+    onSponsorsClick: () -> Unit,
     updatePrompt: UpdatePromptController? = null,
     homeSceneState: HomeModelViewerState = remember { HomeModelViewerState() },
     sceneActive: Boolean = true,
@@ -560,6 +562,7 @@ fun RootScreen(
                 RootTab.About -> AboutTabContent(
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
+                    onSponsorsClick = onSponsorsClick,
                     onWhatsNewClick = openWhatsNew,
                 )
             }
@@ -638,6 +641,17 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
     return ids.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } }
 }
 
+internal fun Context.openAboutLink(url: String) {
+    logOutboundLink(url)
+    runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme()))
+    }.onFailure {
+        android.widget.Toast.makeText(
+            this, getString(R.string.about_no_browser, url), android.widget.Toast.LENGTH_LONG,
+        ).show()
+    }
+}
+
 /**
  * About tab.
  *
@@ -656,25 +670,12 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
 @Composable
 internal fun AboutTabContent(
     onSupportClick: () -> Unit,
+    onSponsorsClick: () -> Unit,
     onWhatsNewClick: () -> Unit,
     statusBand: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    val noBrowserMessage = stringResource(R.string.about_no_browser)
-    val openLink: (String) -> Unit = { url ->
-        logOutboundLink(url)
-        // Devices without a browser (Android Go, stripped AOSP, uninstalled Chrome)
-        // throw ActivityNotFoundException → the app crashes. #1208
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
-            android.widget.Toast.makeText(
-                context,
-                noBrowserMessage.format(url),
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
+    val openLink = context::openAboutLink
     // The Play Store app first — it opens on the listing with no chooser — then the same
     // listing through `openLink`, which carries the no-browser fallback. Logged once either
     // way, as a `store` outbound link like every other one on this screen.
@@ -733,6 +734,12 @@ internal fun AboutTabContent(
             modifier = Modifier.testTag("about-whats-new"),
         )
         AboutSupportCard(onSupportInApp = onSupportClick)
+        AboutActionRow(
+            icon = Icons.Outlined.Groups,
+            title = stringResource(R.string.sponsors_title),
+            external = false,
+            onClick = onSponsorsClick,
+        )
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)

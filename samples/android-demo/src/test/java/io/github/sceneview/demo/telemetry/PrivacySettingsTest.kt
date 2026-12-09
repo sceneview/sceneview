@@ -64,7 +64,7 @@ class PrivacySettingsTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
-                    Surface { AboutTabContent(onSupportClick = {}, onWhatsNewClick = {}) }
+                    Surface { AboutTabContent(onSupportClick = {}, onSponsorsClick = {}, onWhatsNewClick = {}) }
                 }
             }
         }

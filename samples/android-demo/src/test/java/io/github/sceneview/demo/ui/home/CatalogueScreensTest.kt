@@ -76,12 +76,16 @@ class CatalogueScreensTest {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         when (screen) {
-                            Screen.Scene -> RootScreen(onDemoClick = {})
+                            Screen.Scene -> RootScreen(onDemoClick = {}, onSponsorsClick = {})
                             Screen.Home -> HomeScreen(
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
                             )
-                            Screen.About -> AboutTabContent(onSupportClick = {}, onWhatsNewClick = { whatsNewOpens++ })
+                            Screen.About -> AboutTabContent(
+                                onSupportClick = {},
+                                onSponsorsClick = {},
+                                onWhatsNewClick = { whatsNewOpens++ },
+                            )
                             Screen.Ar -> ArLauncherScreen(
                                 availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                                 cameraGranted = true,

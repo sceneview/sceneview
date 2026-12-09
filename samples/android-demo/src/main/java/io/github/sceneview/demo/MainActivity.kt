@@ -62,6 +62,7 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
@@ -819,9 +820,13 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                             Telemetry.nextEntryId = id to id
                             navController.navigate("demo/$id")
                         },
+                        onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
                         updatePrompt = activity?.updatePrompt,
                     )
                 }
+            }
+            composable("sponsors") {
+                SponsorsScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = "demo/{id}?model={model}&answer={answer}",
