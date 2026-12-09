@@ -1300,6 +1300,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
 .app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
+.playground-code .code-tabs-inline{margin-bottom:var(--space-12);}
 .playground-poster{position:absolute;inset:0;z-index:1;pointer-events:none;}
 .is-ready .playground-poster{visibility:hidden;}
 @media(max-width:820px){

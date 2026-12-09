@@ -1,0 +1,23 @@
+{
+  "source": "samples/web-demo/site/models/phoenix_bird.glb",
+  "sha256": "cb68b7f4827d6f7bee47ca7b8bb882437b9945d00c974338e55a720f53b5d6f0",
+  "sampleRate": 120,
+  "paddingPerSide": 0.025,
+  "clips": [
+    {
+      "name": "Take 001",
+      "duration": 3.3333332538604736,
+      "samples": 494
+    }
+  ],
+  "min": [
+    -787.0502921559512,
+    -388.6933861350134,
+    -617.193416216022
+  ],
+  "max": [
+    260.8850363539198,
+    625.9708034063871,
+    570.5482763113642
+  ]
+}

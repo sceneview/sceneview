@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **The playground opens light, keeps its model in frame and relights for real.** It now opens on the 1.6 MB animated phoenix instead of the 8 MB dragon and downloads nothing 3D until the scene is on screen; every animated sample is framed on all the poses it reaches, so wings no longer leave the frame; the Dark and Light presets stand the model before their studio wall, each lighting file downloads once, and the code tabs use the site's pill tabs.

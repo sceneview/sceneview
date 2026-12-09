@@ -500,6 +500,24 @@ test('one Demos entry leads to a real index of every demo, and company pages are
 });
 
 
+test('the playground code tabs reuse the site pill tabs and its poster shows the model it opens on', () => {
+  const playground = read('playground.html'), css = read('assets/v2.css');
+  const tablist = playground.match(/<div class="([^"]*)" role="tablist" aria-label="Code language">([\s\S]*?)<\/div>/);
+  // The bare .code-tablist fell through to chrome.css: 17 px text on a flat blue block.
+  assert.equal(tablist[1], 'code-tabs-inline');
+  const tabs = [...tablist[2].matchAll(/<button([^>]*)>/g)].map(m => m[1]);
+  assert.equal(tabs.length, 2);
+  for (const tab of tabs) assert.match(tab, /type="button" class="code-tab-btn"[^>]*role="tab"/);
+  assert.match(css, /\n\.code-tabs-inline\{display:flex;[^}]*\}\n\.code-tab-btn\{[^}]*\}\n\.code-tab-btn\[aria-selected="true"\]\{/);
+  assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
+  // The page opens on the phoenix; its poster, credit and canvas label say so.
+  assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);
+  assert.match(playground, /class="scene-poster playground-poster" src="\/assets\/posters\/phoenix-web\.webp"/);
+  assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
+  assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
+  assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
+});
+
 test('product catalogue copy matches its unique sample cards', () => {
   const viewer = read('view.html');
   const cards = [...viewer.matchAll(/<[^>]*class="[^"]*\bvp-sample\b[^"]*"[^>]*data-sample="([^"]+)"/g)];
