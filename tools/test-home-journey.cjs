@@ -262,11 +262,14 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(hero, /<h1[^>]*>Declarative 3D/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
   assert.match(hero, /data-hero-install/);
-  assert.match(hero, /dragon-hero\.mp4/);
-  assert.match(hero, /data-hero-relight/);
+  // The stage shows what SceneView renders: the Night Circuit poster comes from the real scene
+  // (tools/scenes/circuit/poster.sh). No generated film, no CSS filter posing as a lighting preset.
+  assert.match(hero, /hero-circuit-1920\.webp/);
+  assert.match(hero, /rendered by SceneView Web/);
+  assert.doesNotMatch(home, /dragon-hero\.mp4|dragon-showcase\.mp4|logo-da-boucle\.mp4|data-hero-relight|data-mood=|WIREFRAME/);
   assert.doesNotMatch(home, /Montage|sdk-phones|sdk-catalogue|sdk-ar-phone|home-journey\.js/i);
   for (const id of ['home-scene-code','home-model','home-scale','home-scale-value','home-demo','home-canvas','home-scene-status']) assert.ok(home.includes(`id="${id}"`));
-  assert.match(home, /data-ar-compare/);
+  assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
   assert.match(home, /cosmos-galaxy\.webp/);
