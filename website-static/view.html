@@ -180,7 +180,7 @@
             <li><a class="vp-sample card" data-sample="jbl_charge_speaker.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fjbl_charge_speaker.glb">
               <img src="/models/platforms/thumbnails/jbl_charge_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>JBL Charge speaker<small>18 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="ue_boom_speaker.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fue_boom_speaker.glb">
-              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span> Ears BOOM speaker<small>26 cm</small></span></a></li>
+              <img src="/models/platforms/thumbnails/ue_boom_speaker.webp" alt="" width="256" height="256" loading="lazy"><span>Ultimate Ears BOOM speaker<small>26 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="gopro_hero_8.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fgopro_hero_8.glb">
               <img src="/models/platforms/thumbnails/gopro_hero_8.webp" alt="" width="256" height="256" loading="lazy"><span>GoPro HERO8<small>6.6 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="canon_eos_rp_v2.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fcanon_eos_rp_v2.glb">
@@ -756,7 +756,8 @@
     var modelUrl = checked.url;
     var usdzCheck = rawUsdz ? checkModelUrl(rawUsdz) : null;
     var usdzUrl = usdzCheck && usdzCheck.url && extensionOf(usdzCheck.url) === 'usdz' ? usdzCheck.url.href : null;
-    var fileName = fileNameOf(modelUrl);
+    // A catalogue model is named the way its tile names it; any other link by its file name.
+    var fileName = catalogueLabel(modelUrl) || fileNameOf(modelUrl);
     var ext = extensionOf(modelUrl);
 
     $('vp-empty').hidden = true;
@@ -845,6 +846,14 @@
         if (typeof viewer.requestRender === 'function') viewer.requestRender();
         setTimeout(done, 1000);  // a hidden tab presents no frame: never hold the veil on it
       });
+    }
+
+    // The name a catalogue tile shows for its own file ("Tesla Model 3"), or ''.
+    function catalogueLabel(url) {
+      var m = url.hostname === 'sceneview.dev' && /^\/models\/platforms\/([\w.-]+\.glb)$/.exec(url.pathname);
+      if (!m) return '';
+      var label = document.querySelector('.vp-sample[data-sample="' + m[1] + '"] span');
+      return label && label.firstChild ? label.firstChild.textContent.trim() : '';
     }
 
     // The front yaw a catalogue tile declares for its own file, or 0.

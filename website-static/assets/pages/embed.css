@@ -12,7 +12,7 @@ canvas{width:100%!important;height:100%!important;display:block;}
 .error-message{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:left;padding:var(--space-24);color:var(--text);font:var(--web-body);z-index:10;}
 .error-message.visible{display:flex;}
 .error-message div{max-width:320px;}
-.error-message code{display:block;margin-top:var(--space-8);padding:var(--space-8) var(--space-12);background:var(--surface);border-radius:var(--radius-card);font:var(--web-code);font-variant-ligatures:none;word-break:break-all;color:var(--text);}
+.error-message code{display:inline;padding:0 var(--space-4);background:var(--surface);border-radius:var(--radius-card);font:var(--web-code);font-variant-ligatures:none;word-break:break-all;color:var(--text);}
 .watermark{position:absolute;bottom:8px;right:10px;display:flex;align-items:center;gap:var(--space-4);font:var(--web-body);color:var(--text);text-decoration:none;z-index:5;transition:color 0.2s;pointer-events:auto;}
 .watermark:hover{color:var(--text);}
 .watermark svg{width:12px;height:12px;opacity:0.5;}
