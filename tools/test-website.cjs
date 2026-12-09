@@ -678,10 +678,10 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
     out.set(json, 20); out.fill(0x20, 20 + json.length);
     return out.buffer;
   };
-  async function open(buffer, {still = false} = {}) {
+  async function open(buffer, {still = false, gate = async () => {}} = {}) {
     const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
     const elements = new Map(), getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
-    const order = [], loaded = [];
+    const order = [], loaded = [], winEvents = {};
     let blobN = 0;
     const scope = {
       location:{search:'?url=https%3A%2F%2Fexample.com%2Fcar.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Fcar.glb', hash:'', replace(){}},
@@ -689,21 +689,22 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
       URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL(){}}),
       Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
       setTimeout, clearTimeout, atob, btoa,
-      window:{addEventListener(){}},
+      window:{addEventListener(t, cb){ winEvents[t] = cb; }},
       document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:() => { const el = {}; queueMicrotask(() => el.onload?.()); return el; }},
-      SVSceneGate:{still:() => still, async wait(){ order.push('gate'); }},
+      SVSceneGate:{still:() => still, wait(){ order.push('gate'); return gate(); }},
       SceneView:{async create(){ return {async loadModel(u){ loaded.push(u); }}; }},
       fetch:async u => { order.push('fetch ' + u); return {ok:true, arrayBuffer:async () => buffer}; }
     };
     scope.window.SVSceneGate = scope.SVSceneGate; scope.window.SceneView = scope.SceneView;
     runInNewContext(`(async () => {\n${script}\n})()`, scope);
     for (let i = 0; i < 6; i++) await new Promise(setImmediate);
-    return {order, loaded, status: getEl('viewer-status-text').textContent};
+    return {order, loaded, winEvents, status: getEl('viewer-status-text').textContent, source: () => getEl('viewer-source').textContent};
   }
   // Self-contained GLB: one download, and the viewer gets those bytes.
   let run = await open(glb({asset:{version:'2.0'}, buffers:[{byteLength:0}]}));
   assert.deepEqual(run.order.filter(o => o.startsWith('fetch')), ['fetch https://example.com/car.glb']);
   assert.deepEqual(run.loaded, ['blob:1']);
+  assert.doesNotMatch(run.source(), /3MF/, 'a GLB is not labelled as a converted 3MF');
   // A GLB that points at an external texture keeps its URL, so the texture still resolves.
   run = await open(glb({asset:{version:'2.0'}, images:[{uri:'paint.png'}]}));
   assert.deepEqual(run.loaded, ['https://example.com/car.glb']);
@@ -711,7 +712,20 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
   run = await open(glb({asset:{version:'2.0'}}), {still: true});
   assert.equal(run.order[0], 'gate');
   assert.equal(run.order[1], 'fetch https://example.com/car.glb');
+  // A file dropped while the link waits on the opt-in: after the tap, only the file loads.
+  let openGate;
+  const pending = new Promise(r => { openGate = r; });
+  run = await open(glb({asset:{version:'2.0'}}), {still: true, gate: () => pending});
+  assert.match(run.status, /Select View in 3D/);
+  const dropped = glb({asset:{version:'2.0'}});
+  run.winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'dropped.glb', arrayBuffer:async () => dropped}]}});
+  for (let i = 0; i < 4; i++) await new Promise(setImmediate);
+  openGate();
+  for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+  assert.equal(run.order.filter(o => o.startsWith('fetch')).length, 0, 'the superseded link never downloads');
+  assert.deepEqual(run.loaded, ['blob:1']);
   assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
+  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
 });
 
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {

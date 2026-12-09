@@ -403,10 +403,9 @@
     }
 
     /**
-     * A URL the viewer can load: the 3MF converted to a GLB blob, or
-     * `fallbackUrl` untouched for anything else — a glTF's external buffers and
-     * textures resolve against their own URL, so re-wrapping one as a blob
-     * would break it.
+     * A URL the viewer can load: the 3MF converted to a GLB blob, a self-contained GLB as a
+     * blob of the bytes already fetched, or `fallbackUrl` untouched for anything else (a glTF,
+     * or a GLB that names an external file), which the viewer then fetches itself.
      */
     async function toViewableUrl(buffer, fallbackUrl) {
       if (!looksLikeZip(buffer)) {
@@ -435,7 +434,7 @@
 
     /**
      * A GLB (`glTF` magic, JSON chunk first) whose buffers and images are all inside it or
-     * data: URIs. One with an external file keeps its URL, so that file still resolves.
+     * data: URIs. One that names an external file keeps its URL, as before this check.
      */
     function selfContainedGlb(buffer) {
       if (buffer.byteLength < 20) return false;
@@ -519,8 +518,9 @@
       try {
         // A phone, a touch screen or Save-Data opts in before the model downloads (it used to
         // download first, then wait on a button drawn below the frame, out of sight).
-        if (!prefetched && SVSceneGate.still?.()) {
-          viewerStatus('Tap View in 3D to download and show the model.', false, true);
+        if (SVSceneGate.still?.()) {
+          viewerStatus(prefetched ? 'Select View in 3D to show the model.'
+            : 'Select View in 3D to download and show the model.', false, true);
           await SVSceneGate.wait('viewer-canvas');
           if (generation !== loadGeneration) return;
           viewerStatus('Loading the model…', false);
