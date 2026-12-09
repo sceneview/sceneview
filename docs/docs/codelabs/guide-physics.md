@@ -1,3 +1,7 @@
+---
+description: "Drop and bounce objects with SceneView's built-in PhysicsNode: gravity, floor collisions and restitution."
+---
+
 # Advanced guide: Physics simulation
 
 **Time:** ~15 minutes

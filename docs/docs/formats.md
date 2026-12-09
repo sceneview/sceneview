@@ -1,6 +1,6 @@
 ---
 title: 3D model formats in SceneView — glTF, GLB, USDZ, OBJ, STL, PLY, 3MF
-description: "Which 3D model formats SceneView opens on each platform: glTF / GLB, USDZ on Apple, and OBJ, STL, PLY and 3MF on Android and Apple, with how the format is detected."
+description: "Which 3D model formats SceneView opens: glTF / GLB on every maintained platform, OBJ, STL and PLY on Android, 3MF on Android and the web, USDZ in the end-of-life Apple package, and how the format is detected."
 ---
 
 # Model Formats

@@ -1,4 +1,9 @@
-# CodeLab: Your first 3D scene with SceneView
+---
+title: "Codelab: Your first 3D scene with SceneView"
+description: "Build a 3D model viewer with SceneView and Jetpack Compose step by step: glTF loading, HDR lighting, orbit camera, gestures and a Compose overlay."
+---
+
+# Codelab: Your first 3D scene with SceneView
 
 **Time:** ~25 minutes
 
@@ -323,9 +328,9 @@ That's the whole screen in under 50 lines: a 3D model viewer with orbit camera, 
 
 ## Step 12 — What's next?
 
-- **Add AR** → See the [AR CodeLab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
+- **Add AR** → See the [AR codelab](codelab-ar-compose.md) — same pattern, `ARSceneView` instead of `SceneView`
 - **Add geometry** → Try `CubeNode`, `SphereNode`, `CylinderNode` in the scene block
 - **Embed in a screen** → Replace any `Image()` in your app with this `Box` wrapping a `SceneView`
 - **Explore samples** → The [samples page](../samples.md) covers the Android, Web, Desktop, and Android TV demos and code recipes
-- **Read the API docs** → [sceneview source on GitHub](https://github.com/sceneview/sceneview/tree/main/sceneview) (KDoc-decorated) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
+- **Read the API docs** → [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/) (generated from the KDoc) or the [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) machine-readable reference
 - **Building for iOS?** → See [End of life](/docs/end-of-life/) for the archived v4.68.0 SwiftUI codelab and RealityKit source

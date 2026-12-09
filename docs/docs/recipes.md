@@ -1,6 +1,6 @@
 ---
 title: Recipes — SceneView Cookbook
-description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, physics, and Compose UI integration."
+description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, Compose UI integration and materials."
 ---
 
 # Recipes / Cookbook
@@ -474,12 +474,13 @@ SceneView(
 
 ### Limit zoom range
 
-Pass a custom `creator` to `rememberCameraManipulator` to tune zoom speed.
-Combine with `editableScaleRange` on interactive nodes to limit pinch-to-zoom
-on individual objects.
+Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
+`minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
+its starting distance, and `pinchZoomSpeed` tunes the zoom speed. Combine with
+`editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
 ```kotlin
-// On the scene level — control orbit camera zoom speed
+// On the scene level — clamp the orbit camera distance and tune the zoom speed
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
@@ -490,7 +491,10 @@ SceneView(
                 eyePosition = Position(0f, 1f, 3f),
                 targetPosition = Position(0f, 0f, 0f),
                 pinchZoomSpeed = 0.5f
-            )
+            ).apply {
+                minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
+                maxZoomDistanceFactor = 2f    // no farther than twice the starting distance
+            }
         }
     )
 ) {

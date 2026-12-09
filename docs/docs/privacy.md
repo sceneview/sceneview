@@ -27,5 +27,5 @@ only version the app stores link to; this page is a summary.
   score. No prompts, code, tool arguments or personal data. On by default and off in CI; set
   `SCENEVIEW_TELEMETRY=0` to turn it off. Details: [privacy policy](https://sceneview.dev/privacy.html#mcp).
 
-Contact: [thomas.gorisse@gmail.com](mailto:thomas.gorisse@gmail.com) or
+Contact: [hello@sceneview.dev](mailto:hello@sceneview.dev) or
 [GitHub issues](https://github.com/sceneview/sceneview/issues).

@@ -111,9 +111,10 @@ The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in expor
 generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
-**Fix:** re-export with PNG, JPEG or KTX2 textures and `EXT_meshopt_compression`, e.g.
-`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress webp` (SceneView converts
-WebP for you) or `--texture-compress ktx2`.
+**Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
+(or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
+`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
+(`optimize` writes `EXT_meshopt_compression` by default).
 
 ### Black screen / no rendering
 

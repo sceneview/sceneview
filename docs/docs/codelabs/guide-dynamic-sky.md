@@ -1,3 +1,7 @@
+---
+description: "Animate a time-of-day sun with DynamicSkyNode and add height fog with FogNode in SceneView."
+---
+
 # Advanced guide: Dynamic sky and fog
 
 **Time:** ~15 minutes
@@ -109,7 +113,8 @@ SceneView(engine = engine, modelLoader = modelLoader, view = view) {
 The real power is combining both. As the sun sets, increase fog density for a moody twilight:
 
 ```kotlin
-val fogDensity = if (timeOfDay in 6f..18f) 0.02f else 0.12f
+// Light haze all day, thickening over the two hours before sunset (16 → 18): 0.02 → 0.12
+val fogDensity = 0.02f + (timeOfDay - 16f).coerceIn(0f, 2f) * 0.05f
 
 SceneView(engine = engine, modelLoader = modelLoader, view = view) {
     DynamicSkyNode(timeOfDay = timeOfDay, turbidity = 3f)

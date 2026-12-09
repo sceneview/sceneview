@@ -1,3 +1,7 @@
+---
+description: "Use SceneView with the rest of your Android app stack: Compose Navigation, Material 3, ViewModel, Hilt, ARCore cloud features (Cloud Anchors, Geospatial, Streetscape) and Room."
+---
+
 # Integrations
 
 How to use SceneView with the rest of your Android app stack.

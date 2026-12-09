@@ -1,3 +1,8 @@
+---
+title: SceneView architecture — from Compose to Filament and ARCore
+description: "How SceneView turns Jetpack Compose node composables into a Filament scene: the layers, the Compose-to-Filament bridge, threading, resource lifecycle, the render pipeline and module boundaries."
+---
+
 # Architecture
 
 Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
@@ -5,7 +10,7 @@ Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop ar
 How SceneView turns declarative UI composables into real-time 3D and AR experiences,
 from your Kotlin code all the way down to the GPU.
 
-SceneView uses **native renderers per platform**: Filament on Android and desktop, and Filament.js on the web. Shared logic (math, collision, geometry, animations) lives in
+SceneView renders with **Filament** on every maintained platform: Filament on Android and desktop, and Filament.js on the web. Shared logic (math, collision, geometry, animations) lives in
 `sceneview-core` via Kotlin Multiplatform.
 
 ---
@@ -20,6 +25,7 @@ underneath for shared math, collision and geometry.
 Jetpack Compose UI
   SceneView / ARSceneView
     SceneScope: composable nodes
+      SceneNodeManager: syncs the nodes into the Filament scene
       Filament: rendering, materials, lighting
       ARCore: camera tracking, planes, anchors (AR only)
   sceneview-core: shared math, collision and geometry
@@ -131,14 +137,14 @@ maintains an idempotent `managedNodes` set to prevent double-add/remove.
 !!! danger "Main thread only"
     **All Filament JNI calls must execute on the main (UI) thread.** Calling
     `modelLoader.createModel*`, `materialLoader.*`, or any Filament API from a background
-    coroutine will cause a native crash (SIGABRT).
+    coroutine can cause a native crash in `libfilament.so`.
 
 ### How the threading works in practice
 
 - **`Dispatchers.IO`**: read the file bytes (assets, network).
 - **Main thread**, then:
     - `createModelInstance` (Filament JNI);
-    - `SideEffect { … }` (property updates);
+    - keyed `DisposableEffect` and `SideEffect` (property updates);
     - `withFrameNanos { }` (render loop).
 
 **`rememberModelInstance`** demonstrates the correct pattern:

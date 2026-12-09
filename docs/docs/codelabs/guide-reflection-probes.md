@@ -1,3 +1,7 @@
+---
+description: "Override image-based lighting per zone with ReflectionProbeNode for metallic and glossy materials in SceneView."
+---
+
 # Advanced guide: Reflection probes
 
 **Time:** ~15 minutes

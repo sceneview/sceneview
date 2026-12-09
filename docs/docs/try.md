@@ -1,3 +1,7 @@
+---
+description: "Try SceneView: open the web demo in your browser, or install the Android demo app with one command, from the APK or from Android Studio."
+---
+
 # Try SceneView
 
 Open the web demo in your browser, or install the Android demo app on your device.

@@ -32,6 +32,42 @@ test('mobile navigation toggles its accessible expanded state', () => {
   assert.equal(expanded,'false');assert.equal(open,false);assert.equal(label,'Open main navigation');
 });
 
+test('docs pages agree with each other, with the code and with the site', () => {
+  const {join} = require('node:path');
+  const pages = [];
+  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
+    else if (entry.name.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(entry.name)) pages.push(path);
+  });
+  walk('docs/docs');
+  // Without front matter a page inherits mkdocs.yml's site_description, the same text on every page.
+  const generic = pages.filter(file => !/^---\n[\s\S]*?^(?:description|redirect):/m.test(read(file).split(/\n---\n/)[0] + '\n'));
+  assert.deepEqual(generic, [], 'docs pages need their own description');
+  const stale = [
+    /CodeLab/,                                    // "Codelab", as in the nav and the index
+    /native renderers? per platform|uses its native renderer/i, // every maintained target renders with Filament
+    /SIGABRT|SIGSEGV/,                            // no source names a signal; say "native crash in libfilament.so"
+    /At least one light is required/i,            // SceneView adds a main light, a fill light and an IBL by default
+    /Swift's `ARPlacementPhase`|all three platforms/, // the iOS package is end of life
+    /thomas\.gorisse@gmail\.com/,                 // privacy.html's contact is hello@sceneview.dev
+  ];
+  const hits = [];
+  for (const file of pages) for (const pattern of stale) if (pattern.test(read(file))) hits.push(`${file}: ${pattern}`);
+  assert.deepEqual(hits, []);
+  const mkdocs = read('docs/mkdocs.yml');
+  assert.match(mkdocs, /API \(3D — sceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/sceneview\//);
+  assert.match(mkdocs, /API \(AR — arsceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/arsceneview\//);
+  // One name per advanced guide: the sidebar and the codelabs index use the same label.
+  const index = read('docs/docs/codelabs/index.md');
+  for (const [, label, file] of mkdocs.matchAll(/^\s*- ([^:\n]+): codelabs\/(guide-[\w-]+\.md)$/gm)) {
+    assert.ok(index.includes(`[${label}](${file})`), `codelabs/index.md should link ${file} as "${label}"`);
+  }
+  // sceneview-compose is one target (Compose Multiplatform / desktop), not two rows.
+  assert.equal(read('docs/docs/platforms.md').split('\n').filter(line => line.startsWith('|') && line.includes('`sceneview-compose`')).length, 1);
+  assert.equal((read('website-static/companies.html').match(/<td data-label="Platform">[^<]*(?:Compose Multiplatform|Desktop)/g) || []).length, 1);
+});
+
 test('entry pages offer model input and platform choices', () => {
   assert.match(read('website-static/open/index.html'), /Choose a model or demo/);
   assert.match(read('website-static/open/index.html'), /Try sample models/);

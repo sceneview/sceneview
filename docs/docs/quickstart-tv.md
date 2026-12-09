@@ -1,3 +1,8 @@
+---
+title: Android TV Quickstart (Alpha)
+description: "Render a glTF model on Android TV with SceneView: setup, the TV manifest, D-pad camera controls and what differs from mobile."
+---
+
 # Android TV Quickstart (Alpha)
 
 SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically — only the input handling differs (D-pad instead of touch).

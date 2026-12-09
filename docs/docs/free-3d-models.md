@@ -1,9 +1,13 @@
+---
+description: "Free glTF / GLB models to try SceneView with, grouped by use case: architecture, products, automotive, medical, NASA, Smithsonian and animated models. Check each license before you ship."
+---
+
 # Free 3D Models for SceneView
 
 Curated list of free glTF/GLB 3D models for SceneView demos and development.
 Organized by **business use case** to help developers build compelling, real-world applications.
 
-All models listed here are freely downloadable and have verified-compatible licenses.
+Models listed here were free to download when this page was written. Check each model's license on its source page before you ship it.
 
 ---
 

@@ -1,3 +1,7 @@
+---
+description: "SceneViewSwift (iOS, macOS, visionOS), flutter_sceneview and the React Native package receive no new releases: what stays available, and what to use for new Apple, Flutter and React Native apps."
+---
+
 # End of life
 
 SceneViewSwift (iOS, macOS and visionOS), `flutter_sceneview` and

@@ -1,6 +1,6 @@
 ---
 title: SceneView vs. Unity, Sceneform, Raw ARCore
-description: "Side-by-side comparison of SceneView with Unity, Google Sceneform, Raw ARCore SDK, and Rajawali. Code, lifecycle and feature parity."
+description: "Side-by-side comparison of SceneView with Google Sceneform, the raw ARCore SDK and Unity for 3D and AR on Android: code, lifecycle and feature parity."
 ---
 
 # SceneView vs. the alternatives

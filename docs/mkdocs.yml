@@ -89,13 +89,13 @@ nav:
     - codelabs/index.md
     - 3D with Compose: codelabs/codelab-3d-compose.md
     - AR with Compose: codelabs/codelab-ar-compose.md
-    - Dynamic Sky: codelabs/guide-dynamic-sky.md
-    - Lines & Text: codelabs/guide-lines-text.md
-    - Physics: codelabs/guide-physics.md
-    - Reflection Probes: codelabs/guide-reflection-probes.md
+    - Physics simulation: codelabs/guide-physics.md
+    - Dynamic sky and fog: codelabs/guide-dynamic-sky.md
+    - Reflection probes: codelabs/guide-reflection-probes.md
+    - Lines, paths, and text labels: codelabs/guide-lines-text.md
   - API:
-    - API (3D — sceneview): https://github.com/sceneview/sceneview/tree/main/sceneview
-    - API (AR — arsceneview): https://github.com/sceneview/sceneview/tree/main/arsceneview
+    - API (3D — sceneview): https://sceneview.dev/api/sceneview/latest/sceneview/
+    - API (AR — arsceneview): https://sceneview.dev/api/sceneview/latest/arsceneview/
     - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
   - Samples:
     - Samples: samples.md

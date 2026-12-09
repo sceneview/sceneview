@@ -25,7 +25,7 @@
     });
     if (cards.length) {
       document.querySelector('[data-oc-tiers]').replaceChildren(...cards);
-      document.querySelector('[data-oc-tier-status]').textContent = 'Current tiers and benefits from Open Collective. Invoices are issued by Open Source Collective.';
+      document.querySelector('[data-oc-tier-status]').textContent = 'Current tiers and benefits from Open Collective. Invoices are issued by Open Source Collective. Sponsorship funds shared maintenance. It does not buy support, private features or priority on issues.';
     }
   } catch {} // Keep the static ledger link, with no stale amounts.
   try {
