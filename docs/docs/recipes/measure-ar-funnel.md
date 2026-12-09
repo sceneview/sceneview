@@ -20,7 +20,7 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 | Step | Signal | What a drop here means |
 |---|---|---|
 | `ar_session_created` | `onSessionCreated` | ARCore is installed and permission was granted. |
-| `ar_tracking_ready` | `onTrackingFailureChanged` fires with `null` | The camera found enough of the world to anchor to. |
+| `ar_tracking_ready` | first `onSessionUpdated` with `frame.camera.trackingState == TrackingState.TRACKING` | The camera found enough of the world to anchor to. |
 | `ar_first_placement` | your own tap handler creates the first `Anchor` | The user understood the interaction. |
 | `ar_tracking_lost` | `onTrackingFailureChanged` fires non-`null` | Lighting, motion or a featureless surface. |
 | `ar_session_failed` | `onSessionFailure` | A typed, actionable reason — not a stack trace. |
@@ -50,14 +50,17 @@ class FirebaseArFunnel(private val analytics: FirebaseAnalytics) : ArFunnel {
 
 ## Wiring it to `ARSceneView`
 
-`onTrackingFailureChanged` is the funnel middle: SceneView calls it **only when the reason
-changes**, so it is already de-duplicated — no per-frame guard needed. The first `null` is
-"tracking ready"; every non-`null` is a stall with a named cause.
+Detect `ar_tracking_ready` once from `onSessionUpdated` when `frame.camera.trackingState`
+first becomes `TrackingState.TRACKING`. `onTrackingFailureChanged` handles stalls and
+recoveries: SceneView calls it **only when the failure reason changes** (every non-`null`
+is a stall with a named cause, and a subsequent `null` is a recovery — it does not fire on
+a clean start that never had a failure).
 
 ```kotlin
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
+import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
 
@@ -77,14 +80,16 @@ fun ArScreen(funnel: ArFunnel) {
         modelLoader = modelLoader,
         planeRenderer = true,
         onSessionCreated = { funnel.log("ar_session_created") },
-        onSessionUpdated = { _, frame -> latestFrame[0] = frame },
+        onSessionUpdated = { _, frame ->
+            latestFrame[0] = frame
+            if (!everTracked && frame.camera.trackingState == TrackingState.TRACKING) {
+                everTracked = true
+                funnel.log("ar_tracking_ready")
+            }
+        },
         onTrackingFailureChanged = { reason ->
             if (reason == null) {
-                // First null = the session reached a usable state. Later nulls are
-                // recoveries, worth their own event so you can see how often users
-                // fight their way back instead of quitting.
-                funnel.log(if (everTracked) "ar_tracking_recovered" else "ar_tracking_ready")
-                everTracked = true
+                if (everTracked) funnel.log("ar_tracking_recovered")
             } else {
                 funnel.log("ar_tracking_lost", mapOf("reason" to reason.name))
             }

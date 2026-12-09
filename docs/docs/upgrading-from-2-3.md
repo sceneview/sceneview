@@ -70,7 +70,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |
+| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -281,9 +281,9 @@ Upgrading to 2.3.4 is enough for this path; no code change is needed.
 **What 2.3.4 does not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a
 shared engine, wait exactly as in 2.3.3: `rememberEngine()` and the other `remember*` helpers still
 destroy their objects synchronously when the composition leaves. If your ANR reports come from
-Compose screens, the fix is in **4.40.0 and later**
-: `rememberEngine` destroys the
-engine once the queued work is done, without blocking the UI thread, surface detach waits at
+Compose screens, the fix is in **4.40.0 and later**: engines destroy once queued work finishes
+without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens (avoiding destruction on close altogether), surface detach waits at
 most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ---
@@ -292,14 +292,14 @@ most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ### 2.1 Build requirements
 
-4.x raises the floor of the app that depends on it. For 4.67.0:
+4.x raises the floor of the app that depends on it. For {{ sceneview_version }}:
 
 | Setting | Value |
 |---|---|
 | `compileSdk` | 37 (the AARs declare `minCompileSdk=37`) |
 | `minSdk` | 24, unchanged |
 | Android Gradle Plugin | 9.4.0 or newer |
-| Kotlin | 2.4 |
+| Kotlin | 2.3 or newer (compiled with 2.4.21) |
 | JVM target (Java and Kotlin) and JDK | 21 |
 
 The [Quickstart](quickstart.md#requirements) explains each line and gives the
@@ -311,8 +311,8 @@ implementation("io.github.sceneview:sceneview:2.3.4")
 implementation("io.github.sceneview:arsceneview:2.3.4")
 
 // After
-implementation("io.github.sceneview:sceneview:4.67.0")
-implementation("io.github.sceneview:arsceneview:4.67.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0
@@ -362,7 +362,8 @@ the node appears once it is loaded.
 
 The 2.3.x composables were `Scene` and `ARScene`, fed with a node list. In 4.x they are
 `SceneView` and `ARSceneView`, and nodes are composables declared in a trailing block. `Scene`
-and `ARScene` still exist as deprecated aliases, but without `childNodes`.
+and `ARScene` still exist as deprecated aliases, including deprecated compatibility overloads that
+still accept `childNodes`.
 
 ```kotlin
 // Before (2.3.x)
@@ -451,8 +452,9 @@ restores it on dispose.
 
 ### 2.8 The `nDestroyEngine` ANR in 4.x
 
-Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed,
-including engines you create with `rememberEngine()`, and the surface waits are bounded (see
+Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed
+(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens), and the surface waits are bounded (see
 section 1.8). Nothing to change in your code.
 
 ---

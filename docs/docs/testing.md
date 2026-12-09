@@ -126,8 +126,16 @@ fun sceneShowsAndPickerSwitchesModel() {
 }
 ```
 
-!!! warning "AR tests require a physical device"
-    AR features need a real camera and ARCore. Run AR instrumented tests on physical devices only — not emulators.
+!!! note "Filament thread adoption under `createComposeRule()`"
+    Filament checks that JNI calls run on a thread adopted by the engine. In instrumented tests,
+    driving `SceneView` directly inside `createComposeRule().setContent { }` can trip Filament's
+    thread-adoption check depending on the test dispatcher; if you hit `This thread has not been adopted`,
+    launch a real host `Activity` with `ActivityScenario` / `UiAutomator` instead.
+
+!!! warning "Live-camera AR tests require a physical device"
+    Live-camera AR features need a real camera and ARCore. Run live AR instrumented tests on physical
+    devices — for deterministic emulator/CI tests, replay a recorded MP4 with
+    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md)).
 
 ---
 
@@ -143,7 +151,7 @@ fun sceneShowsAndPickerSwitchesModel() {
 | Build verification | Yes | `./gradlew assembleDebug` |
 | Screenshot tests (UI only) | Yes | Paparazzi/Roborazzi |
 | Scene tests (instrumented) | No (needs a GPU) | Device or GPU emulator |
-| AR tests | No (needs camera) | Physical device only |
+| Live AR tests | No (needs camera) | Physical device (or emulator with `playbackDataset` / `ARReplayProbe`) |
 
 ### Sample CI config
 
@@ -156,7 +164,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
       - run: ./gradlew test              # Unit tests
       - run: ./gradlew lintDebug         # Lint
