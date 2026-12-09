@@ -60,8 +60,8 @@ object RescanMerge {
             .filter { it.key != dense.path }
             .sortedBy { it.value.offset }
             .mapNotNull { (path, span) ->
-                if (span.offset < 0 || span.length <= 0 || span.offset + span.length > original.media.size) return@mapNotNull null
-                path to original.media.copyOfRange(span.offset, span.offset + span.length)
+                // `MediaSpan` is the one range check, safe against an `offset + length` that wraps.
+                span.bytesIn(original.media)?.let { path to it }
             }
         val (archive, spans) = ScanArchive.pack(kept + (dense.path to SvpcCodec.encode(cloud)))
         val fields = LinkedHashMap<String, JsonElement>(root)

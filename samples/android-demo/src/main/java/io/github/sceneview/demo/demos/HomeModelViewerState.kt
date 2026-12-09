@@ -15,7 +15,12 @@ class HomeModelViewerState {
     var intensity = 1f
     var showEnvironment = false
     var distance: Float? = null
+    internal var entranceProgress: Float? = null
+    internal var fitProgress: Float? = null
+    internal var cameraSnapshot: io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera.Snapshot? = null
+    internal var cameraSnapshotModelKey: Any? = null
     var eye: Position? = null
+    var pivot: Position? = null
     var spin = false
     var yaw = 0f
     var animationSelection: Any? = null

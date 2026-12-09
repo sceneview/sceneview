@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Website & CI (`docs.yml`): rebuild `sceneview-web.js` from source on every website deploy.** Adds `sceneview-web/**` and `gradle/libs.versions.toml` to `.github/workflows/docs.yml`, builds `./gradlew :sceneview-web:copyToWebsite --no-daemon` before assembling `site/` so the deployed `/js/sceneview-web.js` always matches `main`, and updates `tools/test-model-input.cjs` to test `SITE_ROOT/js/sceneview-web.js` with `window === globalThis` (matching `#5536`'s `globalThis["sceneview"]`).

@@ -80,9 +80,11 @@ abstract class DependencyResolutionDiagnostics implements FlowAction<DependencyR
         def modules = new LinkedHashMap<String, List<String>>()
         def urls = new LinkedHashSet<String>()
         failures.findAll { it =~ /(?i)Could not (find|resolve|GET|HEAD)\b/ }.each { message ->
-            // Only the coordinates Gradle reports as missing: right after "Could not find/resolve"
-            // or inside parentheses. Project paths (":a:b") and "Required by" parents are skipped.
-            def coordinates = message =~ /(?:(?i:Could not (?:find|resolve))\s+|\()(?<!:)([A-Za-z0-9_][A-Za-z0-9_.-]*):([A-Za-z0-9_][A-Za-z0-9_.-]*):([A-Za-z0-9_][A-Za-z0-9_.+~-]*)/
+            // Only the coordinates Gradle reports as missing: right after "Could not find/resolve",
+            // after "could not resolve plugin artifact '" (a plugin marker, as in the Kotlin plugin
+            // failures of #5584, which this probe used to skip silently), or inside parentheses.
+            // Project paths (":a:b") and "Required by" parents are skipped.
+            def coordinates = message =~ /(?:(?i:Could not (?:find|resolve))\s+(?:(?i:plugin artifact)\s+')?|\()(?<!:)([A-Za-z0-9_][A-Za-z0-9_.-]*):([A-Za-z0-9_][A-Za-z0-9_.-]*):([A-Za-z0-9_][A-Za-z0-9_.+~-]*)/
             coordinates.each { match -> addModule(modules, match[1], match[2], match[3].replaceAll(/[.,;]+$/, '')) }
             (message =~ /https:\/\/[^\s'"<>\)]+/).each { match ->
                 URI uri = repositoryUri(match.toString())
@@ -96,16 +98,9 @@ abstract class DependencyResolutionDiagnostics implements FlowAction<DependencyR
         }
         // A blackholed repository makes Gradle report every dependency: probe a bounded sample.
         while (modules.size() > MAX_MODULES) modules.remove(modules.keySet().last())
-        modules.values().each { module ->
-            String path = "${module[0].replace('.', '/')}/${module[1]}/${module[2]}/"
-            ['pom', 'jar'].each { extension ->
-                if (!urls.any { it.contains('/' + path) && it.endsWith('.' + extension) }) {
-                    ['https://repo.maven.apache.org/maven2/', 'https://dl.google.com/dl/android/maven2/'].each { base ->
-                        urls.add("${base}${path}${module[1]}-${module[2]}.${extension}".toString())
-                    }
-                }
-            }
-        }
+        // Re-probe only URLs Gradle actually tried. Inventing POM/JAR URLs on
+        // both Central and Google defeats settings.gradle's repository routing
+        // and generates extra traffic to the repository that does not host them.
         [modules: modules, urls: urls.take(MAX_URLS) as LinkedHashSet]
     }
 

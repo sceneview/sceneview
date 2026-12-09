@@ -1,3 +1,7 @@
+---
+description: "Where to ask questions about SceneView, report bugs, contribute, tell us your app ships SceneView, and sponsor the project."
+---
+
 # Community
 
 SceneView is built in the open. Whether you have a question, want to share what you built,
@@ -52,7 +56,7 @@ first to avoid duplicates.
 ## Contributing
 
 We welcome contributions of all kinds — code, documentation, samples, and bug reports.
-See the [Contributing Guide](https://github.com/sceneview/sceneview/blob/main/contributing.md) for how to get started, including the
+See the [Contributing Guide](https://github.com/sceneview/sceneview/blob/main/CONTRIBUTING.md) for how to get started, including the
 AI-assisted workflow.
 
 ---
@@ -79,8 +83,8 @@ SceneView is free and open source (Apache 2.0), funded by its users.
 
 **[Sponsor on Open Collective](https://opencollective.com/sceneview)** · or through [GitHub Sponsors](https://github.com/sponsors/sceneview)
 
-[How sponsorship works](https://sceneview.dev/sponsors.html): the tiers, what
-each one includes, and what a sponsorship does not buy.
+[How sponsorship works](https://sceneview.dev/sponsors.html): what a sponsorship funds, what
+it does not buy, and the current tiers from Open Collective.
 
 ---
 

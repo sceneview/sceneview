@@ -72,19 +72,21 @@ class ForbiddenDemoModelsTest {
     @Test
     fun `the ban recognises furniture and retired samples but allows the approved showcase`() {
         listOf(
-            "models/khronos_lantern.glb", "models/khronos_toy_car.glb", "models/khronos_fox.glb",
-            "models/quaternius_ranger.glb", "models/shiba.glb", "models/moto_helmet_v2.glb",
+            "models/khronos_toy_car.glb", "models/khronos_fox.glb",
+            "models/quaternius_ranger.glb",
             "models/rivet_sloane_sofa.glb", "models/rivet_aiden_armchair.glb",
             "models/rivet_arc_floor_lamp.glb", "models/wishbone_chair.glb",
             "models/polyhaven_mid_century_lounge_chair.glb", "models/polyhaven_green_chair_01.glb",
             "models/polyhaven_modern_arm_chair_01.glb", "models/polyhaven_metal_stool_02.glb",
             "models/khronos_anisotropy_barn_lamp.glb",
-            "models/polyhaven_antique_ceramic_vase.glb", "models/polyhaven_fancy_picture_frame.glb",
+            "models/polyhaven_fancy_picture_frame.glb",
         ).forEach { assertTrue(it, BANNED.containsMatchIn("\"$it\"")) }
         listOf(
             "models/khronos_car_concept.glb", "models/khronos_materials_variants_shoe.glb",
             "models/khronos_diffuse_transmission_plant.glb", "models/khronos_sunglasses.glb",
             "models/khronos_chronograph_watch.glb", "models/phoenix_bird.glb",
+            "models/khronos_lantern.glb", "models/khronos_iridescent_dish.glb",
+            "models/shiba.glb", "models/moto_helmet_v2.glb", "models/polyhaven_antique_ceramic_vase.glb",
         ).forEach { assertTrue(it, !BANNED.containsMatchIn("\"$it\"")) }
     }
 
@@ -92,15 +94,15 @@ class ForbiddenDemoModelsTest {
     fun `a screen that loads a banned model through a constant is caught`() {
         val references = constantReferences(
             listOf(
-                "internal object DemoMath {\n    const val HELMET_ASSET = \"models/moto_helmet_v2.glb\"\n}",
-                "internal const val QUICK_PLACE_ASSET = \"models/khronos_lantern.glb\"",
+                "internal object DemoMath {\n    const val HELMET_ASSET = \"models/khronos_fox.glb\"\n}",
+                "internal const val QUICK_PLACE_ASSET = \"models/khronos_toy_car.glb\"",
                 "private const val FOX_ASSET = \"models/khronos_fox.glb\"",
             ),
         )
         assertTrue(references.any { it.containsMatchIn("load(DemoMath.HELMET_ASSET)") })
         assertTrue(references.any { it.containsMatchIn("load(QUICK_PLACE_ASSET)") })
         // A private constant only matters in its own file, which already spells the path; and
-        // SecondaryCameraDemo's own private HELMET_ASSET is the armchair, not a reference.
+        // A bare name never refers to the qualified constant inside DemoMath.
         assertTrue(references.none { it.containsMatchIn("readBuffer(HELMET_ASSET)") })
         assertTrue(references.none { it.containsMatchIn("load(FOX_ASSET)") })
     }
@@ -109,14 +111,14 @@ class ForbiddenDemoModelsTest {
         /** `const val NAME = "models/<banned>.glb"`, with its modifiers and indentation. */
         val BANNED_CONSTANT = Regex(
             "(?m)^([ \\t]*(?:(?:private|internal|public)\\s+)?)const\\s+val\\s+(\\w+)\\s*(?::\\s*String\\s*)?=\\s*" +
-                "\"models/(?:khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
-                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
+                "\"models/(?:khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch|lantern|iridescent_dish)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|" +
+                "polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
         )
         val OBJECT_DECLARATION = Regex("(?m)^[ \\t]*(?:(?:private|internal|public|data)\\s+)*object\\s+(\\w+)")
 
         val BANNED = Regex(
-            "\"models/(khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|shiba|moto_helmet[a-z0-9_]*|" +
-                "polyhaven_antique_ceramic_vase|polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
+            "\"models/(khronos_(?!(?:car_concept|materials_variants_shoe|diffuse_transmission_plant|sunglasses|chronograph_watch|lantern|iridescent_dish)\\.glb)[a-z0-9_]+|quaternius_[a-z0-9_]+|" +
+                "polyhaven_fancy_picture_frame|rivet_(?:aiden_armchair|sloane_sofa|arc_floor_lamp)|wishbone_chair|polyhaven_(?:mid_century_lounge_chair|modern_arm_chair_01|green_chair_01|metal_stool_02))\\.glb\"",
         )
     }
 }

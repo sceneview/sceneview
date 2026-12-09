@@ -150,6 +150,22 @@ class NodeTest {
     // --- Hierarchy ------------------------------------------------------------
 
     @Test
+    fun movingAnUnregisteredPivotRequestsOnlyOneRepaintAcrossItsDescendants() {
+        val pivot = node()
+        pivot.addChildNode(node()) // No repaint hook in the first subtree.
+        val group = node().also { pivot.addChildNode(it) }
+        val first = node().also { group.addChildNode(it) }
+        val sibling = node().also { pivot.addChildNode(it) }
+        val requests = mutableListOf<Node>()
+        first.onInvalidate = { requests.add(first) }
+        sibling.onInvalidate = { requests.add(sibling) }
+
+        pivot.position = Position(1f, 0f, 0f)
+
+        assertEquals(listOf(first), requests)
+    }
+
+    @Test
     fun addChildNodeWiresBothSidesAndBackend() {
         val parent = node("parent")
         val child = node("child")
@@ -400,10 +416,14 @@ class NodeTest {
     fun destroyDetachesFromLivingParent() {
         val parent = node("parent")
         val child = node("child")
+        var repaints = 0
+        parent.onInvalidate = { repaints++ }
         parent.addChildNode(child)
+        val beforeDestroy = repaints
 
         child.destroy()
 
+        assertEquals(beforeDestroy + 1, repaints, "direct destruction invalidates the owning scene")
         assertTrue(parent.childNodes.isEmpty(), "destroyed child left the parent")
         assertNull(child.parent)
         assertTrue(child.isDestroyed)

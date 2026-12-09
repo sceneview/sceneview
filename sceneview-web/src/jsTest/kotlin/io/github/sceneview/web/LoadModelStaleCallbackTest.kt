@@ -6,27 +6,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Regression tests for the **#1597 Tier-2** use-after-free race in
- * `SceneView.loadModel`.
+ * Tests the **#1597 Tier-2** stale completion guard in isolation. Removed
+ * models must not release source data, mutate render state or notify clients.
  *
- * `loadModel` issues `asset.loadResources(onDone = { ... })` asynchronously.
- * The `onDone` callback captures both the `FilamentAsset` and its `LoadedModel`
- * and, when it fires, calls `asset.releaseSourceData()` and mutates
- * `loadedModel.loaded` / `autoCenterGate`. If a 2nd `loadModel(url)` of the
- * same URL — or `destroy()` — runs *before* that callback fires, the prior
- * `FilamentAsset` is destroyed synchronously inside `AssetResourceTracker`. The
- * still-pending stale `onDone` then touches a freed handle: a use-after-free on
- * the WASM heap.
- *
- * The fix tags each `LoadedModel` with a `superseded` flag, set the instant its
- * asset is freed (by the replace path or by `destroy()`), and the `onDone`
- * callback bails out at entry when the flag is set.
- *
- * `SceneView`/`LoadedModel` need a live WebGL context, so this test models the
- * exact production sequence with plain stand-ins — the same approach
- * [AssetResourceTrackerTest] takes for the leak-free-swap state machine. A
- * `FakeAsset` records whether it was destroyed and whether its source data was
- * released; `runLoadResources` reproduces the guarded `onDone` body verbatim.
+ * Production also retains removed assets until their resource loader stops;
+ * `tools/test-web-model-resource-load.cjs` exercises that actual JS interop
+ * implementation. The immediate destroyer used here represents a loader that
+ * has already stopped. These stand-ins cover only the callback guard, not
+ * native loader lifetime or cancellation.
  */
 class LoadModelStaleCallbackTest {
 
@@ -91,7 +78,7 @@ class LoadModelStaleCallbackTest {
         tracker.replaceWith("models/helmet.glb", first)
 
         // --- 2nd loadModel(url) BEFORE the 1st onDone fires ---
-        // Production marks the prior model superseded, then replaceWith frees it.
+        // Model the completed/cancelled-loader case: replacement can free it now.
         tracker.current("models/helmet.glb")?.let { prior ->
             if (prior === firstModel.asset) firstModel.superseded = true
         }
@@ -134,7 +121,7 @@ class LoadModelStaleCallbackTest {
         val model = FakeLoadedModel(asset)
         tracker.replaceWith("models/model.glb", asset)
 
-        // --- destroy(): mark every model superseded BEFORE releasing assets ---
+        // Model teardown after native loaders have stopped, before a stale callback.
         val models = listOf(model)
         models.forEach { it.superseded = true }
         tracker.release()

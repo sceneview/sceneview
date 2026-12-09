@@ -69,6 +69,68 @@ class RerunReplayTest {
     }
 
     @Test
+    fun `a span whose end no archive can hold is dropped at parsing`() {
+        val manifest = ReplayManifest.parse(
+            """
+            {"media":[{"path":"wraps","offset":2147483647,"length":2147483647},
+                      {"path":"one-past","offset":2147483647,"length":1},
+                      {"path":"last","offset":2147483646,"length":1},
+                      {"path":"d","offset":4,"length":4}]}
+            """.trimIndent()
+        )!!
+        assertEquals(mapOf("last" to MediaSpan(Int.MAX_VALUE - 1, 1), "d" to MediaSpan(4, 4)), manifest.media)
+    }
+
+    @Test
+    fun `a span outside the archive never reaches the decoder`() {
+        val archive = ByteArray(16) { it.toByte() }
+        val calls = mutableListOf<Pair<Int, Int>>()
+        val spy = { _: ByteArray, offset: Int, length: Int -> calls += offset to length; "decoded" }
+
+        // `offset + length` wraps to -2 here: an `> archive.size` test on the sum lets it through.
+        assertNull(MediaSpan(Int.MAX_VALUE, Int.MAX_VALUE).decodeIn(archive, spy))
+        assertNull(MediaSpan(8, Int.MAX_VALUE).decodeIn(archive, spy))
+        // One byte past the end of the archive.
+        assertNull(MediaSpan(8, 9).decodeIn(archive, spy))
+        assertNull(MediaSpan(16, 1).decodeIn(archive, spy))
+        assertNull(MediaSpan(-1, 4).decodeIn(archive, spy))
+        assertNull(MediaSpan(0, 0).decodeIn(archive, spy))
+        assertTrue(calls.isEmpty())
+
+        // Ending exactly on the archive's last byte.
+        assertEquals("decoded", MediaSpan(8, 8).decodeIn(archive, spy))
+        assertEquals("decoded", MediaSpan(15, 1).decodeIn(archive, spy))
+        assertEquals("decoded", MediaSpan(0, 16).decodeIn(archive, spy))
+        assertEquals(listOf(8 to 8, 15 to 1, 0 to 16), calls)
+    }
+
+    @Test
+    fun `a span is copied out of the archive only when it lies inside it`() {
+        val archive = ByteArray(16) { it.toByte() }
+        assertNull(MediaSpan(Int.MAX_VALUE, Int.MAX_VALUE).bytesIn(archive))
+        assertNull(MediaSpan(8, 9).bytesIn(archive))
+        assertArrayEquals(byteArrayOf(14, 15), MediaSpan(14, 2).bytesIn(archive))
+
+        // The same predicate behind an opened capture's photos, thumbnail included.
+        val manifest = ReplayManifest(
+            lens = ReplayLens.Default,
+            frameRate = 10f,
+            frameCount = 0,
+            floorY = null,
+            textures = emptyList(),
+            media = mapOf(
+                "wraps" to MediaSpan(Int.MAX_VALUE, Int.MAX_VALUE),
+                "one-past" to MediaSpan(8, 9),
+                "last" to MediaSpan(14, 2),
+            ),
+        )
+        val opened = OpenedCapture(ArDebugTrace.of(emptyList()), manifest, archive)
+        assertNull(opened.bytesOf("wraps"))
+        assertNull(opened.bytesOf("one-past"))
+        assertArrayEquals(byteArrayOf(14, 15), opened.bytesOf("last"))
+    }
+
+    @Test
     fun `text that is not a manifest parses to null`() {
         assertNull(ReplayManifest.parse("not json"))
         assertNull(ReplayManifest.parse("[1, 2]"))

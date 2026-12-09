@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website (home): only real SceneView output is shown as SceneView.** The hero no longer presents a generated video as a live ARCore + Filament render, nor CSS filters as lighting presets and a wireframe mode: it shows the Night Circuit scene rendered by SceneView Web, with a Compose snippet that compiles. The before/after AR comparison, which used one photo twice with a CSS filter on one side, is removed. "Built with SceneView" shows real captures of 3D AR Viewer, Will It Fit and the demo app.

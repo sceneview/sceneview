@@ -4,4 +4,4 @@ redirect: /docs/integrations/#bottom-sheet-with-ar
 
 # Compose controls over a scene
 
-The Material 3 integration shows how to place Compose controls over a scene; there is no separate settings-sheet recipe. Continue to [the guide](/docs/integrations/#bottom-sheet-with-ar).
+See [Bottom sheet with AR](/docs/integrations/#bottom-sheet-with-ar) for Compose controls over a scene.

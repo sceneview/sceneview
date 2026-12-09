@@ -388,7 +388,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *     apply = {
      *         intensity(50_000f)
      *         falloff(10f)
-     *         spotLightCone(innerAngle = 0.1f, outerAngle = 0.5f)
+     *         spotLightCone(0.1f, 0.5f)
      *     }
      * )
      * ```
@@ -2276,17 +2276,21 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * ```kotlin
      * SceneView {
      *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
-     *     SphereNode(radius = 0.15f, materialInstance = mat, position = Position(0f, 3f, -2f)) {
-     *         // This sphere will fall and bounce:
-     *     }
-     *     // Or use a remembered node reference:
-     *     val sphereNode = remember(engine) { SphereNode(engine, radius = 0.15f) }
-     *     PhysicsNode(
-     *         node = sphereNode,
-     *         restitution = 0.7f,
-     *         linearVelocity = Position(x = 0.5f, y = 2f, z = 0f),
-     *         radius = 0.15f
+     *     var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+     *     SphereNode(
+     *         radius = 0.15f,
+     *         materialInstance = mat,
+     *         position = Position(0f, 3f, -2f),
+     *         apply = { sphereNode = this }
      *     )
+     *     sphereNode?.let { node ->
+     *         PhysicsNode(
+     *             node = node,
+     *             restitution = 0.7f,
+     *             linearVelocity = Position(x = 0.5f, y = 2f, z = 0f),
+     *             radius = 0.15f
+     *         )
+     *     }
      * }
      * ```
      *

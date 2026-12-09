@@ -1,4 +1,4 @@
-/* The concept car / sunglasses / shoe experiment, with one explicitly gated canvas. */
+/* Flagship SceneView models (Mars Rover, Astronaut, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -7,11 +7,17 @@
   slot.addEventListener('wheel', event => event.stopPropagation(), {capture: true, passive: true});
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
+  const webCode = document.getElementById('home-web-code');
+  // The deploy step resolves the CDN versions in index.html only, so keep its snippet as the template.
+  const webTemplate = webCode?.textContent;
   const status = document.getElementById('home-scene-status');
   const models = {
-    CarConcept: {poster: 'CarConcept', label: 'Car Concept', file: 'CarConcept-graphite', posterSrc: '/assets/posters/car-concept.webp'},
-    SunglassesKhronos: {poster: 'SunglassesKhronos', label: 'Sunglasses'},
-    MaterialsVariantsShoe: {poster: 'MaterialsVariantsShoe', label: 'Shoe'}
+    perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
+    AnimatedAstronaut: {poster: 'AnimatedAstronaut', label: 'Astronaut (Rigged)'},
+    triceratops_skeleton: {poster: 'triceratops_skeleton', label: 'Triceratops Skeleton'},
+    mech_drone: {poster: 'mech_drone', label: 'Mech Drone'},
+    dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},
+    moto_helmet_v2: {poster: 'moto_helmet_v2', label: 'PBR Moto Helmet'}
   };
   let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;
   function updateCode() {
@@ -22,6 +28,9 @@
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
         )\n    }\n}`;
+    if (webCode) {
+      webCode.textContent = webTemplate.replace('/perseverance_rover.glb', `/${choice.value}.glb`);
+    }
   }
   function transform() {
     if (!model || !baseBox) return;
@@ -71,14 +80,42 @@
       window.__homeDemo = {viewer, get model() {return model;}};
     } catch {status.textContent = 'The 3D preview is unavailable. Try the Playground or Android demo.';}
   }
-  // Desktop starts only on entry; constrained devices only after the gate's button.
-  if (SVSceneGate.still()) start();
-  else {
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); start(); }
+  let observer;
+  function observeEntry() {
+    if (started || disposed || observer) return;
+    observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        observer = null;
+        start();
+      }
     });
     observer.observe(slot);
-    window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
   }
-  window.addEventListener('pagehide', () => {disposed = true; generation++; resize?.disconnect(); viewer?.dispose();}, {once: true});
+  // Desktop starts only on entry; constrained devices only after the gate's button.
+  if (SVSceneGate.still()) start();
+  else observeEntry();
+  const onPageHide = event => {
+    if (disposed) return;
+    if (observer) { observer.disconnect(); observer = null; }
+    if (event?.persisted) {
+      if (viewer && typeof viewer.setAutoRotate === 'function') viewer.setAutoRotate(false);
+      return;
+    }
+    window.removeEventListener?.('pagehide', onPageHide);
+    window.removeEventListener?.('pageshow', onPageShow);
+    disposed = true; generation++; resize?.disconnect(); viewer?.dispose();
+  };
+  const onPageShow = event => {
+    if (!event?.persisted || disposed) return;
+    if (viewer) {
+      fit();
+      if (typeof viewer.requestRender === 'function') viewer.requestRender();
+    } else if (!started) {
+      if (SVSceneGate.still()) start();
+      else observeEntry();
+    }
+  };
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 })();

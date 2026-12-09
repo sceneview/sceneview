@@ -1,3 +1,7 @@
+---
+description: "Override image-based lighting per zone with ReflectionProbeNode for metallic and glossy materials in SceneView."
+---
+
 # Advanced guide: Reflection probes
 
 **Time:** ~15 minutes
@@ -24,6 +28,7 @@ The simplest use: replace the scene's default IBL with a specific environment.
 @Composable
 fun ReflectionScreen() {
     val engine = rememberEngine()
+    val scene = rememberScene(engine)
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
@@ -38,6 +43,7 @@ fun ReflectionScreen() {
 
     SceneView(
         engine = engine,
+        scene = scene,
         modelLoader = modelLoader,
         cameraNode = cameraNode,
         environment = environment
@@ -82,6 +88,7 @@ LaunchedEffect(cameraNode) {
 
 SceneView(
     engine = engine,
+    scene = scene,
     modelLoader = modelLoader,
     cameraNode = cameraNode,
     environment = outdoorEnv
@@ -119,11 +126,11 @@ Since probes are composables, toggling is just an `if` statement:
 ```kotlin
 var probeEnabled by remember { mutableStateOf(true) }
 
-SceneView(...) {
+SceneView(engine = engine, scene = scene, ...) {
     if (probeEnabled) {
         ReflectionProbeNode(
             filamentScene = scene,
-            environment = studioEnv,
+            environment = environment,
             cameraPosition = cameraPosition
         )
     }
@@ -138,8 +145,8 @@ SceneView(...) {
 |---|---|
 | `filamentScene` | The Filament Scene whose indirect light is overridden |
 | `environment` | Environment containing the IndirectLight to apply |
-| `position` | Centre of the reflection zone in world space |
-| `radius` | Zone radius in metres. `0` = always active (global) |
+| `position` | Center of the reflection zone in world space |
+| `radius` | Zone radius in meters. `0f` (or `<= 0f`) = always active (global) |
 | `priority` | Higher value wins when zones overlap |
 | `cameraPosition` | Camera world position; sample at a bounded interval for moving local zones |
 
@@ -147,5 +154,5 @@ SceneView(...) {
 
 ## What's next
 
-- See the `reflection-probe` sample for material switching (Chrome, Gold, Copper, Rough)
+- See the `lighting` demo ([`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt), Reflections toggle) in `samples/android-demo` for reflection probes in action
 - Combine with `FogNode` and `DynamicSkyNode` for complete atmospheric scenes

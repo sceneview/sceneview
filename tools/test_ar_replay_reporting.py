@@ -1,0 +1,101 @@
+"""Exercise the actual embedded Python used by the shell entry points, offline."""
+import copy
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def embedded_python(name):
+    source = (ROOT / ".claude/scripts" / name).read_text()
+    return re.search(r"python3[^\n]*<<'PY'\n(.*?)\nPY", source, re.S).group(1)
+
+
+class ReplayReportingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.out = Path(self.tmp.name)
+        self.summary = self.out / "ar-qa-summary.json"
+
+    def merge(self, demos, missing="", in_progress=None):
+        (self.out / "ar-shard-0.json").write_text(json.dumps({
+            "demos": demos, "plannedDemos": [d["id"] for d in demos],
+            "inProgress": in_progress,
+        }))
+        env = dict(os.environ, OUT_DIR=str(self.out), LOCAL_SUMMARY=str(self.summary),
+                   SHARD_COUNT="1", MISSING_SHARDS=missing, AR_MODEL_CHECKS_ADVISORY="0")
+        result = subprocess.run([sys.executable, "-c", embedded_python("ar-replay-qa.sh")],
+                                env=env, text=True, capture_output=True, check=True)
+        return result.stdout.strip(), json.loads(self.summary.read_text())
+
+    def verdict(self):
+        step_summary = self.out / "step-summary.md"
+        result = subprocess.run([
+            sys.executable, "-c", embedded_python("ar-emulator-ci.sh"),
+            str(self.summary), "1", "0", "ar-splat-room",
+        ], env=dict(os.environ, GITHUB_STEP_SUMMARY=str(step_summary)),
+            text=True, capture_output=True)
+        self.assertEqual("", result.stderr)
+        return result.returncode, (self.out / "verdict.txt").read_text().strip(), step_summary.read_text()
+
+    def demo(self, verdict="replayed", frames=40, passed=True):
+        return {
+            "id": "ar-splat-room", "key": "ar-splat-room", "verdict": verdict,
+            "replayedFrames": frames, "attempt": 1,
+            "checks": [{"check": "ANCHOR", "passed": passed}],
+            "metrics": {"firstPlaneFrame": 20, "trackedAnchors": int(passed),
+                        "visibleModels": 0, "coverage": 0},
+        }
+
+    def test_successful_retry_keeps_both_attempts_and_reports_flakiness(self):
+        first = self.demo("failed", frames=330, passed=False)
+        second = self.demo()
+        second["attempt"] = 2
+        retried = copy.deepcopy(second)
+        retried.update(verdict="flaky-retried", attempts=[first, second])
+        status, merged = self.merge([retried])
+        self.assertEqual("pass", status)
+        self.assertEqual((1, 1, 1, 0), (merged["passed"], merged["replayed"], merged["flakyRetried"], merged["failed"]))
+        self.assertEqual([first, second], merged["demos"][0]["attempts"])
+        code, kind, table = self.verdict()
+        self.assertEqual((0, "pass"), (code, kind))
+        for expected in ["flaky-retried", "attempt 1 | failed", "attempt 2 | replayed", "❌anchor", "✅anchor"]:
+            self.assertIn(expected, table)
+
+    def test_failed_retry_stays_red(self):
+        failed = self.demo("failed", passed=False)
+        failed["attempts"] = [self.demo("failed", passed=False), self.demo("failed", passed=False)]
+        status, merged = self.merge([failed])
+        self.assertEqual(("fail", 1, 0), (status, merged["failed"], merged["passed"]))
+        self.assertEqual((1, "fail"), self.verdict()[:2])
+
+    def test_crash_during_retry_cannot_erase_the_persisted_first_failure(self):
+        first = self.demo("failed", passed=False)
+        first["attempts"] = [self.demo("failed", passed=False)]
+        status, merged = self.merge([first], in_progress="ar-splat-room")
+        self.assertEqual(("fail", 1), (status, merged["failed"]))
+        self.assertEqual((1, "fail"), self.verdict()[:2])
+
+    def test_crash_and_brightness_failure_are_red(self):
+        for verdict in ["crashed", "failed"]:
+            demo = self.demo(verdict, passed=False)
+            demo["checks"] = [{"check": "SCENE_BRIGHTNESS", "passed": False}]
+            self.assertEqual("fail", self.merge([demo])[0])
+            self.assertEqual((1, "fail"), self.verdict()[:2])
+
+    def test_zero_frames_and_missing_shards_cannot_pass(self):
+        self.assertEqual("skip", self.merge([self.demo("skipped", frames=0)])[0])
+        self.assertEqual((1, "fail"), self.verdict()[:2])
+        self.assertEqual("shardloss", self.merge([self.demo()], missing="1")[0])
+        self.assertEqual((1, "infra"), self.verdict()[:2])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -109,7 +109,8 @@ struct WhatsNewRow: View {
     var body: some View {
         let accent = SceneViewTokens.HomeColor.primary
         let tint = HomeAmbient.tint(accent: accent, dark: colorScheme == .dark)
-        let subtitle = "\(count) \(count == 1 ? "sample" : "samples") new or updated since \(since)"
+        // Verbatim from Android's `home_whats_new_subtitle` plural.
+        let subtitle = "\(count) new or updated since \(since)"
         HomeListRow(title: "What's new",
                     subtitle: subtitle,
                     tint: tint,

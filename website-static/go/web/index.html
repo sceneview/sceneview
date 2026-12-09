@@ -25,13 +25,13 @@
   <script src="/assets/analytics.js"></script>
   <title>SceneView Web Demo</title>
   <meta name="description" content="Try SceneView 3D in your browser — no install required.">
-  <meta http-equiv="refresh" content="1;url=https://sceneview.dev/preview/">
+  <meta http-equiv="refresh" content="1;url=https://sceneview.dev/web-demo/">
   <meta property="og:title" content="SceneView Web Demo">
   <meta property="og:description" content="Try SceneView 3D in your browser — no install required.">
   <meta property="og:url" content="https://sceneview.dev/go/web/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
-<link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/v2.css?v=5.12">
 
 <script src="/assets/theme.js"></script>
 <script src="/assets/site-data.js" defer></script>
@@ -52,15 +52,15 @@
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
   <div class="page page-intro compact">
-    <div class="icon">&#127760;</div>
+    <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 3.6 9 13 13 0 0 1-3.6 9 13 13 0 0 1-3.6-9A13 13 0 0 1 12 3Z"/></svg></div>
     <h1>SceneView web demo</h1>
     <p class="desc">3D in your browser — no install required</p>
-    <a class="cta button btn btn--secondary" href="https://sceneview.dev/preview/">
+    <a class="cta button btn btn--secondary" href="https://sceneview.dev/web-demo/">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
       Open Web Demo
     </a>
     <p class="note">Redirecting...</p>
-    <p class="fallback">Not working? <a href="https://sceneview.dev/preview/">Click here</a> or go <a href="/go/">back</a></p>
+    <p class="fallback">Not working? <a href="https://sceneview.dev/web-demo/">Open the web demo</a> or go <a href="/go/">back</a>.</p>
   </div>
   <script>
     // Attribute the /go/ hub before leaving. `go_redirect` is what turns
@@ -74,7 +74,7 @@
     // setTimeout below bounds it when gtag never loads at all, and the 1s
     // `<meta http-equiv="refresh">` in <head> is the final no-JS fallback. `redirect()`
     // is idempotent, so whichever path wins, the visitor navigates exactly once.
-    var DESTINATION = 'https://sceneview.dev/preview/';
+    var DESTINATION = 'https://sceneview.dev/web-demo/';
     var redirected = false;
     function redirect() {
       if (redirected) return;
@@ -96,7 +96,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>

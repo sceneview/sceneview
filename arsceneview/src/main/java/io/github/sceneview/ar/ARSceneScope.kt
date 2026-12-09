@@ -62,7 +62,7 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 
 /**
- * The composable DSL scope for building AR scenes inside [ARScene].
+ * The composable DSL scope for building AR scenes inside [ARSceneView].
  *
  * `ARSceneScope` extends [SceneScope] with AR-specific node composables that follow ARCore-tracked
  * objects — anchors, images, faces, cloud anchors, hit-test results, and generic trackables.
@@ -77,10 +77,9 @@ import io.github.sceneview.math.Position
  *     // anchor is a mutableStateOf<Anchor?> — null until a plane is detected
  *     anchor?.let { a ->
  *         AnchorNode(anchor = a) {
- *             ModelNode(
- *                 modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb"),
- *                 scaleToUnits = 0.5f
- *             )
+ *             rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
+ *             }
  *         }
  *     }
  * }
@@ -94,7 +93,7 @@ import io.github.sceneview.math.Position
  * share their names with the underlying imperative node classes. Import aliases (`AnchorNodeImpl`,
  * etc.) are used internally to disambiguate. The composable is the primary API surface.
  *
- * @param engine            The Filament [Engine] shared with the parent [ARScene].
+ * @param engine            The Filament [Engine] shared with the parent [ARSceneView].
  * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR environments.
@@ -197,7 +196,7 @@ class ARSceneScope internal constructor(
      * ) {
      *     anchor?.let { a ->
      *         AnchorNode(anchor = a) {
-     *             ModelNode(modelInstance = rememberModelInstance(modelLoader, "helmet.glb"))
+     *             rememberModelInstance(modelLoader, "helmet.glb")?.let { ModelNode(modelInstance = it) }
      *         }
      *     }
      * }
@@ -776,7 +775,7 @@ class ARSceneScope internal constructor(
      * ) {
      *     detectedImages.forEach { image ->
      *         AugmentedImageNode(augmentedImage = image) {
-     *             ModelNode(modelInstance = rememberModelInstance(modelLoader, "drone.glb"))
+     *             rememberModelInstance(modelLoader, "drone.glb")?.let { ModelNode(modelInstance = it) }
      *         }
      *     }
      * }
@@ -1026,7 +1025,7 @@ class ARSceneScope internal constructor(
      *     )
      *     planes.forEach { plane ->
      *         PlaneNode(plane = plane) {
-     *             ModelNode(modelInstance = rememberModelInstance(modelLoader, "marker.glb"))
+     *             rememberModelInstance(modelLoader, "marker.glb")?.let { ModelNode(modelInstance = it) }
      *         }
      *     }
      * }
@@ -1667,7 +1666,7 @@ class ARSceneScope internal constructor(
      *     }
      * ) {
      *     val depthCollider = rememberDepthCollider(refreshIntervalMs = 200L)
-     *     PhysicsNode(
+     *     io.github.sceneview.node.PhysicsNode(
      *         node = ballNode,
      *         restitution = 0.7f,
      *         radius = 0.05f,

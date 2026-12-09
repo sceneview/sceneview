@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
@@ -78,7 +79,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.SeekableTransitionState
@@ -109,10 +109,13 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
+import io.github.sceneview.demo.sponsors.SponsorsFeed
+import io.github.sceneview.demo.sponsors.shouldShowSponsorsEntry
+import io.github.sceneview.demo.support.AutomaticSupportPrompt
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
@@ -138,6 +141,7 @@ import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
 import io.github.sceneview.demo.whatsnew.WhatsNewRelease
@@ -154,8 +158,10 @@ import io.github.sceneview.sample.common.update.UpdatePromptController
  * Demo routes remain owned by the NavHost, including deep links and notifications.
  */
 @Composable
-fun RootScreen(
+internal fun RootScreen(
     onDemoClick: (String) -> Unit,
+    onSponsorsClick: () -> Unit,
+    sponsorsFeed: StateFlow<SponsorsFeed>,
     updatePrompt: UpdatePromptController? = null,
     homeSceneState: HomeModelViewerState = remember { HomeModelViewerState() },
     sceneActive: Boolean = true,
@@ -321,19 +327,7 @@ fun RootScreen(
     val canAskForSupport = selectedTab != RootTab.ArView && !arSessionActive &&
         !whatsNewSinceSheet.isShown && supportEntry == null && !SessionAsks.teamCardShown &&
         !SessionAsks.pushPromptShown
-    LaunchedEffect(canAskForSupport, SupportPrompt.valueMoment, SupportPrompt.isShown) {
-        if (!canAskForSupport || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
-        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
-        SupportPrompt.maybeShow(canShow = true)
-    }
-    if (SupportPrompt.isShown && canAskForSupport) {
-        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
-        SupportSheet(
-            mode = SupportSheetMode.Prompt,
-            onDismiss = SupportPrompt::dismiss,
-            onOptOut = SupportPrompt::optOut,
-        )
-    }
+    AutomaticSupportPrompt(canShow = canAskForSupport)
 
     // Fade-through specs, hoisted: `transitionSpec` is not a composable scope, so it
     // cannot ask `LocalMotionEnabled` itself.
@@ -558,8 +552,10 @@ fun RootScreen(
                     onSessionActiveChange = { arSessionActive = it },
                 )
                 RootTab.About -> AboutTabContent(
+                    sponsorsFeed = sponsorsFeed.collectAsStateWithLifecycle().value,
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
+                    onSponsorsClick = onSponsorsClick,
                     onWhatsNewClick = openWhatsNew,
                 )
             }
@@ -638,6 +634,17 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
     return ids.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } }
 }
 
+internal fun Context.openAboutLink(url: String) {
+    logOutboundLink(url)
+    runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme()))
+    }.onFailure {
+        android.widget.Toast.makeText(
+            this, getString(R.string.about_no_browser, url), android.widget.Toast.LENGTH_LONG,
+        ).show()
+    }
+}
+
 /**
  * About tab.
  *
@@ -655,26 +662,14 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AboutTabContent(
+    sponsorsFeed: SponsorsFeed,
     onSupportClick: () -> Unit,
+    onSponsorsClick: () -> Unit,
     onWhatsNewClick: () -> Unit,
     statusBand: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    val noBrowserMessage = stringResource(R.string.about_no_browser)
-    val openLink: (String) -> Unit = { url ->
-        logOutboundLink(url)
-        // Devices without a browser (Android Go, stripped AOSP, uninstalled Chrome)
-        // throw ActivityNotFoundException → the app crashes. #1208
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
-            android.widget.Toast.makeText(
-                context,
-                noBrowserMessage.format(url),
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
+    val openLink = context::openAboutLink
     // The Play Store app first — it opens on the listing with no chooser — then the same
     // listing through `openLink`, which carries the no-browser fallback. Logged once either
     // way, as a `store` outbound link like every other one on this screen.
@@ -732,7 +727,16 @@ internal fun AboutTabContent(
             onClick = onWhatsNewClick,
             modifier = Modifier.testTag("about-whats-new"),
         )
-        AboutSupportCard(onSupportInApp = onSupportClick)
+        AboutSupportCard(onSupportClick)
+        // The Play build sells donations in-app. Show this entry only to credit existing sponsors.
+        if (shouldShowSponsorsEntry(sponsorsFeed)) {
+            AboutActionRow(
+                icon = Icons.Outlined.Groups,
+                title = stringResource(R.string.sponsors_title),
+                external = false,
+                onClick = onSponsorsClick,
+            )
+        }
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)
@@ -881,17 +885,8 @@ private fun AboutIdentity() {
     }
 }
 
-/**
- * The one emphasised surface on the screen (#3565).
- *
- * One button, into the Support sheet: three amounts, one tap each into Google Play, the
- * fastest way to give from a phone. Google Play's policy keeps external donation links away
- * from an in-app purchase, so Open Collective appears only inside the sheet, and only when
- * Play can't take the gift. No urgency copy and nothing about revenue: the card states what
- * funding buys and stops.
- */
 @Composable
-private fun AboutSupportCard(onSupportInApp: () -> Unit) {
+private fun AboutSupportCard(onSupportClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
@@ -927,17 +922,15 @@ private fun AboutSupportCard(onSupportInApp: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = onSupportInApp,
+                onClick = onSupportClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
             ) {
                 Text(
-                    text = stringResource(R.string.about_support_in_app),
+                    text = stringResource(R.string.support_sheet_title),
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1150,6 +1143,3 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         )
     }
 }
-
-/** How long the tab host settles before the Support interstitial may rise. */
-private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L

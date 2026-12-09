@@ -9,7 +9,7 @@ Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop ar
 
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
-desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
+desktop, and Filament.js in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
 SceneView is open source on GitHub, over 500 public repositories declare it as a
@@ -22,7 +22,7 @@ apps, Philips Hue, Medal and IKEA.
 | Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `ARSceneView { }`, `PlacementScene`, `AutoPlacementScene` |
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
 | Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
-| Web | script tags or `npm install sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
+| Web | two script tags: Filament.js, then `sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
 | Android TV (Compose for TV) | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` driven by the D-pad: [TV quickstart](quickstart-tv.md) |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
@@ -130,6 +130,7 @@ See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@{{ filament_web_version }}/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{ sceneview_version }}/sceneview-web.js"></script>
 <script> sceneview.modelViewer("viewer", "model.glb") </script>
 ```
@@ -139,8 +140,8 @@ More: [Web quickstart](quickstart-web.md).
 ## When SceneView is not the right tool
 
 - A full game: use Unity or Unreal.
-- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Google's Scene Viewer
-  intent or Apple's Quick Look is enough.
+- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Apple's Quick Look on
+  iPhone and iPad, or a web viewer such as `<model-viewer>` with WebXR on Android, is enough.
 - Control of the render pipeline itself: use Filament or RealityKit directly.
 
 ## For AI assistants

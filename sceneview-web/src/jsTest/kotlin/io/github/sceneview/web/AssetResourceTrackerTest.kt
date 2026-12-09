@@ -135,6 +135,32 @@ class AssetResourceTrackerTest {
         )
     }
 
+    @Test
+    fun nodeIdentitiesCoexistWithSameUrlReplacement() {
+        val destroyed = mutableListOf<String>()
+        val tracker = AssetResourceTracker<String> { destroyed += it }
+        val firstNode = Any()
+        val secondNode = Any()
+        val url = "models/chair.glb"
+
+        tracker.replaceWith(firstNode, "chair-node-1")
+        tracker.replaceWith(secondNode, "chair-node-2")
+        tracker.replaceWith(url, "chair-direct-1")
+        tracker.replaceWith(url, "chair-direct-2")
+        assertEquals(listOf("chair-direct-1"), destroyed)
+
+        tracker.release(firstNode)
+        tracker.release(firstNode)
+        assertNull(tracker.current(firstNode))
+        assertEquals("chair-node-2", tracker.current(secondNode))
+        assertEquals("chair-direct-2", tracker.current(url))
+        assertEquals(listOf("chair-direct-1", "chair-node-1"), destroyed)
+
+        tracker.release()
+        assertEquals(4, destroyed.size, "each asset must be freed exactly once")
+        assertEquals(4, destroyed.toSet().size)
+    }
+
     /**
      * End-to-end mirror of a `SceneView` session: load model A, hot-swap A
      * twice, load a procedural geometry (synthetic key), then `destroy()`.

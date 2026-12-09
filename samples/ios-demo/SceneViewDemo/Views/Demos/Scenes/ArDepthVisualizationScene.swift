@@ -175,16 +175,8 @@ struct ARDepthVisualizationDemo: View {
             .onDepthFrame { model.receive($0) }
             .onDepthSourceState { model.depthState = $0 }
 
-            // Depth maps arrive in the sensor's landscape orientation; the demo runs in
-            // portrait, so the map turns a quarter right and fills the screen the way
-            // ARView's camera image does (aspect fill, centred).
             if let overlay = model.overlay {
-                Image(uiImage: overlay)
-                    .resizable()
-                    .interpolation(.none)
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
+                DepthOverlay(image: overlay)
                     .opacity(blend)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -193,6 +185,91 @@ struct ARDepthVisualizationDemo: View {
         .ignoresSafeArea()
     }
     #endif
+}
+
+// MARK: - Window-oriented depth overlay
+
+/// Rotates sensor pixels, then computes exactly one centred aspect-fill rectangle.
+/// Shared by the drawing view and tests with an asymmetric, synthetic depth image.
+@MainActor
+struct DepthOverlayLayout {
+    let imageOrientation: UIImage.Orientation
+    let imageRect: CGRect
+
+    init(sensorSize: CGSize, viewportSize: CGSize, orientation: UIInterfaceOrientation) {
+        switch orientation {
+        case .landscapeRight: imageOrientation = .up
+        case .landscapeLeft: imageOrientation = .down
+        case .portraitUpsideDown: imageOrientation = .left
+        default: imageOrientation = .right
+        }
+        let quarterTurn = imageOrientation == .right || imageOrientation == .left
+        let orientedSize = quarterTurn
+            ? CGSize(width: sensorSize.height, height: sensorSize.width) : sensorSize
+        guard orientedSize.width > 0, orientedSize.height > 0,
+              viewportSize.width > 0, viewportSize.height > 0 else {
+            imageRect = .zero
+            return
+        }
+        let scale = max(viewportSize.width / orientedSize.width,
+                        viewportSize.height / orientedSize.height)
+        let size = CGSize(width: orientedSize.width * scale, height: orientedSize.height * scale)
+        imageRect = CGRect(x: (viewportSize.width - size.width) / 2,
+                           y: (viewportSize.height - size.height) / 2,
+                           width: size.width, height: size.height)
+    }
+
+    func draw(_ sensorImage: CGImage) {
+        UIImage(cgImage: sensorImage, scale: 1, orientation: imageOrientation).draw(in: imageRect)
+    }
+}
+
+private struct DepthOverlay: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> DepthOverlayView { DepthOverlayView() }
+
+    func updateUIView(_ view: DepthOverlayView, context: Context) {
+        view.sensorImage = image.cgImage
+        view.setNeedsDisplay()
+    }
+}
+
+/// Reads this view's own scene, including during rotation and window attachment.
+/// No device orientation or application's first connected scene can identify that window.
+private final class DepthOverlayView: UIView {
+    var sensorImage: CGImage?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+        clipsToBounds = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        setNeedsDisplay()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let sensorImage else { return }
+        let layout = DepthOverlayLayout(
+            sensorSize: CGSize(width: sensorImage.width, height: sensorImage.height),
+            viewportSize: bounds.size,
+            orientation: window?.windowScene?.interfaceOrientation ?? .portrait
+        )
+        UIGraphicsGetCurrentContext()?.interpolationQuality = .none
+        layout.draw(sensorImage)
+    }
 }
 
 // MARK: - Source
@@ -461,7 +538,9 @@ final class DepthVizModel: ObservableObject {
             guard let self else { return }
             self.rendering = false
             guard token == self.generation, let cgImage = image.image else { return }
-            self.overlay = UIImage(cgImage: cgImage, scale: 1, orientation: .right)
+            // Keep sensor order here. Rotation belongs to the presenting window and
+            // must also update when the window rotates without a new depth frame.
+            self.overlay = UIImage(cgImage: cgImage)
         }
     }
 }

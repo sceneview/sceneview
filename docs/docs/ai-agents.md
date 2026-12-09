@@ -7,21 +7,24 @@ description: "One-step setup for SceneView 4.x in Claude Code, Codex, Cursor, Ge
 
 The SceneView MCP server provides API references, setup instructions, code examples and validation tools for coding agents. Every option below uses the same `sceneview-mcp` server (`npx -y sceneview-mcp`) and the same 4.x API contract (`https://sceneview.dev/llms.txt`).
 
+`sceneview-mcp` sends anonymous usage events (MCP client name, tool names, a random install ID;
+no prompts or code). Set `SCENEVIEW_TELEMETRY=0` in the server's environment to turn them off;
+see [Privacy](privacy.md).
+
 SceneView targets Android (Jetpack Compose), Android TV, the web and Compose Multiplatform desktop. **On iOS**, use Apple's RealityKit (or AR Quick Look to show a `.usdz` in AR) — SceneView has no maintained iOS SDK. For one codebase across platforms, use SceneView for the web (`sceneview-web`) or Compose Multiplatform (`sceneview-compose`, viewer only).
 
 ---
 
 ## Claude Code
 
-Install the SceneView plugin from the marketplace (Android and Web skills plus the MCP server):
+Install the SceneView plugin from the marketplace (the `sceneview` and `sceneview-web` skills):
 
 ```text
 /plugin marketplace add sceneview/claude-marketplace
 /plugin install sceneview@sceneview
 ```
 
-The plugin registers the MCP server. If you only need MCP tools without the skills,
-configure the server directly instead:
+The marketplace plugin supplies skills; add the MCP server separately for tools:
 
 ```bash
 claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
@@ -30,6 +33,8 @@ claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 ---
 
 ## Codex
+
+The repository also includes a [Codex / ChatGPT plugin](https://github.com/sceneview/sceneview/blob/main/agents/OPENAI-PLUGIN.md) with skills and MCP tools. Use the plugin or the manual MCP configuration below to avoid duplicate registrations.
 
 Add `sceneview-mcp` to `~/.codex/config.toml` (shared by the Codex CLI, IDE extension, and app):
 
@@ -49,6 +54,8 @@ codex mcp add sceneview -- npx -y sceneview-mcp
 ---
 
 ## Cursor
+
+The repository includes a [Cursor plugin](https://github.com/sceneview/sceneview/blob/main/.cursor-plugin/plugin.json) bundling the `sceneview` and `sceneview-web` skills, the Kotlin rule and MCP. For manual setup:
 
 1. **Install the MCP server** — click to open the pre-filled install dialog in Cursor:
 
@@ -122,6 +129,5 @@ For example: “Build an Android Compose screen using the current SceneView API 
 loads my GLB, shows loading and failure states, and supports orbit and zoom.”
 Specify the platform, model URL or asset path, and the interaction you need.
 
-The Claude plugin supplies Android and Web skills and registers the MCP server.
-Skills are instructions, while MCP exposes tools. Use either the plugin or a manual
-MCP setup to avoid duplicate server registrations.
+The Claude marketplace plugin supplies Android and Web skills. Skills are instructions;
+MCP exposes tools and is configured separately with `claude mcp add` above.

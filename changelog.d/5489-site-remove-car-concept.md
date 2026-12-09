@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Website: replace remaining Car Concept showcases (`#5489`).** Replaced `CarConcept` references across `web.html`, `ai-3d.html`, `platforms-showcase.html`, `scene-lab.html`, `view.html`, and `assets/scene-gate.js` with `ChronographWatch`, `canon_eos_rp_v2`, and `GameBoyClassic`, preserved `assets/home/vp-car.webp` for `/docs/quickstart/`, and deleted `assets/world.js` plus 7 orphaned car WebP assets.

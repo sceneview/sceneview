@@ -27,6 +27,14 @@ body { background:var(--page); color:var(--text); }
   .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
     border-bottom:1px solid var(--hairline); }
 }
+/* Sponsors slot at the foot of the sidebar (overrides/partials/sponsors.html), styled with SceneView surfaces. */
+.sv-sponsors { margin:var(--space-16) var(--space-12) var(--space-12); padding:var(--space-12); border:1px solid var(--hairline); border-radius:var(--radius-card); background:var(--surface); color:var(--text-dim); }
+.sv-sponsors__title { display:block; margin-bottom:var(--space-8); font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text); }
+.sv-sponsors a { color:var(--text-dim); text-decoration:none; }
+.sv-sponsors a:is(:hover,:focus-visible) { color:var(--primary-ink); text-decoration:underline; }
+.sv-sponsors__list { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:0; padding:0; list-style:none; }
+.sv-sponsors__list img { display:block; width:auto; max-width:100%; height:auto; max-height:2rem; }
+@media (max-width:76.234375em) { .sv-sponsors { flex-shrink:0; margin:var(--space-8) var(--space-12); padding:var(--space-12); } }
 .md-typeset h1 { color:var(--text); font-weight:600; }
 .md-typeset .md-button { border-radius:var(--radius-full); }
 .md-typeset pre { font-variant-ligatures:none; }
@@ -58,7 +66,7 @@ body { background:var(--page); color:var(--text); }
   .md-typeset img.guide-portrait, .md-typeset .guide-portrait img { max-width:min(100%,360px); }
 }
 
-.docs-tools{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-12);padding:var(--space-8) var(--gutter);}
+.docs-tools{position:relative;box-sizing:border-box;width:100%;max-width:var(--grid);margin-inline:auto;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-12);padding:var(--space-8) var(--gutter);}
 .docs-tools label{font:var(--web-small);cursor:pointer;}
 
 /* Reserve a toolbar row; the copy control never covers source text. */
@@ -74,7 +82,12 @@ body { background:var(--page); color:var(--text); }
 
 
 .docs-tools .theme-button { display:inline-flex; align-items:center; gap:var(--space-8); box-sizing:border-box; min-height:40px; padding:var(--space-8) var(--space-12); border:1px solid var(--outline); border-radius:var(--radius-full); background:var(--page); color:var(--text); font:var(--web-small); cursor:pointer; }
-@media (min-width:76.25em) { .docs-tools .docs-drawer { display:none; } }
+.masthead .docs-search-desktop { display:inline-flex; }
+@media (min-width:76.25em) {
+  .docs-tools { height:0; min-height:0; padding-block:0; margin:0; overflow:visible; }
+  .docs-tools :is(.docs-drawer,.docs-search-mobile) { display:none; }
+}
+@media (max-width:76.234375em) { .masthead .docs-search-desktop { display:none; } }
 .md-typeset table.stacked-table { width:100%; table-layout:auto; border-collapse:collapse; font:var(--web-small); }
 .md-typeset table.stacked-table :is(td,th) { padding:var(--space-12); border-bottom:1px solid var(--hairline); vertical-align:top; text-align:left; }
 .md-typeset table.stacked-table th { color:var(--text); }

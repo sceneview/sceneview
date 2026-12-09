@@ -80,6 +80,7 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LiveStat
 import io.github.sceneview.demo.demos.internal.TakeQuality
 import io.github.sceneview.demo.demos.internal.formatClock
@@ -750,7 +751,10 @@ internal fun RecordingKeepsSection() {
         )
         KeepsItem(R.string.ar_rec_keeps_video_title, R.string.ar_rec_keeps_video_body)
         KeepsItem(R.string.ar_rec_keeps_motion_title, R.string.ar_rec_keeps_motion_body)
-        KeepsItem(R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body)
+        KeepsItem(
+            R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body,
+            DemoSubjects.arRecordPlayback.displayName,
+        )
         Text(
             text = stringResource(R.string.ar_rec_keeps_rebuilt),
             style = MaterialTheme.typography.bodySmall,
@@ -760,7 +764,7 @@ internal fun RecordingKeepsSection() {
 }
 
 @Composable
-private fun KeepsItem(title: Int, body: Int) {
+private fun KeepsItem(title: Int, body: Int, vararg bodyArgs: Any) {
     Row(verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier
@@ -772,7 +776,7 @@ private fun KeepsItem(title: Int, body: Int) {
         Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(body),
+                stringResource(body, *bodyArgs),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

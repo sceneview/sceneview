@@ -11,28 +11,26 @@ your target browsers before adopting it.
 
 ![A KitchenAid stand mixer rendered in the SceneView browser demo](assets/images/web-demo-browser.jpg)
 
-[Open the Web demo](/web-demo/) · Capture from the browser demo.
+*The KitchenAid stand mixer in the SceneView web demo.* [Open the Web demo](/web-demo/)
 
 ## Install
 
-```bash
-npm install sceneview-web
-```
-
-Use your bundler's static asset handling to serve the package's Filament runtime and
-WASM alongside its JavaScript. For a buildless page, load the published browser bundle:
+Load Filament.js, then the published browser bundle. Filament is not inside the bundle:
+load the version the bundle was built against ({{ filament_web_version }}). `filament.js` fetches
+`filament.wasm` from its own folder.
 
 ```html
 <canvas id="scene-canvas" width="640" height="480"
         style="width:100%;aspect-ratio:4/3" aria-label="3D product viewer"></canvas>
 <p id="viewer-status" role="status">Loading model…</p>
+<script src="https://cdn.jsdelivr.net/npm/filament@{{ filament_web_version }}/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{ sceneview_version }}/sceneview-web.js"></script>
 <script>
   sceneview.createViewer("scene-canvas").then(async (viewer) => {
     await viewer.loadModel("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb");
     viewer.setAutoRotate(false);
     document.getElementById("viewer-status").textContent = "Drag to orbit; pinch to zoom.";
-    window.addEventListener("pagehide", () => viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () => viewer.dispose(), { once: true });
   }).catch((error) => {
     document.getElementById("viewer-status").textContent = "Unable to open the 3D viewer.";
     console.error(error);
@@ -60,9 +58,9 @@ different API; its methods cannot be mixed with this package.
 | `viewer.setEnvironment(iblUrl)` | Apply a Filament KTX environment |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment and skybox |
 | `viewer.setAutoRotate(enabled)` | Toggle camera auto-rotation |
-| `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in metres |
+| `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in meters |
 | `viewer.fitToModels(margin)` | Frame loaded content |
-| `viewer.destroy()` | Release the viewer when the page/component leaves |
+| `viewer.dispose()` | Release the viewer when the page/component leaves |
 
 ## Add and transform nodes
 
@@ -81,7 +79,7 @@ parent/child relationships and `destroy()`. Use `viewer.hitTest(x, y)` with canv
 coordinates to pick nodes.
 
 Gaussian splats accept INRIA binary little-endian `.ply` and Niantic `.spz` files.
-The Web renderer currently uses isotropic billboards and degree-zero colour.
+The Web renderer currently uses isotropic billboards and degree-zero color.
 WebXR features depend on browser/device capabilities and are separate from this model
 viewer setup.
 

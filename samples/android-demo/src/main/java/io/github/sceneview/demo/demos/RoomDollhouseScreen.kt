@@ -61,6 +61,7 @@ import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.rememberArGuidanceState
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.ARCameraInitScrim
 import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
@@ -214,12 +215,12 @@ internal fun RoomDollhouseScreen(
     }
     // Only the AR view needs the camera: the 3D view, the list and the messages never ask.
     val camera = rememberArCameraPermission()
-    LaunchedEffect(state.phase, availability, inRoom, camera.granted) {
+    LaunchedEffect(state.phase, availability, inRoom, camera.granted, arPlaybackDataset) {
         // No camera yet is a permission card, not a camera that failed to start.
         val starting = inRoom && camera.granted
         if (starting && state.phase == PlacementPhase.INITIALIZING && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            state.cameraFailed()
+            state.onCameraStartupTimeout(replaying = arPlaybackDataset != null)
         }
     }
     fun reset() {

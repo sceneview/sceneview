@@ -56,14 +56,15 @@ import java.io.File
  * AR code from `llms.txt` — gets correct, complete tap-to-place behaviour in one call:
  *
  * ```kotlin
- * PlacementScene { anchor ->
- *     AnchorNode(anchor = anchor) {
- *         ModelNode(
- *             modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb"),
- *             scaleToUnits = 0.3f
- *         )
+ * PlacementScene(
+ *     onPlaced = { anchor ->
+ *         AnchorNode(anchor = anchor) {
+ *             rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+ *             }
+ *         }
  *     }
- * }
+ * )
  * ```
  *
  * What it wires for you:

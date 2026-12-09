@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -67,18 +68,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import io.github.sceneview.demo.DemoApplication
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.telemetry.SessionAsks
 import io.github.sceneview.demo.telemetry.SupportResult
 import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import kotlinx.coroutines.delay
 
 /** Where the sheet opened; only the moderated prompt offers reminder preferences. */
 enum class SupportSheetMode { About, Prompt, Home, Menu }
 
+@Composable
+internal fun AutomaticSupportPrompt(canShow: Boolean) {
+    val context = LocalContext.current
+    val preview = LocalSupportPreview.current
+    val billing = (context.applicationContext as DemoApplication).donationMode.liveBilling(preview)
+    LaunchedEffect(canShow, SupportPrompt.valueMoment, SupportPrompt.isShown, preview ?: billing?.playState) {
+        if (!canShow || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
+        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
+        SupportPrompt.maybeShow(canShow = true, play = preview ?: billing?.playState)
+    }
+    if (SupportPrompt.isShown && canShow) {
+        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
+        SupportSheet(
+            mode = SupportSheetMode.Prompt,
+            onDismiss = SupportPrompt::dismiss,
+            onOptOut = SupportPrompt::optOut,
+        )
+    }
+}
+
+/** How long the tab host settles before the Support interstitial may rise. */
+private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L
+
 /**
- * "Support SceneView": select an amount, then tip through Google Play's purchase sheet.
+ * Play Store installs offer one-time Play donations. Other installs link to the project's donation pages.
  * Opened from Home, its menu or About, and — as [SupportSheetMode.Prompt] — by
  * [SupportPrompt] after a moment of value, where it adds "Not now" / "Don't ask again".
  *
@@ -93,84 +120,82 @@ fun SupportSheet(
     onOptOut: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val analytics = remember(mode) { SupportPromptAnalyticsSession(mode.analyticsSource) }
-    LaunchedEffect(Unit) { SupportBilling.connect(context) }
+    val preview = LocalSupportPreview.current
+    val billing = (context.applicationContext as DemoApplication).donationMode.liveBilling(preview)
+    val play = preview ?: billing?.playState
+    val analytics = remember(mode, billing) { SupportPromptAnalyticsSession(mode.analyticsSource) }
+    LaunchedEffect(billing) { billing?.connect(context) }
     DisposableEffect(analytics) {
         analytics.shown()
-        SupportBilling.sheetVisible = true
+        billing?.sheetVisible = true
         onDispose {
-            SupportBilling.sheetVisible = false
+            billing?.sheetVisible = false
             analytics.close()
         }
     }
     val dismiss: (SupportResult?) -> Unit = { result ->
         analytics.close(result)
-        SupportBilling.clearOutcome()
+        billing?.clearOutcome()
         onDismiss()
     }
+    val notNow = { dismiss(SupportResult.NotNow) }
+    val optOut = {
+        analytics.close(SupportResult.Never)
+        billing?.clearOutcome()
+        onOptOut()
+    }
+    val arPlacement = SupportPrompt.moment == SupportMoment.ArPlacement
     DemoModalBottomSheet(
         onDismissRequest = { dismiss(null) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = SupportBilling.outcome != SupportBilling.Outcome.Thanks,
+        sheetGesturesEnabled = play?.outcome != SupportBilling.Outcome.Thanks,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        if (play == null) {
+            SupportSheetColumn {
+                SupportAsk(mode, arPlacement, notNow, optOut) {
+                    DonationChannel.entries.forEach { channel ->
+                        TextButton(
+                            onClick = { if (openDonationLink(context, channel.url)) dismiss(channel.result) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(channel.label)) }
+                    }
+                }
+            }
+            return@DemoModalBottomSheet
+        }
         SupportSheetContent(
             mode = mode,
-            availability = when {
-                SupportBilling.qaUnavailable -> SupportBilling.Availability.Unavailable
-                SupportBilling.qaPrices != null -> SupportBilling.Availability.Ready
-                else -> SupportBilling.availability
-            },
-            prices = SupportBilling.qaPrices ?: SupportBilling.prices.mapValues { (_, details) -> details.formattedPrice() },
-            inFlight = SupportBilling.inFlight,
-            outcome = SupportBilling.outcome,
-            onTierClick = { tier ->
-                context.findActivity()?.let { SupportBilling.buy(it, tier, analytics) }
-            },
-            onOpenCollectiveClick = {
-                analytics.openCollective()
-                SupportBilling.clearOutcome()
-                onDismiss()
-                openOpenCollective(context)
-            },
-            onNotNow = { dismiss(SupportResult.NotNow) },
-            onOptOut = {
-                analytics.close(SupportResult.Never)
-                SupportBilling.clearOutcome()
-                onOptOut()
-            },
+            availability = play.availability,
+            prices = play.prices,
+            inFlight = play.inFlight,
+            outcome = play.outcome,
+            onTierClick = { tier -> context.findActivity()?.let { billing?.buy(it, tier, analytics) } },
+            onNotNow = notNow,
+            onOptOut = optOut,
             onDone = { dismiss(null) },
-            arPlacement = SupportPrompt.moment == SupportMoment.ArPlacement,
+            arPlacement = arPlacement,
         )
     }
 }
 
-/** Body of [SupportSheet], shared with previews; the selected amount survives recreation. */
+/** Google Play donation amounts and outcomes. The selected amount survives recreation. */
 @Composable
-fun SupportSheetContent(
+internal fun SupportSheetContent(
     mode: SupportSheetMode,
     availability: SupportBilling.Availability,
     prices: Map<String, String?>,
     inFlight: String?,
     outcome: SupportBilling.Outcome?,
     onTierClick: (SupportTier) -> Unit,
-    onOpenCollectiveClick: () -> Unit,
     onNotNow: () -> Unit,
     onOptOut: () -> Unit,
     onDone: () -> Unit,
     arPlacement: Boolean = false,
 ) {
-    val navigationBars = WindowInsets.navigationBars.asPaddingValues()
     var selectedTier by rememberSaveable { mutableStateOf<SupportTier?>(null) }
     val state = supportSheetState(availability, prices, outcome, selectedTier)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = SceneViewTokens.Space.md)
-            // The last row clears the gesture pill and a 3-button bar alike.
-            .padding(bottom = navigationBars.calculateBottomPadding() + SceneViewTokens.Space.md),
-    ) {
+    SupportSheetColumn {
         AnimatedContent(targetState = state, contentKey = { it.action }, label = "support-sheet") { shown ->
             when (shown.action) {
                 SupportSheetAction.Thanks -> SupportOutcome(
@@ -185,35 +210,33 @@ fun SupportSheetContent(
                     body = stringResource(R.string.support_pending_body),
                     onDone = onDone,
                 )
-                else -> SupportAsk(
-                    mode = mode,
-                    state = shown,
-                    arPlacement = arPlacement,
-                    inFlight = inFlight,
-                    failed = outcome == SupportBilling.Outcome.Failed,
-                    onSelectTier = { selectedTier = it },
-                    onTierClick = onTierClick,
-                    onOpenCollectiveClick = onOpenCollectiveClick,
-                    onNotNow = onNotNow,
-                    onOptOut = onOptOut,
-                )
+                else -> SupportAsk(mode, arPlacement, onNotNow, onOptOut) {
+                    PlayDonationOptions(shown, inFlight, outcome, { selectedTier = it }, onTierClick)
+                }
             }
         }
     }
 }
 
 @Composable
+private fun SupportSheetColumn(content: @Composable () -> Unit) {
+    val navigationBars = WindowInsets.navigationBars.asPaddingValues()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = SceneViewTokens.Space.md)
+            .padding(bottom = navigationBars.calculateBottomPadding() + SceneViewTokens.Space.md),
+    ) { content() }
+}
+
+@Composable
 private fun SupportAsk(
     mode: SupportSheetMode,
-    state: SupportSheetState,
     arPlacement: Boolean,
-    inFlight: String?,
-    failed: Boolean,
-    onSelectTier: (SupportTier) -> Unit,
-    onTierClick: (SupportTier) -> Unit,
-    onOpenCollectiveClick: () -> Unit,
     onNotNow: () -> Unit,
     onOptOut: () -> Unit,
+    options: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md)) {
         SupportHeader(
@@ -221,58 +244,7 @@ private fun SupportAsk(
             title = stringResource(supportHeadline(mode, if (arPlacement) SupportMoment.ArPlacement else SupportMoment.Sample)),
             body = stringResource(R.string.support_sheet_body),
         )
-        when (state.action) {
-            SupportSheetAction.Tip -> {
-                state.selected?.let { selected ->
-                    Button(
-                        onClick = { onTierClick(selected.tier) },
-                        enabled = inFlight == null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
-                    ) {
-                        Text(stringResource(R.string.support_tip, selected.price))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                ) {
-                    state.offers.forEach { offer ->
-                        SupportTierTile(
-                            offer = offer,
-                            selected = offer == state.selected,
-                            enabled = inFlight == null,
-                            onClick = { onSelectTier(offer.tier) },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
-                }
-                if (inFlight != null) {
-                    LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                }
-                if (failed) {
-                    Text(
-                        stringResource(R.string.support_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                Text(
-                    stringResource(R.string.support_sheet_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            SupportSheetAction.OpenCollective -> Button(
-                onClick = onOpenCollectiveClick,
-                modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
-            ) {
-                Text(stringResource(R.string.about_support_open_collective), textAlign = TextAlign.Center)
-            }
-            else -> LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-        }
+        options()
         if (mode == SupportSheetMode.Prompt) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -292,6 +264,77 @@ private fun SupportAsk(
                 ) { Text(stringResource(R.string.support_prompt_not_now), style = MaterialTheme.typography.labelLarge) }
             }
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.PlayDonationOptions(
+    state: SupportSheetState,
+    inFlight: String?,
+    outcome: SupportBilling.Outcome?,
+    onSelectTier: (SupportTier) -> Unit,
+    onTierClick: (SupportTier) -> Unit,
+) {
+    when (state.action) {
+        SupportSheetAction.Donate -> {
+            state.selected?.let { selected ->
+                Button(
+                    onClick = { onTierClick(selected.tier) },
+                    enabled = inFlight == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
+                ) {
+                    Text(stringResource(R.string.support_donate, selected.price), textAlign = TextAlign.Center)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            ) {
+                state.offers.forEach { offer ->
+                    SupportTierTile(
+                        offer = offer,
+                        selected = offer == state.selected,
+                        enabled = inFlight == null,
+                        onClick = { onSelectTier(offer.tier) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+            if (inFlight != null) {
+                LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+            if (outcome == SupportBilling.Outcome.Failed) {
+                Text(
+                    stringResource(R.string.support_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            Text(
+                stringResource(R.string.support_sheet_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        SupportSheetAction.PlayUnavailable -> {
+            Text(
+                stringResource(R.string.support_play_unavailable),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+        SupportSheetAction.Loading -> {
+            LoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text(
+                stringResource(R.string.support_play_loading),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+        SupportSheetAction.Thanks, SupportSheetAction.Pending -> Unit
     }
 }
 
@@ -401,33 +444,21 @@ private fun SupportOutcome(icon: ImageVector, title: String, body: String, onDon
     }
 }
 
-private fun com.android.billingclient.api.ProductDetails.formattedPrice(): String? =
-    oneTimePurchaseOfferDetails?.formattedPrice
-
 private fun Context.findActivity(): Activity? =
     generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
-private fun openOpenCollective(context: Context) {
-    logOutboundLink(SUPPORT_OPEN_COLLECTIVE_URL)
+private fun openDonationLink(context: Context, url: String): Boolean =
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_OPEN_COLLECTIVE_URL)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }.onSuccess {
+        logOutboundLink(url)
     }.onFailure {
         Toast.makeText(
             context,
-            context.getString(R.string.about_no_browser, SUPPORT_OPEN_COLLECTIVE_URL),
+            context.getString(R.string.about_no_browser, url),
             Toast.LENGTH_LONG,
         ).show()
-    }
-}
-
-const val SUPPORT_OPEN_COLLECTIVE_URL = "https://opencollective.com/sceneview"
-
-private val PreviewPrices = mapOf(
-    SupportTier.Tiny.productId to "$0.99",
-    SupportTier.Small.productId to "$2.99",
-    SupportTier.Medium.productId to "$9.99",
-    SupportTier.Large.productId to "$24.99",
-)
+    }.isSuccess
 
 @Preview(name = "Prompt · dark", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Prompt · light")
@@ -443,7 +474,6 @@ private fun SupportPromptPreview() {
                 inFlight = null,
                 outcome = null,
                 onTierClick = {},
-                onOpenCollectiveClick = {},
                 onNotNow = {},
                 onOptOut = {},
                 onDone = {},

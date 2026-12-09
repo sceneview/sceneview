@@ -29,7 +29,7 @@ import com.google.ar.core.TrackingState
  * @param onUpdated              Callback invoked each frame while the anchor is updated.
  * @param onHosted               Callback invoked when cloud hosting completes (success or fail).
  */
-open class CloudAnchorNode constructor(
+open class CloudAnchorNode(
     engine: Engine,
     anchor: Anchor,
     cloudAnchorId: String? = null,

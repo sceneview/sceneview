@@ -45,9 +45,11 @@ final class SceneViewDemoUITests: XCTestCase {
     /// second sample closed must not cover the screen a test is about to tap. The
     /// usage-statistics consent is pre-answered for the same reason: in the EEA, UK and
     /// Switzerland its sheet comes up over Home on first launch.
-    /// The build version the home's freshness window counts from: the newest
-    /// card's `updatedIn`, so the hero pager and the What's new row exist
-    /// whatever `MARKETING_VERSION` the app was built with.
+    /// The build version the home's freshness window counts from, pinned so the
+    /// hero pager and the What's new row exist whatever `MARKETING_VERSION` the
+    /// app was built with. A declaration ahead of it counts as recent, so a demo
+    /// only ever enters the window under this pin: tests read the chips, never
+    /// a named demo (#4272).
     private static let freshnessBuild = ["-demo_freshness_build", "4.52.0"]
 
     private static func makeApp() -> XCUIApplication {
@@ -545,12 +547,11 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-02-sheet")
 
-        // Out by the scrim, then by a swipe if the scrim did not take the tap.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.08)).tap()
-        if !waitForDisappearance(of: sheet, timeout: 4) {
-            sheet.swipeDown(velocity: .fast)
-            XCTAssertTrue(waitForDisappearance(of: sheet, timeout: 6), "the What's new sheet did not close")
-        }
+        let close = app.buttons["whats-new-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the What's new close button is missing")
+        XCTAssertTrue(close.isHittable, "the What's new close button is not reachable")
+        close.tap()
+        XCTAssertTrue(waitForDisappearance(of: sheet, timeout: 6), "the What's new sheet did not close")
 
         let chip = app.buttons["home-chip-whats-new"]
         let showAll = app.descendants(matching: .any)["home-show-all"]
@@ -564,8 +565,25 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         capture(app, "whats-new-03-filtered")
         XCTAssertTrue(chip.isSelected, "the What's new chip did not select")
-        XCTAssertFalse(app.descendants(matching: .any)["home-row-lines-paths"].exists,
-                       "a demo with nothing new is still listed")
+        // Every demo row left carries a "New" or "Updated" chip. Read from the
+        // rows themselves (their label leads with the chip), never from a demo
+        // named here (#4272). The grid is lazy: check what is on screen, then
+        // again a screen further down.
+        let demoRows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "home-row-"))
+        let staleRows = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND NOT (label BEGINSWITH %@ OR label BEGINSWITH %@)",
+            "home-row-", "New. ", "Updated. "))
+        XCTAssertGreaterThan(demoRows.count, 0, "the What's new filter left no demo")
+        XCTAssertEqual(staleRows.count, 0, "a demo with nothing new is still listed")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(staleRows.count, 0, "a demo with nothing new is still listed further down")
+        for _ in 0..<3 where !(chip.exists && chip.isHittable) {
+            app.swipeDown()
+        }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(chip.isHittable, "the What's new chip did not come back on screen")
         XCTAssertTrue(showAll.waitForExistence(timeout: 5), "a filtered list has no \"Show all\"")
         chip.tap()
         Thread.sleep(forTimeInterval: 1.5)

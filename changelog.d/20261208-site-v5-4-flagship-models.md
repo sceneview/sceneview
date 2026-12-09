@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Website v5.4 flagship 3D/AR models & optical scroll parallax:** Replaced Watch, Sunglasses, Shoe, Cat, and Scooter in the `#code` live Filament showcase with SceneView's flagship standalone 3D/AR models (`perseverance_rover`, `AnimatedAstronaut`, `triceratops_skeleton`, `mech_drone`, `dji_mavic_3_v2`, `moto_helmet_v2`), updated test expectations to match, switched hero cube scroll translation to positive parallax depth so it glides smoothly in view while scrolling, and bumped homepage asset versioning to `?v=5.4`.

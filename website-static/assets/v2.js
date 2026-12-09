@@ -1,6 +1,10 @@
 (() => {
   document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(button.closest('.code-block, .code-card').querySelector('code').textContent); button.textContent = 'Copied'; }
+    const card = button.closest('.code-block, .code-card');
+    const activeTab = card && card.querySelector('[role=tab][aria-selected="true"]');
+    const panel = activeTab && document.getElementById(activeTab.getAttribute('aria-controls'));
+    const codeEl = (panel && panel.querySelector('code')) || (card && card.querySelector('code'));
+    try { await navigator.clipboard.writeText(codeEl ? codeEl.textContent : ''); button.textContent = 'Copied'; }
     catch { button.textContent = 'Select code to copy'; }
   }));
   document.querySelectorAll('[data-copy-text]').forEach(button => button.addEventListener('click', async () => {

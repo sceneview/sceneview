@@ -30,7 +30,7 @@ class RecenterCoverageTest {
     private val shared: Map<String, Regex> = mapOf(
         "SplatPreviewDemo.kt" to Regex("""remember\(framing, recenter\.generation\)"""),
         "RollingBallsDemo.kt" to Regex("""remember\(recenter\.generation\)\s*\{\s*TrayCameraManipulator"""),
-        "GalleryModelViewerScreen.kt" to Regex("""recenterGeneration = recenter\?\.generation"""),
+        "GalleryModelViewerScreen.kt" to Regex(Regex.escape("onClick = { viewerCamera[0]?.invoke() }")),
         "PickingAndCollisionDemo.kt" to Regex("""key = recenter\.generation"""),
         "LightingDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
         "LinesPathsDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
@@ -59,6 +59,14 @@ class RecenterCoverageTest {
         shared.filterValues { it.pattern.startsWith("recenterGeneration") }.keys.forEach { file ->
             assertTrue("$file: no requestRender for Recenter", source(file).contains("requestRender = renderInvalidator::requestRender"))
         }
+    }
+
+    @Test
+    fun `Explore recenter callback drives the controller and wakes rendering synchronously`() {
+        val text = source("GalleryModelViewerScreen.kt")
+        assertTrue(text.contains("onCamera { roundTripCamera.recenter(); renderInvalidator.requestRender() }"))
+        assertTrue(text.contains("onClick = { viewerCamera[0]?.invoke() }"))
+        assertTrue(text.contains("viewerCamera[0] = it"))
     }
 
     @Test

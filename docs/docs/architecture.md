@@ -1,3 +1,8 @@
+---
+title: SceneView architecture — from Compose to Filament and ARCore
+description: "How SceneView turns Jetpack Compose node composables into a Filament scene: the layers, the Compose-to-Filament bridge, threading, resource lifecycle, the render pipeline and module boundaries."
+---
+
 # Architecture
 
 Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
@@ -5,20 +10,22 @@ Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop ar
 How SceneView turns declarative UI composables into real-time 3D and AR experiences,
 from your Kotlin code all the way down to the GPU.
 
-SceneView uses **native renderers per platform**: Filament on Android and desktop, and Filament.js on the web. Shared logic (math, collision, geometry, animations) lives in
+SceneView renders with **Filament** on every maintained platform: Filament on Android and desktop, and Filament.js on the web. Shared logic (math, collision, geometry, animations) lives in
 `sceneview-core` via Kotlin Multiplatform.
 
 ---
 
 ## The layer cake
 
-SceneView is a stack of five layers.  Each layer only talks to the one directly below it,
-keeping responsibilities clean and dependencies one-directional.
+SceneView is organized in layers: your app, the SceneView composables, the `SceneNodeManager`
+bridge and the Filament renderer, with ARCore alongside Filament for AR and `sceneview-core`
+underneath for shared math, collision and geometry.
 
 ```text
 Jetpack Compose UI
   SceneView / ARSceneView
     SceneScope: composable nodes
+      SceneNodeManager: syncs the nodes into the Filament scene
       Filament: rendering, materials, lighting
       ARCore: camera tracking, planes, anchors (AR only)
   sceneview-core: shared math, collision and geometry
@@ -30,9 +37,10 @@ Jetpack Compose UI
 |---|---|
 | **App** | Your composables, state, and business logic. You call `SceneView { }` or `ARSceneView { }` and declare nodes. |
 | **SceneView composables** | `SceneView`, `ARSceneView`, `SceneScope`, `ARSceneScope`, and every node type (`ModelNode`, `LightNode`, `CubeNode`, etc.). These are `@Composable` functions that translate Compose state into scene-graph operations. |
-| **SceneNodeManager** | An internal class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
+| **SceneNodeManager** | A class that bridges the Compose snapshot world and the Filament scene graph. It adds/removes Filament entities as nodes enter and leave the Compose tree. |
 | **Google Filament** | The C++ physically-based rendering engine, accessed through JNI. Owns the `Engine`, `Scene`, `View`, `Renderer`, and all GPU resources. |
-| **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module. |
+| **ARCore** | Google's AR SDK. Provides camera pose, plane detection, anchors, image tracking, and light estimation. Only linked by the `arsceneview` module, which uses it alongside Filament. |
+| **sceneview-core** | Kotlin Multiplatform module with the shared math, collision and geometry. |
 
 ---
 
@@ -96,12 +104,7 @@ DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
 
 Keying on the components means a recomposition that did **not** change a transform leaves the
 runtime node untouched — so a transform that a gesture or a frame-loop driver wrote directly on
-the node survives the recomposition
-. The geometry/media nodes
-(`CubeNode`, `TextNode`, …) used the same unkeyed-`SideEffect` idiom until
-Their transforms use this
-component-keyed idiom too; their `SideEffect` now only carries diffed geometry/material updates
-(and idempotent text/bitmap setters).
+the node survives the recomposition. The geometry and media nodes (`CubeNode`, `TextNode`, …) use this component-keyed idiom for their transforms too; their `SideEffect` now only carries diffed geometry/material updates (and idempotent text/bitmap setters).
 
 Because these effects run on the main thread after composition, Filament's JNI calls (which
 *must* happen on the main thread) are naturally satisfied.
@@ -123,7 +126,7 @@ LaunchedEffect(nodeManager) {
 }
 ```
 
-`SceneNodeManager` itself is straightforward -- it calls `scene.addEntities()` and
+`SceneNodeManager` itself is straightforward — it calls `scene.addEntities()` and
 `scene.removeEntities()` on the Filament `Scene`, wires up child-node listeners, and
 maintains an idempotent `managedNodes` set to prevent double-add/remove.
 
@@ -134,34 +137,38 @@ maintains an idempotent `managedNodes` set to prevent double-add/remove.
 !!! danger "Main thread only"
     **All Filament JNI calls must execute on the main (UI) thread.** Calling
     `modelLoader.createModel*`, `materialLoader.*`, or any Filament API from a background
-    coroutine will cause a native crash (SIGABRT).
+    coroutine can cause a native crash (often in `libfilament-jni.so`).
 
 ### How the threading works in practice
 
 - **`Dispatchers.IO`**: read the file bytes (assets, network).
 - **Main thread**, then:
     - `createModelInstance` (Filament JNI);
-    - `SideEffect { … }` (property updates);
+    - keyed `DisposableEffect` and `SideEffect` (property updates);
     - `withFrameNanos { }` (render loop).
 
 **`rememberModelInstance`** demonstrates the correct pattern:
 
-1. `produceState` launches on the main thread's coroutine context.
-2. File bytes are read on `Dispatchers.IO` via `withContext`.
-3. Execution returns to `Main`, where `modelLoader.createModelInstance(buffer)` calls
-   Filament's `AssetLoader` through JNI -- safely on the main thread.
+1. `produceState` launches on the main thread's coroutine context, keyed on the loader and
+   the file location.
+2. The suspend `modelLoader.loadModelInstance(fileLocation)` reads the bytes on
+   `Dispatchers.IO`, converts other formats off the main thread, and makes the Filament
+   `AssetLoader` calls back on `Main`.
+3. A `DisposableEffect` destroys the model when the key changes or the composable leaves the
+   composition.
 
 ```kotlin
+// Simplified from SceneView.kt: the real overloads also take a ModelUnit and a resource resolver
 @Composable
-fun rememberModelInstance(modelLoader: ModelLoader, assetFileLocation: String): ModelInstance? {
-    val context = LocalContext.current
-    return produceState<ModelInstance?>(initialValue = null, modelLoader, assetFileLocation) {
-        val buffer = withContext(Dispatchers.IO) {
-            context.assets.readBuffer(assetFileLocation)
-        } ?: return@produceState
-        // Back on Main -- safe for Filament JNI
-        value = modelLoader.createModelInstance(buffer)
+fun rememberModelInstance(modelLoader: ModelLoader, fileLocation: String): ModelInstance? {
+    val instance = produceState<ModelInstance?>(initialValue = null, modelLoader, fileLocation) {
+        // Bytes on IO, conversion off Main, Filament JNI back on Main
+        value = modelLoader.loadModelInstance(fileLocation)
     }.value
+    DisposableEffect(instance) {
+        onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
+    }
+    return instance
 }
 ```
 
@@ -182,12 +189,12 @@ LaunchedEffect(engine, renderer, view, scene) {
                 modelLoader.updateLoad()
                 nodes.forEach { it.onFrame(frameTimeNanos) }
                 // only the GPU submit is gated
-                if (frameRateGate.shouldRender(active = isSceneFrameActive(/* pull sources */))) {
+                if (frameRateGate.shouldRender(active = isSceneFrameActive(/* pull sources */), frameTimeNanos = frameTimeNanos)) {
                     if (renderer.beginFrame(swapChain, frameTimeNanos)) {
                         renderer.render(view)
                         renderer.endFrame()
                     }
-                    frameRateGate.didRender()
+                    frameRateGate.didRender(frameTimeNanos)
                 }
             }
         }
@@ -199,21 +206,22 @@ Two kinds of source feed the gate, and the split is the whole design:
 
 - **Push** — one-shot events that call `requestRender()` once and are done: a touch, a node
   transform write, a node attached or detached, a surface created or resized, a lifecycle resume,
-  a recomposition, `Node.requestRender()` / `RenderInvalidator.requestRender()`.
+  `Node.requestRender()` / `RenderInvalidator.requestRender()`.
 - **Pull** — *states* that stay true across many frames and send no event of their own, asked once
   per tick: a gesture in flight, a camera manipulator still moving or still owing frames, a playing
   animation, a decoding video, an unfinished async load, an active mirrorer, a pending auto-fit.
 
-Only the gate's dirty flag is snapshot state; the settle debt is a plain counter. Making the debt
+Only the gate's dirty flag is snapshot state; the settle window (`owesSettle`, deadline, and
+minimum presented-frame floor) uses plain non-snapshot fields. Making them
 observable too would apply a snapshot 60 times a second on every rendering scene, which is exactly
 the cost this design exists to remove.
 
 `FrameRatePolicy.Continuous` short-circuits both halves — the loop never parks and the gate always
-says yes — which is the pre-4.38.0 behaviour verbatim.
+says yes — which is the pre-4.38.0 behavior verbatim.
 
 !!! tip "Safe async loading for imperative code"
-    Outside of composables, use `modelLoader.loadModelAsync(fileLocation) { model -> ... }`.
-    The callback is delivered on IO, but you must marshal any Filament calls back to Main.
+    Outside of composables, use `modelLoader.loadModelAsync(fileLocation) { model -> ... }` (or `loadModelInstanceAsync`).
+    File I/O runs off the main thread, and the callback is delivered on `Dispatchers.Main`, so it is safe for Filament calls.
 
 ---
 
@@ -244,8 +252,9 @@ Every node composable calls `NodeLifecycle`, which:
 
 ### Model instances
 
-`rememberModelInstance` returns `null` while loading and a `ModelInstance` once ready. The
-underlying `Model` (Filament asset) is tracked by `ModelLoader`, which destroys all
+`rememberModelInstance` returns `null` while loading and a `ModelInstance` once ready. It
+destroys the underlying `Model` via `modelLoader.destroyModel(it.model)` when the location
+changes or the composable leaves the tree; `ModelLoader` also tracks and destroys any remaining
 registered models when the loader itself is disposed.
 
 !!! info "No manual cleanup needed"
@@ -267,12 +276,12 @@ Every frame follows this sequence:
      ├─ node.onFrame(frameTimeNanos)     ← per-node frame tick (animations, etc.)
      ├─ CameraManipulator.update()       ← orbit/pan/zoom from gestures
      │   └─ cameraNode.transform = ...   ← updates Filament camera transform
-     ├─ onFrame callback                 ← user-supplied per-frame hook
-     └─ renderer.beginFrame / render / endFrame
-         └─ Filament PBR pipeline:
-             ├─ Shadow map passes
-             ├─ Color pass (PBR shading, IBL, fog)
-             └─ Post-processing (tone mapping, FXAA, bloom)
+     ├─ renderer.beginFrame / render / endFrame
+     │   └─ Filament PBR pipeline:
+     │       ├─ Shadow map passes
+     │       ├─ Color pass (PBR shading, IBL, fog)
+     │       └─ Post-processing (tone mapping, FXAA, bloom)
+     └─ onFrame callback                 ← user-supplied per-frame hook (fires when a frame was presented)
 
  3.  Result composited onto SurfaceView or TextureView
 ```
@@ -289,14 +298,15 @@ For AR scenes (`ARSceneView`), step 2 additionally:
 
 ## Module boundaries
 
-SceneView is split into two Gradle modules with a strict dependency direction:
+On Android, the core SDK is split across Gradle modules with a strict dependency direction:
 
 | Module | Contains | Depends on |
 |---|---|---|
-| `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | No ARCore dependency |
-| `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ArSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
+| `sceneview-core/` | KMP shared math, collision, geometry, animations, mesh format parsers | No Android/Filament dependency |
+| `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | `sceneview-core/` (no ARCore dependency) |
+| `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ARSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
 
-### `sceneview/` -- pure 3D
+### `sceneview/` — pure 3D
 
 Contains everything needed for 3D rendering without AR: the `SceneView` composable,
 `SceneScope` DSL, all base node types, model/material/environment loaders, the collision
@@ -304,20 +314,20 @@ system, gesture detectors, and camera manipulation. Has **zero dependency on ARC
 
 Artifact: `io.github.sceneview:sceneview`
 
-### `arsceneview/` -- AR layer
+### `arsceneview/` — AR layer
 
 Depends on `sceneview/` and adds:
 
-- **`ARSceneView`** composable -- manages the ARCore `Session` lifecycle, camera stream, and
+- **`ARSceneView`** composable — manages the ARCore `Session` lifecycle, camera stream, and
   light estimation.
-- **`ARSceneScope`** -- extends `SceneScope` with AR-specific node composables like
+- **`ARSceneScope`** — extends `SceneScope` with AR-specific node composables like
   `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `HitResultNode`,
   `AugmentedFaceNode`, `CloudAnchorNode`, and `TrackableNode`.
-- **`ARCameraNode`** -- syncs the Filament camera with the ARCore camera pose **and projection**
+- **`ARCameraNode`** — syncs the Filament camera with the ARCore camera pose **and projection**
   each frame. Both are owned by ARCore and re-derived from the physical camera's intrinsics, so
   unlike a plain `CameraNode` its `focalLength` has no effect and `updateProjection()` restores
-  ARCore's matrix rather than building one from a lens. `near` / `far` are honoured.
-- **`ArSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** --
+  ARCore's matrix rather than building one from a lens. `near` / `far` are honored.
+- **`ARSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** —
   ARCore integration utilities.
 
 Artifact: `io.github.sceneview:arsceneview`

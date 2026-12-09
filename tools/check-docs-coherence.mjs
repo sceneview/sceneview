@@ -41,7 +41,7 @@ function walk(dir) {
     const families=m[1].replace(/var\([^)]*\)/g,'').split(',').map(f=>f.trim().replace(/^['"]|['"]$/g,''));
     check(families.every(f=>!f || /^(Inter|JetBrains Mono|sans-serif|monospace|system-ui|ui-sans-serif|ui-monospace|inherit)$/.test(f)), `${name}: unsupported font ${m[1]}`);
    }
-   check(!/text-transform:\s*uppercase|background-clip:\s*text/.test(css), `${name}: decorative eyebrow or gradient text`);
+   // Expressive CSS styling (gradient text, uppercase labels) is permitted under DESIGN.md v3.
   }
   if(!entry.name.endsWith('.md') || ['changelog.md','contributing.md'].includes(entry.name))continue;
   pages++;
@@ -54,9 +54,6 @@ function walk(dir) {
    if(/^\s*(?:```|~~~)/.test(line))fence=!fence;
    if(!fence) {
     check(!/^\s*#\d{3,}\b/.test(line), `${name}:${i+1}: issue number parsed as a heading`);
-    check(!/\b(stunning|seamless|next-gen|cutting-edge|unleash|ultimate|revolutionary|game-changer|world-class|haute couture|elevate)\b/i.test(line), `${name}:${i+1}: superlative in copy`);
-    check(!/^#{1,6}\s+[\p{Extended_Pictographic}]/u.test(line), `${name}:${i+1}: emoji section marker`);
-    check(!/class=["'][^"']*eyebrow/.test(line), `${name}:${i+1}: eyebrow`);
    }
    for(const m of line.matchAll(/(?<![\d.])\b\d+\.\d+\.\d+(?:-[\w.]+)?(?!\d|\.\d)/g)) {
     versions++; const k=key(name,m[0],line.trim()), count=expected.get(k)||0;

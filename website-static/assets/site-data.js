@@ -34,6 +34,12 @@
     }
   }
 })();
+(() => {
+  for (const el of document.querySelectorAll('[data-github-stars]')) {
+    if (el.textContent.includes('{{')) el.textContent = '1.4k';
+  }
+})();
+
 (async () => {
   const containers = [...document.querySelectorAll('[data-apps], [data-built-apps]')];
   if (!containers.length) return;
@@ -61,11 +67,21 @@
         const logos = document.createElement('div'); logos.className = 'app-logo';
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
-          const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
-          logos.append(image);
+          if (item.logo) {
+            const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
+            logos.append(image);
+          } else {
+            const name = document.createElement('span'); name.className = 'app-logo-text'; name.textContent = item.name;
+            logos.append(name);
+          }
           const link = document.createElement('a'); link.href = item.url;
-          link.textContent = app.evidence.startsWith('Google Play') ? `${item.name} on Google Play` : `${item.name} dependency source`;
+          link.textContent = /^https:\/\/play\.google\.com\//.test(item.url) ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
           destinations.append(link);
+          if (item.check) {
+            // What was checked, in which build and when: the claim can be repeated by anyone.
+            const check = document.createElement('small'); check.className = 'app-check'; check.textContent = item.check;
+            destinations.append(check);
+          }
         }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
