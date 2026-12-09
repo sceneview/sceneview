@@ -131,6 +131,18 @@ class RerunReplayTest {
     }
 
     @Test
+    fun `a scan with an invalid range still yields its valid photo`() {
+        val manifest = ReplayManifest.parse(
+            """{"media":[{"path":"overflow","offset":2147483647,"length":2},
+               {"path":"outside","offset":3,"length":1},{"path":"valid","offset":1,"length":2}]}""",
+        )!!
+        val archive = byteArrayOf(3, 5, 7)
+        val photos = manifest.media.mapNotNull { (path, span) -> span.bytesIn(archive)?.let { path to it } }.toMap()
+        assertEquals(setOf("valid"), photos.keys)
+        assertArrayEquals(byteArrayOf(5, 7), photos["valid"])
+    }
+
+    @Test
     fun `text that is not a manifest parses to null`() {
         assertNull(ReplayManifest.parse("not json"))
         assertNull(ReplayManifest.parse("[1, 2]"))

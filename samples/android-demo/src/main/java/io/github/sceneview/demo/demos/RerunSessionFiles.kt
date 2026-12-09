@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -13,7 +12,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
-import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.MainActivity
 import io.github.sceneview.demo.OpenedModelIntent
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.ArDebugLogWriter
@@ -64,6 +63,7 @@ import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 /*
@@ -396,13 +396,23 @@ internal fun sharePreparedScan(context: Context, file: File, title: String) {
  * Reads the file at [uri] — a scan file, from the picker or another app — and keeps it as a new
  * session. IO. The failure says why, in [ScanCopy.importFailure]'s words.
  */
-internal suspend fun importSession(context: Context, store: RerunSessionStore, uri: Uri): Result<RerunStoredSession> =
+internal suspend fun importSession(
+    context: Context,
+    store: RerunSessionStore,
+    uri: Uri,
+    ticket: UUID? = null,
+): Result<RerunStoredSession> =
     withContext(Dispatchers.IO) {
+        ticket?.let(store::sessionForDelivery)?.let { return@withContext Result.success(it) }
         val name = OpenedModelIntent.displayName(context, uri) ?: uri.lastPathSegment ?: "file"
         runCatching {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBounded() }
                 ?: throw RerunImportFailure.Unreadable(name)
-            store.import(name, bytes, readRrd = { RerunRrdReader.capturePack(it, name, BitmapRerunImageCodec) })
+            store.import(
+                name, bytes,
+                readRrd = { RerunRrdReader.capturePack(it, name, BitmapRerunImageCodec) },
+                deliveryId = ticket,
+            )
         }
     }
 
@@ -415,7 +425,8 @@ internal suspend fun importSession(context: Context, store: RerunSessionStore, u
 internal object RerunInbox {
     const val DEMO_ID = "ar-rerun"
 
-    fun accepts(context: Context, uri: Uri): Boolean {
+    fun accepts(context: Context, uri: Uri, restoredTicket: UUID? = null): Boolean {
+        if (restoredTicket != null && rerunSessionStore(context).sessionForDelivery(restoredTicket) != null) return true
         val name = OpenedModelIntent.displayName(context, uri)
         val head = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(HEAD_BYTES) }
@@ -431,12 +442,16 @@ internal object RerunInbox {
      * 3D Scan behind it. Both compose 3D Scan; with a process-wide inbox both read the file in the
      * same frame and it was imported twice (#4680).
      */
-    fun post(activity: Activity, uri: Uri) {
-        val delivery = RerunInboxDelivery(uri, System.identityHashCode(activity))
-        // One file waits at a time: the one it replaces will never be read.
-        DemoSettings.rerunInbox?.let { unread.remove(it) }
+    fun post(activity: MainActivity, uri: Uri, ticket: UUID) {
+        discardPending(activity)
+        val delivery = RerunInboxDelivery(uri, ticket)
         unread += delivery
-        DemoSettings.rerunInbox = delivery
+        activity.pendingScan = delivery
+    }
+
+    fun discardPending(activity: MainActivity) {
+        activity.pendingScan?.let(::read)
+        activity.pendingScan = null
     }
 
     /**
@@ -458,16 +473,15 @@ internal object RerunInbox {
      * `true` once, for the 3D Scan of the activity [delivery] was posted to: it clears the inbox
      * and imports. Any other caller, or a second call, gets `false`. Main thread.
      */
-    fun claim(delivery: RerunInboxDelivery, activity: Activity?): Boolean {
-        if (activity == null || delivery.owner != System.identityHashCode(activity)) return false
-        if (DemoSettings.rerunInbox !== delivery) return false
-        DemoSettings.rerunInbox = null
+    fun claim(delivery: RerunInboxDelivery, activity: MainActivity?): Boolean {
+        if (activity == null || activity.pendingScan !== delivery) return false
+        activity.pendingScan = null
         return true
     }
 }
 
 /** A scan file waiting for the 3D Scan of one activity ([RerunInbox.post]). */
-class RerunInboxDelivery(val uri: Uri, val owner: Int)
+internal class RerunInboxDelivery(val uri: Uri, val ticket: UUID)
 
 private fun InputStream.readNBytesCompat(count: Int): ByteArray {
     val out = ByteArray(count)

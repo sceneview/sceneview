@@ -1,2 +1,3 @@
 Consistent text across every screen, using the Android system font and one shared set of sizes. No font downloads needed.
 Double-tap a 3D viewer to look closer, then double-tap to return. Automatic rotation stops when you touch the model, and camera framing stays steady.
+Opening the same scan again reuses your saved session, even after an interruption. If a model’s unit conversion is interrupted, you can choose its unit again.

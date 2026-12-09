@@ -1981,20 +1981,24 @@ private fun SingleModelSection(
             loadedUnit = loadedUnit,
             onOpenAt = { unit ->
                 unitSheetOpen = false
-                unitAnswered = true
-                val name = openedFile?.displayName ?: return@ModelUnitSheet
+                val original = openedFile ?: return@ModelUnitSheet
                 scope.launch {
                     val reopened = withContext(Dispatchers.IO) {
-                        OpenedModelIntent.reopenAt(context, name, unit)
+                        OpenedModelIntent.reopenAt(context, original.displayName, unit)
                     }
                     // Still the opened file on stage, not one a pick is already replacing.
-                    if (reopened != null && openedFile?.displayName == name && openedFileLeavingInstance == null) {
+                    if (openedFile == original && openedFileLeavingInstance == null) {
+                        if (reopened == null) {
+                            unitSheetOpen = true
+                            return@launch
+                        }
                         loadedUnit = unit
                         streamedFileUrl = reopened.location
                         // The re-converted file IS the opened file from now on: View in AR must
                         // take this one, not the staged original the loader reads in millimetres,
                         // or a file reopened in metres reaches AR a thousand times too small.
                         openedFile = reopened
+                        unitAnswered = true
                         // The file is a different size now: drop the zoom override and re-fly the
                         // camera, or the model lands framed for the size it no longer is.
                         setDistance(null)

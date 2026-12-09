@@ -129,6 +129,7 @@ import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.MainActivity
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
@@ -234,6 +235,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
@@ -331,7 +333,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
     // What the landing says about the last file opened: why it did not open, or that it is opening.
     var notice by remember { mutableStateOf<String?>(null) }
-    var openingFile by remember { mutableStateOf(false) }
+    var openingFile by remember { mutableStateOf<UUID?>(null) }
 
     // What the replay shows: the sample, or one of your scans — the same view either way.
     var showingScan by remember { mutableStateOf(qaState in PLAN_QA_STATES) }
@@ -645,12 +647,17 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
     // A file opened here ("Open file") or handed over by another app: kept as a session, then
     // replayed — or, when it is not one this app reads, the landing says why.
-    val importFile = { uri: Uri, done: () -> Unit ->
+    val activity = LocalActivity.current as? MainActivity
+    val importFile = { uri: Uri, delivery: RerunInboxDelivery? ->
         notice = null
-        openingFile = true
+        val ticket = delivery?.ticket ?: UUID.randomUUID()
+        openingFile = ticket
         scope.launch {
-            val result = try { importSession(context, store, uri) } finally { done() }
-            openingFile = false
+            val result = importSession(context, store, uri, delivery?.ticket)
+            if (delivery != null && result.isSuccess) activity?.openedDelivery?.consume(ticket)
+            if (openingFile != ticket) return@launch
+            openingFile = null
+            if (delivery != null && ticket != activity?.openedDelivery?.ticket) return@launch
             sessionsVersion++
             result
                 .onSuccess { openStored(it.id, it.title, it.scope) }
@@ -658,11 +665,11 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     notice = (failure as? RerunImportFailure)?.let { ScanCopy.importFailure(it, it.message.orEmpty()) }
                         ?: ScanCopy.OPEN_FAILED
                 }
-        }
+        }.invokeOnCompletion { delivery?.let(RerunInbox::read) }
         Unit
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importFile(it) {} }
+        uri?.let { importFile(it, null) }
     }
     // QA's floor plan: the ray-cast room, kept as a scan would be, then opened on its plan.
     if (qaState in PLAN_QA_STATES) {
@@ -730,13 +737,12 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
     // A file handed to this activity only: another MainActivity still showing 3D Scan behind it
     // must not import it too (#4680).
-    val inbox = DemoSettings.rerunInbox
-    val activity = LocalActivity.current
+    val inbox = activity?.pendingScan
     LaunchedEffect(inbox) {
         val delivery = inbox ?: return@LaunchedEffect
         if (!RerunInbox.claim(delivery, activity)) return@LaunchedEffect
         toLanding()
-        importFile(delivery.uri) { RerunInbox.read(delivery) }
+        importFile(delivery.uri, delivery)
     }
 
     when (screen) {
@@ -745,7 +751,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             state = RerunLandingState(
                 sessions = sessions,
                 notice = notice,
-                openingFile = openingFile || exampleAsked,
+                openingFile = openingFile != null || exampleAsked,
                 savingScan = RerunScanBuilds.saving > 0,
             ),
             actions = RerunLandingActions(

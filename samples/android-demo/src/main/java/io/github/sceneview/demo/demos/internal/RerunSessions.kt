@@ -234,12 +234,12 @@ class RerunSessionStore(val root: File) {
      * cut short — is skipped, not shown broken.
      */
     fun list(): List<RerunStoredSession> = root.listFiles { file -> file.isDirectory }.orEmpty()
-        .mapNotNull { dir ->
-            runCatching { RerunStoredSession.parse(File(dir, INFO).readText()) }.getOrNull()
-                ?.takeIf { it.id == dir.name }
-                ?.countingDense(dir)
-        }
+        .mapNotNull { dir -> session(dir.name)?.countingDense(dir) }
         .sortedByDescending { it.createdAt }
+
+    private fun session(id: String): RerunStoredSession? =
+        runCatching { RerunStoredSession.parse(File(directoryOf(id), INFO).readText()) }.getOrNull()
+            ?.takeIf { it.id == id }
 
     /**
      * Deletes the directories a save cut short left behind — capture files, maybe a model, but no
@@ -286,16 +286,21 @@ class RerunSessionStore(val root: File) {
         model: RerunScanModel? = null,
         scope: ScanScope = ScanScope.Room,
         opened: OpenedCapture? = null,
+        sourceHash: String? = null,
+        id: UUID = UUID.randomUUID(),
     ): RerunStoredSession {
         val opened = opened ?: capture.open() ?: throw RerunImportFailure.Unreadable(title)
         // Whole seconds: `session.json` stores ISO 8601, so what `save` returns equals what `list` reads.
-        val session = RerunStoredSession.of(opened, title, source, createdAt = nowMillis / MILLIS, scope = scope)
-            ?: throw RerunImportFailure.Empty(title)
+        val session = RerunStoredSession.of(
+            opened, title, source, createdAt = nowMillis / MILLIS, scope = scope, id = id.toString().uppercase(),
+        ) ?: throw RerunImportFailure.Empty(title)
         val dir = directoryOf(session.id)
         dir.mkdirs()
         for ((name, bytes) in capture.files()) writeAtomically(File(dir, name), bytes)
         opened.firstPhoto()?.let { runCatching { writeAtomically(File(dir, THUMBNAIL), it) } }
         model?.let { writeModel(dir, it) }
+        // The commit marker must never be visible without the hash needed to retry an import.
+        sourceHash?.let { writeAtomically(File(dir, SOURCE_HASH), it.toByteArray()) }
         writeAtomically(File(dir, INFO), session.toJson().toByteArray())
         return session
     }
@@ -379,15 +384,25 @@ class RerunSessionStore(val root: File) {
         bytes: ByteArray,
         readRrd: (ByteArray) -> RerunCapturePack,
         nowMillis: Long = System.currentTimeMillis(),
+        deliveryId: UUID? = null,
     ): RerunStoredSession {
         val hash = sha256Of(bytes)
         return synchronized(IMPORT_LOCK) {
-            importedFrom(hash) ?: importNew(fileName, bytes, readRrd, nowMillis).also { session ->
-                // Written last: a session whose hash did not write still lists, it only dedupes less.
-                runCatching { writeAtomically(File(directoryOf(session.id), SOURCE_HASH), hash.toByteArray()) }
+            deliveryId?.let(::sessionForDelivery)?.let { return@synchronized it }
+            val existing = importedFrom(hash)
+                ?: return@synchronized importNew(fileName, bytes, readRrd, nowMillis, hash, deliveryId)
+            if (deliveryId != null) {
+                writeAtomically(File(directoryOf(existing.id), "delivery-$deliveryId"), byteArrayOf())
             }
+            existing
         }
     }
+
+    /** The original import uses its ticket as its ID. Later deliveries of the same bytes mark that session. */
+    fun sessionForDelivery(ticket: UUID): RerunStoredSession? =
+        session(ticket.toString().uppercase()) ?: root.listFiles().orEmpty().firstNotNullOfOrNull { dir ->
+            if (File(dir, "delivery-$ticket").isFile) session(dir.name) else null
+        }
 
     /** The kept session imported from a file whose SHA-256 is [hash]; `null` when there is none. */
     fun importedFrom(hash: String): RerunStoredSession? = list().firstOrNull { session ->
@@ -400,6 +415,8 @@ class RerunSessionStore(val root: File) {
         bytes: ByteArray,
         readRrd: (ByteArray) -> RerunCapturePack,
         nowMillis: Long,
+        sourceHash: String,
+        deliveryId: UUID?,
     ): RerunStoredSession {
         val kind = RerunFileKind.of(fileName, bytes) ?: throw RerunImportFailure.Unsupported(fileName)
         val capture = when (kind) {
@@ -419,7 +436,10 @@ class RerunSessionStore(val root: File) {
         return try {
             // A scan file says what it was a scan of; a recording from Rerun is a room.
             val scope = if (kind == RerunFileKind.Scan) RerunScanFile.scopeOf(capture) else ScanScope.Room
-            save(capture, title, source, nowMillis, scope = scope)
+            save(
+                capture, title, source, nowMillis, scope = scope, sourceHash = sourceHash,
+                id = deliveryId ?: UUID.randomUUID(),
+            )
         } catch (failure: RerunImportFailure.Empty) {
             throw RerunImportFailure.Empty(fileName).apply { initCause(failure) }
         } catch (failure: RerunImportFailure.Unreadable) {
