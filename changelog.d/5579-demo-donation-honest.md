@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Android demo donations.** About opens the Google Play donation sheet. The sheet labels each one-time donation amount and explains that every app feature stays free. When Play is unavailable, the sheet offers Open Collective and GitHub Sponsors only after any outstanding Play donation is resolved, even if you close and reopen About.
+- **Android demo donations.** About opens the Google Play donation sheet. The sheet labels each one-time amount and explains that every app feature stays free. When Play is unavailable, the sheet offers Open Collective and GitHub Sponsors only after any outstanding Play donation is resolved. Until then, it points you to your Play purchase history, even after an app restart.

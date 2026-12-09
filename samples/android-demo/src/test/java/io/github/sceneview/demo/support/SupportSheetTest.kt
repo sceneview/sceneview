@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -224,8 +225,73 @@ class SupportSheetTest {
         rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
         rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
         ShadowSupportBillingClient.launchCode = BillingResponseCode.BILLING_UNAVAILABLE
+        ShadowSupportBillingClient.ownedCode = BillingResponseCode.SERVICE_DISCONNECTED
         rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
         rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test
+    fun readyWithoutAPriceUsesTheSameFallbackAndPurchaseHistoryAsUnavailablePlay() {
+        val marked = mutableStateOf(false)
+        val checkout = mutableStateOf<String?>(null)
+        val reconciling = mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme {
+                SupportSheetContent(
+                    mode = SupportSheetMode.About,
+                    availability = SupportBilling.Availability.Ready,
+                    prices = mapOf(SupportTier.Tiny.productId to " "),
+                    inFlight = checkout.value, outcome = null, isReconciling = reconciling.value,
+                    needsReconciliation = marked.value,
+                    onTierClick = {}, onExternalDonationClick = {}, onNotNow = {}, onOptOut = {}, onDone = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        rule.onNodeWithText("Donate on Open Collective").assertExists()
+        rule.onNodeWithText("Donate on GitHub Sponsors").assertExists()
+        rule.runOnIdle { checkout.value = SupportTier.Tiny.productId }
+        assertNoExternalDonationLinks()
+        rule.runOnIdle {
+            checkout.value = null
+            reconciling.value = true
+        }
+        assertNoExternalDonationLinks()
+        rule.runOnIdle {
+            reconciling.value = false
+            marked.value = true
+        }
+        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test
+    fun disconnectAfterCheckoutClosesLeavesPurchaseHistoryOnReopening() {
+        val visible = showAboutSheet()
+        rule.onNodeWithText("Donate $0.99 via Google Play").performClick()
+        rule.onNode(isDialog()).performTouchInput { click(Offset(1f, 1f)) }
+        rule.runOnIdle {
+            SupportBilling.onPurchasesUpdated(billingResult(BillingResponseCode.SERVICE_DISCONNECTED), null)
+            ShadowSupportBillingClient.connectionCode = BillingResponseCode.BILLING_UNAVAILABLE
+            visible.value = true
+        }
+        rule.onNodeWithText("Google Play donations are currently unavailable.").assertExists()
+        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
+        assertNoExternalDonationLinks()
+    }
+
+    @Test
+    fun aConsumptionWarningCannotEnableCheckoutWhileAnotherTokenIsPending() {
+        showAboutSheet()
+        rule.runOnIdle {
+            ShadowSupportBillingClient.consumeCode = BillingResponseCode.ERROR
+            ShadowSupportBillingClient.owned = listOf(supportPurchase(), supportPurchase(pending = true, token = "pending"))
+            SupportBilling.connect(ApplicationProvider.getApplicationContext())
+        }
+        rule.onNodeWithText("Check your Google Play purchase history", substring = true).assertExists()
+        rule.onNodeWithText("Donate $0.99 via Google Play").assertIsNotEnabled()
+        rule.onNodeWithText("Tiny donation").assertIsNotEnabled()
         assertNoExternalDonationLinks()
     }
 
@@ -401,7 +467,7 @@ class SupportSheetTest {
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithText("Done").assertDoesNotExist()
         assertEquals(1, dismissed.value)
-        assertEquals(null, SupportBilling.outcome)
+        assertEquals(SupportBilling.Outcome.Failed, SupportBilling.outcome)
     }
 
     @Test

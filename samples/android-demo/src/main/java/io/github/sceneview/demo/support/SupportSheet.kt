@@ -125,6 +125,8 @@ fun SupportSheet(
             prices = SupportBilling.qaPrices ?: SupportBilling.prices.mapValues { (_, details) -> details.formattedPrice() },
             inFlight = SupportBilling.inFlight,
             isReconciling = SupportBilling.isReconciling,
+            checkoutBlocked = SupportBilling.checkoutBlocked,
+            needsReconciliation = SupportBilling.needsReconciliation,
             outcome = SupportBilling.outcome,
             onTierClick = { tier ->
                 context.findActivity()?.let { SupportBilling.buy(it, tier, analytics) }
@@ -163,6 +165,8 @@ internal fun SupportSheetContent(
     onDone: () -> Unit,
     arPlacement: Boolean = false,
     isReconciling: Boolean = false,
+    checkoutBlocked: Boolean = false,
+    needsReconciliation: Boolean = false,
 ) {
     val navigationBars = WindowInsets.navigationBars.asPaddingValues()
     var selectedTier by rememberSaveable { mutableStateOf<SupportTier?>(null) }
@@ -197,9 +201,10 @@ internal fun SupportSheetContent(
                     state = state,
                     arPlacement = arPlacement,
                     purchaseInProgress = purchaseInProgress,
-                    failed = outcome == SupportBilling.Outcome.Failed && inFlight == null,
-                    showExternalLinks = availability == SupportBilling.Availability.Unavailable &&
-                        !purchaseInProgress && outcome == null,
+                    checkoutBlocked = checkoutBlocked,
+                    needsReconciliation = needsReconciliation,
+                    showPurchaseHistory = (outcome == SupportBilling.Outcome.Failed && inFlight == null) ||
+                        (state.action == SupportSheetAction.PlayUnavailable && needsReconciliation),
                     onSelectTier = { selectedTier = it },
                     onTierClick = onTierClick,
                     onExternalDonationClick = onExternalDonationClick,
@@ -217,8 +222,9 @@ private fun SupportAsk(
     state: SupportSheetState,
     arPlacement: Boolean,
     purchaseInProgress: Boolean,
-    failed: Boolean,
-    showExternalLinks: Boolean,
+    checkoutBlocked: Boolean,
+    needsReconciliation: Boolean,
+    showPurchaseHistory: Boolean,
     onSelectTier: (SupportTier) -> Unit,
     onTierClick: (SupportTier) -> Unit,
     onExternalDonationClick: (DonationChannel) -> Unit,
@@ -243,7 +249,7 @@ private fun SupportAsk(
                 state.selected?.let { selected ->
                     Button(
                         onClick = { onTierClick(selected.tier) },
-                        enabled = !purchaseInProgress,
+                        enabled = !purchaseInProgress && !checkoutBlocked,
                         modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
                     ) {
                         Text(stringResource(R.string.support_donate, selected.price), textAlign = TextAlign.Center)
@@ -257,7 +263,7 @@ private fun SupportAsk(
                         SupportTierTile(
                             offer = offer,
                             selected = offer == state.selected,
-                            enabled = !purchaseInProgress,
+                            enabled = !purchaseInProgress && !checkoutBlocked,
                             onClick = { onSelectTier(offer.tier) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
@@ -280,7 +286,7 @@ private fun SupportAsk(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                if (showExternalLinks) {
+                if (!needsReconciliation && !purchaseInProgress) {
                     ExternalDonationLinks(onClick = onExternalDonationClick)
                 }
             }
@@ -294,7 +300,7 @@ private fun SupportAsk(
             }
             SupportSheetAction.Thanks, SupportSheetAction.Pending -> Unit
         }
-        if (failed) {
+        if (showPurchaseHistory) {
             Text(
                 stringResource(R.string.support_failed),
                 style = MaterialTheme.typography.bodySmall,

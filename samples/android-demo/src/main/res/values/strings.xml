@@ -226,7 +226,7 @@
     <string name="support_thanks_toast">@string/support_thanks_title</string>
     <string name="support_thanks_body">Your donation helps maintain the SDK, documentation and samples.</string>
     <string name="support_pending_title">Donation pending</string>
-    <string name="support_pending_body">Google Play is still confirming your donation.</string>
+    <string name="support_pending_body">Google Play is still confirming your donation. Check your Google Play purchase history for its status.</string>
     <string name="support_done">Done</string>
     <string name="about_group_more_apps">More apps built with SceneView</string>
     <string name="about_app_ar_model_viewer_name">3D AR Model Viewer</string>
