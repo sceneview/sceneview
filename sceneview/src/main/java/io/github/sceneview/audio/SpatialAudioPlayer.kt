@@ -44,6 +44,9 @@ internal class SpatialAudioPlayer
     initialLoop: Boolean,
     initialVolume: Float,
     initialPitch: Float,
+    // Overridable only so a JVM test can hand the player a plain file descriptor instead of
+    // an `assets` entry; production always opens the source's own asset.
+    openFd: () -> AssetFileDescriptor = source::openFd,
 ) : AudioListenerTarget {
     /** Distance-attenuation curve. Read/written directly — re-applies on next listener push. */
     var falloff: AudioFalloff = initialFalloff
@@ -76,7 +79,7 @@ internal class SpatialAudioPlayer
      * event handler has a live `Looper`. `null` only if construction failed.
      */
     private val mediaPlayer: MediaPlayer? = runCatching {
-        val afd: AssetFileDescriptor = source.openFd()
+        val afd: AssetFileDescriptor = openFd()
         MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -110,9 +113,12 @@ internal class SpatialAudioPlayer
         if (destroyed) return
         applyLoop()
         applyPitch()
-        // Default gain — silenced until the engine pushes a real listener pose. Prevents a
-        // half-second of full-volume audio bleeding through during the first compose pass.
-        runCatching { mediaPlayer?.setVolume(0f, 0f) }
+        // Spatial gain against the engine's last listener pose, applied before `start()` so
+        // the clip never bleeds through at full volume. It used to be forced to (0, 0) here,
+        // which overwrote the gain `SpatialAudioEngine.register` had already pushed: the
+        // source then stayed silent until something else refreshed it, i.e. for good when
+        // no new listener pose was published.
+        refreshFromLastListener()
         if (prepareGate.markPrepared()) play()
     }
 
