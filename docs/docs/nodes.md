@@ -178,7 +178,7 @@ instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
 
 - Returns `null` while the first load is in progress — **always handle the null case**.
 - Triggers recomposition when ready.
-- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch .
+- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch.
 - Automatically disposed when the composable leaves the tree.
 - File path is relative to `src/main/assets/`.
 - For remote URLs (or `file://` / `content://`), use `rememberModelInstance(modelLoader, fileLocation = "https://…")`. A positional location with a scheme is routed to the same overload.
@@ -236,11 +236,10 @@ NodeLifecycle(node, content) // attaches to scene + disposes on leave
 Because the effect body runs only when a declared component changes, a **bare** recomposition
 (one where `rotation` never changed) never re-applies the declared value — so a rotation a
 gesture (`NodeGestureDelegate`) or a frame-loop driver (physics, animation, camera-follow) wrote
-directly on the runtime node **survives** the recomposition. Reverting this back to an unkeyed
-`SideEffect` makes a gesture-rotated model snap back to its declared rotation — the geometry/media nodes
+directly on the runtime node **survives** the recomposition. The geometry and media nodes
 (`CubeNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ImageNode`,
-`BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `ShapeNode`, plus `LightNode`'s
-position) use keyed transform effects. The keys are the
+`BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `ShapeNode`) and `LightNode`'s
+position use the same keyed effects. The keys are the
 individual scalar components, not the `Float3` wrapper.
 
 **Non-transform parameters** still flow through an unkeyed `SideEffect`, which is correct for
@@ -266,7 +265,7 @@ Key consequences:
 - **A declared `position` / `rotation` / `scale` is applied only when it actually changes** — on
   every node composable, a runtime transform a gesture or frame driver wrote is not clobbered by
   an unrelated recomposition.
-- **Changing geometry parameters (`size`, `radius`, `stacks`, …) triggers `updateGeometry()`** under the hood — a O(vertex count) rebuild. Cheap for small meshes, not free.
+- **Changing geometry parameters (`size`, `radius`, `stacks`, …) triggers `updateGeometry()`** under the hood — an O(vertex count) rebuild. Cheap for small meshes, not free.
 - **The collision shape follows the geometry.** `updateGeometry()` re-derives `collisionShape` from the new bounding box, so a resized node picks at the size it renders at. If you assign `node.collisionShape` yourself, that collider is yours and is never overwritten — including a deliberate `null`, which keeps the node unpickable. Call `updateCollisionShape()` to hand it back to the automatic refresh.
 - **Changing the `modelInstance` reference rebuilds the node** — use the same instance when toggling props.
 - **Never call `node.destroy()` manually** — let the composable's `NodeLifecycle` do it.
@@ -390,7 +389,7 @@ LightNode(
 
 ## SecondaryCamera (formerly CameraNode)
 
-Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favour of `SecondaryCamera` — it never becomes the active rendering camera.
+Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favor of `SecondaryCamera` — it never becomes the active rendering camera.
 
 ```kotlin
 SecondaryCamera(
@@ -420,8 +419,7 @@ Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world l
     A `ViewNode` draws its Compose content into a texture, so Android never dispatches
     touches to it. The node forwards them itself: the scene's picking hit is converted to a
     view pixel and the whole `DOWN → MOVE → UP` stream is dispatched into the embedded
-    hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work
-    .
+    hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work.
 
     As on screen, a gesture the content **consumes** never reaches the scene gesture
     listener or the camera manipulator — and a Material `Surface`/`Card` consumes touches
@@ -482,7 +480,7 @@ SceneView(engine = engine, cameraNode = cameraNode, viewNodeWindowManager = wind
 ```
 
 `rotation` is ignored while a provider is set and applies again when it goes back to `null`. For
-an upright card that only turns about the vertical axis, report the camera levelled with it:
+an upright card that only turns about the vertical axis, report the camera leveled with it:
 `{ cameraNode.worldPosition.copy(y = 0.4f) }`.
 
 A card beside the model, off the view axis, faces the eye at an angle to the screen and reads as
@@ -570,7 +568,7 @@ Changing `height` triggers `updateGeometry()` — the mesh is rebuilt in-place, 
 ### Gotchas
 
 - The **geometry rebuild** (on `size` / `center` changes) runs on the main thread. Smooth at 60 FPS for small cubes; don't drive it from a physics loop for hundreds of nodes.
-- `materialInstance = null` uses a default opaque grey — good for quick prototyping, not for production.
+- `materialInstance = null` uses a default opaque gray — good for quick prototyping, not for production.
 - Procedural geometry nodes **do not share material instances by default** — creating N cubes with `createColorInstance(red)` makes N material instances. `remember` the instance yourself and pass it to all nodes.
 
 ---
@@ -628,11 +626,11 @@ Useful for arrows, indicators, or procedural trees.
 
 ## TorusNode
 
-A donut (torus) shape defined by a major radius (ring centre) and minor radius (tube thickness).
+A donut (torus) shape defined by a major radius (ring center) and minor radius (tube thickness).
 
 ```kotlin
 TorusNode(
-    majorRadius: Float = 1.0f,             // centre-to-tube distance
+    majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
     majorSegments: Int = 32,               // ring resolution
@@ -754,7 +752,7 @@ MeshNode(
 
 ## TextNode
 
-A one-line text label. The text is drawn with Android `Canvas` into a bitmap — centred, on a
+A one-line text label. The text is drawn with Android `Canvas` into a bitmap — centered, on a
 rounded background — and shown on a flat quad that can turn toward the camera.
 
 ### Signature
@@ -762,7 +760,7 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not metres
+    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
     textColor: Int = android.graphics.Color.WHITE,
     backgroundColor: Int = 0xCC000000.toInt(),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
@@ -883,13 +881,13 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 
 - **A full look-at.** The front of the quad points at the position you return and its top edge
   stays toward world `+Y`: it yaws and pitches, and never rolls.
-- **Yaw only**, for an upright sign: report the camera levelled with the node,
+- **Yaw only**, for an upright sign: report the camera leveled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
   eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
   report a point offset from the node the way the camera is offset from what it looks at,
   `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
-  orbit or look-at target. Facing the eye suits a label near the view centre that should turn
+  orbit or look-at target. Facing the eye suits a label near the view center that should turn
   toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
 - **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays
@@ -903,11 +901,11 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 
 ## ReflectionProbeNode
 
-Overrides the scene's indirect light (IBL) with a baked `Environment` inside a spherical zone. With `radius = 0f` (the default) the probe is global and always active; otherwise it applies only while `cameraPosition` is within `radius` metres of `position`.
+Overrides the scene's indirect light (IBL) with a baked `Environment` inside a spherical zone. With `radius = 0f` (the default) the probe is global and always active; otherwise it applies only while `cameraPosition` is within `radius` meters of `position`.
 
-When several zones hold the camera, the highest `priority` wins (on a tie, the probe added most recently). When none does, the scene goes back to its current environment, so a dark/light toggle made while a probe was active is honoured. Environment changes never override an active probe.
+When several zones hold the camera, the highest `priority` wins (on a tie, the probe added most recently). When none does, the scene goes back to its current environment, so a dark/light toggle made while a probe was active is honored. Environment changes never override an active probe.
 
-In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently . A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
+In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently. A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
 
 ```kotlin
 val scene = rememberScene(engine)
@@ -1254,7 +1252,7 @@ LightNode(
 Button(onClick = { glowing = !glowing }) { Text("Toggle glow") }
 ```
 
-Procedural geometry parameters also work from state. A radius, size or centre change reuses
+Procedural geometry parameters also work from state. A radius, size or center change reuses
 its buffers. Changing tessellation (`SphereNode(stacks, slices)`, `CylinderNode(sideCount)`,
 `ConeNode(sideCount)`, `TorusNode(majorSegments, minorSegments)`,
 `CapsuleNode(capStacks, sideSlices)`), growing `PathNode(points)` or `TubeNode(points)`,
@@ -1340,6 +1338,5 @@ LightNode(
 ## See also
 
 - [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the machine-readable API surface consumed by `sceneview-mcp`
-- [Design system](https://github.com/sceneview/sceneview/blob/main/DESIGN.md) — the design system for any UI around a `SceneView`
 - [Samples](samples.md) — runnable apps for every platform
 - [sceneview-mcp](https://www.npmjs.com/package/sceneview-mcp) — MCP server that exposes this reference to any MCP client

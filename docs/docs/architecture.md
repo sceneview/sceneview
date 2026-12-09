@@ -120,7 +120,7 @@ LaunchedEffect(nodeManager) {
 }
 ```
 
-`SceneNodeManager` itself is straightforward -- it calls `scene.addEntities()` and
+`SceneNodeManager` itself is straightforward — it calls `scene.addEntities()` and
 `scene.removeEntities()` on the Filament `Scene`, wires up child-node listeners, and
 maintains an idempotent `managedNodes` set to prevent double-add/remove.
 
@@ -300,7 +300,7 @@ On Android, the core SDK is split across Gradle modules with a strict dependency
 | `sceneview/` | `SceneView`, `SceneScope`, `SceneNodeManager`, `Node`, `ModelNode`, `LightNode` and the other base nodes, `ModelLoader`, engine utilities, `CollisionSystem`, `CameraManipulator` | `sceneview-core/` (no ARCore dependency) |
 | `arsceneview/` | `ARSceneView`, `ARSceneScope`, `ARCameraNode`, `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `TrackableNode`, `ARSession`, `ARCameraStream`, `LightEstimator`, `PlaneRenderer` | `sceneview/` and the ARCore SDK |
 
-### `sceneview/` -- pure 3D
+### `sceneview/` — pure 3D
 
 Contains everything needed for 3D rendering without AR: the `SceneView` composable,
 `SceneScope` DSL, all base node types, model/material/environment loaders, the collision
@@ -308,20 +308,20 @@ system, gesture detectors, and camera manipulation. Has **zero dependency on ARC
 
 Artifact: `io.github.sceneview:sceneview`
 
-### `arsceneview/` -- AR layer
+### `arsceneview/` — AR layer
 
 Depends on `sceneview/` and adds:
 
-- **`ARSceneView`** composable -- manages the ARCore `Session` lifecycle, camera stream, and
+- **`ARSceneView`** composable — manages the ARCore `Session` lifecycle, camera stream, and
   light estimation.
-- **`ARSceneScope`** -- extends `SceneScope` with AR-specific node composables like
+- **`ARSceneScope`** — extends `SceneScope` with AR-specific node composables like
   `AnchorNode`, `PoseNode`, `AugmentedImageNode`, `HitResultNode`,
   `AugmentedFaceNode`, `CloudAnchorNode`, and `TrackableNode`.
-- **`ARCameraNode`** -- syncs the Filament camera with the ARCore camera pose **and projection**
+- **`ARCameraNode`** — syncs the Filament camera with the ARCore camera pose **and projection**
   each frame. Both are owned by ARCore and re-derived from the physical camera's intrinsics, so
   unlike a plain `CameraNode` its `focalLength` has no effect and `updateProjection()` restores
-  ARCore's matrix rather than building one from a lens. `near` / `far` are honoured.
-- **`ARSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** --
+  ARCore's matrix rather than building one from a lens. `near` / `far` are honored.
+- **`ARSession`**, **`ARCameraStream`**, **`LightEstimator`**, **`PlaneRenderer`** —
   ARCore integration utilities.
 
 Artifact: `io.github.sceneview:arsceneview`

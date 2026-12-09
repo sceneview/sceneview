@@ -47,14 +47,14 @@ Create `app/src/main/assets/models/` and put a `.glb` file inside it.
 
 For this codelab, use the **Toy Car** from the Khronos glTF sample assets (CC0):
 
-- Download: https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb
+- Download: [ToyCar.glb](https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb)
 - Save as: `app/src/main/assets/models/toy_car.glb`
 
 ### Add an HDR environment
 
 Download a sky HDR for ambient lighting:
 
-- Download: https://polyhaven.com/a/industrial_sunset_02_puresky (2K HDR, free)
+- Download: [Industrial Sunset 02 (Pure Sky) on Poly Haven](https://polyhaven.com/a/industrial_sunset_02_puresky) (2K HDR, free)
 - Or use any equirectangular `.hdr` file
 - Save as: `app/src/main/assets/environments/sky_2k.hdr`
 
@@ -123,7 +123,7 @@ fun ModelViewerScreen() {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = 1.0f   // fit into a 1-metre cube
+                scaleToUnits = 1.0f   // fit into a 1-meter cube
             )
         }
     }
@@ -132,7 +132,7 @@ fun ModelViewerScreen() {
 
 Run the app. The model will appear (after a brief load) in the center of the scene.
 
-The model is already lit by SceneView's default directional lights and neutral IBL environment. In the next step you'll customise the lighting with a brighter sun and an HDR sky.
+The model is already lit by SceneView's default directional lights and neutral IBL environment. In the next step you'll customize the lighting with a brighter sun and an HDR sky.
 
 ---
 
@@ -186,7 +186,7 @@ SceneView(
 }
 ```
 
-`Position(z = 2.5f)` places the camera 2.5 metres in front of the model.
+`Position(z = 2.5f)` places the camera 2.5 meters in front of the model.
 
 ---
 

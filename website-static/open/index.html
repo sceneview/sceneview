@@ -248,7 +248,7 @@
         document.getElementById('spatial-label').textContent = spatialAnswer.label;
         document.getElementById('spatial-dimensions').textContent = spatialAnswer.object.kind === 'box'
           ? (([w, h, d]) => `${w} × ${d} cm, ${h} cm high`)(spatialAnswer.object.sizeM.map(m => Math.round(m * 100)))
-          : 'Bundled asset · authored metre scale';
+          : 'Bundled asset · authored meter scale';
       }
     }
 

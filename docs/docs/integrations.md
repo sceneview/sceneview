@@ -112,7 +112,7 @@ fun ProductCard(product: Product) {
 
 ### Bottom sheet with AR
 
-This replaces the demo settings-sheet guide: use a Material 3 sheet over the AR scene.
+Put a Material 3 modal bottom sheet over the AR scene for settings or a model picker:
 
 ```kotlin
 @OptIn(ExperimentalMaterial3Api::class)

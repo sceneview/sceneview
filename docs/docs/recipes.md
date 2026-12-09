@@ -7,7 +7,7 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 
 Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
 
-![Model loading and controls in the Android demo](/assets/demos/android-demo-2.jpg)
+![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
 { .guide-portrait }
 
 ## Standalone recipes
@@ -210,8 +210,6 @@ fun ModelSwitcherScreen() {
 
 ## Animation
 
-The former GLB animation and studio relighting guide is covered here and in [Lighting & Environment](#lighting-environment).
-
 ### Auto-play all animations
 
 Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
@@ -362,7 +360,7 @@ fun BouncingModelScreen() {
 
 ### Orbit camera at a chosen distance
 
-Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many metres from
+Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many meters from
 the target, along the default 3/4 viewing angle (`orbitRadius = 2.78f` is the stock
 framing). The user can orbit, pan, and zoom.
 
@@ -377,10 +375,8 @@ SceneView(
 }
 ```
 
-To place the eye yourself, pass `orbitHomePosition` and `targetPosition` instead
-(same behaviour as before 4.32; the name is kept as-is rather than renamed to `eyePosition`,
-since major version 4 forbids the binary break a rename of this Composable parameter would
-cause — there was never a "home" gesture):
+To place the eye yourself, pass `orbitHomePosition` (the initial eye position) and
+`targetPosition` instead:
 
 ```kotlin
 cameraManipulator = rememberCameraManipulator(
@@ -398,7 +394,7 @@ cameraManipulator = rememberCameraManipulator(
     `targetPosition`, which only sets the orbit pivot and the initial look direction.
 
     On top of that, `SceneView`'s default `autoCenterContent = true` translates the DSL
-    content so its bounding-box centre lands on the **world origin**. The distance your
+    content so its bounding-box center lands on the **world origin**. The distance your
     subject is framed from is therefore `|orbitHomePosition|` — the coordinates you gave
     your nodes do not survive, and `targetPosition` does not enter into it:
 
@@ -414,9 +410,9 @@ cameraManipulator = rememberCameraManipulator(
     Prefer `rememberCameraManipulator(orbitRadius = …)`, which takes the distance directly;
     otherwise pass a vector of that **length**, or set
     `autoCenterContent = false` so authored world positions survive (the framing distance
-    then becomes `|orbitHomePosition − contentCentre|`). Both readings coincide when the
+    then becomes `|orbitHomePosition − contentCenter|`). Both readings coincide when the
     target is the origin — which is why every example on this page looks fine and why the
-    discrepancy is hidden in origin-centred examples.
+    discrepancy is hidden in origin-centered examples.
 
     There is no built-in gesture that returns the camera to `orbitHomePosition`:
     `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to

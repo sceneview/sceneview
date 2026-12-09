@@ -141,8 +141,8 @@ SceneView(engine = engine, scene = scene, ...) {
 |---|---|
 | `filamentScene` | The Filament Scene whose indirect light is overridden |
 | `environment` | Environment containing the IndirectLight to apply |
-| `position` | Centre of the reflection zone in world space |
-| `radius` | Zone radius in metres. `0f` (or `<= 0f`) = always active (global) |
+| `position` | Center of the reflection zone in world space |
+| `radius` | Zone radius in meters. `0f` (or `<= 0f`) = always active (global) |
 | `priority` | Higher value wins when zones overlap |
 | `cameraPosition` | Camera world position; sample at a bounded interval for moving local zones |
 
@@ -150,5 +150,5 @@ SceneView(engine = engine, scene = scene, ...) {
 
 ## What's next
 
-- See the `lighting` demo (`LightingDemo.kt`, Reflections toggle) in `samples/android-demo` for reflection probes in action
+- See the `lighting` demo ([`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt), Reflections toggle) in `samples/android-demo` for reflection probes in action
 - Combine with `FogNode` and `DynamicSkyNode` for complete atmospheric scenes

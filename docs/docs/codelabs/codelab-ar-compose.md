@@ -113,7 +113,7 @@ fun ARViewerScreen() {
 
 Run on a physical device. You'll see the camera feed — that's `ARCameraStream` rendering the device camera as the scene background, enabled by default.
 
-Walk around slowly so ARCore can initialise.
+Walk around slowly so ARCore can initialize.
 
 ---
 
@@ -185,17 +185,14 @@ ARSceneView(
 
 Run on device. When a horizontal plane is detected, the model appears on it — physically placed in your room.
 
----
-
 ### Real-size product placement
 
-For products authored in metres, preserve their dimensions: omit `scaleToUnits`
+For products authored in meters, preserve their dimensions: omit `scaleToUnits`
 and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
 of the model at the anchor. Verify the source model's units before placing it.
 The 30 cm model above is an inspection example rather than a real-size product.
 
-The former AR distance and clearance guide now points to Step 5: use the hit
-positions in metres to calculate the distance between two placements.
+---
 
 ## Step 6 — Configure the AR session
 
@@ -396,4 +393,4 @@ fun ARViewerScreen() {
 - **Cloud anchors** → `CloudAnchorNode` — share AR experiences between devices
 - **Face effects** → `AugmentedFaceNode` with front camera
 - **Hit result cursor** → `HitResultNode(xPx, yPx)` follows real-time hit tests at the given view coordinates (supply child content, or use `PlacementReticle(xPx, yPx)` for a built-in reticle)
-- **Explore samples** → See the [samples page](../samples.md) for the Android 3D/AR demo catalogue and code recipes
+- **Explore samples** → See the [samples page](../samples.md) for the Android 3D/AR demo catalog and code recipes

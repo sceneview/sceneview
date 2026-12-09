@@ -195,7 +195,7 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   parks with the rest of the scene. A `VideoNode` answers the same way, plus a direct read of
   `player.isPlaying`.
 - Pre-compiled consumers must recompile. A caller passing nine or more **positional** arguments
-  gets a type error at slot 9 rather than a silent behaviour change — the slot went from `Boolean`
+  gets a type error at slot 9 rather than a silent behavior change — the slot went from `Boolean`
   to `FrameRatePolicy`.
 - `maxFps` is new, and it is an argument of both modes rather than a policy of its own:
   `OnDemand(maxFps = 30)` renders on demand and, when it does render, never faster than 30 fps;
@@ -365,7 +365,7 @@ Two consequences worth knowing before you go looking for a leak:
 `CameraControlMode` now exposes three **native Apple** cases that delegate to
 `realityViewCameraControls(_:)` introduced in iOS 18 / macOS 15:
 
-| New case | Behaviour | SDK requirement |
+| New case | Behavior | SDK requirement |
 |---|---|---|
 | `.none` | Disables all gesture interaction | iOS 18+, macOS 15+ |
 | `.tilt` | Tilt camera up/down about horizontal axis | iOS 18+, macOS 15+ |
@@ -417,7 +417,7 @@ completion (a few seconds, sometimes longer for cross-continent resolves) and
 the billing event lands on your Google Cloud project even after the user has
 navigated away from the screen that started it. For apps that surface a "Place
 anchor" CTA inside a navigable hierarchy (Compose / Fragment / Activity stack)
-this is a measurable cost on cancelled user flows — see
+this is a measurable cost on canceled user flows — see
 [Google's ARCore Cloud Anchors documentation](https://developers.google.com/ar/develop/cloud-anchors).
 Cancellation does **not** invoke the `onCompleted` callback (matches ARCore
 semantics), so observers stay clean.
@@ -471,7 +471,7 @@ through `RealityViewContent.environment = .skybox(...)`.
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ silently ignored
 
-// v4.4.0 (intended behaviour)
+// v4.4.0 (intended behavior)
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ now renders HDR as background
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: false))
@@ -528,7 +528,7 @@ zoom-in). v4.4.0 writes the baseline `60°` FOV in orbit/pan regardless, and
 mirrors `camera.fov` only in `.firstPerson`. On `.firstPerson` exit, `camera.fov`
 itself is reset to `60` so the next entry starts fresh.
 
-**Action**: no code change required — the previous behaviour was a bug.
+**Action**: no code change required — the previous behavior was a bug.
 
 ### Apple package support
 
@@ -547,16 +547,16 @@ credit from [@radcli14](https://github.com/radcli14)'s
 ### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit
 
 In v4.2.0 these two modes existed in the enum but `applyCamera()` ignored
-them — they produced orbit behaviour at runtime. v4.3.0 wires them to
+them — they produced orbit behavior at runtime. v4.3.0 wires them to
 real per-mode handlers.
 
 **Action**:
 
-- Apps that called `.cameraControls(.pan)` *expecting* orbit behaviour
+- Apps that called `.cameraControls(.pan)` *expecting* orbit behavior
   should switch to `.cameraControls(.orbit)` (or drop the modifier
   entirely — orbit is the default).
 - Apps that called `.cameraControls(.firstPerson)` get FOV-zoom pinch
-  instead of dolly. To keep the v4.2.0 orbit-with-dolly behaviour,
+  instead of dolly. To keep the v4.2.0 orbit-with-dolly behavior,
   switch to `.orbit`.
 
 ```swift
@@ -574,10 +574,10 @@ SceneView { /* ... */ }
 iOS v4.3.0 introduces an intermediate `contentRoot` Entity and translates
 it on the first frame the scene's `visualBounds` is non-empty so the
 centroid lands on the world origin. Most demos benefit; scenes that rely
-on intentional off-centre placement (carousels, dioramas, story-mode)
-will see content re-centre.
+on intentional off-center placement (carousels, dioramas, story-mode)
+will see content re-center.
 
-**Action**: append `.autoCenterContent(false)` for off-centre-by-design
+**Action**: append `.autoCenterContent(false)` for off-center-by-design
 scenes.
 
 ```swift

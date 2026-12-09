@@ -49,7 +49,7 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 
 ## Web
 
-SceneView Web uses **Filament.js** -- the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
+SceneView Web uses **Filament.js** — the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
 
 - **Rendering**: Filament PBR; the web runtime pins an older Filament.js release than Android, so results can differ
 - **WebXR**: not in the published `sceneview-web` npm package yet. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
@@ -72,7 +72,7 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 - **Requirements**: JDK 21+, no JVM flag (filament-kmp's JNI binding needs 17; the
   `kotlin-math` dependency ships JDK 21 bytecode)
 - **Install**: `implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")`
-- **Sample**: `samples/desktop-demo/` — run it with `./gradlew :samples:desktop-demo:run`
+- **Sample**: [`samples/desktop-demo/`](https://github.com/sceneview/sceneview/tree/main/samples/desktop-demo) — run it with `./gradlew :samples:desktop-demo:run`
 
 [:octicons-arrow-right-24: Compose Multiplatform](compose-multiplatform.md) ·
 [Desktop setup and sample](compose-multiplatform.md)
@@ -81,7 +81,7 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 
 ## Android TV
 
-SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically -- only the input handling differs (D-pad instead of touch).
+SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically — only the input handling differs (D-pad instead of touch).
 
 - **Input**: D-pad, wired by your app with Compose key events; the TV sample maps it to orbit, zoom and model cycling
 - **UI**: Lean-back 10-foot interface
