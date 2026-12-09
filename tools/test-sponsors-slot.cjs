@@ -15,17 +15,23 @@ const SCRIPT = 'website-static/assets/sponsors-slot.js';
 
 test('sponsors.json keeps its schema and lists only real sponsors with self-hosted logos', () => {
   const data = JSON.parse(read(DATA));
-  assert.deepEqual(Object.keys(data).sort(), ['gold', 'silver', 'source', 'updated']);
+  // Format version 1, shared with the demo app's Sponsors screen (sceneview#5580).
+  assert.equal(data.version, 1);
+  assert.deepEqual(Object.keys(data).sort(), ['becomeSponsorUrl', 'source', 'sponsors', 'updated', 'version']);
+  assert.match(data.becomeSponsorUrl, /^https:\/\/opencollective\.com\/sceneview\//);
   assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/);
   const updated = Date.parse(`${data.updated}T00:00:00Z`);
   assert.ok(Number.isFinite(updated) && new Date(updated).toISOString().startsWith(data.updated), 'updated is a real date');
   assert.ok(updated <= Date.now() + 86400000, 'updated is not in the future');
   assert.equal(data.source, 'https://opencollective.com/sceneview');
-  assert.ok(Array.isArray(data.gold) && Array.isArray(data.silver));
-  assert.ok(data.gold.length <= 3, 'The Gold tier has three places');
+  assert.ok(Array.isArray(data.sponsors));
+  // Open Collective: the Gold sponsor tier has maxQuantity 3 ("Three places").
+  assert.ok(data.sponsors.filter(entry => entry.tier === 'gold').length <= 3, 'The Gold tier has three places');
   const names = new Set();
-  for (const tier of ['gold', 'silver']) for (const entry of data[tier]) {
-    assert.deepEqual(Object.keys(entry).sort(), ['logo', 'name', 'url'], `${tier}: { name, url, logo }`);
+  for (const entry of data.sponsors) {
+    const tier = entry.tier;
+    assert.ok(['gold', 'silver'].includes(tier), `${entry.name}: tier is gold or silver`);
+    assert.deepEqual(Object.keys(entry).sort(), ['logo', 'name', 'tier', 'url'], `${tier}: { name, tier, url, logo }`);
     assert.ok(typeof entry.name === 'string' && entry.name.trim() && !names.has(entry.name), `${tier}: one named entry per sponsor`);
     names.add(entry.name);
     const url = new URL(entry.url);
@@ -94,8 +100,10 @@ const json = data => () => Promise.resolve({ok: true, json: () => Promise.resolv
 
 test('the slot keeps its empty state when the list is empty or unreachable', async () => {
   for (const respond of [
-    json({updated: '2026-12-09', source: 'https://opencollective.com/sceneview', gold: [], silver: []}),
-    json({gold: [{name: ' '}], silver: 'none'}),
+    json({version: 1, updated: '2026-12-09', source: 'https://opencollective.com/sceneview', becomeSponsorUrl: 'https://opencollective.com/sceneview/contribute', sponsors: []}),
+    json({version: 1, sponsors: [{name: ' ', tier: 'gold'}, {name: 'No tier'}]}),
+    json({version: 2, sponsors: [{name: 'Future format', tier: 'gold', url: 'https://f.example'}]}),
+    json({gold: [{name: 'Old format', url: 'https://o.example'}]}),
     () => Promise.resolve({ok: false, json: () => Promise.reject(new Error('404'))}),
     () => Promise.reject(new TypeError('offline')),
   ]) {
@@ -103,15 +111,15 @@ test('the slot keeps its empty state when the list is empty or unreachable', asy
     assert.deepEqual(requests, ['/assets/data/sponsors.json']);
     assert.equal(list, undefined);
   }
-  const offsite = await renderSlot(json({gold: [{name: 'A', url: 'https://a.example', logo: 'https://sceneview.dev/a.svg'}]}), {'data-sponsors-src': 'https://example.com/sponsors.json'});
+  const offsite = await renderSlot(json({version: 1, sponsors: [{name: 'A', tier: 'gold', url: 'https://a.example', logo: 'https://sceneview.dev/a.svg'}]}), {'data-sponsors-src': 'https://example.com/sponsors.json'});
   assert.deepEqual(offsite.requests, []);
 });
 
 test('the slot shows Gold then Silver, with safe links and self-hosted logos only', async () => {
-  const {list} = await renderSlot(json({
-    silver: [{name: 'Silver Co', url: 'javascript:alert(1)', logo: 'https://tracker.example/pixel.png'}],
-    gold: [{name: 'Gold Co', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'}],
-  }));
+  const {list} = await renderSlot(json({version: 1, sponsors: [
+    {name: 'Silver Co', tier: 'silver', url: 'javascript:alert(1)', logo: 'https://tracker.example/pixel.png'},
+    {name: 'Gold Co', tier: 'gold', url: 'https://gold.example', logo: 'https://sceneview.dev/assets/sponsors/gold.svg'},
+  ]}));
   assert.equal(list.tag, 'ul');
   assert.deepEqual(list.children.map(item => item.dataset.tier), ['gold', 'silver']);
   const [gold, silver] = list.children.map(item => item.children[0]);

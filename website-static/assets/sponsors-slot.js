@@ -23,7 +23,9 @@
       if (!response.ok) throw new Error('Sponsors unavailable');
       return response.json();
     }).then(data => {
-      const items = tiers.flatMap(tier => (Array.isArray(data?.[tier]) ? data[tier] : []).filter(entry =>
+      // Format version 1: { version, updated, source, becomeSponsorUrl, sponsors: [{ name, tier, url, logo? }] }.
+      const sponsors = data?.version === 1 && Array.isArray(data.sponsors) ? data.sponsors : [];
+      const items = tiers.flatMap(tier => sponsors.filter(entry => entry?.tier === tier &&
         typeof entry?.name === 'string' && entry.name.trim()).map(entry => {
         const name = entry.name.trim(), href = https(entry.url)?.href, logo = logoUrl(entry.logo);
         const item = document.createElement('li'); item.className = 'sv-sponsors__item'; item.dataset.tier = tier;
