@@ -86,12 +86,17 @@ guest_memory() {
   timeout 20 adb shell dumpsys meminfo >> "$OUT/guest-memory-$1.txt" 2>&1 || true
 }
 guest_memory before
+# The sweep budget follows the harness window (ReplayHarnessPolicy.MAX_WINDOW_MILLIS = 360 s per
+# attempt): 420 s per demo plus 300 s of launch and pull overhead. A flat 1500 s let a few stalled
+# demos kill ar-replay-qa.sh before it merged and wrote the shard summary.
+SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 300 ))
+echo "[ar-emulator-ci] sweep timeout: ${SWEEP_TIMEOUT}s"
 set +e
 # 25 s: at about one frame a second the placed model shows 30-45 s after launch (run
 # 46887600248: with 10 s the last images had the room but not yet the armchair or the pool).
 AR_FINAL_HOLD_MS="${AR_FINAL_HOLD_MS:-25000}" \
 AR_SHARD_COUNT="${AR_SHARD_COUNT:-$(echo "$DEMOS" | tr ',' '\n' | grep -c .)}" ANDROID_SERIAL="$(adb get-serialno | tr -d '\r\n')" \
-  timeout 1500 bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
+  timeout "$SWEEP_TIMEOUT" bash .claude/scripts/ar-replay-qa.sh --no-install --demos "$DEMOS" --out "$OUT"
 RC=$?
 guest_memory after
 

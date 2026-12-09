@@ -103,7 +103,8 @@ jobs:
     name: Replay (API ${{ matrix.api }}, ${{ matrix.gpu }}, ${{ matrix.plan.shard }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Six demos at 420 s each (ar-emulator-ci.sh) plus emulator boot and capture.
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
