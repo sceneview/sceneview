@@ -385,6 +385,50 @@ final class ThreeMFTests: XCTestCase {
         XCTAssertThrowsError(try MeshAsset.load(contentsOf: url))
     }
 
+    /// One object with a printable model's worth of vertices and triangles parses to
+    /// exactly that mesh. The parser appends to the object it is filling in place; when
+    /// it appended to a copy instead, each element copied the whole array so far, and
+    /// this one object took minutes rather than a moment.
+    func testALargeSingleObjectParsesInFull() throws {
+        let count = 150_000
+        var xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+            <resources><object id="1" type="model"><mesh><vertices>
+
+            """
+        xml.reserveCapacity(count * 80)
+        for index in 0..<count {
+            xml += "<vertex x=\"\(index)\" y=\"\(index % 7)\" z=\"0.5\"/>\n"
+        }
+        xml += "</vertices><triangles>\n"
+        for index in 0..<count {
+            xml += "<triangle v1=\"\(index)\" v2=\"\((index + 1) % count)\" v3=\"\((index + 2) % count)\"/>\n"
+        }
+        xml += "</triangles></mesh><components>\n"
+        for index in 0..<count {
+            xml += "<component objectid=\"\(index + 2)\"/>\n"
+        }
+        xml += "</components></object></resources><build><item objectid=\"1\"/></build></model>"
+
+        let part = try ThreeMFModelParser.parse(Data(xml.utf8))
+        let object = try XCTUnwrap(part.objects[1])
+
+        XCTAssertEqual(part.objects.count, 1)
+        XCTAssertEqual(object.vertices.count, count)
+        XCTAssertEqual(object.triangles.count, count)
+        XCTAssertEqual(object.components.count, count)
+
+        // First, middle and last of each list: nothing dropped, reordered or duplicated.
+        for index in [0, count / 2, count - 1] {
+            XCTAssertEqual(object.vertices[index], SIMD3<Float>(Float(index), Float(index % 7), 0.5))
+            XCTAssertEqual(object.triangles[index].v1, index)
+            XCTAssertEqual(object.triangles[index].v2, (index + 1) % count)
+            XCTAssertEqual(object.triangles[index].v3, (index + 2) % count)
+            XCTAssertEqual(object.components[index].objectID, index + 2)
+        }
+    }
+
     /// A 3MF is an untrusted file that arrives by AirDrop, email or a download. An XML
     /// parser that resolves external entities turns opening one into a file read.
     func testExternalEntitiesAreNotResolved() throws {
